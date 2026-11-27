@@ -36,6 +36,14 @@ public final class DataHealth {
         }
     }
 
+    /** Qualidade de UM sinal para o Diagnóstico: "válido", "desatualizado", "indisponível" ou "sem dado". Nunca inventa. */
+    public static String qualityOf(VehicleSnapshot s, String id, boolean hasValue) {
+        if (s.noData.contains(VehicleSnapshot.ALL_SIGNALS) || s.noData.contains(id)) return "sem dado";
+        if (s.stale.contains(id)) return "desatualizado";
+        if (s.unavailable.contains(id)) return "indisponível";
+        return hasValue ? "válido" : "sem dado";
+    }
+
     public static String describe(VehicleSnapshot s) {
         if (s.noData.contains(VehicleSnapshot.ALL_SIGNALS)) return "SEM DADOS do veículo: a fonte (" + s.source + ") não respondeu.";
         StringBuilder b = new StringBuilder();

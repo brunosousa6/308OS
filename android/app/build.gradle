@@ -2,6 +2,21 @@ plugins {
     id 'com.android.application'
 }
 
+import javax.inject.Inject
+
+// Pacote de marca LOCAL (fora do Git): se assets_local/marca/derivados existir, é copiado para assets/marca/ do APK
+// (leitura por AssetManager; sem caminho Windows em runtime). -Pnobrand ignora a pasta (APK sem assets, para medir tamanho).
+abstract class BrandAssetsTask extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getSource()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+    @Inject abstract FileSystemOperations getFs()
+
+    @TaskAction void run() {
+        fs.delete { it.delete(outputDir) }
+        fs.copy { it.from(source); it.into(outputDir.dir('marca')) }
+    }
+}
+
 android {
     namespace 'br.os308.shell'
     compileSdk 36
@@ -21,10 +36,13 @@ android {
         eval {
             dimension 'mode'
             buildConfigField 'boolean', 'IS_LAUNCHER', 'false'
+            // painel de simulação manual (ManualSimSource): SOMENTE neste flavor de laboratório
+            buildConfigField 'boolean', 'SIM_PANEL', 'true'
         }
         launcher {
             dimension 'mode'
             buildConfigField 'boolean', 'IS_LAUNCHER', 'true'
+            buildConfigField 'boolean', 'SIM_PANEL', 'false'
         }
     }
     buildTypes {
@@ -47,6 +65,17 @@ android {
     // Digital Twin: cenários SIMULADOS compartilhados com Python (somente JSON; o gerador e expected.json ficam fora do APK)
     sourceSets {
         main { resources.srcDir '../../simulation/twin/scenarios' }
+    }
+}
+
+def brandSrc = file('../../assets_local/marca/derivados')
+def useBrand = brandSrc.isDirectory() && !project.hasProperty('nobrand')
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def gen = tasks.register("generate${variant.name.capitalize()}BrandAssets", BrandAssetsTask) {
+            if (useBrand) source.from(fileTree(brandSrc) { include '*.png' })
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(gen, BrandAssetsTask::getOutputDir)
     }
 }
 

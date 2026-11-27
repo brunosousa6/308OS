@@ -16,6 +16,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
+import br.os308.shell.vehicle.AlertHistory;
 
 /** Central de notificações (painel lateral). Lista simples; toque abre o app de origem. */
 public final class NotificationsPanel extends Screen implements NotificationService.Listener {
@@ -38,8 +39,27 @@ public final class NotificationsPanel extends Screen implements NotificationServ
         return root;
     }
 
+    /** Histórico de alertas do veículo (origem e horário; uma entrada por evento, sem duplicação). */
+    private void renderVehicleAlerts() {
+        List<AlertHistory.Entry> es = AlertHistory.get().entries();
+        list.addView(ui.title("Alertas do veículo"));
+        if (es.isEmpty()) {
+            list.addView(ui.label("Nenhum alerta de abertura nesta sessão"), ui.margins(ui.matchW(), 0, 4, 0, 12));
+            return;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+        for (AlertHistory.Entry e : es) {
+            LinearLayout c = ui.card();
+            c.addView(ui.label(f.format(new Date(e.whenMs)) + " · " + e.source + (e.simulated ? " · SIMULADO" : "")));
+            c.addView(ui.text(e.text, 17, ui.p.warn, true));
+            list.addView(c, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        }
+        list.addView(ui.button("Limpar histórico", false, v -> { AlertHistory.get().clear(); render(); }), ui.margins(ui.matchW(), 0, 10, 0, 14));
+    }
+
     private void render() {
         list.removeAllViews();
+        renderVehicleAlerts();
         if (!MediaHub.get(host).hasNotificationAccess()) {
             list.addView(ui.body("O 308 OS precisa de acesso às notificações para mostrá-las aqui e para ler o player de mídia."));
             list.addView(ui.button("Conceder acesso", true, v -> Apps.start(host, new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))),

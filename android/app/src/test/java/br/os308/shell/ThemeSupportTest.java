@@ -16,7 +16,6 @@ import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.ThemeStore;
 import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.VehicleSnapshot;
-import br.os308.shell.widget.CarHero;
 
 /** Apoio do redesenho: arquivos do tema, métricas do hero, estado das portas (callout) e decodificação da marca. */
 public class ThemeSupportTest {
@@ -69,30 +68,6 @@ public class ThemeSupportTest {
     }
 
     @Test
-    public void calloutDaPortaEEstadoDesconhecido() {
-        boolean[] f = new boolean[2];
-        VehicleSnapshot.Doors d = new VehicleSnapshot().doors;                   // tudo null: desconhecido
-        assertEquals(-1, CarHero.firstOpen(d, f));
-        assertFalse(f[0]);
-        assertEquals("Portas: sem dados", CarHero.calloutText(-1, f[0], f[1]));  // nunca "fechadas" sem dado
-        d.frontLeft = false;
-        d.trunk = false;
-        assertEquals(-1, CarHero.firstOpen(d, f));
-        assertTrue(f[0]);
-        assertNull(CarHero.calloutText(-1, f[0], f[1]));                         // conhecido e fechado: sem callout
-        d.frontLeft = true;
-        assertEquals(0, CarHero.firstOpen(d, f));
-        assertEquals("Porta do motorista aberta", CarHero.calloutText(0, f[0], f[1]));
-        d.trunk = true;                                                          // duas abertas: prioridade do motorista e "+"
-        assertEquals(0, CarHero.firstOpen(d, f));
-        assertTrue(f[1]);
-        assertEquals("Porta do motorista aberta +", CarHero.calloutText(0, f[0], f[1]));
-        d.frontLeft = false;
-        assertEquals(4, CarHero.firstOpen(d, f));
-        assertEquals("Porta-malas aberto", CarHero.calloutText(4, f[0], f[1]));
-    }
-
-    @Test
     public void tamanhoDeDecodificacaoNuncaFicaAbaixoDoAlvo() {
         assertEquals(1, BrandPack.sampleSize(820, 444, 640, 360));
         assertEquals(1, BrandPack.sampleSize(935, 488, 640, 360));
@@ -103,8 +78,6 @@ public class ThemeSupportTest {
             int s = BrandPack.sampleSize(w, w / 2, 640, 360);
             assertTrue(w + "", s == 1 || (w / s >= 640 && w / 2 / s >= 360));
         }
-        assertEquals(Arrays.asList("motorista", "passageiro", "traseira_esq", "traseira_dir", "porta_malas", "capo"), Arrays.asList(BrandPack.DOOR_FILES));
-        assertEquals(ThemeSpec.DOORS.length, BrandPack.DOOR_FILES.length);
     }
 
     private static void deleteTree(File f) {

@@ -42,7 +42,7 @@ public final class SettingsScreen extends Screen {
         }
         left.addView(th, ui.margins(ui.matchW(), 0, 10, 0, 8));
         left.addView(ui.button("Personalizar aparência (tema)", false, v -> host.show("theme")), ui.margins(ui.matchW(), 0, 0, 0, 12));
-        android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo();
+        android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo(ui.p.night);
         if (ui.theme.logoAbout && logo != null) {   // Sobre: logo do pacote de marca local, quando existir
             android.widget.ImageView iv = new android.widget.ImageView(ui.ctx());
             iv.setImageBitmap(logo);
@@ -59,6 +59,9 @@ public final class SettingsScreen extends Screen {
             });
             b.setAlpha(p.status() == VehicleProvider.Status.AVAILABLE ? 1f : 0.55f);
             left.addView(b, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        }
+        if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
+            left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
         ScrollView sl = new ScrollView(ui.ctx());
         sl.addView(left);

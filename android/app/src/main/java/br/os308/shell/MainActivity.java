@@ -31,6 +31,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
 import br.os308.shell.projection.ProjectionHub;
+import br.os308.shell.screens.AlertOverlay;
 import br.os308.shell.screens.AppsScreen;
 import br.os308.shell.screens.AutoScreen;
 import br.os308.shell.screens.BootOverlay;
@@ -40,8 +41,10 @@ import br.os308.shell.screens.HomeScreen;
 import br.os308.shell.screens.MusicScreen;
 import br.os308.shell.screens.NavScreen;
 import br.os308.shell.screens.NotificationsPanel;
+import br.os308.shell.screens.ParkingScreen;
 import br.os308.shell.screens.QuickSettingsPanel;
 import br.os308.shell.screens.SettingsScreen;
+import br.os308.shell.screens.SimPanelScreen;
 import br.os308.shell.screens.SplitScreen;
 import br.os308.shell.screens.ThemeEditorScreen;
 import br.os308.shell.screens.TripScreen;
@@ -63,6 +66,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private final Map<String, Screen> screens = new LinkedHashMap<>();
     private final Map<String, LinearLayout> tabItems = new LinkedHashMap<>();
     private FrameLayout content, overlay;
+    private AlertOverlay alerts;
     private Screen current, panel;
     private String currentKey = "home";
     private TextView clock, outside, simBadge, notifCount, brand;
@@ -108,6 +112,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         overlay.setVisibility(View.GONE);
         overlay.setOnClickListener(v -> closePanel());
         root.addView(overlay, Ui.fill());
+        alerts = new AlertOverlay(this, ui, root);   // popup global entre telas (acima dos painéis)
         setContentView(root);
 
         registerScreens();
@@ -130,6 +135,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("eq", new EqScreen(this, ui));
         screens.put("diag", new DiagScreen(this, ui));
         screens.put("theme", new ThemeEditorScreen(this, ui));
+        screens.put("parking", new ParkingScreen(this, ui));
+        if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
 
     private View buildTopBar() {
@@ -168,7 +175,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     private void applyLogo() {
-        android.graphics.Bitmap b = BrandPack.get().logo();
+        android.graphics.Bitmap b = BrandPack.get().lion();   // topo: só o leão pequeno, opcional (padrão desligado)
         boolean on = theme.logoTopbar && b != null;
         logo.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) logo.setImageBitmap(b);
@@ -252,7 +259,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
-        String parent = "eq".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) ? "home" : "navapps".equals(key) ? "nav" : null;
+        String parent = "eq".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) ? "home" : "navapps".equals(key) ? "nav" : "parking".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 
@@ -311,6 +318,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         if (current != null) current.onVehicle(s);
         if (panel != null) panel.onVehicle(s);
+        if (alerts != null) alerts.onVehicle(s);
     }
 
     @Override
@@ -323,10 +331,36 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        labIntent(intent);
+    }
+
+    /**
+     * Automação de laboratório (SOMENTE flavor eval): `--es screen <chave>` abre uma tela e `--es sim "<comandos>"` aciona a
+     * fonte manual SIMULADA (ver SimCommands). Não existe no launcher (BuildConfig.SIM_PANEL = false).
+     */
+    private void labIntent(android.content.Intent in) {
+        if (!BuildConfig.SIM_PANEL || in == null) return;
+        String sim = in.getStringExtra("sim");
+        if (sim != null && VehicleApi.get().manual() != null) {
+            br.os308.shell.vehicle.ManualSimSource m = VehicleApi.get().manual();
+            VehicleApi.get().select(br.os308.shell.vehicle.ManualSimSource.ID);
+            br.os308.shell.vehicle.SimCommands.apply(m, sim);
+            VehicleApi.get().refreshNow();
+        }
+        String scr = in.getStringExtra("screen");
+        if (scr != null && screens.containsKey(scr)) show(scr);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        alerts.onResume();
         VehicleApi.get().addListener(this);
         VehicleApi.get().start();
+        VehicleApi.get().refreshNow();   // snapshot atual já (retomada reavalia o estado, não só bordas)
         MediaHub.get(this).start();
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
         NotificationService.addListener(this);
@@ -334,11 +368,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         onNotificationsChanged();
         handler.post(clockTick);
         if (current != null) current.onShow();
+        labIntent(getIntent());
+        getIntent().removeExtra("sim");
+        getIntent().removeExtra("screen");
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        alerts.onPause();
         VehicleApi.get().removeListener(this);
         NotificationService.removeListener(this);
         BrandPack.get().removeListener(this);
@@ -355,6 +393,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     @Override
     public void onBackPressed() {
         // HOME: "voltar" fecha painéis e retorna ao início, nunca sai do launcher
+        if (alerts.handleBack()) return;            // popup modal: voltar recolhe para o banner
         if (panel != null) closePanel();
         else if (!"home".equals(currentKey)) show("home");
         else if (!BuildConfig.IS_LAUNCHER) finish();   // flavor eval: app comum, "voltar" sai

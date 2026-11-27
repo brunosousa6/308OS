@@ -3,6 +3,8 @@ package br.os308.shell.vehicle;
 import android.os.Handler;
 import android.os.Looper;
 
+import br.os308.shell.BuildConfig;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,6 +23,7 @@ public final class VehicleApi {
     private VehicleProvider active;
     private VehicleSnapshot last;
     private boolean running;
+    private ManualSimSource manual;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -38,11 +41,20 @@ public final class VehicleApi {
     };
 
     private VehicleApi() {
-        providers.add(new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000));
+        VehicleProvider none = new NoSourceProvider();
+        VehicleProvider sim = new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000);
+        providers.add(sim);
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
         providers.add(new Obd2VehicleProvider());
         providers.add(new NwdVehicleProvider());
-        active = providers.get(0);
+        providers.add(none);
+        if (BuildConfig.SIM_PANEL) {                           // painel manual SOMENTE no flavor de laboratório (eval)
+            manual = new ManualSimSource();
+            providers.add(manual);
+        }
+        // Launcher (produção): sem fonte real validada o padrão é "nenhuma fonte" (indisponível), nunca simulado
+        // escondido. Eval (laboratório): simulador, sempre sinalizado SIMULADO. Trocar é um toque em Ajustes.
+        active = BuildConfig.IS_LAUNCHER ? none : sim;
     }
 
     public static synchronized VehicleApi get() {
@@ -53,6 +65,16 @@ public final class VehicleApi {
     public List<VehicleProvider> providers() { return providers; }
     public VehicleProvider active() { return active; }
     public VehicleSnapshot last() { return last; }
+
+    /** Fonte manual do painel debug/eval; null no launcher (nunca registrada fora do flavor eval). */
+    public ManualSimSource manual() { return manual; }
+
+    /** Lê já (sem esperar o próximo ciclo de 1 s) e mantém UM único laço: usado após mudança no painel e na retomada. */
+    public void refreshNow() {
+        if (!running) return;
+        handler.removeCallbacks(tick);
+        handler.post(tick);
+    }
 
     /** Seleciona provedor; provedores indisponíveis/bloqueados são recusados (retorna false). */
     public boolean select(String id) {

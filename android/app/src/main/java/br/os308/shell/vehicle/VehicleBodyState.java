@@ -141,7 +141,7 @@ public final class VehicleBodyState {
     /**
      * Converte o snapshot do veículo. Boolean nulo = UNKNOWN; ids em stale/unavailable/noData reduzem a
      * qualidade; ALL_SIGNALS (fonte inteira muda) torna tudo NO_DATA. Faróis vêm de lights.headlights;
-     * setas, freio, ré e sensores ficam UNKNOWN (o snapshot não traz essas fontes; não se infere luz de ré
+     * freio e ré ficam UNKNOWN; setas e sensores vêm de lights.turn_* e parking.* quando válidos (o snapshot não traz freio/ré; não se infere luz de ré
      * a partir da marcha: isso seria apenas "provável", e não vira dado aqui).
      */
     public static VehicleBodyState fromSnapshot(VehicleSnapshot s) {
@@ -157,10 +157,30 @@ public final class VehicleBodyState {
             else if (val == null) q = Quality.NO_DATA;
             b.opening(o, val == null || q != Quality.OK ? Status.UNKNOWN : (val ? Status.OPEN : Status.CLOSED), q);
         }
-        boolean hl = !all && s.lights.headlights != null && !s.stale.contains("lights.headlights")
-                && !s.unavailable.contains("lights.headlights") && !s.noData.contains("lights.headlights");
-        if (hl) b.light(Light.HEADLIGHTS, s.lights.headlights ? OnOff.ON : OnOff.OFF);
+        lightFrom(b, s, all, Light.HEADLIGHTS, s.lights.headlights, "lights.headlights");
+        lightFrom(b, s, all, Light.TURN_LEFT, s.lights.turnLeft, "lights.turn_left");
+        lightFrom(b, s, all, Light.TURN_RIGHT, s.lights.turnRight, "lights.turn_right");
+        Sector[] sec = Sector.values();
+        for (int i = 0; i < SectorCount.PER_END; i++) {
+            sensorFrom(b, s, all, sec[i], s.parking.front[i], "parking.front_" + (i + 1));
+            sensorFrom(b, s, all, sec[SectorCount.PER_END + i], s.parking.rear[i], "parking.rear_" + (i + 1));
+        }
         return b.build();
+    }
+
+    /** Setores por extremidade (frente/traseira) do snapshot. */
+    private static final class SectorCount { static final int PER_END = VehicleSnapshot.Parking.SECTORS; }
+
+    private static void lightFrom(Builder b, VehicleSnapshot s, boolean all, Light l, Boolean v, String id) {
+        if (all || v == null || s.stale.contains(id) || s.unavailable.contains(id) || s.noData.contains(id)) return;
+        b.light(l, v ? OnOff.ON : OnOff.OFF);
+    }
+
+    /** Nível 0..4 do snapshot (0 = a fonte afirma sem obstáculo). null/stale/indisponível = UNKNOWN, nunca "livre". */
+    private static void sensorFrom(Builder b, VehicleSnapshot s, boolean all, Sector sec, Integer v, String id) {
+        if (all || v == null || s.stale.contains(id) || s.unavailable.contains(id) || s.noData.contains(id)) return;
+        Level[] lv = {Level.NONE, Level.FAR, Level.MID, Level.NEAR, Level.CRITICAL};
+        if (v >= 0 && v < lv.length) b.sensor(sec, lv[v]);
     }
 
     public static Builder builder() { return new Builder(); }

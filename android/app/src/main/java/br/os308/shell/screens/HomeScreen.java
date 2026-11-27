@@ -18,18 +18,21 @@ import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.widget.CarHero;
+import br.os308.shell.widget.VehicleInteractiveView;
 import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
 
 /**
- * Início: hero (título do tema, subtítulo "Simulação", carro com callout, 4 métricas) | cartões configuráveis
+ * Início: hero (título do tema, subtítulo "Simulação", foto decorativa, widget de aberturas, 4 métricas) | cartões configuráveis
  * (Navegar, mídia, Android Auto) na ordem do tema. Valores ausentes aparecem como "—"; DESATUALIZADO/SEM DADOS
  * continuam visíveis na linha de aviso.
  */
 public final class HomeScreen extends Screen {
-    private TextView subtitle, alert, autoState;
+    private TextView subtitle, alert, alertSub, autoState;
+    private VehicleInteractiveView miniCar;
     private ImageView logo;
     private CarHero hero;
     private MusicCard music;
@@ -67,10 +70,27 @@ public final class HomeScreen extends Screen {
         stage.addView(head, hp);
         leftCol.addView(stage, Ui.vweight(1));
         LinearLayout left = leftCol;
-        alert = ui.text("", 15, ui.p.warn, true);
+        // widget de aberturas (separado da foto decorativa): estado real das portas, qualidade e atalho para o Carro
+        LinearLayout aw = ui.row();
+        aw.setBackground(ui.cardBg(ui.p.surface));
+        aw.setPadding(ui.dp(12), ui.dp(4), ui.dp(14), ui.dp(4));
+        aw.setClickable(true);
+        aw.setOnClickListener(v -> host.show("trip"));
+        miniCar = new VehicleInteractiveView(ui.ctx(), ui.p);
+        miniCar.setCompact(true);
+        aw.addView(miniCar, new LinearLayout.LayoutParams(ui.dp(46), ui.dp(56)));
+        LinearLayout at = ui.col();
+        at.setGravity(Gravity.CENTER_VERTICAL);
+        alert = ui.text("", 18, ui.p.warn, true);
         alert.setSingleLine(true);
         alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        left.addView(alert, ui.margins(ui.matchW(), 10, 0, 0, 4));
+        at.addView(alert, ui.matchW());
+        alertSub = ui.label("");
+        alertSub.setSingleLine(true);
+        alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        at.addView(alertSub, ui.matchW());
+        aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
+        left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
         LinearLayout metrics = ui.row();
         for (int i = 0; i < 4; i++) {
             if (i > 0) {
@@ -154,7 +174,7 @@ public final class HomeScreen extends Screen {
     }
 
     private void applyLogo() {
-        Bitmap b = BrandPack.get().logo();
+        Bitmap b = BrandPack.get().logo(ui.p.night);
         boolean on = ui.theme.logoHome && b != null;
         logo.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) logo.setImageBitmap(b);
@@ -184,15 +204,24 @@ public final class HomeScreen extends Screen {
     public void onVehicle(VehicleSnapshot s) {
         subtitle.setText(s.simulated ? ui.theme.text("sim_label") : "");
         for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s));
-        hero.setDoors(s.doors);
+        VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
+        miniCar.setBodyState(body);
         String health = DataHealth.describe(s);
-        if (!health.isEmpty()) {       // dado ausente/desatualizado tem prioridade sobre alertas: nunca parecer "tudo certo"
-            int nl = health.indexOf('\n');
-            alert.setText("⚠ " + (nl < 0 ? health : health.substring(0, nl)));
-            alert.setTextColor(ui.p.warn);
-        } else {
-            alert.setText(s.alerts.isEmpty() ? "" : "⚠ " + s.alerts.get(0).text);
-            alert.setTextColor(!s.alerts.isEmpty() && s.alerts.get(0).level == VehicleSnapshot.Alert.Level.CRITICAL ? ui.p.bad : ui.p.warn);
+        int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
+        String h1 = cut < 0 ? health : health.substring(0, cut);
+        int open = body.openMask();
+        if (open != 0) {                   // aberturas confirmadas por dado válido
+            alert.setText("⚠ " + VehicleBodyState.title(open));
+            alert.setTextColor(s.speedKmh != null && s.speedKmh > 5 ? ui.p.bad : ui.p.warn);
+            alertSub.setText(h1.isEmpty() ? "Toque para ver o veículo" : h1);
+        } else if (body.allClosedConfirmed()) {
+            alert.setText("Aberturas fechadas");
+            alert.setTextColor(ui.p.ok);
+            alertSub.setText(s.alerts.isEmpty() ? "Dado atual" : "⚠ " + s.alerts.get(0).text);
+        } else {                           // nunca "tudo certo" sem evidência
+            alert.setText(body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
+            alert.setTextColor(ui.p.textDim);
+            alertSub.setText(h1.isEmpty() ? "Fonte sem informação de portas" : h1);
         }
         if (autoState != null) autoState.setText(AutoScreen.stateName(ProjectionHub.get(host, host.prefs()).active().state()));
     }

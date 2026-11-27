@@ -12,7 +12,9 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
-import br.os308.shell.widget.CarHero;
+import br.os308.shell.vehicle.Consumption;
+import br.os308.shell.vehicle.VehicleBodyState;
+import br.os308.shell.widget.VehicleInteractiveView;
 import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
@@ -26,7 +28,7 @@ import br.os308.shell.widget.MusicCard;
 public final class SplitScreen extends Screen {
     private static final String PREF_WIDE = "split_wide";
     private MusicCard music;
-    private CarHero car;
+    private VehicleInteractiveView car;
     private TextView avg, fuel, status;
     private LinearLayout root;
     private View mapCard, sideCol;
@@ -126,7 +128,8 @@ public final class SplitScreen extends Screen {
     private View carCard() {
         LinearLayout card = ui.card();
         LinearLayout r = ui.row();
-        car = new CarHero(ui.ctx(), ui.p, ui.theme, true);
+        car = new VehicleInteractiveView(ui.ctx(), ui.p);   // mesmo renderer do popup/Carro, modo compacto
+        car.setCompact(true);
         r.addView(car, ui.margins(Ui.weight(1.3f), 0, 0, 8, 0));
         View d = new View(ui.ctx());
         d.setBackgroundColor(ui.p.line);
@@ -136,7 +139,7 @@ public final class SplitScreen extends Screen {
         m.setGravity(Gravity.CENTER_VERTICAL);
         avg = ui.text("—", 30, ui.p.text, true);
         m.addView(avg);
-        m.addView(ui.label("Consumo médio (L/100km)"));
+        m.addView(ui.label("Consumo médio (km/L)"));
         fuel = ui.text("—", 30, ui.p.text, true);
         m.addView(fuel, ui.margins(ui.wrap(), 0, 12, 0, 0));
         m.addView(ui.label("Combustível (%)"));
@@ -148,7 +151,6 @@ public final class SplitScreen extends Screen {
     @Override
     public void onShow() {
         music.attach();
-        if (car != null) car.onShow();
         if (status != null) {
             status.setText(host.isInMultiWindowMode() ? "Multi-janela ativa: o mapa abrirá ao lado"
                     : "Multi-janela inativa: abre em tela cheia (habilitação na central a verificar)");
@@ -160,15 +162,12 @@ public final class SplitScreen extends Screen {
     @Override
     public void onHide() {
         music.detach();
-        if (car != null) car.onHide();
     }
-
-    @Override public void onBrandChanged() { if (car != null) car.refreshBrand(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        if (avg != null) avg.setText(Ui.fmt(s.avgConsumptionL100, 1));
+        if (avg != null) avg.setText(Consumption.format(s.avgKmPerL()));
         if (fuel != null) fuel.setText(Ui.fmt(s.fuelLevelPct, 0));
-        if (car != null) car.setDoors(s.doors);
+        if (car != null) car.setBodyState(VehicleBodyState.fromSnapshot(s));
     }
 }

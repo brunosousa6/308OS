@@ -43,19 +43,26 @@ salvo. **Exportar/Importar** usam `theme.json`:
 Importar lê o primeiro arquivo válido (o do app tem prioridade) e só vale após **Aplicar**.
 
 ## Pacote de marca local (NÃO versionado: marca registrada)
-Pasta `getExternalFilesDir(null)/marca/` (e `/sdcard/308os/marca/` se legível). Arquivos: `logo.png`, `carro_fechado.png`,
-`carro_porta_aberta_{motorista,passageiro,traseira_esq,traseira_dir,porta_malas,capo}.png` e a sequência opcional `porta_motorista_00..NN.png` (até 24 quadros).
-Sem arquivos: desenho vetorial neutro (`CarView`) e nenhum logo. Para testar no emulador:
-`adb -s emulator-NNNN push carro_fechado.png /sdcard/Android/data/br.os308.shell/files/marca/` (crie a pasta antes) e reabra o app.
-Memória: decodificação única, em segundo plano, `inSampleSize` para 640x360, fotos em RGB_565, bitmaps compartilhados entre telas e após `recreate()`.
-Medido com 2 fotos + logo: 2,2 MB (`BrandPack.bytes()`, mostrado no editor). Na API 25 esses bitmaps ficam no heap Java; no emulador API 36 ficam no heap nativo.
-Nada disso vai para o Git nem para o APK (`assets_local/` é ignorado).
+Derivados gerados localmente em `assets_local/marca/derivados/` (pasta ignorada pelo Git; originais intactos): `carro_home.png` (640x352, Home),
+`carro_card.png` (cartões), `logo_leao.png` (leão do topo), `logo_claro.png` (tema noite), `logo_escuro.png` (tema dia), `manifest.json`.
+Empacotamento reproduzível e offline: o `app/build.gradle` registra, por variante, uma tarefa que copia `*.png` dessa pasta para `assets/marca/` do APK
+**se ela existir** (`-Pnobrand` a ignora, para medir o APK sem assets). Leitura por `AssetManager` (`marca/<arquivo>`), sem caminho Windows em runtime.
+Ordem de busca: assets do APK, depois `getExternalFilesDir(null)/marca/` (e `/sdcard/308os/marca/` se legível), depois desenho neutro vetorial (`CarView`) e sem logo.
+Decodificação única, em segundo plano, **ARGB_8888** (os PNG têm alfa real; RGB_565 o perderia) com `inSampleSize` (alvo 640x360 foto, 256 logo); bitmaps compartilhados entre telas e após `recreate()`.
+Uso com moderação: abertura (`BootOverlay`) e Sobre/Ajustes; no topo só o leão pequeno, **opcional e desligado por padrão** (`logo.topbar=false`);
+logo claro no tema noite e escuro no dia. Não distribuir APK com material de marca sem aprovação.
+Tamanho do APK debug eval: 955.889 B com assets e 251.639 B sem (`-Pnobrand`); delta 704.250 B.
 
-## Animação de porta
-Sinal de porta → `CarHero`: crossfade ~400 ms fechado/aberto (ou a sequência de quadros, se existir), soleira laranja pulsando (intensidade = `glow`),
-callout com fade e linha até o ponto do tema. Sem foto da porta aberta, só callout e soleira. **Porta desconhecida (null) nunca vira "fechada":** o hero mostra
-"Portas: sem dados". Respeita "Escala de duração de animação = 0" do sistema (sem animar). Os animadores param em `onHide`/`onDetachedFromWindow`.
-O twin (`short_trip`) abre a porta do motorista entre 1 s e 7 s, com o carro parado, para exercitar isso.
+## Home: foto decorativa e alertas
+A foto da Home (`CarHero`) é **só estética**: sem animação de porta, soleira, callout, luz ou sensor. As aberturas aparecem no widget de aberturas da Home
+(mini veículo 2D + texto honesto: "Aberturas fechadas" só com dado válido; "sem dados" caso contrário) e no popup global.
+
+## Veículo 2D e popup de aberturas
+`VehicleInteractiveView` (vista superior, Canvas/Path, sem 3D/WebView): mesmo renderer em popup/banner (compacto), Carro, Diagnóstico, Estacionamento e Tela dividida.
+Porta com pivô na dobradiça e abertura indicativa 45-55 graus (não medida); capô/tampa com animação 2D de escala. Aberturas, luzes e sensores desconhecidos são
+tracejados/esmaecidos, nunca "fechado/apagado/livre". `VehicleAlertController` (puro) decide HIDDEN/EXPANDED/COMPACT/DEFERRED; `AlertOverlay` o traduz em Views
+dentro do root do Shell (sem SYSTEM_ALERT_WINDOW, sem Activity forçada, sem som). Entrada 230 ms, porta ~360 ms, saída 200 ms. Recolher vira banner persistente (área superior).
+Animação de sistema com escala 0 é respeitada pelos animadores nativos.
 
 ## Bootanimation (ROM, futuro)
 `python tools/gen_bootanimation.py --logo logo.png` gera `bootanimation.zip` local (PNG 8 bits sem entrelaçamento; só stdlib). Instalar na central

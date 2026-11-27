@@ -45,11 +45,11 @@ public final class BootOverlay {
         stage.addView(logo, new FrameLayout.LayoutParams(ui.dp(150), ui.dp(150), Gravity.CENTER));
         v.addView(stage, new LinearLayout.LayoutParams(ui.dp(300), ui.dp(220)));
         final boolean wantLogo = ui.theme.logoBoot;
-        Bitmap b = BrandPack.get().logo();
+        Bitmap b = BrandPack.get().logo(p.night);
         logo.setVisibility(wantLogo && b != null ? View.VISIBLE : View.GONE);
         if (wantLogo && b != null) logo.setImageBitmap(b);
         final BrandPack.Listener late = () -> {
-            Bitmap nb = BrandPack.get().logo();
+            Bitmap nb = BrandPack.get().logo(p.night);
             if (wantLogo && nb != null) { logo.setImageBitmap(nb); logo.setVisibility(View.VISIBLE); }
         };
         BrandPack.get().addListener(late);   // o pacote carrega em segundo plano: pode chegar durante a abertura

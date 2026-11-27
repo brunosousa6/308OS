@@ -44,7 +44,7 @@ public final class ThemeSpec {
     public final Map<String, float[]> sill = new LinkedHashMap<>();
     /** Caixa delimitadora do carro em cada foto (l,t,r,b normalizados) para alinhar os quadros. */
     public float[] closedBox = {0.02f, 0.02f, 0.98f, 0.97f}, openBox = {0.02f, 0.03f, 0.98f, 0.98f};
-    public boolean logoTopbar = true, logoBoot = true, logoAbout = true, logoHome = false;
+    public boolean logoTopbar = false, logoBoot = true, logoAbout = true, logoHome = false;
     /** Problemas achados no parse (só informativo para o editor/testes). */
     public final List<String> problems = new ArrayList<>();
 

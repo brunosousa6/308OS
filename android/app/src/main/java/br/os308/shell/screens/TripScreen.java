@@ -2,33 +2,53 @@ package br.os308.shell.screens;
 
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.AlertHistory;
+import br.os308.shell.vehicle.Consumption;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.TwinReplayProvider;
 import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleBodyState;
+import br.os308.shell.vehicle.VehicleBodyState.Opening;
+import br.os308.shell.vehicle.VehicleBodyState.Status;
 import br.os308.shell.vehicle.VehicleSnapshot;
-import br.os308.shell.widget.CarHero;
 import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.VehicleInteractiveView;
 
-/** Computador de bordo (somente leitura): carro + velocidade/rpm | grade de consumo, viagem e estado. */
+/**
+ * Carro / computador de bordo (somente leitura): veículo 2D (camadas completas) + velocidade/RPM | abas Veículo,
+ * Viagem e Alertas. Consumo SEMPRE em km/L ("—" sem dado válido). Qualidade e origem dos dados sempre visíveis;
+ * estado desconhecido nunca vira "fechado". Estacionamento é subfluxo aberto daqui.
+ */
 public final class TripScreen extends Screen {
     private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, gear, odo, source, health, events;
-    private CarHero hero;
+    private TextView openings, lights, simChip, alertsNow, alertsHist;
+    private VehicleInteractiveView car;
     private ProgressBar fuelBar;
     private TextView fuelTxt;
+    private final View[] panels = new View[3];
+    private final TextView[] tabs = new TextView[3];
+    private int tab;
+    private VehicleSnapshot lastShown;
 
     public TripScreen(MainActivity h, Ui ui) { super(h, ui); }
 
     @Override public String title() { return "Computador de bordo"; }
 
-    /** Célula "rótulo / valor unidade"; devolve o TextView do valor. */
     private TextView cell(LinearLayout row, String label, String unit, float weight, boolean divider) {
         if (divider) {
             View d = new View(ui.ctx());
@@ -65,15 +85,21 @@ public final class TripScreen extends Screen {
         root.setGravity(Gravity.NO_GRAVITY);
 
         LinearLayout left = ui.col();
-        android.widget.FrameLayout stage = new android.widget.FrameLayout(ui.ctx());
-        hero = new CarHero(ui.ctx(), ui.p, ui.theme);
-        hero.setInsets(ui.dp(56), ui.dp(108));
-        stage.addView(hero, Ui.fill());
+        FrameLayout stage = new FrameLayout(ui.ctx());
+        car = new VehicleInteractiveView(ui.ctx(), ui.p);   // mesmo renderer do popup, camadas completas
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroupLP.MATCH, ViewGroupLP.MATCH);
+        cl.topMargin = ui.dp(54);   // abaixo do título
+        stage.addView(car, cl);
         LinearLayout head = ui.col();
-        head.addView(ui.text(ui.theme.text("car_title"), 34, ui.p.text, true), ui.wrap());
-        subtitle = ui.text("", 17, ui.p.textDim, false);
-        head.addView(subtitle, ui.margins(ui.wrap(), 2, 2, 0, 0));
-        android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(ViewGroupLP.WRAP, ViewGroupLP.WRAP);
+        head.addView(ui.text(ui.theme.text("car_title"), 30, ui.p.text, true), ui.wrap());
+        LinearLayout sub = ui.row();
+        subtitle = ui.text("", 15, ui.p.textDim, false);
+        sub.addView(subtitle);
+        simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+        simChip.setVisibility(View.GONE);
+        sub.addView(simChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
+        head.addView(sub, ui.margins(ui.wrap(), 2, 2, 0, 0));
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ViewGroupLP.WRAP, ViewGroupLP.WRAP);
         hp.leftMargin = ui.dp(10);
         stage.addView(head, hp);
         left.addView(stage, Ui.vweight(1));
@@ -84,13 +110,67 @@ public final class TripScreen extends Screen {
         d.setBackgroundColor(ui.p.line);
         gauges.addView(d, ui.margins(new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), ui.dp(44)), 8, 0, 8, 0));
         rpm = gaugeCell(gauges, "rpm");
-        left.addView(gauges, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(70)));
+        left.addView(gauges, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(64)));
         root.addView(left, ui.margins(Ui.weight(1f), 8, 0, 14, 0));
 
+        // ---- direita: abas
         LinearLayout data = ui.card();
+        LinearLayout tabRow = ui.row();
+        String[] names = {"Veículo", "Viagem", "Alertas"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            tabs[i] = ui.button(names[i], false, v -> selectTab(idx));
+            tabs[i].setMinHeight(ui.dp(48));
+            tabRow.addView(tabs[i], ui.margins(Ui.weight(1), 0, 0, i < 2 ? 8 : 0, 0));
+        }
+        data.addView(tabRow, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(50)));
+        FrameLayout body = new FrameLayout(ui.ctx());
+        panels[0] = vehiclePanel();
+        panels[1] = tripPanel();
+        panels[2] = alertsPanel();
+        for (View p : panels) body.addView(p, Ui.fill());
+        data.addView(body, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
+        source = ui.label("");
+        source.setTextSize(12);
+        data.addView(source, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        root.addView(data, Ui.weight(1.18f));
+        selectTab(0);
+        return root;
+    }
+
+    private View vehiclePanel() {
+        LinearLayout p = ui.col();
+        p.addView(ui.title("Aberturas"));
+        openings = ui.text("—", 18, ui.p.text, false);
+        p.addView(openings, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        p.addView(ui.title("Luzes e ré"));
+        lights = ui.text("—", 18, ui.p.text, false);
+        p.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        health = ui.text("", 14, ui.p.warn, true);
+        health.setVisibility(View.GONE);
+        p.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        events = ui.label("");
+        events.setTextSize(12);
+        events.setVisibility(View.GONE);
+        p.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        View fill = new View(ui.ctx());
+        p.addView(fill, Ui.vweight(1));
+        LinearLayout actions = ui.row();
+        TextView b1 = ui.button("Estacionamento", false, v -> host.show("parking"));
+        TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
+        b1.setMinHeight(ui.dp(52));
+        b2.setMinHeight(ui.dp(52));
+        actions.addView(b1, Ui.weight(1));
+        actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        p.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
+        return p;
+    }
+
+    private View tripPanel() {
+        LinearLayout data = ui.col();
         LinearLayout r1 = ui.row();
-        inst = cell(r1, "Consumo instantâneo", "L/100km", 1, false);
-        avg = cell(r1, "Consumo médio", "L/100km", 1, true);
+        inst = cell(r1, "Consumo instantâneo", "km/L", 1, false);
+        avg = cell(r1, "Consumo médio", "km/L", 1, true);
         data.addView(r1, ui.matchW());
         hline(data);
         LinearLayout r2 = ui.row();
@@ -114,27 +194,36 @@ public final class TripScreen extends Screen {
         fuelTxt = ui.text("  —%", 20, ui.p.text, true);
         fuelRow.addView(fuelTxt);
         data.addView(fuelRow, ui.margins(ui.matchW(), 0, 4, 0, 8));
-        LinearLayout actions = ui.row();
+        View fill = new View(ui.ctx());
+        data.addView(fill, Ui.vweight(1));
         TextView b1 = ui.button("Zerar viagem", false, v -> VehicleApi.get().resetTrip());
-        TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
         b1.setMinHeight(ui.dp(52));
-        b2.setMinHeight(ui.dp(52));
-        actions.addView(b1, Ui.weight(1));
-        actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        data.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
-        source = ui.label("");
-        source.setTextSize(12);
-        data.addView(source, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        // honestidade de dados: só aparecem quando o provedor informa stale/indisponível/sem dados (replay do Digital Twin)
-        health = ui.text("", 13, ui.p.warn, true);
-        health.setVisibility(View.GONE);
-        data.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        events = ui.label("");
-        events.setTextSize(12);
-        events.setVisibility(View.GONE);
-        data.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        root.addView(data, Ui.weight(1.18f));
-        return root;
+        data.addView(b1, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
+        return data;
+    }
+
+    private View alertsPanel() {
+        LinearLayout p = ui.col();
+        p.addView(ui.title("Agora"));
+        alertsNow = ui.text("—", 17, ui.p.text, false);
+        p.addView(alertsNow, ui.margins(ui.matchW(), 0, 4, 0, 10));
+        p.addView(ui.title("Histórico (esta sessão)"));
+        alertsHist = ui.label("");
+        alertsHist.setTextSize(15);
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(alertsHist);
+        p.addView(sv, ui.margins(Ui.vweight(1), 0, 4, 0, 0));
+        return p;
+    }
+
+    private void selectTab(int i) {
+        tab = i;
+        for (int k = 0; k < 3; k++) {
+            panels[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
+            tabs[k].setBackground(ui.round(k == i ? ui.p.accent : ui.p.surface2, 14));
+            tabs[k].setTextColor(k == i ? ui.p.accentText : ui.p.text);
+        }
+        if (lastShown != null) onVehicle(lastShown);
     }
 
     private TextView gaugeCell(LinearLayout row, String unit) {
@@ -142,8 +231,8 @@ public final class TripScreen extends Screen {
         c.setGravity(Gravity.CENTER);
         ImageView ic = new ImageView(ui.ctx());
         ic.setImageDrawable(new Icon(Icon.Kind.GAUGE, ui.p.accent));
-        c.addView(ic, new LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)));
-        TextView v = ui.text("—", 34, ui.p.text, true);
+        c.addView(ic, new LinearLayout.LayoutParams(ui.dp(32), ui.dp(32)));
+        TextView v = ui.text("—", 32, ui.p.text, true);
         v.setPadding(ui.dp(12), 0, 0, 0);
         c.addView(v);
         TextView u = ui.label(" " + unit);
@@ -156,38 +245,74 @@ public final class TripScreen extends Screen {
 
     @Override
     public void onShow() {
-        hero.onShow();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
     }
 
-    @Override public void onHide() { hero.onHide(); }
+    private static String statusText(VehicleBodyState b, Opening o) {
+        Status st = b.effective(o);
+        if (st == Status.OPEN) return "ABERTA";
+        if (st == Status.CLOSED) return "fechada";
+        VehicleBodyState.Quality q = b.quality(o);
+        return q == VehicleBodyState.Quality.STALE ? "desconhecida (desatualizado)"
+                : q == VehicleBodyState.Quality.UNAVAILABLE ? "desconhecida (indisponível)" : "desconhecida (sem dado)";
+    }
 
-    @Override public void onBrandChanged() { hero.refreshBrand(); }
+    private static String on(VehicleBodyState.OnOff v) { return v == VehicleBodyState.OnOff.ON ? "ligado" : v == VehicleBodyState.OnOff.OFF ? "apagado" : "desconhecido"; }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        subtitle.setText(s.simulated ? ui.theme.text("sim_label") : "");
+        lastShown = s;
+        VehicleBodyState b = VehicleBodyState.fromSnapshot(s);
+        car.setBodyState(b);
+        subtitle.setText("");
+        simChip.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         speed.setText(Ui.fmt(s.speedKmh, 0));
         rpm.setText(Ui.fmt(s.rpm, 0));
-        hero.setDoors(s.doors);
-        inst.setText(s.instantConsumptionL100 == null ? "—" : Ui.fmt(s.instantConsumptionL100, 1));
-        avg.setText(Ui.fmt(s.avgConsumptionL100, 1));
-        range.setText(Ui.fmt(s.rangeKm, 0));
-        trip.setText(Ui.fmt(s.tripKm, 1));
-        coolant.setText(Ui.fmt(s.coolantTempC, 0));
-        battery.setText(Ui.fmt(s.batteryV, 1));
-        gear.setText("?".equals(s.gear) ? "—" : s.gear);
-        odo.setText(Ui.fmt(s.odometerKm, 0));
-        fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
-        fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");
         source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
-        String h = DataHealth.describe(s);
-        health.setText(h);
-        health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
-        boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
-        events.setText(twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
-        events.setVisibility(twin ? View.VISIBLE : View.GONE);
+        if (tab == 0) {
+            StringBuilder sb = new StringBuilder();
+            for (Opening o : Opening.values()) sb.append(o.label).append(": ").append(statusText(b, o)).append('\n');
+            openings.setText(sb.toString().trim());
+            lights.setText("Faróis: " + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + " · Seta E: " + on(b.light(VehicleBodyState.Light.TURN_LEFT))
+                    + " · Seta D: " + on(b.light(VehicleBodyState.Light.TURN_RIGHT)) + "\nRé: " + (s.reverse == null ? "desconhecida" : s.reverse ? "engatada" : "inativa"));
+            String h = DataHealth.describe(s);
+            health.setText(h);
+            health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+            boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
+            events.setText(twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
+            events.setVisibility(twin ? View.VISIBLE : View.GONE);
+        } else if (tab == 1) {
+            inst.setText(Consumption.format(s.instantKmPerL()));
+            avg.setText(Consumption.format(s.avgKmPerL()));
+            range.setText(Ui.fmt(s.rangeKm, 0));
+            trip.setText(Ui.fmt(s.tripKm, 1));
+            coolant.setText(Ui.fmt(s.coolantTempC, 0));
+            battery.setText(Ui.fmt(s.batteryV, 1));
+            gear.setText("?".equals(s.gear) ? "—" : s.gear);
+            odo.setText(Ui.fmt(s.odometerKm, 0));
+            fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
+            fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");
+        } else {
+            StringBuilder a = new StringBuilder();
+            for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
+            String h = DataHealth.describe(s);
+            if (!h.isEmpty()) a.append("ℹ ").append(h.replace("\n", "\nℹ ")).append('\n');
+            if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não garante ausência de falhas).");
+            alertsNow.setText(a.toString().trim());
+            alertsHist.setText(historyText());
+        }
+    }
+
+    static String historyText() {
+        List<AlertHistory.Entry> es = AlertHistory.get().entries();
+        if (es.isEmpty()) return "Nenhum alerta de abertura registrado nesta sessão.";
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
+        StringBuilder sb = new StringBuilder();
+        for (AlertHistory.Entry e : es) {
+            sb.append(f.format(new Date(e.whenMs))).append("  ").append(e.text).append("  [").append(e.source).append(e.simulated ? ", SIMULADO" : "").append("]\n");
+        }
+        return sb.toString().trim();
     }
 
     /** Constantes de LayoutParams (evita importar ViewGroup em todo lugar). */

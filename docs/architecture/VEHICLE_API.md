@@ -15,6 +15,8 @@ A paridade é testada nos dois lados (`VehicleTest.simulatedMatchesPythonModelAt
 | `obd2` | 🧩 Python: provider ELM327 (TCP/serial/replay) testado só com transcrições SIMULADAS · Java: esqueleto + decodificador | ELM327 BT/Wi-Fi, PIDs SAE J1979 modo 01 | independe da central; Torque/TouchScan já usam um adaptador |
 | `twin_replay` | ✅ implementado (Java + Python) | cenários JSON SIMULADOS (`simulation/twin/scenarios`) | Digital Twin: replay determinístico, sempre `simulated: true` (ver seção abaixo) |
 | `nwd` | ⛔ bloqueado | dados que o MCU/caixa CAN já fornecem aos apps NWD | protocolo desconhecido (NWD_REVERSE_ENGINEERING.md) |
+| `none` | ✅ implementado | nenhuma | "Nenhuma fonte (indisponível)": `read` devolve null e a API publica o snapshot "sem dados". **Padrão do flavor launcher** (sem fonte real validada) |
+| `manual_sim` | ✅ somente flavor `eval` (`BuildConfig.SIM_PANEL`) | painel SIMULADO (Ajustes/Diagnóstico) | `ManualSimSource`: portas, tampa/capô, faróis/setas, velocidade, RPM, ré, 8 setores de estacionamento, perda de comunicação, stale, reset. Sempre `simulated: true`; nunca registrado no launcher |
 
 ## Sinais
 Veja `vehicle_api.json`: velocidade, rpm, temperaturas, carga, acelerador, combustível, bateria, MAF, consumo
@@ -62,3 +64,11 @@ O estado traz `simulated: true` **sempre** (também para eventos `obd`/`nwd`/`re
 1. Provider OBD-II real: Python implementado (ver seção OBD-II); falta Java (SPP Bluetooth), opcional e independente da NWD.
 2. Provider NWD de leitura a partir das evidências (broadcasts/Binder).
 3. Na ROM: serviço de sistema `os308-vehicle` expondo a API por Binder a outros apps (AIDL próprio).
+
+## Fonte padrão e popup (decisão da integração)
+- **launcher** (produção): fonte padrão `none` (indisponível), nunca simulado escondido. **eval** (laboratório): padrão `simulated`, sempre com a faixa SIMULADO. Trocar é um toque em Ajustes; o painel SIMULADO só existe no eval.
+- `VehicleApi.refreshNow()` força uma leitura imediata mantendo UM único laço de 1 s (usado pelo painel e na retomada do Shell).
+- `VehicleBodyState.fromSnapshot` lê portas, faróis, setas (`lights.turn_*`) e estacionamento (`parking.*`, níveis 0..4); null/stale/indisponível = UNKNOWN. Freio e luz de ré ficam UNKNOWN.
+- Relógio: `VehicleAlertController` recebe `nowMs` no mesmo domínio de `VehicleSnapshot.timestampMs` (`System.currentTimeMillis()`); o agendamento usa `postDelayed(nextWakeMs - now)`.
+- `AlertHistory` (memória do processo, máx. 50): uma entrada por borda (abertura confirmada ou dados indisponíveis), com origem, instante e marca SIMULADO; exibida em Notificações e na aba Alertas do Carro.
+- Sem detecção de câmera de ré nem de app externo dentro do Shell: `cameraActive=false` (ré desconhecida já posterga o modal); app externo = Activity fora de primeiro plano (o overlay só existe no Shell).
