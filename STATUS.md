@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Shell-first (308OS_SHELL_PRIMEIRO_MODO_ESTEIRA.md): G0 e documentação da seção 8
+- **G0 PASS (medido):** Python 180 OK (2 pulados) · PowerShell 171/171 · JVM 78/78.
+- `lintEvalDebug`, `assembleEvalDebug` e `assembleLauncherDebug` OK. eval `3dfc84ae…f409` (223 351 B) · launcher `05a39281…e015` (187 088 B).
+- **Pacote de marca do usuário** (`assets_local/marca`, fora do Git): `logo.png` e `carro_*.png` com alfa real e sem halo.
+  - Derivados em `derivados/` com `manifest.json`: leão isolado; logo com texto claro (o original é azul-marinho e some no tema escuro); carro com 640 px.
+  - **Atenção:** o app decodificava as fotos em RGB_565, que perde o alfa. Passa a usar ARGB_8888.
+- **Documentação:** `docs/ANDROID_OPTIMIZATION_PLAN.md` (gates H1–H5, matriz, classificação, proibições, rollback); NEXT_CONNECTION com H1–H5; ROADMAP com a prioridade Shell-first (ROM no backlog).
+
 ### 2026-11-27 — Redesenho visual do Shell (referências do usuário)
 - **Executor:** `android-developer` (Sonnet), revisado pelo Opus.
 - **Tema editável `308os.theme/1`:** cores, textos, cards, abas e pontos de callout. Editor em Ajustes → Aparência com Aplicar/Restaurar/Exportar/Importar (`getExternalFilesDir`, sem permissão nova).

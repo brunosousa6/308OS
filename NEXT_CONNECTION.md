@@ -1,5 +1,9 @@
 # NEXT_CONNECTION — roteiro da próxima conexão com a central
 
+> **Shell-first (2026-11-27):** cada etapa física é um gate autorizado separadamente: **H1** ler (§1–2, §4, §4b) · **H2** backup (§3) ·
+> **H3** otimização ([ANDROID_OPTIMIZATION_PLAN.md](docs/ANDROID_OPTIMIZATION_PLAN.md)) · **H4** APK eval (§5) · **H5** launcher como HOME.
+> Este roteiro cobre H1 e H2. H3–H5 **não** acontecem nesta conexão.
+
 Objetivo: **levantar tudo em modo somente leitura**, sair com backups verificados e não alterar nada na central.
 Tempo estimado: 45 a 90 minutos (o backup de partições ocupa a maior parte).
 
