@@ -5,8 +5,9 @@ Tempo estimado: 45 a 90 minutos (o backup de partições ocupa a maior parte).
 
 ## 0. Antes de ir até o carro (no PC)
 - [ ] `git pull` / conferir `TASKS.md`.
-- [ ] `pwsh tools/setup_environment.ps1`: adb ok, espaço livre ≥ 35 GB se for fazer backup completo **sem** UDISK
-      (system ≈ 2 GB + demais partições). Hoje há cerca de 16 GB livres, o que **não basta** para todas as partições: liberar espaço ou usar um disco externo (`-OutDir E:\308os_backup`).
+- [ ] `pwsh tools/setup_environment.ps1`: adb ok. Espaço necessário ≈ soma das partições selecionadas × 1,1
+      (B2+B3 ≈ **3 GB**; o `07` confere sozinho antes de começar). Disco externo (`-OutDir E:\308os_backup`) só para
+      cópia de discos inteiros ou da UDISK (25 GB). Em 2026-11-27 o C: tinha 12 GB livres.
 - [ ] `pwsh tests/test_scripts.ps1` e `python -m unittest discover -s tests` passando.
 - [ ] Cabo USB A–A ou OTG, se a central expuser ADB por USB (a Wi-Fi foi intermitente). Pendrive FAT32 vazio (só para leitura de logs, nunca para atualização).
 - [ ] Motor ligado ou carregador de bateria: a sessão é longa e a central pode desligar com o ACC.
@@ -47,8 +48,11 @@ Comandos somente leitura, digitados com `Invoke-308Shell` ou `adb shell`:
 - [ ] `getprop | grep -i multiwindow` e `settings get global enable_freeform_support` → suporte a tela dividida.
 
 ## 5. Teste do APK 308 OS (opcional, 10 min, reversível)
-- [ ] `adb install android/app/build/outputs/apk/debug/app-debug.apk` (app comum, removível).
-- [ ] Abrir pelo ícone **sem** defini-lo como HOME. Validar escala a 1024×600, fluidez e memória (tela Diagnóstico).
+- [ ] Usar **somente** o flavor `eval` (sem `category.HOME`, não altera o launcher padrão):
+      `cd android; gradlew assembleEvalDebug` → `adb install android/app/build/outputs/apk/eval/debug/app-eval-debug.apk`.
+      **Nunca** instalar o flavor `launcher` nesta conexão (no 7.1 ele pode anular o HOME padrão e afetar o retorno da ré).
+- [ ] **Não** usar o botão Wi-Fi das configurações rápidas do 308 OS durante a sessão: desligar o Wi-Fi derruba o ADB.
+- [ ] Abrir pelo ícone. Validar escala a 1024×600, fluidez e memória (tela Diagnóstico).
 - [ ] Testar a ré com o 308 OS em primeiro plano: a câmera precisa continuar aparecendo.
 - [ ] Remover depois, se preferir: `adb uninstall br.os308.shell`.
 

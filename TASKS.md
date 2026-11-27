@@ -5,7 +5,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
 ## Metodologia (308OS_INSTRUCOES_CLAUDE_CODE.md)
 - [x] E1 Inventário de ambiente e ferramentas de IA (O) → docs/AI_EFFICIENCY.md
-- [~] E2 Ferramentas: Superpowers instalado (projeto); Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [B] Find Skills (`npx` negado pelo classificador de permissões)
+- [~] E2 Ferramentas: Superpowers habilitado para avaliação (projeto) — [ ] próxima sessão: comparar `/context` com e sem e desabilitar se não compensar; Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [B] Find Skills (`npx` negado pelo classificador de permissões)
 - [x] E3 8 agentes iniciais em `.claude/agents/` (modelos explícitos) — [ ] validar na próxima sessão com TASK-T01 (`test-runner`)
 - [x] E4 Memória: CLAUDE.md, TASKS.md, SESSION_HANDOFF.md, docs/decisions (ADR-001..005), docs/knowledge
 - [x] E5 8 skills próprias (3 de metodologia + 5 da fase) — carregadas e reconhecidas pela sessão
@@ -21,12 +21,13 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [B] WSL2/OpenixCard/sunxi-tools/binwalk/dtc — espaço e elevação (opt-in `-WithWSL`)
 
 ## P3 Scripts da próxima conexão
-- [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash) — 54 testes
+- [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash, fallback `partitions=`) — 55 testes
 
 ## P4 Toolkit
-- [x] Device Manager/Inspector, Backup, Firmware Explorer + fwlib, APK inspector, nwd-re, ROM Builder (experimental), Recovery (sem flash), web UI — 24 testes
+- [x] Device Manager/Inspector, Backup, Firmware Explorer + fwlib, APK inspector, nwd-re, ROM Builder (experimental), Recovery (sem flash), web UI — 25 testes
 
 ## P5 Android
+- [x] Flavors `eval` (sem HOME, para o 1º teste na central) e `launcher` (HOME)
 - [x] 308 OS Shell: 12 telas/painéis, dia/noite, APK 82 KB (release 40 KB), emulador 1024×600 sem crash, PSS 53 MB
 - [ ] (So `android-developer`) Imagem do emulador API 25 x86 (opt-in ~1 GB) e teste de compatibilidade
 - [ ] (So) Cache dos ícones play/pause no MusicCard; testes instrumentados básicos

@@ -3,8 +3,8 @@
 ## Automatizados (rodar antes de cada commit)
 | Suíte | Comando | Cobertura | Último resultado |
 |---|---|---|---|
-| Scripts PowerShell | `pwsh tests/test_scripts.ps1` | guarda (30 casos), redação, parser de partições, MapHash, **preservação binária e timeout**, fluxo simulado completo, autorização do backup, exclusão de dados pessoais, detecção de corrupção e `.part`, dry-run | 54/54 ✅ |
-| Toolkit Python | `python -m unittest discover -s tests -v` | guarda, device simulado, inspetor, props (versão adulterada), sparse ida e volta, boot.img v0–v2 byte-idêntico, IMAGEWTY sintética/cifrada, ext4, backup (retomada/negação/corrupção), Firmware Explorer (compare, zip-slip), recovery, ROM builder, Vehicle API (contrato, OBD, paridade com Java), APK inspector no APK próprio, API HTTP | 25 ✅ |
+| Scripts PowerShell | `pwsh tests/test_scripts.ps1` | guarda (30 casos), redação, parser de partições, fallback `partitions=` do cmdline, MapHash, **preservação binária e timeout**, fluxo simulado completo, autorização do backup, exclusão de dados pessoais, detecção de corrupção e `.part`, dry-run | 55/55 ✅ |
+| Toolkit Python | `python -m unittest discover -s tests -v` | guarda, device simulado, inspetor, props (versão adulterada), sparse ida e volta, boot.img v0–v2 byte-idêntico, IMAGEWTY sintética/cifrada, ext4, backup (retomada/negação/corrupção), Firmware Explorer (compare, zip-slip), recovery, ROM builder, Vehicle API (contrato, OBD, paridade com Java), APK inspector no APK próprio (flavor eval sem HOME), API HTTP | 25 ✅ |
 | App Android (JVM) | `cd android; gradlew testDebugUnitTest` | modelo simulado × contrato, paridade com Python, alertas, OBD, provider NWD bloqueado, presets de EQ, balance/fader | 7/7 ✅ |
 
 ## Emulador (interface)

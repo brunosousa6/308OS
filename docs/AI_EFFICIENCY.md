@@ -5,7 +5,7 @@ Data: 2026-11-27 · Claude Code 2.1.332 · Windows 11 · sessão principal: Opus
 ## Inventário
 | Ferramenta | Versão | Origem/licença | Estado | Escopo |
 |---|---|---|---|---|
-| Superpowers | commit `22f0b463` | marketplace oficial `claude-plugins-official` → github.com/obra/superpowers | instalado | projeto |
+| Superpowers | commit `22f0b463` | marketplace oficial `claude-plugins-official` → github.com/obra/superpowers | **habilitado para avaliação** (ainda sem medição) | projeto |
 | Graphify (`graphifyy`) | 0.9.108 | pip, Apache-2.0 | em uso, só local | projeto |
 | RTK | 1.2.0 | winget `rtk-ai.rtk` | em uso explícito | — |
 | Context Mode | 2.1.10 | npm, Elastic-2.0 | CLI presente; não configurado | pendente de autorização (hooks globais) |
@@ -30,7 +30,7 @@ Ganho esperado maior quando houver fontes descompiladas dos APKs NWD (índice se
 | Nível | Executor | Uso nesta sessão |
 |---|---|---|
 | 0 | scripts | testes, inventário de ambiente, simulação, inspeção de APK, grafo |
-| 1 | Haiku | `web-fetch` (pesquisa de páginas) — 1 chamada |
+| 1 | (modelo não verificado) | agente `web-fetch` (pesquisa de páginas) — 1 chamada |
 | 2 | Sonnet | — (agentes do projeto criados; disponíveis a partir da próxima sessão) |
 | 3 | Opus | sessão principal (arquitetura, código, revisão) |
 

@@ -5,7 +5,7 @@
 **Decisão.**
 | Ferramenta | Decisão | Escopo |
 |---|---|---|
-| Superpowers (marketplace oficial, commit fixado `22f0b46`) | instalado | projeto (`.claude/settings.json`) — ativo na próxima sessão |
+| Superpowers (marketplace oficial, commit fixado `22f0b46`) | **habilitado para avaliação**; desabilitar se `/context` mostrar custo sem ganho | projeto (`.claude/settings.json`) — ativo na próxima sessão |
 | Graphify 0.9.108 (já instalado) | adotado apenas em modo local (`update --no-cluster`, `cluster-only --no-label`); `.graphifyignore` exclui firmware, backups, builds e binários | projeto (`graphify-out/`, fora do Git) |
 | RTK 1.2.0 (já instalado) | uso **explícito** (`rtk test`, `rtk git status`); sem hook | nenhum arquivo alterado |
 | Context Mode 2.1.10 (CLI já instalado) | **pendente de autorização**: `setup` altera hooks globais; licença Elastic-2.0 | — |
