@@ -3,26 +3,30 @@
 **Sessão:** 2026-11-27 (Opus 5.5, arquiteto) · **Fase:** offline
 
 ## Concluído nesta sessão
-- Fundação do repositório, P1 pesquisa (6 documentos), P2 laboratório, P3 scripts (55 testes), P4 toolkit (25 testes),
-  P5 app Android (7 testes JVM, emulador validado), P6 Vehicle API, documentação §14 completa, NEXT_CONNECTION.md.
-- Metodologia multiagente: 8 agentes, 8 skills, ADR-001..005, AI_EFFICIENCY.md, Superpowers (projeto, em avaliação), grafo Graphify local.
-- APK em dois flavors: `eval` (sem HOME, seguro) e `launcher` (HOME). Fallback do mapa de partições via `partitions=` do cmdline.
+- Fundação, P1–P6, documentação §14, NEXT_CONNECTION.md; metodologia multiagente (8 agentes, 8 skills, ADR-001..005).
+- **Hooks globais autorizados:** RTK (`rtk hook claude`, hook-only) e Context Mode (plugin, só Claude Code). Backup em
+  `~/.claude/backups/pre-hooks-20261127-104531/`; reversão no ADR-005. RTK exclui `git diff/show/status` e `gradle` (filtros com perda).
+  `autoMode.allow` acrescentado pelo `claude plugin install` foi removido (não autorizado).
+- **Modelos confirmados** pelos transcripts (`python tools/agent_models.py`): Haiku (test-runner), Sonnet (toolkit-developer,
+  android-developer, code-reviewer), Opus (principal).
+- OBD ELM327 em Python (`toolkit/obd_elm.py`, só leitura, replay), bootanimation (`tools/gen_bootanimation.py`), cache de ícones do MusicCard,
+  correção do `decode` OBD (Python/Java) e da faixa SIMULADO do toolkit web.
 
 ## Arquivos-chave
-`TASKS.md` · `NEXT_CONNECTION.md` · `docs/decisions/` · `docs/AI_EFFICIENCY.md` · `.claude/agents/` · `.claude/skills/`
+`TASKS.md` · `STATUS.md` · `NEXT_CONNECTION.md` · `docs/decisions/ADR-005-ferramentas-ia.md` · `docs/AI_EFFICIENCY.md` ·
+`tools/agent_models.py` · `tools/hook_compat.py` · `tools/token_savings.py`
 
 ## Testes (último resultado)
-Python 25/25 OK (inclui eval sem HOME) · PowerShell 55/55 · Android JVM 7/7 · emulador sem crash.
+Python 57/57 · PowerShell 55/55 · Android JVM 8/8 (`testEvalDebugUnitTest`).
 
 ## Bloqueios
-Hardware H1–H4 (central offline). Autorização E1 e E3 (Context Mode, hook RTK global); E2 Find Skills resolvido. Ambiente E4 (AOSP).
+Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
 
 ## Decisões pendentes do usuário
-1. Autorizar ou não os hooks globais (Context Mode / RTK).
-2. Disco C: com **12 GB livres** (98%). O AVD `os308_t3` ocupa 4,0 GB; remova-o se precisar: `avdmanager delete avd -n os308_t3`.
-3. Superpowers foi habilitado só para avaliação: decidir se mantém após a medição (TASKS E2).
+1. Superpowers e Context Mode: manter após medir `/context` numa sessão nova?
+2. Conexão OBD real (`--obd-host`) só quando houver adaptador e autorização; nunca testada em hardware.
 
 ## Próxima ação
-1. Nova sessão: confirmar que os agentes carregaram; rodar TASK-T01 com `test-runner` (Haiku) e registrar o modelo em AI_EFFICIENCY.md.
-2. Delegar em paralelo (≤ 3): `toolkit-developer` → Obd2Provider Python com transcrições simuladas; `android-developer` → bootanimation e cache de ícones; `code-reviewer` → revisão geral.
-3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca.
+1. Nova sessão: `/context` para confirmar o MCP do Context Mode e o custo fixo; `python tools/hook_compat.py` se RTK/Context Mode forem atualizados.
+2. `code-reviewer`: revisão completa do repositório antes da 1ª conexão. `android-developer`: Obd2VehicleProvider Java (paridade com obd_elm).
+3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca (scripts passam inalterados pelos hooks, verificado).

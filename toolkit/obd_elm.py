@@ -538,7 +538,7 @@ def make_obd_provider(replay: str | None = None, host: str | None = None, port: 
     """Fábrica para o CLI/servidor. Retorna None se nenhuma opção OBD foi pedida. Não conecta."""
     chosen = [x for x in (replay, host, serial_port) if x]
     if len(chosen) > 1:
-        raise ObdError("use apenas um entre --obd-replay, --obd-host e --obd-serial")
+        raise ObdError("use apenas uma fonte OBD (--obd-replay ou --obd-host; serial só pela API Python, sem flag no CLI)")
     if replay:
         return ElmObdProvider(ReplayTransport.from_file(replay))
     if host:

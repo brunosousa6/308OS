@@ -23,7 +23,11 @@ class App:
         self.lock = threading.Lock()
 
     def status(self) -> dict:
-        return {"simulated": self.backend.simulated, "serial": self.backend.serial, "version": "0.1.0"}
+        # qualquer fonte simulada (backend ADB ou veículo: SimulatedProvider/replay) liga a faixa SIMULADO
+        transport = getattr(self.vehicle, "transport", None)
+        vehicle_sim = getattr(transport, "simulated", True) if transport is not None else isinstance(self.vehicle, SimulatedProvider)
+        return {"simulated": bool(self.backend.simulated or vehicle_sim), "device_simulated": self.backend.simulated,
+                "vehicle_simulated": bool(vehicle_sim), "serial": self.backend.serial, "version": "0.1.0"}
 
     def route(self, method: str, path: str, query: dict, body: dict) -> tuple[int, dict | str]:
         b = self.backend

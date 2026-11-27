@@ -5,11 +5,11 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
 ## Metodologia (308OS_INSTRUCOES_CLAUDE_CODE.md)
 - [x] E1 Inventário de ambiente e ferramentas de IA (O) → docs/AI_EFFICIENCY.md
-- [~] E2 Ferramentas: Superpowers habilitado para avaliação (projeto) — [ ] próxima sessão: comparar `/context` com e sem e desabilitar se não compensar; Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [x] Find Skills instalado no projeto (`skills-lock.json`)
-- [x] E3 8 agentes iniciais em `.claude/agents/` (modelos explícitos) — [ ] validar na próxima sessão com TASK-T01 (`test-runner`)
+- [~] E2 Ferramentas: [x] RTK hook global (exclusões de filtros com perda) · [x] Context Mode (plugin, só Claude Code) · [x] Find Skills · [x] compatibilidade validada por simulação (`tools/hook_compat.py`) — [ ] próxima sessão: `/context` com e sem Superpowers/Context Mode; confirmar MCP do Context Mode carregado
+- [x] E3 8 agentes em `.claude/agents/` — modelos **confirmados pelos transcripts** (`tools/agent_models.py`): Haiku (test-runner), Sonnet (toolkit-developer, android-developer, code-reviewer)
 - [x] E4 Memória: CLAUDE.md, TASKS.md, SESSION_HANDOFF.md, docs/decisions (ADR-001..005), docs/knowledge
 - [x] E5 8 skills próprias (3 de metodologia + 5 da fase) — carregadas e reconhecidas pela sessão
-- [~] E6 Benchmarks iniciais (bytes) — [ ] medir tokens e distribuição por modelo após os agentes ativos
+- [x] E6 Benchmarks: bytes por comando (RTK −14% no conjunto do projeto) e tokens por modelo (docs/AI_EFFICIENCY.md)
 
 ## P1 Pesquisa (firmware, BSP, Android)
 - [x] FIRMWARE_RESEARCH, FIRMWARE_CATALOG, BSP_RESEARCH, KERNEL_RESEARCH, ANDROID_COMPATIBILITY, ANDROID_UPGRADE (matriz)
@@ -24,23 +24,27 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash, fallback `partitions=`) — 55 testes
 
 ## P4 Toolkit
-- [x] Device Manager/Inspector, Backup, Firmware Explorer + fwlib, APK inspector, nwd-re, ROM Builder (experimental), Recovery (sem flash), web UI — 25 testes
+- [x] Device Manager/Inspector, Backup, Firmware Explorer + fwlib, APK inspector, nwd-re, ROM Builder (experimental), Recovery (sem flash), web UI — 27 testes
+- [x] Faixa SIMULADO segue também a origem dos dados do veículo (`/api/status`: device_simulated/vehicle_simulated)
 
 ## P5 Android
 - [x] Flavors `eval` (sem HOME, para o 1º teste na central) e `launcher` (HOME)
-- [x] 308 OS Shell: 12 telas/painéis, dia/noite, APK 82 KB (release 40 KB), emulador 1024×600 sem crash, PSS 53 MB
+- [x] 308 OS Shell: 12 telas/painéis, dia/noite, APK eval debug 94 KB, emulador 1024×600 sem crash, PSS 53 MB
 - [ ] (So `android-developer`) Imagem do emulador API 25 x86 (opt-in ~1 GB) e teste de compatibilidade
-- [ ] (So) Cache dos ícones play/pause no MusicCard; testes instrumentados básicos
-- [ ] (So) `assets/bootanimation/` (desc.txt + frames gerados por script)
+- [x] (So) Cache dos ícones play/pause e da capa no MusicCard
+- [ ] (So) Testes instrumentados básicos (precisa de emulador/dispositivo)
+- [x] (So) `tools/gen_bootanimation.py` → `assets/bootanimation/build/` (zip STORE, 1024×600, 24 fps; instalação PROIBIDA nesta fase) — 6 testes
 
 ## P6 Vehicle API / NWD
 - [x] Contrato JSON + Java + Python, paridade testada; OBD decoder; NWD bloqueado
-- [ ] (So `toolkit-developer`) Obd2Provider real em Python (ELM327 via socket/serial) com transcrições simuladas
+- [x] (So) `toolkit/obd_elm.py`: ELM327 TCP/serial/replay, lista fechada de comandos (AT de init + modo 01), 5 transcrições SIMULADO, `--obd-replay`/`--obd-host` — 24 testes; hardware não verificado
+- [x] `decode` Python/Java: rejeita resposta truncada e aceita ATS0 (achado da revisão; paridade testada)
+- [ ] (So) Obd2VehicleProvider Java (transporte/polling), hoje só o decoder
 - [B] NwdVehicleProvider — aguarda APKs (H2)
 
 ## P7 Consolidação
 - [x] Documentação obrigatória (§14) completa · NEXT_CONNECTION.md
-- [ ] (So `code-reviewer`) Revisão completa do código antes da primeira conexão
+- [~] (So `code-reviewer`) Revisão do diff 95da252..HEAD feita (sem críticos; 1 importante e 2 menores corrigidos) — [ ] revisão completa do repositório antes da 1ª conexão
 
 ## Bloqueios de hardware
 | # | Atividade | Motivo | Desbloqueio |
@@ -53,6 +57,4 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 ## Bloqueios de ambiente/autorização
 | # | Item | Ação do usuário |
 |---|---|---|
-| E1 | Context Mode `setup` (hooks globais) | autorizar ou recusar |
-| E3 | RTK hook global (`rtk init -g`) | opcional; hoje o uso é explícito |
 | E4 | AOSP (estratégia C) | máquina Linux com ~400 GB |

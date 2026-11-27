@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 10:45 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 13
+**Última atualização:** 2026-11-27 11:03 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 17
 
 ---
 
@@ -14,13 +14,13 @@
 | Pesquisa de firmware / BSP / Android | ██████░░░░ 60% | 🟡 | Rodada 1 concluída; as threads XDA/4PDA bloqueiam a leitura automatizada |
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 90% | 🟢 | Prontos e testados em simulação; falta só a execução real |
-| 308 OS Toolkit | ████████░░ 80% | 🟢 | Todos os módulos funcionam em simulação; ROM Builder experimental |
-| App Android (308 OS Shell) | ███████░░░ 70% | 🟢 | 12 telas, dia/noite, flavors eval/launcher; falta validar na central |
-| 308 Vehicle API | ██████░░░░ 60% | 🟡 | Simulado + decodificador OBD; provider NWD bloqueado |
+| 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
+| App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
+| 308 Vehicle API | ███████░░░ 70% | 🟡 | Simulado + OBD ELM327 em Python (só leitura, replay); Java só decoder; NWD bloqueado |
 | Engenharia reversa NWD | ██░░░░░░░░ 20% | 🔴 | Ferramentas prontas; aguardam os APKs da central |
 | Backup e recuperação | ██░░░░░░░░ 20% | 🔴 | Plano e ferramentas prontos; nenhum backup real nem caminho de recuperação testado |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
-| Metodologia multiagente | ████████░░ 80% | 🟢 | Agentes e skills ativos; validação de modelos pendente |
+| Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
 Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decisão
 
@@ -28,14 +28,14 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit) | 25/25 ✅ |
+| Testes Python (toolkit, OBD, bootanimation) | 57/57 ✅ |
 | Testes PowerShell (scripts) | 55/55 ✅ |
-| Testes Android JVM | 7/7 ✅ |
+| Testes Android JVM | 8/8 ✅ |
 | Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
-| APK | eval/launcher debug ~82 KB · release ~40 KB · minSdk 25 |
+| APK | eval debug 94 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
-| Disco C: | 12 GB livres (98%) ⚠️ |
+| Disco C: | 77 GB livres (84%) |
 
 ## Decisões vigentes
 
@@ -52,8 +52,6 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | # | Bloqueio | Tipo | Desbloqueio |
 |---|---|---|---|
 | H1–H4 | Mapa de partições, APKs NWD, teste do APK, backup/recuperação | hardware | Próxima conexão (NEXT_CONNECTION.md) |
-| E1 | Context Mode (`setup` altera hooks globais) | autorização | Decisão do usuário |
-| E3 | Hook global do RTK | autorização | Opcional |
 | E4 | Build AOSP (estratégia C) | ambiente | Máquina Linux com cerca de 400 GB |
 
 ## Riscos principais
@@ -64,18 +62,33 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | ADB por Wi-Fi intermitente | Sessão de coleta interrompida | Retry/reconexão nos scripts; preferir cabo; não mexer no Wi-Fi pelo app |
 | Protocolo NWD/MCU desconhecido | Sem dados reais do carro | nwd-re + provider OBD-II independente |
 | Mali-400 (somente GLES 2.0) | Android ≥ 12 inviável | Mirar 7.1 (ROM) e 10/11 (pesquisa) |
-| Disco quase cheio | Builds e backups falham | O `07` confere o espaço antes; AVD de 4 GB removível |
+| Hooks globais (RTK/Context Mode) alteram saídas | Decisão tomada sobre saída truncada | Filtros com perda excluídos; avisos `rtk recall`; reversão no ADR-005 |
 
 ## Próximos passos
 
-1. Validar os agentes do projeto (TASK-T01 com `test-runner`/Haiku) e medir a distribuição por modelo.
-2. Delegar em paralelo: Obd2Provider em Python (`toolkit-developer`), bootanimation e otimização do MusicCard (`android-developer`), revisão geral (`code-reviewer`).
+1. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
+2. Revisão completa do repositório (`code-reviewer`) e Obd2VehicleProvider Java (`android-developer`).
 3. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
 4. **Na próxima conexão:** seguir NEXT_CONNECTION.md, só leitura, usando o APK `eval`.
 
 ---
 
 ## Diário
+
+### 2026-11-27 11:03 — Hooks globais, modelos confirmados, OBD, bootanimation (`2575f08`…)
+- **RTK** com hook global (`--hook-only`) e **Context Mode** como plugin, ambos autorizados pelo usuário. Backup prévio em `~/.claude/backups/pre-hooks-20261127-104531/`. Reversão descrita no ADR-005.
+- **Filtros com perda:** `rtk git diff` cortava diffs e `rtk gradlew` escondia a causa da falha. `diff`, `show`, `status` e `gradle` ficaram fora da reescrita.
+- **Chave removida:** o `claude plugin install` acrescentou `autoMode.allow` ao settings global, o que não estava autorizado.
+- **Compatibilidade:** sem conflito entre os hooks. `adb` e os scripts da próxima conexão passam inalterados. O Context Mode nega `WebFetch` (o `research-assistant` recebeu `ctx_index`/`ctx_search`). Economia: −14% em bytes no conjunto de comandos do projeto.
+- **Modelos confirmados** pelos transcripts (`tools/agent_models.py`): `test-runner` → Haiku; `toolkit-developer`, `android-developer` e `code-reviewer` → Sonnet; sessão principal → Opus.
+- **Sonnet entregou:**
+  - cliente OBD ELM327 em Python com guarda somente-leitura (revisada: fechada);
+  - bootanimation gerada por script;
+  - cache de ícones no MusicCard.
+- **Corrigido após a revisão:**
+  - `decode` OBD truncado (IndexError no Python, valor falso no Java);
+  - faixa SIMULADO ausente com `--obd-replay`;
+  - comando de teste Android ambíguo (`testEvalDebugUnitTest`).
 
 ### 2026-11-27 10:45 — Find Skills instalado no projeto
 - O usuário executou `npx skills add vercel-labs/skills --skill find-skills -a claude-code`; instalado em `.claude/skills/find-skills/`, com origem fixada em `skills-lock.json` (commit `e7fd0e9`). Bloqueio E2 resolvido.

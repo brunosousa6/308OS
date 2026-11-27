@@ -5,7 +5,7 @@
   "_comment": "Contrato comum entre Java (android/) e Python (toolkit/). Fontes 'obd2' citam PIDs padrão SAE J1979 (públicos). Fontes 'nwd' são DESCONHECIDAS até a engenharia reversa: nenhum protocolo NWD/CAN é presumido aqui.",
   "providers": {
     "simulated": { "status": "implementado", "description": "ciclo de condução sintético e determinístico" },
-    "obd2_elm327": { "status": "esqueleto", "description": "adaptador ELM327 Bluetooth/Wi-Fi, PIDs SAE J1979 modo 01" },
+    "obd2_elm327": { "status": "python: replay testado, hardware não verificado; java: esqueleto", "description": "adaptador ELM327 Bluetooth/Wi-Fi, PIDs SAE J1979 modo 01 (somente leitura; toolkit/obd_elm.py)" },
     "nwd": { "status": "bloqueado", "description": "dados que o firmware NWD/MCU já publica — formato desconhecido" }
   },
   "signals": [

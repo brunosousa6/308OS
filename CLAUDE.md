@@ -26,4 +26,5 @@ Economia: skill `308os-token-efficiency` (`rtk test`, `graphify query/affected`;
 - Toolkit: `python -m toolkit --simulate` → http://127.0.0.1:8308 · `python -m toolkit nwd-re <apks> --jadx`
 - APK: `cd android && gradlew assembleEvalDebug` (eval = sem HOME; `assembleLauncherDebug` = HOME) com `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot` (o `java` do PATH é 1.8)
 - Grafo: `graphify update . --no-cluster` (binário em `%APPDATA%\Python\Python314\Scripts`)
-- Disco C: com cerca de 12 GB livres (98%): evitar downloads grandes.
+- Disco C: ~77 GB livres (84%, medido 2026-11-27 11:02).
+- Hooks globais ativos: RTK (`rtk hook claude`, exclui git diff/show/status e gradle) e Context Mode (nega WebFetch → `ctx_index`/`ctx_search`). Reversão: ADR-005.

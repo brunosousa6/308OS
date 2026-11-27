@@ -108,11 +108,14 @@ async function loadRec() { const d = await api("/api/recovery"); $("rec").textCo
 async function loadVeh() {
   const s = await api("/api/vehicle");
   const pick = {"Velocidade (km/h)":s.speed_kmh, RPM:s.rpm, Marcha:s.gear, "Motor (°C)":s.coolant_temp_c, "Externa (°C)":s.outside_temp_c, "Combustível (%)":s.fuel_level_pct,
-    "Autonomia (km)":s.range_km, "Consumo inst. (L/100)":s.instant_consumption_l100, "Consumo médio (L/100)":s.avg_consumption_l100, "Viagem (km)":s.trip_km, "Bateria (V)":s.battery_v, Fonte:s.source};
+    "Autonomia (km)":s.range_km, "Consumo inst. (L/100)":s.instant_consumption_l100, "Consumo médio (L/100)":s.avg_consumption_l100, "Viagem (km)":s.trip_km, "Bateria (V)":s.battery_v, Fonte:s.source,
+    Dados: s.simulated === false ? "REAL (não verificado)" : "SIMULADO"};
+  // regra 3: a faixa acompanha a origem dos dados do veículo, não só o backend ADB
+  if (s.simulated !== false) $("sim").style.display = "block";
   $("veh").innerHTML = Object.entries(pick).map(([k,v]) => `<div class="card"><div class="k">${k}</div><div class="v big">${esc(v)}</div></div>`).join("");
   $("alerts").innerHTML = s.alerts.length ? s.alerts.map(a => `<div class="${a.level === "critical" ? "bad" : "warn"}">${esc(a.text)}</div>`).join("") : '<span class="ok">Sem alertas</span>';
 }
-async function init() { const st = await api("/api/status"); $("sim").style.display = st.simulated ? "block" : "none"; $("serial").textContent = (st.serial || "sem dispositivo") + (st.simulated ? " · simulação" : ""); }
+async function init() { const st = await api("/api/status"); $("sim").style.display = st.simulated ? "block" : "none"; $("serial").textContent = (st.serial || "sem dispositivo") + (st.device_simulated ? " · simulação" : ""); }
 init(); show("device");
 </script>
 </body>

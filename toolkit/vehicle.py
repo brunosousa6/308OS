@@ -87,6 +87,8 @@ def alerts(s: dict) -> list[dict]:
 class Obd2Provider:
     """Decodificador de respostas ELM327 (modo 01). Fórmulas SAE J1979 — públicas."""
     source = "obd2_elm327"
+    # bytes de dados por PID (SAE J1979); usado para rejeitar respostas truncadas
+    PID_LEN = {0x04: 1, 0x05: 1, 0x0C: 2, 0x0D: 1, 0x0F: 1, 0x10: 2, 0x11: 1, 0x2F: 1, 0x42: 2, 0x46: 1}
     PIDS = {
         0x04: ("engine_load_pct", lambda b: b[0] * 100 / 255),
         0x05: ("coolant_temp_c", lambda b: b[0] - 40),
@@ -103,15 +105,23 @@ class Obd2Provider:
     @classmethod
     def decode(cls, response: str) -> tuple[str, float] | None:
         """Ex.: '41 0D 3C' -> ('speed_kmh', 60). Ignora prompts e eco."""
-        tok = [t for t in response.replace(">", " ").replace("\r", " ").split() if len(t) == 2]
+        tok = []
+        for t in response.replace(">", " ").replace("\r", " ").replace("\n", " ").split():
+            if len(t) == 2:
+                tok.append(t)
+            elif len(t) > 2 and len(t) % 2 == 0 and all(ch in "0123456789abcdefABCDEF" for ch in t):
+                tok.extend(t[k:k + 2] for k in range(0, len(t), 2))  # resposta compacta (ATS0): '410D3C'
         try:
             bs = [int(t, 16) for t in tok]
         except ValueError:
             return None
         for i in range(len(bs) - 1):
             if bs[i] == 0x41 and bs[i + 1] in cls.PIDS:
+                data = bs[i + 2:]
+                if len(data) < cls.PID_LEN[bs[i + 1]]:
+                    return None  # resposta truncada: não inventar valor
                 name, f = cls.PIDS[bs[i + 1]]
-                return name, round(f(bs[i + 2:]), 2)
+                return name, round(f(data), 2)
         return None
 
 

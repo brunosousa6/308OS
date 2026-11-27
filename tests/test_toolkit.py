@@ -277,6 +277,14 @@ class TestVehicle(unittest.TestCase):
         self.assertEqual(Obd2Provider.decode("41 05 7B"), ("coolant_temp_c", 83))
         self.assertIsNone(Obd2Provider.decode("NO DATA"))
 
+    def test_obd_decode_truncado_e_compacto(self):
+        # resposta truncada não pode virar IndexError nem valor inventado (achado da revisão)
+        for r in ("41 0D", "41 0C", "41 0C 1A", "41 42 30"):
+            self.assertIsNone(Obd2Provider.decode(r), r)
+        # ATS0 (sem espaços)
+        self.assertEqual(Obd2Provider.decode("410D3C"), ("speed_kmh", 60))
+        self.assertEqual(Obd2Provider.decode("410C1AF8\r>"), ("rpm", 1726.0))
+
 
 class TestApkInspect(unittest.TestCase):
     APK = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "launcher" / "debug" / "app-launcher-debug.apk"
@@ -301,6 +309,24 @@ class TestApkInspect(unittest.TestCase):
 
 
 class TestServer(unittest.TestCase):
+    def test_status_faixa_segue_origem_do_veiculo(self):
+        """Regra 3: replay OBD sem --simulate ainda liga a faixa; OBD real com backend simulado separa os campos."""
+        from toolkit.server import App
+        from toolkit.obd_elm import ElmObdProvider, ReplayTransport
+
+        class FakeReal:  # só o atributo usado pelo status; nada abre conexão
+            simulated = False
+
+        app = App(simulate=True, vehicle=ElmObdProvider(ReplayTransport.from_file(str(ROOT / "simulation" / "obd" / "happy_path.txt"))))
+        st = app.status()
+        self.assertTrue(st["simulated"]); self.assertTrue(st["vehicle_simulated"])
+        app.backend.simulated = False  # emula backend real sem conectar
+        self.assertTrue(app.status()["simulated"], "replay sem --simulate precisa manter a faixa")
+        app = App(simulate=True)
+        app.vehicle = type("P", (), {"transport": FakeReal()})()
+        st = app.status()
+        self.assertFalse(st["vehicle_simulated"]); self.assertTrue(st["device_simulated"])
+
     def test_api(self):
         from http.server import ThreadingHTTPServer
         from toolkit.server import App, make_handler

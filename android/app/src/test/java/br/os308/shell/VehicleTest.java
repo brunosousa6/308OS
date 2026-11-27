@@ -64,6 +64,14 @@ public class VehicleTest {
     }
 
     @Test
+    public void obdDecoderTruncadoECompacto() {
+        // mesma tabela de casos que tests/test_toolkit.py (paridade)
+        for (String r : new String[] {"41 0D", "41 0C", "41 0C 1A", "41 42 30"}) assertNull(r, Obd2Decoder.decode(r));
+        assertEquals(60f, Obd2Decoder.decode("410D3C").value, 0.01f);
+        assertEquals(1726f, Obd2Decoder.decode("410C1AF8\r>").value, 0.01f);
+    }
+
+    @Test
     public void nwdProviderIsBlockedAndInventsNothing() {
         VehicleProvider p = new NwdVehicleProvider();
         assertEquals(VehicleProvider.Status.BLOCKED, p.status());
