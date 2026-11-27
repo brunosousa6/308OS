@@ -22,6 +22,7 @@ import br.os308.shell.core.Ui;
 public final class EqScreen extends Screen {
     private AudioEngine engine;
     private LinearLayout eqBody, bands;
+    private LinearLayout sessionBox;   // efeitos de sessão (graves): no card da direita, para não apertar as bandas
     private TextView status, expBtn;
 
     public EqScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -43,6 +44,8 @@ public final class EqScreen extends Screen {
             refresh();
         });
         expBtn.setTextSize(15);
+        expBtn.setMinHeight(ui.dp(44));
+        expBtn.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
         eq.addView(expBtn, ui.matchW());
         eqBody = ui.col();    // controles reais do EQ: só existem quando há sessão-alvo
         eq.addView(eqBody, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
@@ -58,6 +61,8 @@ public final class EqScreen extends Screen {
         }
         amp.addView(ui.text(AudioPolicy.nwdStatus(), 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 12, 0, 12));
         amp.addView(ui.button("Abrir áudio NWD", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.matchW());
+        sessionBox = ui.col();
+        amp.addView(sessionBox, ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (Apps.installed(host, Apps.VIPER)) amp.addView(ui.button("ViPER4Android", false, v -> Apps.launch(host, Apps.VIPER)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(amp);
@@ -97,6 +102,7 @@ public final class EqScreen extends Screen {
         expBtn.setBackground(ui.round(exp ? ui.p.warn : ui.p.surface2, 14));
         expBtn.setTextColor(exp ? ui.p.accentText : ui.p.text);
         eqBody.removeAllViews();
+        sessionBox.removeAllViews();
         if (!AudioPolicy.eqAvailable(mode)) return;
         if (!engine.open()) {
             eqBody.addView(ui.text("EQ de software indisponível neste dispositivo" + (engine.error() == null ? "." : ": " + engine.error()), 15, ui.p.warn, false));
@@ -116,11 +122,11 @@ public final class EqScreen extends Screen {
         for (String name : EqPresets.PRESETS.keySet()) {
             if (i++ % 4 == 0) {
                 presets = ui.row();
-                eqBody.addView(presets, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 8, 0, 6));
+                eqBody.addView(presets, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 6, 0, 4));
             }
             TextView b = ui.button(name, false, v -> { engine.applyPreset(name); refresh(); });
             b.setTextSize(16);
-            b.setMinHeight(ui.dp(56));
+            b.setMinHeight(ui.dp(44));
             presets.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
         }
         if (i % 4 != 0) presets.addView(new View(ui.ctx()), Ui.weight(4 - i % 4));
@@ -153,7 +159,7 @@ public final class EqScreen extends Screen {
             col.addView(ui.label(hz >= 1000 ? (hz / 1000) + "k" : String.valueOf(hz)));
             bands.addView(col, Ui.weight(1));
         }
-        eqBody.addView(slider("Graves (efeito de sessão)", 0, 1000, engine.bassStrength(), v -> engine.setBass(v)), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        sessionBox.addView(slider("Graves (efeito de sessão)", 0, 1000, engine.bassStrength(), v -> engine.setBass(v)), ui.matchW());
     }
 
     @Override public void onShow() { refresh(); }

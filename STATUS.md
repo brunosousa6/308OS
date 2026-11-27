@@ -93,6 +93,21 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: galeria E6, roteiro com gates D1–D6 e direção visual do usuário
+- **Galeria** em `diagnostics/gallery_20261127/` (21 PNG + `gallery.md`, ignorados pelo Git).
+  - **Ambiente:** AVD `os308_t3`, **API 36 x86_64**, 1024×600@160, 2 GB. Não equivale à central (API 25, ARMv7) e serve só para layout.
+  - Sempre `adb -s emulator-5554`; nenhum outro alvo.
+- **Memória:** PSS 53,6 MB (baseline 53 MB no mesmo AVD), heap Java 10,8 MB (antes 13,7 MB).
+- **Corrigido:** as bandas do EQ colapsavam; o motivo de "sem mídia" aparecia cortado; "SIMULADO" saía duplicado.
+- **Testes e APK:** JVM 59/59; APK eval SHA-256 `4425e69e…00f4c0`.
+- **NEXT_CONNECTION §3:**
+  - tabela de gates D1–D6;
+  - lotes reais (`-Batch small-critical`/`system`) no lugar dos nomes antigos `boot0`/`uboot`;
+  - regiões fora do by-name, `alog` sem lote e `carconfig` rw;
+  - sequência: mapa → lote crítico → 08 → system → 08 → eventos → projeção → APK.
+- **Direção visual do usuário:** 3 mockups (Início, Computador de bordo, Tela dividida); tudo editável; logo Peugeot e foto do 308 branco com animação de porta.
+  - Marca e fotos ficam num pacote local `assets_local/` (ignorado pelo Git: marca registrada e imagens do usuário).
+
 ### 2026-11-27 — Fase 1B: E2, falso "OK" corrigido e política de backup opcional
 - **Causa raiz (`toolkit-developer`, Sonnet; revisado pelo Opus):**
   - `run_diagnostics.ps1:51` marcava a etapa como `ok` sempre que o corpo retornava, sem ler o manifesto.

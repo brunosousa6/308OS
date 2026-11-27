@@ -32,6 +32,24 @@ Executa as etapas 01→06 e 09. Gera `diagnostics/session_*/REPORT.md`.
 - [ ] Confirmar se `apks/` contém os APKs NWD. Se algum vier sem `classes.dex` (odexado), coletar também `oat/arm/*.odex` (listado em `packages.json → dir_listing`).
 
 ## 3. Revisão do mapa e backup de partições (20–60 min) — exige decisão do usuário
+
+### Gates de decisão (STATUS.md → "Decisões pendentes")
+| Gate | Sem decisão | Com decisão |
+|---|---|---|
+| **D1** regra de hash | padrão atual: sem `sha256sum` na central, o resultado é PARCIAL | (a) `-HashPolicy sha1-origin+sha256` no 07 e `-AcceptHashPolicy` no 08 · (b) acrescentar `-DoubleRead` |
+| **D2** lotes | não rodar o 07 | 1ª execução `-Batch small-critical` (10 partições, ~280 MB); 2ª execução `-Batch system` (2 GB) |
+| **D3** conexão | Wi-Fi atual com retry | hotspot ou roteador perto do carro |
+| **D4** eventos físicos | pular o §4 | `10_observe_nwd.ps1 -Snapshot` durante ré, volante, volume e porta |
+| **D5** APK eval | não instalar | somente depois de um backup ÍNTEGRO |
+| **D6** hooks | ADR-005 | — |
+
+**Mapa real (sessão 121524):** 16 partições by-name, MapHash `43360f21a22b85cf` (histórico: reconfirmar no passo 2).
+- Fora do by-name, só registradas pelo 07 (`regions_outside_by_name`, `included=false`): `mmcblk0boot0/1` (4 MiB cada) e `mmcblk0p3`.
+- `alog` (80 MiB) não está em nenhum lote.
+- `carconfig` está montada **rw** em `/nwdappconfig`. Uma divergência de hash nela pode vir de escrita durante a leitura.
+
+**Sequência:** identificação + mapa (§2) → lote `small-critical` → verificação (08) → lote `system` → verificação → observação de eventos (§4) → projeção (§4b) → APK (§5, D5).
+
 Somente depois de revisar o mapa de partições do REPORT, **na mesma sessão** do passo 2:
 ```powershell
 pwsh scripts/run_diagnostics.ps1 -Ip <IP> -SessionDir diagnostics\session_<...> -SkipTo 7 -Backup -Authorize -MapHash <hash> [-Partitions boot,env,...]
@@ -43,7 +61,7 @@ O que o 07 faz antes do primeiro `dd`:
 - **Reconexão:** se a conexão cair durante uma partição, reconecta e relê, até `-MaxRetries` vezes (padrão 2, máximo 5). A leitura é idempotente.
 
 Notas:
-- [ ] A ordem segue o mapa; `-Partitions` só escolhe **quais** partições. Para garantir as pequenas primeiro, faça duas execuções: a primeira com `-Partitions boot0,uboot,boot-resource,env,boot,recovery,misc` e a segunda sem `-Partitions`.
+- [ ] A ordem segue o mapa; `-Batch`/`-Partitions` só escolhem **quais** partições (são exclusivos). Para garantir as pequenas primeiro, faça duas execuções: `-Batch small-critical` (`bootloader, env, boot, nwdprivate, carconfig, Reserve0, persistent, nwdconfig, misc, recovery`) e depois `-Batch system`.
 - [ ] Ficam **de fora por padrão**, pelo ponto de montagem e pelo nome: `UDISK`, `userdata`, `data`, `cache`, `frp`, `private`, `metadata` (também com sufixo `_a`/`_b`).
   - O motivo da exclusão fica em `manifest.excluded`.
   - Incluir essas partições só com `07_backup_partitions.ps1 -IncludePersonalData`, chamado direto. O `run_diagnostics` **não** tem essa flag nem `-OutDir`.

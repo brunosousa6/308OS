@@ -52,7 +52,7 @@ public final class TwinReplayProvider implements VehicleProvider {
 
     @Override public String description() {
         return scenario == null ? "Replay (Digital Twin) indisponível: " + error
-                : "Replay SIMULADO — " + scenario.description;
+                : "Replay SIMULADO — " + scenario.description.replaceFirst("^SIMULADO:\\s*", "");
     }
 
     @Override public Status status() { return scenario != null ? Status.AVAILABLE : Status.UNAVAILABLE; }

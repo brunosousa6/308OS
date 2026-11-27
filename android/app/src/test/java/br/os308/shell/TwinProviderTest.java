@@ -33,6 +33,7 @@ public class TwinProviderTest {
         TwinReplayProvider p = new TwinReplayProvider("short_trip");
         assertEquals(p.description(), VehicleProvider.Status.AVAILABLE, p.status());
         assertTrue(p.isSimulated());
+        assertFalse(p.description(), p.description().contains("SIMULADO — SIMULADO"));   // prefixo não duplica
         assertEquals("twin_replay", p.id());
         TwinReplayProvider missing = new TwinReplayProvider("nao_existe");
         assertEquals(VehicleProvider.Status.UNAVAILABLE, missing.status());   // indisponível honesto, sem dados falsos

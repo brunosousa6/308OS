@@ -22,8 +22,8 @@ public final class MediaState {
     /** Motivo mostrado abaixo do título quando não há sessão. */
     public static String reason(Kind k) {
         switch (k) {
-            case NO_ACCESS: return "Sem acesso às notificações: o Shell não vê o player. Conceda em Configurações.";
-            case NO_SESSION: return "Nenhum player com sessão de mídia ativa. Abra Spotify, Rádio ou Bluetooth.";
+            case NO_ACCESS: return "Sem acesso às notificações (ver Ajustes).";
+            case NO_SESSION: return "Nenhum player ativo no momento.";
             default: return "";
         }
     }

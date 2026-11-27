@@ -39,7 +39,7 @@ public class HonestStatesTest {
         assertEquals("Nada tocando", MediaState.title(MediaState.Kind.ACTIVE, null));
         assertEquals("Faixa", MediaState.title(MediaState.Kind.ACTIVE, "Faixa"));
         assertTrue(MediaState.reason(MediaState.Kind.NO_ACCESS).contains("notificações"));
-        assertTrue(MediaState.reason(MediaState.Kind.NO_SESSION).contains("sessão de mídia"));
+        assertTrue(MediaState.reason(MediaState.Kind.NO_SESSION).contains("player ativo"));
         assertEquals("", MediaState.reason(MediaState.Kind.ACTIVE));
     }
 
