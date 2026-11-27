@@ -15,14 +15,11 @@
 | coleta | (este commit) | 05 coleta /nwdappconfig + framework NWD compilado; 10 lê `settings get system mcu_*` |
 
 ## Testes (último resultado)
-Python 178 OK (2 pulados) · PowerShell 171/171 · Android JVM 59/59, lint/assemble eval OK.
+Python 180 OK (2 pulados) · PowerShell 171/171 · Android JVM 78/78, lint/assemble eval OK.
 
-## Em andamento (NÃO commitado)
-- Redesenho visual: CONCLUÍDO e commitado (ver STATUS). Pendente: borda da foto e logo do usuário.
-  - tema editável `308os.theme/1` com editor no app;
-  - pacote de marca local `assets_local/marca/` (fotos recortadas; logo Peugeot a ser fornecido pelo usuário; nunca versionar);
-  - animação da porta e logo no BootOverlay.
-- As mudanças podem estar parciais em `android/`. **Revisar o `git diff -- android` antes de qualquer coisa:** rodar `gradlew testEvalDebugUnitTest`, depois commitar ou descartar.
+## Redesenho visual (concluído, `ad8fe01`)
+- Tema `308os.theme/1` + editor; pacote de marca local `assets_local/marca/` (nunca versionar); galeria v2 em `diagnostics/gallery_20261127_v2/`.
+- Pendente: esfumaçar a borda da foto do carro; `logo.png` do usuário; validar layout/desempenho na central (API 25).
 
 ## Decisões pendentes do usuário
 D1–D6 (STATUS.md). Novas:
@@ -33,7 +30,7 @@ D1–D6 (STATUS.md). Novas:
 - AVD API 25 (download de ~1 GB) para medir na mesma API.
 
 ## Próxima ação
-1. Revisar/concluir o redesenho (acima) e gerar a galeria v2.
+1. Esfumaçar a borda da foto (CarHero) e receber o logo do usuário.
 2. Pedir ao usuário o `logo.png` (leão, fundo transparente).
 3. Ligar o `run_lab` e o overlay à CLI (`toolkit/__main__.py`).
 4. Na central (autorizado): NEXT_CONNECTION §2 → §3 (gates) → §4 (com `-Snapshot` físicos) → §4b.
