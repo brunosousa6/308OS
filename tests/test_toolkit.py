@@ -42,6 +42,20 @@ class TestGuard(unittest.TestCase):
                   "ls -d /dev/block/by-name 2>/dev/null"]:
             self.assertTrue(check_command(c)[0], c)
 
+    def test_vetores_compartilhados(self):
+        """Mesmos vetores que tests/test_scripts.ps1: Python e PowerShell precisam concordar."""
+        v = json.loads((ROOT / "tests" / "guard_vectors.json").read_text(encoding="utf-8"))
+        for c in v["allowed"]:
+            self.assertTrue(check_command(c)[0], f"bloqueou legítimo: {c!r} -> {check_command(c)[1]}")
+        for c in v["blocked"]:
+            self.assertFalse(check_command(c)[0], f"VAZOU: {c!r}")
+
+    def test_pull_recusa_caminho_com_metacaractere(self):
+        from toolkit.device import check_remote_path
+        with self.assertRaises(BlockedCommand):
+            check_remote_path("/dev/block/boot'; reboot'")
+        check_remote_path("/system/app/NwdRadio/NwdRadio.apk")
+
     def test_backend_raises(self):
         with self.assertRaises(BlockedCommand):
             SimulatedBackend().shell("reboot")

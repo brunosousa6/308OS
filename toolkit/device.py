@@ -23,7 +23,8 @@ EXPECTED_DEVICE = "t3-k2001-nwd"
 DESTRUCTIVE = [
     (r"\bof=", "dd/escrita em destino (of=)"),
     (r"\b(mkfs|mke2fs|make_ext4fs|mkfs\.\w+|newfs_msdos)\b", "formatação"),
-    (r"\b(flash_image|fastboot|flash|erase|format|wipe|blkdiscard|sgdisk|fdisk|parted|mmc)\b", "flash/erase/particionamento"),
+    # lookbehind: não casar nomes de caminho como /dev/block/platform/sunxi-mmc.2 (falso positivo que quebraria o 03)
+    (r"(?<![\w.\-/])(flash_image|fastboot|flash|erase|format|wipe|blkdiscard|sgdisk|fdisk|parted|mmc)\b", "flash/erase/particionamento"),
     (r"\b(rm|mv|cp|ln|chmod|chown|chcon|truncate|tee|touch|mkdir|rmdir)\b", "alteração de arquivos"),
     (r"\b(setenforce|setprop|resetprop|settings\s+put|svc|input\s+(tap|swipe|text|keyevent)|sendevent|reboot|poweroff|halt|kill|killall|pkill)\b", "alteração de estado"),
     (r"\bmount\b|\bremount\b|\bumount\b", "montagem"),
@@ -41,11 +42,84 @@ class BlockedCommand(PermissionError):
     pass
 
 
+# ---- Guarda por LISTA DE PERMISSÕES (camada 1); a lista DESTRUCTIVE acima é a camada 2.
+# Espelho exato de Test-308SafeCommand (scripts/lib/Adb308.psm1); vetores compartilhados em tests/guard_vectors.json.
+_ALLOWED_SUFFIXES = (" 2>/dev/null", " 2>&1")
+_FORBIDDEN = re.compile(r"[;&|`$()<>\\\"'{}\[\]!#~\r\n\x00]")
+_PATH = re.compile(r"^/[A-Za-z0-9_./+@*:,\-]*$")
+_PATH_NOGLOB = re.compile(r"^/[A-Za-z0-9_./+@:,\-]+$")
+_FLAG = re.compile(r"^-[A-Za-z0-9\-]+$")
+_WORD = re.compile(r"^[A-Za-z0-9_.*+:,\-]+$")
+_PROP = re.compile(r"^[A-Za-z0-9_.\-]+$")
+_DD = re.compile(r"^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+$")
+_FIND_BAD = {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"}
+_HASHERS = {"sha256sum", "sha1sum", "md5sum"}
+
+
+def _check_allowlist(cmd: str) -> str:
+    """Retorna '' se permitido, senão o motivo."""
+    if not cmd or not cmd.strip():
+        return "comando vazio"
+    if any(c in cmd for c in "\r\n\x00"):
+        return "quebra de linha/NUL"
+    core = cmd.strip()
+    changed = True
+    while changed:  # remove só os sufixos inofensivos, exatamente como escritos
+        changed = False
+        for s in _ALLOWED_SUFFIXES:
+            if core.endswith(s):
+                core, changed = core[: -len(s)].rstrip(), True
+    if _FORBIDDEN.search(core):
+        return "metacaractere de shell (; & | ` $ ( ) < > \\ aspas {} [] ! # ~)"
+    if "dd" == core.split()[0]:
+        return "" if _DD.match(core) else "dd fora do formato de leitura 'dd if=/dev/block/<x> bs=<n>'"
+    if "=" in core:
+        return "'=' fora do dd"
+    tok = core.split()
+    head, args = tok[0], tok[1:]
+    if head in ("cat",):
+        return "" if args and all(_PATH.match(a) for a in args) else "cat: só caminhos absolutos"
+    if head in ("ls", "df", "stat", "readlink"):
+        return "" if all(_FLAG.match(a) or _PATH.match(a) for a in args) else f"{head}: só flags e caminhos"
+    if head == "getprop":
+        return "" if len(args) == 0 or (len(args) == 1 and _PROP.match(args[0])) else "getprop: no máximo 1 nome de propriedade"
+    if head in ("id", "getenforce", "dmesg"):
+        return "" if not args else f"{head}: sem argumentos"
+    if head == "uname":
+        return "" if args in ([], ["-a"]) else "uname: só -a"
+    if head == "wm":
+        return "" if args in (["size"], ["density"]) else "wm: só 'wm size' ou 'wm density' (sem valores)"
+    if head in _HASHERS:
+        return "" if len(args) == 1 and _PATH_NOGLOB.match(args[0]) else f"{head}: exatamente 1 caminho"
+    if head == "find":
+        if not args or not _PATH.match(args[0]):
+            return "find: precisa começar por caminho absoluto"
+        if any(a in _FIND_BAD or a.startswith("-fprint") for a in args):
+            return "find: ação de escrita/execução"
+        return "" if all(_FLAG.match(a) or _PATH.match(a) or _WORD.match(a) for a in args[1:]) else "find: argumento inválido"
+    if head == "pm":
+        return "" if args[:2] == ["list", "packages"] and all(_FLAG.match(a) for a in args[2:]) else "pm: só 'pm list packages [-flags]'"
+    if head == "cmd":
+        return "" if args[:2] == ["package", "resolve-activity"] and all(_FLAG.match(a) or _WORD.match(a) for a in args[2:]) else "cmd: só 'cmd package resolve-activity'"
+    if head == "dumpsys":
+        return "" if len(args) == 2 and args[0] == "package" and _PROP.match(args[1]) else "dumpsys: só 'dumpsys package <pacote>'"
+    return f"comando '{head}' fora da lista de permissões"
+
+
 def check_command(cmd: str) -> tuple[bool, str]:
+    why = _check_allowlist(cmd)
+    if why:
+        return False, why
     for rx, why in DESTRUCTIVE:
         if re.search(rx, cmd):
             return False, why
     return True, ""
+
+
+def check_remote_path(path: str) -> None:
+    """Caminho para adb pull / hash: absoluto, sem glob nem metacaractere."""
+    if not _PATH_NOGLOB.match(path or ""):
+        raise BlockedCommand(f"caminho remoto inválido: {path!r}")
 
 
 def redact(text: str) -> str:
@@ -116,6 +190,7 @@ class SimulatedBackend(Backend):
         return {"ok": True, "serial": self.serial, "tcp": True, "simulated": True}
 
     def pull(self, remote: str, local: Path) -> None:
+        check_remote_path(remote)
         src = FIXTURES / "files" / remote.lstrip("/")
         local.parent.mkdir(parents=True, exist_ok=True)
         if src.exists():
@@ -170,6 +245,7 @@ class AdbBackend(Backend):
         return {"ok": False, "tcp": tcp, "error": "estado não 'device' (offline/unauthorized)"}
 
     def pull(self, remote: str, local: Path) -> None:
+        check_remote_path(remote)
         local.parent.mkdir(parents=True, exist_ok=True)
         tmp = local.with_suffix(local.suffix + ".part")
         r = self._run(["pull", "-a", remote, str(tmp)], timeout=900)

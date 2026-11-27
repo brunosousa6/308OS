@@ -81,7 +81,7 @@ function Write-308Log {
 $script:DestructivePatterns = @(
     @{ re = '\bof='                                ; why = 'dd/escrita em destino (of=)' },
     @{ re = '\b(mkfs|mke2fs|make_ext4fs|mkfs\.\w+|newfs_msdos)\b' ; why = 'formatação' },
-    @{ re = '\b(flash_image|fastboot|flash|erase|format|wipe|blkdiscard|sgdisk|fdisk|parted|mmc)\b' ; why = 'flash/erase/particionamento' },
+    @{ re = '(?<![\w.\-/])(flash_image|fastboot|flash|erase|format|wipe|blkdiscard|sgdisk|fdisk|parted|mmc)\b' ; why = 'flash/erase/particionamento' },  # não casa sunxi-mmc.2
     @{ re = '\b(rm|mv|cp|ln|chmod|chown|chcon|truncate|tee|touch|mkdir|rmdir)\b' ; why = 'alteração de arquivos' },
     @{ re = '\b(setenforce|setprop|resetprop|settings\s+put|svc|input\s+(tap|swipe|text|keyevent)|sendevent|reboot|poweroff|halt|kill|killall|pkill)\b' ; why = 'alteração de estado do sistema' },
     @{ re = '\bmount\b|\bremount\b|\bumount\b'   ; why = 'montagem' },
@@ -92,13 +92,75 @@ $script:DestructivePatterns = @(
     @{ re = '\becho\b.*\s/(sys|proc|dev)/'        ; why = 'escrita em sysfs/procfs/dev' }
 )
 
+# Camada 1: LISTA DE PERMISSÕES (espelho exato de toolkit/device.py _check_allowlist; vetores em tests/guard_vectors.json).
+# Camada 2: a lista de padrões destrutivos acima. Comparações sensíveis a maiúsculas, como no shell do Android.
+$script:GuardForbidden = '[;&|`$()<>\\"''{}\[\]!#~\r\n\x00]'
+$script:GuardPath      = '^/[A-Za-z0-9_./+@*:,\-]*$'
+$script:GuardPathNoGlob= '^/[A-Za-z0-9_./+@:,\-]+$'
+$script:GuardFlag      = '^-[A-Za-z0-9\-]+$'
+$script:GuardWord      = '^[A-Za-z0-9_.*+:,\-]+$'
+$script:GuardProp      = '^[A-Za-z0-9_.\-]+$'
+$script:GuardDd        = '^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+$'
+$script:GuardFindBad   = '-delete','-exec','-execdir','-ok','-okdir','-fprint','-fprint0','-fprintf','-fls'
+
+function Get-308AllowlistReason {
+    param([AllowEmptyString()][string]$Command)
+    if (-not $Command -or -not $Command.Trim()) { return 'comando vazio' }
+    if ($Command -cmatch "[\r\n\x00]") { return 'quebra de linha/NUL' }
+    $core = $Command.Trim()
+    do {
+        $changed = $false
+        foreach ($s in ' 2>/dev/null', ' 2>&1') {
+            if ($core.EndsWith($s, [System.StringComparison]::Ordinal)) { $core = $core.Substring(0, $core.Length - $s.Length).TrimEnd(); $changed = $true }
+        }
+    } while ($changed)
+    if ($core -cmatch $script:GuardForbidden) { return 'metacaractere de shell (; & | ` $ ( ) < > \ aspas {} [] ! # ~)' }
+    $tok = @($core -split '\s+' | Where-Object { $_ -ne '' })
+    $head = $tok[0]; $a = @(if ($tok.Count -gt 1) { $tok[1..($tok.Count - 1)] })
+    if ($head -ceq 'dd') { if ($core -cmatch $script:GuardDd) { return '' } else { return "dd fora do formato de leitura 'dd if=/dev/block/<x> bs=<n>'" } }
+    if ($core.Contains('=')) { return "'=' fora do dd" }
+    $isFlag = { param($x) $x -cmatch $script:GuardFlag }
+    $isPath = { param($x) $x -cmatch $script:GuardPath }
+    switch -CaseSensitive ($head) {
+        'cat'      { if ($a.Count -gt 0 -and -not ($a | Where-Object { -not (& $isPath $_) })) { return '' }; return 'cat: só caminhos absolutos' }
+        { $_ -cin 'ls','df','stat','readlink' } {
+                     if (-not ($a | Where-Object { -not ((& $isFlag $_) -or (& $isPath $_)) })) { return '' }; return "${head}: só flags e caminhos" }
+        'getprop'  { if ($a.Count -eq 0 -or ($a.Count -eq 1 -and $a[0] -cmatch $script:GuardProp)) { return '' }; return 'getprop: no máximo 1 nome de propriedade' }
+        { $_ -cin 'id','getenforce','dmesg' } { if ($a.Count -eq 0) { return '' }; return "${head}: sem argumentos" }
+        'uname'    { if ($a.Count -eq 0 -or ($a.Count -eq 1 -and $a[0] -ceq '-a')) { return '' }; return 'uname: só -a' }
+        'wm'       { if ($a.Count -eq 1 -and ($a[0] -cin 'size','density')) { return '' }; return "wm: só 'wm size' ou 'wm density' (sem valores)" }
+        { $_ -cin 'sha256sum','sha1sum','md5sum' } {
+                     if ($a.Count -eq 1 -and $a[0] -cmatch $script:GuardPathNoGlob) { return '' }; return "${head}: exatamente 1 caminho" }
+        'find'     {
+            if ($a.Count -eq 0 -or -not (& $isPath $a[0])) { return 'find: precisa começar por caminho absoluto' }
+            if ($a | Where-Object { ($_ -cin $script:GuardFindBad) -or $_.StartsWith('-fprint', [System.StringComparison]::Ordinal) }) { return 'find: ação de escrita/execução' }
+            $rest = @(if ($a.Count -gt 1) { $a[1..($a.Count - 1)] })
+            if (-not ($rest | Where-Object { -not ((& $isFlag $_) -or (& $isPath $_) -or ($_ -cmatch $script:GuardWord)) })) { return '' }
+            return 'find: argumento inválido' }
+        'pm'       {
+            $rest = @(if ($a.Count -gt 2) { $a[2..($a.Count - 1)] })
+            if ($a.Count -ge 2 -and $a[0] -ceq 'list' -and $a[1] -ceq 'packages' -and -not ($rest | Where-Object { -not (& $isFlag $_) })) { return '' }
+            return "pm: só 'pm list packages [-flags]'" }
+        'cmd'      {
+            $rest = @(if ($a.Count -gt 2) { $a[2..($a.Count - 1)] })
+            if ($a.Count -ge 2 -and $a[0] -ceq 'package' -and $a[1] -ceq 'resolve-activity' -and -not ($rest | Where-Object { -not ((& $isFlag $_) -or ($_ -cmatch $script:GuardWord)) })) { return '' }
+            return "cmd: só 'cmd package resolve-activity'" }
+        'dumpsys'  { if ($a.Count -eq 2 -and $a[0] -ceq 'package' -and $a[1] -cmatch $script:GuardProp) { return '' }; return "dumpsys: só 'dumpsys package <pacote>'" }
+    }
+    return "comando '$head' fora da lista de permissões"
+}
+
 function Test-308SafeCommand {
-    param([Parameter(Mandatory)][string]$Command)
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Command)
+    $why = Get-308AllowlistReason $Command
+    if ($why) { return [pscustomobject]@{ Safe = $false; Reason = $why; Pattern = 'allowlist' } }
     foreach ($p in $script:DestructivePatterns) {
-        if ($Command -match $p.re) { return [pscustomobject]@{ Safe = $false; Reason = $p.why; Pattern = $p.re } }
+        if ($Command -cmatch $p.re) { return [pscustomobject]@{ Safe = $false; Reason = $p.why; Pattern = $p.re } }
     }
     [pscustomobject]@{ Safe = $true; Reason = ''; Pattern = '' }
 }
+
+function Test-308RemotePath([string]$Path) { return ($Path -cmatch $script:GuardPathNoGlob) }
 
 # ------------------------------------------------------------------ redação
 $script:RedactKeys = '(?i)(serial|serialno|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|usb\.serial|boot\.serialno|cid)'
@@ -188,7 +250,7 @@ function Invoke-308Adb {
     param([Parameter(Mandatory)][string[]]$Arguments, [int]$TimeoutSec)
     $c = Get-308Context
     if (-not $TimeoutSec) { $TimeoutSec = $c.TimeoutSec }
-    $allowed = 'connect','disconnect','devices','get-state','get-serialno','version','start-server','reconnect'
+    $allowed = 'connect','disconnect','devices','get-state','get-serialno','version','start-server'   # sem 'reconnect' (pode reiniciar o adbd da central)
     if ($Arguments[0] -notin $allowed) { throw "Invoke-308Adb: subcomando '$($Arguments[0])' não permitido (use Invoke-308Shell/Invoke-308Pull)" }
     Write-308Log "adb $($Arguments -join ' ')"
     switch ($c.Mode) {
@@ -221,7 +283,8 @@ function Invoke-308Shell {
         [Parameter(Mandatory)][string]$Command,
         [int]$TimeoutSec,
         [switch]$Raw,            # não redigir
-        [switch]$AllowFailure
+        [switch]$AllowFailure,
+        [switch]$NoRetry         # comandos caros (hash de partição): não repetir
     )
     $c = Get-308Context
     if (-not $TimeoutSec) { $TimeoutSec = $c.TimeoutSec }
@@ -241,7 +304,7 @@ function Invoke-308Shell {
                 $res = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('shell', $Command)) -TimeoutSec $TimeoutSec
                 if ($res.TimedOut -or $res.StdErr -match 'device offline|no devices|device not found|closed') {
                     Write-308Log "falha (tentativa $attempt): $($res.StdErr.Trim()) timeout=$($res.TimedOut)" 'WARN'
-                    if ($attempt -le $c.Retries) { $null = Restore-308Connection; continue }
+                    if (-not $NoRetry -and $attempt -le $c.Retries) { $null = Restore-308Connection; continue }
                 }
                 break
             } while ($attempt -le $c.Retries)
@@ -263,7 +326,9 @@ function Get-308RemoteHash {
     <# Retorna @{algo;hash} do arquivo remoto, tentando sha256sum → sha1sum → md5sum (toybox varia). #>
     param([Parameter(Mandatory)][string]$RemotePath)
     foreach ($algo in 'sha256sum','sha1sum','md5sum') {
-        $out = Invoke-308Shell -Command "$algo '$RemotePath' 2>/dev/null" -Raw -AllowFailure -TimeoutSec 900
+        if (-not (Test-308RemotePath $RemotePath)) { throw "Caminho remoto inválido para hash: $RemotePath" }
+        # uma tentativa por algoritmo: retry repetiria a leitura do bloco inteiro na NAND
+        $out = Invoke-308Shell -Command "$algo $RemotePath 2>/dev/null" -Raw -AllowFailure -TimeoutSec 900 -NoRetry
         if ($out -match '^(?<h>[0-9a-fA-F]{32,64})\s') { return [pscustomobject]@{ Algo = $algo; Hash = $Matches.h.ToLower() } }
     }
     return $null
@@ -278,8 +343,7 @@ function Invoke-308Pull {
     <# Copia um arquivo da central preservando os bytes (adb pull). Retorna registro de manifesto. #>
     param([Parameter(Mandatory)][string]$Remote, [Parameter(Mandatory)][string]$Local, [int]$TimeoutSec = 600, [switch]$VerifyRemote)
     $c = Get-308Context
-    $safe = Test-308SafeCommand $Remote
-    if (-not $safe.Safe -or $Remote -notmatch '^/') { throw "Caminho remoto inválido: $Remote" }
+    if (-not (Test-308RemotePath $Remote)) { throw "Caminho remoto inválido: $Remote" }
     New-Item -ItemType Directory -Force -Path (Split-Path $Local -Parent) | Out-Null
     $rec = [ordered]@{ remote = $Remote; local = $Local; status = 'pending'; size = $null; sha256 = $null; remote_algo = $null; remote_hash = $null; simulated = $c.Simulated }
     Write-308Log "pull: $Remote -> $Local"
@@ -407,4 +471,8 @@ function Get-308MapHash($PartitionMap) {
     return (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
 }
 
-Export-ModuleMember -Function *-308*
+# Só a API pública. Invoke-308Process (executa qualquer binário/adb sem guarda) fica privado.
+Export-ModuleMember -Function Initialize-308Session, Get-308Context, Set-308Serial, Write-308Log, Test-308SafeCommand, Test-308RemotePath,
+    Protect-308Text, Invoke-308Adb, Test-308DeviceOnline, Restore-308Connection, Invoke-308Shell, Get-308FileHash, Get-308RemoteHash,
+    Get-308LocalHashAlgo, Invoke-308Pull, Invoke-308StreamToFile, Save-308Json, Save-308Text, Read-308Json, Get-308FreeBytes, Get-308MapHash,
+    ConvertFrom-308Partitions, ConvertFrom-308CmdlinePartitions

@@ -26,6 +26,16 @@ $allowed = @('getprop', 'cat /proc/partitions', 'ls -l /dev/block/by-name', 'dd 
              'cat /proc/bus/input/devices 2>/dev/null', 'find /system/lib -type f 2>/dev/null', 'ls -l /system/lib/hw')
 foreach ($c in $allowed) { Assert ((Test-308SafeCommand $c).Safe) "permite: $c" }
 
+Write-Host 'Guarda: vetores compartilhados com o Python (tests/guard_vectors.json)'
+$gv = Get-Content (Join-Path $PSScriptRoot 'guard_vectors.json') -Raw -Encoding utf8 | ConvertFrom-Json
+$gvFail = @()
+foreach ($c in $gv.allowed) { if (-not (Test-308SafeCommand $c).Safe) { $gvFail += "bloqueou legítimo: $c" } }
+foreach ($c in $gv.blocked) { if ((Test-308SafeCommand $c).Safe) { $gvFail += "VAZOU: $c" } }
+Assert ($gvFail.Count -eq 0) "vetores da guarda ($($gv.allowed.Count) permitidos, $($gv.blocked.Count) bloqueados) $($gvFail -join ' | ')"
+Assert (-not (Test-308RemotePath "/dev/block/boot'; reboot'")) 'caminho remoto com aspas é recusado'
+Assert (Test-308RemotePath '/system/app/NwdRadio/NwdRadio.apk') 'caminho remoto simples é aceito'
+Assert (-not (Get-Command Invoke-308Process -ErrorAction SilentlyContinue)) 'Invoke-308Process não é exportado'
+
 Write-Host 'Redação de identificadores'
 $red = Protect-308Text "[ro.serialno]: [ABC123]`n[ro.product.model]: [X]`n[wifi.interface.mac]: [02:00:00:aa:bb:cc]`nSerial`t: 12345`nfoo aa:bb:cc:dd:ee:ff bar`nandroidboot.serialno=XYZ"
 Assert ($red -notmatch 'ABC123') 'serial redigido'
@@ -52,13 +62,13 @@ $py = (Get-Command python -ErrorAction SilentlyContinue).Source
 if ($py) {
     $out = Join-Path $tmp 'bin.out'
     $code = 'import sys; sys.stdout.buffer.write(bytes(range(256))*4096 + b"\r\n\n\r\x1a\x00")'
-    $r = Invoke-308Process -FilePath $py -ArgumentList @('-c', $code) -TimeoutSec 30 -StdOutFile $out
+    $r = & (Get-Module Adb308) { param($a,$b,$o) Invoke-308Process -FilePath $a -ArgumentList $b -TimeoutSec 30 -StdOutFile $o } $py @('-c', $code) $out # $py -ArgumentList @('-c', $code) -TimeoutSec 30 -StdOutFile $out
     $expected = [byte[]]((0..255) * 4096 + @(13, 10, 10, 13, 26, 0))
     $got = [IO.File]::ReadAllBytes($out)
     Assert ($r.ExitCode -eq 0 -and $got.Length -eq $expected.Length) "tamanho preservado ($($got.Length))"
     $sha = [Security.Cryptography.SHA256]::Create()
     Assert ([Convert]::ToHexString($sha.ComputeHash($got)) -eq [Convert]::ToHexString($sha.ComputeHash($expected))) 'SHA-256 idêntico (CR/LF/0x1A/0x00 intactos)'
-    $t = Invoke-308Process -FilePath $py -ArgumentList @('-c', 'import time; time.sleep(10)') -TimeoutSec 1
+    $t = & (Get-Module Adb308) { param($a) Invoke-308Process -FilePath $a -ArgumentList @('-c', 'import time; time.sleep(10)') -TimeoutSec 1 } $py # $py -ArgumentList @('-c', 'import time; time.sleep(10)') -TimeoutSec 1
     Assert $t.TimedOut 'timeout encerra processo'
 } else { Write-Host '  SKIP python ausente' }
 
