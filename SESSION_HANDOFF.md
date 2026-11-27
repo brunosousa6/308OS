@@ -29,8 +29,9 @@ D1–D6 (STATUS.md). Novas:
 - Backup de mmcblk0boot0/1 e de `alog`.
 - AVD API 25 (download de ~1 GB) para medir na mesma API.
 
-## Próxima ação
-1. Esfumaçar a borda da foto (CarHero) e receber o logo do usuário.
-2. Pedir ao usuário o `logo.png` (leão, fundo transparente).
-3. Ligar o `run_lab` e o overlay à CLI (`toolkit/__main__.py`).
-4. Na central (autorizado): NEXT_CONNECTION §2 → §3 (gates) → §4 (com `-Snapshot` físicos) → §4b.
+## Próxima ação (atualizado 2026-11-27 19:00)
+Esteira Shell-first concluída: G0–G7 PASS, local e em emulador ([docs/SHELL_FIRST_DELIVERY.md](docs/SHELL_FIRST_DELIVERY.md)).
+Central (192.168.15.14): H1 feito; H2 small-critical 10/10 OK (PARCIAL) em `backups/session_20261127_175531`.
+1. Na central, com autorização: lote `system` e verificação 08, até ÍNTEGRO → D4 (`10_observe_nwd -Snapshot`) → recoleta dos 18 itens sem verificação independente.
+2. Depois do ÍNTEGRO e com D5 autorizado: H4, APK eval (`c1d8900b…`).
+3. Offline: esfumaçar a borda da foto (CarHero); revisar visualmente as 49 capturas restantes da v3; avaliar `applicationId` distinto por flavor.

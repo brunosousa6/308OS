@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 18:05 · **Fase:** 1 — H1 (leitura) e H2 parcial (backup small-critical) feitos na central 192.168.15.14; ADB desconectado · **Commits locais:** 26
+**Última atualização:** 2026-11-27 19:00 · **Fase:** Shell-first G0–G7 PASS (local/emulador) + H1 e H2 parcial na central · ADB desconectado · **Commits locais:** 27
 
 ---
 
@@ -30,8 +30,8 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 70/70 ✅ |
 | Testes PowerShell (scripts) | 111/111 ✅ (157 vetores da guarda + vetores de redação compartilhados) |
-| Testes Android JVM | 31/31 ✅ (lint sem NewApi) |
-| Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
+| Testes Android JVM | 148/148 ✅ (lint sem NewApi/DrawAllocation) |
+| Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 19:00 — Shell-first G6/G7: suítes, builds, manifestos, galeria v3 e entrega
+- **G6 PASS:** Python 194 OK (2 pulados) · PowerShell 171/171 · JVM 148/148 · lint e `assembleEvalDebug`/`assembleLauncherDebug` OK. A auditoria dos manifestos confirma HOME só no launcher, sem permissões novas.
+- **G7 PASS:** `diagnostics/gallery_20261127_v3/` (`gallery.md` e `manifest.json` com SHA-256). Relatório de entrega em [docs/SHELL_FIRST_DELIVERY.md](docs/SHELL_FIRST_DELIVERY.md).
+- **Memória (AVD API 36):** PSS estável 54,0 MB e heap 11,7 MB, dentro da meta. O pico de 111 MB era `.apk mmap` transitório, investigado e não é vazamento.
+- **APK eval:** cerca de 216 KB de conteúdo sem marca; `-Pnobrand` conferido sem `marca/`. eval `c1d8900b…5463` · launcher `174a8499…e3fe`.
+- **Observações:** os dois flavors usam o mesmo `applicationId`; lint MissingPermission BLUETOOTH_CONNECT (API 31+, sem efeito na 25).
+- **Parada:** a esteira terminou no G7. Os próximos passos físicos (lote system, D4, H3–H5) precisam de autorização própria.
 ### 2026-11-27 18:05 — Conexão real: H1 completo e backup small-critical (H2 parcial)
 - **Autorização do usuário:** acesso à central em 192.168.15.14; backup do lote `small-critical` com `-HashPolicy sha1-origin+sha256 -AcceptHashPolicy` (D1=a, D2=1º lote). Bateria limitada, então nada além disso.
 - **H1** (`run_diagnostics`, sessão `diagnostics/session_20261127_175531`): conexão ok (t3-k2001-nwd); 16 partições eMMC; **MapHash 43360f21a22b85cf, igual ao da sessão 121524 (confirmado)**; 63 pacotes de sistema e 17 de terceiros; **28/28 APKs** verificados; vendor 474/491 verificados (17 sem verificação independente, 0 falhas); kernel 0/1 verificado (partial).
