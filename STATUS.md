@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 13:10 · **Fase:** 1 — Conexão somente leitura (ADB Wi-Fi 192.168.1.127, intermitente) · **Commits locais:** 24
+**Última atualização:** 2026-11-27 13:15 · **Fase:** 1 — Conexão somente leitura, **PAUSADA a pedido do usuário** (central em 192.168.1.127, nada rodando) · **Commits locais:** 25
 
 ---
 
@@ -36,6 +36,22 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | 77 GB livres (84%) |
+
+## Decisões pendentes do usuário (para o plano)
+
+| # | Decisão | Opções | Recomendação | Impacto |
+|---|---|---|---|---|
+| D1 | Regra de verificação do backup | (a) aceitar `sha1sum` da central + SHA-256 no PC como ÍNTEGRO · (b) exigir duas leituras idênticas · (c) manter só sha256 (backup nunca fica ÍNTEGRO) | (a) | Sem isso, o 08 sempre dá PARCIAL nesta central |
+| D2 | Backup de partições | Lote 1: pequenas e críticas (`boot`, `env`, `bootloader`, `recovery`, `misc`, `nwdconfig`, `nwdprivate`, `carconfig`, `persistent`, `Reserve0`, ~280 MB) · Lote 2: `system` (2 GB) · fora: `UDISK`, `cache`, `metadata`, `private` | Lote 1 primeiro, com roteador perto e motor ligado | Primeira rede de segurança real; pré-requisito da ROM própria (ADR-001) |
+| D3 | Estabilidade da conexão | Wi-Fi atual (caiu 2× em cópias longas) · hotspot do celular colado no carro · achar a porta OTG para USB | Wi-Fi com roteador perto; cópia por partição já relê o que cair | Define o risco e o tempo do backup |
+| D4 | Registro de eventos físicos | Script 10 com `-Snapshot` durante ré, volante, volume e porta (exige alguém no carro) | Fazer na mesma ida do backup | Liga ttyS3/ttyS4 aos eventos; base para o provider NWD |
+| D5 | Instalar o APK eval (passo 5) | Agora · depois do backup ÍNTEGRO · adiar | Depois do backup ÍNTEGRO | Única escrita na central (em `/data/app`), reversível |
+| D6 | Hooks globais | Manter RTK e Context Mode · reverter (ADR-005) | Manter; reavaliar o `/context` numa sessão nova | O WebFetch fica negado em todos os projetos |
+
+Trabalho que **não depende da central** e pode seguir em paralelo:
+- `nwd-re` nos 28 APKs, cruzando as referências a `ttyS3`/`ttyS4`;
+- atualizar HARDWARE.md e KERNEL_RESEARCH.md com os fatos confirmados;
+- revisar o `config.gz` do kernel.
 
 ## Decisões vigentes
 
