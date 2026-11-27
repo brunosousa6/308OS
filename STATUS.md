@@ -1,0 +1,117 @@
+# STATUS — 308 OS
+
+> Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
+> Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
+
+**Última atualização:** 2026-11-27 10:35 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 11
+
+---
+
+## Visão geral
+
+| Área | Progresso | Estado | Observação |
+|---|---|---|---|
+| Pesquisa de firmware / BSP / Android | ██████░░░░ 60% | 🟡 | Rodada 1 concluída; as threads XDA/4PDA bloqueiam a leitura automatizada |
+| Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
+| Scripts da próxima conexão | █████████░ 90% | 🟢 | Prontos e testados em simulação; falta só a execução real |
+| 308 OS Toolkit | ████████░░ 80% | 🟢 | Todos os módulos funcionam em simulação; ROM Builder experimental |
+| App Android (308 OS Shell) | ███████░░░ 70% | 🟢 | 12 telas, dia/noite, flavors eval/launcher; falta validar na central |
+| 308 Vehicle API | ██████░░░░ 60% | 🟡 | Simulado + decodificador OBD; provider NWD bloqueado |
+| Engenharia reversa NWD | ██░░░░░░░░ 20% | 🔴 | Ferramentas prontas; aguardam os APKs da central |
+| Backup e recuperação | ██░░░░░░░░ 20% | 🔴 | Plano e ferramentas prontos; nenhum backup real nem caminho de recuperação testado |
+| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
+| Metodologia multiagente | ████████░░ 80% | 🟢 | Agentes e skills ativos; validação de modelos pendente |
+
+Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decisão
+
+## Indicadores
+
+| Indicador | Valor |
+|---|---|
+| Testes Python (toolkit) | 25/25 ✅ |
+| Testes PowerShell (scripts) | 55/55 ✅ |
+| Testes Android JVM | 7/7 ✅ |
+| Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
+| APK | eval/launcher debug ~82 KB · release ~40 KB · minSdk 25 |
+| Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
+| Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
+| Disco C: | 12 GB livres (98%) ⚠️ |
+
+## Decisões vigentes
+
+| ADR | Decisão |
+|---|---|
+| [001](docs/decisions/ADR-001-estrategia-rom.md) | Android original agora (D) → ROM 7.1 própria após recuperação comprovada (A) → AOSP 10/11 mainline em pesquisa (C) |
+| [002](docs/decisions/ADR-002-ferramentas-locais.md) | Toolkit Python stdlib + camada ADB única com guarda destrutiva |
+| [003](docs/decisions/ADR-003-app-android-leve.md) | App Java, Views em código, sem AndroidX, API 25 |
+| [004](docs/decisions/ADR-004-veiculo-somente-leitura.md) | Vehicle API somente leitura; NWD bloqueado até haver evidência |
+| [005](docs/decisions/ADR-005-ferramentas-ia.md) | Ferramentas de IA só em escopo de projeto; hooks globais aguardam autorização |
+
+## Bloqueios ativos
+
+| # | Bloqueio | Tipo | Desbloqueio |
+|---|---|---|---|
+| H1–H4 | Mapa de partições, APKs NWD, teste do APK, backup/recuperação | hardware | Próxima conexão (NEXT_CONNECTION.md) |
+| E1 | Context Mode (`setup` altera hooks globais) | autorização | Decisão do usuário |
+| E2 | Find Skills (`npx` negado pela permissão automática) | permissão | `! npx skills add vercel-labs/skills --skill find-skills -a claude-code` |
+| E3 | Hook global do RTK | autorização | Opcional |
+| E4 | Build AOSP (estratégia C) | ambiente | Máquina Linux com cerca de 400 GB |
+
+## Riscos principais
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| Não existe firmware de recuperação para a K2001N NWD | Central inutilizada se algo der errado | Nenhuma escrita em partições; backup próprio primeiro; FEL a investigar |
+| ADB por Wi-Fi intermitente | Sessão de coleta interrompida | Retry/reconexão nos scripts; preferir cabo; não mexer no Wi-Fi pelo app |
+| Protocolo NWD/MCU desconhecido | Sem dados reais do carro | nwd-re + provider OBD-II independente |
+| Mali-400 (somente GLES 2.0) | Android ≥ 12 inviável | Mirar 7.1 (ROM) e 10/11 (pesquisa) |
+| Disco quase cheio | Builds e backups falham | O `07` confere o espaço antes; AVD de 4 GB removível |
+
+## Próximos passos
+
+1. Validar os agentes do projeto (TASK-T01 com `test-runner`/Haiku) e medir a distribuição por modelo.
+2. Delegar em paralelo: Obd2Provider em Python (`toolkit-developer`), bootanimation e otimização do MusicCard (`android-developer`), revisão geral (`code-reviewer`).
+3. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
+4. **Na próxima conexão:** seguir NEXT_CONNECTION.md, só leitura, usando o APK `eval`.
+
+---
+
+## Diário
+
+### 2026-11-27 10:35 — STATUS.md criado
+- Painel de status criado a pedido do usuário, com atualização contínua. Os agentes do projeto aparecem como disponíveis na sessão.
+
+### 2026-11-27 10:28 — Revisão e correções de segurança (`8e5472a`, `68ab74a`, `91837b4`)
+- APK separado em flavors `eval` (sem HOME) e `launcher` (HOME): no Android 7.1, instalar um segundo app de tela inicial pode anular o launcher padrão e afetar a volta da ré.
+- Fallback de mapa de partições via `partitions=` do `/proc/cmdline` (convenção do BSP Allwinner) quando não há `by-name`. Novo teste.
+- NEXT_CONNECTION corrigido: o backup das partições essenciais precisa de cerca de 3 GB (não 35 GB); proibido usar o botão Wi-Fi do app durante a sessão.
+
+### 2026-11-27 10:19 — Metodologia multiagente (`6940424`)
+- Aplicado o `308OS_INSTRUCOES_CLAUDE_CODE.md`: 8 agentes em `.claude/agents/`, 8 skills em `.claude/skills/`, ADR-001..005, `SESSION_HANDOFF.md`, `docs/AI_EFFICIENCY.md`, `docs/knowledge/`.
+- Superpowers instalado só no projeto (em avaliação). Grafo do Graphify gerado localmente, sem LLM.
+- Medições: `rtk test` −93% de saída, `rtk git status` −89%; `rtk json` perde dados (não usar).
+
+### 2026-11-27 10:13 — Documentação obrigatória (`d950631`)
+- NEXT_CONNECTION, HARDWARE, NWD_REVERSE_ENGINEERING, ARCHITECTURE, VEHICLE_API, BACKUP_PLAN, RECOVERY_PLAN, ROM_BUILD_PLAN, ANDROID_AUTO, AUDIO_SYSTEM, PERFORMANCE, SECURITY e TEST_PLAN.
+- Ferramenta `nwd-re` (relatório em lote dos APKs com jadx), validada no APK próprio.
+- Emulador: corrigidos o alinhamento do trilho e dos blocos, os ícones invisíveis, a rolagem da tela de música, os presets do EQ e o consumo simulado (MAF estava 10× alto).
+
+### 2026-11-27 10:06 — App Android 308 OS Shell (`f56a5d1`)
+- Launcher para API 25 com as telas Início, Computador de bordo, Navegação, Música, Equalizador, Android Auto, Ajustes, Diagnóstico, Tela dividida, Apps, Notificações e Configurações rápidas, além da animação de boot.
+- 308 Vehicle API em Java (simulado/OBD/NWD bloqueado), 308 Media (MediaSession), 308 Audio (EQ de software e presets).
+
+### 2026-11-27 09:54 — 308 OS Toolkit (`b81a43d`)
+- Device Manager/Inspector, Backup Manager, Firmware Explorer (IMAGEWTY, boot.img v0–v2, sparse, ext4, update.zip), APK Inspector (AXML/DEX), ROM Builder (experimental), Recovery Manager (sem flash), Vehicle API Python e interface web com faixa SIMULADO.
+
+### 2026-11-27 09:46 — Scripts da próxima conexão (`18e3ee5`)
+- `Adb308.psm1` (simulação, dry-run, guarda destrutiva, timeout, retry, redação de identificadores, cópia binária exata), scripts 01–09 e `run_diagnostics.ps1`.
+
+### 2026-11-27 09:37 — Laboratório (`ff65f9e`)
+- `tools/setup_environment.ps1` idempotente; apktool 3.0.3 e jadx 1.5.7 com SHA-256 conferido pelo digest da release.
+
+### 2026-11-27 09:33 — Pesquisa P1 (`ac3a62d`)
+- T3 = R40 (sun8iw11p1) confirmado; o BSP oficial vai até o Android 7.1; nenhum firmware verificado mais novo para a K2001N NWD; firmwares "Android 10/11" tratados como suspeitos.
+- Matriz de decisão: D 108 · A 92 · C 62 · B 55 (de 130).
+
+### 2026-11-27 09:29 — Início (`08ec60e`)
+- Estrutura do repositório, `.gitignore` restritivo, README, CLAUDE.md, TASKS.md, ROADMAP.md.

@@ -2,6 +2,7 @@
 
 Instruções completas: `308OS_INSTRUCOES_CLAUDE_CODE.md` (metodologia multiagente) e `docs/Insst_inicial.md` (requisitos técnicos).
 **Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`. Backlog: `TASKS.md`. Decisões: `docs/decisions/`.
+**Ao concluir cada etapa relevante:** atualizar `STATUS.md` (visão geral, indicadores e nova entrada no topo do Diário) antes do commit.
 
 ## Contexto
 Central Peugeot 308 2015: Allwinner T3 (`sun8iw11p1` = R40), ARMv7 32 bits, 2 GB, 1024×600@160, Android 7.1.1/API 25,

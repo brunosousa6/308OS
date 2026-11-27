@@ -11,4 +11,4 @@ description: Retomada e encerramento de sessão do 308 OS sem histórico complet
 3. Não reler documentos inalterados; usar `graphify query` para localizar código.
 
 ## Antes de encerrar ou compactar
-Atualizar `SESSION_HANDOFF.md`: tarefa atual, concluídas, arquivos modificados, decisões (ADR), testes executados, bloqueios, próxima ação. Commit local.
+Atualizar `STATUS.md` (progresso, indicadores e entrada no Diário) e `SESSION_HANDOFF.md`: tarefa atual, concluídas, arquivos modificados, decisões (ADR), testes executados, bloqueios, próxima ação. Commit local.
