@@ -62,3 +62,6 @@ __pycache__/
 toolkit/workspace/
 *.log
 .claude/settings.local.json
+
+# Grafo do Graphify (regenerável)
+graphify-out/

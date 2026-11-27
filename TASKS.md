@@ -1,57 +1,58 @@
-# TASKS — backlog de execução do 308 OS
+# TASKS — backlog do 308 OS
 
-Legenda: `[x]` concluído · `[~]` parcial · `[ ]` pendente · `[B]` bloqueado (motivo indicado)
-Fase atual: **OFFLINE** — central indisponível; não conectar.
-Última atualização: 2026-11-27
+Legenda: `[x]` concluído · `[~]` parcial · `[ ]` pendente · `[B]` bloqueado · Executor: S=script, H=Haiku, So=Sonnet, O=Opus
+Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
-## P0 — Fundação do repositório
-- [x] Estrutura de pastas (§13), `.gitignore` restritivo
-- [x] README, CLAUDE.md, TASKS.md, ROADMAP.md, CHANGELOG.md
-- [x] Primeiro commit local
+## Metodologia (308OS_INSTRUCOES_CLAUDE_CODE.md)
+- [x] E1 Inventário de ambiente e ferramentas de IA (O) → docs/AI_EFFICIENCY.md
+- [~] E2 Ferramentas: Superpowers instalado (projeto); Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [B] Find Skills (`npx` negado pelo classificador de permissões)
+- [x] E3 8 agentes iniciais em `.claude/agents/` (modelos explícitos) — [ ] validar na próxima sessão com TASK-T01 (`test-runner`)
+- [x] E4 Memória: CLAUDE.md, TASKS.md, SESSION_HANDOFF.md, docs/decisions (ADR-001..005), docs/knowledge
+- [x] E5 8 skills próprias (3 de metodologia + 5 da fase) — carregadas e reconhecidas pela sessão
+- [~] E6 Benchmarks iniciais (bytes) — [ ] medir tokens e distribuição por modelo após os agentes ativos
 
-## P1 — Pesquisa de firmware, BSP e atualização do Android
-- [ ] FIRMWARE_RESEARCH.md (fontes, evidências, conclusões, pendências)
-- [ ] FIRMWARE_CATALOG.md (catálogo com grau de confiança e status de compatibilidade)
-- [ ] BSP_RESEARCH.md / KERNEL_RESEARCH.md (T3 = R40/A40i? lichee, mainline)
-- [ ] ANDROID_COMPATIBILITY.md (matriz 7.1 → 14)
-- [ ] ANDROID_UPGRADE.md (estratégias A/B/C/D + matriz de decisão)
-- [B] Download/verificação de firmwares — bloqueado: disco com 17 GB livres e binários não confiáveis; apenas catalogar
+## P1 Pesquisa (firmware, BSP, Android)
+- [x] FIRMWARE_RESEARCH, FIRMWARE_CATALOG, BSP_RESEARCH, KERNEL_RESEARCH, ANDROID_COMPATIBILITY, ANDROID_UPGRADE (matriz)
+- [ ] (H) Rodada 2: ler threads XDA/4PDA manualmente (o fetch automatizado recebe 403) — critério: cada entrada nova com URL, data e classificação
+- [B] Download de firmwares — disco/confiança; apenas catalogar
 
-## P2 — Laboratório de engenharia reversa
-- [ ] `tools/setup_environment.ps1` (idempotente, relatório, opt-in para itens grandes)
-- [ ] docs/research/LAB_TOOLS.md (procedência e licenças)
-- [B] WSL2 Ubuntu — opt-in (espaço em disco)
+## P2 Laboratório
+- [x] `tools/setup_environment.ps1` (idempotente, relatório, digest GitHub) — apktool 3.0.3, jadx 1.5.7, 7-Zip
+- [B] WSL2/OpenixCard/sunxi-tools/binwalk/dtc — espaço e elevação (opt-in `-WithWSL`)
 
-## P3 — Scripts para a próxima conexão
-- [ ] `scripts/lib/Adb308.psm1` (camada única: simulate / dry-run / guard destrutivo / timeout / retry)
-- [ ] `scripts/01..09` + `run_diagnostics.ps1`
-- [ ] Testes em modo simulação
+## P3 Scripts da próxima conexão
+- [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash) — 54 testes
 
-## P4 — 308 OS Toolkit (Python)
-- [ ] Device Manager, Device Inspector, Backup Manager
-- [ ] Firmware Explorer, ROM Builder (arquitetura, experimental), Recovery Manager (sem flash)
-- [ ] Simulation Mode + fixtures + testes
-- [ ] Interface web local (faixa SIMULADO)
+## P4 Toolkit
+- [x] Device Manager/Inspector, Backup, Firmware Explorer + fwlib, APK inspector, nwd-re, ROM Builder (experimental), Recovery (sem flash), web UI — 24 testes
 
-## P5 — Arquitetura e interface Android
-- [ ] ARCHITECTURE.md
-- [ ] App 308 OS Shell (API 25, Views nativas, 1024×600 mdpi)
-- [ ] Telas: Home, Computador de bordo, Navegação, Música, EQ, Android Auto, Config., Diagnóstico, Boot, Notificações, Config. rápidas, Tela dividida
-- [ ] Primeiro APK debug
+## P5 Android
+- [x] 308 OS Shell: 12 telas/painéis, dia/noite, APK 82 KB (release 40 KB), emulador 1024×600 sem crash, PSS 53 MB
+- [ ] (So `android-developer`) Imagem do emulador API 25 x86 (opt-in ~1 GB) e teste de compatibilidade
+- [ ] (So) Cache dos ícones play/pause no MusicCard; testes instrumentados básicos
+- [ ] (So) `assets/bootanimation/` (desc.txt + frames gerados por script)
 
-## P6 — Vehicle API e módulos simulados
-- [ ] VEHICLE_API.md (contrato)
-- [ ] Implementação Java (app) + Python (toolkit), provedor simulado
-- [ ] NWD_REVERSE_ENGINEERING.md + ferramenta de inspeção de APK
+## P6 Vehicle API / NWD
+- [x] Contrato JSON + Java + Python, paridade testada; OBD decoder; NWD bloqueado
+- [ ] (So `toolkit-developer`) Obd2Provider real em Python (ELM327 via socket/serial) com transcrições simuladas
+- [B] NwdVehicleProvider — aguarda APKs (H2)
 
-## P7 — Testes, docs e consolidação
-- [ ] HARDWARE, BACKUP_PLAN, RECOVERY_PLAN, ROM_BUILD_PLAN, ANDROID_AUTO, AUDIO_SYSTEM, PERFORMANCE, SECURITY, TEST_PLAN
-- [ ] NEXT_CONNECTION.md
-- [ ] Revisão final do TASKS.md
+## P7 Consolidação
+- [x] Documentação obrigatória (§14) completa · NEXT_CONNECTION.md
+- [ ] (So `code-reviewer`) Revisão completa do código antes da primeira conexão
 
-## Bloqueios de hardware registrados
+## Bloqueios de hardware
 | # | Atividade | Motivo | Desbloqueio |
 |---|---|---|---|
-| H1 | Mapa real de partições / bootloader | Central offline | `scripts/03_map_partitions.ps1` na próxima conexão |
-| H2 | Extração dos APKs NWD | Central offline | `scripts/04_collect_system_apps.ps1` |
-| H3 | Teste do APK no hardware | Central offline | NEXT_CONNECTION.md |
+| H1 | Mapa real de partições / bootloader | central offline | NEXT_CONNECTION §2 |
+| H2 | Extração dos APKs NWD | central offline | NEXT_CONNECTION §2 |
+| H3 | Teste do APK no hardware | central offline | NEXT_CONNECTION §5 |
+| H4 | Backup e caminho de recuperação (FEL/SD) | central offline + acesso físico | NEXT_CONNECTION §3, RECOVERY_PLAN |
+
+## Bloqueios de ambiente/autorização
+| # | Item | Ação do usuário |
+|---|---|---|
+| E1 | Context Mode `setup` (hooks globais) | autorizar ou recusar |
+| E2 | Find Skills (`npx skills add vercel-labs/skills --skill find-skills -a claude-code`) | executar manualmente com `! ...` ou liberar permissão |
+| E3 | RTK hook global (`rtk init -g`) | opcional; hoje o uso é explícito |
+| E4 | AOSP (estratégia C) | máquina Linux com ~400 GB |

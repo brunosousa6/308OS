@@ -1,0 +1,18 @@
+# 308 OS — nunca indexar dados proprietários, binários ou builds
+firmware/
+backups/
+diagnostics/
+tools/bin/
+tools/downloads/
+android/build/
+android/app/build/
+android/.gradle/
+android/gradle/
+docs/architecture/screenshots/
+simulation/fixtures/
+graphify-out/
+*.img
+*.apk
+*.jar
+*.png
+*.zip

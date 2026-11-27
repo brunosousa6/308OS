@@ -1,31 +1,28 @@
-# CLAUDE.md — instruções para sessões do Claude Code no 308 OS
+# CLAUDE.md — 308 OS
+
+Instruções completas: `308OS_INSTRUCOES_CLAUDE_CODE.md` (metodologia multiagente) e `docs/Insst_inicial.md` (requisitos técnicos).
+**Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`. Backlog: `TASKS.md`. Decisões: `docs/decisions/`.
 
 ## Contexto
-- Central Android de reposição de um Peugeot 308 2015: Allwinner T3 (`sun8iw11p1`), ARMv7 32 bits,
-  2 GB RAM, 1024×600 @160 dpi, Android 7.1.1 (API 25), firmware NWD `K2001N_LTDZ_S212101.20230220.092923`.
-- Fonte de verdade do hardware: `docs/diagnostico_inicial.md` e `docs/hardware/HARDWARE.md`.
-- Instrução mestre da fase: `docs/Insst_inicial.md`. Progresso e backlog: `TASKS.md` (sempre atualizar).
+Central Peugeot 308 2015: Allwinner T3 (`sun8iw11p1` = R40), ARMv7 32 bits, 2 GB, 1024×600@160, Android 7.1.1/API 25,
+firmware NWD `K2001N_LTDZ_S212101.20230220.092923`, root ADB por Wi-Fi intermitente. Fonte: `docs/diagnostico_inicial.md`.
 
 ## Regras invioláveis
-1. **Não conectar à central** enquanto a fase offline estiver ativa (ver TASKS.md).
-2. Nunca: flash, erase, format, `dd` de escrita, atualização de MCU, desbloqueio de bootloader,
-   `setenforce 0`, remount rw do /system na central.
-3. Nunca tratar dado simulado como real. Todo dado simulado carrega `"simulated": true` e
-   aparece com a faixa **SIMULADO** na UI.
-4. Nunca inventar protocolos NWD/MCU/CAN. Itens não verificados ficam marcados
-   **não verificado**. Classificação obrigatória: confirmado / provável / não verificado.
-5. Não versionar backups, firmwares, APKs proprietários, credenciais nem dados pessoais (ver `.gitignore`).
-6. Não presumir nomes de partição ou endereços: descobrir em tempo de execução.
-7. Commits locais apenas; não publicar em remoto sem autorização.
+1. **Fase OFFLINE:** não conectar à central. Scripts só com `-Simulate`/`-DryRun`.
+2. Nunca: flash, erase, format, `dd of=`, remount rw, setprop, atualização de MCU, desbloqueio de bootloader, `setenforce 0`.
+3. Simulado nunca é real (`simulated: true` + faixa SIMULADO). Classificar fatos: confirmado / provável / não verificado.
+4. Não inventar protocolos NWD/MCU/CAN nem formatos. Vehicle API somente leitura (ADR-004).
+5. Fora do Git: backups, firmwares, APKs, chaves, dados pessoais, `graphify-out/`. Commits apenas locais.
+6. Sem mudanças globais de configuração, proxies, credenciais ou serviços pagos sem autorização.
 
-## Ambiente local (verificado em 2026-11-27)
-- Windows 11, PowerShell 7, Python 3.14 (toolkit usa só stdlib), Node presente.
-- `java` no PATH é **1.8** — para Gradle use `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`.
-- Android SDK em `%LOCALAPPDATA%\Android\Sdk` (platforms 36/37, build-tools 35/36, NDK 27, imagem emulador só API 36 x86_64).
-- Gradle 9.3.1 em cache; AGP em cache: 8.12.0 (pinado no projeto Android).
-- **Disco C: com ~17 GB livres** — evitar downloads grandes (WSL, imagens de emulador, firmwares).
+## Roteamento (skill `308os-agent-orchestration`)
+Scripts (nível 0) → Haiku (`research-assistant`, `log-analyzer`, `test-runner`) → Sonnet (`firmware-engineer`, `android-developer`,
+`reverse-engineer`, `toolkit-developer`, `code-reviewer`) → Opus (sessão principal: arquitetura, firmware, segurança). Máx. 3 subagentes simultâneos.
+Economia: skill `308os-token-efficiency` (`rtk test`, `graphify query/affected`; nunca `graphify label`).
 
 ## Comandos
-- Testes: `python -m unittest discover -s tests -v` e `pwsh scripts/run_diagnostics.ps1 -Simulate`
-- Toolkit: `python -m toolkit --simulate` → http://127.0.0.1:8308
-- APK: `cd android && gradlew.bat assembleDebug` (com JAVA_HOME 17)
+- Testes: `rtk test python -m unittest discover -s tests` · `pwsh tests/test_scripts.ps1` · `cd android && gradlew testDebugUnitTest`
+- Toolkit: `python -m toolkit --simulate` → http://127.0.0.1:8308 · `python -m toolkit nwd-re <apks> --jadx`
+- APK: `cd android && gradlew assembleDebug` com `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot` (o `java` do PATH é 1.8)
+- Grafo: `graphify update . --no-cluster` (binário em `%APPDATA%\Python\Python314\Scripts`)
+- Disco C: com cerca de 16 GB livres: evitar downloads grandes.
