@@ -37,6 +37,22 @@
     { "id": "reverse_changed", "payload": ["reverse"] },
     { "id": "illumination_changed", "payload": ["on"] }
   ],
+  "twin": {
+    "_comment": "Digital Twin (replay SIMULADO de cenarios, toolkit/twin.py e br.os308.shell.vehicle.Twin*). Detalhes em docs/architecture/VEHICLE_API.md. Sinais abaixo nao estao em 'signals' (sem faixa propria no contrato) ou sao novos; faixas sao de plausibilidade, nao de protocolo.",
+    "scenario_schema": "308os.twin-scenario/1",
+    "origins": ["simulated", "replay", "obd", "nwd"],
+    "qualities": ["good", "estimated", "suspect"],
+    "statuses": ["valid", "stale", "unavailable", "no_data"],
+    "extra_signals": {
+      "instant_consumption_l100": { "type": "float", "unit": "L/100km", "min": 0, "max": 100 },
+      "odometer_km": { "type": "float", "unit": "km", "min": 0, "max": 2000000 },
+      "acc_on": { "type": "bool", "unit": "" }
+    },
+    "adjacent_channels": {
+      "media_volume": { "type": "int", "min": 0, "max": 100 },
+      "projection": { "type": "enum", "values": ["disconnected", "connecting", "connected"] }
+    }
+  },
   "rules": {
     "write_operations": "proibidas nesta fase",
     "units": "SI/métricas; conversão na UI",

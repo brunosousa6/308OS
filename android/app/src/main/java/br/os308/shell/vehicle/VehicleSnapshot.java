@@ -1,7 +1,9 @@
 package br.os308.shell.vehicle;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Snapshot imutável dos sinais do veículo (contrato: vehicle-api/vehicle_api.json).
@@ -16,10 +18,19 @@ public final class VehicleSnapshot {
     public Float fuelLevelPct, batteryV, mafGs, instantConsumptionL100, avgConsumptionL100, rangeKm, tripKm, odometerKm;
     public String gear = "?";
     public Boolean reverse, parkingBrake;
+    /** Ignição/ACC; só preenchido por provedores que o conhecem (Digital Twin). */
+    public Boolean accOn;
     public Integer dtcCount;
     public final Doors doors = new Doors();
     public final Lights lights = new Lights();
     public final List<Alert> alerts = new ArrayList<>();
+    /**
+     * Honestidade de dados (aditivo): ids de sinais cujo campo acima ficou null por estarem desatualizados (stale),
+     * declarados indisponíveis pela fonte ou nunca recebidos (no_data). Vazios para provedores que não os distinguem.
+     */
+    public final Set<String> stale = new LinkedHashSet<>();
+    public final Set<String> unavailable = new LinkedHashSet<>();
+    public final Set<String> noData = new LinkedHashSet<>();
 
     public static final class Doors {
         public Boolean frontLeft, frontRight, rearLeft, rearRight, trunk, hood;

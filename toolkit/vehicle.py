@@ -3,6 +3,7 @@
 SimulatedProvider: ciclo de condução sintético e determinístico (mesmo modelo do app Android).
 Obd2Provider: decodificação de respostas ELM327 para PIDs padrão SAE J1979 (sem conexão física nesta fase).
 NwdProvider: bloqueado — protocolo desconhecido.
+Digital Twin (replay SIMULADO de cenários JSON, mesmo contrato): toolkit/twin.py (TwinProvider) — formato em docs/architecture/VEHICLE_API.md.
 """
 from __future__ import annotations
 

@@ -36,6 +36,7 @@ public final class VehicleApi {
 
     private VehicleApi() {
         providers.add(new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000));
+        providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
         providers.add(new Obd2VehicleProvider());
         providers.add(new NwdVehicleProvider());
         active = providers.get(0);

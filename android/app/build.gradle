@@ -44,6 +44,10 @@ android {
         checkReleaseBuilds false
     }
     testOptions { unitTests.returnDefaultValues = true }
+    // Digital Twin: cenários SIMULADOS compartilhados com Python (somente JSON; o gerador e expected.json ficam fora do APK)
+    sourceSets {
+        main { resources.srcDir '../../simulation/twin/scenarios' }
+    }
 }
 
 dependencies {

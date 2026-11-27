@@ -3,6 +3,15 @@
 Legenda: `[x]` concluído · `[~]` parcial · `[ ]` pendente · `[B]` bloqueado · Executor: S=script, H=Haiku, So=Sonnet, O=Opus
 Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
+## Fase 1B · esteira offline (308_OS_FASE_1B_MODO_ESTEIRA.md) — IDs `1B-Ex`
+- [~] 1B-E1 (So `toolkit-developer`) NWD/APKs: `nwd-re` com resume/timeout, catálogo `308os.nwd-catalog/1`, ELF → depois (So `reverse-engineer`) aprofundar kernel.setting/can.setting/áudio/rádio/projeção e atualizar NWD_REVERSE_ENGINEERING.md
+- [~] 1B-E2 (So `toolkit-developer`) falso "OK" (etapa 5: 159/160 após queda) corrigido pela verificação por artefato; política opcional SHA-1 origem + SHA-256 local (D1 pendente); status por partição
+- [x] 1B-E3 (O) matriz de componentes em HARDWARE.md/KERNEL_RESEARCH.md; host ≠ periférico USB; correção Mali-400
+- [~] 1B-E4 (So `android-developer`) Digital Twin: cenário versionado, replay determinístico Python/Java com paridade, cenário no Shell
+- [~] 1B-E5 (O) Android Auto: HUR 8.2 + AOA observados na coleta (ANDROID_AUTO.md, NEXT_CONNECTION §4b) — [ ] backend de projeção no Shell (após E4)
+- [~] 1B-E6 AUDIO_SYSTEM.md por capacidade/fonte (O) — [ ] APK eval, lint, galeria no AVD `os308_t3` (só `adb -s emulator-NNNN`)
+- [ ] 1B-E7 (So `firmware-engineer`) ciclo de laboratório com imagens artificiais; ROM_BUILD_PLAN/RECOVERY_PLAN (FEL)
+
 ## Metodologia (308OS_INSTRUCOES_CLAUDE_CODE.md)
 - [x] E1 Inventário de ambiente e ferramentas de IA (O) → docs/AI_EFFICIENCY.md
 - [~] E2 Ferramentas: [x] RTK hook global (exclusões de filtros com perda) · [x] Context Mode (plugin, só Claude Code) · [x] Find Skills · [x] compatibilidade validada por simulação (`tools/hook_compat.py`) — [ ] próxima sessão: `/context` com e sem Superpowers/Context Mode; confirmar MCP do Context Mode carregado

@@ -93,6 +93,20 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E4 Digital Twin e AUDIO_SYSTEM
+- **E4 (`android-developer`, Sonnet; revisado pelo Opus):**
+  - Formato `308os.twin-scenario/1`: relógio relativo, origem, qualidade, e estados `valid`, `stale`, `unavailable` e `no_data` (o zero é valor válido).
+  - 5 cenários: `short_trip`, `highway`, `reverse`, `shutdown` e `invalid_data`, gerados por `simulation/twin/gen_scenarios.py` (com `--check`).
+  - Motor de replay em Python (`toolkit/twin.py`, com Recorder e redação) e em Java (`TwinReplayProvider`), com **paridade** sobre o `expected.json` (36 pontos de checagem).
+  - No Shell: Configurações → Fonte de dados → "Replay SIMULADO". O Computador de bordo mostra DESATUALIZADO/INDISPONÍVEL/SEM DADOS.
+  - Volume e projeção vão em canal adjacente. Sem INTERNET; o NWD continua bloqueado.
+  - Testes: Python twin 21/21; JVM 47/47 (+16); `assembleEvalDebug` e `lintEvalDebug` OK. Layout a 1024×600 ainda não visto.
+- **AUDIO_SYSTEM.md:**
+  - Cadeia sustentada pela coleta: HAL `audio.primary.t3` lê `/sys/kernel/nwdtest_common/i2s_config` e usa `/dev/NwdRadio`; saídas AUDIO_CODEC e AUDIO_I2S.
+  - Os chips tda7703/pt2313/tef6851/si4754 têm só o driver carregado; a presença na placa não está provada.
+  - ViPER instalado, mas sem biblioteca no `audio_effects.conf` (provavelmente inativo).
+  - Matriz de capacidade por fonte; EQ por ID de sessão (sessão 0 só experimental).
+
 ### 2026-11-27 — Fase 1B (esteira offline): E3 e E5, documentação a partir da coleta
 - **E5 · Android Auto (observado na coleta):**
   - O **Headunit Reloaded 8.2** (`gb.xxy.hr`) está instalado e integrado à NWD (`sys.nwd.mic.pkg`, `navi_set_by_app`).

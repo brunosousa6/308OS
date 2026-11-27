@@ -9,6 +9,8 @@ import android.widget.TextView;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.TwinReplayProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.GaugeView;
@@ -16,7 +18,7 @@ import br.os308.shell.widget.GaugeView;
 /** Computador de bordo (somente leitura). */
 public final class TripScreen extends Screen {
     private GaugeView speed, rpm;
-    private TextView inst, avg, range, trip, coolant, outside, battery, gear, odo, source;
+    private TextView inst, avg, range, trip, coolant, outside, battery, gear, odo, source, health, events;
     private ProgressBar fuelBar;
     private TextView fuelTxt;
 
@@ -68,6 +70,13 @@ public final class TripScreen extends Screen {
         data.addView(actions, ui.matchW());
         source = ui.label("");
         data.addView(source, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        // honestidade de dados: só aparecem quando o provedor informa stale/indisponível/sem dados (replay do Digital Twin)
+        health = ui.text("", 14, ui.p.warn, true);
+        health.setVisibility(View.GONE);
+        data.addView(health, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        events = ui.label("");
+        events.setVisibility(View.GONE);
+        data.addView(events, ui.margins(ui.matchW(), 0, 4, 0, 0));
         root.addView(data, Ui.weight(2f));
         return root;
     }
@@ -88,5 +97,11 @@ public final class TripScreen extends Screen {
         fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
         fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");
         source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
+        String h = DataHealth.describe(s);
+        health.setText(h);
+        health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
+        events.setText(twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
+        events.setVisibility(twin ? View.VISIBLE : View.GONE);
     }
 }
