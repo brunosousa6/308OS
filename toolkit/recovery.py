@@ -19,9 +19,29 @@ PROCEDURES = [
     {"id": "R2", "name": "Atualização NWD por pendrive (menu Sistema → Atualização)", "risk": "alto", "status": "não verificado",
      "requires": ["firmware oficial NWD K2001N com checksum", "procedimento confirmado pelo fabricante"], "steps": []},
     {"id": "R3", "name": "PhoenixSuit / PhoenixCard (modo FEL ou cartão SD)", "risk": "alto", "status": "não verificado",
-     "requires": ["imagem IMAGEWTY compatível com a placa", "acesso a FEL (botão/ponto de teste) ou boot por SD"], "steps": []},
+     "requires": ["imagem IMAGEWTY compatível com a placa",
+                  "FEL é recurso da família Allwinner (provável; 1f3a:efe8) e depende de acesso a USB OTG e da placa: porta OTG AINDA NÃO identificada nesta central (cabo A–A falhou)",
+                  "ou boot por SD (não verificado)"], "steps": []},
     {"id": "R4", "name": "Restaurar partições do backup próprio via FEL/sunxi-fel", "risk": "alto", "status": "pesquisa",
-     "requires": ["backup de partições verificado", "FEL funcional", "procedimento testado em bancada"], "steps": []},
+     "requires": ["backup de partições verificado", "FEL funcional (depende de OTG/placa; hoje inacessível)", "procedimento testado em bancada"], "steps": []},
+]
+
+
+# Fatos de armazenamento relevantes à recuperação (fonte: coleta real, sessão session_20261127_121524_full; ignorada pelo Git)
+STORAGE_FACTS = [
+    {"fact": "eMMC mmcblk0 com mmcblk0boot0 e mmcblk0boot1 (4 MiB cada) e mmcblk0p3 (1 KiB; provável contêiner de partição estendida)",
+     "status": "confirmado", "source": "partitions/proc_partitions.txt:6,21-22"},
+    {"fact": "by-name com 16 partições (bootloader p2, env p5, boot p6, nwdprivate p7, carconfig p8, Reserve0 p9, persistent p10, "
+             "nwdconfig p11, system p12, misc p13, recovery p14, cache p15, metadata p16, private p17, alog p18, UDISK p1)",
+     "status": "confirmado", "source": "partitions/byname.txt; kernel/cmdline.txt (partitions=)"},
+    {"fact": "carconfig (p8) montada rw em /nwdappconfig (ext4); NÃO é /system — qualquer escrita nela é fora do escopo desta fase",
+     "status": "confirmado", "source": "partitions/mounts.txt:15"},
+    {"fact": "kernel 3.10.65 sem SELinux compilado (config.gz: '# CONFIG_SECURITY is not set', sem linhas SELINUX) e SELinux Disabled "
+             "(getenforce, ro.boot.selinux=disabled): contextos SELinux em overlays são metadado inerte",
+     "status": "confirmado", "source": "kernel/config.gz:3368; kernel/selinux.txt:1; hardware/getprop.txt:177"},
+    {"fact": "FEL (BootROM Allwinner, USB 1f3a:efe8) é recurso da família; acesso depende de USB OTG e da placa — porta OTG da central "
+             "ainda NÃO identificada; cabo A–A falhou",
+     "status": "provável (família) / não verificado (esta placa)", "source": "docs/hardware/HARDWARE.md:42,55"},
 ]
 
 
@@ -76,6 +96,9 @@ def instructions() -> str:
                      + (f", escopo declarado {c['scope_coverage']}" if c.get("scope_coverage") else "")
                      + f", recuperação: {c.get('recovery_status', 'não verificado')}" + ")"
                      + (f", problemas: {', '.join(c['problems'])}" if c["problems"] else ""))
+    lines += ["", "## Fatos de armazenamento (coleta real)", ""]
+    for f in STORAGE_FACTS:
+        lines.append(f"- [{f['status']}] {f['fact']} (fonte: `{f['source']}`)")
     lines += ["", "## Procedimentos conhecidos", "", "| ID | Procedimento | Risco | Status | Pré-requisitos |", "|---|---|---|---|---|"]
     for p in PROCEDURES:
         lines.append(f"| {p['id']} | {p['name']} | {p['risk']} | {p['status']} | {'; '.join(p['requires'])} |")

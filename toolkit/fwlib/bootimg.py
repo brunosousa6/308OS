@@ -110,3 +110,49 @@ def repack(outdir: str | Path, dst: str | Path) -> dict:
         blob += tail.read_bytes()
     Path(dst).write_bytes(bytes(blob))
     return {"size": len(blob), "header_version": hv}
+
+
+def compute_id(header_version: int, kernel: bytes, ramdisk: bytes, second: bytes = b"",
+               recovery_dtbo: bytes = b"", dtb: bytes = b"") -> str:
+    """Campo `id` conforme o mkbootimg.py do AOSP (SHA-1 de cada componente seguido do tamanho u32 LE, preenchido a 32 bytes).
+
+    PROVÁVEL: segue o algoritmo público do AOSP; NÃO verificado contra uma imagem NWD real. `repack` NÃO recalcula o id
+    (preserva o do original); use esta função só para comparar/registrar se o id ainda corresponde ao conteúdo.
+    """
+    import hashlib
+    sha = hashlib.sha1()
+    comps = [kernel, ramdisk, second]
+    if header_version >= 1:
+        comps.append(recovery_dtbo)
+    if header_version >= 2:
+        comps.append(dtb)
+    for c in comps:
+        sha.update(c)
+        sha.update(struct.pack("<I", len(c)))
+    return (sha.digest() + bytes(12)).hex()
+
+
+def inspect(path: str | Path) -> dict:
+    """Metadados + SHA-256 por componente + id do cabeçalho × id recalculado + tamanho do tail (somente leitura)."""
+    import hashlib
+    data = Path(path).read_bytes()
+    h = parse_header(data)
+    page = h["page_size"]
+    off = page
+    names = ["kernel", "ramdisk", "second"] + (["recovery_dtbo"] if h["header_version"] >= 1 else []) + (["dtb"] if h["header_version"] >= 2 else [])
+    sizes = {"kernel": h["kernel_size"], "ramdisk": h["ramdisk_size"], "second": h["second_size"],
+             "recovery_dtbo": h.get("recovery_dtbo_size", 0), "dtb": h.get("dtb_size", 0)}
+    comps: dict[str, bytes] = {}
+    for n in names:
+        comps[n] = data[off:off + sizes[n]]
+        off += sizes[n] + _pad(sizes[n], page)
+    tail = data[off:]
+    recomputed = compute_id(h["header_version"], comps["kernel"], comps["ramdisk"], comps["second"],
+                            comps.get("recovery_dtbo", b""), comps.get("dtb", b""))
+    return {
+        "header_version": h["header_version"], "page_size": page, "cmdline": h["cmdline"], "name": h["name"],
+        "header_id": h["id"], "recomputed_id_aosp": recomputed, "id_matches_content": h["id"] == recomputed,
+        "components": {n: {"size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in comps.items()},
+        "tail": {"size": len(tail), "sha256": hashlib.sha256(tail).hexdigest() if tail else None},
+        "file_sha256": hashlib.sha256(data).hexdigest(),
+    }

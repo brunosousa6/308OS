@@ -93,6 +93,30 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E7, laboratório de ROM com imagens artificiais
+- **Executor:** `firmware-engineer` (Sonnet), revisado pelo Opus. Ciclo `rombuilder.run_lab()` determinístico: inventariar → extrair → modificar → reconstruir → comparar.
+- **Cobertura por formato:**
+
+  | Formato | Suporte |
+  |---|---|
+  | boot.img v0–v2 | reconstrução byte-idêntica (o `id` fica desatualizado após modificar: registrado) |
+  | sparse | reconstrução (RAW, FILL, DONT_CARE) |
+  | ext4, IMAGEWTY (clara/criptografada) | só inspeção; checksums do IMAGEWTY não verificados |
+  | boot v3+ | não suportado |
+
+- **Overlay `308os.rom-overlay/1`:**
+  - Passa pelo mesmo `validate`/`apply`.
+  - Recusa remover os 28 pacotes NWD coletados, `android` ou o framework (11 casos de recusa testados).
+- **`fsmanifest`:** modo, uid/gid, symlink, xattr e SELinux via sidecar; 2 testes só-POSIX pulados no Windows.
+- **Segurança:** `BLOCKED_OPS` intacto. Nenhuma imagem real e nenhum boot validado.
+- **Docs:** ROM_BUILD_PLAN e RECOVERY_PLAN atualizados (FEL depende do OTG, ainda não identificado; mmcblk0boot0/1; carconfig rw).
+- **Testes:** Python 178 OK (2 pulados).
+- **Pendente:** ligar `run_lab` e o overlay à CLI.
+- **Decisões abertas:**
+  - recalcular o `id` do boot em imagem real;
+  - incluir systemui e outros pacotes core como obrigatórios;
+  - backup de mmcblk0boot0/1.
+
 ### 2026-11-27 — Fase 1B: galeria E6, roteiro com gates D1–D6 e direção visual do usuário
 - **Galeria** em `diagnostics/gallery_20261127/` (21 PNG + `gallery.md`, ignorados pelo Git).
   - **Ambiente:** AVD `os308_t3`, **API 36 x86_64**, 1024×600@160, 2 GB. Não equivale à central (API 25, ARMv7) e serve só para layout.
