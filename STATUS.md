@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E1 motor do nwd-re
+- `toolkit-developer` (Sonnet), revisado pelo Opus: `nwd-re` com `--timeout`, `--resume`, `--only`, `--session` e `--so-dir`; progresso por APK e etapa; catálogo `308os.nwd-catalog/1` sem trechos de código; parser ELF stdlib cruzado com llvm-readelf.
+- **Lote real:** 28 APKs encontrados e processados: 9 completos, 19 parciais (18 com jadx rc=3 mas fontes geradas; o settings.apk sem dex = odex não coletado), 0 falhos. Os hashes conferem com a sessão (sha256, sha1, tamanho) nos 28.
+- **Correção no `apkinspect`:** o atributo `process` usava o ID errado (0x01010022 → 0x01010011).
+- **Confirmado (manifest):** `com.nwd.kernel.apk` e `com.nwd.setting.service.apk` rodam no processo `com.nwd.kernel.setting`.
+- **Provável:** a ttyS3 é do kernel.apk (`libserial_port.so`, `Java_com_nwd_SerialPort_open`). O `libarm.so` do music/video tem magic 7-Zip.
+- Saídas em `diagnostics/nwd_re/` (ignorado). Testes: `test_nwdre` 31/31.
+
 ### 2026-11-27 — Fase 1B: E5 (backend de projeção no Shell) e E6 (estados honestos)
 - **E5:** `ProjectionBackend` com os estados UNAVAILABLE, IDLE, CONNECTING, CONNECTED, FAILED e DISCONNECTED. Três backends:
   - `Unavailable` (padrão);

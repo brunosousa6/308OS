@@ -15,9 +15,12 @@ from pathlib import Path
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 # resource IDs de atributos android: (quando o nome no pool vem vazio, comum em APKs ofuscados)
+# IDs conferidos contra Android SDK platforms/android-36/data/res/values/public-final.xml (process = 0x01010011)
 ATTR_IDS = {0x01010003: "name", 0x0101021b: "versionCode", 0x0101021c: "versionName", 0x0101020c: "minSdkVersion",
             0x01010270: "targetSdkVersion", 0x01010010: "exported", 0x01010006: "permission",
-            0x01010018: "authorities", 0x0101000e: "enabled", 0x01010022: "process", 0x01010001: "label"}
+            0x01010018: "authorities", 0x0101000e: "enabled", 0x01010011: "process", 0x01010001: "label",
+            0x0101000b: "sharedUserId", 0x01010009: "protectionLevel", 0x0101000d: "persistent",
+            0x0101000f: "debuggable", 0x01010271: "maxSdkVersion"}
 
 RES_STRING_POOL, RES_XML, RES_XML_START_NS, RES_XML_END_NS = 0x0001, 0x0003, 0x0100, 0x0101
 RES_XML_START_EL, RES_XML_END_EL, RES_XML_RESMAP = 0x0102, 0x0103, 0x0180
@@ -104,7 +107,8 @@ def parse_axml(data: bytes) -> list[dict]:
 
 def summarize_manifest(events: list[dict]) -> dict:
     m = {"package": None, "versionCode": None, "versionName": None, "sharedUserId": None, "minSdk": None,
-         "targetSdk": None, "uses_permissions": [], "permissions": [], "components": [], "uses_libraries": []}
+         "targetSdk": None, "uses_permissions": [], "permissions": [], "components": [], "uses_libraries": [],
+         "application": None}
     stack: list[dict] = []
     current = None
     current_filter = None
@@ -124,7 +128,10 @@ def summarize_manifest(events: list[dict]) -> dict:
             m["sharedUserId"] = a.get("sharedUserId")
         elif tag == "uses-sdk":
             m["minSdk"] = a.get("minSdkVersion"); m["targetSdk"] = a.get("targetSdkVersion")
-        elif tag == "uses-permission":
+        elif tag == "application":
+            m["application"] = {"name": a.get("name"), "process": a.get("process"), "persistent": a.get("persistent"),
+                                "debuggable": a.get("debuggable"), "permission": a.get("permission")}
+        elif tag in ("uses-permission", "uses-permission-sdk-23"):
             m["uses_permissions"].append(a.get("name"))
         elif tag == "permission":
             m["permissions"].append({"name": a.get("name"), "protectionLevel": a.get("protectionLevel")})
@@ -147,15 +154,29 @@ def summarize_manifest(events: list[dict]) -> dict:
             current_filter["data"].append({k: v for k, v in a.items()})
         stack.append(node)
     pkg = m["package"] or ""
+    app_proc = (m["application"] or {}).get("process")
+    m["uses_permissions"] = list(dict.fromkeys(x for x in m["uses_permissions"] if x))
     for c in m["components"]:
         if c["name"] and c["name"].startswith("."):
             c["name"] = pkg + c["name"]
+        # processo efetivo: componente > application > pacote; ":x" = processo privado "<pacote>:x"
+        raw = c.get("process") or app_proc
+        c["process_effective"] = resolve_process(pkg, raw)
         # regra do Android <= 11: exported implícito se houver intent-filter
         if c["exported"] is None:
             c["exported_effective"] = bool(c["intent_filters"])
         else:
             c["exported_effective"] = bool(c["exported"])
     return m
+
+
+def resolve_process(pkg: str, raw: str | None) -> str | None:
+    """Nome efetivo de processo conforme o Android: ausente = pacote; ':x' = '<pacote>:x'; senão literal."""
+    if not raw:
+        return pkg or None
+    if isinstance(raw, str) and raw.startswith(":"):
+        return f"{pkg}{raw}"
+    return raw
 
 
 def dex_strings(data: bytes) -> list[str]:
@@ -198,14 +219,17 @@ def _hints(strings: list[str]) -> dict:
 
 def inspect_apk(path: str | Path, with_strings: bool = True) -> dict:
     p = Path(path)
-    sha = hashlib.sha256(p.read_bytes()).hexdigest()
-    res: dict = {"path": str(p), "size": p.stat().st_size, "sha256": sha}
+    raw = p.read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    res: dict = {"path": str(p), "size": p.stat().st_size, "sha256": sha, "sha1": hashlib.sha1(raw).hexdigest()}
+    del raw
     with zipfile.ZipFile(p) as z:
         names = z.namelist()
         res["entries"] = len(names)
         res["dex_files"] = [n for n in names if re.match(r"^classes\d*\.dex$", n)]
         res["abis"] = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.count("/") >= 2})
         res["native_libs"] = sorted(n for n in names if n.startswith("lib/") and n.endswith(".so"))
+        res["embedded_so"] = sorted(n for n in names if n.endswith(".so") and not n.startswith("lib/"))   # ex.: res/raw/libarm.so
         res["signature_files"] = [n for n in names if n.startswith("META-INF/") and n.split(".")[-1] in ("RSA", "DSA", "EC")]
         res["has_aidl"] = any(n.endswith(".aidl") for n in names)
         res["odex_needed"] = not res["dex_files"]   # app de sistema "odexado": dex está em oat/arm/*.odex

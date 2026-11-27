@@ -44,7 +44,14 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("inspect"); s.add_argument("part", nargs="?", default="full")
     s = sub.add_parser("apk"); s.add_argument("path"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("nwd-re", help="relatório em lote dos APKs NWD extraídos")
-    s.add_argument("apk_dir"); s.add_argument("--out", default=None); s.add_argument("--jadx", action="store_true")
+    s.add_argument("apk_dir"); s.add_argument("--out", default=None, help="padrão: diagnostics/nwd_re/<sessão> (ignorado pelo Git)")
+    s.add_argument("--jadx", action="store_true", help="decompila com tools/bin/jadx.cmd e varre o código")
+    s.add_argument("--timeout", type=float, default=600, help="tempo limite por APK em segundos (jadx e varredura); padrão 600")
+    s.add_argument("--resume", action="store_true", help="reaproveita <out>/progress.json: pula APK/etapa já concluída (mesmo sha256)")
+    s.add_argument("--only", nargs="+", metavar="APK", help="processa só estes APKs (nome com ou sem .apk)")
+    s.add_argument("--session", default=None, help="packages.json (ou pasta da sessão) para cruzar SHA-1/SHA-256; padrão: <apk_dir>/../packages.json")
+    s.add_argument("--so-dir", default=None, help="também analisa .so soltos (ex.: vendor_files) sob esta pasta")
+    s.add_argument("--no-readelf", action="store_true", help="não usa llvm-readelf (só o parser ELF stdlib)")
     s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
     s.add_argument("path"); s.add_argument("other", nargs="?")
     s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
@@ -74,9 +81,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(r, indent=2, ensure_ascii=False) if a.json else apkinspect.format_report(r))
     elif a.cmd == "nwd-re":
         from . import nwdre
-        out = a.out or str(Path(a.apk_dir).parent / "nwd_re")
-        r = nwdre.analyze_dir(a.apk_dir, out, a.jadx)
-        print(f"{r['count']} APKs analisados → {out}/NWD_APK_REPORT.md")
+        out = a.out or str(nwdre.ROOT / "diagnostics" / "nwd_re" / Path(a.apk_dir).resolve().parent.name)
+        r = nwdre.analyze_dir(a.apk_dir, out, a.jadx, timeout=a.timeout, resume=a.resume, only=a.only, session=a.session,
+                              so_dir=a.so_dir, use_readelf=not a.no_readelf, log=lambda m: print(m, flush=True))
+        print(f"encontrados {r['found']} | processados {r['count']} | completos {r['complete']} | parciais {r['partial']} | falhos {r['failed']}")
+        print(f"-> {r['report']}")
+        print(f"-> {r['catalog']}")
     elif a.cmd == "fw":
         fn = {"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
               "tree": lambda: firmware.tree(a.path), "android": lambda: firmware.android_version(a.path),
