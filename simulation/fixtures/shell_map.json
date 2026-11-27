@@ -178,7 +178,7 @@
    "text": "SIMULATED\n"
   },
   {
-   "exact": "ps -A",
+   "exact": "ps",
    "text": "USER      PID   PPID  VSZ    RSS   WCHAN  ADDR S NAME\nroot      1     0     9876   1234  0      0    S init\nsystem    812   201   1012345 45678 0     0    S com.nwd.SIMULATED.mcuservice\nu0_a12    945   201   998877 34567 0      0    S com.nwd.SIMULATED.radio\nu0_a40    1200  201   887766 23456 0      0    S com.android.launcher\n"
   },
   {

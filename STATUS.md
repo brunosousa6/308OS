@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 11:39 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 22
+**Última atualização:** 2026-11-27 13:10 · **Fase:** 1 — Conexão somente leitura (ADB Wi-Fi 192.168.1.127, intermitente) · **Commits locais:** 24
 
 ---
 
@@ -17,8 +17,8 @@
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
-| Engenharia reversa NWD | ██░░░░░░░░ 20% | 🔴 | Ferramentas prontas; aguardam os APKs da central |
-| Backup e recuperação | ███░░░░░░░ 25% | 🔴 | Ferramentas endurecidas (ÍNTEGRO só com cobertura total + sha256); nenhum backup real nem caminho de recuperação testado |
+| Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
+| Backup e recuperação | ███░░░░░░░ 30% | 🟡 | Mapa real validado (16 partições eMMC, MapHash 43360f21a22b85cf); central sem sha256sum (só sha1) → decidir a regra antes do backup |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -66,14 +66,30 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 ## Próximos passos
 
-1. Decidir se o `adb install` do APK eval entra na 1ª conexão (ele escreve na central).
-2. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
-3. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
+1. **Backup:** decidir a regra de hash (a central só tem `sha1sum`) e autorizar o 07 com MapHash `43360f21a22b85cf`, de preferência com a central estável (roteador perto, motor ligado).
+2. Rodar `nwd-re` nos 28 APKs (offline) e cruzar com ttyS3/ttyS4.
+3. Decidir se o `adb install` do APK eval entra (ele escreve na central).
+4. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
+5. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
 4. **Na próxima conexão:** seguir NEXT_CONNECTION.md, só leitura, usando o APK `eval`.
 
 ---
 
 ## Diário
+
+### 2026-11-27 13:10 — 1ª conexão real, somente leitura (`e253537`)
+- **Conexão:** o usuário liberou o acesso. Primeiro pelo IP 10.218.76.34; depois a central foi movida para **192.168.1.127**.
+  - Sessão em `diagnostics/session_20261127_121524_full/` (ignorada pelo Git, 149 MB).
+  - Nenhuma escrita e nenhum comando bloqueado.
+- **Confirmado:** T3 `sun8iw11p1`, Android 7.1.1/API 25, kernel 3.10.65, build `K2001N_LTDZ_S212101.20230220.092923`, `user`/`test-keys`, SELinux **Disabled**, root via adbd, Wi-Fi XR829.
+- **Armazenamento:** eMMC com 16 partições by-name, entre elas `boot`, `recovery`, `env`, `bootloader`, `system` (2 GB), `UDISK` (26 GB) e as NWD `carconfig`, `nwdconfig` e `nwdprivate`.
+- **Coleta:** 28/28 APKs com hash conferido na central (**só `sha1sum`**, não há `sha256sum`), 159/160 arquivos de plataforma, kernel com `config.gz`, 8 UARTs e módulos de rádio e áudio (`tef6851`, `si4754`, `tda7703`, `pt2313`).
+- **Provável (observação ao vivo, script 10):** `com.nwd.kernel.setting` abre o `/dev/ttyS3` (canal MCU); `com.nwd.can.setting` abre o `/dev/ttyS4` (CAN). Indica qual porta, não o protocolo.
+- **Wi-Fi intermitente:** caiu duas vezes durante cópias longas (12:16 e 12:51) e voltou sozinho na segunda.
+  - Corrigido: etapa sem conexão não fica mais "ok", e o `pull` reconecta.
+  - Limitação: uma etapa com queda no meio ainda pode sair "ok" se a conexão voltar antes do fim; a contagem final de arquivos é a fonte de verdade.
+- **USB:** testado com cabo A-A e não reconhecido pelo PC, apesar de `sys.usb.state=mtp,adb`. A porta OTG não foi identificada.
+- **Correção:** `ps -A` não existe no toolbox do 7.1; o script 10 usa `ps`.
 
 ### 2026-11-27 11:39 — Endurecimento dos scripts da 1ª conexão e roteiro alinhado
 - **`toolkit-developer` (Sonnet), revisado pelo Opus; a guarda ficou intacta, conferido no diff:**

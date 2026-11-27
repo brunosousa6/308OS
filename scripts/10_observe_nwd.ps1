@@ -32,7 +32,7 @@ if ($Snapshot) {
 $cmds = [ordered]@{
     services_nwd  = 'dumpsys activity services com.nwd'
     media_session = 'dumpsys media_session'
-    ps            = 'ps -A'
+    ps            = 'ps'   # Android 7.1 (toolbox): 'ps -A' dá "bad pid '-A'"; sem argumentos já lista tudo
     logcat        = 'logcat -d -b all -v threadtime'
     getprop       = 'getprop'
     freeform      = 'settings get global enable_freeform_support'
