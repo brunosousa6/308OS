@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Shell-first G2/G3 (componentes): veículo 2D e controlador de alertas
+- **Executor:** `android-developer` (Sonnet), revisado pelo Opus.
+- **Componentes novos:** `VehicleInteractiveView` (vista superior em Canvas: portas com pivô próprio a 45–55°, capô/tampa, luzes e sensores por nível) + `VehicleGeometry`/`VehiclePose` (Java puro) + `VehicleBodyState` (OPEN/CLOSED/UNKNOWN).
+- **`VehicleAlertController` puro**, com estados HIDDEN, EXPANDED, COMPACT e DEFERRED:
+  - debounce de 200 ms e confirmação de fechamento de 500 ms, com relógio injetável;
+  - ré desconhecida, câmera ou app externo → DEFERRED; dado velho → COMPACT indisponível;
+  - troca de provider limpa o estado.
+- **Testes:** JVM 143/143 (+48 deles); lint sem NewApi nem DrawAllocation.
+- **Pendente:** visual não verificado no emulador; proporções ilustrativas, sem medida validada.
+
 ### 2026-11-27 — Shell-first G4 (parte 1): cenários de porta, km/L e simulador manual
 - **Executor:** `toolkit-developer` (Sonnet), revisado pelo Opus.
 - **Sinais opcionais novos** (aditivos ao `308os.twin-scenario/1`): setas e sensores por setor (`parking.front_1..4`/`rear_1..4`, nível 0–4, sem metros).
