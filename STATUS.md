@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 19:50 · **Fase:** backup ÍNTEGRO (12/12) · APK eval instalado na central (H4, autorizado) · provider NWD CAN validado em parte · **Commits locais:** 31
+**Última atualização:** 2026-11-27 20:00 · **Fase:** sessão encerrada; backup ÍNTEGRO, APK eval instalado na central (H4), ADB desconectado · **Commits locais:** 33
 
 ---
 
@@ -93,6 +93,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 20:00 — Encerramento: computador de bordo, caixa HiWorld e próximos passos
+- **Caixa CAN identificada (provável, por evidência):** é do tipo **Peugeot HiWorld**.
+  - No código da NWD, o analisador HiWorld só preenche `mstrOuttemp` no `CarInfo`. Na central chegou exatamente a temperatura externa (18 °C, confere com o painel) e nada de rotação.
+  - O analisador "binary", que preenche `mEngineSpeed`, não é o que está em uso.
+- **Computador de bordo:** a NWD recebe da caixa consumo instantâneo, autonomia e Trip A/B (consumo médio, velocidade média e distância) em `TripInfo`.
+  - Esses dados vão **só para a interface interna** do `com.nwd.can.setting` (`getCallBack4Ui().responseTripInfo`).
+  - Nenhum pacote remoto (`RemoteProtocalPack`) os publica. **Não dá para ler sem modificar o app NWD**, o que é proibido nesta fase.
+- **Rotação e temperatura do motor:** não chegam (confirmado com motor a ~700 e 2000 rpm e 90 °C no painel). Caminho: **OBD ELM327 Bluetooth**.
+- **Portas por abertura:** o canal `DoorInfo` (tx 11/12, bits FL, FR, BL, BR, tampa e capô) é só leitura e deve resolver traseiras e porta-malas. Ainda não implementado.
+- **Encerrado:** ADB desconectado; nada mais rodando na central. O APK eval fica instalado (não é a tela inicial).
+- **Próxima sessão:** (1) destaque do botão de fonte em Ajustes; (2) ré, faróis e portas (`DoorInfo`) no provider `nwd_can`; (3) modo aprender do volante (fonte → mudo); (4) OBD ELM327 quando houver o adaptador; (5) copiar o backup para 2 meios offline.
 ### 2026-11-27 19:50 — Central: backup ÍNTEGRO, eventos da NWD, APK eval instalado e NWD CAN validado em parte
 - **Backup ÍNTEGRO 12/12** (`backups/session_20261127_175531`, cerca de 2,4 GB; sha1 da origem igual ao local).
   - O `system` falhou 3 vezes por **perda de bytes no fim do `adb exec-out` pelo Wi-Fi** (10, 54 e 55 bytes).
