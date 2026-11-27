@@ -42,11 +42,19 @@ public final class EqScreen extends Screen {
         eq.addView(head, ui.matchW());
         status = ui.label("");
         eq.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 8));
-        LinearLayout presets = ui.row();
+        LinearLayout presets = null;
+        int i = 0;
         for (String name : EqPresets.PRESETS.keySet()) {
-            presets.addView(ui.button(name, false, v -> { engine.applyPreset(name); refreshBands(); }), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+            if (i++ % 4 == 0) {
+                presets = ui.row();
+                eq.addView(presets, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 0, 0, 6));
+            }
+            android.widget.TextView b = ui.button(name, false, v -> { engine.applyPreset(name); refreshBands(); });
+            b.setTextSize(16);
+            b.setMinHeight(ui.dp(56));
+            presets.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
         }
-        eq.addView(presets, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)));
+        if (i % 4 != 0) presets.addView(new View(ui.ctx()), Ui.weight(4 - i % 4));
         bands = ui.row();
         bands.setGravity(Gravity.CENTER);
         eq.addView(bands, ui.margins(Ui.vweight(1), 0, 10, 0, 0));

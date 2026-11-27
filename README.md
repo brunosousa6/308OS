@@ -46,4 +46,4 @@ cd android; ./gradlew.bat assembleDebug
 
 Sem flash, erase, format, atualização de MCU ou desbloqueio de bootloader nesta fase.
 Nenhum firmware é "pronto" sem procedimento de recuperação comprovado.
-Ver [docs/SECURITY.md](docs/SECURITY.md) e [docs/RECOVERY_PLAN.md](docs/RECOVERY_PLAN.md).
+Ver [docs/SECURITY.md](docs/SECURITY.md) e [docs/recovery/RECOVERY_PLAN.md](docs/recovery/RECOVERY_PLAN.md).

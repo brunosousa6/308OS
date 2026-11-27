@@ -33,7 +33,9 @@ public final class MusicScreen extends Screen {
             src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,
                     new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))), ui.margins(ui.matchW(), 0, 10, 0, 0));
         }
-        root.addView(src, Ui.weight(1));
+        android.widget.ScrollView sv = new android.widget.ScrollView(ui.ctx());
+        sv.addView(src);
+        root.addView(sv, Ui.weight(1));
         return root;
     }
 

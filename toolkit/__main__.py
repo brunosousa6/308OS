@@ -38,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("device")
     s = sub.add_parser("inspect"); s.add_argument("part", nargs="?", default="full")
     s = sub.add_parser("apk"); s.add_argument("path"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("nwd-re", help="relatório em lote dos APKs NWD extraídos")
+    s.add_argument("apk_dir"); s.add_argument("--out", default=None); s.add_argument("--jadx", action="store_true")
     s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
     s.add_argument("path"); s.add_argument("other", nargs="?")
     s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
@@ -58,6 +60,11 @@ def main(argv: list[str] | None = None) -> int:
     elif a.cmd == "apk":
         r = apkinspect.inspect_apk(a.path)
         print(json.dumps(r, indent=2, ensure_ascii=False) if a.json else apkinspect.format_report(r))
+    elif a.cmd == "nwd-re":
+        from . import nwdre
+        out = a.out or str(Path(a.apk_dir).parent / "nwd_re")
+        r = nwdre.analyze_dir(a.apk_dir, out, a.jadx)
+        print(f"{r['count']} APKs analisados → {out}/NWD_APK_REPORT.md")
     elif a.cmd == "fw":
         fn = {"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
               "tree": lambda: firmware.tree(a.path), "android": lambda: firmware.android_version(a.path),

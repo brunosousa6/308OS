@@ -87,9 +87,14 @@ public final class HomeScreen extends Screen {
         iv.setImageDrawable(new Icon(k, primary ? ui.p.accentText : ui.p.text));
         t.addView(iv, new LinearLayout.LayoutParams(ui.dp(primary ? 48 : 34), ui.dp(primary ? 48 : 34)));
         TextView tt = ui.text(title, primary ? 22 : 16, primary ? ui.p.accentText : ui.p.text, true);
+        tt.setGravity(Gravity.CENTER);
         tt.setPadding(0, ui.dp(8), 0, 0);
         t.addView(tt);
-        if (sub != null) t.addView(ui.text(sub, 14, primary ? 0xCCFFFFFF : ui.p.textDim, false));
+        if (sub != null) {
+            TextView st = ui.text(sub, 14, primary ? 0xCCFFFFFF : ui.p.textDim, false);
+            st.setGravity(Gravity.CENTER);
+            t.addView(st);
+        }
         t.setClickable(true);
         t.setOnClickListener(l);
         return t;

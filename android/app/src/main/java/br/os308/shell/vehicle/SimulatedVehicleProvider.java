@@ -50,7 +50,7 @@ public final class SimulatedVehicleProvider implements VehicleProvider {
         String gear = gearFor(v);
         double rpm = v < 1 ? 800 : Math.min(6200, 1200 + v * factor(gear));
         double load = v < 1 ? 18 : Math.min(90, 25 + v / 4 + 10 * Math.sin(t / 3));
-        double maf = rpm * load / 1000 * 0.9;
+        double maf = rpm * load / 1000 * 0.09;   // g/s (~12 g/s a 3000 rpm, 45 % de carga)
         double instLh = maf / 14.7 / 740 * 3600;
         tripKm += v * dt / 3600;
         fuelUsedL += instLh * dt / 3600;

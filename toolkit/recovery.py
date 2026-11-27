@@ -72,5 +72,5 @@ def instructions() -> str:
     real_ok = [c for c in cat if c["verified"] and not c["simulated"] and c["kind"] == "partitions"]
     lines += ["", "## Situação", "",
               "- Recuperação de partições: **" + ("possível em teoria (backup real verificado existe)" if real_ok else "NÃO DISPONÍVEL") + "**",
-              "- Nenhum firmware pode ser considerado pronto para instalação sem um procedimento de recuperação TESTADO (docs/RECOVERY_PLAN.md)."]
+              "- Nenhum firmware pode ser considerado pronto para instalação sem um procedimento de recuperação TESTADO (docs/recovery/RECOVERY_PLAN.md)."]
     return "\n".join(lines) + "\n"

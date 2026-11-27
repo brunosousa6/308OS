@@ -142,6 +142,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             iv.setImageDrawable(new Icon((Icon.Kind) it[2], 0xFFB8C0CC));
             b.addView(iv, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
             TextView t = ui.text((String) it[1], 12, 0xFFB8C0CC, false);
+            t.setGravity(Gravity.CENTER);
             t.setPadding(0, ui.dp(3), 0, 0);
             b.addView(t);
             b.setClickable(true);
@@ -169,11 +170,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
         outside = ui.text("", 18, pal.text, false);
         bar.addView(outside);
-        bar.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))));
+        bar.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
         notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
         notifCount.setVisibility(View.GONE);
         bar.addView(notifCount);
-        bar.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))));
+        bar.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
         return bar;
     }
 

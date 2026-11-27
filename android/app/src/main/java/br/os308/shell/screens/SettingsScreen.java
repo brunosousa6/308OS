@@ -35,7 +35,7 @@ public final class SettingsScreen extends Screen {
         LinearLayout left = ui.card();
         left.addView(ui.title("Aparência"));
         LinearLayout th = ui.row();
-        String[][] themes = {{"Dia", Prefs.THEME_DAY}, {"Noite", Prefs.THEME_NIGHT}, {"Automático", Prefs.THEME_AUTO}};
+        String[][] themes = {{"Dia", Prefs.THEME_DAY}, {"Noite", Prefs.THEME_NIGHT}, {"Auto", Prefs.THEME_AUTO}};
         for (String[] t : themes) {
             boolean on = host.prefs().theme().equals(t[1]);
             th.addView(ui.button(t[0], on, v -> { host.prefs().setTheme(t[1]); host.applyTheme(); }), ui.margins(Ui.weight(1), 0, 0, 8, 0));

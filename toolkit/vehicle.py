@@ -46,7 +46,7 @@ class SimulatedProvider:
         gear = "N" if v < 1 else next(g for lim, g in gear_ratios[1:] if v < lim)
         rpm = 800.0 if v < 1 else min(6200.0, 1200 + v * {"1": 95, "2": 60, "3": 42, "4": 32, "5": 26, "6": 22}[gear])
         load = 18 if v < 1 else min(90, 25 + (v / 4) + 10 * math.sin(t / 3))
-        maf = rpm * load / 1000 * 0.9
+        maf = rpm * load / 1000 * 0.09   # g/s (~12 g/s a 3000 rpm, 45 % de carga)
         inst_lh = maf / 14.7 / 740 * 3600   # L/h (gasolina ~740 g/L)
         self.trip_km += v * dt / 3600
         self.fuel_used_l += inst_lh * dt / 3600
