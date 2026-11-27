@@ -46,6 +46,10 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [x] (So) Cache dos ícones play/pause e da capa no MusicCard
 - [ ] (So) Testes instrumentados básicos (precisa de emulador/dispositivo)
 - [x] (So) `tools/gen_bootanimation.py` → `assets/bootanimation/build/` (zip STORE, 1024×600, 24 fps; instalação PROIBIDA nesta fase) — 6 testes
+- [x] Shell-first G0–G7 PASS (emulador, simulado): popup global, veículo 2D, Home com marca local, painel SIMULADO, galeria v3; PSS estável 54 MB — `docs/SHELL_FIRST_DELIVERY.md`
+- [ ] (So) Esfumaçar a borda da foto (CarHero); revisar as capturas da v3 que ainda não foram vistas
+- [ ] (decisão) `applicationId` distinto para eval e launcher (hoje são iguais e um substitui o outro)
+- [ ] (central, autorização) H2 lote `system` → ÍNTEGRO; D4; H4 APK eval
 
 ## P6 Vehicle API / NWD
 - [x] Contrato JSON + Java + Python, paridade testada; OBD decoder; NWD bloqueado
