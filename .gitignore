@@ -1,0 +1,64 @@
+# ---- 308 OS: nunca versionar dados proprietários, backups ou binários volumosos ----
+backups/*
+!backups/.gitkeep
+firmware/original/*
+firmware/downloaded/*
+firmware/extracted/*
+firmware/modified/*
+firmware/builds/*
+!firmware/*/.gitkeep
+diagnostics/*
+!diagnostics/.gitkeep
+!diagnostics/README.md
+
+# Imagens e pacotes de firmware
+*.img
+*.bin
+*.fex
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.ext4
+*.sparse
+*.dtb
+*.ko
+# APKs: só os builds próprios ficam fora do Git também (gerados)
+*.apk
+*.aab
+*.odex
+*.vdex
+*.oat
+
+# Credenciais e chaves
+*.jks
+*.keystore
+*.pem
+*.pk8
+*.x509.pem
+*.p12
+.env
+local.properties
+secrets/
+
+# Ferramentas baixadas
+tools/bin/
+tools/downloads/
+env_report*.json
+env_report*.md
+
+# Build / IDE / Python
+android/**/build/
+android/.gradle/
+android/**/.cxx/
+.gradle/
+.idea/
+*.iml
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+toolkit/workspace/
+*.log
+.claude/settings.local.json
