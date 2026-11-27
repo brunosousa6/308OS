@@ -1,0 +1,19 @@
+# SIMULADO - transcricao ELM327 sintetica, NAO capturada de hardware. Nunca tratar como dado real.
+# Adaptador responde, mas o barramento nao: UNABLE TO CONNECT (cenario "sem ignicao"; causa real nao verificada).
+@ ATZ
+ELM327 v1.5
+@ ATE0
+OK
+@ ATL0
+OK
+@ ATS0
+OK
+@ ATH0
+OK
+@ ATSP0
+OK
+@ 0104
+SEARCHING...
+UNABLE TO CONNECT
+@ 0105
+UNABLE TO CONNECT

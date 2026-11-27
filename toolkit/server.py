@@ -16,10 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class App:
-    def __init__(self, simulate: bool, serial: str | None = None) -> None:
+    def __init__(self, simulate: bool, serial: str | None = None, vehicle=None) -> None:
         self.backend = make_backend(simulate, serial)
         self.dm = DeviceManager(self.backend)
-        self.vehicle = SimulatedProvider()
+        self.vehicle = vehicle if vehicle is not None else SimulatedProvider()   # vehicle = ElmObdProvider (--obd-replay/--obd-host)
         self.lock = threading.Lock()
 
     def status(self) -> dict:
@@ -111,8 +111,8 @@ def make_handler(app: App):
     return H
 
 
-def serve(simulate: bool, port: int = 8308, serial: str | None = None, open_browser: bool = True) -> None:
-    app = App(simulate, serial)
+def serve(simulate: bool, port: int = 8308, serial: str | None = None, open_browser: bool = True, vehicle=None) -> None:
+    app = App(simulate, serial, vehicle)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{port}/"
     print(f"308 OS Toolkit em {url} ({'SIMULAÇÃO' if simulate else 'ADB real'}) — Ctrl+C para sair")
@@ -125,3 +125,5 @@ def serve(simulate: bool, port: int = 8308, serial: str | None = None, open_brow
         pass
     finally:
         httpd.server_close()
+        if hasattr(app.vehicle, "close"):
+            app.vehicle.close()

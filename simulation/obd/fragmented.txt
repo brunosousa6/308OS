@@ -1,0 +1,53 @@
+# SIMULADO - transcricao ELM327 sintetica, NAO capturada de hardware. Nunca tratar como dado real.
+# Respostas fragmentadas ('--' = limite de leitura, sem quebra de linha): corta no meio de byte, de linha e do prompt.
+@ ATZ
+ELM3
+--
+27 v1.5
+@ ATE0
+O
+--
+K
+@ ATL0
+OK
+@ ATS0
+OK
+@ ATH0
+OK
+@ ATSP0
+OK
+@ 0104
+41 04
+--
+ 5C
+@ 0105
+41 05 7
+--
+B
+@ 010C
+41 0C 1
+--
+A F
+--
+8
+@ 010D
+41 0D
+--
+ 3C
+@ 010F
+41 0F 3B
+@ 0110
+SEARCH
+--
+ING...
+41 10 01 F4
+@ 0111
+41 11 28
+@ 012F
+41 2F 9E
+@ 0142
+41 42 38
+--
+A4
+@ 0146
+41 46 41

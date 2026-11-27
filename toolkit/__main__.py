@@ -9,6 +9,8 @@
   python -m toolkit recovery                      # instruções de recuperação (sem flash)
   python -m toolkit rom validate|plan|apply <receita.json>
   python -m toolkit vehicle [--count N]
+  python -m toolkit --obd-replay simulation/obd/happy_path.txt vehicle   # OBD-II ELM327 via transcrição SIMULADA
+  python -m toolkit --obd-host 192.168.0.10 [--obd-port 35000] vehicle   # ELM327 Wi-Fi REAL — NÃO TESTADO EM HARDWARE
 """
 from __future__ import annotations
 
@@ -33,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="toolkit", description="308 OS Toolkit")
     ap.add_argument("--simulate", action="store_true", help="usa o dispositivo simulado (fixtures)")
     ap.add_argument("--serial", help="serial ADB / ip:porta")
+    ap.add_argument("--obd-replay", metavar="ARQUIVO", help="provider OBD-II (ELM327) lendo transcrição simulada (simulation/obd/*.txt)")
+    ap.add_argument("--obd-host", metavar="HOST", help="provider OBD-II (ELM327) via TCP real; NÃO TESTADO EM HARDWARE; só com flag explícita")
+    ap.add_argument("--obd-port", type=int, default=35000, help="porta do ELM327 Wi-Fi (padrão 35000)")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("serve"); s.add_argument("--port", type=int, default=8308); s.add_argument("--no-browser", action="store_true")
     sub.add_parser("device")
@@ -47,10 +52,17 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("rom"); s.add_argument("action", choices=["validate", "plan", "apply"]); s.add_argument("recipe")
     s = sub.add_parser("vehicle"); s.add_argument("--count", type=int, default=5)
     a = ap.parse_args(argv)
+    from .obd_elm import ObdError, make_obd_provider
+    try:
+        obd = make_obd_provider(a.obd_replay, a.obd_host, a.obd_port)
+    except ObdError as ex:
+        ap.error(str(ex))
+    if obd is not None and a.obd_host:
+        print("AVISO: --obd-host abre conexão REAL com um adaptador ELM327; leitura somente (modo 01); NÃO TESTADO EM HARDWARE.", file=sys.stderr)
 
     if a.cmd in (None, "serve"):
         from .server import serve
-        serve(a.simulate, getattr(a, "port", 8308), a.serial, not getattr(a, "no_browser", False))
+        serve(a.simulate, getattr(a, "port", 8308), a.serial, not getattr(a, "no_browser", False), vehicle=obd)
         return 0
     if a.cmd == "device":
         _print(DeviceManager(make_backend(a.simulate, a.serial)).identify())
@@ -85,9 +97,18 @@ def main(argv: list[str] | None = None) -> int:
         _print({"validate": lambda: rombuilder.validate(rc), "plan": lambda: rombuilder.plan(rc),
                 "apply": lambda: rombuilder.apply(rc)}[a.action]())
     elif a.cmd == "vehicle":
-        p = SimulatedProvider(t0=time.time() - 60)
-        for i in range(a.count):
-            _print(p.snapshot(time.time() + i * 5))
+        if obd is not None:
+            try:
+                for i in range(a.count):
+                    _print(obd.snapshot())
+                    if not obd.simulated and i < a.count - 1:
+                        time.sleep(1.0)
+            finally:
+                obd.close()
+        else:
+            p = SimulatedProvider(t0=time.time() - 60)
+            for i in range(a.count):
+                _print(p.snapshot(time.time() + i * 5))
     return 0
 
 

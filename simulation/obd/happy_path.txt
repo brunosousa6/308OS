@@ -1,0 +1,39 @@
+# SIMULADO - transcricao ELM327 sintetica, NAO capturada de hardware. Nunca tratar como dado real.
+# Caminho feliz: init, eco residual, SEARCHING..., respostas sem espacos (ATS0), duas ECUs, todos os PIDs de modo 01 suportados.
+@ ATZ
+ATZ
+
+ELM327 v1.5
+@ ATE0
+ATE0
+OK
+@ ATL0
+OK
+@ ATS0
+OK
+@ ATH0
+OK
+@ ATSP0
+OK
+@ 0104
+SEARCHING...
+41045C
+@ 0105
+41057B
+@ 010C
+410C1AF8
+@ 010D
+410D3C
+410D3C
+@ 010F
+410F3B
+@ 0110
+411001F4
+@ 0111
+411128
+@ 012F
+412F9E
+@ 0142
+414238A4
+@ 0146
+414641

@@ -17,8 +17,12 @@ public final class MusicCard implements MediaHub.Listener {
     private final ImageView art;
     private final TextView title, artist, app;
     private final ProgressBar progress;
-    private final Icon playIcon;
-    private ImageView playButton;
+    // Ícones criados uma única vez e reutilizados (sem alocar a cada onMedia).
+    private final Icon playIcon, pauseIcon, musicIcon;
+    private final ImageView playButton;
+    private boolean playStateKnown, lastPlaying;
+    private android.graphics.Bitmap lastArt;
+    private boolean musicIconShown;
     private final MediaHub hub;
 
     public MusicCard(Ui ui, boolean large) {
@@ -54,6 +58,8 @@ public final class MusicCard implements MediaHub.Listener {
         LinearLayout ctr = ui.row();
         ctr.setGravity(Gravity.CENTER);
         playIcon = new Icon(Icon.Kind.PLAY, ui.p.accentText);
+        pauseIcon = new Icon(Icon.Kind.PAUSE, ui.p.accentText);
+        musicIcon = new Icon(Icon.Kind.MUSIC, ui.p.textDim);
         ctr.addView(control(new Icon(Icon.Kind.PREV, ui.p.text), false, v -> hub.previous()), Ui.weight(1));
         playButton = (ImageView) control(playIcon, true, v -> hub.playPause());
         ctr.addView(playButton, ui.margins(Ui.weight(1.3f), 10, 0, 10, 0));
@@ -79,8 +85,17 @@ public final class MusicCard implements MediaHub.Listener {
         title.setText(np.title == null ? "Nada tocando" : np.title);
         artist.setText(np.artist == null ? "" : np.artist);
         app.setText(np.simulated ? "SIMULADO · " + np.album : (np.app == null ? "" : np.app));
-        if (np.art != null) art.setImageBitmap(np.art); else art.setImageDrawable(new Icon(Icon.Kind.MUSIC, ui.p.textDim));
+        if (np.art != null) {
+            if (np.art != lastArt) { art.setImageBitmap(np.art); lastArt = np.art; }
+            musicIconShown = false;
+        } else if (lastArt != null || !musicIconShown) {
+            art.setImageDrawable(musicIcon); lastArt = null; musicIconShown = true;
+        }
         progress.setProgress(np.durationMs > 0 ? (int) (1000 * np.positionMs / np.durationMs) : 0);
-        playButton.setImageDrawable(new Icon(np.playing ? Icon.Kind.PAUSE : Icon.Kind.PLAY, ui.p.accentText));
+        if (!playStateKnown || np.playing != lastPlaying) {
+            playButton.setImageDrawable(np.playing ? pauseIcon : playIcon);
+            lastPlaying = np.playing;
+            playStateKnown = true;
+        }
     }
 }

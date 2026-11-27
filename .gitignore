@@ -65,3 +65,6 @@ toolkit/workspace/
 
 # Grafo do Graphify (regenerável)
 graphify-out/
+
+# bootanimation gerada (frames PNG + zip)
+assets/bootanimation/build/

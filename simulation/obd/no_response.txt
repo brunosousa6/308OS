@@ -1,0 +1,4 @@
+# SIMULADO - transcricao ELM327 sintetica, NAO capturada de hardware. Nunca tratar como dado real.
+# Adaptador sem resposta: ATZ nunca responde (leitura expira em todas as tentativas).
+@ ATZ
+[NORESPONSE]
