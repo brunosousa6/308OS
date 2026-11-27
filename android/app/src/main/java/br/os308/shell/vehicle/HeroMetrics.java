@@ -5,6 +5,7 @@ import java.util.Locale;
 /**
  * Métricas do hero da tela Início (escolhidas no tema: ThemeSpec.METRICS). Valor ausente/não válido = "—"
  * (os campos do VehicleSnapshot ficam null quando stale/indisponível/sem dados). Sem dependência de Android.
+ * Consumo SEMPRE em km/L (conversão única em {@link Consumption}); parado/denominador inválido = "—", nunca infinito.
  */
 public final class HeroMetrics {
     private HeroMetrics() {}
@@ -31,25 +32,25 @@ public final class HeroMetrics {
             case "range": case "trip": case "odometer": return "km";
             case "fuel": return "%";
             case "coolant": case "outside_temp": return "°C";
-            case "consumption_avg": return "L/100";
+            case "consumption_avg": return "km/L";
             case "battery": return "V";
             case "rpm": return "rpm";
             default: return "";
         }
     }
 
-    private static Float raw(String id, VehicleSnapshot s) {
+    private static Double raw(String id, VehicleSnapshot s) {
         switch (id) {
-            case "speed": return s.speedKmh;
-            case "range": return s.rangeKm;
-            case "fuel": return s.fuelLevelPct;
-            case "coolant": return s.coolantTempC;
-            case "consumption_avg": return s.avgConsumptionL100;
-            case "trip": return s.tripKm;
-            case "battery": return s.batteryV;
-            case "odometer": return s.odometerKm;
-            case "rpm": return s.rpm;
-            case "outside_temp": return s.outsideTempC;
+            case "speed": return Consumption.d(s.speedKmh);
+            case "range": return Consumption.d(s.rangeKm);
+            case "fuel": return Consumption.d(s.fuelLevelPct);
+            case "coolant": return Consumption.d(s.coolantTempC);
+            case "consumption_avg": return s.avgKmPerL();
+            case "trip": return Consumption.d(s.tripKm);
+            case "battery": return Consumption.d(s.batteryV);
+            case "odometer": return Consumption.d(s.odometerKm);
+            case "rpm": return Consumption.d(s.rpm);
+            case "outside_temp": return Consumption.d(s.outsideTempC);
             default: return null;
         }
     }
@@ -63,9 +64,14 @@ public final class HeroMetrics {
 
     /** Valor formatado em pt-BR ("1,5"), ou "—". */
     public static String value(String id, VehicleSnapshot s) {
-        Float f = s == null ? null : raw(id, s);
-        if (f == null) return "—";
+        Double f = s == null ? null : raw(id, s);
+        if (f == null || f.isNaN() || f.isInfinite()) return "—";
         int d = decimals(id);
         return d == 0 ? String.valueOf(Math.round(f)) : String.format(Locale.US, "%." + d + "f", f).replace('.', ',');
+    }
+
+    /** Consumo instantâneo em km/L formatado ("12,3") ou "—" (parado, inválido ou sem dado). */
+    public static String instantConsumption(VehicleSnapshot s) {
+        return s == null ? "—" : Consumption.format(s.instantKmPerL());
     }
 }

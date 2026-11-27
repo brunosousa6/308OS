@@ -16,6 +16,8 @@ public final class VehicleSnapshot {
 
     public Float speedKmh, rpm, coolantTempC, intakeTempC, outsideTempC, engineLoadPct, throttlePct;
     public Float fuelLevelPct, batteryV, mafGs, instantConsumptionL100, avgConsumptionL100, rangeKm, tripKm, odometerKm;
+    /** Combustível consumido na viagem (L), quando a fonte o fornece; com tripKm permite a média acumulada em km/L. */
+    public Float tripFuelL;
     public String gear = "?";
     public Boolean reverse, parkingBrake;
     /** Ignição/ACC; só preenchido por provedores que o conhecem (Digital Twin). */
@@ -23,6 +25,7 @@ public final class VehicleSnapshot {
     public Integer dtcCount;
     public final Doors doors = new Doors();
     public final Lights lights = new Lights();
+    public final Parking parking = new Parking();
     public final List<Alert> alerts = new ArrayList<>();
     /**
      * Honestidade de dados (aditivo): ids de sinais cujo campo acima ficou null por estarem desatualizados (stale),
@@ -44,6 +47,19 @@ public final class VehicleSnapshot {
 
     public static final class Lights {
         public Boolean headlights, illumination;
+        /** Setas (aditivo): null = sem evidência válida (UNKNOWN). */
+        public Boolean turnLeft, turnRight;
+    }
+
+    /**
+     * Sensores de estacionamento por setor (aditivo), da esquerda para a direita: 4 frontais + 4 traseiros.
+     * Nível inteiro 0..4 (0 = fonte afirma sem obstáculo, 1 longe, 2 médio, 3 perto, 4 crítico), SEM metros.
+     * null = sem evidência válida (stale/indisponível/sem dados): nunca equivale a "livre".
+     */
+    public static final class Parking {
+        public static final int SECTORS = 4;
+        public static final int MAX_LEVEL = 4;
+        public final Integer[] front = new Integer[SECTORS], rear = new Integer[SECTORS];
     }
 
     public static final class Alert {
@@ -71,6 +87,12 @@ public final class VehicleSnapshot {
         s.noData.add(ALL_SIGNALS);
         return s;
     }
+
+    /** Consumo instantâneo em km/L (conversão única de L/100 km); null = "—" (parado, inválido ou sem dado). */
+    public Double instantKmPerL() { return Consumption.kmPerL(Consumption.d(instantConsumptionL100), Consumption.d(speedKmh)); }
+
+    /** Média acumulada em km/L: distância/combustível da viagem quando disponíveis, senão conversão da média L/100; null = "—". */
+    public Double avgKmPerL() { return Consumption.avgKmPerL(Consumption.d(tripKm), Consumption.d(tripFuelL), Consumption.d(avgConsumptionL100)); }
 
     public boolean isMoving() {
         return speedKmh != null && speedKmh > 8f;

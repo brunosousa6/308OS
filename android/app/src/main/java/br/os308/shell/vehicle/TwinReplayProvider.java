@@ -106,6 +106,12 @@ public final class TwinReplayProvider implements VehicleProvider {
         s.doors.hood = b(st, "doors.hood");
         s.lights.headlights = b(st, "lights.headlights");
         s.lights.illumination = b(st, "lights.illumination");
+        s.lights.turnLeft = b(st, "lights.turn_left");
+        s.lights.turnRight = b(st, "lights.turn_right");
+        for (int i = 0; i < VehicleSnapshot.Parking.SECTORS; i++) {
+            s.parking.front[i] = level(st, "parking.front_" + (i + 1));
+            s.parking.rear[i] = level(st, "parking.rear_" + (i + 1));
+        }
         for (Map.Entry<String, Sig> e : st.signals.entrySet()) {
             String k = e.getKey();
             switch (e.getValue().status) {
@@ -123,6 +129,13 @@ public final class TwinReplayProvider implements VehicleProvider {
     private static Float f(TwinScenario.State st, String id) {
         Sig g = st.signals.get(id);
         return g != null && g.valid() && g.num() != null ? Float.valueOf(g.num().floatValue()) : null;
+    }
+
+    /** Nível de estacionamento 0..4 só com evidência válida e valor inteiro; senão null (UNKNOWN, nunca "livre"). */
+    private static Integer level(TwinScenario.State st, String id) {
+        Float v = f(st, id);
+        if (v == null || v < 0 || v > VehicleSnapshot.Parking.MAX_LEVEL || v != Math.rint(v)) return null;
+        return Integer.valueOf(Math.round(v));
     }
 
     private static Boolean b(TwinScenario.State st, String id) {

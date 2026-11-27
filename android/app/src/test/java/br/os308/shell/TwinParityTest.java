@@ -70,7 +70,10 @@ public class TwinParityTest {
     public void naoVacuo_e_listaDeCenariosIgualAoDiretorio() throws Exception {
         Map<String, Object> exp = expected();
         List<Object> names = (List<Object>) exp.get("scenarios");
-        assertTrue(names.size() >= 5);
+        assertTrue(names.size() >= 14);
+        for (String n : new String[]{"short_trip", "highway", "reverse", "shutdown", "invalid_data", "door_single", "door_multiple",
+                "door_bounce", "door_moving", "door_reverse", "door_stale", "door_resume", "projection_external", "parking_partial"})
+            assertTrue(n, names.contains(n));
         assertTrue(((List<Object>) exp.get("checks")).size() >= 30);
         List<String> onDisk = new ArrayList<>();
         for (File f : new File(twinDir(), "scenarios").listFiles()) {
@@ -108,6 +111,11 @@ public class TwinParityTest {
                 else if (!"valid".equals(got.status) && !"stale".equals(got.status)) assertNull(w, got.value);
                 if (ex.containsKey("age_ms")) assertEquals(w, ((Long) ex.get("age_ms")).longValue(), got.ageMs);
             }
+            Map<String, Object> body = (Map<String, Object>) c.get("body");
+            if (body != null) {
+                for (Map.Entry<String, Object> e : body.entrySet())
+                    assertEquals(where + " " + e.getKey(), e.getValue(), TwinScenario.doorState(st.signals.get(e.getKey())));
+            }
             assertEquals(where, c.get("steering_key"), st.steeringKey);
             Map<String, Object> adj = (Map<String, Object>) c.get("adjacent");
             if (adj != null) {
@@ -120,6 +128,44 @@ public class TwinParityTest {
             n++;
         }
         assertTrue(n >= 30);
+    }
+
+    /** Número JSON do vetor de consumo: "nan"/"inf"/"-inf" vêm como string; null fica null. */
+    static Double num(Object o) {
+        if (o == null) return null;
+        if (o instanceof String) return Double.valueOf(((String) o).replace("inf", "Infinity").replace("nan", "NaN"));
+        return ((Number) o).doubleValue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void consumoKmPorLitroIgualAoPython() throws Exception {
+        Map<String, Object> cons = (Map<String, Object>) expected().get("consumption");
+        assertEquals(num(cons.get("min_l100")).doubleValue(), br.os308.shell.vehicle.Consumption.MIN_L100, 0);
+        assertEquals(num(cons.get("stopped_kmh")).doubleValue(), br.os308.shell.vehicle.Consumption.STOPPED_KMH, 0);
+        List<Object> a = (List<Object>) cons.get("km_per_l"), b = (List<Object>) cons.get("avg");
+        assertTrue(a.size() >= 20);
+        for (Object o : a) {
+            Map<String, Object> c = (Map<String, Object>) o;
+            Double got = c.containsKey("speed")
+                    ? br.os308.shell.vehicle.Consumption.kmPerL(num(c.get("l100")), num(c.get("speed")))
+                    : br.os308.shell.vehicle.Consumption.kmPerL(num(c.get("l100")));
+            checkKm(String.valueOf(c), c.get("kmpl"), got);
+        }
+        for (Object o : b) {
+            Map<String, Object> c = (Map<String, Object>) o;
+            checkKm(String.valueOf(c), c.get("kmpl"),
+                    br.os308.shell.vehicle.Consumption.avgKmPerL(num(c.get("km")), num(c.get("l")), num(c.get("avg_l100"))));
+        }
+    }
+
+    private static void checkKm(String where, Object want, Double got) {
+        if (want == null) {
+            assertNull(where, got);
+        } else {
+            assertNotNull(where, got);
+            assertEquals(where, ((Number) want).doubleValue(), got, 1e-9);
+        }
     }
 
     @Test

@@ -62,7 +62,7 @@ public class ThemeSupportTest {
         assertEquals("0", HeroMetrics.value("speed", s));
         assertEquals("524", HeroMetrics.value("range", s));
         assertEquals("62", HeroMetrics.value("fuel", s));
-        assertEquals("6,9", HeroMetrics.value("consumption_avg", s));
+        assertEquals("14,6", HeroMetrics.value("consumption_avg", s));   // km/L = 100 / 6,86 L/100 (conversão única)
         assertEquals("72", HeroMetrics.value("coolant", s));
         for (String id : ThemeSpec.METRICS) assertFalse(id, HeroMetrics.label(id).equals(id));   // todo id do tema tem rótulo
         assertEquals("km/h", HeroMetrics.unit("speed"));

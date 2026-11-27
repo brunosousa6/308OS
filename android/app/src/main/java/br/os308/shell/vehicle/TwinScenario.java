@@ -104,6 +104,12 @@ public final class TwinScenario {
         }
     }
 
+    /** OPEN/CLOSED SOMENTE com evidência válida (status valid e booleano); stale/unavailable/no_data/ausente = UNKNOWN. */
+    public static String doorState(Sig sig) {
+        if (sig == null || !sig.valid() || sig.bool() == null) return "UNKNOWN";
+        return sig.bool() ? "OPEN" : "CLOSED";
+    }
+
     public final String id;
     public final String description;
     public final long durationMs;

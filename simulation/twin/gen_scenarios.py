@@ -287,15 +287,315 @@ def invalid_data():
     return doc, chk, rejects
 
 
+# =====================================================================================================
+# Cenários de portas/aberturas, projeção e estacionamento (aditivos; os 5 acima ficam byte-idênticos).
+# Convenções: OPEN = doors.* valid/True, CLOSED = valid/False, UNKNOWN = qualquer outra condição (stale, unavailable,
+# no_data). Portas e luzes têm stale_ms 5000; sensores de estacionamento 2000; sinais rápidos usam o padrão (3000).
+# SIMULADO: nenhum sinal de sensor/porta real do carro é presumido (layout abstrato).
+# =====================================================================================================
+D6 = ["front_left", "front_right", "rear_left", "rear_right", "trunk", "hood"]
+LIGHTS3 = ["lights.headlights", "lights.turn_left", "lights.turn_right"]
+BODY_SIGS = FAST + ["doors." + d for d in D6] + LIGHTS3 + ["steering_key"]
+PARK = ["front_1", "front_2", "front_3", "front_4", "rear_1", "rear_2", "rear_3", "rear_4"]
+
+
+def decl_body(ids):
+    cat, out = catalog(), {}
+    for i in ids:
+        d = dict(cat[i])
+        if i.startswith(("doors.", "lights.")):
+            d["stale_ms"] = 5000
+        elif i.startswith("parking."):
+            d["stale_ms"] = 2000
+        out[i] = d
+    return out
+
+
+def body_header(sid, desc, duration, ids, events, adjacent=()):
+    h = header(sid, desc, duration, ["speed_kmh"], events, adjacent)
+    h["signals"] = decl_body(ids)
+    return h
+
+
+def plan_value(changes, t, dflt=False):
+    v = dflt
+    for c, x in changes:
+        if c <= t:
+            v = x
+    return v
+
+
+def fast_events(t, spd, rev=False, rpm=None):
+    rpm = rpm if rpm is not None else (850 if spd < 1 else round(1200 + spd * 30))
+    return [ev(t, "acc_on", True), ev(t, "speed_kmh", spd), ev(t, "rpm", rpm), ev(t, "reverse", rev),
+            ev(t, "instant_consumption_l100", state="unavailable") if spd <= 3 else ev(t, "instant_consumption_l100", r1(5 + spd * 0.08))]
+
+
+def tri_events(t, signal, value):
+    return ev(t, signal, state="unavailable") if value is None else ev(t, signal, value)
+
+
+def body_events(duration, speed=lambda t: 0, rev=lambda t: False, rpm=None, doors=None, lights=None, silent_doors=(),
+                silent_all=()):
+    """Eventos a 1 Hz (rápidos + portas + luzes) e nos instantes de mudança fora da grade.
+    `silent_*`: janelas [a, b] (grade) sem eventos de portas/luzes ou de TUDO (perda de comunicação)."""
+    doors, lights = doors or {}, lights or {}
+    plans = {("doors." + d): doors.get(d, []) for d in D6}
+    plans.update({k: lights.get(k, []) for k in LIGHTS3})
+    grid = set(range(1000, duration + 1, 1000))
+    off = {c for ch in plans.values() for c, _ in ch}
+    events = []
+    for t in sorted(grid | off):
+        gt = t in grid
+        if gt and not any(a <= t <= b for a, b in silent_all):
+            events += fast_events(t, speed(t), rev(t), None if rpm is None else rpm(t))
+        if gt and (any(a <= t <= b for a, b in silent_doors) or any(a <= t <= b for a, b in silent_all)):
+            continue
+        for sid, ch in plans.items():
+            events.append(tri_events(t, sid, plan_value(ch, t)))
+    return events
+
+
+def O(*names):
+    """Mapa `body` esperado: nomes abertos = OPEN, demais portas = CLOSED."""
+    return {("doors." + d): ("OPEN" if d in names else "CLOSED") for d in D6}
+
+
+def U(**kw):
+    """Todas as portas UNKNOWN, com exceções informadas (OPEN/CLOSED)."""
+    out = {("doors." + d): "UNKNOWN" for d in D6}
+    out.update({("doors." + k): v for k, v in kw.items()})
+    return out
+
+
+def VS(st, v=None, **k):
+    return dict(status=st, value=v, **k)
+
+
+def doorsig(open_names, age=None):
+    """Sinais esperados das portas: valid/True nas abertas e valid/False nas demais (idade opcional)."""
+    k = {"age_ms": age} if age is not None else {}
+    return {"doors." + d: VS("valid", d in open_names, **k) for d in D6}
+
+
+def door_single():
+    ch = {"front_right": [(4000, True), (12000, False)]}
+    doc = body_header("door_single", "SIMULADO: parado, uma porta (dianteira direita) abre aos 4 s e fecha aos 12 s; faróis ligados aos 2 s",
+                      16000, BODY_SIGS, body_events(16000, doors=ch, lights={"lights.headlights": [(2000, True)]}))
+    chk = [
+        (500, {"doors.front_right": VS("no_data"), "doors.trunk": VS("no_data")}, None, None, U()),
+        (1000, doorsig([], age=0), None, None, O()),
+        (3000, {**doorsig([], age=0), "lights.headlights": VS("valid", True, age_ms=0)}, None, None, O()),
+        (4000, {**doorsig(["front_right"], age=0), "speed_kmh": VS("valid", 0)}, None, None, O("front_right")),
+        (4500, {"doors.front_right": VS("valid", True, age_ms=500)}, None, None, O("front_right")),
+        (11000, doorsig(["front_right"], age=0), None, None, O("front_right")),
+        (12000, doorsig([], age=0), None, None, O()),
+        (16000, {**doorsig([]), "lights.headlights": VS("valid", True)}, None, None, O()),
+    ]
+    return doc, chk
+
+
+def door_multiple():
+    ch = {"front_left": [(3000, True), (9000, False)], "rear_right": [(5000, True), (11000, False)],
+          "trunk": [(7000, True), (13000, False)]}
+    doc = body_header("door_multiple", "SIMULADO: parado, várias aberturas sobrepostas (porta E, porta TD, tampa traseira) em tempos diferentes",
+                      18000, BODY_SIGS, body_events(18000, doors=ch))
+    chk = [
+        (2000, doorsig([]), None, None, O()),
+        (3000, doorsig(["front_left"]), None, None, O("front_left")),
+        (6000, doorsig(["front_left", "rear_right"]), None, None, O("front_left", "rear_right")),
+        (8000, doorsig(["front_left", "rear_right", "trunk"]), None, None, O("front_left", "rear_right", "trunk")),
+        (10000, doorsig(["rear_right", "trunk"]), None, None, O("rear_right", "trunk")),
+        (12000, doorsig(["trunk"]), None, None, O("trunk")),
+        (14000, doorsig([]), None, None, O()),
+    ]
+    return doc, chk
+
+
+def door_bounce():
+    F = "doors.front_left"
+    ch = {"front_left": [(3000, True), (3200, False), (3400, True), (3600, False), (3800, True), (4000, False), (8000, True), (8300, False)]}
+    doc = body_header("door_bounce", "SIMULADO: porta E oscila (eventos brutos a cada 200 ms, sem debounce no twin); o debounce é do consumidor",
+                      14000, BODY_SIGS, body_events(14000, doors=ch))
+    chk = [
+        (2500, {F: VS("valid", False, age_ms=500)}, None, None, O()),
+        (3000, {F: VS("valid", True, age_ms=0)}, None, None, O("front_left")),
+        (3100, {F: VS("valid", True, age_ms=100)}, None, None, O("front_left")),
+        (3200, {F: VS("valid", False, age_ms=0)}, None, None, O()),
+        (3300, {F: VS("valid", False, age_ms=100)}, None, None, O()),
+        (3500, {F: VS("valid", True, age_ms=100)}, None, None, O("front_left")),
+        (3700, {F: VS("valid", False, age_ms=100)}, None, None, O()),
+        (3900, {F: VS("valid", True, age_ms=100)}, None, None, O("front_left")),
+        (4000, {F: VS("valid", False, age_ms=0)}, None, None, O()),
+        (8100, {F: VS("valid", True, age_ms=100)}, None, None, O("front_left")),
+        (8300, {F: VS("valid", False, age_ms=0)}, None, None, O()),
+        (14000, doorsig([]), None, None, O()),
+    ]
+    return doc, chk
+
+
+def door_moving():
+    P = [(0, 0), (3000, 0), (7000, 40), (11000, 40), (15000, 0), (20000, 0)]
+    ch = {"front_left": [(6000, True), (12000, False)]}
+    lt = {"lights.turn_left": [(5000, True), (8000, False)], "lights.turn_right": [(13000, True), (16000, False)]}
+    doc = body_header("door_moving", "SIMULADO: porta E aberta COM o carro em movimento (6 s a 12 s, até 40 km/h); setas esquerda e direita",
+                      20000, BODY_SIGS, body_events(20000, speed=lambda t: r1(interp(P, t)), doors=ch, lights=lt))
+    chk = [
+        (3000, {"speed_kmh": VS("valid", 0), **doorsig([])}, None, None, O()),
+        (5000, {"speed_kmh": VS("valid", 20), "lights.turn_left": VS("valid", True, age_ms=0), "lights.turn_right": VS("valid", False)}, None, None, O()),
+        (6000, {"speed_kmh": VS("valid", 30), **doorsig(["front_left"], age=0)}, None, None, O("front_left")),
+        (9000, {"speed_kmh": VS("valid", 40), "doors.front_left": VS("valid", True), "lights.turn_left": VS("valid", False)}, None, None, O("front_left")),
+        (12000, {"speed_kmh": VS("valid", 30), **doorsig([], age=0)}, None, None, O()),
+        (14000, {"speed_kmh": VS("valid", 10), "lights.turn_right": VS("valid", True)}, None, None, O()),
+        (17000, {"speed_kmh": VS("valid", 0), "lights.turn_right": VS("valid", False)}, None, None, O()),
+    ]
+    return doc, chk
+
+
+def door_reverse():
+    rev = lambda t: 4000 <= t < 12000
+    ch = {"rear_right": [(6000, True), (10000, False)], "trunk": [(7000, True), (11000, False)]}
+    doc = body_header("door_reverse", "SIMULADO: marcha à ré (4 s a 12 s) com porta TD e tampa traseira abertas durante a manobra",
+                      16000, BODY_SIGS, body_events(16000, speed=lambda t: 2.5 if rev(t) else 0, rev=rev,
+                                                     rpm=lambda t: 1000 if rev(t) else 850, doors=ch))
+    chk = [
+        (3000, {"reverse": VS("valid", False), **doorsig([])}, None, None, O()),
+        (4000, {"reverse": VS("valid", True), "speed_kmh": VS("valid", 2.5)}, None, None, O()),
+        (6000, {"reverse": VS("valid", True), **doorsig(["rear_right"])}, None, None, O("rear_right")),
+        (8000, {"reverse": VS("valid", True), **doorsig(["rear_right", "trunk"])}, None, None, O("rear_right", "trunk")),
+        (10500, {"reverse": VS("valid", True), **doorsig(["trunk"])}, None, None, O("trunk")),
+        (12000, {"reverse": VS("valid", False), "speed_kmh": VS("valid", 0), **doorsig([])}, None, None, O()),
+    ]
+    return doc, chk
+
+
+def door_stale():
+    ch = {"front_left": [(3000, True)], "trunk": [(3000, None)]}
+    # eventos de portas/luzes só até 3 s; a telemetria rápida continua válida até o fim
+    doc = body_header("door_stale", "SIMULADO: evidência de portas some após 3 s (porta E aberta; tampa traseira indisponível); a telemetria rápida segue",
+                      20000, BODY_SIGS, body_events(20000, doors=ch, silent_doors=[(4000, 20000)]))
+    keep = dict(front_left="OPEN", front_right="CLOSED", rear_left="CLOSED", rear_right="CLOSED", hood="CLOSED")
+    chk = [
+        (2000, doorsig([], age=0), None, None, O()),
+        (3000, {**doorsig(["front_left"], age=0), "doors.trunk": VS("unavailable")}, None, None, U(**keep)),
+        (8000, {"doors.front_left": VS("valid", True, age_ms=5000), "doors.front_right": VS("valid", False, age_ms=5000),
+                "doors.trunk": VS("unavailable"), "speed_kmh": VS("valid", 0, age_ms=0)}, None, None, U(**keep)),
+        (8001, {"doors.front_left": VS("stale", True, age_ms=5001), "doors.front_right": VS("stale", False),
+                "doors.hood": VS("stale", False), "doors.trunk": VS("unavailable"), "speed_kmh": VS("valid", 0, age_ms=1)}, None, None, U()),
+        (19999, {"doors.front_left": VS("stale", True), "speed_kmh": VS("valid", 0, age_ms=999)}, None, None, U()),
+    ]
+    return doc, chk
+
+
+def door_resume():
+    ch = {"front_left": [(12000, True)]}
+    # perda de comunicação total de 6 s a 11 s; a porta E abre durante o apagão e é vista ao retomar (12 s)
+    doc = body_header("door_resume", "SIMULADO: perda de comunicação (6 s a 11 s), evidência vira stale e a retomada (12 s) já traz a porta E ABERTA",
+                      20000, BODY_SIGS, body_events(20000, doors=ch, silent_all=[(6000, 11000)]))
+    chk = [
+        (5000, {**doorsig([], age=0), "speed_kmh": VS("valid", 0, age_ms=0)}, None, None, O()),
+        (8000, {"speed_kmh": VS("valid", 0, age_ms=3000), "doors.front_left": VS("valid", False, age_ms=3000)}, None, None, O()),
+        (8001, {"speed_kmh": VS("stale", 0, age_ms=3001), "rpm": VS("stale", 850), "doors.front_left": VS("valid", False, age_ms=3001)}, None, None, O()),
+        (10000, {"doors.front_left": VS("valid", False, age_ms=5000)}, None, None, O()),
+        (10001, {"doors.front_left": VS("stale", False, age_ms=5001), "doors.trunk": VS("stale", False)}, None, None, U()),
+        (11999, {"speed_kmh": VS("stale", 0), "doors.front_left": VS("stale", False)}, None, None, U()),
+        (12000, {**doorsig(["front_left"], age=0), "speed_kmh": VS("valid", 0, age_ms=0)}, None, None, O("front_left")),
+        (20000, doorsig(["front_left"], age=0), None, None, O("front_left")),
+    ]
+    return doc, chk
+
+
+def projection_external():
+    ch = {"front_left": [(8000, True), (12000, False)]}
+    adj = [{"t_ms": 2000, "channel": "media_volume", "value": 10}, {"t_ms": 3000, "channel": "projection", "value": "connecting"},
+           {"t_ms": 5000, "channel": "projection", "value": "connected"}, {"t_ms": 9000, "channel": "media_volume", "value": 15},
+           {"t_ms": 14000, "channel": "projection", "value": "disconnected"}]
+    doc = body_header("projection_external", "SIMULADO: projeção externa conecta (3 s a 5 s) e desconecta (14 s); porta E abre/fecha (8 s a 12 s) com a projeção ativa",
+                      18000, BODY_SIGS, body_events(18000, doors=ch), adj)
+    chk = [
+        (2500, doorsig([]), None, {"projection": None, "media_volume": 10}, O()),
+        (4000, doorsig([]), None, {"projection": "connecting"}, O()),
+        (6000, doorsig([]), None, {"projection": "connected", "media_volume": 10}, O()),
+        (8000, doorsig(["front_left"], age=0), None, {"projection": "connected"}, O("front_left")),
+        (9500, {"doors.front_left": VS("valid", True, age_ms=500)}, None, {"projection": "connected", "media_volume": 15}, O("front_left")),
+        (13000, doorsig([]), None, {"projection": "connected"}, O()),
+        (14000, doorsig([]), None, {"projection": "disconnected", "media_volume": 15}, O()),
+    ]
+    return doc, chk
+
+
+def parking_partial():
+    rev = lambda t: 3000 <= t < 14000
+    lvl_c = lambda t: 0 if t < 4000 else 1 if t < 6000 else 2 if t < 8000 else 3 if t < 10000 else 4 if t < 12000 else 2 if t < 14000 else 0
+    lvl_l = lambda t: 0 if t < 7000 else 1
+    ids = ["speed_kmh", "rpm", "reverse", "acc_on", "instant_consumption_l100", "lights.headlights"] + ["parking." + p for p in PARK]
+    events = []
+    for t in range(1000, 16001, 1000):
+        events += fast_events(t, 2.5 if rev(t) else 0, rev(t), 1000 if rev(t) else 850)
+        events.append(ev(t, "lights.headlights", True))
+        events.append(ev(t, "parking.rear_2", lvl_c(t)))
+        events.append(ev(t, "parking.rear_1", lvl_l(t)))
+        if 3000 <= t <= 6000:
+            events.append(ev(t, "parking.rear_4", 1))          # depois some: vira stale (2000 ms)
+        if t >= 3000:
+            events.append(ev(t, "parking.front_2", state="unavailable"))   # fonte declara sem valor
+        # parking.front_1 / front_right: nenhum evento -> no_data
+    doc = body_header("parking_partial", "SIMULADO: ré (3 s a 14 s) com sensores traseiros por NÍVEL (0 a 4, sem metros); parcial: um setor stale, um indisponível, os demais sem dados",
+                      16000, ids, events)
+    chk = [
+        (500, {"parking.rear_2": VS("no_data")}, None, None),
+        (1000, {"parking.rear_2": VS("valid", 0), "parking.rear_1": VS("valid", 0), "parking.front_2": VS("no_data")}, None, None),
+        (3500, {"parking.rear_2": VS("valid", 0, age_ms=500), "parking.rear_1": VS("valid", 0), "parking.rear_4": VS("valid", 1, age_ms=500),
+                "parking.front_2": VS("unavailable"), "parking.front_1": VS("no_data"), "parking.front_4": VS("no_data"),
+                "reverse": VS("valid", True)}, None, None),
+        (5000, {"parking.rear_2": VS("valid", 1), "parking.rear_1": VS("valid", 0), "parking.rear_4": VS("valid", 1)}, None, None),
+        (7000, {"parking.rear_2": VS("valid", 2), "parking.rear_1": VS("valid", 1), "parking.rear_4": VS("valid", 1, age_ms=1000)}, None, None),
+        (8000, {"parking.rear_2": VS("valid", 3), "parking.rear_4": VS("valid", 1, age_ms=2000)}, None, None),
+        (8001, {"parking.rear_2": VS("valid", 3), "parking.rear_4": VS("stale", 1, age_ms=2001), "parking.front_2": VS("unavailable")}, None, None),
+        (11000, {"parking.rear_2": VS("valid", 4), "parking.rear_1": VS("valid", 1), "parking.rear_4": VS("stale", 1)}, None, None),
+        (13000, {"parking.rear_2": VS("valid", 2), "reverse": VS("valid", True)}, None, None),
+        (15000, {"parking.rear_2": VS("valid", 0), "reverse": VS("valid", False), "parking.front_1": VS("no_data")}, None, None),
+    ]
+    return doc, chk
+
+
+BODY_FNS = (door_single, door_multiple, door_bounce, door_moving, door_reverse, door_stale, door_resume,
+            projection_external, parking_partial)
+
+# Vetores de paridade do consumo (km/L): MESMOS casos em tests/test_twin.py e tests JVM (Consumption/HeroMetrics).
+# Números especiais JSON como string: "nan", "inf", "-inf". Limiares são do PROJETO (plausibilidade), não medidos.
+CONSUMPTION = {
+    "min_l100": 0.5, "stopped_kmh": 3.0,
+    "km_per_l": [
+        {"l100": 5, "kmpl": 20}, {"l100": 6.25, "kmpl": 16}, {"l100": 0.5, "kmpl": 200}, {"l100": 100, "kmpl": 1},
+        {"l100": 0, "kmpl": None}, {"l100": 0.0, "kmpl": None}, {"l100": -1, "kmpl": None}, {"l100": -0.001, "kmpl": None},
+        {"l100": "nan", "kmpl": None}, {"l100": "inf", "kmpl": None}, {"l100": "-inf", "kmpl": None}, {"l100": None, "kmpl": None},
+        {"l100": 0.4999, "kmpl": None}, {"l100": 1e-12, "kmpl": None}, {"l100": 5e-324, "kmpl": None},
+        {"l100": 5, "speed": 0, "kmpl": None}, {"l100": 5, "speed": 3, "kmpl": None}, {"l100": 5, "speed": 3.1, "kmpl": 20},
+        {"l100": 5, "speed": 80, "kmpl": 20}, {"l100": 5, "speed": "nan", "kmpl": None}, {"l100": 5, "speed": -5, "kmpl": None},
+    ],
+    "avg": [
+        {"km": 100, "l": 5, "kmpl": 20}, {"km": 250, "l": 20, "kmpl": 12.5}, {"km": 0, "l": 5, "kmpl": None},
+        {"km": 100, "l": 0, "kmpl": None}, {"km": 100, "l": -5, "kmpl": None}, {"km": "nan", "l": 5, "kmpl": None},
+        {"km": 100, "l": "inf", "kmpl": None}, {"km": 100, "l": 0.0001, "kmpl": None},
+        {"km": None, "l": None, "avg_l100": 8, "kmpl": 12.5}, {"km": 0, "l": 0, "avg_l100": 8, "kmpl": 12.5},
+        {"km": 100, "l": -5, "avg_l100": 8, "kmpl": 12.5}, {"km": 100, "l": 5, "avg_l100": 8, "kmpl": 20},
+        {"km": None, "l": None, "avg_l100": 0, "kmpl": None}, {"km": None, "l": None, "avg_l100": -3, "kmpl": None},
+        {"km": None, "l": None, "avg_l100": "nan", "kmpl": None}, {"kmpl": None},
+    ],
+}
+
+
 def build() -> dict[str, str]:
     files, checks, rej = {}, [], {}
-    for fn in (short_trip, highway, reverse, shutdown, invalid_data):
+    for fn in (short_trip, highway, reverse, shutdown, invalid_data) + tuple(BODY_FNS):
         out = fn()
         doc, chk = out[0], out[1]
         if len(out) > 2:
             rej[doc["id"]] = out[2]
         files[f"scenarios/{doc['id']}.json"] = dumps(doc)
-        for t, sg, key, adj in chk:
+        for item in chk:
+            t, sg, key, adj = item[:4]
             if doc["id"] == "short_trip":   # plano: VOL_UP aos 12 s, NEXT aos 14 s
                 key = None if t < 12000 else "VOL_UP" if t < 14000 else "NEXT"
             else:
@@ -303,11 +603,14 @@ def build() -> dict[str, str]:
             c = {"scenario": doc["id"], "t_ms": t, "signals": sg, "steering_key": key}
             if adj is not None:
                 c["adjacent"] = adj
+            if len(item) > 4:
+                c["body"] = item[4]         # tri-state OPEN/CLOSED/UNKNOWN (twin.door_state / TwinScenario.doorState)
             checks.append(c)
     exp = {"schema": "308os.twin-expected/1", "scenarios": sorted(k.split("/")[1][:-5] for k in files),
            "rejects": rej, "checks": checks}
     c = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
-    lines = ["{", f'"schema":{c(exp["schema"])},', f'"scenarios":{c(exp["scenarios"])},', f'"rejects":{c(exp["rejects"])},', '"checks":[']
+    lines = ["{", f'"schema":{c(exp["schema"])},', f'"scenarios":{c(exp["scenarios"])},', f'"rejects":{c(exp["rejects"])},',
+             f'"consumption":{c(CONSUMPTION)},', '"checks":[']
     lines.append(",\n".join(c(x) for x in exp["checks"]))
     lines += ["]", "}"]
     files["expected.json"] = "\n".join(lines) + "\n"

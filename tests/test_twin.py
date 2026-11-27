@@ -33,7 +33,11 @@ class TestParityFixtures(unittest.TestCase):
     def test_nao_vacuo(self):
         self.assertGreaterEqual(len(EXPECTED["checks"]), 30)
         self.assertEqual(sorted(p.stem for p in (TWIN / "scenarios").glob("*.json")), EXPECTED["scenarios"])
-        self.assertGreaterEqual(len(EXPECTED["scenarios"]), 5)
+        self.assertGreaterEqual(len(EXPECTED["scenarios"]), 14)
+        for n in ("short_trip", "highway", "reverse", "shutdown", "invalid_data",      # anteriores preservados
+                  "door_single", "door_multiple", "door_bounce", "door_moving", "door_reverse", "door_stale",
+                  "door_resume", "projection_external", "parking_partial"):
+            self.assertIn(n, EXPECTED["scenarios"])
 
     def test_checkpoints(self):
         scs = {n: load_scenario(TWIN / "scenarios" / f"{n}.json") for n in EXPECTED["scenarios"]}
@@ -58,6 +62,8 @@ class TestParityFixtures(unittest.TestCase):
             for ch, v in (c.get("adjacent") or {}).items():
                 a = scs[c["scenario"]].adjacent(c["t_ms"])[ch]
                 self.assertEqual(None if a is None else a["value"], v, f"{where} {ch}")
+            for sid, want in (c.get("body") or {}).items():
+                self.assertEqual(twin.door_state(st["signals"][sid]), want, f"{where} {sid}")
 
     def test_rejects_esperados(self):
         for name in EXPECTED["scenarios"]:
@@ -89,6 +95,140 @@ class TestParityFixtures(unittest.TestCase):
         self.assertEqual([sc.state(t)["signals"]["speed_kmh"]["status"] for t, _ in seq], [s for _, s in seq])
         self.assertEqual(sc.state(1000)["signals"]["rpm"]["value"], 0)       # zero válido
         self.assertEqual(sc.state(1000)["signals"]["instant_consumption_l100"]["status"], "unavailable")
+
+
+def _num(v):
+    return float(v) if isinstance(v, str) else v
+
+
+class TestConsumoKmPorLitro(unittest.TestCase):
+    """Consumo SEMPRE em km/L: conversão única 100/L100; parado/inválido = None ("—"), nunca infinito."""
+
+    def test_vetores_compartilhados_com_java(self):
+        cons = EXPECTED["consumption"]
+        self.assertEqual((cons["min_l100"], cons["stopped_kmh"]), (twin.MIN_L100, twin.STOPPED_KMH))
+        self.assertGreaterEqual(len(cons["km_per_l"]), 20)
+        for c in cons["km_per_l"]:
+            got = twin.km_per_l(_num(c["l100"]), _num(c["speed"]) if "speed" in c else None)
+            self.assertEqual(got is None, c["kmpl"] is None, str(c))
+            if got is not None:
+                self.assertAlmostEqual(got, c["kmpl"], places=9, msg=str(c))
+        for c in cons["avg"]:
+            got = twin.avg_km_per_l(_num(c.get("km")), _num(c.get("l")), _num(c.get("avg_l100")))
+            self.assertEqual(got is None, c["kmpl"] is None, str(c))
+            if got is not None:
+                self.assertAlmostEqual(got, c["kmpl"], places=9, msg=str(c))
+
+    def test_casos_de_borda(self):
+        for bad in (0, 0.0, -1, float("nan"), float("inf"), float("-inf"), None, True, "5", 1e-12, 5e-324, 0.4999):
+            self.assertIsNone(twin.km_per_l(bad), repr(bad))
+        self.assertEqual(twin.km_per_l(5), 20)
+        self.assertEqual(twin.km_per_l(twin.MIN_L100), 200)       # fronteira do limiar é válida
+        self.assertIsNone(twin.km_per_l(5, 0))                     # parado
+        self.assertIsNone(twin.km_per_l(5, twin.STOPPED_KMH))      # <= limiar = parado
+        self.assertEqual(twin.km_per_l(5, 3.1), 20)
+        self.assertEqual(twin.km_per_l(5, None), 20)               # velocidade desconhecida não bloqueia a conversão
+
+    def test_media_acumulada_prefere_distancia_e_combustivel(self):
+        self.assertEqual(twin.avg_km_per_l(100, 5, 8), 20)         # distância/combustível vence o valor da fonte
+        self.assertEqual(twin.avg_km_per_l(None, None, 8), 12.5)   # senão converte a média em L/100
+        self.assertIsNone(twin.avg_km_per_l(0, 0, 0))
+        self.assertIsNone(twin.avg_km_per_l())
+
+    def test_provider_expoe_km_por_litro(self):
+        sc = load_scenario(TWIN / "scenarios" / "short_trip.json")
+        p = TwinProvider(sc, t0=0, loop=False)
+        self.assertIsNone(p.snapshot_at(1000)["instant_consumption_kmpl"])           # parado: indisponível
+        s = p.snapshot_at(14000)                                                      # 8,6 L/100 a 45 km/h
+        self.assertAlmostEqual(s["instant_consumption_kmpl"], 100 / 8.6, places=9)
+        self.assertIsNone(p.snapshot_at(32000)["instant_consumption_kmpl"])           # stale: nunca mostra o velho
+
+
+class TestPortasEAberturas(unittest.TestCase):
+    """OPEN/CLOSED somente com evidência válida; todo o resto UNKNOWN. Cenários antigos seguem válidos."""
+
+    def _snap(self, name, t):
+        return TwinProvider(load_scenario(TWIN / "scenarios" / f"{name}.json"), t0=0, loop=False).snapshot_at(t)
+
+    def test_door_state_tri_estado(self):
+        S = lambda st, v=None: {"status": st, "value": v}
+        self.assertEqual(twin.door_state(S("valid", True)), "OPEN")
+        self.assertEqual(twin.door_state(S("valid", False)), "CLOSED")
+        for sig in (S("stale", True), S("stale", False), S("unavailable"), S("no_data"), S("valid", None), S("valid", 1), None, {}):
+            self.assertEqual(twin.door_state(sig), "UNKNOWN", repr(sig))
+
+    def test_catalogo_inclui_sinais_novos_opcionais(self):
+        cat = twin.catalog()
+        for sid in ("lights.turn_left", "lights.turn_right", *("parking." + p for p in twin.PARKING_SECTORS)):
+            self.assertIn(sid, cat)
+        self.assertEqual(len(twin.PARKING_SECTORS), 8)
+        self.assertEqual((cat["parking.rear_2"]["min"], cat["parking.rear_2"]["max"]), (0, 4))   # nível, não metros
+        self.assertEqual(cat["parking.rear_2"]["unit"], "level")
+
+    def test_cenarios_antigos_sem_sinais_novos_ficam_validos(self):
+        for n in ("short_trip", "highway", "reverse", "shutdown", "invalid_data"):
+            sc = load_scenario(TWIN / "scenarios" / f"{n}.json")
+            self.assertFalse(any(k.startswith(("parking.", "lights.turn")) for k in sc.signals), n)
+        snap = self._snap("short_trip", 4000)
+        self.assertEqual(snap["door_states"]["front_left"], "OPEN")          # evidência válida (porta aberta parado)
+        self.assertEqual(snap["door_states"]["trunk"], "CLOSED")
+        self.assertEqual(set(snap["parking"].values()), {None})              # sem o sinal: nunca inventado
+        self.assertEqual((snap["lights"]["turn_left"], snap["lights"]["turn_right"]), (None, None))
+        self.assertEqual(self._snap("short_trip", 500)["door_states"], {d: "UNKNOWN" for d in twin.DOORS})
+
+    def test_multiplas_aberturas_e_desconhecido_parcial(self):
+        s = self._snap("door_multiple", 8000)
+        self.assertEqual([d for d, v in s["door_states"].items() if v == "OPEN"], ["front_left", "rear_right", "trunk"])
+        s = self._snap("door_stale", 8001)
+        self.assertEqual(set(s["door_states"].values()), {"UNKNOWN"})
+        self.assertIsNone(s["doors"]["front_left"])                          # valor velho nunca vira OPEN
+        self.assertIn("doors.front_left", s["twin"]["stale"])
+        s = self._snap("door_stale", 3000)                                    # parcial: trunk indisponível, demais com evidência
+        self.assertEqual((s["door_states"]["front_left"], s["door_states"]["trunk"], s["door_states"]["hood"]), ("OPEN", "UNKNOWN", "CLOSED"))
+
+    def test_retomada_traz_estado_atual_sem_depender_de_borda(self):
+        self.assertEqual(self._snap("door_resume", 11999)["door_states"]["front_left"], "UNKNOWN")
+        self.assertEqual(self._snap("door_resume", 12000)["door_states"]["front_left"], "OPEN")
+
+    def test_door_bounce_eventos_brutos_sem_debounce(self):
+        sc = load_scenario(TWIN / "scenarios" / "door_bounce.json")
+        seq = [twin.door_state(sc.state(t)["signals"]["doors.front_left"]) for t in (3100, 3300, 3500, 3700, 3900, 4100)]
+        self.assertEqual(seq, ["OPEN", "CLOSED", "OPEN", "CLOSED", "OPEN", "CLOSED"])
+
+    def test_door_moving_e_reverse_e_setas(self):
+        s = self._snap("door_moving", 9000)
+        self.assertEqual((s["speed_kmh"], s["door_states"]["front_left"]), (40, "OPEN"))
+        self.assertIs(self._snap("door_moving", 6000)["lights"]["turn_left"], True)
+        self.assertIs(self._snap("door_moving", 14000)["lights"]["turn_right"], True)
+        s = self._snap("door_reverse", 8000)
+        self.assertEqual((s["reverse"], s["door_states"]["rear_right"], s["door_states"]["trunk"]), (True, "OPEN", "OPEN"))
+
+    def test_projecao_externa_e_canal_adjacente(self):
+        seq = [self._snap("projection_external", t)["twin"]["adjacent"]["projection"] for t in (2500, 4000, 6000, 14000)]
+        self.assertEqual([None if a is None else a["value"] for a in seq], [None, "connecting", "connected", "disconnected"])
+        self.assertNotIn('"projection"', json.dumps(load_scenario(TWIN / "scenarios" / "projection_external.json").state(6000)))
+
+    def test_estacionamento_parcial_por_nivel(self):
+        s = self._snap("parking_partial", 8001)
+        self.assertEqual(s["parking"]["rear_2"], 3)
+        self.assertIsNone(s["parking"]["rear_4"])                         # stale: sem valor
+        self.assertIsNone(s["parking"]["front_2"])                       # unavailable
+        self.assertIn("parking.rear_4", s["twin"]["stale"])
+        self.assertIn("parking.front_2", s["twin"]["unavailable"])
+        self.assertIn("parking.front_1", s["twin"]["no_data"])
+        self.assertEqual(self._snap("parking_partial", 1000)["parking"]["rear_2"], 0)   # zero é dado válido
+        for t in range(0, 17000, 500):                                       # só níveis inteiros 0..4 ou None
+            for v in self._snap("parking_partial", t)["parking"].values():
+                self.assertTrue(v is None or (0 <= v <= 4 and float(v).is_integer()))
+
+    def test_sinais_novos_validam_faixa_e_tipo(self):
+        sig = {k: twin.catalog()[k] for k in ("parking.rear_2", "doors.front_left")}
+        sc = mini([{"t_ms": 0, "signal": "parking.rear_2", "value": 5},
+                   {"t_ms": 0, "signal": "parking.rear_2", "value": -1},
+                   {"t_ms": 0, "signal": "doors.front_left", "value": "open"},
+                   {"t_ms": 0, "signal": "parking.rear_2", "value": 2}], sig)
+        self.assertEqual([r["reason"] for r in sc.rejects], ["out_of_range", "out_of_range", "bad_type"])
+        self.assertEqual(sc.state(0)["signals"]["parking.rear_2"]["value"], 2)
 
 
 class TestSemantica(unittest.TestCase):

@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Shell-first G4 (parte 1): cenários de porta, km/L e simulador manual
+- **Executor:** `toolkit-developer` (Sonnet), revisado pelo Opus.
+- **Sinais opcionais novos** (aditivos ao `308os.twin-scenario/1`): setas e sensores por setor (`parking.front_1..4`/`rear_1..4`, nível 0–4, sem metros).
+  - `door_state` dá OPEN/CLOSED só com dado `valid`; o resto vira UNKNOWN.
+- **9 cenários com paridade Python/Java:** door_single, door_multiple, door_bounce, door_moving, door_reverse, door_stale, door_resume, projection_external e parking_partial. Os 5 antigos ficaram byte-idênticos.
+- **Consumo em km/L** (`Consumption`): conversão única de L/100 km. NaN, infinito, ≤0, parado ou abaixo de 0,5 L/100 viram "—". 37 vetores compartilhados.
+- **`ManualSimSource`** (sempre `simulated`): API de portas, luzes, velocidade, RPM, ré, sensores, perda e stale, passando pelo mesmo `toSnapshot` da produção.
+- NWD e OBD sem fonte → `read()=null` (indisponível), coberto por teste.
+- **Testes:** Python 194 OK (2 pulados); twin JVM 12/12 + 21/21.
+
 ### 2026-11-27 — Shell-first (308OS_SHELL_PRIMEIRO_MODO_ESTEIRA.md): G0 e documentação da seção 8
 - **G0 PASS (medido):** Python 180 OK (2 pulados) · PowerShell 171/171 · JVM 78/78.
 - `lintEvalDebug`, `assembleEvalDebug` e `assembleLauncherDebug` OK. eval `3dfc84ae…f409` (223 351 B) · launcher `05a39281…e015` (187 088 B).

@@ -36,6 +36,12 @@ ADJACENT = {
     "projection": {"type": "enum", "values": ("disconnected", "connecting", "connected")},
 }
 DOORS = ("front_left", "front_right", "rear_left", "rear_right", "trunk", "hood")
+# Setores do sensor de estacionamento: layout ABSTRATO da UI, da esquerda p/ direita (4 frontais + 4 traseiros; não verificado em sinal real).
+PARKING_SECTORS = ("front_1", "front_2", "front_3", "front_4", "rear_1", "rear_2", "rear_3", "rear_4")
+PARKING_MAX_LEVEL = 4   # 0 = sem obstáculo (fonte afirma), 1 longe, 2 médio, 3 perto, 4 crítico; SEM distância em metros
+# Consumo: sempre km/L. Limiares de plausibilidade do PROJETO (não medidos no carro):
+MIN_L100 = 0.5          # abaixo disso (> 200 km/L) o denominador é tratado como inválido
+STOPPED_KMH = 3.0       # <= isto = parado (mesma convenção do gerador/provider simulado): consumo instantâneo indisponível
 DEFAULT_STALE_MS = int(CONTRACT["rules"]["staleness_ms"])
 
 
@@ -55,6 +61,41 @@ def _is_num(v) -> bool:
     return (isinstance(v, (int, float)) and not isinstance(v, bool)) and math.isfinite(v)
 
 
+def _level(v):
+    """Nível de estacionamento: só inteiro 0..PARKING_MAX_LEVEL com evidência válida; senão None (UNKNOWN, nunca "livre")."""
+    if not _is_num(v) or v < 0 or v > PARKING_MAX_LEVEL or v != int(v):
+        return None
+    return int(v)
+
+
+def door_state(sig) -> str:
+    """OPEN/CLOSED SOMENTE com evidência válida (status `valid` e bool); stale/unavailable/no_data/ausente = UNKNOWN."""
+    if not isinstance(sig, dict) or sig.get("status") != "valid" or not isinstance(sig.get("value"), bool):
+        return "UNKNOWN"
+    return "OPEN" if sig["value"] else "CLOSED"
+
+
+def km_per_l(l100, speed_kmh=None):
+    """Conversão ÚNICA L/100 km -> km/L (100 / L100). None (exibir "—") se o denominador for inválido
+    (None/bool/NaN/inf/<=0/abaixo de MIN_L100) ou se a velocidade conhecida indicar veículo parado (<= STOPPED_KMH).
+    Nunca devolve infinito nem NaN."""
+    if not _is_num(l100) or l100 < MIN_L100:
+        return None
+    if speed_kmh is not None and (not _is_num(speed_kmh) or speed_kmh <= STOPPED_KMH):
+        return None
+    return 100.0 / l100
+
+
+def avg_km_per_l(distance_km=None, fuel_l=None, avg_l100=None):
+    """Média acumulada em km/L: distância/combustível quando AMBOS válidos (>0); senão converte `avg_l100` (positivo)
+    pela mesma conversão única; senão None. Mesmo limiar de plausibilidade nas duas vias."""
+    if _is_num(distance_km) and _is_num(fuel_l) and distance_km > 0 and fuel_l > 0:
+        r = km_per_l(100.0 * fuel_l / distance_km)
+        if r is not None:
+            return r
+    return km_per_l(avg_l100)
+
+
 def catalog() -> dict:
     """Catálogo de sinais do twin derivado do contrato (floats) + portas/luzes/ACC/ré/volante."""
     sig = {}
@@ -67,6 +108,10 @@ def catalog() -> dict:
         sig["doors." + d] = {"type": "bool", "unit": ""}
     sig["lights.headlights"] = {"type": "bool", "unit": ""}
     sig["lights.illumination"] = {"type": "bool", "unit": ""}
+    sig["lights.turn_left"] = {"type": "bool", "unit": ""}
+    sig["lights.turn_right"] = {"type": "bool", "unit": ""}
+    for p in PARKING_SECTORS:   # nível inteiro por convenção (float para permitir `unavailable`); enum não admite unavailable
+        sig["parking." + p] = {"type": "float", "unit": "level", "min": 0, "max": PARKING_MAX_LEVEL}
     sig["reverse"] = {"type": "bool", "unit": ""}
     sig["steering_key"] = {"type": "enum", "unit": "", "values": list(CONTRACT["events"][0]["values"])}
     return sig
@@ -304,7 +349,11 @@ class TwinProvider:
             snap[sid] = val(sid)
         snap.update(gear="?", reverse=val("reverse"), acc_on=val("acc_on"), parking_brake=None, dtc_count=None,
                     doors={d: val("doors." + d) for d in DOORS},
-                    lights={"headlights": val("lights.headlights"), "illumination": val("lights.illumination")})
+                    lights={"headlights": val("lights.headlights"), "illumination": val("lights.illumination"),
+                            "turn_left": val("lights.turn_left"), "turn_right": val("lights.turn_right")},
+                    parking={p: _level(val("parking." + p)) for p in PARKING_SECTORS},
+                    door_states={d: door_state(sg.get("doors." + d)) for d in DOORS},
+                    instant_consumption_kmpl=km_per_l(val("instant_consumption_l100"), val("speed_kmh")))
         snap["alerts"] = alerts(snap)
         by = {"valid": [], "stale": [], "unavailable": [], "no_data": []}
         for sid, s in sg.items():
