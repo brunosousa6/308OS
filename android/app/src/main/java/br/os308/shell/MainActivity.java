@@ -278,5 +278,6 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         // HOME: "voltar" fecha painéis e retorna ao início, nunca sai do launcher
         if (panel != null) closePanel();
         else if (!"home".equals(currentKey)) show("home");
+        else if (!BuildConfig.IS_LAUNCHER) finish();   // flavor eval: app comum, "voltar" sai
     }
 }

@@ -21,7 +21,13 @@ if ($dirs.Count -ge 1) {
     $byNameDir = $dirs[0]
     if ($dirs.Count -gt 1) { Write-308Log "Vários diretórios by-name: $($dirs -join ', ') — usando $byNameDir" 'WARN' }
     $listing = Invoke-308Shell "ls -l $byNameDir"
-} else { Write-308Log 'Nenhum diretório by-name encontrado; mapa terá só /proc/partitions' 'WARN' }
+} else {
+    # Fallback (convenção do BSP Allwinner): cmdline 'partitions=nome@dev:nome@dev:...' descoberto em tempo de execução
+    if ($cmdline -match '(?:^|\s)partitions=(?<p>\S+)') {
+        $listing = ConvertFrom-308CmdlinePartitions $Matches.p
+        Write-308Log "by-name ausente; mapa derivado de /proc/cmdline partitions= ($((($listing -split "`n") | Where-Object { $_ }).Count) entradas)" 'WARN'
+    } else { Write-308Log 'Nenhum diretório by-name nem partitions= no cmdline; mapa terá só /proc/partitions' 'WARN' }
+}
 
 foreach ($pair in @(@('proc_partitions', $procParts), @('mounts', $mounts), @('cmdline', $cmdline), @('mtd', $mtd), @('byname', $listing))) {
     Save-308Text $pair[1] "partitions\$($pair[0]).txt" | Out-Null

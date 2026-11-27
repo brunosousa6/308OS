@@ -14,6 +14,19 @@ android {
         versionName '0.1.0'
         ndk { abiFilters 'armeabi-v7a' }   // sem código nativo; só documenta o alvo
     }
+    // eval: só ícone no menu (seguro para o 1º teste na central — não altera o HOME padrão)
+    // launcher: registra category.HOME (usar apenas após validação do eval)
+    flavorDimensions = ['mode']
+    productFlavors {
+        eval {
+            dimension 'mode'
+            buildConfigField 'boolean', 'IS_LAUNCHER', 'false'
+        }
+        launcher {
+            dimension 'mode'
+            buildConfigField 'boolean', 'IS_LAUNCHER', 'true'
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true

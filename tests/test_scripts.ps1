@@ -43,6 +43,10 @@ Assert (($m.named | Where-Object name -eq 'abc').path -eq '/dev/block/platform/s
 $h1 = Get-308MapHash $m; $m.named[0].size_bytes = 1; $h2 = Get-308MapHash $m
 Assert ($h1 -ne $h2) 'MapHash muda quando o mapa muda'
 
+$cl = ConvertFrom-308CmdlinePartitions 'boot-resource@nanda:env@nandb:boot@nandc:UDISK@nandj'
+$mc = ConvertFrom-308Partitions -ProcPartitions " 93 0 16384 nanda`n 93 8 16384 nandb`n 93 16 32768 nandc`n 93 72 1024 nandj" -ByNameListing $cl
+Assert ($mc.named.Count -eq 4 -and ($mc.named | Where-Object name -eq 'boot').size_bytes -eq 33554432) 'fallback cmdline partitions= gera mapa'
+
 Write-Host 'Transferência binária preserva bytes'
 $py = (Get-Command python -ErrorAction SilentlyContinue).Source
 if ($py) {

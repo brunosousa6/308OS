@@ -279,9 +279,17 @@ class TestVehicle(unittest.TestCase):
 
 
 class TestApkInspect(unittest.TestCase):
-    APK = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+    APK = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "launcher" / "debug" / "app-launcher-debug.apk"
+    EVAL = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "eval" / "debug" / "app-eval-debug.apk"
 
-    @unittest.skipUnless(APK.exists(), "APK do 308 OS ainda não compilado")
+    @unittest.skipUnless(EVAL.exists(), "APK eval ainda não compilado")
+    def test_eval_apk_is_not_home(self):
+        m = apkinspect.inspect_apk(self.EVAL, with_strings=False)["manifest"]
+        cats = [c for comp in m["components"] for f in comp["intent_filters"] for c in f["categories"]]
+        self.assertIn("android.intent.category.LAUNCHER", cats)
+        self.assertNotIn("android.intent.category.HOME", cats, "eval não pode alterar o HOME padrão da central")
+
+    @unittest.skipUnless(APK.exists(), "APK launcher ainda não compilado")
     def test_own_apk(self):
         r = apkinspect.inspect_apk(self.APK)
         m = r["manifest"]

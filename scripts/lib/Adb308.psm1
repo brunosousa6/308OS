@@ -391,6 +391,15 @@ function ConvertFrom-308Partitions {
     [pscustomobject]@{ blocks = @($blocks.Values | Sort-Object major, minor); named = $named }
 }
 
+function ConvertFrom-308CmdlinePartitions {
+    <# 'boot-resource@nanda:env@nandb' -> linhas no formato de 'ls -l by-name' para reaproveitar o parser. #>
+    param([Parameter(Mandatory)][string]$Spec)
+    $lines = foreach ($item in ($Spec -split ':')) {
+        if ($item -match '^(?<n>[\w\-\.]+)@(?<d>[\w]+)$') { "cmdline $($Matches.n) -> /dev/block/$($Matches.d)" }
+    }
+    return ($lines -join "`n")
+}
+
 function Get-308MapHash($PartitionMap) {
     $canon = ($PartitionMap.named | Sort-Object name | ForEach-Object { "$($_.name)|$($_.dev)|$($_.size_bytes)" }) -join "`n"
     $sha = [System.Security.Cryptography.SHA256]::Create()
