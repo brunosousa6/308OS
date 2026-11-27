@@ -37,6 +37,7 @@ public final class DataHealth {
     }
 
     public static String describe(VehicleSnapshot s) {
+        if (s.noData.contains(VehicleSnapshot.ALL_SIGNALS)) return "SEM DADOS do veículo: a fonte (" + s.source + ") não respondeu.";
         StringBuilder b = new StringBuilder();
         add(b, "DESATUALIZADO (sem atualização no prazo)", s.stale);
         add(b, "INDISPONÍVEL na fonte", s.unavailable);

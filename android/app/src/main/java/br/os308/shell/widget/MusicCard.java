@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.MediaState;
 
 /** Card "tocando agora" reutilizado em Início, Música e Tela dividida. */
 public final class MusicCard implements MediaHub.Listener {
@@ -23,6 +24,7 @@ public final class MusicCard implements MediaHub.Listener {
     private boolean playStateKnown, lastPlaying;
     private android.graphics.Bitmap lastArt;
     private boolean musicIconShown;
+    private boolean artistWrap;
     private final MediaHub hub;
 
     public MusicCard(Ui ui, boolean large) {
@@ -82,9 +84,15 @@ public final class MusicCard implements MediaHub.Listener {
 
     @Override
     public void onMedia(MediaHub.NowPlaying np) {
-        title.setText(np.title == null ? "Nada tocando" : np.title);
+        title.setText(MediaState.title(np.kind, np.title));
+        boolean wrap = np.kind != MediaState.Kind.ACTIVE;   // o motivo de "sem mídia" é longo: quebra em até 3 linhas
+        if (wrap != artistWrap) {
+            artistWrap = wrap;
+            artist.setSingleLine(!wrap);
+            if (wrap) artist.setMaxLines(3);
+        }
         artist.setText(np.artist == null ? "" : np.artist);
-        app.setText(np.simulated ? "SIMULADO · " + np.album : (np.app == null ? "" : np.app));
+        app.setText(np.app == null ? "" : np.app);
         if (np.art != null) {
             if (np.art != lastArt) { art.setImageBitmap(np.art); lastArt = np.art; }
             musicIconShown = false;

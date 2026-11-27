@@ -6,13 +6,13 @@ import android.media.audiofx.Equalizer;
 import br.os308.shell.core.Prefs;
 
 /**
- * 308 Audio — EQ em software (android.media.audiofx na sessão global 0) + ajustes do amplificador.
- *
- * Balance/fader/graves/agudos/loudness do AMPLIFICADOR são controlados pelo MCU via com.nwd.audioset;
- * o protocolo é desconhecido, então aqui eles são apenas armazenados (status "pendente").
+ * 308 Audio — EQ em software (android.media.audiofx) ligado a UM ID de sessão decidido por AudioPolicy:
+ * sessão do próprio app (hoje não existe) ou, só como opção experimental desligada por padrão, a sessão global 0.
+ * Controles do amplificador/processador NWD NÃO existem aqui (indisponíveis; ver AudioPolicy).
  * O EQ de software pode conflitar com ViPER4Android: o usuário escolhe um dos dois (AUDIO_SYSTEM.md).
  */
 public final class AudioEngine {
+    private static final String PREF_EXPERIMENTAL = "eq_experimental_global";
     private Equalizer eq;
     private BassBoost bass;
     private String error;
@@ -20,11 +20,27 @@ public final class AudioEngine {
 
     public AudioEngine(Prefs prefs) { this.prefs = prefs; }
 
+    /** ID de sessão do áudio que o app controla; o Shell só controla players externos, então não há. */
+    public int ownSessionId() { return AudioPolicy.NO_SESSION; }
+
+    public boolean experimentalGlobal() { return prefs.getBool(PREF_EXPERIMENTAL, false); }
+
+    public void setExperimentalGlobal(boolean on) {
+        prefs.putBool(PREF_EXPERIMENTAL, on);
+        close();
+        if (on) open();
+    }
+
+    public AudioPolicy.EqMode mode() { return AudioPolicy.eqMode(ownSessionId(), experimentalGlobal()); }
+
     public boolean open() {
         if (eq != null) return true;
+        AudioPolicy.EqMode m = mode();
+        if (!AudioPolicy.eqAvailable(m)) { error = null; return false; }   // indisponível por política: nada é criado
+        int session = AudioPolicy.targetSession(m, ownSessionId());
         try {
-            eq = new Equalizer(0, 0);
-            try { bass = new BassBoost(0, 0); } catch (RuntimeException ignored) { bass = null; }
+            eq = new Equalizer(0, session);
+            try { bass = new BassBoost(0, session); } catch (RuntimeException ignored) { bass = null; }
             error = null;
             return true;
         } catch (RuntimeException e) {
@@ -81,9 +97,4 @@ public final class AudioEngine {
             bass.setEnabled(enabled() && strength0to1000 > 0);
         }
     }
-
-    // ---- parâmetros do amplificador (armazenados; aplicação via NWD pendente)
-    public int amp(String key) { return prefs.getInt("amp_" + key, 0); }
-    public void setAmp(String key, int v) { prefs.putInt("amp_" + key, v); }
-    public static final String AMP_STATUS = "Amplificador NWD: ajuste armazenado — aplicação pendente (protocolo com.nwd.audioset desconhecido)";
 }

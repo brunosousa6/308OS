@@ -12,6 +12,7 @@ import android.widget.TextView;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -56,6 +57,8 @@ public final class DiagScreen extends Screen {
         top.setDoors(s.doors);
         StringBuilder a = new StringBuilder();
         for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
+        String health = DataHealth.describe(s);
+        if (!health.isEmpty()) a.append("ℹ ").append(health.replace("\n", "\nℹ ")).append('\n');
         if (a.length() == 0) a.append("Nenhum alerta");
         a.append("\nCódigos de falha (DTC): ").append(s.dtcCount == null ? "—" : s.dtcCount);
         alerts.setText(a.toString().trim());

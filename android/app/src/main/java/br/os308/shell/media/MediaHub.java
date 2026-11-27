@@ -19,7 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 308 Media — informações de reprodução de qualquer player (Spotify, YouTube Music, rádio NWD se publicar sessão).
- * Sem acesso a notificações, usa teclas de mídia (AudioManager) e mostra estado SIMULADO.
+ * Sem sessão de mídia (ou sem acesso a notificações) mostra "Sem mídia" com o motivo; nunca inventa uma faixa.
+ * Os botões ainda enviam teclas de mídia (AudioManager), que players/rádio podem tratar.
  */
 public final class MediaHub {
     public static final class NowPlaying {
@@ -27,7 +28,7 @@ public final class MediaHub {
         public Bitmap art;
         public boolean playing;
         public long positionMs, durationMs;
-        public boolean simulated;
+        public MediaState.Kind kind = MediaState.Kind.ACTIVE;
     }
 
     public interface Listener { void onMedia(NowPlaying np); }
@@ -39,7 +40,6 @@ public final class MediaHub {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private MediaController controller;
     private MediaSessionManager msm;
-    private final NowPlaying simulated = new NowPlaying();
 
     private final MediaController.Callback cb = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { publish(); }
@@ -54,12 +54,6 @@ public final class MediaHub {
     private MediaHub(Context c) {
         app = c.getApplicationContext();
         audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-        simulated.title = "Faixa de demonstração";
-        simulated.artist = "308 OS — modo simulado";
-        simulated.album = "Conceda acesso a notificações para ver o player real";
-        simulated.app = "simulado";
-        simulated.durationMs = 215_000;
-        simulated.simulated = true;
     }
 
     public static synchronized MediaHub get(Context c) {
@@ -82,7 +76,7 @@ public final class MediaHub {
         }
         bind();
         handler.removeCallbacks(simTick);
-        handler.postDelayed(simTick, 1000);
+        handler.postDelayed(simTick, 1000);   // atualiza a posição da sessão real a 1 Hz
     }
 
     public void stop() {
@@ -112,17 +106,18 @@ public final class MediaHub {
 
     private final Runnable simTick = new Runnable() {
         @Override public void run() {
-            if (controller == null && simulated.playing) {
-                simulated.positionMs = (simulated.positionMs + 1000) % simulated.durationMs;
-            }
             publish();
             handler.postDelayed(this, 1000);
         }
     };
 
     public NowPlaying current() {
-        if (controller == null) return simulated;
         NowPlaying np = new NowPlaying();
+        if (controller == null) {
+            np.kind = MediaState.of(hasNotificationAccess(), false);
+            np.artist = MediaState.reason(np.kind);
+            return np;
+        }
         MediaMetadata md = controller.getMetadata();
         if (md != null) {
             np.title = md.getString(MediaMetadata.METADATA_KEY_TITLE);
@@ -160,17 +155,15 @@ public final class MediaHub {
             else controller.getTransportControls().play();
         } else {
             sendKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
-            simulated.playing = !simulated.playing;
-            publish();
         }
     }
 
     public void next() {
-        if (controller != null) controller.getTransportControls().skipToNext(); else { sendKey(KeyEvent.KEYCODE_MEDIA_NEXT); simulated.positionMs = 0; }
+        if (controller != null) controller.getTransportControls().skipToNext(); else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
     }
 
     public void previous() {
-        if (controller != null) controller.getTransportControls().skipToPrevious(); else { sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS); simulated.positionMs = 0; }
+        if (controller != null) controller.getTransportControls().skipToPrevious(); else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
     }
 
     private void sendKey(int code) {

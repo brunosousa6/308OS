@@ -10,6 +10,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.CarView;
 import br.os308.shell.widget.Icon;
@@ -110,6 +111,13 @@ public final class HomeScreen extends Screen {
         temp.setText(Ui.fmt(s.coolantTempC, 0));
         fuel.setText(Ui.fmt(s.fuelLevelPct, 0));
         car.setDoors(s.doors);
+        String health = DataHealth.describe(s);
+        if (!health.isEmpty()) {       // dado ausente/desatualizado tem prioridade sobre alertas: nunca parecer "tudo certo"
+            int nl = health.indexOf('\n');
+            alert.setText("⚠ " + (nl < 0 ? health : health.substring(0, nl)));
+            alert.setTextColor(ui.p.warn);
+            return;
+        }
         alert.setText(s.alerts.isEmpty() ? "" : "⚠ " + s.alerts.get(0).text);
         alert.setTextColor(!s.alerts.isEmpty() && s.alerts.get(0).level == VehicleSnapshot.Alert.Level.CRITICAL ? ui.p.bad : ui.p.warn);
     }

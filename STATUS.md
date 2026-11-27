@@ -93,6 +93,20 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E5 (backend de projeção no Shell) e E6 (estados honestos)
+- **E5:** `ProjectionBackend` com os estados UNAVAILABLE, IDLE, CONNECTING, CONNECTED, FAILED e DISCONNECTED. Três backends:
+  - `Unavailable` (padrão);
+  - `Simulated` (faixa SIMULADO, falha e queda simuláveis);
+  - `ExternalReceiver`: abre o `gb.xxy.hr` só por `getLaunchIntentForPackage`. Nunca alega CONNECTED, porque o Shell não lê o receptor.
+  - Os eventos alimentam o canal adjacente do twin.
+- **E6:** sem MediaSession, mostra "Sem mídia" com o motivo; o modo demo saiu.
+  - Perda de telemetria vira `noData`, e a UI não congela mais no último valor.
+  - EQ só por ID de sessão do app; a sessão 0 é experimental e fica desligada por padrão.
+  - Balanço, fader, graves/agudos e loudness do chip aparecem como **INDISPONÍVEL**. Os sliders antigos só gravavam valor, sem efeito.
+- **Testes:** JVM 59/59 (+12); `lintEvalDebug` sem erros novos (3 erros antigos: BLUETOOTH_CONNECT no QuickSettings e `local.properties`).
+- **APK:** `app-eval-debug.apk` com 157 384 B, SHA-256 `6535b3b5…77e3e2`. O manifesto mesclado não tem HOME nem INTERNET.
+- **Galeria e PSS no emulador: pendentes.** O único AVD (`os308_t3`) é **API 36 x86_64**; não existe imagem API 25 local.
+
 ### 2026-11-27 — Fase 1B: E4 Digital Twin e AUDIO_SYSTEM
 - **E4 (`android-developer`, Sonnet; revisado pelo Opus):**
   - Formato `308os.twin-scenario/1`: relógio relativo, origem, qualidade, e estados `valid`, `stale`, `unavailable` e `no_data` (o zero é valor válido).

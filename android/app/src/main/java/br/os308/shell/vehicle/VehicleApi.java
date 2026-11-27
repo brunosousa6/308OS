@@ -25,7 +25,10 @@ public final class VehicleApi {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            VehicleSnapshot s = active != null ? active.read(System.currentTimeMillis()) : null;
+            long now = System.currentTimeMillis();
+            VehicleSnapshot s = active != null ? active.read(now) : null;
+            // fonte sem resposta: notifica "sem dados" em vez de deixar a UI congelada no último valor (honestidade)
+            if (s == null && active != null) s = VehicleSnapshot.noData(active.id(), active.isSimulated(), now);
             if (s != null) {
                 last = s;
                 for (Listener l : listeners) l.onVehicle(s);

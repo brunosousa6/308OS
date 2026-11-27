@@ -25,6 +25,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
+import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.screens.AppsScreen;
 import br.os308.shell.screens.AutoScreen;
 import br.os308.shell.screens.BootOverlay;
@@ -252,6 +253,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         VehicleApi.get().addListener(this);
         VehicleApi.get().start();
         MediaHub.get(this).start();
+        ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
         NotificationService.addListener(this);
         onNotificationsChanged();
         handler.post(clockTick);

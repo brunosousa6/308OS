@@ -59,6 +59,19 @@ public final class VehicleSnapshot {
         }
     }
 
+    /** Id usado em noData quando a FONTE inteira não respondeu (nenhum sinal conhecido). */
+    public static final String ALL_SIGNALS = "telemetry";
+
+    /** Snapshot honesto de "sem dados": todos os campos null, noData = {telemetry}. */
+    public static VehicleSnapshot noData(String source, boolean simulated, long nowMs) {
+        VehicleSnapshot s = new VehicleSnapshot();
+        s.timestampMs = nowMs;
+        s.source = source;
+        s.simulated = simulated;
+        s.noData.add(ALL_SIGNALS);
+        return s;
+    }
+
     public boolean isMoving() {
         return speedKmh != null && speedKmh > 8f;
     }
