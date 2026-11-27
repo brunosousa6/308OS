@@ -1,0 +1,88 @@
+"""308 OS Toolkit — CLI.
+
+  python -m toolkit [--simulate] serve [--port 8308] [--no-browser]
+  python -m toolkit [--simulate] device            # identificação
+  python -m toolkit [--simulate] inspect [parte]   # partitions|kernel|apps|libraries|security|full
+  python -m toolkit apk <arquivo.apk> [--json]     # inspeção estática de APK (NWD RE)
+  python -m toolkit fw identify|extract|tree|android|compare <caminho> [outro]
+  python -m toolkit backups [verify <nome>]
+  python -m toolkit recovery                      # instruções de recuperação (sem flash)
+  python -m toolkit rom validate|plan|apply <receita.json>
+  python -m toolkit vehicle [--count N]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+from . import apkinspect, backup, firmware, inspector, recovery, rombuilder
+from .device import DeviceManager, make_backend
+from .vehicle import SimulatedProvider
+
+
+def _print(obj) -> None:
+    print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(prog="toolkit", description="308 OS Toolkit")
+    ap.add_argument("--simulate", action="store_true", help="usa o dispositivo simulado (fixtures)")
+    ap.add_argument("--serial", help="serial ADB / ip:porta")
+    sub = ap.add_subparsers(dest="cmd")
+    s = sub.add_parser("serve"); s.add_argument("--port", type=int, default=8308); s.add_argument("--no-browser", action="store_true")
+    sub.add_parser("device")
+    s = sub.add_parser("inspect"); s.add_argument("part", nargs="?", default="full")
+    s = sub.add_parser("apk"); s.add_argument("path"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
+    s.add_argument("path"); s.add_argument("other", nargs="?")
+    s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
+    sub.add_parser("recovery")
+    s = sub.add_parser("rom"); s.add_argument("action", choices=["validate", "plan", "apply"]); s.add_argument("recipe")
+    s = sub.add_parser("vehicle"); s.add_argument("--count", type=int, default=5)
+    a = ap.parse_args(argv)
+
+    if a.cmd in (None, "serve"):
+        from .server import serve
+        serve(a.simulate, getattr(a, "port", 8308), a.serial, not getattr(a, "no_browser", False))
+        return 0
+    if a.cmd == "device":
+        _print(DeviceManager(make_backend(a.simulate, a.serial)).identify())
+    elif a.cmd == "inspect":
+        b = make_backend(a.simulate, a.serial)
+        _print(getattr(inspector, a.part)(b))
+    elif a.cmd == "apk":
+        r = apkinspect.inspect_apk(a.path)
+        print(json.dumps(r, indent=2, ensure_ascii=False) if a.json else apkinspect.format_report(r))
+    elif a.cmd == "fw":
+        fn = {"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
+              "tree": lambda: firmware.tree(a.path), "android": lambda: firmware.android_version(a.path),
+              "apks": lambda: firmware.list_apks(a.path), "compare": lambda: firmware.compare_dirs(a.path, a.other),
+              "compare-libs": lambda: firmware.compare_libs(a.path, a.other),
+              "compare-images": lambda: firmware.compare_images(a.path, a.other)}[a.action]
+        _print(fn())
+    elif a.cmd == "backups":
+        if a.action == "verify":
+            r = backup.verify(backup.BACKUPS / a.name)
+            _print(r)
+            return 0 if r["all_ok"] else 1
+        _print(backup.catalog())
+    elif a.cmd == "recovery":
+        print(recovery.instructions())
+    elif a.cmd == "rom":
+        rc = rombuilder.Recipe.load(a.recipe)
+        _print({"validate": lambda: rombuilder.validate(rc), "plan": lambda: rombuilder.plan(rc),
+                "apply": lambda: rombuilder.apply(rc)}[a.action]())
+    elif a.cmd == "vehicle":
+        p = SimulatedProvider(t0=time.time() - 60)
+        for i in range(a.count):
+            _print(p.snapshot(time.time() + i * 5))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

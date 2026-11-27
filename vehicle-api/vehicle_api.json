@@ -1,0 +1,46 @@
+{
+  "name": "308 Vehicle API",
+  "version": "0.1.0",
+  "access": "read-only",
+  "_comment": "Contrato comum entre Java (android/) e Python (toolkit/). Fontes 'obd2' citam PIDs padrão SAE J1979 (públicos). Fontes 'nwd' são DESCONHECIDAS até a engenharia reversa: nenhum protocolo NWD/CAN é presumido aqui.",
+  "providers": {
+    "simulated": { "status": "implementado", "description": "ciclo de condução sintético e determinístico" },
+    "obd2_elm327": { "status": "esqueleto", "description": "adaptador ELM327 Bluetooth/Wi-Fi, PIDs SAE J1979 modo 01" },
+    "nwd": { "status": "bloqueado", "description": "dados que o firmware NWD/MCU já publica — formato desconhecido" }
+  },
+  "signals": [
+    { "id": "speed_kmh",           "type": "float", "unit": "km/h", "min": 0, "max": 250,  "sources": { "obd2": "01 0D", "nwd": "?" } },
+    { "id": "rpm",                 "type": "float", "unit": "rpm",  "min": 0, "max": 7000, "sources": { "obd2": "01 0C", "nwd": "?" } },
+    { "id": "coolant_temp_c",      "type": "float", "unit": "°C",   "min": -40, "max": 150, "sources": { "obd2": "01 05", "nwd": "?" } },
+    { "id": "intake_temp_c",       "type": "float", "unit": "°C",   "min": -40, "max": 120, "sources": { "obd2": "01 0F" } },
+    { "id": "outside_temp_c",      "type": "float", "unit": "°C",   "min": -40, "max": 60,  "sources": { "obd2": "01 46 (se suportado)", "nwd": "?" } },
+    { "id": "engine_load_pct",     "type": "float", "unit": "%",    "min": 0, "max": 100,  "sources": { "obd2": "01 04" } },
+    { "id": "throttle_pct",        "type": "float", "unit": "%",    "min": 0, "max": 100,  "sources": { "obd2": "01 11" } },
+    { "id": "fuel_level_pct",      "type": "float", "unit": "%",    "min": 0, "max": 100,  "sources": { "obd2": "01 2F (se suportado)", "nwd": "?" } },
+    { "id": "battery_v",           "type": "float", "unit": "V",    "min": 0, "max": 16,   "sources": { "obd2": "01 42 / ATRV", "nwd": "?" } },
+    { "id": "maf_gs",              "type": "float", "unit": "g/s",  "min": 0, "max": 300,  "sources": { "obd2": "01 10" } },
+    { "id": "instant_consumption_l100", "type": "float", "unit": "L/100km", "derived": "MAF + velocidade (estimativa)", "sources": { "nwd": "? (computador de bordo)" } },
+    { "id": "avg_consumption_l100",     "type": "float", "unit": "L/100km", "derived": "média da viagem", "sources": { "nwd": "?" } },
+    { "id": "range_km",            "type": "float", "unit": "km",   "derived": "nível × capacidade / consumo médio", "sources": { "nwd": "?" } },
+    { "id": "trip_km",             "type": "float", "unit": "km",   "derived": "integração da velocidade", "sources": { "nwd": "?" } },
+    { "id": "odometer_km",         "type": "float", "unit": "km",   "sources": { "nwd": "?" } },
+    { "id": "gear",                "type": "string", "values": ["P", "R", "N", "D", "1", "2", "3", "4", "5", "6", "?"], "sources": { "nwd": "?" } },
+    { "id": "reverse",             "type": "bool",  "sources": { "nwd": "? (fio de ré / MCU)" } },
+    { "id": "doors",               "type": "object", "fields": ["front_left", "front_right", "rear_left", "rear_right", "trunk", "hood"], "sources": { "nwd": "? (caixa CAN)" } },
+    { "id": "lights",              "type": "object", "fields": ["headlights", "illumination"], "sources": { "nwd": "? (ILL / CAN)" } },
+    { "id": "parking_brake",       "type": "bool",  "sources": { "nwd": "?" } },
+    { "id": "dtc_count",           "type": "int",   "sources": { "obd2": "01 01" } },
+    { "id": "alerts",              "type": "list",  "derived": "regras locais (temperatura, bateria, combustível, portas)" }
+  ],
+  "events": [
+    { "id": "steering_key", "payload": ["key"], "values": ["VOL_UP", "VOL_DOWN", "NEXT", "PREV", "MUTE", "MODE", "PHONE", "VOICE"], "sources": { "nwd": "? (KeyEvent/broadcast NWD)" } },
+    { "id": "reverse_changed", "payload": ["reverse"] },
+    { "id": "illumination_changed", "payload": ["on"] }
+  ],
+  "rules": {
+    "write_operations": "proibidas nesta fase",
+    "units": "SI/métricas; conversão na UI",
+    "staleness_ms": 3000,
+    "every_snapshot_has": ["timestamp_ms", "source", "simulated"]
+  }
+}

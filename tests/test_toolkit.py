@@ -1,0 +1,312 @@
+"""Testes do 308 OS Toolkit (unittest, stdlib). python -m unittest discover -s tests -v"""
+from __future__ import annotations
+
+import json
+import os
+import struct
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from toolkit import apkinspect, backup, firmware, inspector, recovery, rombuilder  # noqa: E402
+from toolkit.device import BlockedCommand, DeviceManager, SimulatedBackend, check_command, redact  # noqa: E402
+from toolkit.fwlib import awimage, bootimg, detect, ext4, sparse  # noqa: E402
+from toolkit.fwlib import props as propslib  # noqa: E402
+from toolkit.vehicle import Obd2Provider, SimulatedProvider, validate_snapshot  # noqa: E402
+
+
+class TmpCase(unittest.TestCase):
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+
+class TestGuard(unittest.TestCase):
+    def test_blocks_destructive(self):
+        for c in ["dd if=/dev/zero of=/dev/block/boot", "rm -rf /", "reboot", "setprop a b", "mount -o remount,rw /system",
+                  "pm uninstall x", "echo 1 > /sys/x", "flash_image boot x", "am broadcast -a x", "setenforce 0"]:
+            self.assertFalse(check_command(c)[0], c)
+
+    def test_allows_reads(self):
+        for c in ["getprop", "cat /proc/partitions", "dd if=/dev/block/by-name/boot bs=1048576 2>/dev/null", "pm list packages -f -s",
+                  "ls -d /dev/block/by-name 2>/dev/null"]:
+            self.assertTrue(check_command(c)[0], c)
+
+    def test_backend_raises(self):
+        with self.assertRaises(BlockedCommand):
+            SimulatedBackend().shell("reboot")
+
+    def test_redaction(self):
+        r = redact("[ro.serialno]: [ABC]\n[ro.product.model]: [M]\nSerial\t: 123\nmac 01:23:45:67:89:ab")
+        self.assertNotIn("ABC", r)
+        self.assertIn("[ro.product.model]: [M]", r)
+        self.assertNotIn("123", r.split("\n")[2])
+        self.assertNotIn("01:23:45", r)
+
+
+class TestSimulatedDevice(unittest.TestCase):
+    def setUp(self):
+        self.b = SimulatedBackend()
+
+    def test_identify(self):
+        d = DeviceManager(self.b).identify()
+        self.assertTrue(d["simulated"])
+        self.assertTrue(d["is_expected_device"])
+        self.assertEqual(d["android"]["sdk"], "25")
+        self.assertTrue(d["android"]["consistent"])
+        self.assertEqual(d["cores"], 4)
+        self.assertEqual(d["mem_kb"], 2097152)
+        self.assertTrue(d["root"])
+
+    def test_inspector(self):
+        full = inspector.full(self.b)
+        self.assertTrue(full["simulated"])
+        names = [p["name"] for p in full["partitions"]["partitions"]]
+        self.assertIn("system", names)
+        self.assertEqual(full["partitions"]["storage"], "nand")
+        self.assertIn("/dev/ttyS1", full["kernel"]["uart_candidates_mcu"])
+        self.assertNotIn("/dev/ttyS0", full["kernel"]["uart_candidates_mcu"])  # console
+        self.assertTrue(any(a["package"] == "com.nwd.mycar" for a in full["apps"]["nwd"]))
+        self.assertTrue(full["security"]["risks"])
+
+    def test_connect_validates_ip(self):
+        with self.assertRaises(ValueError):
+            self.b.connect("999.1.1.1")
+        self.assertTrue(self.b.connect("10.218.76.34")["ok"])
+
+
+class TestProps(unittest.TestCase):
+    def test_fake_version_detected(self):
+        p = propslib.parse("ro.build.version.release=10\nro.build.version.sdk=25\n")
+        self.assertFalse(propslib.android_identity(p)["consistent"])
+
+    def test_real_version(self):
+        p = propslib.parse("[ro.build.version.release]: [7.1.1]\n[ro.build.version.sdk]: [25]")
+        self.assertTrue(propslib.android_identity(p)["consistent"])
+
+
+class TestSparse(TmpCase):
+    def test_roundtrip(self):
+        raw = self.tmp / "a.raw"
+        data = bytes(4096) * 3 + os.urandom(4096 * 2) + (b"\xAB\xCD\xEF\x01" * 1024) * 2 + bytes(4096)
+        raw.write_bytes(data)
+        sp, back = self.tmp / "a.simg", self.tmp / "b.raw"
+        info = sparse.raw_to_sparse(raw, sp)
+        self.assertEqual(detect.detect_file(sp)["format"], "android-sparse")
+        self.assertLess(sp.stat().st_size, len(data))
+        self.assertEqual(info["chunks"], 4)
+        sparse.sparse_to_raw(sp, back)
+        self.assertEqual(back.read_bytes(), data)
+
+
+class TestBootImg(TmpCase):
+    def _make(self, version: int) -> Path:
+        page = 2048
+        kernel, ramdisk, dtb = os.urandom(5000), os.urandom(3000), os.urandom(700)
+        hdr = struct.pack("<8s10I16s512s32s1024s", b"ANDROID!", len(kernel), 0x40008000, len(ramdisk), 0x41000000, 0, 0,
+                          0x40000100, page, version, (7 << 25) | (1 << 18) | (1 << 11) | ((17 << 4) | 3),
+                          b"308os", b"console=ttyS0", os.urandom(32), b"")
+        if version >= 1:
+            hdr += struct.pack("<IQI", 0, 0, len(hdr) + 16 + (12 if version >= 2 else 0))
+        if version >= 2:
+            hdr += struct.pack("<IQ", len(dtb), 0x44000000)
+        pad = lambda b: b + bytes((page - len(b) % page) % page)  # noqa: E731
+        blob = pad(hdr) + pad(kernel) + pad(ramdisk) + (pad(dtb) if version >= 2 else b"")
+        p = self.tmp / f"boot_v{version}.img"
+        p.write_bytes(blob)
+        return p
+
+    def test_unpack_repack_identical(self):
+        for v in (0, 1, 2):
+            src = self._make(v)
+            out = self.tmp / f"u{v}"
+            h = bootimg.unpack(src, out)
+            self.assertEqual(h["header_version"], v)
+            self.assertEqual(h["os_version_str"], "7.1.1")
+            self.assertEqual(h["cmdline"], "console=ttyS0")
+            dst = self.tmp / f"r{v}.img"
+            bootimg.repack(out, dst)
+            self.assertEqual(dst.read_bytes(), src.read_bytes(), f"v{v}")
+
+
+class TestAwImage(TmpCase):
+    def test_parse_extract(self):
+        img = self.tmp / "fw.img"
+        files = [("COMMON", "SYS_CONFIG_BIN000", b"[product]\nname=t3\n"), ("RFSFAT16", "BOOT_FEX00000000", os.urandom(3000))]
+        awimage.build_synthetic(img, files)
+        self.assertEqual(detect.detect_file(img)["format"], "allwinner-imagewty")
+        info = awimage.parse(img)
+        self.assertEqual(info["num_files"], 2)
+        self.assertEqual(info["files"][0]["maintype"], "COMMON")
+        out = awimage.extract(img, self.tmp / "x")
+        self.assertTrue(all(e["status"] == "ok" for e in out))
+        self.assertEqual((self.tmp / "x" / "BOOT_FEX00000000").read_bytes(), files[1][2])
+
+    def test_encrypted_reported(self):
+        img = self.tmp / "enc.img"
+        img.write_bytes(os.urandom(4096))
+        self.assertTrue(awimage.parse(img)["encrypted"])
+
+
+class TestExt4(TmpCase):
+    def test_superblock(self):
+        img = bytearray(4096)
+        sb = bytearray(1024)
+        struct.pack_into("<IIIIIII", sb, 0, 128, 1024, 0, 900, 100, 0, 2)  # log_block=2 -> 4096
+        sb[56:58] = b"\x53\xef"
+        sb[120:126] = b"system"
+        img[1024:2048] = sb
+        p = self.tmp / "s.ext4"
+        p.write_bytes(bytes(img))
+        self.assertEqual(detect.detect_file(p)["format"], "ext4")
+        r = ext4.read_superblock(p)
+        self.assertEqual(r["block_size"], 4096)
+        self.assertEqual(r["volume_name"], "system")
+
+
+class TestBackup(TmpCase):
+    def test_collect_resume_verify(self):
+        b = SimulatedBackend()
+        r = backup.collect_files(b, ["/system/build.prop", "/data/data/x/secret", "/system/lib/hw/a.so"], "t", base=self.tmp)
+        self.assertEqual(r["ok"], 2)
+        self.assertEqual(r["denied"], 1)
+        r2 = backup.collect_files(b, ["/system/build.prop"], "t", base=self.tmp)
+        self.assertEqual(r2["skipped"], 1)
+        v = backup.verify(self.tmp / "t")
+        self.assertTrue(v["all_ok"])
+        self.assertTrue(v["simulated"])
+        f = self.tmp / "t" / "files" / "system" / "build.prop"
+        f.write_bytes(f.read_bytes() + b"x")
+        self.assertFalse(backup.verify(self.tmp / "t")["all_ok"])
+        self.assertEqual(len(backup.catalog(self.tmp)), 1)
+
+
+class TestFirmwareExplorer(TmpCase):
+    def test_zip_and_compare(self):
+        a = self.tmp / "a"; b = self.tmp / "b"
+        for d, extra in ((a, b"1"), (b, b"2")):
+            (d / "system" / "lib").mkdir(parents=True)
+            (d / "system" / "build.prop").write_text("ro.build.version.release=7.1.1\nro.build.version.sdk=25\nro.product.device=t3-k2001-nwd\n")
+            (d / "system" / "lib" / "libx.so").write_bytes(b"ELF" + extra)
+        (b / "system" / "lib" / "liby.so").write_bytes(b"y")
+        c = firmware.compare_dirs(a, b)
+        self.assertEqual(c["only_in_b"], ["system/lib/liby.so"])
+        self.assertEqual(c["changed"][0]["path"], "system/lib/libx.so")
+        self.assertEqual(len(firmware.compare_libs(a, b)["changed"]), 1)
+        ver = firmware.android_version(a)
+        self.assertEqual(ver["system/build.prop"]["sdk"], "25")
+        z = self.tmp / "u.zip"
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("META-INF/com/google/android/updater-script", 'ui_print("x");')
+            zf.writestr("system/build.prop", "ro.build.version.sdk=25\n")
+        self.assertEqual(firmware.identify(z)["format"], "android-update-zip")
+        res = firmware.extract(z, self.tmp / "ux")
+        self.assertTrue((self.tmp / "ux" / "system" / "build.prop").exists())
+        self.assertEqual(res["entries"], 2)
+
+    def test_zip_slip_rejected(self):
+        z = self.tmp / "evil.zip"
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("../../evil.txt", "x")
+        with self.assertRaises(ValueError):
+            firmware.extract(z, self.tmp / "out")
+
+
+class TestRecoveryAndRom(TmpCase):
+    def test_compat(self):
+        ok = recovery.check_compat({"ro.product.device": "t3-k2001-nwd", "ro.hardware": "sun8iw11p1", "ro.board.platform": "t3",
+                                    "ro.product.cpu.abilist": "armeabi-v7a,armeabi", "ro.build.version.release": "7.1.1", "ro.build.version.sdk": "25"})
+        self.assertTrue(all(ok["checks"].values()))
+        bad = recovery.check_compat({"ro.hardware": "sun50iw1p1", "ro.product.cpu.abilist": "arm64-v8a"})
+        self.assertEqual(bad["verdict"], "INCOMPATÍVEL")
+        self.assertIn("Flash está DESABILITADO", recovery.instructions())
+
+    def test_rom_recipe_rules(self):
+        base = self.tmp / "base"
+        (base / "system" / "app" / "Junk").mkdir(parents=True)
+        (base / "system" / "app" / "Junk" / "Junk.apk").write_bytes(b"x")
+        (base / "system" / "build.prop").write_text("ro.a=1\n")
+        anim = self.tmp / "bootanimation.zip"; anim.write_bytes(b"PK")
+        bad = rombuilder.Recipe("t", str(base), [{"op": "remove_app", "package": "com.nwd.backcar", "evidence": "x"},
+                                                 {"op": "rebuild_system_image"}, {"op": "set_prop", "key": "ro.product.device", "value": "x"}])
+        v = rombuilder.validate(bad)
+        self.assertFalse(v["ok"])
+        self.assertEqual(len(v["errors"]), 3)
+        good = rombuilder.Recipe("t", str(base), [
+            {"op": "remove_app", "package": "com.example.junk", "apk_path": "/system/app/Junk/Junk.apk", "evidence": "teste"},
+            {"op": "set_bootanimation", "src": str(anim)}, {"op": "set_prop", "key": "persist.308os.theme", "value": "dark"}])
+        self.assertTrue(rombuilder.validate(good)["ok"])
+        m = rombuilder.apply(good, self.tmp / "work")
+        self.assertTrue((self.tmp / "work" / "system" / "media" / "bootanimation.zip").exists())
+        self.assertFalse((self.tmp / "work" / "system" / "app" / "Junk" / "Junk.apk").exists())
+        self.assertTrue((base / "system" / "app" / "Junk" / "Junk.apk").exists(), "base não pode ser alterada")
+        self.assertIn("persist.308os.theme=dark", (self.tmp / "work" / "system" / "build.prop").read_text())
+        self.assertEqual(len(m["changes"]), 3)
+
+
+class TestVehicle(unittest.TestCase):
+    def test_simulated_contract(self):
+        p = SimulatedProvider(t0=0)
+        for t in range(0, 480, 7):
+            s = p.snapshot(float(t))
+            self.assertEqual(validate_snapshot(s), [], f"t={t}")
+            self.assertTrue(s["simulated"])
+        self.assertGreater(s["trip_km"], 1)
+
+    def test_obd_decode(self):
+        self.assertEqual(Obd2Provider.decode("41 0D 3C\r\r>"), ("speed_kmh", 60))
+        self.assertEqual(Obd2Provider.decode("41 0C 1A F8"), ("rpm", 1726.0))
+        self.assertEqual(Obd2Provider.decode("41 05 7B"), ("coolant_temp_c", 83))
+        self.assertIsNone(Obd2Provider.decode("NO DATA"))
+
+
+class TestApkInspect(unittest.TestCase):
+    APK = ROOT / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+
+    @unittest.skipUnless(APK.exists(), "APK do 308 OS ainda não compilado")
+    def test_own_apk(self):
+        r = apkinspect.inspect_apk(self.APK)
+        m = r["manifest"]
+        self.assertEqual(m["package"], "br.os308.shell")
+        self.assertEqual(m["minSdk"], 25)
+        homes = [c for c in m["components"] if any("android.intent.category.HOME" in f["categories"] for f in c["intent_filters"])]
+        self.assertTrue(homes)
+        self.assertTrue(r["dex_files"])
+
+
+class TestServer(unittest.TestCase):
+    def test_api(self):
+        from http.server import ThreadingHTTPServer
+        from toolkit.server import App, make_handler
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(App(simulate=True)))
+        th = threading.Thread(target=httpd.serve_forever, daemon=True)
+        th.start()
+        base = f"http://127.0.0.1:{httpd.server_address[1]}"
+        try:
+            st = json.load(urllib.request.urlopen(base + "/api/status"))
+            self.assertTrue(st["simulated"])
+            dev = json.load(urllib.request.urlopen(base + "/api/device"))
+            self.assertEqual(dev["device"], "t3-k2001-nwd")
+            veh = json.load(urllib.request.urlopen(base + "/api/vehicle"))
+            self.assertTrue(veh["simulated"])
+            html = urllib.request.urlopen(base + "/").read().decode()
+            self.assertIn("SIMULADO", html)
+            insp = json.load(urllib.request.urlopen(base + "/api/inspect?part=partitions"))
+            self.assertTrue(insp["partitions"])
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()
