@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 19:00 · **Fase:** Shell-first G0–G7 PASS (local/emulador) + H1 e H2 parcial na central · ADB desconectado · **Commits locais:** 27
+**Última atualização:** 2026-11-27 19:50 · **Fase:** backup ÍNTEGRO (12/12) · APK eval instalado na central (H4, autorizado) · provider NWD CAN validado em parte · **Commits locais:** 31
 
 ---
 
@@ -93,6 +93,22 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 19:50 — Central: backup ÍNTEGRO, eventos da NWD, APK eval instalado e NWD CAN validado em parte
+- **Backup ÍNTEGRO 12/12** (`backups/session_20261127_175531`, cerca de 2,4 GB; sha1 da origem igual ao local).
+  - O `system` falhou 3 vezes por **perda de bytes no fim do `adb exec-out` pelo Wi-Fi** (10, 54 e 55 bytes).
+  - Correções: o `07` relê leituras curtas e ganhou `-ChunkMiB`, que lê em blocos conferidos. A guarda passou a aceitar `dd … skip= count=` numéricos, com testes negativos.
+- **Eventos confirmados** (sessão `diagnostics/session_20261127_182421`):
+  - **ré:** `ACTION_BACKCAR_STATE_CHANGE` (1/0), `car_reverse` scanCode 512;
+  - **faróis:** `com.nwd.ACTION_ILL_STATE_CHANGE`;
+  - **portas:** `cardoor.FL/FR` e `can_door_show_state`. As traseiras e o porta-malas geram evento sem identificar qual abertura; o aviso da NWD some em cerca de 5 s com a porta ainda aberta;
+  - **volante:** quadro `F006010100020 0<cod>`, com vol+ 0x0E, vol− 0x0F, próxima 0x05, anterior 0x11 e fonte 0x07 (`ACTION_KEY_VALUE`);
+  - **teclas do painel:** `gt9xx_ts` 302/303; o volume fica em `mcu_system_volume`.
+  - **Freio de mão:** `mcu_hand_break` fica em 0; **o sinal não chega à central**.
+- **H4 (autorizado pelo usuário):** APK eval instalado (`br.os308.shell`). Abriu sem crash em 1024×600 (API 25).
+  - **Provider NWD CAN (ADR-006):** bind ok e callbacks 17/27 recebidos. Temperatura externa 18 °C e ACC=1 **confirmados contra o painel**.
+  - **Rotação e temperatura do motor NÃO chegam** (rpm=-1, clt=-40/0 com motor a 2000 rpm e 90 °C; nenhum callback novo com a rotação variando). A caixa CAN não repassa esses dados → caminho B (OBD ELM327).
+- **Defeitos vistos na central:** o destaque do botão de fonte em Ajustes não atualiza (a seleção funciona). O ADB pelo Wi-Fi caiu uma vez e voltou.
+- **Pendente:** OBD ELM327 (comprar o adaptador); modo aprender do volante; copiar o backup para 2 meios; H5 (tela inicial) só com nova autorização.
 ### 2026-11-27 19:00 — Shell-first G6/G7: suítes, builds, manifestos, galeria v3 e entrega
 - **G6 PASS:** Python 194 OK (2 pulados) · PowerShell 171/171 · JVM 148/148 · lint e `assembleEvalDebug`/`assembleLauncherDebug` OK. A auditoria dos manifestos confirma HOME só no launcher, sem permissões novas.
 - **G7 PASS:** `diagnostics/gallery_20261127_v3/` (`gallery.md` e `manifest.json` com SHA-256). Relatório de entrega em [docs/SHELL_FIRST_DELIVERY.md](docs/SHELL_FIRST_DELIVERY.md).

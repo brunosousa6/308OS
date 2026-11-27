@@ -29,9 +29,10 @@ D1–D6 (STATUS.md). Novas:
 - Backup de mmcblk0boot0/1 e de `alog`.
 - AVD API 25 (download de ~1 GB) para medir na mesma API.
 
-## Próxima ação (atualizado 2026-11-27 19:00)
-Esteira Shell-first concluída: G0–G7 PASS, local e em emulador ([docs/SHELL_FIRST_DELIVERY.md](docs/SHELL_FIRST_DELIVERY.md)).
-Central (192.168.15.14): H1 feito; H2 small-critical 10/10 OK (PARCIAL) em `backups/session_20261127_175531`.
-1. Na central, com autorização: lote `system` e verificação 08, até ÍNTEGRO → D4 (`10_observe_nwd -Snapshot`) → recoleta dos 18 itens sem verificação independente.
-2. Depois do ÍNTEGRO e com D5 autorizado: H4, APK eval (`c1d8900b…`).
-3. Offline: esfumaçar a borda da foto (CarHero); revisar visualmente as 49 capturas restantes da v3; avaliar `applicationId` distinto por flavor.
+## Próxima ação (atualizado 2026-11-27 19:50)
+- **Central:** backup ÍNTEGRO 12/12 (`backups/session_20261127_175531`). APK eval **instalado** (H4). Provider `nwd_can` conecta, mas a caixa CAN **não** envia rotação nem temperatura do motor.
+1. Corrigir o destaque do botão de fonte em Ajustes; ligar ré, faróis e portas aos broadcasts confirmados (STATUS, entrada de 19:50) no provider `nwd_can`.
+2. Modo aprender do volante (TASKS).
+3. OBD ELM327 Bluetooth quando o usuário tiver o adaptador (caminho B para rotação e temperatura).
+4. H5 (tela inicial) só com nova autorização.
+- Ao ligar o motor, o ADB pelo Wi-Fi pode cair; reconectar com `adb connect`.
