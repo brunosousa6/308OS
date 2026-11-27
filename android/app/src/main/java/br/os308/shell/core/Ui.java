@@ -1,0 +1,156 @@
+package br.os308.shell.core;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Kit de UI programático (sem AndroidX, sem inflar XML) — leve para o T3/2 GB.
+ * Tamanhos em dp; a central é mdpi (1 dp = 1 px), tela 1024×600.
+ */
+public final class Ui {
+    public static final int RADIUS = 14;
+    private final Context c;
+    public final Palette p;
+
+    public Ui(Context c, Palette p) { this.c = c; this.p = p; }
+
+    public Context ctx() { return c; }
+
+    public int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
+    }
+
+    public GradientDrawable round(int color, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    public TextView text(CharSequence s, float sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        t.setIncludeFontPadding(false);
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return t;
+    }
+
+    public TextView title(CharSequence s) { return text(s, 22, p.text, true); }
+    public TextView label(CharSequence s) { return text(s, 14, p.textDim, false); }
+    public TextView body(CharSequence s) { return text(s, 17, p.text, false); }
+
+    public TextView big(CharSequence s, float sp) {
+        TextView t = text(s, sp, p.text, true);
+        t.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        return t;
+    }
+
+    public LinearLayout col() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    public LinearLayout row() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    public LinearLayout card() {
+        LinearLayout l = col();
+        l.setBackground(round(p.surface, RADIUS));
+        l.setPadding(dp(18), dp(16), dp(18), dp(16));
+        l.setElevation(p.night ? 0 : dp(1));
+        return l;
+    }
+
+    /** Botão grande (mín. 64 dp de altura) com feedback de toque leve. */
+    public TextView button(CharSequence label, boolean primary, View.OnClickListener l) {
+        TextView b = text(label, 18, primary ? p.accentText : p.text, true);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(64));
+        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                round(primary ? p.accent : p.surface2, RADIUS), null));
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    public TextView chip(CharSequence s, int fg, int bg) {
+        TextView t = text(s, 13, fg, true);
+        t.setPadding(dp(10), dp(4), dp(10), dp(4));
+        t.setBackground(round(bg, 20));
+        return t;
+    }
+
+    public View space(int wDp, int hDp) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(wDp), dp(hDp)));
+        return v;
+    }
+
+    public static LinearLayout.LayoutParams weight(float w) {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, w);
+    }
+
+    public static LinearLayout.LayoutParams vweight(float w) {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, w);
+    }
+
+    public LinearLayout.LayoutParams margins(LinearLayout.LayoutParams lp, int l, int t, int r, int b) {
+        lp.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return lp;
+    }
+
+    public static FrameLayout.LayoutParams fill() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    public LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    public LinearLayout.LayoutParams matchW() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    /** Par rótulo/valor para painéis de dados. Retorna o TextView do valor para atualização. */
+    public TextView metric(LinearLayout parent, String label, String unit) {
+        LinearLayout box = col();
+        box.addView(label(label));
+        LinearLayout r = row();
+        r.setGravity(Gravity.BOTTOM);
+        TextView v = big("—", 34);
+        r.addView(v);
+        if (unit != null && !unit.isEmpty()) {
+            TextView u = label(" " + unit);
+            u.setPadding(dp(4), 0, 0, dp(4));
+            r.addView(u);
+        }
+        box.addView(r);
+        box.setPadding(0, dp(6), 0, dp(6));
+        parent.addView(box, matchW());
+        return v;
+    }
+
+    public static String fmt(Float f, int decimals) {
+        if (f == null) return "—";
+        return decimals == 0 ? String.valueOf(Math.round(f)) : String.format(java.util.Locale.US, "%." + decimals + "f", f).replace('.', ',');
+    }
+}

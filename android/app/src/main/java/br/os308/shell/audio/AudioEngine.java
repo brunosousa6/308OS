@@ -1,0 +1,89 @@
+package br.os308.shell.audio;
+
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.Equalizer;
+
+import br.os308.shell.core.Prefs;
+
+/**
+ * 308 Audio — EQ em software (android.media.audiofx na sessão global 0) + ajustes do amplificador.
+ *
+ * Balance/fader/graves/agudos/loudness do AMPLIFICADOR são controlados pelo MCU via com.nwd.audioset;
+ * o protocolo é desconhecido, então aqui eles são apenas armazenados (status "pendente").
+ * O EQ de software pode conflitar com ViPER4Android: o usuário escolhe um dos dois (AUDIO_SYSTEM.md).
+ */
+public final class AudioEngine {
+    private Equalizer eq;
+    private BassBoost bass;
+    private String error;
+    private final Prefs prefs;
+
+    public AudioEngine(Prefs prefs) { this.prefs = prefs; }
+
+    public boolean open() {
+        if (eq != null) return true;
+        try {
+            eq = new Equalizer(0, 0);
+            try { bass = new BassBoost(0, 0); } catch (RuntimeException ignored) { bass = null; }
+            error = null;
+            return true;
+        } catch (RuntimeException e) {
+            error = e.getClass().getSimpleName() + ": " + e.getMessage();
+            eq = null;
+            return false;
+        }
+    }
+
+    public void close() {
+        if (eq != null) { eq.release(); eq = null; }
+        if (bass != null) { bass.release(); bass = null; }
+    }
+
+    public String error() { return error; }
+    public boolean available() { return eq != null; }
+    public short bands() { return eq == null ? 0 : eq.getNumberOfBands(); }
+    public short[] range() { return eq == null ? new short[]{-1500, 1500} : eq.getBandLevelRange(); }
+    public int centerHz(short band) { return eq == null ? 0 : eq.getCenterFreq(band) / 1000; }
+    public short level(short band) { return eq == null ? 0 : eq.getBandLevel(band); }
+
+    public void setEnabled(boolean on) {
+        if (eq != null) eq.setEnabled(on);
+        if (bass != null) bass.setEnabled(on && bassStrength() > 0);
+        prefs.putBool("eq_on", on);
+    }
+
+    public boolean enabled() { return prefs.getBool("eq_on", false); }
+
+    public void setLevel(short band, short mb) {
+        if (eq != null) eq.setBandLevel(band, mb);
+        prefs.putInt("eq_b" + band, mb);
+    }
+
+    public void applyPreset(String name) {
+        float[] p = EqPresets.PRESETS.get(name);
+        if (p == null || eq == null) return;
+        int n = bands();
+        int[] centers = new int[n];
+        for (short i = 0; i < n; i++) centers[i] = eq.getCenterFreq(i);
+        short[] lv = EqPresets.toDeviceLevels(p, centers, range()[0], range()[1]);
+        for (short i = 0; i < n; i++) setLevel(i, lv[i]);
+        prefs.putString("eq_preset", name);
+    }
+
+    public String preset() { return prefs.getString("eq_preset", "Plano"); }
+
+    public int bassStrength() { return prefs.getInt("bass", 0); }
+
+    public void setBass(int strength0to1000) {
+        prefs.putInt("bass", strength0to1000);
+        if (bass != null && bass.getStrengthSupported()) {
+            bass.setStrength((short) strength0to1000);
+            bass.setEnabled(enabled() && strength0to1000 > 0);
+        }
+    }
+
+    // ---- parâmetros do amplificador (armazenados; aplicação via NWD pendente)
+    public int amp(String key) { return prefs.getInt("amp_" + key, 0); }
+    public void setAmp(String key, int v) { prefs.putInt("amp_" + key, v); }
+    public static final String AMP_STATUS = "Amplificador NWD: ajuste armazenado — aplicação pendente (protocolo com.nwd.audioset desconhecido)";
+}

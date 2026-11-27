@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sem barra de ação; tela cheia em paisagem. Cores reais aplicadas em código (Palette). -->
+    <style name="Theme.Os308" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">#3D8BFF</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

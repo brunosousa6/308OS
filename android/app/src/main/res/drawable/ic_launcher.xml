@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone 308 OS: quadrado arredondado escuro, "308" em blocos e faixa azul (identidade própria, sem marcas) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#0E1116" android:pathData="M10,2h28a8,8 0,0 1,8 8v28a8,8 0,0 1,-8 8h-28a8,8 0,0 1,-8 -8v-28a8,8 0,0 1,8 -8z" />
+    <path android:fillColor="#3D8BFF" android:pathData="M8,31h32v3h-32z" />
+    <!-- 3 -->
+    <path android:fillColor="#FFFFFF" android:pathData="M10,13h8v12h-8v-2h6v-3h-5v-2h5v-3h-6z" />
+    <!-- 0 e 8 (furos via evenOdd) -->
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M20,13h8v12h-8z M22,15v8h4v-8z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M30,13h8v12h-8z M32,15v3h4v-3z M32,20v3h4v-3z" />
+</vector>

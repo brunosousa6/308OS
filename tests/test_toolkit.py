@@ -263,6 +263,14 @@ class TestVehicle(unittest.TestCase):
             self.assertTrue(s["simulated"])
         self.assertGreater(s["trip_km"], 1)
 
+    def test_parity_with_java_model(self):
+        # mesmos pontos de android/app/src/test/.../VehicleTest.java
+        p = SimulatedProvider(t0=0)
+        self.assertEqual(p.snapshot(10.0)["speed_kmh"], 0.0)
+        hw = p.snapshot(130.0)
+        self.assertAlmostEqual(hw["speed_kmh"], 89.4, delta=0.2)
+        self.assertIn(hw["gear"], ("5", "6"))
+
     def test_obd_decode(self):
         self.assertEqual(Obd2Provider.decode("41 0D 3C\r\r>"), ("speed_kmh", 60))
         self.assertEqual(Obd2Provider.decode("41 0C 1A F8"), ("rpm", 1726.0))

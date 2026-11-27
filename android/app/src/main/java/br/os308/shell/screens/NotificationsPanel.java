@@ -1,0 +1,69 @@
+package br.os308.shell.screens;
+
+import android.content.Intent;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+import br.os308.shell.MainActivity;
+import br.os308.shell.core.Apps;
+import br.os308.shell.core.Screen;
+import br.os308.shell.core.Ui;
+import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.NotificationService;
+
+/** Central de notificações (painel lateral). Lista simples; toque abre o app de origem. */
+public final class NotificationsPanel extends Screen implements NotificationService.Listener {
+    private LinearLayout list;
+
+    public NotificationsPanel(MainActivity h, Ui ui) { super(h, ui); }
+
+    @Override public String title() { return "Notificações"; }
+
+    @Override
+    protected View build() {
+        LinearLayout root = ui.col();
+        root.setBackgroundColor(ui.p.bg);
+        root.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+        root.addView(ui.title("Notificações"));
+        list = ui.col();
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(list);
+        root.addView(sv, ui.margins(Ui.vweight(1), 0, 12, 0, 0));
+        return root;
+    }
+
+    private void render() {
+        list.removeAllViews();
+        if (!MediaHub.get(host).hasNotificationAccess()) {
+            list.addView(ui.body("O 308 OS precisa de acesso às notificações para mostrá-las aqui e para ler o player de mídia."));
+            list.addView(ui.button("Conceder acesso", true, v -> Apps.start(host, new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))),
+                    ui.margins(ui.matchW(), 0, 12, 0, 0));
+            return;
+        }
+        List<NotificationService.Item> items = NotificationService.items();
+        if (items.isEmpty()) {
+            list.addView(ui.label("Nenhuma notificação"));
+            return;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.getDefault());
+        for (NotificationService.Item it : items) {
+            LinearLayout c = ui.card();
+            c.addView(ui.label(f.format(new Date(it.when)) + " · " + it.pkg));
+            c.addView(ui.text(it.title, 17, ui.p.text, true));
+            if (!it.text.isEmpty()) c.addView(ui.body(it.text));
+            c.setClickable(true);
+            c.setOnClickListener(v -> { host.closePanel(); Apps.launch(host, it.pkg); });
+            list.addView(c, ui.margins(ui.matchW(), 0, 0, 0, 10));
+        }
+    }
+
+    @Override public void onShow() { NotificationService.addListener(this); render(); }
+    @Override public void onHide() { NotificationService.removeListener(this); }
+    @Override public void onNotificationsChanged() { host.runOnUiThread(this::render); }
+}
