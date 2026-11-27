@@ -5,7 +5,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
 ## Metodologia (308OS_INSTRUCOES_CLAUDE_CODE.md)
 - [x] E1 Inventário de ambiente e ferramentas de IA (O) → docs/AI_EFFICIENCY.md
-- [~] E2 Ferramentas: Superpowers habilitado para avaliação (projeto) — [ ] próxima sessão: comparar `/context` com e sem e desabilitar se não compensar; Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [B] Find Skills (`npx` negado pelo classificador de permissões)
+- [~] E2 Ferramentas: Superpowers habilitado para avaliação (projeto) — [ ] próxima sessão: comparar `/context` com e sem e desabilitar se não compensar; Graphify e RTK medidos; [B] Context Mode (hooks globais, aguarda autorização); [x] Find Skills instalado no projeto (`skills-lock.json`)
 - [x] E3 8 agentes iniciais em `.claude/agents/` (modelos explícitos) — [ ] validar na próxima sessão com TASK-T01 (`test-runner`)
 - [x] E4 Memória: CLAUDE.md, TASKS.md, SESSION_HANDOFF.md, docs/decisions (ADR-001..005), docs/knowledge
 - [x] E5 8 skills próprias (3 de metodologia + 5 da fase) — carregadas e reconhecidas pela sessão
@@ -54,6 +54,5 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 | # | Item | Ação do usuário |
 |---|---|---|
 | E1 | Context Mode `setup` (hooks globais) | autorizar ou recusar |
-| E2 | Find Skills (`npx skills add vercel-labs/skills --skill find-skills -a claude-code`) | executar manualmente com `! ...` ou liberar permissão |
 | E3 | RTK hook global (`rtk init -g`) | opcional; hoje o uso é explícito |
 | E4 | AOSP (estratégia C) | máquina Linux com ~400 GB |

@@ -9,7 +9,7 @@
 | Graphify 0.9.108 (já instalado) | adotado apenas em modo local (`update --no-cluster`, `cluster-only --no-label`); `.graphifyignore` exclui firmware, backups, builds e binários | projeto (`graphify-out/`, fora do Git) |
 | RTK 1.2.0 (já instalado) | uso **explícito** (`rtk test`, `rtk git status`); sem hook | nenhum arquivo alterado |
 | Context Mode 2.1.10 (CLI já instalado) | **pendente de autorização**: `setup` altera hooks globais; licença Elastic-2.0 | — |
-| Find Skills (`npx skills`, MIT, vercel-labs) | **bloqueado**: execução negada pelo classificador de permissões | — |
+| Find Skills (`npx skills`, MIT, vercel-labs) | **instalado** pelo usuário (2026-11-27); revisado: só instruções; instalar skills sem `-g`/`-y` e com autorização | projeto (`.claude/skills/find-skills/`, `skills-lock.json`) |
 | Skill Creator | já disponível como skill do sistema (`anthropic-skills:skill-creator`) | — |
 | Serena, Headroom, Caveman, skills de RE | não instalados (sob demanda). Headroom já está instalado via pip, mas não habilitado (é proxy) | — |
 

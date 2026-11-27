@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 10:35 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 11
+**Última atualização:** 2026-11-27 10:45 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 13
 
 ---
 
@@ -53,7 +53,6 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|---|---|
 | H1–H4 | Mapa de partições, APKs NWD, teste do APK, backup/recuperação | hardware | Próxima conexão (NEXT_CONNECTION.md) |
 | E1 | Context Mode (`setup` altera hooks globais) | autorização | Decisão do usuário |
-| E2 | Find Skills (`npx` negado pela permissão automática) | permissão | `! npx skills add vercel-labs/skills --skill find-skills -a claude-code` |
 | E3 | Hook global do RTK | autorização | Opcional |
 | E4 | Build AOSP (estratégia C) | ambiente | Máquina Linux com cerca de 400 GB |
 
@@ -77,6 +76,10 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 ---
 
 ## Diário
+
+### 2026-11-27 10:45 — Find Skills instalado no projeto
+- O usuário executou `npx skills add vercel-labs/skills --skill find-skills -a claude-code`; instalado em `.claude/skills/find-skills/`, com origem fixada em `skills-lock.json` (commit `e7fd0e9`). Bloqueio E2 resolvido.
+- Revisado: só `SKILL.md`, sem scripts. A skill sugere `npx skills add ... -g -y`; neste projeto, instalar só no escopo do projeto, sem `-g`/`-y`, e com autorização (regra 6).
 
 ### 2026-11-27 10:35 — STATUS.md criado
 - Painel de status criado a pedido do usuário, com atualização contínua. Os agentes do projeto aparecem como disponíveis na sessão.

@@ -15,7 +15,7 @@
 Python 25/25 OK (inclui eval sem HOME) · PowerShell 55/55 · Android JVM 7/7 · emulador sem crash.
 
 ## Bloqueios
-Hardware H1–H4 (central offline). Autorização E1–E3 (Context Mode, Find Skills, hook RTK global). Ambiente E4 (AOSP).
+Hardware H1–H4 (central offline). Autorização E1 e E3 (Context Mode, hook RTK global); E2 Find Skills resolvido. Ambiente E4 (AOSP).
 
 ## Decisões pendentes do usuário
 1. Autorizar ou não os hooks globais (Context Mode / RTK).
