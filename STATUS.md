@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 13:15 · **Fase:** 1 — Conexão somente leitura, **PAUSADA a pedido do usuário** (central em 192.168.1.127, nada rodando) · **Commits locais:** 25
+**Última atualização:** 2026-11-27 18:05 · **Fase:** 1 — H1 (leitura) e H2 parcial (backup small-critical) feitos na central 192.168.15.14; ADB desconectado · **Commits locais:** 26
 
 ---
 
@@ -92,6 +92,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-27 18:05 — Conexão real: H1 completo e backup small-critical (H2 parcial)
+- **Autorização do usuário:** acesso à central em 192.168.15.14; backup do lote `small-critical` com `-HashPolicy sha1-origin+sha256 -AcceptHashPolicy` (D1=a, D2=1º lote). Bateria limitada, então nada além disso.
+- **H1** (`run_diagnostics`, sessão `diagnostics/session_20261127_175531`): conexão ok (t3-k2001-nwd); 16 partições eMMC; **MapHash 43360f21a22b85cf, igual ao da sessão 121524 (confirmado)**; 63 pacotes de sistema e 17 de terceiros; **28/28 APKs** verificados; vendor 474/491 verificados (17 sem verificação independente, 0 falhas); kernel 0/1 verificado (partial).
+- **H2 small-critical** (`backups/session_20261127_175531`, 265 MB, fora do Git): 10/10 partições OK (boot, bootloader, carconfig, env, misc, nwdconfig, nwdprivate, persistent, recovery, Reserve0), sha1 de origem = sha256 local coerente. O resultado do 08 é **PARCIAL**, como esperado para um subconjunto: **ainda não é backup ÍNTEGRO**.
+- **Pendente na próxima conexão:** lote `system` (cerca de 2 GB) → 08; 10_observe_nwd (D4); repetir a coleta dos 17 itens de vendor e 1 de kernel sem verificação. Copiar `backups/session_20261127_175531` para dois meios offline.
+- Nenhuma escrita na central. APK eval **não** instalado (D5 exige backup ÍNTEGRO).
 
 ### 2026-11-27 — Shell-first G2/G3 (componentes): veículo 2D e controlador de alertas
 - **Executor:** `android-developer` (Sonnet), revisado pelo Opus.
