@@ -22,7 +22,7 @@ Scripts (nível 0) → Haiku (`research-assistant`, `log-analyzer`, `test-runner
 Economia: skill `308os-token-efficiency` (`rtk test`, `graphify query/affected`; nunca `graphify label`).
 
 ## Comandos
-- Testes: `rtk test python -m unittest discover -s tests` · `pwsh tests/test_scripts.ps1` · `cd android && gradlew testDebugUnitTest`
+- Testes: `rtk test python -m unittest discover -s tests` · `pwsh tests/test_scripts.ps1` · `cd android && gradlew testEvalDebugUnitTest`
 - Toolkit: `python -m toolkit --simulate` → http://127.0.0.1:8308 · `python -m toolkit nwd-re <apks> --jadx`
 - APK: `cd android && gradlew assembleEvalDebug` (eval = sem HOME; `assembleLauncherDebug` = HOME) com `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot` (o `java` do PATH é 1.8)
 - Grafo: `graphify update . --no-cluster` (binário em `%APPDATA%\Python\Python314\Scripts`)

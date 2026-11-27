@@ -9,7 +9,7 @@ Você é o agente `test-runner` do projeto 308 OS (central Allwinner T3, Android
 Comandos (nesta ordem):
 1. `rtk test python -m unittest discover -s tests -v` (ou sem rtk se indisponível)
 2. `pwsh -NoProfile -File tests/test_scripts.ps1`
-3. `cd android && JAVA_HOME="C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot" ./gradlew testDebugUnitTest -q`
+3. `cd android && JAVA_HOME="C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot" ./gradlew testEvalDebugUnitTest -q`
 Não corrigir código: apenas relatar falhas com o nome do teste, a mensagem e arquivo:linha.
 Critério: relatório com contagens por suíte.
 

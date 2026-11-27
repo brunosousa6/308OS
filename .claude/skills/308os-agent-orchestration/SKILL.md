@@ -16,7 +16,7 @@ description: Roteamento de tarefas do 308 OS entre scripts, Haiku, Sonnet e Opus
 
 | Tarefa determinística | Script |
 |---|---|
-| testes | `rtk test python -m unittest discover -s tests`, `pwsh tests/test_scripts.ps1`, `gradlew testDebugUnitTest` |
+| testes | `rtk test python -m unittest discover -s tests`, `pwsh tests/test_scripts.ps1`, `gradlew testEvalDebugUnitTest` |
 | ambiente | `pwsh tools/setup_environment.ps1` |
 | diagnóstico simulado | `pwsh scripts/run_diagnostics.ps1 -Simulate` |
 | verificação de backup | `pwsh scripts/08_verify_backups.ps1 -BackupDir <d>` |

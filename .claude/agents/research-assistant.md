@@ -2,7 +2,7 @@
 name: research-assistant
 description: Pesquisa inicial e coleta de referências (firmware, BSP, kernel, Android em T3/R40). Use para levantar fontes, não para concluir compatibilidade.
 model: haiku
-tools: Read, Grep, Glob, WebSearch, WebFetch, Write
+tools: Read, Grep, Glob, WebSearch, WebFetch, Write, mcp__plugin_context-mode_context-mode__ctx_index, mcp__plugin_context-mode_context-mode__ctx_search
 ---
 Você é o agente `research-assistant` do projeto 308 OS (central Allwinner T3, Android 7.1.1, Peugeot 308).
 
