@@ -15,6 +15,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.NwdCanProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.vehicle.VehicleProvider;
@@ -90,6 +91,10 @@ public final class DiagScreen extends Screen {
         line(g, s, "Porta tras. dir.", "doors.rear_right", tri(s.doors.rearRight, "ABERTA", "fechada"), s.doors.rearRight != null);
         line(g, s, "Tampa traseira", "doors.trunk", tri(s.doors.trunk, "ABERTA", "fechada"), s.doors.trunk != null);
         line(g, s, "Capô", "doors.hood", tri(s.doors.hood, "ABERTO", "fechado"), s.doors.hood != null);
+        line(g, s, "Temp. externa", "outside_temp_c", num(s.outsideTempC, 1, "°C"), s.outsideTempC != null);
+        line(g, s, "Tensão", "battery_v", num(s.batteryV, 1, "V"), s.batteryV != null);
+        line(g, s, "Freio de mão", "parking_brake", tri(s.parkingBrake, "ACIONADO", "livre"), s.parkingBrake != null);
+        line(g, s, "ACC", "acc_on", tri(s.accOn, "ligado", "desligado"), s.accOn != null);
         line(g, s, "Faróis", "lights.headlights", tri(s.lights.headlights, "ligados", "apagados"), s.lights.headlights != null);
         line(g, s, "Seta esquerda", "lights.turn_left", tri(s.lights.turnLeft, "ligada", "apagada"), s.lights.turnLeft != null);
         line(g, s, "Seta direita", "lights.turn_right", tri(s.lights.turnRight, "ligada", "apagada"), s.lights.turnRight != null);
@@ -112,6 +117,8 @@ public final class DiagScreen extends Screen {
         for (VehicleProvider vp : VehicleApi.get().providers()) {
             p.append(VehicleApi.get().active() == vp ? "● " : "○ ").append(vp.description()).append("  [").append(vp.status()).append("]\n");
         }
+        VehicleProvider act = VehicleApi.get().active();
+        if (act instanceof NwdCanProvider) p.append('\n').append(((NwdCanProvider) act).detail(System.currentTimeMillis()));
         providers.setText(p.toString().trim());
         ActivityManager am = (ActivityManager) host.getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();

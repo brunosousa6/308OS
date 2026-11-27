@@ -1,5 +1,6 @@
 package br.os308.shell.vehicle;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -24,6 +25,8 @@ public final class VehicleApi {
     private VehicleSnapshot last;
     private boolean running;
     private ManualSimSource manual;
+    private final NwdCanProvider nwdCan = new NwdCanProvider();
+    private boolean attached;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -47,6 +50,7 @@ public final class VehicleApi {
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
         providers.add(new Obd2VehicleProvider());
         providers.add(new NwdVehicleProvider());
+        providers.add(nwdCan);                                 // NWD CAN, somente leitura: só liga se o usuário escolher (ADR-006)
         providers.add(none);
         if (BuildConfig.SIM_PANEL) {                           // painel manual SOMENTE no flavor de laboratório (eval)
             manual = new ManualSimSource();
@@ -76,12 +80,26 @@ public final class VehicleApi {
         handler.post(tick);
     }
 
-    /** Seleciona provedor; provedores indisponíveis/bloqueados são recusados (retorna false). */
+    /** Dá Context aos provedores que ligam em serviços do sistema (NWD CAN). Idempotente; não liga nada. */
+    public synchronized void attach(Context ctx) {
+        if (attached) return;
+        attached = true;
+        nwdCan.attach(new NwdCanBinderLink(ctx));
+    }
+
+    /**
+     * Seleciona provedor; provedores indisponíveis/bloqueados são recusados (retorna false). Provedores com ciclo de
+     * vida ({@link ManagedProvider}) são desligados ao sair e ligados ao entrar (solta inscrições em serviços externos).
+     */
     public boolean select(String id) {
         for (VehicleProvider p : providers) {
             if (p.id().equals(id)) {
                 if (p.status() != VehicleProvider.Status.AVAILABLE) return false;
+                if (active == p) return true;
+                VehicleProvider prev = active;
                 active = p;
+                if (prev instanceof ManagedProvider) ((ManagedProvider) prev).deactivate();
+                if (p instanceof ManagedProvider) ((ManagedProvider) p).activate();
                 return true;
             }
         }

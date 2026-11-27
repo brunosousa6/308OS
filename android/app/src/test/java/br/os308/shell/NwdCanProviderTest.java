@@ -1,0 +1,269 @@
+package br.os308.shell;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.NwdCanDecode;
+import br.os308.shell.vehicle.NwdCanLink;
+import br.os308.shell.vehicle.NwdCanProvider;
+import br.os308.shell.vehicle.NwdCarInfo;
+import br.os308.shell.vehicle.VehicleProvider;
+import br.os308.shell.vehicle.VehicleSnapshot;
+
+/** Provedor nwd_can: honestidade (ausente/falha/sem dado/desatualizado/indisponível), nunca simulado, nunca inventa. */
+public class NwdCanProviderTest {
+
+    static final class FakeLink implements NwdCanLink {
+        boolean present = true;
+        State st = State.IDLE;
+        NwdCanLink.Sink sink;
+        int starts, stops;
+
+        @Override public boolean servicePresent() { return present; }
+        @Override public State state() { return st; }
+        @Override public String stateDetail() { return "detalhe"; }
+        @Override public void start(Sink s) { sink = s; starts++; st = State.CONNECTED; }
+        @Override public void stop() { stops++; st = State.IDLE; sink = null; }
+    }
+
+    private static NwdCarInfo frame(long at) {
+        NwdCarInfo c = new NwdCarInfo();
+        c.receivedAtMs = at;
+        c.instantanSpeed = 72;
+        c.engineSpeed = 2100;
+        c.coolantTemp = 88f;
+        c.batteryVoltage = 13.9f;
+        c.handbrake = 0;
+        c.leftTurnSignal = 1;
+        c.rightTurnSignal = 0;
+        c.accStatus = 1;
+        c.gear = 2;
+        c.doorOpen = 1;
+        c.outTempText = "21℃";
+        return c;
+    }
+
+    private static NwdCanProvider active(FakeLink l) {
+        NwdCanProvider p = new NwdCanProvider(l);
+        p.activate();
+        return p;
+    }
+
+    @Test
+    public void naoEhSimuladoEOrigemENwdCan() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));
+        VehicleSnapshot s = p.read(1500);
+        assertFalse(p.isSimulated());
+        assertFalse(s.simulated);
+        assertEquals("nwd_can", s.source);
+        assertEquals("nwd_can", p.id());
+        assertTrue(p.description().startsWith("NWD CAN (somente leitura)"));
+    }
+
+    @Test
+    public void quadroValidoPreencheOsSinaisMapeados() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));
+        VehicleSnapshot s = p.read(2000);
+        assertEquals(72f, s.speedKmh, 0f);
+        assertEquals(2100f, s.rpm, 0f);
+        assertEquals(88f, s.coolantTempC, 0f);
+        assertEquals(13.9f, s.batteryV, 0f);
+        assertEquals(21f, s.outsideTempC, 0.001f);
+        assertEquals(Boolean.FALSE, s.parkingBrake);
+        assertEquals(Boolean.TRUE, s.lights.turnLeft);
+        assertEquals(Boolean.FALSE, s.lights.turnRight);
+        assertEquals(Boolean.TRUE, s.accOn);
+        assertTrue(s.stale.isEmpty());
+        assertTrue(s.noData.isEmpty());
+        assertTrue(s.alerts.isEmpty());      // sem alertas derivados enquanto as escalas não forem validadas
+        assertEquals("", DataHealth.describe(s).replace("INDISPONÍVEL na fonte: ré, portas, combustível", ""));
+    }
+
+    @Test
+    public void reNuncaEDecodificadaEPortasEFlagUnicoNaoViraPosicao() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));                  // gear=2, doorOpen=1 (brutos)
+        VehicleSnapshot s = p.read(2000);
+        assertNull(s.reverse);
+        assertEquals("?", s.gear);
+        assertNull(s.doors.frontLeft);
+        assertNull(s.doors.trunk);
+        assertTrue(s.unavailable.contains("reverse"));
+        assertTrue(s.unavailable.contains("doors.front_left"));
+        assertTrue(s.unavailable.contains("doors.hood"));
+        assertEquals("indisponível", DataHealth.qualityOf(s, "reverse", false));
+    }
+
+    @Test
+    public void semQuadroAindaESemDadosNaoInventaValor() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        assertNull(p.read(1000));                       // VehicleApi converte null em "sem dados"
+    }
+
+    @Test
+    public void semAtualizacaoViraDesatualizadoENaoRepublicaValor() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));
+        assertTrue(p.read(1000 + NwdCanProvider.STALE_MS).speedKmh != null);                  // no limite ainda vale
+        VehicleSnapshot s = p.read(1000 + NwdCanProvider.STALE_MS + 1);
+        assertNull(s.speedKmh);
+        assertNull(s.rpm);
+        assertNull(s.coolantTempC);
+        assertTrue(s.stale.contains("speed_kmh"));
+        assertTrue(s.stale.contains("rpm"));
+        assertTrue(s.stale.contains("coolant_temp_c"));
+        assertEquals("desatualizado", DataHealth.qualityOf(s, "rpm", false));
+        assertFalse(s.simulated);
+        // novo quadro recupera
+        l.sink.onCarInfo(frame(100_000));
+        assertEquals(2100f, p.read(100_500).rpm, 0f);
+    }
+
+    @Test
+    public void camposComSentinelaOuForaDeFaixaFicamIndisponiveis() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        NwdCarInfo c = new NwdCarInfo();           // tudo padrão do construtor do CarInfo (-1 / 0 / null)
+        c.receivedAtMs = 1000;
+        l.sink.onCarInfo(c);
+        VehicleSnapshot s = p.read(1500);
+        assertNull(s.speedKmh);
+        assertNull(s.rpm);
+        assertNull(s.coolantTempC);                 // 0.0f exato = não inicializado
+        assertNull(s.batteryV);
+        assertNull(s.outsideTempC);
+        assertNull(s.parkingBrake);
+        assertNull(s.lights.turnLeft);
+        assertNull(s.accOn);                        // 0 não prova ACC desligado
+        for (String id : new String[]{"speed_kmh", "rpm", "coolant_temp_c", "battery_v", "outside_temp_c", "parking_brake",
+                "lights.turn_left", "lights.turn_right", "acc_on"}) assertTrue(id, s.unavailable.contains(id));
+    }
+
+    @Test
+    public void servicoAusenteFalhaOuCaidoMarcaTudoIndisponivel() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));
+        for (NwdCanLink.State st : new NwdCanLink.State[]{NwdCanLink.State.ABSENT, NwdCanLink.State.FAILED, NwdCanLink.State.DISCONNECTED}) {
+            l.st = st;
+            VehicleSnapshot s = p.read(1500);
+            assertNull(st.name(), s.speedKmh);
+            assertNull(s.rpm);
+            assertTrue(s.unavailable.contains("speed_kmh"));
+            assertTrue(s.unavailable.contains("rpm"));
+            assertFalse(s.simulated);
+            assertEquals("nwd_can", s.source);
+        }
+        // reconecta dentro do prazo: o quadro antigo NÃO reaparece
+        l.st = NwdCanLink.State.CONNECTED;
+        assertNull(p.read(2000));
+    }
+
+    @Test
+    public void statusDependeDaPresencaDoServico() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = new NwdCanProvider(l);
+        assertEquals(VehicleProvider.Status.AVAILABLE, p.status());
+        l.present = false;
+        assertEquals(VehicleProvider.Status.UNAVAILABLE, p.status());
+        assertEquals(VehicleProvider.Status.UNAVAILABLE, new NwdCanProvider().status());   // sem contexto
+        assertTrue(new NwdCanProvider().description().contains("indisponível"));
+        assertNull(new NwdCanProvider().read(1));
+    }
+
+    @Test
+    public void cicloDeVidaLigaEDesligaOCanalEDescartaOQuadro() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = new NwdCanProvider(l);
+        assertEquals(0, l.starts);                      // só liga ao ativar (escolha do usuário)
+        p.activate();
+        assertEquals(1, l.starts);
+        l.sink.onCarInfo(frame(1000));
+        p.deactivate();
+        assertEquals(1, l.stops);
+        l.st = NwdCanLink.State.CONNECTED;
+        assertNull(p.read(1100));
+    }
+
+    @Test
+    public void quadroTardioDeSessaoAnteriorNaoVaiParecerNovoAoReativar() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        NwdCanLink.Sink old = l.sink;
+        p.deactivate();
+        old.onCarInfo(frame(1000));                     // onTransact já em curso quando stop() ocorreu
+        p.activate();
+        assertNull(p.read(1500));
+    }
+
+    @Test
+    public void contadoresEDetalheParaDiagnostico() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onLegacyBytes(120, 1000);
+        l.sink.onLayoutError("layout incompatível: sobraram 4 bytes", 1100);
+        l.sink.onCarInfo(frame(1200));
+        assertEquals(1, p.frames());
+        assertEquals(1, p.layoutErrors());
+        assertEquals(1, p.legacyFrames());
+        String d = p.detail(4200);
+        assertTrue(d, d.contains("quadros CarInfo: 1"));
+        assertTrue(d, d.contains("layout incompatível"));
+        assertTrue(d, d.contains("há 3 s"));
+        assertTrue(d, d.contains("GPS"));
+        assertTrue(d, d.contains("NÃO verificado"));
+    }
+
+    // ---- decodificação
+
+    @Test
+    public void temperaturaExternaEmTexto() {
+        assertEquals(23f, NwdCanDecode.outsideC("23℃"), 0.001f);
+        assertEquals(-3.5f, NwdCanDecode.outsideC("-3.5℃"), 0.001f);
+        assertEquals(25f, NwdCanDecode.outsideC("77℉"), 0.001f);
+        assertEquals(20f, NwdCanDecode.outsideC("20"), 0.001f);
+        assertEquals(20f, NwdCanDecode.outsideC(" 20 °C "), 0.001f);
+        assertNull(NwdCanDecode.outsideC(null));
+        assertNull(NwdCanDecode.outsideC(""));
+        assertNull(NwdCanDecode.outsideC("Low"));
+        assertNull(NwdCanDecode.outsideC("--"));
+        assertNull(NwdCanDecode.outsideC("23K"));
+        assertNull(NwdCanDecode.outsideC("120℃"));      // fora da faixa
+        assertNull(NwdCanDecode.outsideC("-90℃"));
+    }
+
+    @Test
+    public void faixasEFlags() {
+        assertNull(NwdCanDecode.speedKmh(-1));
+        assertEquals(0f, NwdCanDecode.speedKmh(0), 0f);
+        assertNull(NwdCanDecode.speedKmh(301));
+        assertNull(NwdCanDecode.rpm(-1));
+        assertNull(NwdCanDecode.rpm(10001));
+        assertNull(NwdCanDecode.coolantC(0f));
+        assertNull(NwdCanDecode.coolantC(Float.NaN));
+        assertNull(NwdCanDecode.coolantC(300f));
+        assertEquals(-10f, NwdCanDecode.coolantC(-10f), 0f);
+        assertNull(NwdCanDecode.batteryV(-1f));
+        assertNull(NwdCanDecode.batteryV(30f));
+        assertEquals(12.4f, NwdCanDecode.batteryV(12.4f), 0f);
+        assertEquals(Boolean.TRUE, NwdCanDecode.flag01((byte) 1));
+        assertEquals(Boolean.FALSE, NwdCanDecode.flag01((byte) 0));
+        assertNull(NwdCanDecode.flag01((byte) -1));
+        assertNull(NwdCanDecode.flag01((byte) 2));
+        assertEquals(Boolean.TRUE, NwdCanDecode.accOn((byte) 1));
+        assertNull(NwdCanDecode.accOn((byte) 0));
+        assertNull(NwdCanDecode.accOn((byte) -1));
+    }
+}

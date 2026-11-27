@@ -56,7 +56,7 @@ _PATH_NOGLOB = re.compile(r"^/[A-Za-z0-9_./+@:,\-]+$")
 _FLAG = re.compile(r"^-[A-Za-z0-9\-]+$")
 _WORD = re.compile(r"^[A-Za-z0-9_.*+:,\-]+$")
 _PROP = re.compile(r"^[A-Za-z0-9_.\-]+$")
-_DD = re.compile(r"^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+$")
+_DD = re.compile(r"^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+( skip=[0-9]+)?( count=[0-9]+)?$")
 _FIND_BAD = {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"}
 _HASHERS = {"sha256sum", "sha1sum", "md5sum"}
 _LOGCAT_BUF = {"main", "system", "radio", "events", "crash", "all"}

@@ -44,6 +44,7 @@ param(
     [ValidateRange(0,5)][int]$MaxRetries = 2,
     [ValidateSet('default', 'sha1-origin+sha256')][string]$HashPolicy = 'default',   # D1 PENDENTE: o padrão não muda
     [switch]$DoubleRead,              # opcional: 2 leituras independentes (hashes locais comparados) nas partições do(s) lote(s) críticos
+    [ValidateRange(0,1024)][int]$ChunkMiB = 0,   # >0: lê em blocos de N MiB (dd skip/count), cada bloco conferido no tamanho e relido se curto (exec-out longo pelo Wi-Fi perdeu bytes no fim em 2026-11-27)
     [string]$Batch                    # lote de scripts/lib/backup_batches.json (ex.: small-critical, system); incompatível com -Partitions
 )
 $ErrorActionPreference = 'Stop'
@@ -151,6 +152,31 @@ function Test-BackupPreflight {
 }
 Test-BackupPreflight
 
+function Read-308Chunked([string]$Src, [string]$Part, [int]$TotalMiB, [int]$ChunkMiB, [string]$Name) {
+    # Cada bloco é um exec-out separado e curto; tamanho conferido; bloco curto/falho é relido (idempotente).
+    # A integridade do TODO continua sendo decidida depois pelo SHA-1 de origem da partição inteira.
+    $tmp = "$Part.chunk"; $attempts = 1
+    $fs = [System.IO.File]::Open($Part, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+    try {
+        for ($off = 0; $off -lt $TotalMiB; $off += $ChunkMiB) {
+            $n = [math]::Min($ChunkMiB, $TotalMiB - $off); $want = [int64]$n * 1MB; $ok = $false
+            for ($try = 1; $try -le ($MaxRetries + 3); $try++) {
+                $cmd = "dd if=$Src bs=1048576 skip=$off count=$n 2>/dev/null"
+                $rr = Invoke-308StreamToFile -RemoteCommand $cmd -Local $tmp -TimeoutSec ([int][math]::Max(120, $TimeoutSecPerGB * $n / 1024))
+                $got = if (Test-Path $tmp) { (Get-Item $tmp).Length } else { 0 }
+                if (-not $rr.TimedOut -and $rr.ExitCode -eq 0 -and $got -eq $want) { $ok = $true; break }
+                $attempts++
+                Write-308Log ("bloco {0} MiB+{1} de {2}: {3} de {4} bytes (tentativa {5}); relendo" -f $off, $n, $Name, $got, $want, $try) 'WARN'
+                Restore-308Connection | Out-Null
+            }
+            if (-not $ok) { return [pscustomobject]@{ ExitCode = 1; TimedOut = $false; StdErr = "bloco $off falhou"; Attempts = $attempts } }
+            $in = [System.IO.File]::OpenRead($tmp); try { $in.CopyTo($fs) } finally { $in.Dispose() }
+            if ((($off / $ChunkMiB) % 4) -eq 0) { Write-Host ("    {0}: {1}/{2} MiB" -f $Name, ($off + $n), $TotalMiB) }
+        }
+    } finally { $fs.Dispose(); if (Test-Path $tmp) { Remove-Item $tmp -Force } }
+    return [pscustomobject]@{ ExitCode = 0; TimedOut = $false; StdErr = ''; Attempts = $attempts }
+}
+
 $connFailRe = 'offline|no devices|device not found|closed|unauthorized|protocol fault|more than one'
 $tool = 'scripts/07_backup_partitions.ps1 + lib/Adb308.psm1'
 $transport = if ($mode -eq 'Simulate') { 'simulated' } else { 'adb exec-out' }
@@ -169,7 +195,13 @@ foreach ($p in $sel) {
     $timeout = [int][math]::Max(120, $TimeoutSecPerGB * ($p.size_bytes / 1GB))
     $readStarted = (Get-Date).ToString('s')
     $readCmd = "dd if=$src bs=1048576 2>/dev/null"
-    for ($attempt = 1; ; $attempt++) {
+    $chunked = ($ChunkMiB -gt 0) -and ($mode -eq 'Live') -and ($p.size_bytes % 1MB -eq 0) -and ($p.size_bytes -gt $ChunkMiB * 1MB)
+    if ($chunked) {
+        $readCmd = "dd if=$src bs=1048576 skip=<n> count=$ChunkMiB 2>/dev/null (blocos de $ChunkMiB MiB)"
+        $r = Read-308Chunked -Src $src -Part $part -TotalMiB ([int]($p.size_bytes / 1MB)) -ChunkMiB $ChunkMiB -Name $p.name
+        $attempt = $r.Attempts
+    }
+    else { for ($attempt = 1; ; $attempt++) {
         $r = Invoke-308StreamToFile -RemoteCommand $readCmd -Local $part -TimeoutSec $timeout
         $failed = ($r.TimedOut -or $r.ExitCode -ne 0)
         $connFail = ($mode -eq 'Live') -and $failed -and ($r.TimedOut -or "$($r.StdErr)" -match $connFailRe)
@@ -178,8 +210,14 @@ foreach ($p in $sel) {
             if (Restore-308Connection) { continue }
             Write-308Log "reconexão falhou; desistindo de $($p.name)" 'ERROR'
         }
+        # leitura "bem-sucedida" mas curta (ex.: 2026-11-27, system com 10 bytes a menos via Wi-Fi, exit 0): reler também
+        $short = ($mode -eq 'Live') -and -not $failed -and (Test-Path $part) -and ((Get-Item $part).Length -ne [int64]$p.size_bytes)
+        if ($short -and $attempt -le $MaxRetries) {
+            Write-308Log ("leitura curta de {0}: {1} de {2} bytes (tentativa {3} de {4}); relendo (leitura é idempotente)" -f $p.name, (Get-Item $part).Length, $p.size_bytes, $attempt, ($MaxRetries + 1)) 'WARN'
+            Restore-308Connection | Out-Null; continue
+        }
         break
-    }
+    } }
     $item = [ordered]@{ name = $p.name; source = $src; dev = $p.dev; batch = $bn; in_batch = $true; exclusion_reason = $null
                         expected_size = $p.size_bytes; started = (Get-Date).ToString('s'); attempts = $attempt
                         hash_policy = $HashPolicy; read_status = 'pending'; verification = 'not-run'

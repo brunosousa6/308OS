@@ -120,7 +120,7 @@ $script:GuardPathNoGlob= '^/[A-Za-z0-9_./+@:,\-]+$'
 $script:GuardFlag      = '^-[A-Za-z0-9\-]+$'
 $script:GuardWord      = '^[A-Za-z0-9_.*+:,\-]+$'
 $script:GuardProp      = '^[A-Za-z0-9_.\-]+$'
-$script:GuardDd        = '^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+$'
+$script:GuardDd        = '^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+( skip=[0-9]+)?( count=[0-9]+)?$'
 $script:GuardFindBad   = '-delete','-exec','-execdir','-ok','-okdir','-fprint','-fprint0','-fprintf','-fls'
 
 function Get-308AllowlistReason {

@@ -49,6 +49,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [x] Shell-first G0–G7 PASS (emulador, simulado): popup global, veículo 2D, Home com marca local, painel SIMULADO, galeria v3; PSS estável 54 MB — `docs/SHELL_FIRST_DELIVERY.md`
 - [ ] (So) Esfumaçar a borda da foto (CarHero); revisar as capturas da v3 que ainda não foram vistas
 - [ ] (decisão) `applicationId` distinto para eval e launcher (hoje são iguais e um substitui o outro)
+- [ ] (So) Modo "aprender" dos botões do volante (pedido do usuário 2026-11-27): ouvir `com.nwd.action.ACTION_KEY_VALUE` (só leitura), mapear código → ação do Shell, editável ao vivo; padrão `0x07` (fonte) → mudo. A NWD continua tratando a tecla em paralelo (não dá para suprimir sem alterar o app dela). Códigos observados: vol+ 0x0E, vol− 0x0F, próxima 0x05, anterior 0x11, fonte 0x07 (quadro MCU `F00601010002 00<cod><cs>`); teclas do painel: `gt9xx_ts` scanCode 302/303 = Volume_Up/Down. Falta: extras do broadcast (nome/valor da tecla)
 - [ ] (central, autorização) H2 lote `system` → ÍNTEGRO; D4; H4 APK eval
 
 ## P6 Vehicle API / NWD

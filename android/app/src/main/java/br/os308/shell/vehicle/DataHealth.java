@@ -18,6 +18,8 @@ public final class DataHealth {
             case "odometer_km": return "hodômetro";
             case "reverse": return "ré";
             case "acc_on": return "ACC";
+            case "battery_v": return "tensão";
+            case "parking_brake": return "freio de mão";
             default: return id.startsWith("doors.") ? "portas" : id.startsWith("lights.") ? "luzes" : id;
         }
     }

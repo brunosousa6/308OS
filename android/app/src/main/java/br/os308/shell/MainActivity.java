@@ -88,6 +88,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
+        VehicleApi.get().attach(this);
+        // NWD CAN (somente leitura) só liga se o usuário já o escolheu em Ajustes; nenhuma outra fonte é restaurada aqui
+        if (br.os308.shell.vehicle.NwdCanProvider.ID.equals(prefs.vehicleSource())) VehicleApi.get().select(br.os308.shell.vehicle.NwdCanProvider.ID);
         theme = ThemeStore.load(prefs);
         nightApplied = prefs.isNight();
         pal = Palette.of(theme, nightApplied);

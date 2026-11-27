@@ -36,7 +36,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class TripScreen extends Screen {
     private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, gear, odo, source, health, events;
-    private TextView openings, lights, simChip, alertsNow, alertsHist;
+    private TextView openings, lights, engine, simChip, alertsNow, alertsHist;
     private VehicleInteractiveView car;
     private ProgressBar fuelBar;
     private TextView fuelTxt;
@@ -146,6 +146,9 @@ public final class TripScreen extends Screen {
         p.addView(ui.title("Luzes e ré"));
         lights = ui.text("—", 18, ui.p.text, false);
         p.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        p.addView(ui.title("Motor"));
+        engine = ui.text("—", 16, ui.p.text, false);
+        p.addView(engine, ui.margins(ui.matchW(), 0, 4, 0, 8));
         health = ui.text("", 14, ui.p.warn, true);
         health.setVisibility(View.GONE);
         p.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
@@ -258,6 +261,11 @@ public final class TripScreen extends Screen {
                 : q == VehicleBodyState.Quality.UNAVAILABLE ? "desconhecida (indisponível)" : "desconhecida (sem dado)";
     }
 
+    /** "1850 rpm · válido" / "— · desatualizado": valor só com dado atual, qualidade sempre explícita (nunca inventa). */
+    private static String engineValue(VehicleSnapshot s, String id, Float v, int dec, String unit) {
+        return (v == null ? "—" : Ui.fmt(v, dec) + " " + unit) + " · " + DataHealth.qualityOf(s, id, v != null);
+    }
+
     private static String on(VehicleBodyState.OnOff v) { return v == VehicleBodyState.OnOff.ON ? "ligado" : v == VehicleBodyState.OnOff.OFF ? "apagado" : "desconhecido"; }
 
     @Override
@@ -276,6 +284,8 @@ public final class TripScreen extends Screen {
             openings.setText(sb.toString().trim());
             lights.setText("Faróis: " + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + " · Seta E: " + on(b.light(VehicleBodyState.Light.TURN_LEFT))
                     + " · Seta D: " + on(b.light(VehicleBodyState.Light.TURN_RIGHT)) + "\nRé: " + (s.reverse == null ? "desconhecida" : s.reverse ? "engatada" : "inativa"));
+            engine.setText("Rotação: " + engineValue(s, "rpm", s.rpm, 0, "rpm") + "\nLíquido: " + engineValue(s, "coolant_temp_c", s.coolantTempC, 0, "°C")
+                    + " · origem " + s.source + (s.simulated ? " (SIMULADO)" : ""));
             String h = DataHealth.describe(s);
             health.setText(h);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
