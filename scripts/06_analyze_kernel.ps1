@@ -30,6 +30,7 @@ foreach ($k in $cmds.Keys) {
 $cfg = $null
 if ($out.config_gz -match '/proc/config\.gz') {
     $cfg = Invoke-308Pull -Remote '/proc/config.gz' -Local (Join-Path $ctx.SessionDir 'kernel\config.gz')
+    Set-308StepResult (Get-308StepVerdict -Records @($cfg) -Expected @('/proc/config.gz') -Scope 'kernel_config_gz')   # falha da cópia não vira 'ok'
 }
 $kver = if ($out.version -match 'Linux version (\S+)') { $Matches[1] } else { $null }
 $uarts = @($out.dev_tty -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^/dev/tty(S|HS|MT|AMA|USB|ACM)\d+' })

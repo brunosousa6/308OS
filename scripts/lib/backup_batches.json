@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "Lotes de backup (07 -Batch). Nomes vindos do mapa de 16 partições da sessão 2026-11-27 (confirmado); o 07 valida cada nome contra o partition_map.json da sessão e registra ausentes em manifest.batch_missing — nada é presumido. Partições do mapa fora de qualquer lote (e não pessoais) são listadas em manifest.unassigned para decisão. Dados pessoais continuam excluídos por montagem/nome (Get-308PersonalReason), independentemente dos lotes.",
+  "batches": {
+    "small-critical": {
+      "description": "Pequenas/críticas: bootloader, env, boot, recovery, misc, configurações NWD, persistent, Reserve0 (todas <= 96 MiB no mapa). Candidatas a -DoubleRead.",
+      "partitions": ["boot", "env", "bootloader", "recovery", "misc", "nwdconfig", "nwdprivate", "carconfig", "persistent", "Reserve0"],
+      "double_read": true
+    },
+    "system": {
+      "description": "Lote system (2 GiB no mapa). Leitura longa; uma única leitura por padrão.",
+      "partitions": ["system"],
+      "double_read": false
+    }
+  }
+}

@@ -1,0 +1,5 @@
+/system/lib/egl:
+total 2488
+-rw-r--r-- 1 root root     210 2008-08-01 09:00 aw_version
+-rw-r--r-- 1 root root     430 2008-08-01 09:00 egl.cfg
+-rw-r--r-- 1 root root 1262716 2008-08-01 09:00 libGLES_mali.so

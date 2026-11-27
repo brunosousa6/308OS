@@ -43,6 +43,11 @@ function Initialize-308Session {
         $sm = if ($sj.PSObject.Properties['mode']) { [string]$sj.mode } else { $null }
         if ($sm -and $sm -ne $Mode) { throw "Sessão $resolved foi criada em modo '$sm'; modo atual '$Mode'. Não misture modos na mesma sessão." }
     }
+    $adbFromEnv = $false
+    if (-not $AdbPath -and $env:ADB308_ADB_PATH) {
+        # Gancho de TESTE: aponta para um transporte falso (tests/fixtures/coleta/fake_adb.cmd). Não afrouxa a guarda de comandos.
+        $AdbPath = $env:ADB308_ADB_PATH; $adbFromEnv = $true
+    }
     if (-not $AdbPath) {
         $cand = @((Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'))
         $cmd = Get-Command adb -ErrorAction SilentlyContinue
@@ -74,6 +79,7 @@ function Initialize-308Session {
             ConvertTo-Json | Set-Content $meta -Encoding utf8
     }
     Write-308Log "Sessão iniciada: modo=$Mode dir=$SessionDir"
+    if ($adbFromEnv) { Write-308Log "TRANSPORTE DE TESTE: adb substituído por ADB308_ADB_PATH ($AdbPath)" 'WARN' }
     if ($Mode -eq 'Simulate') { Write-Host '*** MODO SIMULAÇÃO — dados NÃO são da central real ***' -ForegroundColor Magenta }
     if ($Mode -eq 'DryRun')   { Write-Host '*** DRY-RUN — nenhum comando será enviado à central ***' -ForegroundColor Magenta }
     return $script:Ctx
@@ -412,9 +418,9 @@ function Invoke-308Shell {
 function Get-308FileHash([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLower() }
 
 function Get-308RemoteHash {
-    <# Retorna @{algo;hash} do arquivo remoto, tentando sha256sum → sha1sum → md5sum (toybox varia). #>
-    param([Parameter(Mandatory)][string]$RemotePath)
-    foreach ($algo in 'sha256sum','sha1sum','md5sum') {
+    <# Retorna @{algo;hash} do arquivo remoto, tentando -Algos em ordem (padrão sha256sum → sha1sum → md5sum; toybox varia). #>
+    param([Parameter(Mandatory)][string]$RemotePath, [string[]]$Algos = @('sha256sum','sha1sum','md5sum'))
+    foreach ($algo in $Algos) {
         if (-not (Test-308RemotePath $RemotePath)) { throw "Caminho remoto inválido para hash: $RemotePath" }
         # uma tentativa por algoritmo: retry repetiria a leitura do bloco inteiro na NAND
         $out = Invoke-308Shell -Command "$algo $RemotePath 2>/dev/null" -Raw -AllowFailure -TimeoutSec 900 -NoRetry
@@ -428,50 +434,186 @@ function Get-308LocalHashAlgo([string]$Path, [string]$Algo) {
     (Get-FileHash -LiteralPath $Path -Algorithm $map[$Algo]).Hash.ToLower()
 }
 
+function ConvertFrom-308LsListing {
+    <# Saída de 'ls -l' / 'ls -lR' (toybox) -> hashtable caminho -> tamanho em bytes (só arquivos regulares).
+       Aceita cabeçalhos '/dir:' do -R e linhas cujo nome já é caminho absoluto ('ls -l /x/y'). #>
+    param([AllowEmptyString()][string]$Text)
+    $sizes = @{}; $dir = ''
+    foreach ($l in ($Text -split "`n")) {
+        $l = $l.TrimEnd("`r")
+        if ($l -match '^(?<d>/.*):$') { $dir = $Matches.d.TrimEnd('/'); continue }
+        if ($l -match '^-[rwxsStT\-]{9}\.?\s+(?:\d+\s+)?\S+\s+\S+\s+(?<s>\d+)\s+\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}\s+(?<n>.+)$') {
+            $n = $Matches.n
+            $key = if ($n.StartsWith('/')) { $n } else { "$dir/$n" }
+            $sizes[$key] = [int64]$Matches.s
+        }
+    }
+    return $sizes
+}
+
+function Get-308RemoteSize {
+    <# Tamanho remoto em bytes via 'ls -l <arquivo>' (leitura); -1 se desconhecido (symlink, ausente, sem saída). #>
+    param([Parameter(Mandatory)][string]$RemotePath)
+    if (-not (Test-308RemotePath $RemotePath)) { return [int64]-1 }
+    $t = Invoke-308Shell "ls -l $RemotePath" -Raw -AllowFailure -TimeoutSec 30
+    $m = ConvertFrom-308LsListing $t
+    if ($m.ContainsKey($RemotePath)) { return [int64]$m[$RemotePath] }
+    return [int64]-1
+}
+
 function Invoke-308Pull {
-    <# Copia um arquivo da central preservando os bytes (adb pull). Retorna registro de manifesto. #>
-    param([Parameter(Mandatory)][string]$Remote, [Parameter(Mandatory)][string]$Local, [int]$TimeoutSec = 600, [switch]$VerifyRemote)
+    <# Copia um arquivo da central preservando os bytes (adb pull) e VERIFICA o artefato.
+       Estados: ok (completo e verificado, 1ª tentativa) | recovered (idem, após nova tentativa) | partial (entregue, sem verificação
+       independente possível) | failed (esgotou tentativas, tamanho 0/errado, hash divergente) | dry-run.
+       Verificação: tamanho > 0; tamanho == esperado (ls da central ou bytes informados pelo adb); hash remoto (-VerifyRemote) quando existir.
+       Nova tentativa em qualquer falha não determinística (pull é leitura, idempotente); .part nunca fica órfão. #>
+    param([Parameter(Mandatory)][string]$Remote, [Parameter(Mandatory)][string]$Local, [int]$TimeoutSec = 600, [switch]$VerifyRemote,
+          [int64]$ExpectedSize = -1, [string]$ExpectedSizeSource = 'informado')
     $c = Get-308Context
     if (-not (Test-308RemotePath $Remote)) { throw "Caminho remoto inválido: $Remote" }
     New-Item -ItemType Directory -Force -Path (Split-Path $Local -Parent) | Out-Null
-    $rec = [ordered]@{ remote = $Remote; local = $Local; status = 'pending'; size = $null; sha256 = $null; remote_algo = $null; remote_hash = $null; simulated = $c.Simulated }
+    $rec = [ordered]@{ remote = $Remote; local = $Local; status = 'pending'; reason = $null; size = $null; expected_size = $null; expected_size_source = $null
+                       adb_bytes = $null; sha256 = $null; remote_algo = $null; remote_hash = $null; attempts = 0; verification = @(); simulated = $c.Simulated }
     Write-308Log "pull: $Remote -> $Local"
-    switch ($c.Mode) {
-        'DryRun' { $rec.status = 'dry-run'; return [pscustomobject]$rec }
-        'Simulate' {
-            $fx = Join-Path $script:FixtureRoot ('files' + ($Remote -replace '/', '\'))
-            if (Test-Path $fx) { Copy-Item $fx $Local -Force }
-            else { [System.IO.File]::WriteAllBytes($Local, [System.Text.Encoding]::UTF8.GetBytes("SIMULATED placeholder for $Remote`n")) }
-        }
-        default {
-            $tmp = "$Local.part"
-            $attempt = 0
-            do {   # queda de Wi-Fi: reconectar e repetir (pull é leitura, idempotente)
-                $attempt++
-                $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
-                $lost = $r.TimedOut -or ($r.StdErr -match 'device offline|no devices|not found|closed|failed to get feature set')
-                if ($r.ExitCode -eq 0 -or -not $lost -or $attempt -gt $c.Retries) { break }
-                Write-308Log (Protect-308Text "pull: conexão perdida (tentativa $attempt), reconectando") 'WARN'
-                if (-not (Restore-308Connection)) { Start-Sleep -Seconds 3 }
-            } while ($true)
-            if ($r.ExitCode -ne 0 -or -not (Test-Path $tmp)) {
-                $rec.status = 'failed'; $rec.error = (Protect-308Message $r.StdErr.Trim()); Write-308Log "pull falhou: $Remote $($r.StdErr)" 'WARN'
-                return [pscustomobject]$rec
+    if ($c.Mode -eq 'DryRun') { $rec.status = 'dry-run'; return [pscustomobject]$rec }
+    if ($c.Mode -eq 'Simulate') {
+        $fx = Join-Path $script:FixtureRoot ('files' + ($Remote -replace '/', '\'))
+        if (Test-Path $fx) { Copy-Item $fx $Local -Force }
+        else { [System.IO.File]::WriteAllBytes($Local, [System.Text.Encoding]::UTF8.GetBytes("SIMULATED placeholder for $Remote`n")) }
+        # a simulação define o próprio "esperado" (o tamanho do que ela gerou): não compara com listagens reais/fixture de ls
+        $rec.attempts = 1; $rec.size = (Get-Item $Local).Length; $rec.expected_size = $rec.size; $rec.expected_size_source = 'simulated'
+        $rec.sha256 = Get-308FileHash $Local; $rec.verification = @('simulated')
+        $rec.status = if ($rec.size -gt 0) { 'ok' } else { 'failed' }
+        if ($rec.status -eq 'failed') { $rec.reason = 'size-zero' }
+        return [pscustomobject]$rec
+    }
+    $tmp = "$Local.part"
+    $maxAttempts = $c.Retries + 1
+    if ($ExpectedSize -ge 0) { $rec.expected_size = $ExpectedSize; $rec.expected_size_source = $ExpectedSizeSource }   # fica registrado mesmo se a cópia falhar
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        $rec.attempts = $attempt; $rec.verification = @(); $rec.error = $null; $rec.remote_algo = $null; $rec.remote_hash = $null
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
+        $fail = $null; $retryable = $true
+        if ($r.TimedOut) { $fail = 'timeout' }
+        elseif ($r.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $tmp)) {
+            # decide pelo código de saída, NÃO pelo texto do stderr: uma queda no meio da cópia só mostra o progresso ("[ 72%] ...")
+            $fail = "pull-exit-$($r.ExitCode)"
+            $rec.error = Protect-308Message $r.StdErr.Trim()
+            if ($r.StdErr -match 'does not exist|No such file|Permission denied|remote object') { $retryable = $false }
+        } else {
+            $len = (Get-Item -LiteralPath $tmp).Length
+            $rec.size = $len
+            if ($r.StdOut -match '\((?<b>\d+) bytes in') { $rec.adb_bytes = [int64]$Matches.b }
+            if ($ExpectedSize -ge 0) { $rec.expected_size = $ExpectedSize; $rec.expected_size_source = $ExpectedSizeSource }
+            elseif ($null -ne $rec.adb_bytes) { $rec.expected_size = $rec.adb_bytes; $rec.expected_size_source = 'adb-output' }
+            if ($len -le 0) { $fail = 'size-zero' }
+            elseif ($null -ne $rec.expected_size -and $len -ne $rec.expected_size) { $fail = 'size-mismatch'; $rec.error = "tamanho local $len != esperado $($rec.expected_size) ($($rec.expected_size_source))" }
+            elseif ($null -ne $rec.expected_size) { $rec.verification += "size($($rec.expected_size_source))" }
+            if (-not $fail -and $VerifyRemote) {
+                $rh = Get-308RemoteHash $Remote
+                if ($rh) {
+                    $rec.remote_algo = $rh.Algo; $rec.remote_hash = $rh.Hash
+                    if ((Get-308LocalHashAlgo $tmp $rh.Algo) -ne $rh.Hash) { $fail = 'hash-mismatch'; Write-308Log "HASH DIVERGENTE: $Remote" 'ERROR' }
+                    else { $rec.verification += $rh.Algo }
+                }
             }
-            Move-Item $tmp $Local -Force
+        }
+        if (-not $fail) { break }
+        $rec.reason = $fail
+        Write-308Log "pull falhou ($fail), tentativa $attempt de ${maxAttempts}: $Remote $($rec.error)" 'WARN'
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue      # sem .part órfão
+        if ($attempt -lt $maxAttempts -and $retryable) {
+            if (-not (Test-308DeviceOnline)) { if (-not (Restore-308Connection)) { Start-Sleep -Seconds 3 } }
+        } else { break }
+    }
+    if ($fail) {
+        $rec.status = 'failed'; $rec.sha256 = $null
+        return [pscustomobject]$rec
+    }
+    Move-Item -LiteralPath $tmp -Destination $Local -Force
+    $rec.reason = $null
+    $rec.sha256 = Get-308FileHash $Local
+    if ($rec.verification.Count -eq 0) { $rec.status = 'partial'; $rec.reason = 'sem-verificacao-independente' }
+    elseif ($rec.attempts -gt 1) { $rec.status = 'recovered' }
+    else { $rec.status = 'ok' }
+    return [pscustomobject]$rec
+}
+
+function Invoke-308PullSet {
+    <# Copia vários arquivos. Item = @{ remote; local; expected_size (opcional); expected_size_source (opcional) }.
+       Caminho recusado pela guarda => status 'excluded' (com motivo); exceção inesperada => 'failed'. Nunca aborta o conjunto. #>
+    param([Parameter(Mandatory)][object[]]$Items, [switch]$VerifyRemote)
+    $c = Get-308Context
+    $out = @()
+    foreach ($it in $Items) {
+        $remote = [string]$it.remote; $local = [string]$it.local
+        if (-not (Test-308RemotePath $remote)) {
+            Write-308Log "pull excluído pela guarda (caminho fora do padrão permitido): $remote" 'WARN'
+            $out += [pscustomobject]@{ remote = $remote; local = $local; status = 'excluded'; reason = 'guarda: caminho fora do padrão permitido (espaço/metacaractere/glob)'; simulated = $c.Simulated }
+            continue
+        }
+        $exp = if ($it.PSObject.Properties['expected_size'] -and $null -ne $it.expected_size) { [int64]$it.expected_size } else { [int64]-1 }
+        $src = if ($it.PSObject.Properties['expected_size_source'] -and $it.expected_size_source) { [string]$it.expected_size_source } else { 'informado' }
+        try { $out += Invoke-308Pull -Remote $remote -Local $local -ExpectedSize $exp -ExpectedSizeSource $src -VerifyRemote:$VerifyRemote }
+        catch {
+            Write-308Log "pull falhou com exceção: $remote — $($_.Exception.Message)" 'WARN'
+            $out += [pscustomobject]@{ remote = $remote; local = $local; status = 'failed'; reason = 'excecao'; error = (Protect-308Message $_.Exception.Message); simulated = $c.Simulated }
         }
     }
-    $rec.size = (Get-Item $Local).Length
-    $rec.sha256 = Get-308FileHash $Local
-    $rec.status = 'ok'
-    if ($VerifyRemote -and $c.Mode -eq 'Live') {
-        $rh = Get-308RemoteHash $Remote
-        if ($rh) {
-            $rec.remote_algo = $rh.Algo; $rec.remote_hash = $rh.Hash
-            if ((Get-308LocalHashAlgo $Local $rh.Algo) -ne $rh.Hash) { $rec.status = 'hash-mismatch'; Write-308Log "HASH DIVERGENTE: $Remote" 'ERROR' }
-        } else { $rec.status = 'ok-unverified' }
+    return $out
+}
+
+$script:StepResult = $null
+function Set-308StepResult($Result) { $script:StepResult = $Result }
+function Get-308StepResult { $script:StepResult }
+function Clear-308StepResult { $script:StepResult = $null }
+
+function Get-308StepVerdict {
+    <# Status de uma etapa de coleta a partir da verificação de CADA artefato esperado (não do estado da conexão).
+       Registro ausente => failed; reverifica em disco (existe, tamanho > 0, == esperado quando conhecido, SHA-256 == registrado).
+       ok | recovered | partial | failed | dry-run. 'excluded' (com motivo) não reprova a etapa mas é listado e contado.
+       Etapa sem nenhum artefato entregue (só exclusões) => failed. #>
+    param([AllowEmptyCollection()][object[]]$Records = @(), [string[]]$Expected, [string]$Scope = 'artefatos')
+    $prop = { param($o, $n) if ($o.PSObject.Properties[$n]) { $o.$n } else { $null } }
+    $byRemote = @{}
+    foreach ($r in $Records) { if ($r) { $byRemote[[string](& $prop $r 'remote')] = $r } }
+    $names = if ($PSBoundParameters.ContainsKey('Expected')) { @($Expected | Select-Object -Unique) } else { @($byRemote.Keys) }
+    $items = @()
+    foreach ($n in $names) {
+        $r = $byRemote[$n]
+        if (-not $r) { $items += [pscustomobject]@{ remote = $n; status = 'failed'; reason = 'sem-registro-no-manifesto' }; continue }
+        $st = [string](& $prop $r 'status'); $why = & $prop $r 'reason'
+        if ($st -eq 'refused') { $st = 'excluded'; if (-not $why) { $why = 'guarda: recusado' } }
+        if ($st -in 'ok', 'recovered', 'partial') {
+            $lp = [string](& $prop $r 'local')
+            if (-not $lp -or -not (Test-Path -LiteralPath $lp)) { $st = 'failed'; $why = 'reverificacao: arquivo ausente' }
+            else {
+                $len = (Get-Item -LiteralPath $lp).Length; $es = & $prop $r 'expected_size'; $h = & $prop $r 'sha256'
+                if ($len -le 0) { $st = 'failed'; $why = 'reverificacao: tamanho 0' }
+                elseif ($null -ne $es -and $len -ne [int64]$es) { $st = 'failed'; $why = "reverificacao: tamanho $len != esperado $es" }
+                elseif ($h -and (Get-308FileHash $lp) -ne $h) { $st = 'failed'; $why = 'reverificacao: SHA-256 diverge do registrado' }
+            }
+        }
+        elseif ($st -notin 'excluded', 'dry-run') { $st = 'failed'; if (-not $why) { $why = "status '$st' não reconhecido" } }
+        $items += [pscustomobject]@{ remote = $n; status = $st; reason = $why }
     }
-    return [pscustomobject]$rec
+    $cnt = { param($s) @($items | Where-Object status -eq $s).Count }
+    $ok = & $cnt 'ok'; $rc = & $cnt 'recovered'; $pa = & $cnt 'partial'; $fa = & $cnt 'failed'; $ex = & $cnt 'excluded'; $dr = & $cnt 'dry-run'
+    $delivered = $ok + $rc + $pa
+    $status = if ($items.Count -eq 0) { 'ok' }
+              elseif ($dr -eq $items.Count) { 'dry-run' }
+              elseif ($fa -gt 0) { if ($delivered -gt 0) { 'partial' } else { 'failed' } }
+              elseif ($pa -gt 0) { 'partial' }
+              elseif ($delivered -eq 0) { 'failed' }
+              elseif ($rc -gt 0) { 'recovered' }
+              else { 'ok' }
+    $text = "$($ok + $rc)/$($items.Count - $ex - $dr) verificados" + $(if ($rc) { " ($rc após nova tentativa)" }) + $(if ($pa) { "; $pa sem verificação independente" }) + $(if ($fa) { "; $fa falhos" }) + $(if ($ex) { "; $ex excluídos com motivo" })
+    [ordered]@{
+        status = $status; scope = $Scope; total = $items.Count; ok = $ok; recovered = $rc; partial = $pa; failed = $fa; excluded = $ex; dry_run = $dr; text = $text
+        problems = @($items | Where-Object { $_.status -in 'failed', 'partial' } | Select-Object -First 40)
+        excluded_items = @($items | Where-Object status -eq 'excluded' | Select-Object -First 40)
+    }
 }
 
 function Invoke-308StreamToFile {
@@ -572,4 +714,5 @@ function Get-308MapHash($PartitionMap) {
 Export-ModuleMember -Function Initialize-308Session, Get-308Context, Set-308Serial, Write-308Log, Test-308SafeCommand, Test-308RemotePath,
     Protect-308Text, Protect-308Message, Get-308TextHash, Get-308PersonalReason, Resolve-308PartitionMounts, Invoke-308Adb, Test-308DeviceOnline, Restore-308Connection, Invoke-308Shell, Get-308FileHash, Get-308RemoteHash,
     Get-308LocalHashAlgo, Invoke-308Pull, Invoke-308StreamToFile, Save-308Json, Save-308Text, Read-308Json, Get-308FreeBytes, Get-308MapHash,
-    ConvertFrom-308Partitions, ConvertFrom-308CmdlinePartitions
+    ConvertFrom-308Partitions, ConvertFrom-308CmdlinePartitions, ConvertFrom-308LsListing, Get-308RemoteSize, Invoke-308PullSet, Get-308StepVerdict,
+    Set-308StepResult, Get-308StepResult, Clear-308StepResult

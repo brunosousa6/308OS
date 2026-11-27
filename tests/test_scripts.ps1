@@ -238,6 +238,232 @@ Assert (-not (Select-String -Path (Join-Path $sessN 'logs\session.log') -Pattern
 & pwsh -NoProfile -File (Join-Path $Root 'scripts\10_observe_nwd.ps1') -Simulate -SessionDir $sessN -Snapshot 're;boot' *> $null
 Assert ($LASTEXITCODE -ne 0) '10: rótulo de snapshot com metacaractere é recusado'
 
+Write-Host 'Coleta: status por artefato (transporte FALSO tests/fixtures/coleta/fake_adb.cmd; nenhuma conexão real)'
+$fakeCmd = Join-Path $Root 'tests\fixtures\coleta\fake_adb.cmd'
+if ($py -and (Test-Path $fakeCmd)) {
+    $env:ADB308_ADB_PATH = $fakeCmd
+    function New-FakeScenario($obj) {
+        $f = Join-Path $tmp ('scn_' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.json')
+        $obj | ConvertTo-Json -Depth 8 | Set-Content $f -Encoding utf8
+        $env:FAKE_ADB_SCENARIO = $f
+        return $f
+    }
+    $cs = Join-Path $tmp 'coleta_live'; $pd = Join-Path $cs 'out'
+    $pullFiles = [ordered]@{
+        '/t/ok.so' = @{ size = 5000 }; '/t/drop_ok.so' = @{ size = 5000 }; '/t/drop_all.so' = @{ size = 5000 }; '/t/short.so' = @{ size = 5000 }
+        '/t/corrupt.so' = @{ size = 5000 }; '/t/empty.so' = @{ size = 5000 }; '/t/missing.so' = @{ size = 5000 }; '/t/lost_ok.so' = @{ size = 5000 }
+        '/t/size_ok.so' = @{ size = 5000 }
+    }
+    $null = New-FakeScenario @{
+        files = $pullFiles
+        pull = @{ '/t/drop_ok.so' = @('drop', 'ok'); '/t/drop_all.so' = @('drop'); '/t/short.so' = @('short'); '/t/corrupt.so' = @('corrupt')
+                  '/t/empty.so' = @('empty'); '/t/missing.so' = @('missing'); '/t/lost_ok.so' = @('lost', 'ok') }
+    }
+    $c0 = Initialize-308Session -Mode Live -SessionDir $cs -Serial 'FAKE:5555'
+    Assert ($c0.Mode -eq 'Live' -and $c0.AdbPath -eq $fakeCmd -and (Select-String -Path (Join-Path $cs 'logs\session.log') -Pattern 'TRANSPORTE DE TESTE' -Quiet)) 'coleta: contexto Live usa o adb FALSO (ADB308_ADB_PATH) e registra o transporte de teste'
+    function Get-Rec($remote, [switch]$Verify, [int64]$Exp = 5000) {
+        $l = Join-Path $pd (($remote -replace '/', '_').TrimStart('_'))
+        Invoke-308Pull -Remote $remote -Local $l -ExpectedSize $Exp -ExpectedSizeSource 'ls-lR' -VerifyRemote:$Verify
+    }
+    $rOk = Get-Rec '/t/ok.so' -Verify
+    Assert ($rOk.status -eq 'ok' -and $rOk.attempts -eq 1 -and $rOk.size -eq 5000 -and $rOk.remote_algo -eq 'sha1sum' -and ($rOk.verification -contains 'sha1sum') -and ($rOk.verification -contains 'size(ls-lR)')) 'pull ok: tamanho == ls e hash remoto sha1sum conferidos (a central não tem sha256sum)'
+    $rDrop = Get-Rec '/t/drop_ok.so'
+    Assert ($rDrop.status -eq 'recovered' -and $rDrop.attempts -eq 2 -and $rDrop.size -eq 5000 -and -not (Test-Path ($rDrop.local + '.part'))) 'queda no meio ([ 72%], exit 1, stderr sem padrão de queda) + reconexão + nova tentativa => recovered, arquivo completo, sem .part'
+    $rLost = Get-Rec '/t/lost_ok.so' -Verify
+    Assert ($rLost.status -eq 'recovered' -and $rLost.attempts -eq 2 -and ($rLost.verification -contains 'sha1sum')) 'device not found + retry com sucesso (e hash remoto) => recovered'
+    $rAll = Get-Rec '/t/drop_all.so'
+    Assert ($rAll.status -eq 'failed' -and $rAll.attempts -eq 3 -and $rAll.reason -like 'pull-exit-*' -and -not (Test-Path ($rAll.local + '.part')) -and -not (Test-Path $rAll.local)) 'retry esgotado => failed (3 tentativas), sem .part órfão nem arquivo final'
+    $null = Restore-308Connection     # a última queda deixa o adb falso offline; as próximas asserções partem de conexão restaurada
+    $rShort = Get-Rec '/t/short.so'
+    Assert ($rShort.status -eq 'failed' -and $rShort.reason -eq 'size-mismatch' -and $rShort.attempts -eq 3 -and $rShort.size -eq 4900 -and $rShort.expected_size -eq 5000) 'tamanho errado (pull sai 0 mas truncado) => failed size-mismatch, sem promover o arquivo'
+    $rCor = Get-Rec '/t/corrupt.so' -Verify
+    Assert ($rCor.status -eq 'failed' -and $rCor.reason -eq 'hash-mismatch' -and $rCor.sha256 -eq $null -and -not (Test-Path $rCor.local)) 'hash divergente (SHA-1 remoto != local) => failed hash-mismatch'
+    $rEmp = Get-Rec '/t/empty.so' -Exp -1
+    Assert ($rEmp.status -eq 'failed' -and $rEmp.reason -eq 'size-zero') 'arquivo de 0 byte => failed size-zero (mesmo sem tamanho esperado)'
+    $rMis = Get-Rec '/t/missing.so'
+    Assert ($rMis.status -eq 'failed' -and $rMis.attempts -eq 1) 'objeto remoto inexistente: falha determinística, sem repetir'
+    $rNoExp = Invoke-308Pull -Remote '/t/size_ok.so' -Local (Join-Path $pd 'noexp.so')
+    Assert ($rNoExp.status -eq 'ok' -and $rNoExp.expected_size_source -eq 'adb-output' -and $rNoExp.size -eq 5000) 'sem ls: tamanho esperado vem dos bytes informados pelo adb (fonte registrada)'
+
+    # --- guarda de caminho: excluded (com motivo), distinto de failed
+    $sp = Invoke-308PullSet -Items @([pscustomobject]@{ remote = '/system/lib/hw/nome com espaco.so'; local = (Join-Path $pd 'sp.so') })
+    $calls = (Get-Content ($env:FAKE_ADB_SCENARIO + '.state.json') -Raw | ConvertFrom-Json).calls
+    Assert ($sp[0].status -eq 'excluded' -and $sp[0].reason -like 'guarda:*' -and -not ($calls.PSObject.Properties.Name -contains 'pull:/system/lib/hw/nome com espaco.so')) 'caminho recusado pela guarda => excluded(motivo), nenhuma chamada ao adb'
+
+    # --- veredito da etapa (agregação por artefato)
+    $names = @('/t/ok.so')
+    $v = Get-308StepVerdict -Records @($rOk) -Expected $names
+    Assert ($v.status -eq 'ok' -and $v.ok -eq 1) 'veredito: todos verificados => ok'
+    $v = Get-308StepVerdict -Records @($rOk, $rDrop) -Expected @('/t/ok.so', '/t/drop_ok.so')
+    Assert ($v.status -eq 'recovered' -and $v.recovered -eq 1 -and $v.text -match 'após nova tentativa') 'veredito: entregue após nova tentativa => recovered'
+    $many = @(); foreach ($i in 1..159) { $many += [pscustomobject]@{ remote = "/x/$i"; local = $rOk.local; status = 'ok'; size = 5000; expected_size = 5000; sha256 = $rOk.sha256 } }
+    $many += $rAll
+    $v = Get-308StepVerdict -Records $many -Expected (@($many | ForEach-Object { $_.remote }))
+    Assert ($v.status -eq 'partial' -and $v.ok -eq 159 -and $v.failed -eq 1 -and $v.text -match '159/160' -and $v.problems[0].remote -eq '/t/drop_all.so') 'REGRESSÃO 2026-11-27: 159/160 com 1 falha de transferência => partial (nunca ok), arquivo faltante identificado'
+    $v = Get-308StepVerdict -Records @($rAll, $rShort) -Expected @('/t/drop_all.so', '/t/short.so')
+    Assert ($v.status -eq 'failed') 'veredito: nenhum entregue => failed'
+    $v = Get-308StepVerdict -Records @($rOk) -Expected @('/t/ok.so', '/t/nao_registrado.so')
+    Assert ($v.status -eq 'partial' -and $v.problems[0].reason -eq 'sem-registro-no-manifesto') 'veredito: manifesto incompleto (esperado sem registro) => partial'
+    $v = Get-308StepVerdict -Records @($rOk, $sp[0]) -Expected @('/t/ok.so', $sp[0].remote)
+    Assert ($v.status -eq 'ok' -and $v.excluded -eq 1 -and $v.excluded_items[0].reason -like 'guarda:*' -and $v.text -match 'excluídos com motivo') 'veredito: excluded com motivo é declarado e contado, não reprova nem vira ok mudo'
+    $v = Get-308StepVerdict -Records @($sp[0]) -Expected @($sp[0].remote)
+    Assert ($v.status -eq 'failed') 'veredito: só exclusões (nada entregue) => failed'
+    # reverificação em disco: não confia no campo status do manifesto
+    $tam = [pscustomobject]@{ remote = '/t/ok.so'; local = $rOk.local; status = 'ok'; size = 5000; expected_size = 5000; sha256 = $rOk.sha256 }
+    $bytes = [IO.File]::ReadAllBytes($rOk.local); [IO.File]::WriteAllBytes($rOk.local, $bytes[0..4899])
+    $v = Get-308StepVerdict -Records @($tam) -Expected @('/t/ok.so')
+    Assert ($v.status -eq 'failed' -and $v.problems[0].reason -like 'reverificacao: tamanho 4900*') 'reverificação: arquivo truncado depois de gravado, manifesto ainda diz ok => failed'
+    [IO.File]::WriteAllBytes($rOk.local, $bytes); $bytes[7] = $bytes[7] -bxor 1; [IO.File]::WriteAllBytes($rOk.local, $bytes)
+    $v = Get-308StepVerdict -Records @($tam) -Expected @('/t/ok.so')
+    Assert ($v.status -eq 'failed' -and $v.problems[0].reason -like '*SHA-256*') 'reverificação: mesmo tamanho, byte alterado => failed (SHA-256)'
+    Remove-Item $rOk.local -Force
+    $v = Get-308StepVerdict -Records @($tam) -Expected @('/t/ok.so')
+    Assert ($v.status -eq 'failed' -and $v.problems[0].reason -like '*ausente*') 'reverificação: arquivo apagado => failed'
+
+    # --- parser de ls -lR com listagem REAL da sessão 2026-11-27 (tests/fixtures/coleta)
+    $szm = ConvertFrom-308LsListing (Get-Content (Join-Path $Root 'tests\fixtures\coleta\ls_system_lib_egl.real.txt') -Raw)
+    Assert ($szm['/system/lib/egl/libGLES_mali.so'] -eq 1262716 -and $szm['/system/lib/egl/aw_version'] -eq 210 -and $szm.Count -eq 3) 'ls -lR real: tamanho esperado de libGLES_mali.so = 1262716 bytes (3 arquivos)'
+
+    # --- etapa 5 ponta a ponta (script real + transporte falso): o caso 159/160 não pode sair ok
+    $eg = [ordered]@{
+        '/system/lib/egl/aw_version' = @{ size = 210 }; '/system/lib/egl/egl.cfg' = @{ size = 430 }
+        '/system/lib/egl/libGLES_mali.so' = @{ size = 70000 }; '/system/lib/hw/audio.primary.t3.so' = @{ size = 3000 }
+        '/system/lib/hw/nome com espaco.so' = @{ size = 100 }
+    }
+    $null = New-FakeScenario @{ files = $eg; pull = @{ '/system/lib/egl/libGLES_mali.so' = @('drop') }; props = @{ 'ro.product.device' = 't3-k2001-nwd' } }
+    $s5 = Join-Path $tmp 'sess5_fail'
+    $r = Invoke-308Test '05_collect_vendor_files.ps1' @('-SessionDir', $s5, '-Serial', 'FAKE:5555')
+    $vf = (Get-Content (Join-Path $s5 'vendor_files.json') -Raw -Encoding utf8 | ConvertFrom-Json).data
+    Assert ($r.Code -eq 1 -and $vf.step_result.status -eq 'partial' -and $vf.step_result.failed -eq 1 -and $vf.step_result.excluded -eq 1 -and $vf.step_result.problems[0].remote -eq '/system/lib/egl/libGLES_mali.so') '05 (adb falso): queda no libGLES_mali.so => partial, exit 1; guarda e transferência classificadas à parte'
+    Assert (($vf.pulled | Where-Object remote -eq '/system/lib/egl/libGLES_mali.so').status -eq 'failed' -and ($vf.pulled | Where-Object remote -eq '/system/lib/egl/libGLES_mali.so').attempts -eq 3 -and ($vf.pulled | Where-Object remote -eq '/system/lib/egl/libGLES_mali.so').expected_size -eq 70000 -and -not (Get-ChildItem $s5 -Recurse -Filter '*.part')) '05: arquivo faltante = failed (3 tentativas, esperado 70000 pelo ls -lR), sem .part órfão'
+    Assert (($vf.pulled | Where-Object { $_.remote -like '*nome com espaco*' }).status -eq 'excluded' -and $r.Out -match 'Copiados verificados: 4 / 6') '05: recusado pela guarda = excluded(motivo); contagem honesta 4/6 (3 ok + 1 recuperado; 1 falho; 1 excluído)'
+    $null = New-FakeScenario @{ files = $eg; pull = @{ '/system/lib/egl/libGLES_mali.so' = @('drop', 'ok') } }
+    $s5b = Join-Path $tmp 'sess5_rec'
+    $r = Invoke-308Test '05_collect_vendor_files.ps1' @('-SessionDir', $s5b, '-Serial', 'FAKE:5555')
+    $vf = (Get-Content (Join-Path $s5b 'vendor_files.json') -Raw -Encoding utf8 | ConvertFrom-Json).data
+    Assert ($r.Code -eq 0 -and $vf.step_result.status -eq 'recovered' -and $vf.step_result.recovered -eq 1) '05 (adb falso): queda + recuperação completa e verificada => recovered, exit 0'
+    # orquestrador: a etapa 5 parcial aparece no run_summary e o run sai com 1
+    $null = New-FakeScenario @{ files = $eg; pull = @{ '/system/lib/egl/libGLES_mali.so' = @('drop') }; props = @{ 'ro.product.device' = 't3-k2001-nwd' } }
+    $sr = Join-Path $tmp 'sess_run5'
+    $r = Invoke-308Test 'run_diagnostics.ps1' @('-SessionDir', $sr, '-Serial', 'FAKE:5555', '-SkipTo', '5')
+    $rs = (Get-Content (Join-Path $sr 'run_summary.json') -Raw -Encoding utf8 | ConvertFrom-Json).data
+    Assert ($r.Code -eq 1 -and $rs.'5'.status -eq 'partial' -and $rs.'5'.artifacts.failed -eq 1 -and $rs.'5'.error -match 'artefatos') 'run_diagnostics: etapa 5 com 1 falha de transferência => partial no run_summary e exit 1 (antes: ok)'
+    Remove-Item Env:\FAKE_ADB_SCENARIO, Env:\ADB308_ADB_PATH -ErrorAction SilentlyContinue
+} else { Write-Host '  SKIP python/fake_adb ausente' }
+
+Write-Host 'Política de backup: lotes, escopo, proveniência, SHA-1 de origem + SHA-256 local (opt-in), leitura dupla'
+$man0 = $man    # manifesto do backup completo (padrão), lido antes de ser adulterado
+Assert ($man0.items['boot'].hash_policy -eq 'default' -and $man0.hash_policy -eq 'default' -and $man0.items['boot'].provenance.read_command -like 'dd if=*' -and $man0.items['boot'].provenance.transport -eq 'simulated' -and $man0.items['boot'].provenance.tool -like '*07_backup_partitions*') '07 padrão: política default preservada; proveniência (comando, transporte, ferramenta) registrada'
+Assert ($man0.items['boot'].read_status -eq 'read-ok' -and $man0.items['boot'].verification -eq 'simulated' -and $man0.items['boot'].origin.simulated -eq $true -and $null -eq $man0.items['boot'].origin.hash) '07: leitura/verificação por partição; origem SIMULADA nunca finge hash real'
+$pr = $man0.partition_records
+Assert ($pr.Where({ $_.name -eq 'UDISK' })[0].in_batch -eq $false -and ($pr.Where({ $_.name -eq 'UDISK' })[0].exclusion_reason -like 'dados pessoais*') -and $pr.Where({ $_.name -eq 'boot' })[0].in_batch -eq $true -and $pr.Count -eq 10) '07: partition_records cobre as 10 partições do mapa (inclusão no lote + motivo de exclusão)'
+Assert ($man0.recovery_status.status -eq 'não verificado' -and $man0.scope.declared -like 'todas*' -and $man0.scope.required.Count -eq 6) '07: escopo declarado e recuperação em campos separados (recovery_status = não verificado)'
+Assert ($man0.unassigned -contains 'boot-resource' -and $man0.batches.assigned['system'] -eq 'system' -and $man0.batches.assigned['boot'] -eq 'small-critical') '07: lotes atribuídos pelo mapa; partição sem lote listada em unassigned'
+
+$bpol = Join-Path $tmp 'bk_policy'
+$r = Invoke-308Test '07_backup_partitions.ps1' @('-Simulate', '-SessionDir', $sess, '-Authorize', '-MapHash', $H, '-Batch', 'small-critical', '-HashPolicy', 'sha1-origin+sha256', '-DoubleRead', '-OutDir', $bpol)
+$mp = Get-Content (Join-Path $bpol 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+$sc4 = @($mp.items.Keys | Sort-Object)
+Assert ($r.Code -eq 0 -and ($sc4 -join ',') -eq 'boot,env,misc,recovery' -and $mp.scope.declared -eq 'lote:small-critical' -and $mp.hash_policy -eq 'sha1-origin+sha256' -and $mp.double_read) '07 -Batch small-critical: só as partições do lote presentes no mapa; escopo e política registrados'
+Assert ($mp.batches.missing_in_map -contains 'small-critical:nwdconfig' -and $mp.batches.missing_in_map -contains 'small-critical:Reserve0') '07: nomes do lote ausentes do mapa são reportados, não presumidos'
+Assert ($mp.items['boot'].local_sha1 -eq (Get-FileHash (Join-Path $bpol 'boot.img') -Algorithm SHA1).Hash.ToLower() -and $mp.items['boot'].double_read.done -and $mp.items['boot'].double_read.match -and $mp.items['boot'].double_read.sha256_second -eq $mp.items['boot'].sha256) '07 política: SHA-1 local + SHA-256 de armazenamento; leitura dupla com hashes locais iguais'
+Assert (-not (Test-Path (Join-Path $bpol '*.reread.part')) -and -not (Test-Path (Join-Path $bpol '*.part'))) '07: segunda leitura não deixa arquivo'
+Assert ($mp.partition_records.Where({ $_.name -eq 'system' })[0].exclusion_reason -like 'fora do escopo declarado*' -and $mp.partition_records.Where({ $_.name -eq 'system' })[0].in_batch -eq $false) '07: partição fora do lote declarado registra motivo'
+$r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $bpol, '-Quiet')
+$vp = Get-Content (Join-Path $bpol 'verify.json') -Raw | ConvertFrom-Json
+Assert ($r.Code -eq 2 -and $vp.scope_coverage.text -eq '4/4' -and $vp.coverage.text -eq '4/6' -and $vp.recovery_status.status -eq 'não verificado') '08: cobertura do escopo declarado (4/4) separada da cobertura do mapa (4/6); recuperação em campo próprio'
+$bpt = Join-Path $tmp 'bk_policy_tamper'; Copy-Item $bpol $bpt -Recurse
+Edit-Manifest $bpt { param($mm) $mm.items['env'].local_sha1 = ('0' * 40) }
+$r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $bpt, '-Quiet', '-AcceptHashPolicy')
+Assert ($r.Code -eq 1) '08: SHA-1 registrado != SHA-1 recalculado => PROBLEMAS, mesmo com -AcceptHashPolicy'
+Remove-Item $bpt -Recurse -Force; Copy-Item $bpol $bpt -Recurse
+Edit-Manifest $bpt { param($mm) $mm.items['boot'].double_read.match = $false }
+$r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $bpt, '-Quiet', '-AcceptHashPolicy')
+Assert ($r.Code -eq 1) '08: leitura dupla divergente => PROBLEMAS'
+$r = Invoke-308Test '07_backup_partitions.ps1' @('-Simulate', '-SessionDir', $sess, '-Authorize', '-MapHash', $H, '-Batch', 'small-critical', '-Partitions', 'boot', '-OutDir', (Join-Path $tmp 'bk_bp'))
+Assert ($r.Code -ne 0 -and $r.Out -match 'mutuamente exclusivos') '07: -Batch e -Partitions juntos são recusados'
+$r = Invoke-308Test '07_backup_partitions.ps1' @('-Simulate', '-SessionDir', $sess, '-Authorize', '-MapHash', $H, '-Batch', 'inexistente', '-OutDir', (Join-Path $tmp 'bk_bu'))
+Assert ($r.Code -ne 0 -and $r.Out -match 'desconhecido') '07: lote desconhecido é recusado'
+
+# run_diagnostics: -HashPolicy NÃO aceita a política sozinho; o opt-in é separado e a base do veredito vai para o run_summary
+foreach ($acc in @($false, $true)) {
+    $sessP = Join-Path $tmp ('tst_pol_' + [guid]::NewGuid().ToString('N').Substring(0, 8)); Copy-Item $sess $sessP -Recurse
+    $ra = @('-Simulate', '-SessionDir', $sessP, '-SkipTo', '7', '-Ip', '10.218.76.34', '-Backup', '-Authorize', '-MapHash', $H, '-HashPolicy', 'sha1-origin+sha256')
+    if ($acc) { $ra += '-AcceptHashPolicy' }
+    $r = Invoke-308Test 'run_diagnostics.ps1' $ra
+    Remove-Item (Join-Path $Root ('backups\' + (Split-Path $sessP -Leaf))) -Recurse -Force -ErrorAction SilentlyContinue
+    $rs8 = (Get-Content (Join-Path $sessP 'run_summary.json') -Raw -Encoding utf8 | ConvertFrom-Json).data.'8'
+    $wantBasis = if ($acc) { 'opt-in:sha1-origin+sha256' } else { 'default' }
+    Assert ($r.Code -eq 0 -and $rs8.status -eq 'ok' -and $rs8.artifacts.status_basis -eq $wantBasis -and $rs8.artifacts.recovery_status -eq 'não verificado') "run_diagnostics -HashPolicy$(if ($acc) { ' -AcceptHashPolicy' }): etapa 8 registra status_basis='$wantBasis' e recuperação 'não verificado'"
+}
+
+if ($py -and (Test-Path $fakeCmd)) {
+    Write-Host 'Backup 07 contra o transporte FALSO (Live sem central): sha1sum de origem, leitura dupla, queda na leitura'
+    $env:ADB308_ADB_PATH = $fakeCmd
+    $procText = "major minor  #blocks  name`n 179 0 31000 mmcblk0`n 179 5 64 mmcblk0p5`n 179 6 64 mmcblk0p6`n 179 8 4096 mmcblk0boot0"
+    $lmap = [ordered]@{ simulated = $false; mode = 'Live'; generated = (Get-Date).ToString('s'); data = [ordered]@{
+        by_name_dir = '/dev/block/by-name'; map_hash = 'feedbeef00000001'; validated = $true; warnings = @(); storage_type = 'emmc'
+        proc_partitions_hash = (Get-308TextHash $procText)
+        partitions = @(
+            [ordered]@{ name = 'boot'; device = '/dev/block/mmcblk0p6'; dev = 'mmcblk0p6'; path = '/dev/block/by-name/boot'; size_bytes = 65536; mount = $null; fs = $null; personal_data = $false; personal_reason = $null },
+            [ordered]@{ name = 'env'; device = '/dev/block/mmcblk0p5'; dev = 'mmcblk0p5'; path = '/dev/block/by-name/env'; size_bytes = 65536; mount = $null; fs = $null; personal_data = $false; personal_reason = $null })
+        blocks = @([ordered]@{ major = 179; minor = 0; size_bytes = 31744000; dev = 'mmcblk0' }, [ordered]@{ major = 179; minor = 5; size_bytes = 65536; dev = 'mmcblk0p5' },
+                   [ordered]@{ major = 179; minor = 6; size_bytes = 65536; dev = 'mmcblk0p6' }, [ordered]@{ major = 179; minor = 8; size_bytes = 4194304; dev = 'mmcblk0boot0' })
+        whole_disks = @([ordered]@{ major = 179; minor = 0; size_bytes = 31744000; dev = 'mmcblk0' }) } }
+    function New-LiveSess([string]$name, [hashtable]$scn) {
+        $d = Join-Path $tmp $name; New-Item -ItemType Directory -Force $d | Out-Null
+        $lmap | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $d 'partition_map.json') -Encoding utf8
+        $base = @{ props = @{ 'ro.product.device' = 't3-k2001-nwd' }; proc_partitions = $procText
+                   partitions = @{ '/dev/block/by-name/boot' = @{ size = 65536; reads = @('ok') }; '/dev/block/by-name/env' = @{ size = 65536 } } }
+        foreach ($k in $scn.Keys) { $base[$k] = $scn[$k] }
+        $null = New-FakeScenario $base
+        return $d
+    }
+    $lh = 'feedbeef00000001'
+    $run07 = { param($sd, $od, [string[]]$more) Invoke-308Test '07_backup_partitions.ps1' (@('-SessionDir', $sd, '-Serial', 'FAKE:5555', '-Authorize', '-MapHash', $lh, '-OutDir', $od) + $more) }
+    $ld = Join-Path $tmp 'live_default'; $sd = New-LiveSess 'live_s1' @{}
+    $r = & $run07 $sd $ld @()
+    $ml = Get-Content (Join-Path $ld 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    Assert ($r.Code -eq 0 -and $r.Out -match 'voo ok' -and $ml.items['boot'].status -eq 'ok' -and $ml.items['boot'].remote_algo -eq 'sha1sum' -and $ml.items['boot'].hash_policy -eq 'default' -and $ml.simulated -eq $false) '07 Live (adb falso), política padrão: sha256sum ausente => hash de origem sha1sum, status ok'
+    Assert (@($ml.regions_outside_by_name).Count -eq 1 -and $ml.regions_outside_by_name[0].dev -eq 'mmcblk0boot0' -and $ml.regions_outside_by_name[0].included -eq $false -and $ml.regions_outside_by_name[0].boot_like -and -not (Test-Path (Join-Path $ld 'mmcblk0boot0.img'))) '07: região mmcblk0boot0 (fora do by-name) só REGISTRADA, nunca lida'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $ld, '-Quiet')
+    Assert ($r.Code -eq 2) '08: padrão com sha1sum de origem => PARCIAL (regra D1 preservada)'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $ld, '-Quiet', '-AcceptHashPolicy')
+    Assert ($r.Code -eq 2 -and (Get-Content (Join-Path $ld 'verify.json') -Raw | ConvertFrom-Json).status_basis -eq 'default') '08: -AcceptHashPolicy não promove itens gravados na política padrão'
+
+    $lp = Join-Path $tmp 'live_pol'; $sd = New-LiveSess 'live_s2' @{ partitions = @{ '/dev/block/by-name/boot' = @{ size = 65536; reads = @('ok', 'ok') }; '/dev/block/by-name/env' = @{ size = 65536; reads = @('ok', 'ok') } } }
+    $r = & $run07 $sd $lp @('-HashPolicy', 'sha1-origin+sha256', '-DoubleRead', '-Batch', 'small-critical')
+    $mq = Get-Content (Join-Path $lp 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    $bt = $mq.items['boot']
+    Assert ($r.Code -eq 0 -and $bt.status -eq 'ok' -and $bt.origin.algo -eq 'sha1sum' -and $bt.origin.command -eq 'sha1sum /dev/block/by-name/boot' -and $bt.origin.simulated -eq $false -and $bt.origin.hash -eq $bt.local_sha1 -and $bt.verification -eq 'match') '07 política (adb falso): SHA-1 coletado na origem == SHA-1 local; comando de origem registrado'
+    Assert ($bt.double_read.done -and $bt.double_read.match -and $bt.size -eq 65536 -and $bt.provenance.transport -eq 'adb exec-out' -and $bt.provenance.read_finished) '07 política: leitura dupla confere; tamanho em bytes e proveniência (horário, transporte)'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $lp, '-Quiet')
+    Assert ($r.Code -eq 2) '08 sem opt-in: política sha1-origin+sha256 => PARCIAL'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $lp, '-Quiet', '-AcceptHashPolicy')
+    $vq = Get-Content (Join-Path $lp 'verify.json') -Raw | ConvertFrom-Json
+    Assert ($r.Code -eq 0 -and $vq.status -eq 'INTEGRO' -and $vq.status_basis -eq 'opt-in:sha1-origin+sha256' -and $vq.policy.origin_sha1_match -eq '2/2' -and $vq.recovery_status.status -eq 'não verificado' -and $vq.scope_coverage.text -eq '2/2') '08 -AcceptHashPolicy: ÍNTEGRO com base opt-in registrada; recuperação continua não verificada'
+
+    $lx = Join-Path $tmp 'live_badhash'; $sd = New-LiveSess 'live_s3' @{ sha1_override = @{ '/dev/block/by-name/boot' = ('1' * 40) } }
+    $r = & $run07 $sd $lx @('-HashPolicy', 'sha1-origin+sha256')
+    $mx = Get-Content (Join-Path $lx 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    Assert ($mx.items['boot'].status -eq 'hash-mismatch' -and $mx.items['boot'].verification -eq 'mismatch' -and -not (Test-Path (Join-Path $lx 'boot.img')) -and $mx.items['env'].status -eq 'ok') '07 política: SHA-1 de origem divergente => hash-mismatch, imagem não promovida'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $lx, '-Quiet', '-AcceptHashPolicy')
+    Assert ($r.Code -eq 1) '08: hash de origem divergente => PROBLEMAS mesmo com opt-in'
+
+    $lu = Join-Path $tmp 'live_unstable'; $sd = New-LiveSess 'live_s4' @{ partitions = @{ '/dev/block/by-name/boot' = @{ size = 65536; reads = @('ok', 'flip') }; '/dev/block/by-name/env' = @{ size = 65536; reads = @('ok', 'ok') } } }
+    $r = & $run07 $sd $lu @('-HashPolicy', 'sha1-origin+sha256', '-DoubleRead', '-Batch', 'small-critical')
+    $mu = Get-Content (Join-Path $lu 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    Assert ($mu.items['boot'].status -eq 'read-unstable' -and $mu.items['boot'].double_read.done -and -not $mu.items['boot'].double_read.match -and -not (Test-Path (Join-Path $lu 'boot.img')) -and $mu.items['env'].double_read.match) '07 -DoubleRead: leituras divergentes => read-unstable, imagem não promovida'
+    $r = Invoke-308Test '08_verify_backups.ps1' @('-BackupDir', $lu, '-Quiet', '-AcceptHashPolicy')
+    Assert ($r.Code -eq 1) '08: leitura instável => PROBLEMAS'
+
+    $lr = Join-Path $tmp 'live_drop'; $sd = New-LiveSess 'live_s5' @{ partitions = @{ '/dev/block/by-name/boot' = @{ size = 65536; reads = @('drop', 'ok') }; '/dev/block/by-name/env' = @{ size = 65536 } } }
+    $r = & $run07 $sd $lr @('-HashPolicy', 'sha1-origin+sha256')
+    $mr = Get-Content (Join-Path $lr 'manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+    Assert ($r.Code -eq 0 -and $mr.items['boot'].attempts -eq 2 -and $mr.items['boot'].status -eq 'ok' -and $mr.items['boot'].size -eq 65536 -and -not (Test-Path (Join-Path $lr '*.part'))) '07: queda no meio da leitura da partição + reconexão + releitura => ok verificado (attempts=2), sem .part'
+    Remove-Item Env:\FAKE_ADB_SCENARIO, Env:\ADB308_ADB_PATH -ErrorAction SilentlyContinue
+}
+
 Remove-Item -Recurse -Force $tmp
 Write-Host ("`n{0} passaram, {1} falharam" -f $script:pass, $script:fail)
 if ($script:fail) { exit 1 } else { exit 0 }

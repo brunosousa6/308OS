@@ -1,6 +1,9 @@
 <#
 .SYNOPSIS  Inventaria e copia arquivos de plataforma: HALs, EGL/Mali, libs NWD/JNI, init*.rc, build.prop,
            configs de áudio/mídia/permissões. Somente leitura; nada de /data pessoal.
+           Status da etapa = verificação de CADA arquivo candidato (existe, tamanho > 0 e == tamanho da listagem `ls -lR` da central,
+           nova tentativa em falha), nunca o estado da conexão: ok | recovered | partial | failed | dry-run; 'excluded' = recusado
+           pela guarda de caminho, com motivo. Saída: exit 1 se a etapa não for ok/recovered/dry-run.
 #>
 [CmdletBinding()]
 param([string]$Serial, [switch]$Simulate, [switch]$DryRun, [string]$SessionDir, [int]$TimeoutSec = 120, [switch]$NoPull)
@@ -21,10 +24,13 @@ $pullPatterns = @(
 )
 
 $inventory = [ordered]@{}
+$sizeMap = @{}     # caminho -> tamanho em bytes, das MESMAS listagens `ls -lR` (tamanho esperado de cada arquivo)
 foreach ($d in $inventoryDirs) {
     $txt = Invoke-308Shell "ls -lR $d 2>/dev/null" -AllowFailure -TimeoutSec 120
     $inventory[$d] = ($txt -split "`n").Count
     Save-308Text $txt ("vendor\ls$($d -replace '/', '_').txt") | Out-Null
+    $m = ConvertFrom-308LsListing $txt
+    foreach ($k in $m.Keys) { $sizeMap[$k] = $m[$k] }
 }
 $rootList = Invoke-308Shell 'ls /' -AllowFailure
 $initRc = @($rootList -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '\.rc$|\.prop$' } | ForEach-Object { "/$_" })
@@ -42,14 +48,20 @@ Write-Host "Arquivos candidatos: $($selected.Count)"
 
 $manifest = @()
 if (-not $NoPull) {
-    foreach ($r in $selected) {
-        $local = Join-Path $ctx.SessionDir ('vendor_files' + ($r -replace '/', '\'))
-        try { $manifest += Invoke-308Pull -Remote $r -Local $local }
-        catch {   # um caminho recusado (espaço, metacaractere) ou falha isolada não aborta o passo: fica registrado
-            Write-308Log "pull recusado/falhou: $r — $($_.Exception.Message)" 'WARN'
-            $manifest += [pscustomobject]@{ remote = $r; local = $local; status = 'refused'; error = (Protect-308Message $_.Exception.Message); simulated = $ctx.Simulated }
-        }
-    }
+    $items = @($selected | ForEach-Object {
+        $r = $_
+        $it = [ordered]@{ remote = $r; local = (Join-Path $ctx.SessionDir ('vendor_files' + ($r -replace '/', '\'))) }
+        if ($sizeMap.ContainsKey($r)) { $it.expected_size = $sizeMap[$r]; $it.expected_size_source = 'ls-lR' }
+        [pscustomobject]$it
+    })
+    # guarda de caminho => 'excluded' (com motivo); falha de transferência => nova tentativa, depois 'failed'; nunca aborta o conjunto
+    $manifest = @(Invoke-308PullSet -Items $items)
 }
-Save-308Json ([ordered]@{ inventory_line_counts = $inventory; selected = $selected; pulled = $manifest }) 'vendor_files.json' | Out-Null
-Write-Host "Copiados: $(@($manifest | Where-Object status -like 'ok*').Count) / $($manifest.Count) (recusados/falhos: $(@($manifest | Where-Object { $_.status -in 'refused','failed' }).Count))"
+$verdict = if ($NoPull) { $v = Get-308StepVerdict -Scope 'vendor_files'; $v.note = '-NoPull: somente inventário, nada copiado'; $v }
+           else { Get-308StepVerdict -Records $manifest -Expected $selected -Scope 'vendor_files' }
+Set-308StepResult $verdict
+Save-308Json ([ordered]@{ inventory_line_counts = $inventory; selected = $selected; pulled = $manifest; step_result = $verdict }) 'vendor_files.json' | Out-Null
+Write-Host "Copiados verificados: $($verdict.ok + $verdict.recovered) / $($selected.Count) (recuperados após nova tentativa: $($verdict.recovered); sem verificação: $($verdict.partial); falhos: $($verdict.failed); excluídos pela guarda: $($verdict.excluded))"
+foreach ($pr in $verdict.problems) { Write-Warning "  $($pr.status): $($pr.remote) — $($pr.reason)" }
+Write-Host "Etapa vendor: $($verdict.status)"
+if ($verdict.status -notin 'ok', 'recovered', 'dry-run') { exit 1 }

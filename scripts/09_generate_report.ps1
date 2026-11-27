@@ -32,11 +32,12 @@ if ($pm) {
 if ($kn) { $d = $kn.data; $L.Add("## Kernel"); $L.Add("versão ``$($d.kernel_version)`` · console ``$($d.console_tty)`` · UARTs: $($d.uarts -join ', ') · SELinux: $($d.selinux) · config.gz: $($d.has_config_gz)"); $L.Add("· módulos: $($d.modules -join ', ')"); $L.Add(""); $L.Add("_$($d.note)_"); $L.Add("") }
 if ($pk) {
     $d = $pk.data; $L.Add("## Pacotes"); $L.Add("sistema: $(@($d.system).Count) · terceiros: $(@($d.third_party).Count) · HOME: ``$(($d.home -split "`n")[-1])``"); $L.Add("")
+    if ($d.PSObject.Properties['step_result'] -and $d.step_result) { $L.Add("status da etapa: **$($d.step_result.status)** ($($d.step_result.text))"); $L.Add("") }
     $L.Add("| Pacote | APK | versão | cópia |"); $L.Add("|---|---|---|---|")
     foreach ($c in $d.collected) { $L.Add("| $($c.package) | $($c.apk) | $($c.versionName) | $($c.pull.status) |") }
     $L.Add("")
 }
-if ($vf) { $d = $vf.data; $L.Add("## Arquivos de plataforma"); $L.Add("candidatos: $(@($d.selected).Count) · copiados ok: $(@($d.pulled | Where-Object { $_.status -like 'ok*' }).Count)"); $L.Add("") }
+if ($vf) { $d = $vf.data; $L.Add("## Arquivos de plataforma"); $L.Add("candidatos: $(@($d.selected).Count) · verificados (ok+recovered): $(@($d.pulled | Where-Object { $_.status -in 'ok','recovered' }).Count) · falhos: $(@($d.pulled | Where-Object { $_.status -eq 'failed' }).Count) · sem verificação: $(@($d.pulled | Where-Object { $_.status -eq 'partial' }).Count) · excluídos pela guarda: $(@($d.pulled | Where-Object { $_.status -in 'excluded','refused' }).Count)"); if ($d.PSObject.Properties['step_result'] -and $d.step_result) { $L.Add("status da etapa: **$($d.step_result.status)** ($($d.step_result.text))") }; $L.Add("") }
 if ($bk) { $L.Add("## Backup"); $L.Add("diretório: ``$($bk.data.out_dir)`` — verifique com ``08_verify_backups.ps1``"); $L.Add("") }
 $out = Join-Path $SessionDir 'REPORT.md'
 ($L -join "`n") | Set-Content $out -Encoding utf8

@@ -17,7 +17,9 @@ param(
     [string]$SessionDir,
     [ValidateRange(1,9)][int]$SkipTo = 1,
     [switch]$NoPull,
-    [switch]$Backup, [switch]$Authorize, [string]$MapHash, [string[]]$Partitions
+    [switch]$Backup, [switch]$Authorize, [string]$MapHash, [string[]]$Partitions,
+    [ValidateSet('default', 'sha1-origin+sha256')][string]$HashPolicy = 'default', [switch]$DoubleRead, [string]$Batch,
+    [switch]$AcceptHashPolicy     # opt-in SEPARADO de -HashPolicy: coletar com SHA-1 de origem não é aceitar SHA-1 como suficiente (D1 pendente)
 )
 $ErrorActionPreference = 'Stop'
 $S = $PSScriptRoot
@@ -47,14 +49,22 @@ function Step([int]$n, [string]$name, [scriptblock]$body) {
         }
     }
     try {
+        Clear-308StepResult
         & $body
-        $st = 'ok'
+        # Status = verificação dos artefatos reportada pela etapa (Get-308StepVerdict), NÃO só a conexão. Etapas sem coleta de
+        # artefatos (2, 3, 6 sem config.gz, 9...) não reportam e dependem só da conexão. Em 2026-11-27 a etapa 5 saiu 'ok'
+        # com 159/160 arquivos porque o status vinha apenas de "a central ainda responde".
+        $res = Get-308StepResult
+        $st = if ($res) { [string]$res.status } else { 'ok' }
         if ($needsDevice -and -not ((Test-308DeviceOnline) -or (Restore-308Connection))) {
-            $script:DeviceLost = $true; $st = 'interrompido'
+            $script:DeviceLost = $true
+            if ($st -in 'ok', 'recovered') { $st = 'interrompido' }
             Write-308Log "passo ${n}: conexão perdida durante a etapa; dados possivelmente incompletos" 'ERROR'
         }
         $steps["$n"] = @{ name = $name; status = $st; sec = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
-        if ($st -ne 'ok') { $steps["$n"].error = 'conexão perdida durante a etapa; refazer com -SkipTo' }
+        if ($res) { $steps["$n"].artifacts = $res }
+        if ($st -eq 'interrompido') { $steps["$n"].error = 'conexão perdida durante a etapa; refazer com -SkipTo' }
+        elseif ($st -in 'partial', 'failed') { $steps["$n"].error = "artefatos: $($res.text); ver run_summary.json (artifacts.problems) e refazer a etapa com -SkipTo" }
     }
     catch {
         $steps["$n"] = @{ name = $name; status = 'error'; error = $_.Exception.Message; sec = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
@@ -78,15 +88,20 @@ if ($Backup) {
     Step 7 'Backup de partições' {
         $b = $common.Clone(); $b.Authorize = [bool]$Authorize; $b.MapHash = $MapHash
         if ($Partitions) { $b.Partitions = $Partitions }
+        if ($Batch) { $b.Batch = $Batch }
+        $b.HashPolicy = $HashPolicy; if ($DoubleRead) { $b.DoubleRead = $true }
         # -SkipTo >1 pula o passo 1: o 07 conecta sozinho (com -Ip) ou exige central já online / -Serial
         if ($SkipTo -gt 1) { if ($Ip) { $b.Ip = $Ip; $b.Port = $Port }; if ($Serial) { $b.Serial = $Serial } }
         $script:BackupDir = & "$S\07_backup_partitions.ps1" @b | Select-Object -Last 1
     }
     Step 8 'Verificação do backup' {
         if (-not $script:BackupDir) { throw 'sem diretório de backup' }
-        & "$S\08_verify_backups.ps1" -BackupDir $script:BackupDir
+        $v8 = @{ BackupDir = $script:BackupDir }; if ($AcceptHashPolicy) { $v8.AcceptHashPolicy = $true }   # nunca implícito
+        & "$S\08_verify_backups.ps1" @v8
         if ($LASTEXITCODE -eq 2) { throw 'verificação PARCIAL (cobertura ou hash remoto incompletos; não é backup verificado)' }
         if ($LASTEXITCODE -ne 0) { throw 'verificação reprovou' }
+        $vjp = Join-Path $script:BackupDir 'verify.json'; $vj = if (Test-Path $vjp) { Get-Content $vjp -Raw | ConvertFrom-Json } else { $null }
+        if ($vj) { Set-308StepResult ([ordered]@{ status = 'ok'; scope = 'backup_verify'; text = "verificação $($vj.status) (base: $($vj.status_basis))"; status_basis = $vj.status_basis; coverage = $vj.coverage.text; recovery_status = $vj.recovery_status.status }) }
     }
 } elseif ($SkipTo -le 7) {
     $pm = Read-308Json 'partition_map.json'
@@ -99,4 +114,4 @@ Write-Host "`nResumo:" -ForegroundColor Cyan
 $steps.GetEnumerator() | ForEach-Object { '{0,2} {1,-24} {2,-6} {3,5}s {4}' -f $_.Key, $_.Value.name, $_.Value.status, $_.Value.sec, $_.Value.error } | Write-Host
 Write-Host "Sessão: $SessionDir"
 if ($script:Report) { Write-Host "Relatório: $script:Report" }
-if ($steps.Values | Where-Object { $_.status -ne 'ok' }) { exit 1 }
+if ($steps.Values | Where-Object { $_.status -notin 'ok', 'recovered', 'dry-run' }) { exit 1 }

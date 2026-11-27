@@ -17,6 +17,17 @@
   Dados pessoais são EXCLUÍDOS salvo -IncludePersonalData, por ponto de montagem (/data...) E por nome
   (UDISK|userdata|data|cache|frp|private|metadata, com sufixo _a/_b opcional; sem distinguir maiúsculas).
   O motivo de cada exclusão fica em manifest.excluded. Nada é escrito na central.
+
+  Política de hash (-HashPolicy; D1 PENDENTE, o padrão 'default' NÃO muda):
+    default             hash de origem sha256sum → sha1sum → md5sum; só sha256sum remoto permite ÍNTEGRO no 08.
+    sha1-origin+sha256  tamanho em bytes + SHA-1 coletado NA ORIGEM (sha1sum da central, a única que ela tem) comparado com o SHA-1
+                        calculado localmente + SHA-256 local para armazenamento; origem com comando/horário/ferramenta em item.origin
+                        e item.provenance. O 08 só promove a ÍNTEGRO com -AcceptHashPolicy (opt-in explícito).
+  -DoubleRead: segunda leitura independente das partições dos lotes críticos; SHA-256 locais precisam coincidir (senão 'read-unstable').
+  -Batch: restringe a um lote (nomes validados contra o mapa da sessão; ausentes => manifest.batches.missing_in_map).
+  Por partição o manifesto registra read_status, verification, in_batch e exclusion_reason (manifest.partition_records); por backup,
+  a cobertura do escopo declarado (manifest.scope) e, em campo SEPARADO, recovery_status (sempre 'não verificado').
+  Regiões de bloco fora de by-name (ex.: boot0/boot1 do eMMC) são só REGISTRADAS em manifest.regions_outside_by_name, nunca lidas.
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +41,10 @@ param(
     [int]$TimeoutSecPerGB = 900,
     [switch]$Rehash,
     [string]$Ip, [int]$Port = 5555,   # conecta no início (ex.: run_diagnostics -SkipTo 7 pula o passo 1)
-    [ValidateRange(0,5)][int]$MaxRetries = 2
+    [ValidateRange(0,5)][int]$MaxRetries = 2,
+    [ValidateSet('default', 'sha1-origin+sha256')][string]$HashPolicy = 'default',   # D1 PENDENTE: o padrão não muda
+    [switch]$DoubleRead,              # opcional: 2 leituras independentes (hashes locais comparados) nas partições do(s) lote(s) críticos
+    [string]$Batch                    # lote de scripts/lib/backup_batches.json (ex.: small-critical, system); incompatível com -Partitions
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib\Adb308.psm1')
@@ -59,7 +73,18 @@ if ($Ip) {
     if (-not (Restore-308Connection)) { throw 'Central não está online. Passe -Ip <ip> (ou -Serial) ou conecte antes (01_connect.ps1).' }
 }
 
+$batchSpec = Get-Content (Join-Path $PSScriptRoot 'lib/backup_batches.json') -Raw -Encoding utf8 | ConvertFrom-Json
+$batchOf = @{}; $batchMissing = @()
+foreach ($bp in $batchSpec.batches.PSObject.Properties) {
+    foreach ($n in $bp.Value.partitions) {
+        if ($n -in @($map.partitions | ForEach-Object { $_.name })) { if (-not $batchOf.ContainsKey($n)) { $batchOf[$n] = $bp.Name } } else { $batchMissing += "$($bp.Name):$n" }
+    }
+}
+if ($Batch -and $Partitions) { throw '-Batch e -Partitions são mutuamente exclusivos.' }
+if ($Batch -and -not $batchSpec.batches.PSObject.Properties[$Batch]) { throw "Lote '$Batch' desconhecido (lotes: $(@($batchSpec.batches.PSObject.Properties.Name) -join ', '))." }
+$scopeText = if ($Batch) { "lote:$Batch" } elseif ($Partitions) { 'partições:' + ((@($Partitions | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) -join ',') } else { 'todas as não pessoais do mapa' }
 $sel = @($map.partitions)
+if ($Batch) { $sel = @($sel | Where-Object { $batchOf.ContainsKey($_.name) -and $batchOf[$_.name] -eq $Batch }) }
 if ($Partitions) {
     $Partitions = @($Partitions | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })  # pwsh -File passa "a,b" como 1 string
     $unknown = $Partitions | Where-Object { $_ -notin $sel.name }
@@ -105,7 +130,7 @@ $manifest.include_personal_data = [bool]$IncludePersonalData
 
 function Save-Manifest {
     if ($mode -eq 'DryRun') { return }   # dry-run nunca grava manifesto (não pode sobrescrever itens reais)
-    $manifest.updated = (Get-Date).ToString('s'); $manifest | ConvertTo-Json -Depth 6 | Set-Content $manifestPath -Encoding utf8
+    $manifest.updated = (Get-Date).ToString('s'); $manifest | ConvertTo-Json -Depth 8 | Set-Content $manifestPath -Encoding utf8
 }
 
 # ---- pré-voo: nada é lido da NAND antes de confirmar que é a central certa e que o mapa continua válido
@@ -127,17 +152,25 @@ function Test-BackupPreflight {
 Test-BackupPreflight
 
 $connFailRe = 'offline|no devices|device not found|closed|unauthorized|protocol fault|more than one'
+$tool = 'scripts/07_backup_partitions.ps1 + lib/Adb308.psm1'
+$transport = if ($mode -eq 'Simulate') { 'simulated' } else { 'adb exec-out' }
 foreach ($p in $sel) {
     $img = Join-Path $OutDir "$($p.name).img"; $part = "$img.part"
+    $bn = if ($batchOf.ContainsKey($p.name)) { $batchOf[$p.name] } else { $null }
+    $doRead2 = [bool]($DoubleRead -and $bn -and $batchSpec.batches.$bn.double_read)   # -DoubleRead só vale para lotes marcados como críticos
     $prev = $manifest.items[$p.name]
-    if ($prev -and $prev.status -eq 'ok' -and (Test-Path $img) -and (Get-Item $img).Length -eq [int64]$prev.expected_size) {
+    $prevPol = if ($prev -and $prev.Contains('hash_policy') -and $prev.hash_policy) { $prev.hash_policy } else { 'default' }
+    $prevDr = [bool]($prev -and $prev.Contains('double_read') -and $prev.double_read -and $prev.double_read.match)
+    if ($prev -and $prev.status -eq 'ok' -and $prevPol -eq $HashPolicy -and (-not $doRead2 -or $prevDr) -and (Test-Path $img) -and (Get-Item $img).Length -eq [int64]$prev.expected_size) {
         if (-not $Rehash -or (Get-308FileHash $img) -eq $prev.sha256) { Write-Host "  = $($p.name) já íntegro, pulando"; continue }
     }
     $src = if ($p.path) { $p.path } else { $p.device }
-    Write-Host "  > $($p.name) ($([math]::Round($p.size_bytes/1MB,1)) MiB) de $src"
+    Write-Host "  > $($p.name) ($([math]::Round($p.size_bytes/1MB,1)) MiB) de $src$(if ($doRead2) { ' [leitura dupla]' })"
     $timeout = [int][math]::Max(120, $TimeoutSecPerGB * ($p.size_bytes / 1GB))
+    $readStarted = (Get-Date).ToString('s')
+    $readCmd = "dd if=$src bs=1048576 2>/dev/null"
     for ($attempt = 1; ; $attempt++) {
-        $r = Invoke-308StreamToFile -RemoteCommand "dd if=$src bs=1048576 2>/dev/null" -Local $part -TimeoutSec $timeout
+        $r = Invoke-308StreamToFile -RemoteCommand $readCmd -Local $part -TimeoutSec $timeout
         $failed = ($r.TimedOut -or $r.ExitCode -ne 0)
         $connFail = ($mode -eq 'Live') -and $failed -and ($r.TimedOut -or "$($r.StdErr)" -match $connFailRe)
         if ($connFail -and $attempt -le $MaxRetries) {
@@ -147,28 +180,55 @@ foreach ($p in $sel) {
         }
         break
     }
-    $item = [ordered]@{ name = $p.name; source = $src; dev = $p.dev; expected_size = $p.size_bytes; started = (Get-Date).ToString('s'); attempts = $attempt }
-    if ($mode -eq 'DryRun') { $item.status = 'dry-run'; $manifest.items[$p.name] = $item; continue }
+    $item = [ordered]@{ name = $p.name; source = $src; dev = $p.dev; batch = $bn; in_batch = $true; exclusion_reason = $null
+                        expected_size = $p.size_bytes; started = (Get-Date).ToString('s'); attempts = $attempt
+                        hash_policy = $HashPolicy; read_status = 'pending'; verification = 'not-run'
+                        provenance = [ordered]@{ read_command = $readCmd; transport = $transport; tool = $tool; read_started = $readStarted; read_finished = $null } }
+    if ($mode -eq 'DryRun') { $item.status = 'dry-run'; $item.read_status = 'dry-run'; $manifest.items[$p.name] = $item; continue }
     if ($r.TimedOut -or $r.ExitCode -ne 0) {
         if (Test-Path $part) { Remove-Item $part -Force -ErrorAction SilentlyContinue }   # sem .part órfão
-        $item.status = 'failed'; $item.error = Protect-308Message "exit=$($r.ExitCode) timeout=$($r.TimedOut) $($r.StdErr)"
+        $item.status = 'failed'; $item.read_status = 'read-failed'; $item.error = Protect-308Message "exit=$($r.ExitCode) timeout=$($r.TimedOut) $($r.StdErr)"
         $manifest.items[$p.name] = $item; Save-Manifest; Write-308Log "falha $($p.name)" 'ERROR'; continue
     }
+    $item.provenance.read_finished = (Get-Date).ToString('s')
     $size = (Get-Item $part).Length
-    $item.size = $size; $item.sha256 = Get-308FileHash $part
+    $item.size = $size; $item.sha256 = Get-308FileHash $part      # SHA-256 local: hash de ARMAZENAMENTO
+    if ($HashPolicy -eq 'sha1-origin+sha256') { $item.local_sha1 = Get-308LocalHashAlgo $part 'sha1sum' }
     if ($mode -eq 'Simulate') {
-        # simulação gera 64 KiB representativos (não o tamanho real) — registrado explicitamente
-        $item.status = 'ok'; $item.remote_algo = 'simulated'; $item.remote_hash = $null
+        # simulação gera 64 KiB representativos (não o tamanho real) — registrado explicitamente; não existe hash de origem real
+        $item.status = 'ok'; $item.read_status = 'read-ok'; $item.remote_algo = 'simulated'; $item.remote_hash = $null
         $item.expected_size = $size; $item.simulated_scaled_from = $p.size_bytes
+        $item.origin = [ordered]@{ algo = 'simulated'; hash = $null; command = $null; time = (Get-Date).ToString('s'); tool = 'simulação (sem central)'; simulated = $true }
+        $item.verification = 'simulated'
     } elseif ($size -ne $p.size_bytes) {
-        $item.status = 'incomplete'
+        $item.status = 'incomplete'; $item.read_status = 'read-incomplete'
     } else {
-        $rh = Get-308RemoteHash $src
-        if (-not $rh) { $item.status = 'ok-unverified' }
+        $item.read_status = 'read-ok'
+        # hash de ORIGEM: política 'sha1-origin+sha256' usa SÓ sha1sum (a central não tem sha256sum); padrão tenta sha256sum → sha1sum → md5sum
+        $rh = if ($HashPolicy -eq 'sha1-origin+sha256') { Get-308RemoteHash $src -Algos @('sha1sum') } else { Get-308RemoteHash $src }
+        if (-not $rh) { $item.status = 'ok-unverified'; $item.verification = 'unavailable' }
         else {
             $item.remote_algo = $rh.Algo; $item.remote_hash = $rh.Hash
-            $item.status = if ((Get-308LocalHashAlgo $part $rh.Algo) -eq $rh.Hash) { 'ok' } else { 'hash-mismatch' }
+            $item.origin = [ordered]@{ algo = $rh.Algo; hash = $rh.Hash; command = "$($rh.Algo) $src"; time = (Get-Date).ToString('s'); tool = 'adb shell (utilitário da central)'; simulated = $false }
+            $match = ((Get-308LocalHashAlgo $part $rh.Algo) -eq $rh.Hash)
+            $item.status = if ($match) { 'ok' } else { 'hash-mismatch' }
+            $item.verification = if ($match) { 'match' } else { 'mismatch' }
         }
+    }
+    # leitura dupla (opcional, partições críticas): duas leituras independentes, hashes LOCAIS comparados
+    if ($doRead2 -and $item.status -like 'ok*') {
+        $part2 = "$img.reread.part"
+        $r2 = Invoke-308StreamToFile -RemoteCommand $readCmd -Local $part2 -TimeoutSec $timeout
+        if ($r2.TimedOut -or $r2.ExitCode -ne 0) {
+            $item.double_read = [ordered]@{ done = $false; match = $false; error = (Protect-308Message "exit=$($r2.ExitCode) timeout=$($r2.TimedOut) $($r2.StdErr)") }
+            $item.status = 'ok-unverified'      # leitura dupla pedida e não concluída: não promove
+        } else {
+            $h2 = Get-308FileHash $part2; $s2 = (Get-Item $part2).Length
+            $same = ($h2 -eq $item.sha256 -and $s2 -eq $size)
+            $item.double_read = [ordered]@{ done = $true; match = $same; sha256_second = $h2; size_second = $s2; note = 'duas leituras independentes do mesmo dispositivo; SHA-256 locais comparados' }
+            if (-not $same) { $item.status = 'read-unstable'; $item.read_status = 'read-unstable'; Write-308Log "LEITURA INSTÁVEL em $($p.name): as duas leituras divergem" 'ERROR' }
+        }
+        if (Test-Path $part2) { Remove-Item $part2 -Force -ErrorAction SilentlyContinue }
     }
     if ($item.status -like 'ok*') { Move-Item $part $img -Force }
     $item.finished = (Get-Date).ToString('s')
@@ -176,6 +236,41 @@ foreach ($p in $sel) {
     Save-Manifest
     Write-Host "    status=$($item.status) sha256=$($item.sha256.Substring(0,16))…"
 }
+
+# ---- registro por partição do mapa (leitura, verificação, inclusão no lote, motivo de exclusão) e do escopo declarado
+$selNames = @($sel | ForEach-Object { $_.name })
+$records = @()
+foreach ($mp in $map.partitions) {
+    $why = $null
+    if ($excluded.Contains($mp.name)) { $why = "dados pessoais ($($excluded[$mp.name]))" }
+    elseif ($mp.size_bytes -le 0) { $why = 'tamanho 0 ou desconhecido no mapa' }
+    elseif ($mp.name -notin $selNames) { $why = "fora do escopo declarado ($scopeText)" }
+    $it = $manifest.items[$mp.name]
+    $records += [ordered]@{
+        name = $mp.name; batch = $(if ($batchOf.ContainsKey($mp.name)) { $batchOf[$mp.name] } else { $null })
+        in_batch = ($null -eq $why); exclusion_reason = $why
+        read_status = $(if ($it -and $it.Contains('read_status')) { $it.read_status } elseif ($it) { $it.status } else { 'not-read' })
+        verification = $(if ($it -and $it.Contains('verification')) { $it.verification } else { 'not-run' })
+        status = $(if ($it) { $it.status } else { $null })
+    }
+}
+$manifest.partition_records = $records
+$manifest.hash_policy = $HashPolicy
+$manifest.double_read = [bool]$DoubleRead
+$required = @($sel | Where-Object { $_.size_bytes -gt 0 } | ForEach-Object { $_.name })
+$manifest.scope = [ordered]@{ declared = $scopeText; required = $required }
+$prevRuns = if ($manifest.ContainsKey('runs') -and $manifest.runs) { @($manifest.runs) } else { @() }
+$manifest.runs = @($prevRuns) + @([ordered]@{ time = (Get-Date).ToString('s'); scope = $scopeText; hash_policy = $HashPolicy; double_read = [bool]$DoubleRead; mode = $mode })
+$manifest.batches = [ordered]@{ spec = 'scripts/lib/backup_batches.json'; assigned = $batchOf; missing_in_map = $batchMissing }
+$manifest.unassigned = @($map.partitions | Where-Object { -not $batchOf.ContainsKey($_.name) -and -not (Get-PersonalReason $_) } | ForEach-Object { $_.name })
+$byNameDevs = @($map.partitions | ForEach-Object { $_.dev })
+$wholeDevs = if ($map.PSObject.Properties['whole_disks'] -and $map.whole_disks) { @($map.whole_disks | ForEach-Object { $_.dev }) } else { @() }
+$manifest.regions_outside_by_name = @(if ($map.PSObject.Properties['blocks'] -and $map.blocks) {
+    $map.blocks | Where-Object { $_.dev -notin $byNameDevs -and $_.dev -notin $wholeDevs } | ForEach-Object {
+        [ordered]@{ dev = $_.dev; size_bytes = $_.size_bytes; boot_like = [bool]($_.dev -match '^mmcblk\d+boot\d+$'); included = $false
+                    reason = 'fora da lista by-name; NÃO incluída (aguarda decisão do arquiteto)'; role = 'não verificado' } } })
+# recuperação é um campo SEPARADO da cobertura/integridade: nunca alegada
+$manifest.recovery_status = [ordered]@{ status = 'não verificado'; note = 'integridade/cobertura do backup não comprovam recuperação; restauração nunca testada (docs/recovery/RECOVERY_PLAN.md)' }
 Save-Manifest
 Save-308Json @{ out_dir = $OutDir; manifest = $manifestPath } 'backup_result.json' | Out-Null
 Write-Output $OutDir

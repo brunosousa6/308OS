@@ -93,6 +93,26 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E2, falso "OK" corrigido e política de backup opcional
+- **Causa raiz (`toolkit-developer`, Sonnet; revisado pelo Opus):**
+  - `run_diagnostics.ps1:51` marcava a etapa como `ok` sempre que o corpo retornava, sem ler o manifesto.
+  - O retry do `Invoke-308Pull` dependia do texto do stderr. Uma queda no meio da cópia não casava com o padrão, e o `.part` ficava órfão.
+  - Os scripts 04/05 contavam `ok*` sem tamanho esperado.
+- **Arquivo faltante (160º):** `/system/lib/egl/libGLES_mali.so`. Esperado 1 262 716 B; o `.part` tem 1 048 576 B.
+  - Falha de transferência confirmada. Causa provável: a queda de Wi-Fi. Nenhuma recusa da guarda.
+- **Correção:** cada artefato é verificado (existe, tamanho igual ao do `ls`, hash), com retry em qualquer falha não determinística.
+  - Estados: `ok | recovered | partial | failed | excluded(motivo)`. O `Get-308StepVerdict` rechecа em disco.
+  - Fixtures com adb falso (`tests/fixtures/coleta/`) cobrem: retry esgotado, tamanho errado, hash divergente, manifesto incompleto, recusa e recuperação.
+- **Política opcional (D1 continua pendente; o padrão não mudou):**
+  - 07: `-HashPolicy sha1-origin+sha256`, `-DoubleRead` e `-Batch small-critical|system` (`scripts/lib/backup_batches.json`).
+  - 08: `-AcceptHashPolicy`.
+  - Manifesto por partição: `read_status`, `verification`, `in_batch`, `exclusion_reason` e proveniência.
+  - `recovery_status` fica sempre "não verificado".
+- **Regiões fora do by-name (só registradas):** `mmcblk0boot0/1` (4 MiB cada) e `mmcblk0p3`.
+  - `alog` (80 MiB, `/logger`) está sem lote.
+  - `carconfig` é montada **rw** em `/nwdappconfig`: um hash divergente nela pode vir de escrita, não de transporte.
+- **Testes:** PowerShell 168/168 (+57); Python `test_backup_policy` 23 novos; vetores da guarda sem alteração.
+
 ### 2026-11-27 — Fase 1B: E1 motor do nwd-re
 - `toolkit-developer` (Sonnet), revisado pelo Opus: `nwd-re` com `--timeout`, `--resume`, `--only`, `--session` e `--so-dir`; progresso por APK e etapa; catálogo `308os.nwd-catalog/1` sem trechos de código; parser ELF stdlib cruzado com llvm-readelf.
 - **Lote real:** 28 APKs encontrados e processados: 9 completos, 19 parciais (18 com jadx rc=3 mas fontes geradas; o settings.apk sem dex = odex não coletado), 0 falhos. Os hashes conferem com a sessão (sha256, sha1, tamanho) nos 28.

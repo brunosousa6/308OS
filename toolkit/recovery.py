@@ -53,6 +53,10 @@ def catalog_and_validate() -> list[dict]:
         c["status"] = v["status"]
         c["coverage"] = (v.get("coverage") or {}).get("text")
         c["algos"] = sorted({str(i.get("remote_algo")) for i in v["items"] if i.get("remote_algo")})
+        # política de hash (D1 pendente) e recuperação são campos SEPARADOS: a verificação padrão nunca aceita sha1-origin+sha256 como ÍNTEGRO
+        c["hash_policies"] = sorted({str(i.get("hash_policy")) for i in v["items"] if i.get("hash_policy")})
+        c["scope_coverage"] = (v.get("scope_coverage") or {}).get("text")
+        c["recovery_status"] = (v.get("recovery_status") or {}).get("status", "não verificado")
         c["problems"] = [i["item"] for i in v["items"] if not i["ok"]] + v["partials"]
         out.append(c)
     return out
@@ -68,7 +72,9 @@ def instructions() -> str:
     for c in cat:
         tag = " (SIMULADO)" if c["simulated"] else ""
         lines.append(f"- `{c['name']}`{tag}: {c['kind']}, {c['items']} itens, verificado={c['verified']} ({c['status']}"
-                     + (f", cobertura {c['coverage']}, hash remoto {'/'.join(c['algos']) or 'n/d'}" if c["coverage"] else "") + ")"
+                     + (f", cobertura {c['coverage']}, hash remoto {'/'.join(c['algos']) or 'n/d'}" if c["coverage"] else "")
+                     + (f", escopo declarado {c['scope_coverage']}" if c.get("scope_coverage") else "")
+                     + f", recuperação: {c.get('recovery_status', 'não verificado')}" + ")"
                      + (f", problemas: {', '.join(c['problems'])}" if c["problems"] else ""))
     lines += ["", "## Procedimentos conhecidos", "", "| ID | Procedimento | Risco | Status | Pré-requisitos |", "|---|---|---|---|---|"]
     for p in PROCEDURES:

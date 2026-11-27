@@ -1,6 +1,9 @@
 <#
 .SYNOPSIS  Lista pacotes, coleta dumpsys dos pacotes de interesse e copia os APKs de SISTEMA relevantes
            (NWD, launcher, configurações). APKs de terceiros são só listados (não copiados).
+           Status da etapa = verificação de CADA APK alvo (tamanho > 0 e == `ls -l` da central, hash remoto quando existir,
+           nova tentativa em falha): ok | recovered | partial | failed | dry-run; 'excluded' = caminho recusado pela guarda.
+           Saída: exit 1 se a etapa não for ok/recovered/dry-run.
 #>
 [CmdletBinding()]
 param(
@@ -34,13 +37,26 @@ foreach ($t in $targets) {
     $rec = [ordered]@{ package = $t.package; apk = $t.apk; versionName = $ver; pull = $null }
     if (-not $NoPull) {
         $local = Join-Path $apkDir ("$($t.package).apk")
-        $rec.pull = Invoke-308Pull -Remote $t.apk -Local $local -VerifyRemote
-        # .odex/.oat ao lado do APK (frequente em /system/app/<X>/oat/arm/) — listados para coleta posterior
-        $dirOfApk = $t.apk.Substring(0, $t.apk.LastIndexOf('/'))
-        $rec.dir_listing = (Invoke-308Shell "ls -lR $dirOfApk" -AllowFailure)
+        $item = [ordered]@{ remote = $t.apk; local = $local }
+        if ($mode -eq 'Live' -and (Test-308RemotePath $t.apk)) {
+            $sz = Get-308RemoteSize $t.apk       # tamanho esperado independente do adb pull (ls -l na central)
+            if ($sz -ge 0) { $item.expected_size = $sz; $item.expected_size_source = 'ls-l' }
+        }
+        $rec.pull = @(Invoke-308PullSet -Items @([pscustomobject]$item) -VerifyRemote)[0]
+        if ($rec.pull.status -notin 'excluded') {
+            # .odex/.oat ao lado do APK (frequente em /system/app/<X>/oat/arm/) — listados para coleta posterior
+            $dirOfApk = $t.apk.Substring(0, $t.apk.LastIndexOf('/'))
+            $rec.dir_listing = (Invoke-308Shell "ls -lR $dirOfApk" -AllowFailure)
+        }
     }
     $manifest += [pscustomobject]$rec
 }
-Save-308Json ([ordered]@{ system = $sys; third_party = $third; home = $homeAct.Trim(); collected = $manifest }) 'packages.json' | Out-Null
-$ok = @($manifest | Where-Object { $_.pull -and $_.pull.status -like 'ok*' }).Count
-Write-Host "APKs copiados: $ok / $($manifest.Count)"
+$pulls = @($manifest | Where-Object { $_.pull } | ForEach-Object { $_.pull })
+$verdict = if ($NoPull) { $v = Get-308StepVerdict -Scope 'apks'; $v.note = '-NoPull: somente inventário, nenhum APK copiado'; $v }
+           else { Get-308StepVerdict -Records $pulls -Expected @($targets | ForEach-Object { $_.apk }) -Scope 'apks' }
+Set-308StepResult $verdict
+Save-308Json ([ordered]@{ system = $sys; third_party = $third; home = $homeAct.Trim(); collected = $manifest; step_result = $verdict }) 'packages.json' | Out-Null
+Write-Host "APKs copiados e verificados: $($verdict.ok + $verdict.recovered) / $($targets.Count) (recuperados após nova tentativa: $($verdict.recovered); sem verificação: $($verdict.partial); falhos: $($verdict.failed); excluídos pela guarda: $($verdict.excluded))"
+foreach ($pr in $verdict.problems) { Write-Warning "  $($pr.status): $($pr.remote) — $($pr.reason)" }
+Write-Host "Etapa apps: $($verdict.status)"
+if ($verdict.status -notin 'ok', 'recovered', 'dry-run') { exit 1 }
