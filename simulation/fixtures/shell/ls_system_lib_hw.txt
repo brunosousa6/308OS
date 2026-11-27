@@ -1,0 +1,4 @@
+-rw-r--r-- root root 4096 2023-02-20 09:29 audio.primary.exdroid.so
+-rw-r--r-- root root 4096 2023-02-20 09:29 gralloc.sun8iw11p1.so
+-rw-r--r-- root root 4096 2023-02-20 09:29 hwcomposer.sun8iw11p1.so
+-rw-r--r-- root root 4096 2023-02-20 09:29 lights.sun8iw11p1.so

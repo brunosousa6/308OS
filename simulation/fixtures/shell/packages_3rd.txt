@@ -1,0 +1,5 @@
+package:/data/app/com.spotify.music-1/base.apk=com.spotify.music
+package:/data/app/com.google.android.apps.maps-1/base.apk=com.google.android.apps.maps
+package:/data/app/gb.xxy.hr-1/base.apk=gb.xxy.hr
+package:/data/app/com.pittvandewitt.viperfx-1/base.apk=com.pittvandewitt.viperfx
+package:/data/app/org.prowl.torque-1/base.apk=org.prowl.torque

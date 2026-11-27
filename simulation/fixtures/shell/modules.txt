@@ -1,0 +1,2 @@
+xradio_wlan 262144 0 - Live 0x00000000
+xradio_core 524288 1 xradio_wlan, Live 0x00000000

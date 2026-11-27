@@ -1,0 +1,4 @@
+rootfs / rootfs ro,seclabel 0 0
+/dev/block/by-name/system /system ext4 ro,seclabel,noatime,nodiratime 0 0
+/dev/block/by-name/UDISK /data ext4 rw,seclabel,nosuid,nodev,noatime 0 0
+/dev/block/by-name/cache /cache ext4 rw,seclabel,nosuid,nodev,noatime 0 0

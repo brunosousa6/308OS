@@ -1,0 +1,401 @@
+<#
+  Adb308.psm1 — camada única de acesso ADB do 308 OS.
+
+  TODA chamada à central passa por aqui, o que permite:
+    * Modo Live / Simulate / DryRun
+    * Guarda contra comandos destrutivos (shell da central é root!)
+    * Timeout, reconexão e retry
+    * Logs detalhados por sessão
+    * Transferência binária que preserva bytes (adb pull ou stream bruto do Process, nunca pipeline do PowerShell)
+    * SHA-256 local e (quando disponível) remoto
+    * Redação de identificadores (serial, MAC, IMEI, Android ID, SSID, VIN)
+#>
+
+Set-StrictMode -Version Latest
+
+$script:Ctx = $null
+$script:ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$script:FixtureRoot = Join-Path $script:ProjectRoot 'simulation\fixtures'
+$script:FixtureMap = $null
+
+# ------------------------------------------------------------------ contexto / sessão
+function Initialize-308Session {
+    [CmdletBinding()]
+    param(
+        [ValidateSet('Live','Simulate','DryRun')][string]$Mode = 'Live',
+        [string]$Serial,
+        [string]$SessionDir,
+        [int]$TimeoutSec = 60,
+        [int]$Retries = 2,
+        [string]$AdbPath
+    )
+    if (-not $SessionDir) {
+        $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $suffix = if ($Mode -eq 'Live') { '' } else { '_' + $Mode.ToLower() }
+        $SessionDir = Join-Path $script:ProjectRoot "diagnostics\session_$stamp$suffix"
+    }
+    New-Item -ItemType Directory -Force -Path $SessionDir, (Join-Path $SessionDir 'logs') | Out-Null
+    if (-not $AdbPath) {
+        $cand = @((Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'))
+        $cmd = Get-Command adb -ErrorAction SilentlyContinue
+        $AdbPath = if ($cmd) { $cmd.Source } elseif (Test-Path $cand[0]) { $cand[0] } else { 'adb' }
+    }
+    $script:Ctx = [pscustomobject]@{
+        Mode       = $Mode
+        Serial     = $Serial
+        SessionDir = (Resolve-Path $SessionDir).Path
+        LogFile    = Join-Path $SessionDir 'logs\session.log'
+        TimeoutSec = $TimeoutSec
+        Retries    = $Retries
+        AdbPath    = $AdbPath
+        Simulated  = ($Mode -eq 'Simulate')
+    }
+    $conn = Join-Path $SessionDir 'connection.json'
+    if (-not $Serial -and (Test-Path $conn)) {
+        $j = Get-Content $conn -Raw | ConvertFrom-Json
+        if ($j.data.serial) { $script:Ctx.Serial = $j.data.serial }
+    }
+    $meta = Join-Path $SessionDir 'session.json'
+    if (-not (Test-Path $meta)) {
+        @{ created = (Get-Date).ToString('s'); mode = $Mode; simulated = $script:Ctx.Simulated; serial_present = [bool]$Serial } |
+            ConvertTo-Json | Set-Content $meta -Encoding utf8
+    }
+    Write-308Log "Sessão iniciada: modo=$Mode dir=$SessionDir"
+    if ($Mode -eq 'Simulate') { Write-Host '*** MODO SIMULAÇÃO — dados NÃO são da central real ***' -ForegroundColor Magenta }
+    if ($Mode -eq 'DryRun')   { Write-Host '*** DRY-RUN — nenhum comando será enviado à central ***' -ForegroundColor Magenta }
+    return $script:Ctx
+}
+
+function Get-308Context { if (-not $script:Ctx) { throw 'Sessão não iniciada: chame Initialize-308Session' }; $script:Ctx }
+
+function Set-308Serial([string]$Serial) { (Get-308Context).Serial = $Serial }
+
+function Write-308Log {
+    param([string]$Message, [ValidateSet('INFO','WARN','ERROR','DEBUG')][string]$Level = 'INFO')
+    $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'), $Level, $Message
+    if ($script:Ctx) { Add-Content -Path $script:Ctx.LogFile -Value $line -Encoding utf8 }
+    switch ($Level) { 'WARN' { Write-Warning $Message } 'ERROR' { Write-Host $line -ForegroundColor Red } 'DEBUG' { Write-Verbose $line } default { Write-Verbose $line } }
+}
+
+# ------------------------------------------------------------------ proteção
+$script:DestructivePatterns = @(
+    @{ re = '\bof='                                ; why = 'dd/escrita em destino (of=)' },
+    @{ re = '\b(mkfs|mke2fs|make_ext4fs|mkfs\.\w+|newfs_msdos)\b' ; why = 'formatação' },
+    @{ re = '\b(flash_image|fastboot|flash|erase|format|wipe|blkdiscard|sgdisk|fdisk|parted|mmc)\b' ; why = 'flash/erase/particionamento' },
+    @{ re = '\b(rm|mv|cp|ln|chmod|chown|chcon|truncate|tee|touch|mkdir|rmdir)\b' ; why = 'alteração de arquivos' },
+    @{ re = '\b(setenforce|setprop|resetprop|settings\s+put|svc|input\s+(tap|swipe|text|keyevent)|sendevent|reboot|poweroff|halt|kill|killall|pkill)\b' ; why = 'alteração de estado do sistema' },
+    @{ re = '\bmount\b|\bremount\b|\bumount\b'   ; why = 'montagem' },
+    @{ re = '\bpm\s+(install|uninstall|clear|disable|enable|hide|unhide|grant|revoke|set-|reset)' ; why = 'pm destrutivo' },
+    @{ re = '\bam\s+(start|startservice|broadcast|force-stop|kill|stopservice)' ; why = 'am (efeitos colaterais)' },
+    @{ re = '\b(start|stop)\s+\w+'                ; why = 'start/stop de serviço init' },
+    @{ re = '(?<![0-9&])>(?!\s*/dev/null)'        ; why = 'redirecionamento de escrita' },
+    @{ re = '\becho\b.*\s/(sys|proc|dev)/'        ; why = 'escrita em sysfs/procfs/dev' }
+)
+
+function Test-308SafeCommand {
+    param([Parameter(Mandatory)][string]$Command)
+    foreach ($p in $script:DestructivePatterns) {
+        if ($Command -match $p.re) { return [pscustomobject]@{ Safe = $false; Reason = $p.why; Pattern = $p.re } }
+    }
+    [pscustomobject]@{ Safe = $true; Reason = ''; Pattern = '' }
+}
+
+# ------------------------------------------------------------------ redação
+$script:RedactKeys = '(?i)(serial|serialno|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|usb\.serial|boot\.serialno|cid)'
+function Protect-308Text {
+    param([AllowEmptyString()][string]$Text)
+    if (-not $Text) { return $Text }
+    $out = foreach ($line in ($Text -split "`r?`n")) {
+        $isProp = $line -match '^\[(?<k>[^\]]+)\]:\s*\[(?<v>.*)\]$'
+        $pk = if ($isProp) { $Matches['k'] } else { $null }
+        $pv = if ($isProp) { $Matches['v'] } else { $null }
+        if ($isProp -and $pv -and $pk -match $script:RedactKeys) {
+            "[$pk]: [REDACTED]"
+        } elseif ($line -match '^(?<k>Serial|Hardware ID)\s*:\s*\S+' ) {
+            "$($Matches.k)`t: REDACTED"
+        } else {
+            $l = $line -replace '(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b', 'XX:XX:XX:XX:XX:XX'
+            $l = $l -replace '(?i)(androidboot\.serialno|serialno|snum)=\S+', '$1=REDACTED'
+            $l
+        }
+    }
+    return ($out -join "`n")
+}
+
+# ------------------------------------------------------------------ processo com timeout
+function Invoke-308Process {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [string[]]$ArgumentList = @(),
+        [int]$TimeoutSec = 60,
+        [string]$StdOutFile    # se informado, stdout é copiado BYTE A BYTE para o arquivo
+    )
+    $psi = [System.Diagnostics.ProcessStartInfo]::new($FilePath)
+    foreach ($a in $ArgumentList) { $psi.ArgumentList.Add($a) }
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError  = $true
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow  = $true
+    $p = [System.Diagnostics.Process]::new(); $p.StartInfo = $psi
+    $null = $p.Start()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $fs = $null; $copyTask = $null; $outTask = $null
+    if ($StdOutFile) {
+        $fs = [System.IO.File]::Open($StdOutFile, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+        $copyTask = $p.StandardOutput.BaseStream.CopyToAsync($fs)
+    } else {
+        $outTask = $p.StandardOutput.ReadToEndAsync()
+    }
+    $timedOut = -not $p.WaitForExit($TimeoutSec * 1000)
+    if ($timedOut) { try { $p.Kill($true) } catch {} }
+    else { $p.WaitForExit() }
+    try { if ($copyTask) { $copyTask.Wait() } } catch {}
+    if ($fs) { $fs.Flush(); $fs.Dispose() }
+    [pscustomobject]@{
+        ExitCode = if ($timedOut) { -1 } else { $p.ExitCode }
+        StdOut   = if ($outTask) { $outTask.Result } else { '' }
+        StdErr   = $errTask.Result
+        TimedOut = $timedOut
+    }
+}
+
+function Get-308AdbBaseArgs { $c = Get-308Context; if ($c.Serial) { @('-s', $c.Serial) } else { @() } }
+
+# ------------------------------------------------------------------ simulação
+function Get-308FixtureMap {
+    if (-not $script:FixtureMap) {
+        $script:FixtureMap = Get-Content (Join-Path $script:FixtureRoot 'shell_map.json') -Raw | ConvertFrom-Json
+    }
+    $script:FixtureMap
+}
+
+function Get-308SimulatedOutput([string]$Command) {
+    $map = Get-308FixtureMap
+    foreach ($e in $map.entries) {
+        if (($e.PSObject.Properties.Name -contains 'exact' -and $e.exact -eq $Command) -or
+            ($e.PSObject.Properties.Name -contains 'regex' -and $Command -match $e.regex)) {
+            if ($e.PSObject.Properties.Name -contains 'text') { return $e.text }
+            return Get-Content (Join-Path $script:FixtureRoot ('shell\' + $e.file)) -Raw
+        }
+    }
+    Write-308Log "[SIM] sem fixture para: $Command" 'DEBUG'
+    return ''
+}
+
+# ------------------------------------------------------------------ API pública
+function Invoke-308Adb {
+    <# Comando adb de host (connect, devices, get-state...). Nunca para shell. #>
+    param([Parameter(Mandatory)][string[]]$Arguments, [int]$TimeoutSec)
+    $c = Get-308Context
+    if (-not $TimeoutSec) { $TimeoutSec = $c.TimeoutSec }
+    $allowed = 'connect','disconnect','devices','get-state','get-serialno','version','start-server','reconnect'
+    if ($Arguments[0] -notin $allowed) { throw "Invoke-308Adb: subcomando '$($Arguments[0])' não permitido (use Invoke-308Shell/Invoke-308Pull)" }
+    Write-308Log "adb $($Arguments -join ' ')"
+    switch ($c.Mode) {
+        'Simulate' { return [pscustomobject]@{ ExitCode = 0; StdOut = (Get-308SimulatedOutput ("adb " + ($Arguments -join ' '))); StdErr = ''; TimedOut = $false } }
+        'DryRun'   { return [pscustomobject]@{ ExitCode = 0; StdOut = ''; StdErr = ''; TimedOut = $false } }
+    }
+    Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + $Arguments) -TimeoutSec $TimeoutSec
+}
+
+function Test-308DeviceOnline {
+    $c = Get-308Context
+    if ($c.Mode -ne 'Live') { return $true }
+    $r = Invoke-308Adb -Arguments @('get-state') -TimeoutSec 10
+    return ($r.ExitCode -eq 0 -and $r.StdOut.Trim() -eq 'device')
+}
+
+function Restore-308Connection {
+    $c = Get-308Context
+    if ($c.Mode -ne 'Live' -or -not $c.Serial -or $c.Serial -notmatch ':\d+$') { return (Test-308DeviceOnline) }
+    Write-308Log "Reconectando $($c.Serial)" 'WARN'
+    $null = Invoke-308Process -FilePath $c.AdbPath -ArgumentList @('disconnect', $c.Serial) -TimeoutSec 10
+    Start-Sleep -Seconds 2
+    $null = Invoke-308Process -FilePath $c.AdbPath -ArgumentList @('connect', $c.Serial) -TimeoutSec 20
+    return (Test-308DeviceOnline)
+}
+
+function Invoke-308Shell {
+    <# Executa um comando SOMENTE LEITURA na central. Retorna texto (já redigido por padrão). #>
+    param(
+        [Parameter(Mandatory)][string]$Command,
+        [int]$TimeoutSec,
+        [switch]$Raw,            # não redigir
+        [switch]$AllowFailure
+    )
+    $c = Get-308Context
+    if (-not $TimeoutSec) { $TimeoutSec = $c.TimeoutSec }
+    $safe = Test-308SafeCommand $Command
+    if (-not $safe.Safe) {
+        Write-308Log "BLOQUEADO ($($safe.Reason)): $Command" 'ERROR'
+        throw "Comando bloqueado pela proteção 308 OS ($($safe.Reason)): $Command"
+    }
+    Write-308Log "shell: $Command"
+    $text = switch ($c.Mode) {
+        'Simulate' { Get-308SimulatedOutput $Command }
+        'DryRun'   { '' }
+        default {
+            $attempt = 0; $res = $null
+            do {
+                $attempt++
+                $res = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('shell', $Command)) -TimeoutSec $TimeoutSec
+                if ($res.TimedOut -or $res.StdErr -match 'device offline|no devices|device not found|closed') {
+                    Write-308Log "falha (tentativa $attempt): $($res.StdErr.Trim()) timeout=$($res.TimedOut)" 'WARN'
+                    if ($attempt -le $c.Retries) { $null = Restore-308Connection; continue }
+                }
+                break
+            } while ($attempt -le $c.Retries)
+            if (($res.ExitCode -ne 0 -or $res.TimedOut) -and -not $AllowFailure) {
+                Write-308Log "erro: exit=$($res.ExitCode) $($res.StdErr.Trim())" 'WARN'
+            }
+            $res.StdOut
+        }
+    }
+    if (-not $text) { $text = '' }
+    $text = $text -replace "`r`n", "`n"
+    if ($Raw) { return $text }
+    return (Protect-308Text $text)
+}
+
+function Get-308FileHash([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLower() }
+
+function Get-308RemoteHash {
+    <# Retorna @{algo;hash} do arquivo remoto, tentando sha256sum → sha1sum → md5sum (toybox varia). #>
+    param([Parameter(Mandatory)][string]$RemotePath)
+    foreach ($algo in 'sha256sum','sha1sum','md5sum') {
+        $out = Invoke-308Shell -Command "$algo '$RemotePath' 2>/dev/null" -Raw -AllowFailure -TimeoutSec 900
+        if ($out -match '^(?<h>[0-9a-fA-F]{32,64})\s') { return [pscustomobject]@{ Algo = $algo; Hash = $Matches.h.ToLower() } }
+    }
+    return $null
+}
+
+function Get-308LocalHashAlgo([string]$Path, [string]$Algo) {
+    $map = @{ sha256sum = 'SHA256'; sha1sum = 'SHA1'; md5sum = 'MD5' }
+    (Get-FileHash -LiteralPath $Path -Algorithm $map[$Algo]).Hash.ToLower()
+}
+
+function Invoke-308Pull {
+    <# Copia um arquivo da central preservando os bytes (adb pull). Retorna registro de manifesto. #>
+    param([Parameter(Mandatory)][string]$Remote, [Parameter(Mandatory)][string]$Local, [int]$TimeoutSec = 600, [switch]$VerifyRemote)
+    $c = Get-308Context
+    $safe = Test-308SafeCommand $Remote
+    if (-not $safe.Safe -or $Remote -notmatch '^/') { throw "Caminho remoto inválido: $Remote" }
+    New-Item -ItemType Directory -Force -Path (Split-Path $Local -Parent) | Out-Null
+    $rec = [ordered]@{ remote = $Remote; local = $Local; status = 'pending'; size = $null; sha256 = $null; remote_algo = $null; remote_hash = $null; simulated = $c.Simulated }
+    Write-308Log "pull: $Remote -> $Local"
+    switch ($c.Mode) {
+        'DryRun' { $rec.status = 'dry-run'; return [pscustomobject]$rec }
+        'Simulate' {
+            $fx = Join-Path $script:FixtureRoot ('files' + ($Remote -replace '/', '\'))
+            if (Test-Path $fx) { Copy-Item $fx $Local -Force }
+            else { [System.IO.File]::WriteAllBytes($Local, [System.Text.Encoding]::UTF8.GetBytes("SIMULATED placeholder for $Remote`n")) }
+        }
+        default {
+            $tmp = "$Local.part"
+            $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
+            if ($r.ExitCode -ne 0 -or -not (Test-Path $tmp)) {
+                $rec.status = 'failed'; $rec.error = ($r.StdErr.Trim()); Write-308Log "pull falhou: $Remote $($r.StdErr)" 'WARN'
+                return [pscustomobject]$rec
+            }
+            Move-Item $tmp $Local -Force
+        }
+    }
+    $rec.size = (Get-Item $Local).Length
+    $rec.sha256 = Get-308FileHash $Local
+    $rec.status = 'ok'
+    if ($VerifyRemote -and $c.Mode -eq 'Live') {
+        $rh = Get-308RemoteHash $Remote
+        if ($rh) {
+            $rec.remote_algo = $rh.Algo; $rec.remote_hash = $rh.Hash
+            if ((Get-308LocalHashAlgo $Local $rh.Algo) -ne $rh.Hash) { $rec.status = 'hash-mismatch'; Write-308Log "HASH DIVERGENTE: $Remote" 'ERROR' }
+        } else { $rec.status = 'ok-unverified' }
+    }
+    return [pscustomobject]$rec
+}
+
+function Invoke-308StreamToFile {
+    <# Lê um bloco/arquivo remoto via 'adb exec-out' gravando stdout BYTE A BYTE (sem pipeline PowerShell).
+       Usado para partições, onde 'adb pull' de /dev/block não é confiável. Comando remoto passa pela guarda. #>
+    param([Parameter(Mandatory)][string]$RemoteCommand, [Parameter(Mandatory)][string]$Local, [int]$TimeoutSec = 3600)
+    $c = Get-308Context
+    $safe = Test-308SafeCommand $RemoteCommand
+    if (-not $safe.Safe) { throw "Comando bloqueado ($($safe.Reason)): $RemoteCommand" }
+    Write-308Log "exec-out: $RemoteCommand -> $Local"
+    switch ($c.Mode) {
+        'DryRun'   { return [pscustomobject]@{ ExitCode = 0; TimedOut = $false; StdErr = ''; DryRun = $true } }
+        'Simulate' {
+            # bytes determinísticos (todos os valores 0..255, incluindo \r \n \x1a) — exercita a preservação binária
+            $len = 65536; $buf = [byte[]]::new($len)
+            $seed = [System.Text.Encoding]::UTF8.GetBytes($RemoteCommand) | Measure-Object -Sum | Select-Object -ExpandProperty Sum
+            for ($i = 0; $i -lt $len; $i++) { $buf[$i] = [byte](($i * 31 + $seed) % 256) }
+            [System.IO.File]::WriteAllBytes($Local, $buf)
+            return [pscustomobject]@{ ExitCode = 0; TimedOut = $false; StdErr = '' }
+        }
+    }
+    Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('exec-out', $RemoteCommand)) -TimeoutSec $TimeoutSec -StdOutFile $Local
+}
+
+function Save-308Json {
+    param([Parameter(Mandatory)]$Object, [Parameter(Mandatory)][string]$Name)
+    $c = Get-308Context
+    $path = Join-Path $c.SessionDir $Name
+    $wrapped = [ordered]@{ simulated = $c.Simulated; mode = $c.Mode; generated = (Get-Date).ToString('s'); data = $Object }
+    $wrapped | ConvertTo-Json -Depth 10 | Set-Content -Path $path -Encoding utf8
+    Write-308Log "salvo $Name"
+    return $path
+}
+
+function Save-308Text {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [Parameter(Mandatory)][string]$Name)
+    $c = Get-308Context
+    $path = Join-Path $c.SessionDir $Name
+    New-Item -ItemType Directory -Force -Path (Split-Path $path -Parent) | Out-Null
+    $hdr = if ($c.Simulated) { "# SIMULADO — não são dados da central real`n" } else { '' }
+    Set-Content -Path $path -Value ($hdr + $Text) -Encoding utf8
+    return $path
+}
+
+function Read-308Json([string]$Name) {
+    $c = Get-308Context
+    $p = Join-Path $c.SessionDir $Name
+    if (-not (Test-Path $p)) { return $null }
+    Get-Content $p -Raw | ConvertFrom-Json
+}
+
+function Get-308FreeBytes([string]$Path) {
+    $full = (Resolve-Path $Path).Path
+    $drive = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($full))
+    return $drive.AvailableFreeSpace
+}
+
+function ConvertFrom-308Partitions {
+    <# Interpreta /proc/partitions + listagem by-name. Não presume nomes: tudo vem da saída. #>
+    param([string]$ProcPartitions, [string]$ByNameListing, [string]$ByNameDir)
+    $blocks = @{}
+    foreach ($l in ($ProcPartitions -split "`n")) {
+        if ($l -match '^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*$') {
+            $blocks[$Matches[4]] = [pscustomobject]@{ major = [int]$Matches[1]; minor = [int]$Matches[2]; size_bytes = [int64]$Matches[3] * 1024; dev = $Matches[4] }
+        }
+    }
+    $named = @()
+    foreach ($l in ($ByNameListing -split "`n")) {
+        if ($l -match '(?<name>[\w\-\.]+)\s+->\s+(?<target>/dev/block/(?<dev>\S+))\s*$') {
+            $b = $blocks[$Matches.dev]
+            $named += [pscustomobject]@{
+                name = $Matches.name; device = $Matches.target; dev = $Matches.dev
+                path = if ($ByNameDir) { "$ByNameDir/$($Matches.name)" } else { $null }
+                size_bytes = if ($b) { $b.size_bytes } else { $null }
+            }
+        }
+    }
+    [pscustomobject]@{ blocks = @($blocks.Values | Sort-Object major, minor); named = $named }
+}
+
+function Get-308MapHash($PartitionMap) {
+    $canon = ($PartitionMap.named | Sort-Object name | ForEach-Object { "$($_.name)|$($_.dev)|$($_.size_bytes)" }) -join "`n"
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $h = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canon))
+    return (($h | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 16)
+}
+
+Export-ModuleMember -Function *-308*

@@ -1,0 +1,4 @@
+Filesystem            1K-blocks    Used Available Use% Mounted on
+/dev/block/by-name/system  1998672 1296120    702552  65% /system
+/dev/block/by-name/UDISK  26214400 8703180  17511220  34% /data
+/dev/block/by-name/cache    507904   12340    495564   3% /cache

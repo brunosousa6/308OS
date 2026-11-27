@@ -1,0 +1,43 @@
+{
+  "simulated": true,
+  "source": "docs/diagnostico_inicial.md (2026-11-26); campos 'placeholder' são inventados para teste",
+  "model": "QUAD-CORE T3 k2001-nwd",
+  "device": "t3-k2001-nwd",
+  "board": "exdroid",
+  "platform": "t3",
+  "hardware": "sun8iw11p1",
+  "abi": [
+    "armeabi-v7a",
+    "armeabi"
+  ],
+  "android": "7.1.1",
+  "sdk": 25,
+  "build": "K2001N_LTDZ_S212101.20230220.092923",
+  "fingerprint": "Allwinner/t3_k2001_nwd/t3-k2001-nwd:7.1.1/NMF27D/20221228:user/test-keys",
+  "security_patch": "2017-03-05",
+  "build_type": "user",
+  "debuggable": true,
+  "adb_root": true,
+  "screen": {
+    "width": 1024,
+    "height": 600,
+    "density": 160
+  },
+  "ram_kb": 2097152,
+  "storage": {
+    "data_gb": 25,
+    "data_free_gb": 17,
+    "system_gb": 1.9,
+    "system_free_mb": 686
+  },
+  "wifi": "xradio:xr829",
+  "last_known_ip": "10.218.76.34",
+  "kernel": "placeholder: 3.10.65",
+  "third_party_apps": [
+    "com.spotify.music",
+    "com.google.android.apps.maps",
+    "gb.xxy.hr",
+    "com.pittvandewitt.viperfx",
+    "org.prowl.torque"
+  ]
+}

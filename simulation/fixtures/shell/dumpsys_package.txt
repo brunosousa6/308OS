@@ -1,0 +1,5 @@
+SIMULATED dumpsys output - the real structure (activities, services, receivers, permissions)
+of NWD packages is UNKNOWN until collected from the head unit. No intents/actions are invented here.
+Packages:
+  Package [SIMULATED]
+    versionName=SIMULATED

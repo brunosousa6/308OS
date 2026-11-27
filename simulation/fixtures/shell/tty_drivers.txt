@@ -1,0 +1,4 @@
+/dev/tty             /dev/tty        5       0 system:/dev/tty
+/dev/console         /dev/console    5       1 system:console
+uart                 /dev/ttyS       4 64-71 serial
+pty_slave            /dev/pts      136 0-1048575 pty:slave

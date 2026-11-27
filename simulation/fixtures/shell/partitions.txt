@@ -1,0 +1,13 @@
+major minor  #blocks  name
+
+  93        0      16384 nanda
+  93        8      16384 nandb
+  93       16      32768 nandc
+  93       24    2097152 nandd
+  93       32      16384 nande
+  93       40      32768 nandf
+  93       48     524288 nandg
+  93       56      16384 nandh
+  93       64      16384 nandi
+  93       72   26214400 nandj
+ 179        0   30535680 mmcblk0

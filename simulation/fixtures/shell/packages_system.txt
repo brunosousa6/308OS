@@ -1,0 +1,16 @@
+package:/system/priv-app/NwdKernel/NwdKernel.apk=com.nwd.kernel
+package:/system/app/NwdMyCar/NwdMyCar.apk=com.nwd.mycar
+package:/system/app/CanSetting/CanSetting.apk=com.nwd.can.setting
+package:/system/app/CanHelp/CanHelp.apk=com.nwd.can.help
+package:/system/app/AudioSet/AudioSet.apk=com.nwd.audioset
+package:/system/app/Radio/Radio.apk=com.nwd.radio
+package:/system/app/RadioService/RadioService.apk=com.nwd.radio.service
+package:/system/app/BtMusic/BtMusic.apk=com.nwd.bt.music
+package:/system/app/NwdPhone/NwdPhone.apk=com.nwd.android.phone
+package:/system/app/BackCar/BackCar.apk=com.nwd.backcar
+package:/system/priv-app/SettingService/SettingService.apk=com.nwd.setting.service
+package:/system/app/FactorySetting/FactorySetting.apk=com.nwd.factory.setting
+package:/system/app/WholeMachine/WholeMachine.apk=com.nwd.whole.machine
+package:/system/app/CarSetting/CarSetting.apk=com.android.car.setting
+package:/system/app/Launcher2/Launcher2.apk=com.android.launcher
+package:/system/priv-app/Settings/Settings.apk=com.android.settings
