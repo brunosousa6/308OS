@@ -30,11 +30,32 @@ if ($Simulate) { $common.Simulate = $true }
 if ($DryRun)   { $common.DryRun = $true }
 
 $steps = [ordered]@{}
+$script:DeviceLost = $false
 function Step([int]$n, [string]$name, [scriptblock]$body) {
     if ($n -lt $SkipTo) { return }
     Write-Host "`n━━ [$n] $name" -ForegroundColor Cyan
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    try { & $body; $steps["$n"] = @{ name = $name; status = 'ok'; sec = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
+    # Etapas 2–8 falam com a central: em Live, conferir conexão antes (e depois). Sem conexão a etapa NÃO é 'ok'
+    # (em 2026-11-27 o Wi-Fi caiu no passo 4 e os passos 5–6 gravaram arquivos vazios marcados como ok).
+    $needsDevice = ($mode -eq 'Live' -and $n -ge 2 -and $n -le 8)
+    if ($needsDevice) {
+        if ($script:DeviceLost -or -not ((Test-308DeviceOnline) -or (Restore-308Connection))) {
+            $script:DeviceLost = $true
+            $steps["$n"] = @{ name = $name; status = 'offline'; error = 'central offline: etapa não executada (rode de novo com -SkipTo)'; sec = 0 }
+            Write-308Log "passo $n pulado: central offline" 'ERROR'
+            return
+        }
+    }
+    try {
+        & $body
+        $st = 'ok'
+        if ($needsDevice -and -not ((Test-308DeviceOnline) -or (Restore-308Connection))) {
+            $script:DeviceLost = $true; $st = 'interrompido'
+            Write-308Log "passo ${n}: conexão perdida durante a etapa; dados possivelmente incompletos" 'ERROR'
+        }
+        $steps["$n"] = @{ name = $name; status = $st; sec = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
+        if ($st -ne 'ok') { $steps["$n"].error = 'conexão perdida durante a etapa; refazer com -SkipTo' }
+    }
     catch {
         $steps["$n"] = @{ name = $name; status = 'error'; error = $_.Exception.Message; sec = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
         Write-308Log "passo $n falhou: $($_.Exception.Message)" 'ERROR'

@@ -445,7 +445,15 @@ function Invoke-308Pull {
         }
         default {
             $tmp = "$Local.part"
-            $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
+            $attempt = 0
+            do {   # queda de Wi-Fi: reconectar e repetir (pull é leitura, idempotente)
+                $attempt++
+                $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
+                $lost = $r.TimedOut -or ($r.StdErr -match 'device offline|no devices|not found|closed|failed to get feature set')
+                if ($r.ExitCode -eq 0 -or -not $lost -or $attempt -gt $c.Retries) { break }
+                Write-308Log (Protect-308Text "pull: conexão perdida (tentativa $attempt), reconectando") 'WARN'
+                if (-not (Restore-308Connection)) { Start-Sleep -Seconds 3 }
+            } while ($true)
             if ($r.ExitCode -ne 0 -or -not (Test-Path $tmp)) {
                 $rec.status = 'failed'; $rec.error = (Protect-308Message $r.StdErr.Trim()); Write-308Log "pull falhou: $Remote $($r.StdErr)" 'WARN'
                 return [pscustomobject]$rec
