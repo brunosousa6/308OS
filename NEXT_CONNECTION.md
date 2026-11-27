@@ -78,6 +78,14 @@ pwsh scripts/10_observe_nwd.ps1 -SessionDir diagnostics\session_<...> -Snapshot 
 ```
 - [ ] Provocar os eventos **fisicamente**: engatar a ré, usar os botões do volante, girar o volume, abrir uma porta. **Nunca** usar `am broadcast` ou `input`, que a guarda recusa.
 
+## 4b. Projeção: Mini Ultra e Headunit Reloaded, só observação (15 min, carro parado)
+Base: [ANDROID_AUTO.md](docs/architecture/ANDROID_AUTO.md) §1. A coleta já mostrou `18d1:4ee1 "VehiConn"` → `18d1:2d00` (AOA) → HUR `Player`.
+- [ ] Anotar o **SKU** do Mini Ultra (etiqueta/caixa) e a porta USB física usada.
+- [ ] Com o dongle na porta: `-Snapshot dongle_on`. Depois remover (`-Snapshot dongle_off`) e reconectar (`-Snapshot dongle_again`). Verificar se o "VehiConn" some e volta.
+- [ ] Se a projeção abrir, conferir: imagem, toque, áudio, microfone, retorno da ré, 10 min estável, reconexão e retorno após ACC off/on. Ver se o force-stop do HUR vem de `com.nwd.kernel.setting`.
+- [ ] Repetir com o telefone por **cabo de dados**, na mesma porta, sem o dongle.
+- Não instalar nem configurar apps, não mexer no Wi-Fi. O LED do dongle indica só alimentação.
+
 ## 5. Teste do APK 308 OS — ⚠️ AGUARDA DECISÃO DO USUÁRIO
 `adb install` **escreve na central** (em `/data/app`). Isso contraria o objetivo desta conexão, que é só leitura, e não passa pela guarda.
 Executar este passo só se o usuário tiver decidido incluí-lo, e **depois** de o passo 08 dar ÍNTEGRO.

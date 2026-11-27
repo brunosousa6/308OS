@@ -77,7 +77,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 | Não existe firmware de recuperação para a K2001N NWD | Central inutilizada se algo der errado | Nenhuma escrita em partições; backup próprio primeiro; FEL a investigar |
 | ADB por Wi-Fi intermitente | Sessão de coleta interrompida | Retry/reconexão nos scripts; preferir cabo; não mexer no Wi-Fi pelo app |
 | Protocolo NWD/MCU desconhecido | Sem dados reais do carro | nwd-re + provider OBD-II independente |
-| Mali-400 (somente GLES 2.0) | Android ≥ 12 inviável | Mirar 7.1 (ROM) e 10/11 (pesquisa) |
+| Mali-400 (GLES 2.0) + kernel BSP 3.10 + integrações NWD | Android recente improvável nesta central (a GPU sozinha não impede: lima/GloDroid) | Mirar 7.1 (ROM) e 10/11 (pesquisa); ver KERNEL_RESEARCH |
 | Hooks globais (RTK/Context Mode) alteram saídas | Decisão tomada sobre saída truncada | Filtros com perda excluídos; avisos `rtk recall`; reversão no ADR-005 |
 
 ## Próximos passos
@@ -92,6 +92,21 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-27 — Fase 1B (esteira offline): E3 e E5, documentação a partir da coleta
+- **E5 · Android Auto (observado na coleta):**
+  - O **Headunit Reloaded 8.2** (`gb.xxy.hr`) está instalado e integrado à NWD (`sys.nwd.mic.pkg`, `navi_set_by_app`).
+  - O logcat registra um aparelho USB `18d1:4ee1 Google/VehiConn` que troca para `18d1:2d00` (AOA, "Android Accessory Interface"). O HUR abre por `USB_DEVICE_ATTACHED` e o `Player` roda ~31 min com foco de áudio.
+  - O "VehiConn" é **provavelmente o dongle** (inferido). A projeção é provável, não comprovada.
+  - Sem fio nativo: o HUR registra `wireless AA unsupported: P2P group info null`.
+  - ZLink só existe em propriedades, sem pacote. AutoKit/TLink: ausentes.
+  - O `com.nwd.kernel.setting` (pid 7268) força a parada do HUR na troca de fonte (inferido).
+- **E3 · HARDWARE/KERNEL:**
+  - Matriz por componente com evidência, dependência, ação e teste faltante.
+  - USB host (EHCI0–2, barramento 002 do dongle) separado do periférico (UDC0, VID `1f3a`).
+  - SELinux não compilado; eMMC com `mmcblk0boot0/1`; device tree vazio; `dmesg` curto.
+  - Corrigida a afirmação de que "Mali-400 = Android ≥ 12 inviável": a GPU limita, mas o bloqueio real é o conjunto kernel 3.10, NWD, recuperação e RAM.
+- NEXT_CONNECTION §4b: roteiro de bancada do Mini Ultra (SKU; com/sem dongle; cabo de dados).
 
 ### 2026-11-27 13:10 — 1ª conexão real, somente leitura (`e253537`)
 - **Conexão:** o usuário liberou o acesso. Primeiro pelo IP 10.218.76.34; depois a central foi movida para **192.168.1.127**.
