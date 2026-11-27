@@ -17,10 +17,13 @@ $mode = if ($Simulate) { 'Simulate' } elseif ($DryRun) { 'DryRun' } else { 'Live
 $ctx = Initialize-308Session -Mode $mode -SessionDir $SessionDir -TimeoutSec $TimeoutSec
 
 if ($Ip) {
+    # exige 4 octetos decimais sem zeros à esquerda (TryParse aceitaria '10.1', '0x7f.1', '010.1.1.1')
+    $oct = '(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)'
     $parsed = $null
-    if (-not [System.Net.IPAddress]::TryParse($Ip, [ref]$parsed) -or $parsed.AddressFamily -ne 'InterNetwork') { throw "IP inválido: $Ip" }
+    if ($Ip -notmatch "^$oct(\.$oct){3}$" -or -not [System.Net.IPAddress]::TryParse($Ip, [ref]$parsed) -or $parsed.AddressFamily -ne 'InterNetwork') { throw 'IP inválido: informe IPv4 com 4 octetos decimais (ex.: 10.0.0.2)' }
+    $Ip = $parsed.ToString()
 }
-$result = [ordered]@{ ip = $Ip; port = $Port; serial = $null; tcp_ok = $null; state = $null; model_ok = $null; root = $null; device = $null; sdk = $null; attempts = 0 }
+$result = [ordered]@{ ip = $(if ($Ip) { '<IP>' } else { $null }); port = $Port; serial_redacted = $true; serial = $null; tcp_ok = $null; state = $null; model_ok = $null; root = $null; device = $null; sdk = $null; attempts = 0 }
 
 if ($Ip) {
     $target = "${Ip}:$Port"
@@ -48,7 +51,7 @@ if ($Ip) {
     Set-308Serial ($devs[0] -split '\s+')[0]
 }
 
-$result.serial = (Get-308Context).Serial
+$result.serial = if ((Get-308Context).Serial) { '<SERIAL>' } else { $null }   # o real fica só na memória do contexto
 $result.state = if (Test-308DeviceOnline) { 'device' } else { 'offline' }
 if ($result.state -ne 'device' -and $mode -eq 'Live') { Save-308Json $result 'connection.json' | Out-Null; Write-308Log 'Central não está no estado device' 'ERROR'; exit 4 }
 

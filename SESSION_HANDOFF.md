@@ -17,7 +17,7 @@
 `tools/agent_models.py` · `tools/hook_compat.py` · `tools/token_savings.py`
 
 ## Testes (último resultado)
-Python 57/57 · PowerShell 55/55 · Android JVM 31/31 (`testEvalDebugUnitTest`), lint sem NewApi.
+Python 70/70 · PowerShell 111/111 · Android JVM 31/31 (`testEvalDebugUnitTest`), lint sem NewApi.
 
 ## Bloqueios
 Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
@@ -25,7 +25,8 @@ Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
 ## Decisões pendentes do usuário
 1. Superpowers e Context Mode: manter após medir `/context` numa sessão nova?
 2. Conexão OBD real (`--obd-host`) só quando houver adaptador e autorização; nunca testada em hardware.
-3. Efeitos globais: o WebFetch fica negado em todos os projetos (o agente `web-fetch` deixa de funcionar); a chave `autoMode.allow` foi removida do settings global. Manter ou reverter? (ADR-005)
+3. Passo 5 do NEXT_CONNECTION (`adb install` do APK eval): incluir na 1ª conexão ou adiar? Escreve na central.
+4. Efeitos globais: o WebFetch fica negado em todos os projetos (o agente `web-fetch` deixa de funcionar); a chave `autoMode.allow` foi removida do settings global. Manter ou reverter? (ADR-005)
 
 ## Próxima ação
 1. Nova sessão: `/context` para confirmar o MCP do Context Mode e o custo fixo; `python tools/hook_compat.py` se RTK/Context Mode forem atualizados.

@@ -32,36 +32,68 @@ Executa as etapas 01→06 e 09. Gera `diagnostics/session_*/REPORT.md`.
 - [ ] Confirmar se `apks/` contém os APKs NWD. Se algum vier sem `classes.dex` (odexado), coletar também `oat/arm/*.odex` (listado em `packages.json → dir_listing`).
 
 ## 3. Revisão do mapa e backup de partições (20–60 min) — exige decisão do usuário
-Somente depois de revisar o mapa de partições do REPORT:
+Somente depois de revisar o mapa de partições do REPORT, **na mesma sessão** do passo 2:
 ```powershell
 pwsh scripts/run_diagnostics.ps1 -Ip <IP> -SessionDir diagnostics\session_<...> -SkipTo 7 -Backup -Authorize -MapHash <hash> [-Partitions boot,env,...]
 ```
-- [ ] Ordem sugerida: partições pequenas e críticas primeiro (boot0/uboot/boot-resource/env/boot/recovery/misc/private/frp), depois `system`.
-- [ ] `UDISK`/`/data` fica de fora por padrão (dados pessoais e 25 GB).
-- [ ] O passo 08 precisa terminar **ÍNTEGRO**. Partições `ok-unverified` (sem sha256sum na central) devem ser lidas **duas vezes** e comparadas: `python -m toolkit fw compare-images a.img b.img`.
+O que o 07 faz antes do primeiro `dd`:
+- **Conexão:** conecta com o `-Ip` (o passo 1 é pulado no `-SkipTo 7`).
+- **Pré-voo:** aborta se a central não estiver online, se `ro.product.device` não for `t3-k2001-nwd`, ou se o hash atual de `/proc/partitions` divergir do mapa da sessão.
+  - Mapa velho ou sem hash: rodar de novo `pwsh scripts/03_map_partitions.ps1 -SessionDir diagnostics\session_<...>` e revisar o MapHash novo.
+- **Reconexão:** se a conexão cair durante uma partição, reconecta e relê, até `-MaxRetries` vezes (padrão 2, máximo 5). A leitura é idempotente.
+
+Notas:
+- [ ] A ordem segue o mapa; `-Partitions` só escolhe **quais** partições. Para garantir as pequenas primeiro, faça duas execuções: a primeira com `-Partitions boot0,uboot,boot-resource,env,boot,recovery,misc` e a segunda sem `-Partitions`.
+- [ ] Ficam **de fora por padrão**, pelo ponto de montagem e pelo nome: `UDISK`, `userdata`, `data`, `cache`, `frp`, `private`, `metadata` (também com sufixo `_a`/`_b`).
+  - O motivo da exclusão fica em `manifest.excluded`.
+  - Incluir essas partições só com `07_backup_partitions.ps1 -IncludePersonalData`, chamado direto. O `run_diagnostics` **não** tem essa flag nem `-OutDir`.
+- [ ] O passo 08 termina com:
+  - **ÍNTEGRO** (exit 0): todas as partições não pessoais do mapa ok, com `sha256sum` conferido na central.
+  - **PARCIAL** (exit 2): subconjunto via `-Partitions`, `md5sum`/`sha1sum` ou `ok-unverified`.
+  - **PROBLEMAS** (exit 1): falha de leitura ou hash divergente.
+  - Só ÍNTEGRO conta como backup completo.
+- [ ] Partição `ok-unverified` (sem `sha256sum` na central): fazer uma segunda leitura **em outro diretório**, porque no mesmo `OutDir` o `.img` é sobrescrito. Depois comparar:
+  ```powershell
+  pwsh scripts/07_backup_partitions.ps1 -Ip <IP> -SessionDir diagnostics\session_<...> -Authorize -MapHash <hash> -Partitions <nome> -OutDir backups\releitura_<nome>
+  python -m toolkit fw compare-images <backup>\<nome>.img backups\releitura_<nome>\<nome>.img
+  ```
 - [ ] Copiar o diretório de backup para **dois** meios offline. Nunca enviar a repositório.
+- [ ] Não reutilizar um `SessionDir` em outro modo (Simulate/DryRun sobre uma sessão real): o script aborta de propósito.
 
 ## 4. Engenharia reversa NWD, só observação (10 min)
-Comandos somente leitura, digitados com `Invoke-308Shell` ou `adb shell`:
-- [ ] `dumpsys activity services com.nwd` → serviços em execução.
-- [ ] `ls -l /proc/<pid>/fd` dos processos `com.nwd.*` (via `ps -A | grep nwd`) → **qual /dev/ttyS* o MCU usa**.
-- [ ] `logcat -d -b all | grep -i -E "nwd|mcu|can"` durante: engatar a ré, usar os botões do volante, girar o volume, abrir uma porta. **Não** usar `am broadcast`/`input`.
-- [ ] `dumpsys media_session` → o rádio/BT NWD publicam MediaSession?
-- [ ] `iw list` ou `cat /proc/net/wireless`, mais as bandas do XR829 → confirmar 2,4 vs 5 GHz.
-- [ ] `getprop | grep -i multiwindow` e `settings get global enable_freeform_support` → suporte a tela dividida.
+**Não usar `adb shell` à mão**: ele não passa pela guarda. Tudo pelo script 10, que só envia leituras da lista de permissões e faz os filtros no PC:
+```powershell
+pwsh scripts/10_observe_nwd.ps1 -SessionDir diagnostics\session_<...>
+```
+Coleta:
+- serviços `com.nwd` (`dumpsys activity services`);
+- `dumpsys media_session`;
+- processos e os **nós `/dev/*` abertos por `com.nwd.*`** (`ls -l /proc/<pid>/fd`), que indicam a porta do MCU, não o protocolo;
+- `logcat -d` completo e o filtrado (`nwd|mcu|can|backcar|reverse`);
+- propriedades multiwindow/freeform, `iw list` e `/proc/net/wireless`.
 
-## 5. Teste do APK 308 OS (opcional, 10 min, reversível)
-- [ ] Usar **somente** o flavor `eval` (sem `category.HOME`, não altera o launcher padrão):
+Resumo em `nwd_observe.json`. Durante cada ação no carro, grave um despejo do logcat com rótulo:
+```powershell
+pwsh scripts/10_observe_nwd.ps1 -SessionDir diagnostics\session_<...> -Snapshot re_engatada   # depois: volante, volume, porta
+```
+- [ ] Provocar os eventos **fisicamente**: engatar a ré, usar os botões do volante, girar o volume, abrir uma porta. **Nunca** usar `am broadcast` ou `input`, que a guarda recusa.
+
+## 5. Teste do APK 308 OS — ⚠️ AGUARDA DECISÃO DO USUÁRIO
+`adb install` **escreve na central** (em `/data/app`). Isso contraria o objetivo desta conexão, que é só leitura, e não passa pela guarda.
+Executar este passo só se o usuário tiver decidido incluí-lo, e **depois** de o passo 08 dar ÍNTEGRO.
+- [ ] Usar **somente** o flavor `eval`, sem `category.HOME`, que não altera o launcher padrão:
       `cd android; gradlew assembleEvalDebug` → `adb install android/app/build/outputs/apk/eval/debug/app-eval-debug.apk`.
-      **Nunca** instalar o flavor `launcher` nesta conexão (no 7.1 ele pode anular o HOME padrão e afetar o retorno da ré).
+      **Nunca** instalar o flavor `launcher` nesta conexão: no 7.1 ele pode anular o HOME padrão e afetar o retorno da ré.
 - [ ] **Não** usar o botão Wi-Fi das configurações rápidas do 308 OS durante a sessão: desligar o Wi-Fi derruba o ADB.
 - [ ] Abrir pelo ícone. Validar escala a 1024×600, fluidez e memória (tela Diagnóstico).
 - [ ] Testar a ré com o 308 OS em primeiro plano: a câmera precisa continuar aparecendo.
 - [ ] Remover depois, se preferir: `adb uninstall br.os308.shell`.
 
 ## Proibido nesta conexão
-flash, erase, format, `dd of=`, remount rw, `setprop`, `pm disable/uninstall` de apps NWD, atualização de MCU, desbloqueio de bootloader e
-`am broadcast` para o MCU. As ferramentas bloqueiam esses comandos; não contorne a proteção.
+- **Comandos:** flash, erase, format, `dd of=`, remount rw, `setprop`, `settings put`, `pm disable/uninstall` de apps NWD.
+- **Operações:** atualização de MCU, desbloqueio de bootloader, `am broadcast`/`input` e `adb shell` à mão.
+- **Como os scripts protegem:** só enviam comandos de uma **lista de permissões**, sem metacaracteres de shell (`tests/guard_vectors.json`). Uma lista de permissões reduz o risco, mas não é prova: não contorne a proteção e não rode comandos fora dos scripts.
+- **Se o pré-voo do 07 abortar:** não force. Revise a causa (aparelho errado, mapa velho, offline) e rode de novo o 03.
 
 ## Depois da conexão
 - **Purgar as cópias locais das saídas `adb`:** o RTK (recall SQLite) e o Context Mode (`~/.context-mode`) guardam saídas brutas, que podem ter serial ou MAC.

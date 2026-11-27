@@ -44,8 +44,12 @@ $manifest = @()
 if (-not $NoPull) {
     foreach ($r in $selected) {
         $local = Join-Path $ctx.SessionDir ('vendor_files' + ($r -replace '/', '\'))
-        $manifest += Invoke-308Pull -Remote $r -Local $local
+        try { $manifest += Invoke-308Pull -Remote $r -Local $local }
+        catch {   # um caminho recusado (espaço, metacaractere) ou falha isolada não aborta o passo: fica registrado
+            Write-308Log "pull recusado/falhou: $r — $($_.Exception.Message)" 'WARN'
+            $manifest += [pscustomobject]@{ remote = $r; local = $local; status = 'refused'; error = (Protect-308Message $_.Exception.Message); simulated = $ctx.Simulated }
+        }
     }
 }
 Save-308Json ([ordered]@{ inventory_line_counts = $inventory; selected = $selected; pulled = $manifest }) 'vendor_files.json' | Out-Null
-Write-Host "Copiados: $(@($manifest | Where-Object status -like 'ok*').Count) / $($manifest.Count)"
+Write-Host "Copiados: $(@($manifest | Where-Object status -like 'ok*').Count) / $($manifest.Count) (recusados/falhos: $(@($manifest | Where-Object { $_.status -in 'refused','failed' }).Count))"

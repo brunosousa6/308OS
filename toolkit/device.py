@@ -34,8 +34,13 @@ DESTRUCTIVE = [
     (r"(?<![0-9&])>(?!\s*/dev/null)", "redirecionamento de escrita"),
     (r"\becho\b.*\s/(sys|proc|dev)/", "escrita em sysfs/procfs/dev"),
 ]
-REDACT_KEYS = re.compile(r"(?i)(serial|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|cid)")
+REDACT_KEYS = re.compile(r"(?i)(serial|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|cid|net\.hostname)")
 MAC = re.compile(r"(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b")
+# paridade com Protect-308Text (scripts/lib/Adb308.psm1); vetores em tests/redact_vectors.json
+_NET_HOSTNAME = re.compile(r"(?i)(\bnet\.hostname\s*[=:]\s*)\S+")
+_ANDROID_HOST = re.compile(r"(?i)\bandroid-[0-9a-f]{8,}\b")
+_MAC12 = re.compile(r"(?i)(\b[\w.\-]*mac[\w.\-]*\s*[=:]\s*)[0-9a-f]{12}\b")
+_IMEI = re.compile(r"(?<!\d)\d{15}(?!\d)")
 
 
 class BlockedCommand(PermissionError):
@@ -54,6 +59,8 @@ _PROP = re.compile(r"^[A-Za-z0-9_.\-]+$")
 _DD = re.compile(r"^dd if=/dev/block/[A-Za-z0-9_./\-]+ bs=[0-9]+$")
 _FIND_BAD = {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"}
 _HASHERS = {"sha256sum", "sha1sum", "md5sum"}
+_LOGCAT_BUF = {"main", "system", "radio", "events", "crash", "all"}
+_LOGCAT_FMT = {"brief", "time", "threadtime"}
 
 
 def _check_allowlist(cmd: str) -> str:
@@ -102,7 +109,37 @@ def _check_allowlist(cmd: str) -> str:
     if head == "cmd":
         return "" if args[:2] == ["package", "resolve-activity"] and all(_FLAG.match(a) or _WORD.match(a) for a in args[2:]) else "cmd: só 'cmd package resolve-activity'"
     if head == "dumpsys":
-        return "" if len(args) == 2 and args[0] == "package" and _PROP.match(args[1]) else "dumpsys: só 'dumpsys package <pacote>'"
+        if len(args) == 2 and args[0] == "package" and _PROP.match(args[1]):
+            return ""
+        if args[:2] == ["activity", "services"] and len(args) <= 3 and all(_PROP.match(a) for a in args[2:]):
+            return ""
+        if args == ["media_session"]:
+            return ""
+        return "dumpsys: só 'package <p>', 'activity services [p]' ou 'media_session'"
+    if head == "ps":
+        return "" if all(_FLAG.match(a) for a in args) else "ps: só flags"
+    if head == "logcat":
+        # só despejo (-d); recusa -c (limpa), -f/-r/-n (grava arquivo), -G/-P (altera buffer/prune)
+        if "-d" not in args:
+            return "logcat: exige -d (despejo, não contínuo)"
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "-d":
+                i += 1
+            elif a == "-b" and i + 1 < len(args) and args[i + 1] in _LOGCAT_BUF:
+                i += 2
+            elif a == "-v" and i + 1 < len(args) and args[i + 1] in _LOGCAT_FMT:
+                i += 2
+            elif a == "-t" and i + 1 < len(args) and args[i + 1].isdigit():
+                i += 2
+            else:
+                return f"logcat: argumento não permitido {a!r}"
+        return ""
+    if head == "settings":
+        return "" if len(args) == 3 and args[0] == "get" and args[1] in ("global", "system", "secure") and _PROP.match(args[2]) else "settings: só 'settings get <ns> <chave>'"
+    if head == "iw":
+        return "" if args in (["list"], ["dev"]) else "iw: só 'iw list' ou 'iw dev'"
     return f"comando '{head}' fora da lista de permissões"
 
 
@@ -134,6 +171,10 @@ def redact(text: str) -> str:
             continue
         line = MAC.sub("XX:XX:XX:XX:XX:XX", line)
         line = re.sub(r"(?i)(androidboot\.serialno|serialno|snum)=\S+", r"\1=REDACTED", line)
+        line = _NET_HOSTNAME.sub(r"\g<1>REDACTED", line)
+        line = _ANDROID_HOST.sub("android-REDACTED", line)
+        line = _MAC12.sub(r"\g<1>REDACTED", line)
+        line = _IMEI.sub("<IMEI>", line)
         out.append(line)
     return "\n".join(out)
 
@@ -209,7 +250,17 @@ class AdbBackend(Backend):
         return subprocess.run(base + args, capture_output=True, timeout=timeout)
 
     def _shell(self, cmd: str, timeout: int) -> str:
-        r = self._run(["shell", cmd], timeout)
+        try:
+            r = self._run(["shell", cmd], timeout)
+        except subprocess.TimeoutExpired:
+            self.log.append(f"shell TIMEOUT {timeout}s: {cmd}")
+            raise
+        if r.returncode != 0 or r.stderr:   # não perder stderr/returncode silenciosamente (redigidos: podem citar o serial/IP)
+            err = redact(r.stderr.decode("utf-8", "replace").strip())[:300]
+            if self.serial:
+                err = err.replace(self.serial, "<SERIAL>")
+            err = re.sub(r"(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?!\d)", "<IP>", err)
+            self.log.append(f"shell rc={r.returncode} stderr={err!r}: {cmd}")
         return r.stdout.decode("utf-8", "replace")
 
     def devices(self) -> list[dict]:
@@ -248,9 +299,14 @@ class AdbBackend(Backend):
         check_remote_path(remote)
         local.parent.mkdir(parents=True, exist_ok=True)
         tmp = local.with_suffix(local.suffix + ".part")
-        r = self._run(["pull", "-a", remote, str(tmp)], timeout=900)
+        try:
+            r = self._run(["pull", "-a", remote, str(tmp)], timeout=900)
+        except subprocess.TimeoutExpired as ex:
+            tmp.unlink(missing_ok=True)   # sem .part órfão
+            raise OSError(f"adb pull excedeu o tempo limite (900 s): {remote}") from ex
         if r.returncode != 0:
-            raise OSError(r.stderr.decode("utf-8", "replace"))
+            tmp.unlink(missing_ok=True)
+            raise OSError(redact(r.stderr.decode("utf-8", "replace")))
         tmp.replace(local)
 
 

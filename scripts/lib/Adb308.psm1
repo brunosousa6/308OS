@@ -35,27 +35,40 @@ function Initialize-308Session {
         $SessionDir = Join-Path $script:ProjectRoot "diagnostics\session_$stamp$suffix"
     }
     New-Item -ItemType Directory -Force -Path $SessionDir, (Join-Path $SessionDir 'logs') | Out-Null
+    $resolved = (Resolve-Path $SessionDir).Path
+    # Sessão reaproveitada: o modo não pode mudar (um DryRun/Simulate sobre dados reais, ou o inverso, corromperia a evidência).
+    $meta = Join-Path $resolved 'session.json'
+    if (Test-Path $meta) {
+        $sj = Get-Content $meta -Raw | ConvertFrom-Json
+        $sm = if ($sj.PSObject.Properties['mode']) { [string]$sj.mode } else { $null }
+        if ($sm -and $sm -ne $Mode) { throw "Sessão $resolved foi criada em modo '$sm'; modo atual '$Mode'. Não misture modos na mesma sessão." }
+    }
     if (-not $AdbPath) {
         $cand = @((Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'))
         $cmd = Get-Command adb -ErrorAction SilentlyContinue
         $AdbPath = if ($cmd) { $cmd.Source } elseif (Test-Path $cand[0]) { $cand[0] } else { 'adb' }
     }
+    # O serial real vive só na memória: connection.json guarda <SERIAL>. Reinicializações na mesma sessão e no mesmo processo herdam o serial.
+    $prevSerial = if ($script:Ctx -and $script:Ctx.SessionDir -eq $resolved) { $script:Ctx.Serial } else { $null }
     $script:Ctx = [pscustomobject]@{
         Mode       = $Mode
         Serial     = $Serial
-        SessionDir = (Resolve-Path $SessionDir).Path
-        LogFile    = Join-Path $SessionDir 'logs\session.log'
+        SessionDir = $resolved
+        LogFile    = Join-Path $resolved 'logs\session.log'
         TimeoutSec = $TimeoutSec
         Retries    = $Retries
         AdbPath    = $AdbPath
         Simulated  = ($Mode -eq 'Simulate')
     }
-    $conn = Join-Path $SessionDir 'connection.json'
-    if (-not $Serial -and (Test-Path $conn)) {
-        $j = Get-Content $conn -Raw | ConvertFrom-Json
-        if ($j.data.serial) { $script:Ctx.Serial = $j.data.serial }
+    if (-not $Serial) {
+        $conn = Join-Path $resolved 'connection.json'
+        if ($prevSerial) { $script:Ctx.Serial = $prevSerial }
+        elseif (Test-Path $conn) {
+            $j = Get-Content $conn -Raw | ConvertFrom-Json
+            $js = if ($j.PSObject.Properties['data'] -and $j.data -and $j.data.PSObject.Properties['serial']) { [string]$j.data.serial } else { $null }
+            if ($js -and $js -ne '<SERIAL>') { $script:Ctx.Serial = $js }   # legado: connection.json antigo com serial cru
+        }
     }
-    $meta = Join-Path $SessionDir 'session.json'
     if (-not (Test-Path $meta)) {
         @{ created = (Get-Date).ToString('s'); mode = $Mode; simulated = $script:Ctx.Simulated; serial_present = [bool]$Serial } |
             ConvertTo-Json | Set-Content $meta -Encoding utf8
@@ -72,6 +85,7 @@ function Set-308Serial([string]$Serial) { (Get-308Context).Serial = $Serial }
 
 function Write-308Log {
     param([string]$Message, [ValidateSet('INFO','WARN','ERROR','DEBUG')][string]$Level = 'INFO')
+    $Message = Protect-308Message $Message     # serial/IP/MAC/IMEI nunca vão crus para log nem console
     $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'), $Level, $Message
     if ($script:Ctx) { Add-Content -Path $script:Ctx.LogFile -Value $line -Encoding utf8 }
     switch ($Level) { 'WARN' { Write-Warning $Message } 'ERROR' { Write-Host $line -ForegroundColor Red } 'DEBUG' { Write-Verbose $line } default { Write-Verbose $line } }
@@ -145,7 +159,27 @@ function Get-308AllowlistReason {
             $rest = @(if ($a.Count -gt 2) { $a[2..($a.Count - 1)] })
             if ($a.Count -ge 2 -and $a[0] -ceq 'package' -and $a[1] -ceq 'resolve-activity' -and -not ($rest | Where-Object { -not ((& $isFlag $_) -or ($_ -cmatch $script:GuardWord)) })) { return '' }
             return "cmd: só 'cmd package resolve-activity'" }
-        'dumpsys'  { if ($a.Count -eq 2 -and $a[0] -ceq 'package' -and $a[1] -cmatch $script:GuardProp) { return '' }; return "dumpsys: só 'dumpsys package <pacote>'" }
+        'dumpsys'  {
+            if ($a.Count -eq 2 -and $a[0] -ceq 'package' -and $a[1] -cmatch $script:GuardProp) { return '' }
+            if ($a.Count -ge 2 -and $a.Count -le 3 -and $a[0] -ceq 'activity' -and $a[1] -ceq 'services' -and ($a.Count -eq 2 -or $a[2] -cmatch $script:GuardProp)) { return '' }
+            if ($a.Count -eq 1 -and $a[0] -ceq 'media_session') { return '' }
+            return "dumpsys: só 'package <p>', 'activity services [p]' ou 'media_session'" }
+        'ps'       { if (-not ($a | Where-Object { -not (& $isFlag $_) })) { return '' }; return 'ps: só flags' }
+        'logcat'   {
+            # só despejo (-d); recusa -c (limpa), -f/-r/-n (grava arquivo), -G/-P (altera buffer/prune)
+            if (-not ($a -ccontains '-d')) { return 'logcat: exige -d (despejo, não contínuo)' }
+            $i = 0
+            while ($i -lt $a.Count) {
+                $x = $a[$i]; $nx = if ($i + 1 -lt $a.Count) { $a[$i + 1] } else { $null }
+                if ($x -ceq '-d') { $i++ }
+                elseif ($x -ceq '-b' -and $nx -cin 'main','system','radio','events','crash','all') { $i += 2 }
+                elseif ($x -ceq '-v' -and $nx -cin 'brief','time','threadtime') { $i += 2 }
+                elseif ($x -ceq '-t' -and $nx -cmatch '^[0-9]+$') { $i += 2 }
+                else { return "logcat: argumento não permitido '$x'" }
+            }
+            return '' }
+        'settings' { if ($a.Count -eq 3 -and $a[0] -ceq 'get' -and ($a[1] -cin 'global','system','secure') -and $a[2] -cmatch $script:GuardProp) { return '' }; return "settings: só 'settings get <ns> <chave>'" }
+        'iw'       { if ($a.Count -eq 1 -and ($a[0] -cin 'list','dev')) { return '' }; return "iw: só 'iw list' ou 'iw dev'" }
     }
     return "comando '$head' fora da lista de permissões"
 }
@@ -163,7 +197,7 @@ function Test-308SafeCommand {
 function Test-308RemotePath([string]$Path) { return ($Path -cmatch $script:GuardPathNoGlob) }
 
 # ------------------------------------------------------------------ redação
-$script:RedactKeys = '(?i)(serial|serialno|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|usb\.serial|boot\.serialno|cid)'
+$script:RedactKeys = '(?i)(serial|serialno|imei|meid|iccid|imsi|android_id|ssid|bssid|\bmac\b|mac_?addr|wifimac|btaddr|bt\.addr|bdaddr|ethaddr|vin|\bsn\b|usb\.serial|boot\.serialno|cid|net\.hostname)'
 function Protect-308Text {
     param([AllowEmptyString()][string]$Text)
     if (-not $Text) { return $Text }
@@ -178,10 +212,65 @@ function Protect-308Text {
         } else {
             $l = $line -replace '(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b', 'XX:XX:XX:XX:XX:XX'
             $l = $l -replace '(?i)(androidboot\.serialno|serialno|snum)=\S+', '$1=REDACTED'
+            $l = $l -replace '(?i)(\bnet\.hostname\s*[=:]\s*)\S+', '${1}REDACTED'
+            $l = $l -replace '(?i)\bandroid-[0-9a-f]{8,}\b', 'android-REDACTED'                       # hostname derivado do Android ID
+            $l = $l -replace '(?i)(\b[\w.\-]*mac[\w.\-]*\s*[=:]\s*)[0-9a-f]{12}\b', '${1}REDACTED'   # MAC sem separador, só quando a chave é de MAC
+            $l = $l -replace '(?<!\d)\d{15}(?!\d)', '<IMEI>'
             $l
         }
     }
     return ($out -join "`n")
+}
+
+function Protect-308Message {
+    <# Redação para mensagens de log/console/erro: serial literal do contexto -> <SERIAL>, Protect-308Text e IPv4 -> <IP>. #>
+    param([AllowEmptyString()][AllowNull()][string]$Text)
+    if (-not $Text) { return $Text }
+    $t = $Text
+    if ($script:Ctx -and $script:Ctx.Serial -and $script:Ctx.Serial.Length -ge 4) {
+        $t = [regex]::Replace($t, [regex]::Escape($script:Ctx.Serial), '<SERIAL>', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    }
+    $t = Protect-308Text $t
+    return [regex]::Replace($t, '(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?!\d)', '<IP>')
+}
+
+function Get-308TextHash {
+    <# SHA-256 do texto normalizado (espaços colapsados, linhas vazias removidas): estável entre leituras do mesmo /proc/partitions. #>
+    param([AllowEmptyString()][string]$Text)
+    $norm = (@($Text -split "`r?`n") | ForEach-Object { ($_ -replace '\s+', ' ').Trim() } | Where-Object { $_ }) -join "`n"
+    $h = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($norm))
+    return (($h | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+$script:PersonalMounts = '/data', '/sdcard', '/mnt/sdcard', '/storage/emulated'
+$script:PersonalNameRe = '^(UDISK|userdata|data|cache|frp|private|metadata)(_[ab])?$'   # sem distinguir maiúsculas
+function Get-308PersonalReason {
+    <# Motivo pelo qual uma partição é tratada como dados pessoais (ponto de montagem OU nome); $null se não for. #>
+    param([string]$Name, [string]$Mount)
+    if ($Mount -and $Mount -in $script:PersonalMounts) { return "mount:$Mount" }
+    if ($Name -and $Name -match $script:PersonalNameRe) { return "name:$Name" }
+    return $null
+}
+
+function Resolve-308PartitionMounts {
+    <# Associa ponto de montagem/fs/dados pessoais a cada partição nomeada. Tolera path nulo (fallback por cmdline): tenta path e depois device. #>
+    param([Parameter(Mandatory)][AllowEmptyCollection()]$Named, [AllowEmptyString()][string]$Mounts)
+    $info = @{}
+    foreach ($l in @($Mounts -split "`n")) {
+        $f = @($l.Trim() -split '\s+')
+        if ($f.Count -ge 4) { $info[$f[0]] = @{ mount = $f[1]; fs = $f[2]; opts = $f[3] } }
+    }
+    foreach ($n in @($Named)) {
+        $m = $null
+        foreach ($key in @($n.path, $n.device)) { if ($key -and $info.ContainsKey([string]$key)) { $m = $info[[string]$key]; break } }
+        $mount = if ($m) { $m.mount } else { $null }
+        $reason = Get-308PersonalReason -Name $n.name -Mount $mount
+        $n | Add-Member -NotePropertyName mount -NotePropertyValue $mount -Force
+        $n | Add-Member -NotePropertyName fs -NotePropertyValue $(if ($m) { $m.fs } else { $null }) -Force
+        $n | Add-Member -NotePropertyName personal_data -NotePropertyValue ([bool]$reason) -Force
+        $n | Add-Member -NotePropertyName personal_reason -NotePropertyValue $reason -Force
+    }
+    return $Named
 }
 
 # ------------------------------------------------------------------ processo com timeout
@@ -358,7 +447,7 @@ function Invoke-308Pull {
             $tmp = "$Local.part"
             $r = Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('pull', '-a', $Remote, $tmp)) -TimeoutSec $TimeoutSec
             if ($r.ExitCode -ne 0 -or -not (Test-Path $tmp)) {
-                $rec.status = 'failed'; $rec.error = ($r.StdErr.Trim()); Write-308Log "pull falhou: $Remote $($r.StdErr)" 'WARN'
+                $rec.status = 'failed'; $rec.error = (Protect-308Message $r.StdErr.Trim()); Write-308Log "pull falhou: $Remote $($r.StdErr)" 'WARN'
                 return [pscustomobject]$rec
             }
             Move-Item $tmp $Local -Force
@@ -473,6 +562,6 @@ function Get-308MapHash($PartitionMap) {
 
 # Só a API pública. Invoke-308Process (executa qualquer binário/adb sem guarda) fica privado.
 Export-ModuleMember -Function Initialize-308Session, Get-308Context, Set-308Serial, Write-308Log, Test-308SafeCommand, Test-308RemotePath,
-    Protect-308Text, Invoke-308Adb, Test-308DeviceOnline, Restore-308Connection, Invoke-308Shell, Get-308FileHash, Get-308RemoteHash,
+    Protect-308Text, Protect-308Message, Get-308TextHash, Get-308PersonalReason, Resolve-308PartitionMounts, Invoke-308Adb, Test-308DeviceOnline, Restore-308Connection, Invoke-308Shell, Get-308FileHash, Get-308RemoteHash,
     Get-308LocalHashAlgo, Invoke-308Pull, Invoke-308StreamToFile, Save-308Json, Save-308Text, Read-308Json, Get-308FreeBytes, Get-308MapHash,
     ConvertFrom-308Partitions, ConvertFrom-308CmdlinePartitions

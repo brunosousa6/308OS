@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 11:21 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 21
+**Última atualização:** 2026-11-27 11:39 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 22
 
 ---
 
@@ -13,12 +13,12 @@
 |---|---|---|---|
 | Pesquisa de firmware / BSP / Android | ██████░░░░ 60% | 🟡 | Rodada 1 concluída; as threads XDA/4PDA bloqueiam a leitura automatizada |
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
-| Scripts da próxima conexão | ████████░░ 85% | 🟡 | Guarda trocada para lista de permissões após revisão; endurecimento do 07/08 e da redação em andamento |
+| Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
 | Engenharia reversa NWD | ██░░░░░░░░ 20% | 🔴 | Ferramentas prontas; aguardam os APKs da central |
-| Backup e recuperação | ██░░░░░░░░ 20% | 🔴 | Plano e ferramentas prontos; nenhum backup real nem caminho de recuperação testado |
+| Backup e recuperação | ███░░░░░░░ 25% | 🔴 | Ferramentas endurecidas (ÍNTEGRO só com cobertura total + sha256); nenhum backup real nem caminho de recuperação testado |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -28,8 +28,8 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, OBD, bootanimation, guarda) | 59/59 ✅ |
-| Testes PowerShell (scripts) | 59/59 ✅ (inclui 122 vetores da guarda) |
+| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 70/70 ✅ |
+| Testes PowerShell (scripts) | 111/111 ✅ (157 vetores da guarda + vetores de redação compartilhados) |
 | Testes Android JVM | 31/31 ✅ (lint sem NewApi) |
 | Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
@@ -66,15 +66,26 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 ## Próximos passos
 
-1. Concluir o endurecimento do 07/08 e da redação, e alinhar o NEXT_CONNECTION.md com as flags reais (contradições apontadas na revisão).
-2. Decidir se o `adb install` do APK eval entra na 1ª conexão (ele escreve na central).
-3. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
-4. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
+1. Decidir se o `adb install` do APK eval entra na 1ª conexão (ele escreve na central).
+2. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
+3. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
 4. **Na próxima conexão:** seguir NEXT_CONNECTION.md, só leitura, usando o APK `eval`.
 
 ---
 
 ## Diário
+
+### 2026-11-27 11:39 — Endurecimento dos scripts da 1ª conexão e roteiro alinhado
+- **`toolkit-developer` (Sonnet), revisado pelo Opus; a guarda ficou intacta, conferido no diff:**
+  - **07:** antes do primeiro `dd`, confere se a central está online, se o aparelho é o esperado e se o hash de `/proc/partitions` bate com o mapa. Reconecta e relê em caso de queda (`-MaxRetries`). Exclui dados pessoais também pelo nome.
+  - **08:** ÍNTEGRO só com todas as partições não pessoais em `sha256sum`; senão PARCIAL (exit 2). O `recovery.py` não promete mais recuperação.
+  - **Redação:** serial e IP saem do log e do `connection.json`; hostname `android-<hex>`, MAC sem separador e IMEI são redigidos, com vetores compartilhados (`tests/redact_vectors.json`).
+  - Correções menores no 01, 03, 05, `backup.py` e `device.py`.
+- **`scripts/10_observe_nwd.ps1` (Opus)** substitui o `adb shell` manual da seção 4, que não passava pela guarda.
+  - Coleta serviços, processos, nós `/dev` abertos por `com.nwd.*`, logcat (com `-Snapshot` por ação no carro), media_session e Wi-Fi.
+  - Os filtros rodam no PC. Testado com fixtures SIMULADO.
+- **Guarda ampliada só com leituras:** `dumpsys activity services`/`media_session`, `ps`, `logcat -d` (recusa `-c`, `-f`, `-G`, `-P`), `settings get` e `iw list/dev`. Agora são 157 vetores (57 permitidos, 100 bloqueados).
+- **NEXT_CONNECTION.md** alinhado aos scripts (a revisão apontou 8 contradições). O passo 5 (`adb install`) ficou marcado como **aguardando decisão**, porque escreve na central.
 
 ### 2026-11-27 11:21 — Revisão completa dos scripts da 1ª conexão; guarda por lista de permissões (`50434d2`)
 - **Revisão completa (`code-reviewer`, Sonnet)** dos scripts 01–09, do `Adb308.psm1` e de `device.py`/`backup.py`/`recovery.py`:

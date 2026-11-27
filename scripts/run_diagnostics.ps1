@@ -4,6 +4,7 @@
   Padrão (somente leitura):  01 conectar → 02 hardware → 03 partições → 04 apps → 05 vendor → 06 kernel → 09 relatório
   Backup (opcional):         + 07 backup → 08 verificação, SOMENTE com -Backup -Authorize -MapHash <hash>
                               (o MapHash é exibido pelo passo 03; rode primeiro sem -Backup e revise o mapa).
+                              Com -SkipTo 7 passe -Ip (ou -Serial): o passo 1 é pulado e o 07 conecta por conta própria.
 
 .EXAMPLE  pwsh scripts/run_diagnostics.ps1 -Simulate
 .EXAMPLE  pwsh scripts/run_diagnostics.ps1 -Ip 10.218.76.34
@@ -56,11 +57,14 @@ if ($Backup) {
     Step 7 'Backup de partições' {
         $b = $common.Clone(); $b.Authorize = [bool]$Authorize; $b.MapHash = $MapHash
         if ($Partitions) { $b.Partitions = $Partitions }
+        # -SkipTo >1 pula o passo 1: o 07 conecta sozinho (com -Ip) ou exige central já online / -Serial
+        if ($SkipTo -gt 1) { if ($Ip) { $b.Ip = $Ip; $b.Port = $Port }; if ($Serial) { $b.Serial = $Serial } }
         $script:BackupDir = & "$S\07_backup_partitions.ps1" @b | Select-Object -Last 1
     }
     Step 8 'Verificação do backup' {
         if (-not $script:BackupDir) { throw 'sem diretório de backup' }
         & "$S\08_verify_backups.ps1" -BackupDir $script:BackupDir
+        if ($LASTEXITCODE -eq 2) { throw 'verificação PARCIAL (cobertura ou hash remoto incompletos; não é backup verificado)' }
         if ($LASTEXITCODE -ne 0) { throw 'verificação reprovou' }
     }
 } elseif ($SkipTo -le 7) {

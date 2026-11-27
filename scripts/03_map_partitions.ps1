@@ -34,16 +34,8 @@ foreach ($pair in @(@('proc_partitions', $procParts), @('mounts', $mounts), @('c
 }
 
 $map = ConvertFrom-308Partitions -ProcPartitions $procParts -ByNameListing $listing -ByNameDir $byNameDir
-# associa pontos de montagem
-$mountInfo = @{}
-foreach ($l in ($mounts -split "`n")) { $f = $l -split '\s+'; if ($f.Count -ge 4) { $mountInfo[$f[0]] = @{ mount = $f[1]; fs = $f[2]; opts = $f[3] } } }
-foreach ($n in $map.named) {
-    $m = $mountInfo[$n.path]; if (-not $m) { $m = $mountInfo[$n.device] }
-    $n | Add-Member -NotePropertyName mount -NotePropertyValue $(if ($m) { $m.mount } else { $null })
-    $n | Add-Member -NotePropertyName fs    -NotePropertyValue $(if ($m) { $m.fs } else { $null })
-    # userdata/dados pessoais: marcados para exclusão padrão do backup
-    $n | Add-Member -NotePropertyName personal_data -NotePropertyValue ([bool]($m -and $m.mount -in '/data','/sdcard','/mnt/sdcard','/storage/emulated'))
-}
+# associa pontos de montagem e marca dados pessoais (por montagem OU por nome); tolera path nulo no fallback por cmdline
+$null = Resolve-308PartitionMounts -Named $map.named -Mounts $mounts
 $warnings = @()
 $disk = $map.blocks | Where-Object { $_.dev -match '^(mmcblk\d+|nand|sd[a-z])$' }
 if (-not $map.named -or $map.named.Count -eq 0) { $warnings += 'mapa by-name vazio' }
@@ -53,7 +45,7 @@ $hash = if ($map.named.Count) { Get-308MapHash $map } else { $null }
 $out = [ordered]@{
     by_name_dir = $byNameDir; partitions = $map.named; blocks = $map.blocks; whole_disks = @($disk)
     storage_type = if ($procParts -match '\bnand[a-z]') { 'nand (Allwinner)' } elseif ($procParts -match 'mmcblk') { 'emmc' } else { 'desconhecido' }
-    map_hash = $hash; warnings = $warnings
+    map_hash = $hash; proc_partitions_hash = (Get-308TextHash $procParts); warnings = $warnings
     validated = ($warnings.Count -eq 0 -and $mode -eq 'Live')
 }
 Save-308Json $out 'partition_map.json' | Out-Null

@@ -101,7 +101,7 @@ async function loadBackups() {
   $("bk").innerHTML = "<tr><th>nome</th><th>tipo</th><th>itens</th><th>simulado</th><th></th></tr>" + (d.backups.length ? d.backups.map(b =>
     `<tr><td>${esc(b.name)}</td><td>${esc(b.kind)}</td><td>${b.items}</td><td>${b.simulated ? '<span class="warn">sim</span>' : 'não'}</td><td><button class="btn" onclick="verify('${esc(b.name)}')">verificar</button></td></tr>`).join("") : "<tr><td colspan=5>Nenhum backup em backups/</td></tr>");
 }
-async function verify(name) { const r = await api("/api/backups/verify", {name}); $("bkv").innerHTML = `<span class="${r.all_ok ? "ok" : "bad"}">${r.all_ok ? "ÍNTEGRO" : "PROBLEMAS"}</span>\n` + esc(JSON.stringify(r, null, 2)); }
+async function verify(name) { const r = await api("/api/backups/verify", {name}); $("bkv").innerHTML = `<span class="${r.all_ok ? "ok" : "bad"}">${r.all_ok ? "ÍNTEGRO" : (r.status === "PARCIAL" ? "PARCIAL" : "PROBLEMAS")}${r.coverage && r.coverage.text ? " · cobertura " + r.coverage.text : ""}</span>\n` + esc(JSON.stringify(r, null, 2)); }
 async function loadFw() { const d = await api("/api/firmware/catalog"); $("fwcat").textContent = d.markdown; }
 async function fwid() { const d = await api("/api/firmware/identify?path=" + encodeURIComponent($("fwpath").value)); $("fwres").textContent = JSON.stringify(d, null, 2); }
 async function loadRec() { const d = await api("/api/recovery"); $("rec").textContent = d.markdown; }

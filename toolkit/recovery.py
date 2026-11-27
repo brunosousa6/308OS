@@ -50,6 +50,9 @@ def catalog_and_validate() -> list[dict]:
     for c in backup.catalog():
         v = backup.verify(Path(c["path"]))
         c["verified"] = v["all_ok"]
+        c["status"] = v["status"]
+        c["coverage"] = (v.get("coverage") or {}).get("text")
+        c["algos"] = sorted({str(i.get("remote_algo")) for i in v["items"] if i.get("remote_algo")})
         c["problems"] = [i["item"] for i in v["items"] if not i["ok"]] + v["partials"]
         out.append(c)
     return out
@@ -64,13 +67,14 @@ def instructions() -> str:
         lines.append("- Nenhum backup encontrado em backups/. **Sem backup não há recuperação possível.**")
     for c in cat:
         tag = " (SIMULADO)" if c["simulated"] else ""
-        lines.append(f"- `{c['name']}`{tag}: {c['kind']}, {c['items']} itens, verificado={c['verified']}"
+        lines.append(f"- `{c['name']}`{tag}: {c['kind']}, {c['items']} itens, verificado={c['verified']} ({c['status']}"
+                     + (f", cobertura {c['coverage']}, hash remoto {'/'.join(c['algos']) or 'n/d'}" if c["coverage"] else "") + ")"
                      + (f", problemas: {', '.join(c['problems'])}" if c["problems"] else ""))
     lines += ["", "## Procedimentos conhecidos", "", "| ID | Procedimento | Risco | Status | Pré-requisitos |", "|---|---|---|---|---|"]
     for p in PROCEDURES:
         lines.append(f"| {p['id']} | {p['name']} | {p['risk']} | {p['status']} | {'; '.join(p['requires'])} |")
     real_ok = [c for c in cat if c["verified"] and not c["simulated"] and c["kind"] == "partitions"]
     lines += ["", "## Situação", "",
-              "- Recuperação de partições: **" + ("possível em teoria (backup real verificado existe)" if real_ok else "NÃO DISPONÍVEL") + "**",
+              "- Recuperação de partições: **" + ("backup real íntegro existe (cobertura completa, sha256sum), mas a RESTAURAÇÃO continua NÃO VERIFICADA" if real_ok else "NÃO DISPONÍVEL") + "**",
               "- Nenhum firmware pode ser considerado pronto para instalação sem um procedimento de recuperação TESTADO (docs/recovery/RECOVERY_PLAN.md)."]
     return "\n".join(lines) + "\n"

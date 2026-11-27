@@ -21,6 +21,9 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [B] WSL2/OpenixCard/sunxi-tools/binwalk/dtc — elevação (opt-in `-WithWSL`); espaço deixou de ser bloqueio (77 GB livres)
 
 ## P3 Scripts da próxima conexão
+- [x] Revisão completa (code-reviewer) → guarda por lista de permissões (PS/Python, `tests/guard_vectors.json`), pré-voo/retry no 07, 08 sem overclaim, redação ampliada, NEXT_CONNECTION alinhado
+- [x] `scripts/10_observe_nwd.ps1`: observação NWD só com leituras da guarda (substitui `adb shell` manual)
+- [ ] (decisão do usuário) Passo 5: `adb install` do APK eval na 1ª conexão (escreve na central)
 - [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash, fallback `partitions=`) — 55 testes
 
 ## P4 Toolkit

@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import time
 from pathlib import Path
 
-from .device import Backend
+from .device import Backend, redact
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKUPS = ROOT / "backups"
@@ -73,9 +74,11 @@ def collect_files(b: Backend, remotes: list[str], name: str, base: Path = BACKUP
                 b.pull(r, local)
                 item.update(status="ok", size=local.stat().st_size, sha256=sha256_file(local), attempts=attempt + 1)
                 break
-            except OSError as ex:
-                item.update(status="failed", error=str(ex), attempts=attempt + 1)
-                bs.log(f"falha {r} tentativa {attempt + 1}: {ex}")
+            except (OSError, subprocess.TimeoutExpired) as ex:   # timeout = falha da partição/arquivo, não derruba a coleta
+                msg = redact(str(ex))
+                item.update(status="failed", error=msg, attempts=attempt + 1)
+                bs.log(f"falha {r} tentativa {attempt + 1}: {msg}")
+                local.with_suffix(local.suffix + ".part").unlink(missing_ok=True)   # nada de .part órfão
         bs.manifest["items"][r] = item
         summary["ok" if item["status"] == "ok" else "failed"] += 1
         bs.save()
@@ -85,8 +88,17 @@ def collect_files(b: Backend, remotes: list[str], name: str, base: Path = BACKUP
 
 
 def verify(path: Path) -> dict:
-    """Verifica manifesto de arquivos (toolkit) ou de partições (scripts/07). Detecta .part e divergências."""
+    """Verifica manifesto de arquivos (toolkit) ou de partições (scripts/07). Detecta .part e divergências.
+
+    Manifesto de PARTIÇÕES (tem map_hash): "INTEGRO" só com TODAS as partições não pessoais do mapa
+    (manifest.map_partitions) presentes, status 'ok', arquivo/tamanho/SHA-256 conferidos e remote_algo == 'sha256sum'
+    ('simulated' em manifesto simulado). md5sum/sha1sum/ok-unverified/cobertura desconhecida => no máximo "PARCIAL".
+    Espelho de scripts/08_verify_backups.ps1. Integridade NÃO prova que a restauração seja possível.
+    """
     m = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    is_parts = "map_hash" in m
+    simulated = bool(m.get("simulated"))
+    want_algo = "simulated" if simulated else "sha256sum"
     results = []
     for key, it in m.get("items", {}).items():
         if "local" in it:
@@ -95,15 +107,46 @@ def verify(path: Path) -> dict:
         else:   # manifesto de partição (scripts/07)
             f = path / f"{key}.img"
             expected = it.get("expected_size")
-        r = {"item": key, "status": it.get("status"), "exists": f.exists(), "size_ok": False, "sha_ok": False}
+        status = str(it.get("status", ""))
+        r = {"item": key, "status": it.get("status"), "remote_algo": it.get("remote_algo"), "exists": f.exists(), "size_ok": False, "sha_ok": False}
         if f.exists():
             r["size_ok"] = expected is None or f.stat().st_size == int(expected)
             r["sha_ok"] = sha256_file(f) == it.get("sha256")
-        r["ok"] = r["exists"] and r["size_ok"] and r["sha_ok"] and str(it.get("status", "")).startswith("ok")
+        intact = r["exists"] and r["size_ok"] and r["sha_ok"] and status.startswith("ok")
+        if is_parts:
+            if not intact:
+                r["verdict"] = "FAIL"
+            elif status == "ok" and it.get("remote_algo") == want_algo:
+                r["verdict"] = "OK"
+            else:
+                r["verdict"] = "PARCIAL"   # ok-unverified, md5sum/sha1sum ou algoritmo ausente
+            r["ok"] = r["verdict"] == "OK"
+        else:
+            r["ok"] = intact
         results.append(r)
     partials = [str(p.relative_to(path)) for p in path.rglob("*.part")]
-    return {"path": str(path), "simulated": m.get("simulated"), "items": results, "partials": partials,
-            "all_ok": bool(results) and all(r["ok"] for r in results) and not partials}
+    out = {"path": str(path), "simulated": m.get("simulated"), "items": results, "partials": partials}
+    if not is_parts:
+        out["all_ok"] = bool(results) and all(r["ok"] for r in results) and not partials
+        out["status"] = "INTEGRO" if out["all_ok"] else "PROBLEMAS"
+        out["coverage"] = None
+        return out
+    mp = m.get("map_partitions")
+    known = isinstance(mp, list)
+    required = [x["name"] for x in mp if not x.get("personal") and (x.get("size_bytes") or 0) > 0] if known else []
+    ok_names = {r["item"] for r in results if r["verdict"] == "OK"}
+    missing = [n for n in required if n not in ok_names]
+    cov = {"known": known, "ok": len(required) - len(missing), "required": len(required), "missing_or_not_ok": missing,
+           "text": f"{len(required) - len(missing)}/{len(required)}" if known else "desconhecida"}
+    if any(r["verdict"] == "FAIL" for r in results) or partials or not results:
+        status = "PROBLEMAS"
+    elif known and not missing and all(r["verdict"] == "OK" for r in results):
+        status = "INTEGRO"
+    else:
+        status = "PARCIAL"
+    out.update(coverage=cov, required_remote_algo=want_algo, status=status, all_ok=status == "INTEGRO",
+               note="Integridade do backup não comprova que a restauração seja possível (restauração: não verificada).")
+    return out
 
 
 def catalog(base: Path = BACKUPS) -> list[dict]:

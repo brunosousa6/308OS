@@ -1,181 +1,217 @@
 {
-  "_comment": "Mapa comando->fixture do modo simulação. PLACEHOLDERS não são verdade sobre a central.",
-  "entries": [
-    {
-      "exact": "adb devices -l",
-      "text": "List of devices attached\nSIM-10.218.76.34:5555 device product:K2001N_LTDZ_S212101 model:QUAD_CORE_T3_k2001_nwd device:t3-k2001-nwd transport_id:1\n"
-    },
-    {
-      "regex": "^adb connect ",
-      "text": "connected to SIM-10.218.76.34:5555\n"
-    },
-    {
-      "regex": "^adb (disconnect|start-server|reconnect)",
-      "text": ""
-    },
-    {
-      "exact": "adb get-state",
-      "text": "device\n"
-    },
-    {
-      "exact": "id",
-      "text": "uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),3002(net_bt),3003(inet),3009(readproc) context=u:r:su:s0\n"
-    },
-    {
-      "exact": "getprop",
-      "file": "getprop.txt"
-    },
-    {
-      "regex": "^getprop ro\\.product\\.device$",
-      "text": "t3-k2001-nwd\n"
-    },
-    {
-      "regex": "^getprop ro\\.build\\.version\\.sdk$",
-      "text": "25\n"
-    },
-    {
-      "exact": "cat /proc/cpuinfo",
-      "file": "cpuinfo.txt"
-    },
-    {
-      "exact": "cat /proc/meminfo",
-      "file": "meminfo.txt"
-    },
-    {
-      "exact": "uname -a",
-      "text": "Linux localhost 3.10.65 #1 SMP PREEMPT SIMULATED armv7l\n"
-    },
-    {
-      "exact": "cat /proc/version",
-      "text": "Linux version 3.10.65 (SIMULATED@builder) (gcc version 4.9 SIMULATED) #1 SMP PREEMPT\n"
-    },
-    {
-      "exact": "wm size",
-      "text": "Physical size: 1024x600\n"
-    },
-    {
-      "exact": "wm density",
-      "text": "Physical density: 160\n"
-    },
-    {
-      "exact": "df",
-      "file": "df.txt"
-    },
-    {
-      "exact": "cat /proc/partitions",
-      "file": "partitions.txt"
-    },
-    {
-      "regex": "^ls -d /dev/block/by-name",
-      "text": "/dev/block/by-name\n"
-    },
-    {
-      "regex": "^ls -l /dev/block/.*by-name",
-      "file": "byname.txt"
-    },
-    {
-      "exact": "cat /proc/mounts",
-      "file": "mounts.txt"
-    },
-    {
-      "exact": "cat /proc/cmdline",
-      "text": "console=ttyS0,115200 init=/init androidboot.hardware=sun8iw11p1 androidboot.serialno=SIM000 SIMULATED\n"
-    },
-    {
-      "regex": "^cat /proc/mtd",
-      "text": ""
-    },
-    {
-      "regex": "^getenforce",
-      "text": "Permissive\n"
-    },
-    {
-      "exact": "pm list packages -f -s",
-      "file": "packages_system.txt"
-    },
-    {
-      "exact": "pm list packages -f -3",
-      "file": "packages_3rd.txt"
-    },
-    {
-      "regex": "^dumpsys package ",
-      "file": "dumpsys_package.txt"
-    },
-    {
-      "regex": "^cmd package resolve-activity",
-      "text": "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.android.launcher/com.android.launcher2.Launcher\n"
-    },
-    {
-      "regex": "^ls -l /system/lib/hw",
-      "file": "ls_system_lib_hw.txt"
-    },
-    {
-      "regex": "^ls -l /(system|vendor)/",
-      "text": "-rw-r--r-- root root 1234 2023-02-20 09:29 SIMULATED.file\n"
-    },
-    {
-      "regex": "^ls /(system|vendor)/",
-      "text": "/system/SIMULATED.file\n"
-    },
-    {
-      "exact": "cat /proc/tty/drivers",
-      "file": "tty_drivers.txt"
-    },
-    {
-      "regex": "^ls /dev/tty",
-      "file": "dev_tty.txt"
-    },
-    {
-      "exact": "cat /proc/modules",
-      "file": "modules.txt"
-    },
-    {
-      "regex": "^ls -l /proc/config\\.gz",
-      "text": "-r--r--r-- root root 0 1970-01-01 00:00 /proc/config.gz\n"
-    },
-    {
-      "regex": "^dmesg",
-      "text": "[    0.000000] SIMULATED dmesg line\n"
-    },
-    {
-      "regex": "^(sha256sum|sha1sum|md5sum) ",
-      "text": ""
-    },
-    {
-      "regex": "^ls -l /dev/block$",
-      "text": "SIMULATED\n"
-    },
-    {
-      "regex": "^ls -lR ",
-      "text": "-rw-r--r-- root root 1234 2023-02-20 09:29 SIMULATED.file\n"
-    },
-    {
-      "exact": "ls /",
-      "text": "default.prop\ninit.rc\ninit.sun8iw11p1.rc\nueventd.rc\nsystem\nvendor\ndata\n"
-    },
-    {
-      "regex": "^find /system/lib ",
-      "text": "/system/lib/hw/audio.primary.exdroid.so\n/system/lib/hw/hwcomposer.sun8iw11p1.so\n/system/lib/egl/libGLES_mali.so\n/system/lib/libSIMULATED_nwd_jni.so\n/system/lib/libc.so\n"
-    },
-    {
-      "regex": "^find /system/etc ",
-      "text": "/system/etc/audio_policy.conf\n/system/etc/permissions/platform.xml\n/system/etc/hosts\n"
-    },
-    {
-      "regex": "^find ",
-      "text": ""
-    },
-    {
-      "regex": "^cat /proc/bus/input/devices",
-      "text": "I: Bus=0019 Vendor=0001 Product=0001 Version=0100\nN: Name=\"SIMULATED-keys\"\n"
-    },
-    {
-      "regex": "^ls /proc/device-tree",
-      "text": ""
-    },
-    {
-      "regex": "^ls -l /sys/class/tty",
-      "text": "SIMULATED\n"
-    }
-  ]
+ "_comment": "Mapa comando->fixture do modo simulação. PLACEHOLDERS não são verdade sobre a central.",
+ "entries": [
+  {
+   "exact": "adb devices -l",
+   "text": "List of devices attached\nSIM-10.218.76.34:5555 device product:K2001N_LTDZ_S212101 model:QUAD_CORE_T3_k2001_nwd device:t3-k2001-nwd transport_id:1\n"
+  },
+  {
+   "regex": "^adb connect ",
+   "text": "connected to SIM-10.218.76.34:5555\n"
+  },
+  {
+   "regex": "^adb (disconnect|start-server|reconnect)",
+   "text": ""
+  },
+  {
+   "exact": "adb get-state",
+   "text": "device\n"
+  },
+  {
+   "exact": "id",
+   "text": "uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),3002(net_bt),3003(inet),3009(readproc) context=u:r:su:s0\n"
+  },
+  {
+   "exact": "getprop",
+   "file": "getprop.txt"
+  },
+  {
+   "regex": "^getprop ro\\.product\\.device$",
+   "text": "t3-k2001-nwd\n"
+  },
+  {
+   "regex": "^getprop ro\\.build\\.version\\.sdk$",
+   "text": "25\n"
+  },
+  {
+   "exact": "cat /proc/cpuinfo",
+   "file": "cpuinfo.txt"
+  },
+  {
+   "exact": "cat /proc/meminfo",
+   "file": "meminfo.txt"
+  },
+  {
+   "exact": "uname -a",
+   "text": "Linux localhost 3.10.65 #1 SMP PREEMPT SIMULATED armv7l\n"
+  },
+  {
+   "exact": "cat /proc/version",
+   "text": "Linux version 3.10.65 (SIMULATED@builder) (gcc version 4.9 SIMULATED) #1 SMP PREEMPT\n"
+  },
+  {
+   "exact": "wm size",
+   "text": "Physical size: 1024x600\n"
+  },
+  {
+   "exact": "wm density",
+   "text": "Physical density: 160\n"
+  },
+  {
+   "exact": "df",
+   "file": "df.txt"
+  },
+  {
+   "exact": "cat /proc/partitions",
+   "file": "partitions.txt"
+  },
+  {
+   "regex": "^ls -d /dev/block/by-name",
+   "text": "/dev/block/by-name\n"
+  },
+  {
+   "regex": "^ls -l /dev/block/.*by-name",
+   "file": "byname.txt"
+  },
+  {
+   "exact": "cat /proc/mounts",
+   "file": "mounts.txt"
+  },
+  {
+   "exact": "cat /proc/cmdline",
+   "text": "console=ttyS0,115200 init=/init androidboot.hardware=sun8iw11p1 androidboot.serialno=SIM000 SIMULATED\n"
+  },
+  {
+   "regex": "^cat /proc/mtd",
+   "text": ""
+  },
+  {
+   "regex": "^getenforce",
+   "text": "Permissive\n"
+  },
+  {
+   "exact": "pm list packages -f -s",
+   "file": "packages_system.txt"
+  },
+  {
+   "exact": "pm list packages -f -3",
+   "file": "packages_3rd.txt"
+  },
+  {
+   "regex": "^dumpsys package ",
+   "file": "dumpsys_package.txt"
+  },
+  {
+   "regex": "^cmd package resolve-activity",
+   "text": "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.android.launcher/com.android.launcher2.Launcher\n"
+  },
+  {
+   "regex": "^ls -l /system/lib/hw",
+   "file": "ls_system_lib_hw.txt"
+  },
+  {
+   "regex": "^ls -l /(system|vendor)/",
+   "text": "-rw-r--r-- root root 1234 2023-02-20 09:29 SIMULATED.file\n"
+  },
+  {
+   "regex": "^ls /(system|vendor)/",
+   "text": "/system/SIMULATED.file\n"
+  },
+  {
+   "exact": "cat /proc/tty/drivers",
+   "file": "tty_drivers.txt"
+  },
+  {
+   "regex": "^ls /dev/tty",
+   "file": "dev_tty.txt"
+  },
+  {
+   "exact": "cat /proc/modules",
+   "file": "modules.txt"
+  },
+  {
+   "regex": "^ls -l /proc/config\\.gz",
+   "text": "-r--r--r-- root root 0 1970-01-01 00:00 /proc/config.gz\n"
+  },
+  {
+   "regex": "^dmesg",
+   "text": "[    0.000000] SIMULATED dmesg line\n"
+  },
+  {
+   "regex": "^(sha256sum|sha1sum|md5sum) ",
+   "text": ""
+  },
+  {
+   "regex": "^ls -l /dev/block$",
+   "text": "SIMULATED\n"
+  },
+  {
+   "regex": "^ls -lR ",
+   "text": "-rw-r--r-- root root 1234 2023-02-20 09:29 SIMULATED.file\n"
+  },
+  {
+   "exact": "ls /",
+   "text": "default.prop\ninit.rc\ninit.sun8iw11p1.rc\nueventd.rc\nsystem\nvendor\ndata\n"
+  },
+  {
+   "regex": "^find /system/lib ",
+   "text": "/system/lib/hw/audio.primary.exdroid.so\n/system/lib/hw/hwcomposer.sun8iw11p1.so\n/system/lib/egl/libGLES_mali.so\n/system/lib/libSIMULATED_nwd_jni.so\n/system/lib/libc.so\n"
+  },
+  {
+   "regex": "^find /system/etc ",
+   "text": "/system/etc/audio_policy.conf\n/system/etc/permissions/platform.xml\n/system/etc/hosts\n"
+  },
+  {
+   "regex": "^find ",
+   "text": ""
+  },
+  {
+   "regex": "^cat /proc/bus/input/devices",
+   "text": "I: Bus=0019 Vendor=0001 Product=0001 Version=0100\nN: Name=\"SIMULATED-keys\"\n"
+  },
+  {
+   "regex": "^ls /proc/device-tree",
+   "text": ""
+  },
+  {
+   "regex": "^ls -l /sys/class/tty",
+   "text": "SIMULATED\n"
+  },
+  {
+   "exact": "ps -A",
+   "text": "USER      PID   PPID  VSZ    RSS   WCHAN  ADDR S NAME\nroot      1     0     9876   1234  0      0    S init\nsystem    812   201   1012345 45678 0     0    S com.nwd.SIMULATED.mcuservice\nu0_a12    945   201   998877 34567 0      0    S com.nwd.SIMULATED.radio\nu0_a40    1200  201   887766 23456 0      0    S com.android.launcher\n"
+  },
+  {
+   "regex": "^ls -l /proc/812/fd",
+   "text": "lrwx------ system system 64 2026-11-27 11:00 0 -> /dev/null\nlrwx------ system system 64 2026-11-27 11:00 31 -> /dev/ttyS3\nlr-x------ system system 64 2026-11-27 11:00 32 -> /dev/input/event2\n"
+  },
+  {
+   "regex": "^ls -l /proc/945/fd",
+   "text": "lrwx------ u0_a12 u0_a12 64 2026-11-27 11:00 0 -> /dev/null\nlrwx------ u0_a12 u0_a12 64 2026-11-27 11:00 40 -> socket:[12345]\n"
+  },
+  {
+   "regex": "^logcat -d",
+   "text": "11-27 11:00:00.000   812   812 I SIMULATED_NwdMcu: frame rx len=8\n11-27 11:00:00.100  1200  1200 D Launcher: SIMULATED idle\n11-27 11:00:01.000   812   830 I SIMULATED_CanBus: reverse=1\n"
+  },
+  {
+   "regex": "^dumpsys activity services",
+   "text": "ACTIVITY MANAGER SERVICES (dumpsys activity services)\n  * ServiceRecord{SIMULATED u0 com.nwd.SIMULATED.mcuservice/.McuService}\n"
+  },
+  {
+   "exact": "dumpsys media_session",
+   "text": "MEDIA SESSION SERVICE (dumpsys media_session)\n  SIMULATED com.nwd.SIMULATED.radio/RadioSession\n"
+  },
+  {
+   "regex": "^settings get ",
+   "text": "null\n"
+  },
+  {
+   "regex": "^iw (list|dev)",
+   "text": "Wiphy phy0 SIMULATED\n\t\t\t* 2412 MHz [1] (20.0 dBm)\n"
+  },
+  {
+   "exact": "cat /proc/net/wireless",
+   "text": "Inter-| sta-|   Quality\n wlan0: 0000   60.  -50.  -256 SIMULATED\n"
+  }
+ ]
 }

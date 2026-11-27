@@ -364,5 +364,141 @@ class TestServer(unittest.TestCase):
             httpd.server_close()
 
 
+class TestRedacaoParidade(unittest.TestCase):
+    def test_vetores_compartilhados(self):
+        """Mesmos vetores que tests/test_scripts.ps1 (Protect-308Text): Python e PowerShell precisam concordar."""
+        v = json.loads((ROOT / "tests" / "redact_vectors.json").read_text(encoding="utf-8"))
+        for c in v["cases"]:
+            out = redact(c["input"])
+            for x in c.get("absent", []):
+                self.assertNotIn(x, out, c["name"])
+            for x in c.get("present", []):
+                self.assertIn(x, out, c["name"])
+
+
+class TestAdbBackendRobusto(TmpCase):
+    def _backend(self, run):
+        from toolkit.device import AdbBackend
+        b = AdbBackend(adb="adb", serial="SERIAL-XYZ-123")
+        b._run = run
+        return b
+
+    def test_shell_registra_stderr_e_returncode_sem_serial_nem_ip(self):
+        import subprocess
+        b = self._backend(lambda args, timeout=30: subprocess.CompletedProcess(
+            args, 1, b"", b"error: device offline (SERIAL-XYZ-123 em 10.20.30.40:5555)"))
+        self.assertEqual(b.shell("getprop"), "")
+        entry = [x for x in b.log if "rc=1" in x]
+        self.assertTrue(entry, b.log)
+        self.assertIn("offline", entry[0])
+        self.assertNotIn("SERIAL-XYZ-123", entry[0])
+        self.assertNotIn("10.20.30.40", entry[0])
+
+    def test_shell_timeout_registrado_e_propagado(self):
+        import subprocess
+
+        def boom(args, timeout=30):
+            raise subprocess.TimeoutExpired(args, timeout)
+        b = self._backend(boom)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            b.shell("getprop", timeout=1)
+        self.assertTrue(any("TIMEOUT" in x for x in b.log))
+
+    def test_pull_timeout_remove_part_orfao(self):
+        import subprocess
+        local = self.tmp / "a" / "build.prop"
+        local.parent.mkdir()
+        part = local.with_suffix(local.suffix + ".part")
+
+        def boom(args, timeout=30):
+            part.write_bytes(b"x")
+            raise subprocess.TimeoutExpired(args, timeout)
+        b = self._backend(boom)
+        with self.assertRaises(OSError):
+            b.pull("/system/build.prop", local)
+        self.assertFalse(part.exists())
+
+
+class TestColetaTimeout(TmpCase):
+    def test_timeout_e_falha_do_arquivo_nao_derruba_a_coleta(self):
+        import subprocess
+
+        class Slow(SimulatedBackend):
+            def pull(self, remote, local):
+                if remote.endswith("hang.so"):
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    local.with_suffix(local.suffix + ".part").write_bytes(b"x")
+                    raise subprocess.TimeoutExpired("adb", 1)
+                super().pull(remote, local)
+        r = backup.collect_files(Slow(), ["/system/lib/hang.so", "/system/build.prop"], "t", base=self.tmp, retries=1)
+        self.assertEqual((r["ok"], r["failed"]), (1, 1))
+        self.assertEqual(list((self.tmp / "t").rglob("*.part")), [])
+        self.assertEqual(backup.verify(self.tmp / "t")["partials"], [])
+
+
+class TestVerificacaoParticoes(TmpCase):
+    """Espelho de scripts/08_verify_backups.ps1: ÍNTEGRO só com cobertura completa e sha256sum."""
+
+    def _mk(self, algo="sha256sum", simulated=False, status="ok", skip=(), map_partitions="default"):
+        import hashlib
+        d = self.tmp / "bk"
+        d.mkdir(exist_ok=True)
+        items = {}
+        for name in ("boot", "system"):
+            if name in skip:
+                continue
+            data = name.encode() * 10
+            (d / f"{name}.img").write_bytes(data)
+            items[name] = {"status": status, "expected_size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "remote_algo": algo}
+        m = {"simulated": simulated, "map_hash": "abc", "items": items}
+        if map_partitions == "default":
+            m["map_partitions"] = [{"name": "boot", "size_bytes": 10, "personal": False}, {"name": "system", "size_bytes": 10, "personal": False},
+                                   {"name": "UDISK", "size_bytes": 10, "personal": True}]
+        elif map_partitions is not None:
+            m["map_partitions"] = map_partitions
+        (d / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+        return d
+
+    def test_integro_com_sha256sum_e_cobertura_completa(self):
+        v = backup.verify(self._mk())
+        self.assertEqual((v["status"], v["all_ok"], v["coverage"]["text"]), ("INTEGRO", True, "2/2"))
+        self.assertEqual(v["items"][0]["remote_algo"], "sha256sum")
+
+    def test_md5_sha1_e_unverified_sao_no_maximo_parcial(self):
+        for algo in ("md5sum", "sha1sum", None):
+            v = backup.verify(self._mk(algo=algo))
+            self.assertEqual((v["status"], v["all_ok"]), ("PARCIAL", False), algo)
+        v = backup.verify(self._mk(status="ok-unverified"))
+        self.assertEqual((v["status"], v["all_ok"]), ("PARCIAL", False))
+
+    def test_cobertura_incompleta_ou_desconhecida_e_parcial(self):
+        v = backup.verify(self._mk(skip=("system",)))
+        self.assertEqual((v["status"], v["coverage"]["text"], v["coverage"]["missing_or_not_ok"]), ("PARCIAL", "1/2", ["system"]))
+        self.assertEqual(backup.verify(self._mk(map_partitions=None))["status"], "PARCIAL")
+
+    def test_simulado_aceita_so_simulated_e_real_rejeita_simulated(self):
+        self.assertTrue(backup.verify(self._mk(algo="simulated", simulated=True))["all_ok"])
+        self.assertFalse(backup.verify(self._mk(algo="simulated", simulated=False))["all_ok"])
+
+    def test_corrupcao_e_problema(self):
+        d = self._mk()
+        (d / "boot.img").write_bytes(b"corrompido")
+        self.assertEqual(backup.verify(d)["status"], "PROBLEMAS")
+
+    def test_recovery_nao_afirma_recuperacao_possivel(self):
+        from unittest import mock
+        d = self._mk()
+        cat = [{"name": "bk", "path": str(d), "kind": "partitions", "simulated": False, "items": 2}]
+        with mock.patch.object(backup, "catalog", return_value=cat):
+            txt = recovery.instructions()
+        self.assertIn("NÃO VERIFICADA", txt)
+        self.assertNotIn("possível em teoria", txt)
+        self.assertIn("cobertura 2/2", txt)
+        d = self._mk(algo="md5sum")
+        cat[0]["path"] = str(d)
+        with mock.patch.object(backup, "catalog", return_value=cat):
+            self.assertIn("NÃO DISPONÍVEL", recovery.instructions())
+
+
 if __name__ == "__main__":
     unittest.main()
