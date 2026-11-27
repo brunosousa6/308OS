@@ -88,7 +88,13 @@ Coleta:
 - `dumpsys media_session`;
 - processos e os **nós `/dev/*` abertos por `com.nwd.*`** (`ls -l /proc/<pid>/fd`), que indicam a porta do MCU, não o protocolo;
 - `logcat -d` completo e o filtrado (`nwd|mcu|can|backcar|reverse`);
-- propriedades multiwindow/freeform, `iw list` e `/proc/net/wireless`.
+- propriedades multiwindow/freeform, `iw list` e `/proc/net/wireless`;
+- chaves `mcu_*` em `Settings.System` (`settings get`, só leitura): ré, freio de mão, estado do MCU, mudo.
+
+**Coleta complementar da Fase 1B** (o 05 já inclui): `/nwdappconfig/**/*.{ini,xml,conf,cfg,json}` (`UartConfig.ini`, `OneClearConfig.xml`)
+e o framework NWD compilado (`boot-framework.oat`/`services.odex`).
+- [ ] Com alguém no carro, capturar `-Snapshot` de ré, freio de mão, luz, volante, portas e ACC.
+  - Isso fecha o quadro `F0` (byte 4) e os sinais de velocidade/RPM/portas, hoje só estáticos (NWD_REVERSE_ENGINEERING §3.3, §4.3).
 
 Resumo em `nwd_observe.json`. Durante cada ação no carro, grave um despejo do logcat com rótulo:
 ```powershell

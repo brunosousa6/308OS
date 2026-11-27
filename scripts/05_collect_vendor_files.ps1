@@ -14,13 +14,17 @@ $ctx = Initialize-308Session -Mode $mode -Serial $Serial -SessionDir $SessionDir
 
 # diretórios inventariados (listagem completa) — existência é verificada, não presumida
 $inventoryDirs = '/system/lib/hw', '/system/lib/egl', '/system/vendor', '/vendor', '/system/etc', '/system/usr/keylayout',
-                 '/system/bin', '/system/xbin', '/system/framework', '/system/lib'
+                 '/system/bin', '/system/xbin', '/system/framework', '/system/lib', '/nwdappconfig'
 # arquivos/padrões copiados
 $pullPatterns = @(
     '^/system/build\.prop$', '^/default\.prop$', '^/init.*\.rc$', '^/ueventd.*\.rc$', '^/system/etc/init/.*\.rc$',
     '^/system/lib/hw/.*\.so$', '^/system/lib/egl/.*', '^/system/lib/lib.*(nwd|mcu|can|serial|uart|radio|bt|audio|cedar|mali|hwc|sunxi).*\.so$',
     '^/system/etc/(audio|media|mixer).*\.(xml|conf)$', '^/system/etc/permissions/.*\.xml$', '^/system/usr/keylayout/.*\.kl$',
-    '^/system/framework/(framework|services|nwd.*|.*car.*)\.jar$', '^/vendor/.*\.(so|xml|conf|rc)$'
+    '^/system/framework/(framework|services|nwd.*|.*car.*)\.jar$', '^/vendor/.*\.(so|xml|conf|rc)$',
+    # nwd-re (Fase 1B): framework NWD (NwdManager/NwdKeyManager/NwdUEventObserver/NwdFmManager) vive no código compilado do boot/services;
+    # configs da UART e da lista de encerramento (UartConfig.ini, OneClearConfig.xml) ficam na partição carconfig (/nwdappconfig)
+    '^/system/framework/arm/boot-(framework|services|nwd.*)\.(oat|art)$', '^/system/framework/oat/arm/(services|nwd.*)\.odex$',
+    '^/nwdappconfig/.*\.(ini|xml|conf|cfg|json)$'
 )
 
 $inventory = [ordered]@{}
@@ -37,7 +41,7 @@ $initRc = @($rootList -split "`n" | ForEach-Object { $_.Trim() } | Where-Object 
 
 # lista recursiva de arquivos (toybox find), filtrada pelos padrões
 $files = @()
-foreach ($base in '/system/lib', '/system/etc', '/system/usr/keylayout', '/system/framework', '/vendor') {
+foreach ($base in '/system/lib', '/system/etc', '/system/usr/keylayout', '/system/framework', '/vendor', '/nwdappconfig') {
     $f = Invoke-308Shell "find $base -type f 2>/dev/null" -AllowFailure -TimeoutSec 180
     $files += ($f -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }

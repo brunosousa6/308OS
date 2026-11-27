@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fechamento parcial da Fase 1B (limite de uso)
+- 05 coleta `/nwdappconfig` (UartConfig.ini, OneClearConfig.xml) e o framework NWD compilado; 10 lê `settings get system mcu_*`. A guarda aceita leitura e recusa `settings put`. PowerShell 171/171.
+- Redesenho visual em andamento, não commitado. Ver SESSION_HANDOFF.
+
 ### 2026-11-27 — Correção da redação de IMEI
 - A regra de IMEI (15 dígitos) também apagava trechos de dumps hex dos quadros MCU (`F<IMEI>`). Agora exige que não haja caractere hex adjacente, no PowerShell e no Python.
 - 3 vetores compartilhados novos. Python 178 OK (2 pulados); PowerShell 171/171.

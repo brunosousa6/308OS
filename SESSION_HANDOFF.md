@@ -1,34 +1,39 @@
 # SESSION_HANDOFF
 
-**Sessão:** 2026-11-27 (Opus 5.5, arquiteto) · **Fase:** offline
+**Sessão:** 2026-11-27 (Opus 5.5, arquiteto) · **Fase:** 1B — esteira offline (`308_OS_FASE_1B_MODO_ESTEIRA.md`)
 
-## Concluído nesta sessão
-- Fundação, P1–P6, documentação §14, NEXT_CONNECTION.md; metodologia multiagente (8 agentes, 8 skills, ADR-001..005).
-- **Hooks globais autorizados:** RTK (`rtk hook claude`, hook-only) e Context Mode (plugin, só Claude Code). Backup em
-  `~/.claude/backups/pre-hooks-20261127-104531/`; reversão no ADR-005. RTK exclui `git diff/show/status` e `gradle` (filtros com perda).
-  `autoMode.allow` acrescentado pelo `claude plugin install` foi removido (não autorizado).
-- **Modelos confirmados** pelos transcripts (`python tools/agent_models.py`): Haiku (test-runner), Sonnet (toolkit-developer,
-  android-developer, code-reviewer), Opus (principal).
-- OBD ELM327 em Python (`toolkit/obd_elm.py`, só leitura, replay), bootanimation (`tools/gen_bootanimation.py`), cache de ícones do MusicCard,
-  correção do `decode` OBD (Python/Java) e da faixa SIMULADO do toolkit web.
-
-## Arquivos-chave
-`TASKS.md` · `STATUS.md` · `NEXT_CONNECTION.md` · `docs/decisions/ADR-005-ferramentas-ia.md` · `docs/AI_EFFICIENCY.md` ·
-`tools/agent_models.py` · `tools/hook_compat.py` · `tools/token_savings.py`
+## Concluído (commits locais)
+| Lote | Commit | Entrega |
+|---|---|---|
+| E3+E5 docs | 6cbadf4 | HARDWARE/KERNEL (matriz), ANDROID_AUTO (HUR 8.2 + AOA 18d1:2d00 observados), NEXT_CONNECTION §4b |
+| E4 | 1880563 | Digital Twin `308os.twin-scenario/1`, replay Python/Java com paridade, provider no Shell; AUDIO_SYSTEM |
+| E5/E6 | 9a0564c, 0edbc04 | backend de projeção; estados honestos; galeria API 36 em `diagnostics/gallery_20261127/`; gates D1–D6 |
+| E1 | 011e282, 4e23eaa | `nwd-re` (28/28: 9 completos, 19 parciais, 0 falhos); quadro MCU F0 validado (3 178 amostras); broadcasts passivos |
+| E2 | 1e8bf77 | falso OK corrigido (verificação por artefato); `-HashPolicy`/`-DoubleRead`/`-Batch` (D1 pendente) |
+| E7 | 1a25d8c | laboratório de ROM com fixtures artificiais; overlay com obrigatórios |
+| redação | 38a0d08 | IMEI não apaga hex do MCU |
+| coleta | (este commit) | 05 coleta /nwdappconfig + framework NWD compilado; 10 lê `settings get system mcu_*` |
 
 ## Testes (último resultado)
-Python 70/70 · PowerShell 111/111 · Android JVM 31/31 (`testEvalDebugUnitTest`), lint sem NewApi.
+Python 178 OK (2 pulados) · PowerShell 171/171 · Android JVM 59/59, lint/assemble eval OK.
 
-## Bloqueios
-Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
+## Em andamento (NÃO commitado)
+- **Redesenho visual do Shell** (agente `android-developer`), conforme os 3 mockups do usuário em `assets_local/referencia/`:
+  - tema editável `308os.theme/1` com editor no app;
+  - pacote de marca local `assets_local/marca/` (fotos recortadas; logo Peugeot a ser fornecido pelo usuário; nunca versionar);
+  - animação da porta e logo no BootOverlay.
+- As mudanças podem estar parciais em `android/`. **Revisar o `git diff -- android` antes de qualquer coisa:** rodar `gradlew testEvalDebugUnitTest`, depois commitar ou descartar.
 
 ## Decisões pendentes do usuário
-1. Superpowers e Context Mode: manter após medir `/context` numa sessão nova?
-2. Conexão OBD real (`--obd-host`) só quando houver adaptador e autorização; nunca testada em hardware.
-3. Passo 5 do NEXT_CONNECTION (`adb install` do APK eval): incluir na 1ª conexão ou adiar? Escreve na central.
-4. Efeitos globais: o WebFetch fica negado em todos os projetos (o agente `web-fetch` deixa de funcionar); a chave `autoMode.allow` foi removida do settings global. Manter ou reverter? (ADR-005)
+D1–D6 (STATUS.md). Novas:
+- ADR para callbacks de leitura em KernelService/CanService (exportados sem permissão e com superfícies de ESCRITA; hoje proibidos).
+- `id` do boot.img em imagem real.
+- systemui como obrigatório.
+- Backup de mmcblk0boot0/1 e de `alog`.
+- AVD API 25 (download de ~1 GB) para medir na mesma API.
 
 ## Próxima ação
-1. Nova sessão: `/context` para confirmar o MCP do Context Mode e o custo fixo; `python tools/hook_compat.py` se RTK/Context Mode forem atualizados.
-2. `code-reviewer`: revisão completa do repositório antes da 1ª conexão. Obd2VehicleProvider Java feito (inativo; falta decidir INTERNET + injeção).
-3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca. Os scripts passam inalterados pelos hooks no PreToolUse (verificado por simulação, Bash e PowerShell). Saídas acima de 4 KB são resumidas pelo Context Mode; purgar as cópias locais depois (ADR-005).
+1. Revisar/concluir o redesenho (acima) e gerar a galeria v2.
+2. Pedir ao usuário o `logo.png` (leão, fundo transparente).
+3. Ligar o `run_lab` e o overlay à CLI (`toolkit/__main__.py`).
+4. Na central (autorizado): NEXT_CONNECTION §2 → §3 (gates) → §4 (com `-Snapshot` físicos) → §4b.

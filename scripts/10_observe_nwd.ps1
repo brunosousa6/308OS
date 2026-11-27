@@ -36,6 +36,11 @@ $cmds = [ordered]@{
     logcat        = 'logcat -d -b all -v threadtime'
     getprop       = 'getprop'
     freeform      = 'settings get global enable_freeform_support'
+    # estado espelhado pela NWD em Settings.System (nomes do nwd-re, docs/research/NWD_REVERSE_ENGINEERING.md)
+    mcu_backcar   = 'settings get system mcu_backcar_state'
+    mcu_handbrake = 'settings get system mcu_hand_break'
+    mcu_state     = 'settings get system mcu_state'
+    mcu_mute      = 'settings get system mcu_mute_state'
     iw_list       = 'iw list'
     wireless      = 'cat /proc/net/wireless'
 }
