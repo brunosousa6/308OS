@@ -3,7 +3,7 @@
 **Sessão:** 2026-11-27 (Opus 5.5, arquiteto) · **Fase:** offline
 
 ## Concluído nesta sessão
-- Fundação do repositório, P1 pesquisa (6 documentos), P2 laboratório, P3 scripts (54 testes), P4 toolkit (24 testes),
+- Fundação do repositório, P1 pesquisa (6 documentos), P2 laboratório, P3 scripts (55 testes), P4 toolkit (25 testes),
   P5 app Android (7 testes JVM, emulador validado), P6 Vehicle API, documentação §14 completa, NEXT_CONNECTION.md.
 - Metodologia multiagente: 8 agentes, 8 skills, ADR-001..005, AI_EFFICIENCY.md, Superpowers (projeto, em avaliação), grafo Graphify local.
 - APK em dois flavors: `eval` (sem HOME, seguro) e `launcher` (HOME). Fallback do mapa de partições via `partitions=` do cmdline.
