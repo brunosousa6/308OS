@@ -17,7 +17,7 @@
 `tools/agent_models.py` · `tools/hook_compat.py` · `tools/token_savings.py`
 
 ## Testes (último resultado)
-Python 57/57 · PowerShell 55/55 · Android JVM 8/8 (`testEvalDebugUnitTest`).
+Python 57/57 · PowerShell 55/55 · Android JVM 31/31 (`testEvalDebugUnitTest`), lint sem NewApi.
 
 ## Bloqueios
 Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
@@ -29,5 +29,5 @@ Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
 
 ## Próxima ação
 1. Nova sessão: `/context` para confirmar o MCP do Context Mode e o custo fixo; `python tools/hook_compat.py` se RTK/Context Mode forem atualizados.
-2. `code-reviewer`: revisão completa do repositório antes da 1ª conexão. `android-developer`: Obd2VehicleProvider Java (paridade com obd_elm).
+2. `code-reviewer`: revisão completa do repositório antes da 1ª conexão. Obd2VehicleProvider Java feito (inativo; falta decidir INTERNET + injeção).
 3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca. Os scripts passam inalterados pelos hooks no PreToolUse (verificado por simulação, Bash e PowerShell). Saídas acima de 4 KB são resumidas pelo Context Mode; purgar as cópias locais depois (ADR-005).

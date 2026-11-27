@@ -16,7 +16,7 @@
 | Scripts da próxima conexão | █████████░ 90% | 🟢 | Prontos e testados em simulação; falta só a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
-| 308 Vehicle API | ███████░░░ 70% | 🟡 | Simulado + OBD ELM327 em Python (só leitura, replay); Java só decoder; NWD bloqueado |
+| 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
 | Engenharia reversa NWD | ██░░░░░░░░ 20% | 🔴 | Ferramentas prontas; aguardam os APKs da central |
 | Backup e recuperação | ██░░░░░░░░ 20% | 🔴 | Plano e ferramentas prontos; nenhum backup real nem caminho de recuperação testado |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
@@ -30,9 +30,9 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation) | 57/57 ✅ |
 | Testes PowerShell (scripts) | 55/55 ✅ |
-| Testes Android JVM | 8/8 ✅ |
+| Testes Android JVM | 31/31 ✅ (lint sem NewApi) |
 | Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
-| APK | eval debug 94 KB · minSdk 25 |
+| APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | 77 GB livres (84%) |

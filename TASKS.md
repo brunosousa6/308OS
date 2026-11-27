@@ -39,7 +39,8 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [x] Contrato JSON + Java + Python, paridade testada; OBD decoder; NWD bloqueado
 - [x] (So) `toolkit/obd_elm.py`: ELM327 TCP/serial/replay, lista fechada de comandos (AT de init + modo 01), 5 transcrições SIMULADO, `--obd-replay`/`--obd-host` — 24 testes; hardware não verificado
 - [x] `decode` Python/Java: rejeita resposta truncada e aceita ATS0 (achado da revisão; paridade testada)
-- [ ] (So) Obd2VehicleProvider Java (transporte/polling), hoje só o decoder
+- [x] (So) Obd2VehicleProvider Java: ElmTransport/Replay/Tcp, ObdGuard (mesma lista fechada do Python, único ponto de escrita), 23 testes JVM; inativo por padrão
+- [ ] (decisão do usuário) Permissão INTERNET no manifest e ponto de injeção no VehicleApi para OBD real
 - [B] NwdVehicleProvider — aguarda APKs (H2)
 
 ## P7 Consolidação

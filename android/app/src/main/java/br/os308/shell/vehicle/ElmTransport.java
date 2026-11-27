@@ -1,0 +1,38 @@
+package br.os308.shell.vehicle;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Transporte abstrato para o ELM327. {@link #sendLine} é o ÚNICO método que escreve no transporte e passa SEMPRE
+ * pela guarda {@link ObdGuard}; subclasses só implementam E/S crua ({@link #writeRaw}/{@link #readRaw}).
+ * Implementações de rede/serial NUNCA devem ser usadas na UI thread.
+ */
+public abstract class ElmTransport {
+    /** true apenas em transportes que não tocam hardware (replay). */
+    public abstract boolean isSimulated();
+
+    public abstract String kind();
+
+    public String describe() { return kind(); }
+
+    public abstract void open();
+
+    public abstract void close();
+
+    /** E/S crua: não chamar fora de {@link #sendLine}. */
+    protected abstract void writeRaw(byte[] data);
+
+    /** Bloqueia até timeoutMs; devolve array vazio se nada chegou. */
+    protected abstract byte[] readRaw(long timeoutMs);
+
+    protected void drain() {}
+
+    public final String sendLine(String cmd) {
+        String norm = ObdGuard.check(cmd);
+        drain();
+        writeRaw((norm + "\r").getBytes(StandardCharsets.US_ASCII));
+        return norm;
+    }
+
+    public final byte[] read(long timeoutMs) { return readRaw(Math.max(0L, timeoutMs)); }
+}

@@ -10,7 +10,7 @@ public final class Obd2Decoder {
     public static final class Value {
         public final String signal;
         public final float value;
-        Value(String s, float v) { signal = s; value = v; }
+        public Value(String s, float v) { signal = s; value = v; }
     }
 
     public static Value decode(String response) {
