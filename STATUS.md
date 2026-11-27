@@ -93,6 +93,25 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Fase 1B: E1 parte 2, engenharia reversa NWD aprofundada
+- **Executor:** `reverse-engineer` (Sonnet), revisado pelo Opus. Documento: `docs/research/NWD_REVERSE_ENGINEERING.md`, com 11 seções. Resumo `nwd_catalog_summary.json` (131 KB, só localizadores e nomes, sem código).
+- **Cadeia MCU (estático + observado):** `com.nwd.kernel` (processo `com.nwd.kernel.setting`) → JNI `com.nwd.SerialPort` → `/dev/ttyS3`. O padrão de 57600 vem do `UartConfig.ini`, que não foi coletado.
+- **Quadro (estático + observado, pendente físico):** `F0 | L | tipo | subtipo | b4 | dados | soma`, com total = L+3 e soma mod 256.
+  - **3 178 quadros do logcat validados, 0 falhas.** 34 deles eram injeções EMU por broadcast.
+  - O significado do b4 e a forma longa (L > 250) não convergem.
+- **CAN:** `com.nwd.can.setting` = `CanAllInOne.apk` em `/dev/ttyS4`. TX periódico `FD 06 A7 05 00 00 B2` a cada ~5 s; família FD (Raise/Luzhen?). Fornecedor não identificado.
+- **Ré e farol:** chegam por uevent de switch no `system_server`, não pela UART.
+- **HUR:** encerrado pelo `ProcessManager` (`OneClearConfig.xml`) em varreduras de energia, não na troca de fonte. ANDROID_AUTO.md corrigido.
+- **Broadcasts passivos candidatos (sem permissão):**
+  - ré: `ACTION_BACKCAR_STATE_CHANGE`;
+  - freio de mão, iluminação, estado do MCU, teclas, volume/mudo;
+  - tensão da bateria pelo CAN, temperatura externa (`ACTION_STATUSBAR_STRING`), portas e radar pelo CAN.
+  - **Velocidade, RPM, temperatura, combustível e portas:** só estáticos (`CarInfo` via Binder `CanService`), sem dado real.
+- **Riscos:**
+  - `KernelService` e `CanService` são exportados **sem permissão** e têm superfícies de **escrita** (`request(byte[])`, `EMU_SEND_DATA_TO_MCU`, `sendCanData`, `ACTION_INJECT_KEY`). O 308 Shell não usa nenhuma (ADR-004). Qualquer uso, mesmo só leitura de callback, exige ADR.
+  - A redação do coletor troca hex só com dígitos por `F<IMEI>`: 1 509 TX e 46 RX ilegíveis. **Corrigir.**
+- **libarm.so** (music/video) = 7z com libvplayer/libffmpeg/libOMX (Vitamio, por inferência).
+
 ### 2026-11-27 — Fase 1B: E7, laboratório de ROM com imagens artificiais
 - **Executor:** `firmware-engineer` (Sonnet), revisado pelo Opus. Ciclo `rombuilder.run_lab()` determinístico: inventariar → extrair → modificar → reconstruir → comparar.
 - **Cobertura por formato:**

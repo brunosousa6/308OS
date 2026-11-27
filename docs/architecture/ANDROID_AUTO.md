@@ -34,8 +34,10 @@ sem o Mini Ultra (roteiro no §6). Não atribuir este VID:PID genérico ao Mini 
 | 11-27 12:43 | `4ee1` e `MainActivity` | `HUR-WirelessBT: Could not create WiFi AP, wireless AA unsupported: P2P group info null`; morto às 13:03:33 (fim da coleta) |
 
 - **Pid 7268:** o nome do arquivo `nwd/fd_com.nwd.kernel.setting_7268.txt` associa esse pid ao processo `com.nwd.kernel.setting`.
-  - **Inferido:** o serviço NWD encerra o HUR ao trocar a fonte (os logs `nwdapp_SourceMgr: changeSource` são do mesmo pid).
-  - Pode ser comportamento de troca de fonte ou de ACC. É preciso confirmar pelo E1 (`nwd-re` em `com.nwd.kernel.apk`).
+  - **Encontrado estaticamente + observado (E1):** o `ProcessManager` do `com.nwd.kernel` encerra os apps listados em `OneClearConfig.xml` via `NwdManager.forceStopPackage`, em varreduras de energia/sono. Exemplo: a ocorrência 08:30:18 (logcat l. 20931).
+  - Não é a troca de fonte. Ver [NWD_REVERSE_ENGINEERING.md](../research/NWD_REVERSE_ENGINEERING.md).
+  - Manter o HUR vivo exigiria editar o `OneClearConfig.xml` na central: escrita, fase online + ADR.
+- **Código NWD não trata AOA nem UsbAccessory** (E1). O vínculo do attach com o HUR é só o intent-filter do próprio HUR.
 - **Instabilidade (inferido):** a sequência repetida `4ee1 → 4ee1 → 2d00` e o `USB Audio Device Removed` entre os attaches
   indicam renegociação. Pode ser o próprio handshake do dongle ou energia/cabo. É pendente de validação física.
 
