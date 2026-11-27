@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 11:03 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 17
+**Última atualização:** 2026-11-27 11:21 · **Fase:** 0 — Offline (central indisponível, sem conexão) · **Commits locais:** 21
 
 ---
 
@@ -13,7 +13,7 @@
 |---|---|---|---|
 | Pesquisa de firmware / BSP / Android | ██████░░░░ 60% | 🟡 | Rodada 1 concluída; as threads XDA/4PDA bloqueiam a leitura automatizada |
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
-| Scripts da próxima conexão | █████████░ 90% | 🟢 | Prontos e testados em simulação; falta só a execução real |
+| Scripts da próxima conexão | ████████░░ 85% | 🟡 | Guarda trocada para lista de permissões após revisão; endurecimento do 07/08 e da redação em andamento |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
@@ -28,8 +28,8 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, OBD, bootanimation) | 57/57 ✅ |
-| Testes PowerShell (scripts) | 55/55 ✅ |
+| Testes Python (toolkit, OBD, bootanimation, guarda) | 59/59 ✅ |
+| Testes PowerShell (scripts) | 59/59 ✅ (inclui 122 vetores da guarda) |
 | Testes Android JVM | 31/31 ✅ (lint sem NewApi) |
 | Emulador 1024×600 @160 dpi | todas as telas sem crash · PSS 53 MB · heap 13,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
@@ -66,14 +66,32 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 ## Próximos passos
 
-1. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
-2. Revisão completa do repositório (`code-reviewer`) e Obd2VehicleProvider Java (`android-developer`).
-3. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
+1. Concluir o endurecimento do 07/08 e da redação, e alinhar o NEXT_CONNECTION.md com as flags reais (contradições apontadas na revisão).
+2. Decidir se o `adb install` do APK eval entra na 1ª conexão (ele escreve na central).
+3. Nova sessão: confirmar que o MCP do Context Mode carregou (`/context`) e medir o custo fixo com e sem Superpowers.
+4. Rodada 2 de pesquisa (XDA/4PDA lidos manualmente).
 4. **Na próxima conexão:** seguir NEXT_CONNECTION.md, só leitura, usando o APK `eval`.
 
 ---
 
 ## Diário
+
+### 2026-11-27 11:21 — Revisão completa dos scripts da 1ª conexão; guarda por lista de permissões (`50434d2`)
+- **Revisão completa (`code-reviewer`, Sonnet)** dos scripts 01–09, do `Adb308.psm1` e de `device.py`/`backup.py`/`recovery.py`:
+  - Nenhum script escreve na central como está escrito hoje.
+  - A **guarda antiga era uma lista de proibições e foi contornada** em teste, por exemplo com `echo x 1>/data/x`, `r""m`, `find -delete`, `wm size 800x480` e `ifconfig wlan0 down`.
+- **Guarda nova (Opus)**, idêntica no PowerShell e no Python:
+  - Lista fechada de comandos com regras de argumento, rejeição de metacaracteres de shell e `dd` só no formato de leitura. A lista antiga ficou como segunda camada.
+  - Vetores compartilhados em `tests/guard_vectors.json` (43 permitidos, 79 bloqueados), lidos pelas duas suítes.
+  - Corrigido um falso positivo antigo: `mmc` bloqueava `sunxi-mmc.2/by-name` e teria quebrado o mapeamento de partições na central.
+  - `Invoke-308Process` não é mais exportado; `adb reconnect` saiu da lista; hash e `pull` exigem caminho validado.
+  - Simulação completa (01–09 com backup) sem bloqueio indevido.
+- **Provider OBD Java** com paridade ao Python (`74097fe`): 31 testes JVM; lint sem NewApi. A permissão INTERNET aguarda decisão.
+- **Em andamento (`toolkit-developer`, Sonnet):**
+  - pré-checagem e nova tentativa no 07, e exclusão de dados pessoais por nome;
+  - 08 sem declarar recuperação possível com cobertura parcial;
+  - serial, IP, hostname e IMEI redigidos no log e no `connection.json`;
+  - correções menores no 01, 03, 05 e `backup.py`.
 
 ### 2026-11-27 11:03 — Hooks globais, modelos confirmados, OBD, bootanimation (`2575f08`…)
 - **RTK** com hook global (`--hook-only`) e **Context Mode** como plugin, ambos autorizados pelo usuário. Backup prévio em `~/.claude/backups/pre-hooks-20261127-104531/`. Reversão descrita no ADR-005.
