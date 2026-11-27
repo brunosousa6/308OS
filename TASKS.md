@@ -18,7 +18,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 
 ## P2 Laboratório
 - [x] `tools/setup_environment.ps1` (idempotente, relatório, digest GitHub) — apktool 3.0.3, jadx 1.5.7, 7-Zip
-- [B] WSL2/OpenixCard/sunxi-tools/binwalk/dtc — espaço e elevação (opt-in `-WithWSL`)
+- [B] WSL2/OpenixCard/sunxi-tools/binwalk/dtc — elevação (opt-in `-WithWSL`); espaço deixou de ser bloqueio (77 GB livres)
 
 ## P3 Scripts da próxima conexão
 - [x] Adb308.psm1, 01–09, run_diagnostics (simulate/dry-run/guarda/timeout/retry/redação/MapHash, fallback `partitions=`) — 55 testes
@@ -30,7 +30,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 ## P5 Android
 - [x] Flavors `eval` (sem HOME, para o 1º teste na central) e `launcher` (HOME)
 - [x] 308 OS Shell: 12 telas/painéis, dia/noite, APK eval debug 94 KB, emulador 1024×600 sem crash, PSS 53 MB
-- [ ] (So `android-developer`) Imagem do emulador API 25 x86 (opt-in ~1 GB) e teste de compatibilidade
+- [ ] (So `android-developer`) Imagem do emulador API 25 x86 (~1 GB, agora cabe no disco) e teste de compatibilidade
 - [x] (So) Cache dos ícones play/pause e da capa no MusicCard
 - [ ] (So) Testes instrumentados básicos (precisa de emulador/dispositivo)
 - [x] (So) `tools/gen_bootanimation.py` → `assets/bootanimation/build/` (zip STORE, 1024×600, 24 fps; instalação PROIBIDA nesta fase) — 6 testes

@@ -25,8 +25,9 @@ Hardware H1–H4 (central offline). Ambiente E4 (AOSP).
 ## Decisões pendentes do usuário
 1. Superpowers e Context Mode: manter após medir `/context` numa sessão nova?
 2. Conexão OBD real (`--obd-host`) só quando houver adaptador e autorização; nunca testada em hardware.
+3. Efeitos globais: o WebFetch fica negado em todos os projetos (o agente `web-fetch` deixa de funcionar); a chave `autoMode.allow` foi removida do settings global. Manter ou reverter? (ADR-005)
 
 ## Próxima ação
 1. Nova sessão: `/context` para confirmar o MCP do Context Mode e o custo fixo; `python tools/hook_compat.py` se RTK/Context Mode forem atualizados.
 2. `code-reviewer`: revisão completa do repositório antes da 1ª conexão. `android-developer`: Obd2VehicleProvider Java (paridade com obd_elm).
-3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca (scripts passam inalterados pelos hooks, verificado).
+3. Quando a central estiver disponível: seguir NEXT_CONNECTION.md à risca. Os scripts passam inalterados pelos hooks no PreToolUse (verificado por simulação, Bash e PowerShell). Saídas acima de 4 KB são resumidas pelo Context Mode; purgar as cópias locais depois (ADR-005).

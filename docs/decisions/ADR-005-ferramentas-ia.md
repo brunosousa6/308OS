@@ -18,7 +18,23 @@
 
 **Reversão.**
 - RTK: `rtk init -g --uninstall` (ou restaurar `settings.json` do backup) e apagar `%APPDATA%\rtk\config.toml`.
-- Context Mode: `context-mode setup --remove` (devolve byte a byte os arquivos tocados).
-- Total: copiar de volta os arquivos do backup e reiniciar o Claude Code.
+- Context Mode, desligar sem desinstalar: `claude plugin disable context-mode@context-mode`.
+- Context Mode, remover: `claude plugin uninstall context-mode@context-mode` e depois `claude plugin marketplace remove context-mode`.
+  - Evitar `context-mode setup --remove`: ele restaura os arquivos inteiros a partir de `~/.context-mode/backups` e **descarta alterações posteriores** do `settings.json`.
+- Total: restaurar **somente** `settings.json`, `plugins/installed_plugins.json` e `plugins/known_marketplaces.json` do backup e reiniciar o Claude Code.
+  - Não restaurar o `claude.json`: é estado vivo, e a cópia de 10:45 apagaria o que mudou depois.
+
+**Efeitos colaterais conhecidos (globais, valem para todos os projetos do usuário).**
+- **WebFetch negado:** o Context Mode nega `WebFetch` em qualquer projeto e redireciona para `ctx_index`/`ctx_search`.
+  - Não há opção para isentar (busca em `hook.mjs`/`cli.mjs`; variáveis existentes: `CTX_REPLACE_TRIGGER_BYTES`, `CTX_MCP_HINT_EVERY`, `CONTEXT_MODE_DATA_DIR`).
+  - O agente embutido `web-fetch` só tem `WebFetch` e **fica sem caminho**. Usar o `research-assistant`, que tem `ctx_index`/`ctx_search`.
+- **Saídas grandes substituídas:** no `PostToolUse`, saídas acima de **4 096 B** (Bash e PowerShell) viram um resumo mais um ponteiro `ctx_search`.
+  - O conteúdo completo fica indexado em `~/.context-mode`.
+  - O `Read` de arquivo inteiro acima de 16 KB é negado; ler com intervalo de linhas.
+- **RTK só no Bash:** o RTK reescreve só no Bash (matcher `Bash`). Comandos pela ferramenta PowerShell não são filtrados.
+- **Cópias locais das saídas:** o RTK (recall SQLite, 30 dias, `rtk recall`) e o Context Mode (`~/.context-mode`) guardam localmente as saídas brutas.
+  - Na conexão com a central, isso inclui saídas do `adb`.
+  - Purgar depois da sessão: `ctx_purge` e `rtk config recall disabled`, ou apagar os diretórios.
+- **`autoMode.allow` removido:** a chave `["$defaults","Rule"]` foi gravada no settings global durante o `claude plugin install`, com origem não confirmada, e foi removida. Se o usuário a quiser, recolocar manualmente.
 
 **Revisitar quando:** uma atualização do RTK/Context Mode mudar os filtros (refazer `python tools/hook_compat.py` e `python tools/token_savings.py`), ou a medição de `/context` mostrar custo fixo maior que o ganho.

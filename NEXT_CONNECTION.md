@@ -7,10 +7,13 @@ Tempo estimado: 45 a 90 minutos (o backup de partições ocupa a maior parte).
 - [ ] `git pull` / conferir `TASKS.md`.
 - [ ] `pwsh tools/setup_environment.ps1`: adb ok. Espaço necessário ≈ soma das partições selecionadas × 1,1
       (B2+B3 ≈ **3 GB**; o `07` confere sozinho antes de começar). Disco externo (`-OutDir E:\308os_backup`) só para
-      cópia de discos inteiros ou da UDISK (25 GB). Em 2026-11-27 o C: tinha 12 GB livres.
+      cópia de discos inteiros ou da UDISK (25 GB). Em 2026-11-27 11:02, o C: tinha 77 GB livres.
 - [ ] `pwsh tests/test_scripts.ps1` e `python -m unittest discover -s tests` passando.
 - [ ] Cabo USB A–A ou OTG, se a central expuser ADB por USB (a Wi-Fi foi intermitente). Pendrive FAT32 vazio (só para leitura de logs, nunca para atualização).
 - [ ] Motor ligado ou carregador de bateria: a sessão é longa e a central pode desligar com o ACC.
+- [ ] Hooks globais (ADR-005). Os scripts `adb` e `pwsh` passam inalterados (verificado por simulação), mas:
+  - O Context Mode troca saídas acima de 4 KB por resumo + `ctx_search`. A fonte de verdade são os arquivos em `diagnostics/`, não o terminal.
+  - Para ver a saída inteira no terminal, rode a sessão com `claude plugin disable context-mode@context-mode` e reative depois.
 
 ## 1. Conexão (5 min)
 ```powershell
@@ -61,5 +64,8 @@ flash, erase, format, `dd of=`, remount rw, `setprop`, `pm disable/uninstall` de
 `am broadcast` para o MCU. As ferramentas bloqueiam esses comandos; não contorne a proteção.
 
 ## Depois da conexão
+- **Purgar as cópias locais das saídas `adb`:** o RTK (recall SQLite) e o Context Mode (`~/.context-mode`) guardam saídas brutas, que podem ter serial ou MAC.
+  - Use `ctx_purge` e `rtk config recall disabled`, ou apague os registros.
+  - Os scripts já redigem esses identificadores nos arquivos; as cópias dos hooks, não.
 `python -m toolkit nwd-re diagnostics/session_X/apks --jadx` → atualizar `docs/research/NWD_REVERSE_ENGINEERING.md`,
 `FIRMWARE_CATALOG.md` (entrada F0 com checksums), `KERNEL_RESEARCH.md` e `TASKS.md`.
