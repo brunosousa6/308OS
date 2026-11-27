@@ -116,9 +116,13 @@ def short_trip():
             events.append(ev(t, "instant_consumption_l100", state="unavailable") if spd <= 3
                           else ev(t, "instant_consumption_l100", r1(5 + spd * 0.08)))
             if t in odo:
-                sv = slow_values(t, coolant_temp_c=r1(38 + 0.6 * (t - 1000) / 1000), fuel_level_pct=fuel(t), odometer_km=odo[t])
+                # porta do motorista aberta com o carro PARADO (1 s a 7 s): alimenta o callout do Shell sem alerta crítico
+                over = {"doors.front_left": True} if t <= 6000 else {}
+                sv = slow_values(t, coolant_temp_c=r1(38 + 0.6 * (t - 1000) / 1000), fuel_level_pct=fuel(t), odometer_km=odo[t], **over)
                 for k in SLOW:
                     events.append(ev(t, k, sv[k]))
+        if t == 7000:
+            events.append(ev(t, "doors.front_left", False))     # fecha a porta (evento fora da grade de 5 s)
         if t == 12000:
             events.append(ev(t, "steering_key", "VOL_UP"))
         if t == 14000:
@@ -134,7 +138,9 @@ def short_trip():
         (500, {"speed_kmh": S("no_data"), "rpm": S("no_data"), "doors.trunk": S("no_data")}, None, {"media_volume": None, "projection": None}),
         (1000, {"speed_kmh": S("valid", 0), "rpm": S("valid", 0), "instant_consumption_l100": S("unavailable"), "acc_on": S("valid", True),
                 "coolant_temp_c": S("valid", 38)}, None, None),
-        (3500, {"rpm": S("valid", 250, age_ms=500), "speed_kmh": S("valid", 0)}, None, None),
+        (3500, {"rpm": S("valid", 250, age_ms=500), "speed_kmh": S("valid", 0), "doors.front_left": S("valid", True), "doors.trunk": S("valid", False)}, None, None),
+        (6500, {"doors.front_left": S("valid", True, age_ms=500), "speed_kmh": S("valid", 0)}, None, None),
+        (7000, {"doors.front_left": S("valid", False, age_ms=0), "doors.rear_left": S("valid", False)}, None, None),
         (6000, {"rpm": S("valid", 850)}, None, {"media_volume": 12, "projection": "connecting"}),
         (14000, {"speed_kmh": S("valid", 45), "rpm": S("valid", 2550), "instant_consumption_l100": S("valid", 8.6)}, "NEXT", {"media_volume": 15}),
         (26000, {"speed_kmh": S("valid", 0), "rpm": S("valid", 850), "odometer_km": S("valid", 87432.7)}, "NEXT", None),

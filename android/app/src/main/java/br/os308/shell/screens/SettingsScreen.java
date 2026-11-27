@@ -40,7 +40,15 @@ public final class SettingsScreen extends Screen {
             boolean on = host.prefs().theme().equals(t[1]);
             th.addView(ui.button(t[0], on, v -> { host.prefs().setTheme(t[1]); host.applyTheme(); }), ui.margins(Ui.weight(1), 0, 0, 8, 0));
         }
-        left.addView(th, ui.margins(ui.matchW(), 0, 10, 0, 16));
+        left.addView(th, ui.margins(ui.matchW(), 0, 10, 0, 8));
+        left.addView(ui.button("Personalizar aparência (tema)", false, v -> host.show("theme")), ui.margins(ui.matchW(), 0, 0, 0, 12));
+        android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo();
+        if (ui.theme.logoAbout && logo != null) {   // Sobre: logo do pacote de marca local, quando existir
+            android.widget.ImageView iv = new android.widget.ImageView(ui.ctx());
+            iv.setImageBitmap(logo);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_START);
+            left.addView(iv, ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(48)), 0, 0, 0, 8));
+        }
 
         left.addView(ui.title("Fonte de dados do veículo"));
         for (VehicleProvider p : VehicleApi.get().providers()) {

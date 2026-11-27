@@ -1,26 +1,39 @@
 package br.os308.shell.screens;
 
+import android.graphics.Bitmap;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
-import br.os308.shell.core.Apps;
+import br.os308.shell.core.BrandPack;
 import br.os308.shell.core.Screen;
+import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.HeroMetrics;
+import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
-import br.os308.shell.widget.CarView;
+import br.os308.shell.widget.CarHero;
 import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
 
-/** Tela inicial: carro + dados essenciais | mídia | navegação e atalhos. Poucos toques para tudo. */
+/**
+ * Início: hero (título do tema, subtítulo "Simulação", carro com callout, 4 métricas) | cartões configuráveis
+ * (Navegar, mídia, Android Auto) na ordem do tema. Valores ausentes aparecem como "—"; DESATUALIZADO/SEM DADOS
+ * continuam visíveis na linha de aviso.
+ */
 public final class HomeScreen extends Screen {
-    private TextView speed, range, temp, fuel, alert;
-    private CarView car;
+    private TextView subtitle, alert, autoState;
+    private ImageView logo;
+    private CarHero hero;
     private MusicCard music;
+    private final TextView[] mv = new TextView[4];
 
     public HomeScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -28,97 +41,162 @@ public final class HomeScreen extends Screen {
 
     @Override
     protected View build() {
+        ThemeSpec th = ui.theme;
         LinearLayout root = ui.row();
         root.setGravity(Gravity.NO_GRAVITY);
 
-        // coluna 1 — veículo
-        LinearLayout carCard = ui.card();
-        carCard.setClickable(true);
-        carCard.setOnClickListener(v -> host.show("trip"));
-        carCard.addView(ui.label("Peugeot 308"));
-        car = new CarView(ui.ctx(), ui.p);
-        carCard.addView(car, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(150)));
-        LinearLayout r1 = ui.row();
-        LinearLayout a = ui.col(), b = ui.col();
-        speed = ui.metric(a, "Velocidade", "km/h");
-        temp = ui.metric(a, "Motor", "°C");
-        range = ui.metric(b, "Autonomia", "km");
-        fuel = ui.metric(b, "Combustível", "%");
-        r1.addView(a, Ui.weight(1));
-        r1.addView(b, Ui.weight(1));
-        carCard.addView(r1, ui.matchW());
+        // ---- hero (sem cartão: direto sobre o fundo, como na referência)
+        LinearLayout leftCol = ui.col();
+        FrameLayout stage = new FrameLayout(ui.ctx());     // carro ocupa o palco; título e callout ficam por cima
+        LinearLayout head = ui.row();
+        LinearLayout titles = ui.col();
+        TextView title = ui.text(th.text("home_title"), 38, ui.p.text, true);
+        title.setSingleLine(true);
+        titles.addView(title, ui.wrap());
+        subtitle = ui.text("", 17, ui.p.textDim, false);
+        titles.addView(subtitle, ui.margins(ui.wrap(), 2, 2, 0, 0));
+        head.addView(titles);
+        logo = new ImageView(ui.ctx());
+        logo.setScaleType(ImageView.ScaleType.FIT_START);
+        head.addView(logo, ui.margins(new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)), 16, 0, 0, 0));
+        hero = new CarHero(ui.ctx(), ui.p, th);
+        hero.setInsets(ui.dp(46), ui.dp(100));
+        stage.addView(hero, Ui.fill());
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP);
+        hp.leftMargin = ui.dp(10);
+        stage.addView(head, hp);
+        leftCol.addView(stage, Ui.vweight(1));
+        LinearLayout left = leftCol;
         alert = ui.text("", 15, ui.p.warn, true);
-        carCard.addView(alert, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        root.addView(carCard, ui.margins(Ui.weight(1.05f), 0, 0, 12, 0));
+        alert.setSingleLine(true);
+        alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        left.addView(alert, ui.margins(ui.matchW(), 10, 0, 0, 4));
+        LinearLayout metrics = ui.row();
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) {
+                View div = new View(ui.ctx());
+                div.setBackgroundColor(ui.p.line);
+                metrics.addView(div, ui.margins(new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), ui.dp(44)), 0, 0, 0, 0));
+            }
+            String id = th.heroMetrics.get(i);
+            LinearLayout box = ui.col();
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout vr = ui.row();
+            vr.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            mv[i] = ui.text("—", 34, ui.p.text, true);
+            vr.addView(mv[i]);
+            TextView u = ui.text(" " + HeroMetrics.unit(id), 15, ui.p.textDim, false);
+            u.setPadding(0, 0, 0, ui.dp(4));
+            vr.addView(u);
+            box.addView(vr);
+            if (!"speed".equals(id)) {   // como na referência: "0 km/h" sem rótulo
+                TextView lb = ui.label(HeroMetrics.label(id));
+                lb.setGravity(Gravity.CENTER_HORIZONTAL);
+                box.addView(lb, ui.matchW());
+            }
+            metrics.addView(box, Ui.weight(1));
+        }
+        left.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(76)));
+        root.addView(left, ui.margins(Ui.weight(1.55f), 8, 0, 14, 0));
 
-        // coluna 2 — mídia
-        music = new MusicCard(ui, false);
-        LinearLayout mid = ui.col();
-        mid.addView(music.view, ui.matchW());
-        LinearLayout srcRow = ui.row();
-        srcRow.addView(ui.button("Spotify", false, v -> Apps.launch(host, Apps.SPOTIFY)), Ui.weight(1));
-        srcRow.addView(ui.button("Rádio", false, v -> Apps.launch(host, Apps.NWD_RADIO)), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        mid.addView(srcRow, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(72)), 0, 12, 0, 0));
-        LinearLayout srcRow2 = ui.row();
-        srcRow2.addView(ui.button("Bluetooth", false, v -> Apps.launch(host, Apps.NWD_BT_MUSIC)), Ui.weight(1));
-        srcRow2.addView(ui.button("Equalizador", false, v -> host.show("eq")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        mid.addView(srcRow2, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(72)), 0, 10, 0, 0));
-        root.addView(mid, ui.margins(Ui.weight(1.15f), 0, 0, 12, 0));
-
-        // coluna 3 — navegação e atalhos
+        // ---- cartões da direita, na ordem do tema
+        music = new MusicCard(ui, false, true);
         LinearLayout right = ui.col();
-        right.addView(tile(Icon.Kind.NAV, "Navegar", "Maps · Waze · iGO", true, v -> host.show("nav")), ui.margins(Ui.vweight(1.4f), 0, 0, 0, 10));
-        LinearLayout g = ui.row();
-        g.addView(tile(Icon.Kind.AUTO, "Android Auto", null, false, v -> host.show("auto")), Ui.weight(1));
-        g.addView(tile(Icon.Kind.SPLIT, "Dividida", null, false, v -> host.show("split")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        right.addView(g, ui.margins(Ui.vweight(1), 0, 0, 0, 10));
-        LinearLayout g2 = ui.row();
-        g2.addView(tile(Icon.Kind.DIAG, "Diagnóstico", null, false, v -> host.show("diag")), Ui.weight(1));
-        g2.addView(tile(Icon.Kind.APPS, "Apps", null, false, v -> host.show("apps")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        right.addView(g2, Ui.vweight(1));
-        root.addView(right, Ui.weight(0.9f));
+        boolean first = true;
+        for (String id : th.homeCards) {
+            View card = "nav".equals(id) ? navCard() : "media".equals(id) ? music.view : autoCard();
+            float w = "nav".equals(id) ? 1.25f : "media".equals(id) ? 1.1f : 0.55f;
+            LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
+            right.addView(card, lp);
+            first = false;
+        }
+        root.addView(right, Ui.weight(1));
+        applyLogo();
         return root;
     }
 
-    private View tile(Icon.Kind k, String title, String sub, boolean primary, View.OnClickListener l) {
-        LinearLayout t = ui.col();
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(ui.round(primary ? ui.p.accent : ui.p.surface, 14));
-        ImageView iv = new ImageView(ui.ctx());
-        iv.setImageDrawable(new Icon(k, primary ? ui.p.accentText : ui.p.text));
-        t.addView(iv, new LinearLayout.LayoutParams(ui.dp(primary ? 48 : 34), ui.dp(primary ? 48 : 34)));
-        TextView tt = ui.text(title, primary ? 22 : 16, primary ? ui.p.accentText : ui.p.text, true);
-        tt.setGravity(Gravity.CENTER);
-        tt.setPadding(0, ui.dp(8), 0, 0);
-        t.addView(tt);
-        if (sub != null) {
-            TextView st = ui.text(sub, 14, primary ? 0xCCFFFFFF : ui.p.textDim, false);
-            st.setGravity(Gravity.CENTER);
-            t.addView(st);
-        }
-        t.setClickable(true);
-        t.setOnClickListener(l);
-        return t;
+    private View navCard() {
+        FrameLayout f = new FrameLayout(ui.ctx());
+        f.setBackground(ui.cardBg(ui.p.surface));
+        f.setClipToOutline(true);
+        f.addView(new MapDecorView(ui.ctx(), ui.p), Ui.fill());
+        TextView b = ui.text("Navegar", 22, ui.p.accentText, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(ui.round(ui.p.accent, 26));
+        b.setClickable(true);
+        b.setOnClickListener(v -> host.show("nav"));
+        b.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.p.accentText), null, null, null);
+        b.setCompoundDrawablePadding(ui.dp(10));
+        b.setPadding(ui.dp(28), 0, ui.dp(28), 0);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ui.dp(52), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        lp.bottomMargin = ui.dp(18);
+        f.addView(b, lp);
+        return f;
     }
 
-    @Override public void onShow() { music.attach(); }
-    @Override public void onHide() { music.detach(); }
+    private View autoCard() {
+        LinearLayout c = ui.row();
+        c.setBackground(ui.cardBg(ui.p.surface));
+        c.setPadding(ui.dp(18), 0, ui.dp(18), 0);
+        c.setClickable(true);
+        c.setOnClickListener(v -> host.show("auto"));
+        ImageView ic = new ImageView(ui.ctx());
+        ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
+        c.addView(ic, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
+        LinearLayout t = ui.col();
+        t.addView(ui.text("Android Auto", 21, ui.p.text, true));
+        autoState = ui.label("");
+        t.addView(autoState);
+        c.addView(t, ui.margins(Ui.weight(1), 16, 0, 0, 0));
+        TextView arrow = ui.text("›", 34, ui.p.textDim, false);
+        c.addView(arrow);
+        return c;
+    }
+
+    private void applyLogo() {
+        Bitmap b = BrandPack.get().logo();
+        boolean on = ui.theme.logoHome && b != null;
+        logo.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) logo.setImageBitmap(b);
+    }
+
+    @Override
+    public void onShow() {
+        music.attach();
+        hero.onShow();
+        VehicleSnapshot s = VehicleApi.get().last();
+        if (s != null) onVehicle(s);
+    }
+
+    @Override
+    public void onHide() {
+        music.detach();
+        hero.onHide();
+    }
+
+    @Override
+    public void onBrandChanged() {
+        hero.refreshBrand();
+        applyLogo();
+    }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        speed.setText(Ui.fmt(s.speedKmh, 0));
-        range.setText(Ui.fmt(s.rangeKm, 0));
-        temp.setText(Ui.fmt(s.coolantTempC, 0));
-        fuel.setText(Ui.fmt(s.fuelLevelPct, 0));
-        car.setDoors(s.doors);
+        subtitle.setText(s.simulated ? ui.theme.text("sim_label") : "");
+        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s));
+        hero.setDoors(s.doors);
         String health = DataHealth.describe(s);
         if (!health.isEmpty()) {       // dado ausente/desatualizado tem prioridade sobre alertas: nunca parecer "tudo certo"
             int nl = health.indexOf('\n');
             alert.setText("⚠ " + (nl < 0 ? health : health.substring(0, nl)));
             alert.setTextColor(ui.p.warn);
-            return;
+        } else {
+            alert.setText(s.alerts.isEmpty() ? "" : "⚠ " + s.alerts.get(0).text);
+            alert.setTextColor(!s.alerts.isEmpty() && s.alerts.get(0).level == VehicleSnapshot.Alert.Level.CRITICAL ? ui.p.bad : ui.p.warn);
         }
-        alert.setText(s.alerts.isEmpty() ? "" : "⚠ " + s.alerts.get(0).text);
-        alert.setTextColor(!s.alerts.isEmpty() && s.alerts.get(0).level == VehicleSnapshot.Alert.Level.CRITICAL ? ui.p.bad : ui.p.warn);
+        if (autoState != null) autoState.setText(AutoScreen.stateName(ProjectionHub.get(host, host.prefs()).active().state()));
     }
+
+    /** Evita importar ViewGroup só para a constante. */
+    private static final class ViewWrap { static final int WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT; }
 }

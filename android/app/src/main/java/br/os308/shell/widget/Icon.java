@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable;
 
 /** Ícones geométricos próprios do 308 OS, desenhados em código (sem assets, escalam em qualquer dpi). */
 public final class Icon extends Drawable {
-    public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN }
+    public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN, GAUGE }
 
     private final Kind kind;
     private final Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -72,6 +72,9 @@ public final class Icon extends Drawable {
                 break;
             case DIAG:
                 p.moveTo(2.5f, 12); p.lineTo(7, 12); p.lineTo(9.5f, 6); p.lineTo(14, 18); p.lineTo(16.5f, 12); p.lineTo(21.5f, 12); c.drawPath(p, s); break;
+            case GAUGE:
+                r.set(3, 3, 21, 21); c.drawArc(r, 150, 240, false, s);
+                c.drawLine(12, 13, 16.5f, 8.5f, s); c.drawCircle(12, 13, 1.6f, f); break;
             case BELL:
                 p.moveTo(6, 17); p.lineTo(6, 11); p.cubicTo(6, 7, 8.5f, 5, 12, 5); p.cubicTo(15.5f, 5, 18, 7, 18, 11); p.lineTo(18, 17); p.close();
                 c.drawPath(p, s); c.drawLine(4, 17, 20, 17, s); c.drawCircle(12, 20, 1.6f, f); break;

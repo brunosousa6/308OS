@@ -1,0 +1,364 @@
+package br.os308.shell.core;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import br.os308.shell.vehicle.TwinJson;
+
+/**
+ * Tema editável do 308 Shell (`schema: "308os.theme/1"`). Java puro (testável em JVM; usa o parser estrito TwinJson).
+ * Regras: parse NUNCA lança e NUNCA devolve valor inválido: campo ausente/inválido → padrão daquele campo, números
+ * limitados à faixa, listas sem id desconhecido/duplicado. Cores: "#RRGGBB" ou "#AARRGGBB" (ordem ARGB do Android).
+ * Invariantes que o tema não pode quebrar: rótulo de simulação nunca vazio, ao menos 1 aba, 4 métricas no hero,
+ * Ajustes sempre acessível (engrenagem fixa na barra superior, fora da lista de abas).
+ */
+public final class ThemeSpec {
+    public static final String SCHEMA = "308os.theme/1";
+
+    public static final String[] COLOR_KEYS = {"bg_top", "bg_bottom", "card", "border", "text", "text_dim", "accent", "accent_text", "warn", "ok", "bad", "glow", "bar"};
+    public static final String[] TAB_IDS = {"home", "trip", "nav", "music", "apps", "auto", "eq", "diag", "settings"};
+    public static final String[] HOME_CARDS = {"nav", "media", "auto"};
+    public static final String[] SPLIT_CARDS = {"map", "media", "car"};
+    public static final String[] METRICS = {"speed", "range", "fuel", "coolant", "consumption_avg", "trip", "battery", "odometer", "rpm", "outside_temp"};
+    public static final String[] DOORS = {"driver", "passenger", "rear_left", "rear_right", "trunk", "hood"};
+    public static final String[] TEXT_KEYS = {"brand", "home_title", "car_title", "split_title", "sim_label"};
+    public static final int MAX_TABS = 6;
+
+    public String name = "Padrão";
+    public final Map<String, Integer> night = new LinkedHashMap<>();
+    public final Map<String, Integer> day = new LinkedHashMap<>();
+    public int radiusDp = 18;
+    public float borderDp = 1f, glow = 0.6f, fontScale = 1f;
+    public final Map<String, String> texts = new LinkedHashMap<>();
+    public final List<String> tabs = new ArrayList<>();
+    public final List<String> homeCards = new ArrayList<>();
+    public final List<String> splitCards = new ArrayList<>();
+    public final List<String> heroMetrics = new ArrayList<>();
+    /** Pontos normalizados (0..1, relativos à caixa do carro) do callout por porta. */
+    public final Map<String, float[]> points = new LinkedHashMap<>();
+    /** Linha da soleira (x1,y1,x2,y2) normalizada, relativa à caixa do carro, por porta (opcional). */
+    public final Map<String, float[]> sill = new LinkedHashMap<>();
+    /** Caixa delimitadora do carro em cada foto (l,t,r,b normalizados) para alinhar os quadros. */
+    public float[] closedBox = {0.02f, 0.02f, 0.98f, 0.97f}, openBox = {0.02f, 0.03f, 0.98f, 0.98f};
+    public boolean logoTopbar = true, logoBoot = true, logoAbout = true, logoHome = false;
+    /** Problemas achados no parse (só informativo para o editor/testes). */
+    public final List<String> problems = new ArrayList<>();
+
+    private ThemeSpec() {}
+
+    // ------------------------------------------------------------------ padrão
+    public static ThemeSpec defaults() {
+        ThemeSpec t = new ThemeSpec();
+        String[] n = {"#0B1220", "#04070C", "#9E182231", "#33FFFFFF", "#F2F5FA", "#9AA7B8", "#2EA8FF", "#FFFFFF", "#FFA21A", "#37D39A", "#FF5A5F", "#2EA8FF", "#CC0A1018"};
+        String[] d = {"#EAF0F7", "#C9D5E4", "#CCFFFFFF", "#33000000", "#0E1116", "#566070", "#0B63F6", "#FFFFFF", "#B86A00", "#0E9F62", "#D62828", "#0B63F6", "#E6FFFFFF"};
+        for (int i = 0; i < COLOR_KEYS.length; i++) {
+            t.night.put(COLOR_KEYS[i], parseColor(n[i]));
+            t.day.put(COLOR_KEYS[i], parseColor(d[i]));
+        }
+        t.texts.put("brand", "308 OS");
+        t.texts.put("home_title", "Meu 308");
+        t.texts.put("car_title", "Computador de bordo");
+        t.texts.put("split_title", "Tela dividida");
+        t.texts.put("sim_label", "Simulação");
+        t.tabs.addAll(Arrays.asList("home", "trip", "nav", "music", "apps"));
+        t.homeCards.addAll(Arrays.asList(HOME_CARDS));
+        t.splitCards.addAll(Arrays.asList(SPLIT_CARDS));
+        t.heroMetrics.addAll(Arrays.asList("speed", "range", "fuel", "coolant"));
+        t.points.put("driver", new float[] {0.68f, 0.45f});
+        t.points.put("passenger", new float[] {0.80f, 0.45f});
+        t.points.put("rear_left", new float[] {0.80f, 0.50f});
+        t.points.put("rear_right", new float[] {0.88f, 0.40f});
+        t.points.put("trunk", new float[] {0.93f, 0.35f});
+        t.points.put("hood", new float[] {0.30f, 0.40f});
+        t.sill.put("driver", new float[] {0.60f, 0.80f, 0.78f, 0.79f});
+        return t;
+    }
+
+    public ThemeSpec copy() {
+        ThemeSpec t = parse(toJson());
+        t.problems.clear();
+        return t;
+    }
+
+    /** Presets de aparência (aplicam só destaque/brilho sobre o padrão). */
+    public static final String[] PRESETS = {"Padrão", "Âmbar", "Verde", "Grafite"};
+
+    public static ThemeSpec preset(String name) {
+        ThemeSpec t = defaults();
+        int accent;
+        if ("Âmbar".equals(name)) accent = 0xFFFFB020;
+        else if ("Verde".equals(name)) accent = 0xFF2ED47A;
+        else if ("Grafite".equals(name)) accent = 0xFF8FA3BF;
+        else return t;
+        t.name = name;
+        t.night.put("accent", accent);
+        t.night.put("glow", accent);
+        t.day.put("accent", darken(accent));
+        t.day.put("glow", darken(accent));
+        return t;
+    }
+
+    private static int darken(int c) {
+        return 0xFF000000 | (((c >> 16 & 0xFF) * 3 / 4) << 16) | (((c >> 8 & 0xFF) * 3 / 4) << 8) | ((c & 0xFF) * 3 / 4);
+    }
+
+    // ------------------------------------------------------------------ cores
+    /** "#RRGGBB" ou "#AARRGGBB" → int ARGB; qualquer outra coisa → null. */
+    public static Integer parseColor(Object o) {
+        if (!(o instanceof String)) return null;
+        String s = (String) o;
+        if (!s.startsWith("#") || (s.length() != 7 && s.length() != 9)) return null;
+        for (int i = 1; i < s.length(); i++) if (Character.digit(s.charAt(i), 16) < 0) return null;
+        long v = Long.parseLong(s.substring(1), 16);
+        if (s.length() == 7) v |= 0xFF000000L;
+        return (int) v;
+    }
+
+    public static String colorString(int c) {
+        return (c >>> 24) == 0xFF ? String.format(Locale.US, "#%06X", c & 0xFFFFFF) : String.format(Locale.US, "#%08X", c);
+    }
+
+    // ------------------------------------------------------------------ parse
+    @SuppressWarnings("unchecked")
+    public static ThemeSpec parse(String json) {
+        ThemeSpec t = defaults();
+        Object root;
+        try {
+            root = TwinJson.parse(json);
+        } catch (RuntimeException e) {
+            t.problems.add("json: " + e.getMessage());
+            return t;
+        }
+        if (!(root instanceof Map)) {
+            t.problems.add("raiz não é objeto");
+            return t;
+        }
+        Map<String, Object> m = (Map<String, Object>) root;
+        if (!SCHEMA.equals(m.get("schema"))) {
+            t.problems.add("schema inesperado");
+            return t;
+        }
+        if (m.get("name") instanceof String && !((String) m.get("name")).trim().isEmpty()) t.name = clip((String) m.get("name"), 30);
+        readColors(t, m.get("colors"), t.night, "colors");
+        readColors(t, m.get("colors_day"), t.day, "colors_day");
+        Object sh = m.get("shape");
+        if (sh instanceof Map) {
+            Map<String, Object> s = (Map<String, Object>) sh;
+            t.radiusDp = (int) Math.round(num(s.get("radius_dp"), t.radiusDp, 6, 32, t, "radius_dp"));
+            t.borderDp = (float) num(s.get("border_dp"), t.borderDp, 0, 3, t, "border_dp");
+            t.glow = (float) num(s.get("glow"), t.glow, 0, 1, t, "glow");
+            t.fontScale = (float) num(s.get("font_scale"), t.fontScale, 0.85, 1.2, t, "font_scale");
+        } else if (m.containsKey("shape")) {
+            t.problems.add("shape");
+        }
+        Object tx = m.get("texts");
+        if (tx instanceof Map) {
+            Map<String, Object> s = (Map<String, Object>) tx;
+            for (String k : TEXT_KEYS) {
+                Object v = s.get(k);
+                if (v instanceof String && !((String) v).trim().isEmpty()) t.texts.put(k, clip(((String) v).trim(), 40));
+                else if (s.containsKey(k)) t.problems.add("texts." + k);
+            }
+        }
+        List<String> tabs = idList(m.get("tabs"), TAB_IDS, MAX_TABS);
+        if (!tabs.isEmpty()) { t.tabs.clear(); t.tabs.addAll(tabs); } else if (m.containsKey("tabs")) t.problems.add("tabs");
+        Object cards = m.get("cards");
+        if (cards instanceof Map) {
+            Map<String, Object> c = (Map<String, Object>) cards;
+            List<String> h = idList(c.get("home"), HOME_CARDS, HOME_CARDS.length);
+            if (!h.isEmpty()) { t.homeCards.clear(); t.homeCards.addAll(h); } else if (c.containsKey("home")) t.problems.add("cards.home");
+            List<String> sp = idList(c.get("split"), SPLIT_CARDS, SPLIT_CARDS.length);
+            if (!sp.isEmpty()) { t.splitCards.clear(); t.splitCards.addAll(sp); } else if (c.containsKey("split")) t.problems.add("cards.split");
+        }
+        if (m.containsKey("hero_metrics")) {
+            List<String> hm = idList(m.get("hero_metrics"), METRICS, 4);
+            List<String> out = new ArrayList<>(hm);
+            for (String d : defaults().heroMetrics) if (out.size() < 4 && !out.contains(d)) out.add(d);
+            for (String d : METRICS) if (out.size() < 4 && !out.contains(d)) out.add(d);
+            if (hm.size() != 4) t.problems.add("hero_metrics");
+            t.heroMetrics.clear();
+            t.heroMetrics.addAll(out);
+        }
+        Object car = m.get("car");
+        if (car instanceof Map) {
+            Map<String, Object> c = (Map<String, Object>) car;
+            float[] b = box(c.get("closed_box"));
+            if (b != null) t.closedBox = b; else if (c.containsKey("closed_box")) t.problems.add("car.closed_box");
+            b = box(c.get("open_box"));
+            if (b != null) t.openBox = b; else if (c.containsKey("open_box")) t.problems.add("car.open_box");
+            if (c.get("points") instanceof Map) {
+                Map<String, Object> p = (Map<String, Object>) c.get("points");
+                for (String d : DOORS) {
+                    float[] v = floats(p.get(d), 2, 0, 1);
+                    if (v != null) t.points.put(d, v); else if (p.containsKey(d)) t.problems.add("car.points." + d);
+                }
+            }
+            if (c.get("sill") instanceof Map) {
+                Map<String, Object> p = (Map<String, Object>) c.get("sill");
+                for (String d : DOORS) {
+                    float[] v = floats(p.get(d), 4, 0, 1);
+                    if (v != null) t.sill.put(d, v); else if (p.containsKey(d)) t.problems.add("car.sill." + d);
+                }
+            }
+        }
+        Object lg = m.get("logo");
+        if (lg instanceof Map) {
+            Map<String, Object> l = (Map<String, Object>) lg;
+            t.logoTopbar = bool(l.get("topbar"), t.logoTopbar);
+            t.logoBoot = bool(l.get("boot"), t.logoBoot);
+            t.logoAbout = bool(l.get("about"), t.logoAbout);
+            t.logoHome = bool(l.get("home"), t.logoHome);
+        }
+        return t;
+    }
+
+    private static void readColors(ThemeSpec t, Object o, Map<String, Integer> into, String where) {
+        if (!(o instanceof Map)) return;
+        @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) o;
+        for (String k : COLOR_KEYS) {
+            if (!m.containsKey(k)) continue;
+            Integer c = parseColor(m.get(k));
+            if (c != null) into.put(k, c); else t.problems.add(where + "." + k);
+        }
+    }
+
+    private static double num(Object o, double dflt, double lo, double hi, ThemeSpec t, String field) {
+        if (!(o instanceof Long) && !(o instanceof Double)) {
+            if (o != null) t.problems.add("shape." + field);
+            return dflt;
+        }
+        double v = ((Number) o).doubleValue();
+        if (Double.isNaN(v) || Double.isInfinite(v)) { t.problems.add("shape." + field); return dflt; }
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static boolean bool(Object o, boolean dflt) { return o instanceof Boolean ? (Boolean) o : dflt; }
+
+    /** Lista de ids: remove desconhecidos e duplicados, preserva a ordem, limita ao máximo. */
+    static List<String> idList(Object o, String[] allowed, int max) {
+        List<String> out = new ArrayList<>();
+        if (!(o instanceof List)) return out;
+        List<String> ok = Arrays.asList(allowed);
+        for (Object x : (List<?>) o) {
+            if (x instanceof String && ok.contains(x) && !out.contains(x) && out.size() < max) out.add((String) x);
+        }
+        return out;
+    }
+
+    private static float[] floats(Object o, int n, double lo, double hi) {
+        if (!(o instanceof List) || ((List<?>) o).size() != n) return null;
+        float[] f = new float[n];
+        for (int i = 0; i < n; i++) {
+            Object x = ((List<?>) o).get(i);
+            if (!(x instanceof Long) && !(x instanceof Double)) return null;
+            double v = ((Number) x).doubleValue();
+            if (Double.isNaN(v) || v < lo || v > hi) return null;
+            f[i] = (float) v;
+        }
+        return f;
+    }
+
+    private static float[] box(Object o) {
+        float[] f = floats(o, 4, 0, 1);
+        return f != null && f[2] - f[0] >= 0.2f && f[3] - f[1] >= 0.2f ? f : null;
+    }
+
+    private static String clip(String s, int n) { return s.length() <= n ? s : s.substring(0, n); }
+
+    // ------------------------------------------------------------------ regras públicas de ordem/visibilidade
+    /** Move o item uma posição (dir=-1 sobe, +1 desce) numa lista de ordem; false se não houve mudança. */
+    public static boolean move(List<String> l, String id, int dir) {
+        int i = l.indexOf(id), j = i + dir;
+        if (i < 0 || j < 0 || j >= l.size()) return false;
+        l.set(i, l.get(j));
+        l.set(j, id);
+        return true;
+    }
+
+    /**
+     * Liga/desliga um item (visibilidade = presença na lista). Não deixa a lista ficar vazia nem passar de max;
+     * devolve false se a operação foi recusada.
+     */
+    public static boolean toggle(List<String> l, String id, String[] allowed, int max) {
+        if (!Arrays.asList(allowed).contains(id)) return false;
+        if (l.contains(id)) {
+            if (l.size() <= 1) return false;
+            l.remove(id);
+            return true;
+        }
+        if (l.size() >= max) return false;
+        l.add(id);
+        return true;
+    }
+
+    public Map<String, Integer> colors(boolean isNight) { return isNight ? night : day; }
+
+    public String text(String key) { return texts.get(key); }
+
+    // ------------------------------------------------------------------ export
+    public String toJson() {
+        StringBuilder b = new StringBuilder("{\n");
+        b.append("\"schema\":").append(q(SCHEMA)).append(",\n\"name\":").append(q(name)).append(",\n");
+        colorsJson(b, "colors", night);
+        b.append(",\n");
+        colorsJson(b, "colors_day", day);
+        b.append(",\n\"shape\":{\"radius_dp\":").append(radiusDp).append(",\"border_dp\":").append(f(borderDp))
+                .append(",\"glow\":").append(f(glow)).append(",\"font_scale\":").append(f(fontScale)).append("},\n\"texts\":{");
+        int i = 0;
+        for (String k : TEXT_KEYS) b.append(i++ > 0 ? "," : "").append(q(k)).append(':').append(q(texts.get(k)));
+        b.append("},\n\"tabs\":").append(strs(tabs)).append(",\n\"cards\":{\"home\":").append(strs(homeCards))
+                .append(",\"split\":").append(strs(splitCards)).append("},\n\"hero_metrics\":").append(strs(heroMetrics))
+                .append(",\n\"car\":{\"closed_box\":").append(fs(closedBox)).append(",\"open_box\":").append(fs(openBox)).append(",\"points\":{");
+        i = 0;
+        for (Map.Entry<String, float[]> e : points.entrySet()) b.append(i++ > 0 ? "," : "").append(q(e.getKey())).append(':').append(fs(e.getValue()));
+        b.append("},\"sill\":{");
+        i = 0;
+        for (Map.Entry<String, float[]> e : sill.entrySet()) b.append(i++ > 0 ? "," : "").append(q(e.getKey())).append(':').append(fs(e.getValue()));
+        b.append("}},\n\"logo\":{\"topbar\":").append(logoTopbar).append(",\"boot\":").append(logoBoot).append(",\"about\":").append(logoAbout)
+                .append(",\"home\":").append(logoHome).append("}\n}\n");
+        return b.toString();
+    }
+
+    private static void colorsJson(StringBuilder b, String key, Map<String, Integer> m) {
+        b.append(q(key)).append(":{");
+        int i = 0;
+        for (String k : COLOR_KEYS) b.append(i++ > 0 ? "," : "").append(q(k)).append(':').append(q(colorString(m.get(k))));
+        b.append('}');
+    }
+
+    private static String strs(List<String> l) {
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < l.size(); i++) b.append(i > 0 ? "," : "").append(q(l.get(i)));
+        return b.append(']').toString();
+    }
+
+    private static String fs(float[] f) {
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < f.length; i++) b.append(i > 0 ? "," : "").append(f(f[i]));
+        return b.append(']').toString();
+    }
+
+    private static String f(float v) { return String.format(Locale.US, "%.4f", v).replaceAll("0+$", "0").replaceAll("\\.0$", ".0"); }
+
+    /** String JSON com escape de aspas, barra, controles e não-ASCII (\\uXXXX): seguro em qualquer charset. */
+    static String q(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': b.append("\\\""); break;
+                case '\\': b.append("\\\\"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case '\t': b.append("\\t"); break;
+                default:
+                    if (c < 0x20 || c > 0x7E) b.append(String.format(Locale.US, "\\u%04x", (int) c)); else b.append(c);
+            }
+        }
+        return b.append('"').toString();
+    }
+}

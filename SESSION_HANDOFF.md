@@ -18,7 +18,7 @@
 Python 178 OK (2 pulados) · PowerShell 171/171 · Android JVM 59/59, lint/assemble eval OK.
 
 ## Em andamento (NÃO commitado)
-- **Redesenho visual do Shell** (agente `android-developer`), conforme os 3 mockups do usuário em `assets_local/referencia/`:
+- Redesenho visual: CONCLUÍDO e commitado (ver STATUS). Pendente: borda da foto e logo do usuário.
   - tema editável `308os.theme/1` com editor no app;
   - pacote de marca local `assets_local/marca/` (fotos recortadas; logo Peugeot a ser fornecido pelo usuário; nunca versionar);
   - animação da porta e logo no BootOverlay.

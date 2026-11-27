@@ -81,5 +81,50 @@ class BootAnimationTest(unittest.TestCase):
         self.assertTrue(re.fullmatch(r"\d+ \d+ \d+\np 1 0 part0\np 0 0 part1\n", gb.desc_text(1024, 600, 24)))
 
 
+def rgba_png(w: int, h: int, px) -> bytes:
+    """PNG RGBA 8 bits (para o teste). px(x, y) -> (r, g, b, a)."""
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        for x in range(w):
+            raw += bytes(px(x, y))
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        c = struct.pack(">I", len(data)) + tag + data
+        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b""))
+
+
+class BootAnimationLogoTest(unittest.TestCase):
+    def test_logo_png_gera_zip_valido_e_muda_os_quadros(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            logo = td / "logo.png"
+            # placeholder generico (circulo + fundo transparente): nao imita nenhuma marca
+            logo.write_bytes(rgba_png(40, 40, lambda x, y: (255, 140, 0, 255) if (x - 20) ** 2 + (y - 20) ** 2 < 300 else (0, 0, 0, 0)))
+            w, h, rows = gb.read_png(logo)
+            self.assertEqual((w, h, len(rows), len(rows[0])), (40, 40, 40, 160))
+            self.assertEqual(rows[20][20 * 4:20 * 4 + 4], bytes((255, 140, 0, 255)))
+            self.assertEqual(rows[0][3], 0)                                   # canto transparente
+            with_logo = gb.generate(td / "a", 320, 200, 24, 2, logo)
+            without = gb.generate(td / "b", 320, 200, 24, 2)
+            with zipfile.ZipFile(with_logo) as z1, zipfile.ZipFile(without) as z2:
+                self.assertIsNone(z1.testzip())
+                for i in z1.infolist():
+                    self.assertEqual(i.compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(z1.namelist(), z2.namelist())
+                self.assertNotEqual(z1.read("part0/00001.png"), z2.read("part0/00001.png"))
+                self.assertEqual(png_info(z1.read("part1/00000.png"))[:2], (320, 200))
+
+    def test_png_invalido_e_recusado(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "x.png"
+            bad.write_bytes(b"nao e png")
+            with self.assertRaises(ValueError):
+                gb.read_png(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@ package br.os308.shell.screens;
 
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -9,68 +10,165 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.CarHero;
+import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
 
 /**
- * Tela dividida: navegação | música + veículo.
- * O Android 7 suporta multi-janela; se o firmware NWD permitir, o mapa abre ao lado (FLAG_ACTIVITY_LAUNCH_ADJACENT).
- * Caso contrário, o painel esquerdo oferece abrir o mapa em tela cheia. Comportamento real: verificar na central.
+ * Tela dividida (aba Mapa): mapa | mídia + carro. NÃO há fonte de rota/manobra no Shell, então o cartão do mapa mostra
+ * o estado vazio honesto "Sem rota ativa" e abre o app de navegação por intent pública. O Android 7 suporta
+ * multi-janela; se o firmware NWD permitir, o mapa abre ao lado (comportamento real: verificar na central).
+ * O botão "Layout" alterna a largura do mapa (largo/equilibrado).
  */
 public final class SplitScreen extends Screen {
+    private static final String PREF_WIDE = "split_wide";
     private MusicCard music;
-    private TextView speed, temp, range, avg, status;
+    private CarHero car;
+    private TextView avg, fuel, status;
+    private LinearLayout root;
+    private View mapCard, sideCol;
 
     public SplitScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Tela dividida"; }
+    @Override public String title() { return ui.theme.text("split_title"); }
+
+    private static final String[] NAV_APPS = {Apps.MAPS, Apps.WAZE, Apps.IGO, Apps.MIUDRIVE};
+
+    private String firstNavApp() {
+        for (String p : NAV_APPS) if (Apps.installed(host, p)) return p;
+        return null;
+    }
 
     @Override
     protected View build() {
-        LinearLayout root = ui.row();
-        root.setGravity(Gravity.NO_GRAVITY);
-        LinearLayout nav = ui.card();
-        nav.setGravity(Gravity.CENTER);
-        nav.addView(ui.title("Navegação"));
-        status = ui.label("");
-        status.setGravity(Gravity.CENTER);
-        nav.addView(status, ui.margins(ui.matchW(), 0, 8, 0, 16));
-        nav.addView(ui.button("Abrir Google Maps ao lado", true, v -> Apps.launchAdjacent(host, Apps.MAPS, host.isInMultiWindowMode())), ui.margins(ui.matchW(), 0, 0, 0, 10));
-        nav.addView(ui.button("Abrir Waze ao lado", false, v -> Apps.launchAdjacent(host, Apps.WAZE, host.isInMultiWindowMode())), ui.matchW());
-        root.addView(nav, ui.margins(Ui.weight(1.2f), 0, 0, 12, 0));
+        LinearLayout page = ui.col();
+        LinearLayout head = ui.row();
+        head.addView(ui.text(ui.theme.text("split_title"), 34, ui.p.text, true), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        TextView layout = ui.button("Layout", false, v -> {
+            host.prefs().putBool(PREF_WIDE, !host.prefs().getBool(PREF_WIDE, true));
+            applyWeights();
+        });
+        layout.setMinHeight(ui.dp(44));
+        layout.setTextSize(16);
+        layout.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.SPLIT, ui.p.text), null, null, null);
+        layout.setCompoundDrawablePadding(ui.dp(8));
+        head.addView(layout, new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)));
+        page.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(50)));
 
+        root = ui.row();
+        root.setGravity(Gravity.NO_GRAVITY);
+        music = new MusicCard(ui, false, true);
+        sideCol = null;
         LinearLayout side = ui.col();
-        music = new MusicCard(ui, false);
-        side.addView(music.view, ui.matchW());
-        LinearLayout veh = ui.card();
+        boolean mapFirst = true;
+        for (String id : ui.theme.splitCards) {
+            if ("map".equals(id)) {
+                mapCard = mapCard();
+                if (side.getChildCount() == 0 && root.getChildCount() == 0) mapFirst = true;
+                root.addView(mapCard, ui.margins(Ui.weight(1.25f), 0, 0, 12, 0));
+            } else if ("media".equals(id)) {
+                side.addView(music.view, ui.margins(Ui.vweight(1f), 0, side.getChildCount() > 0 ? 10 : 0, 0, 0));
+            } else {
+                side.addView(carCard(), ui.margins(Ui.vweight(1f), 0, side.getChildCount() > 0 ? 10 : 0, 0, 0));
+            }
+        }
+        if (side.getChildCount() > 0) {
+            sideCol = side;
+            root.addView(side, Ui.weight(1));
+        }
+        applyWeights();
+        page.addView(root, Ui.vweight(1));
+        return page;
+    }
+
+    private void applyWeights() {
+        if (mapCard == null || sideCol == null) return;
+        boolean wide = host.prefs().getBool(PREF_WIDE, true);
+        ((LinearLayout.LayoutParams) mapCard.getLayoutParams()).weight = wide ? 1.25f : 1f;
+        mapCard.requestLayout();
+    }
+
+    private View mapCard() {
+        FrameLayout f = new FrameLayout(ui.ctx());
+        f.setBackground(ui.cardBg(ui.p.surface));
+        f.setClipToOutline(true);
+        f.addView(new MapDecorView(ui.ctx(), ui.p), Ui.fill());
+        LinearLayout c = ui.col();
+        c.setGravity(Gravity.CENTER);
+        c.setBackground(ui.cardBg(ui.p.rail));
+        c.setPadding(ui.dp(24), ui.dp(18), ui.dp(24), ui.dp(18));
+        c.addView(ui.text("Sem rota ativa", 24, ui.p.text, true));
+        TextView sub = ui.label("O Shell não recebe rota nem manobra: use o app de navegação.");
+        sub.setGravity(Gravity.CENTER);
+        c.addView(sub, ui.margins(ui.matchW(), 0, 4, 0, 12));
+        String nav = firstNavApp();
+        TextView open = ui.button(nav == null ? "Nenhum app de navegação" : "Abrir navegação", nav != null,
+                v -> Apps.launchAdjacent(host, firstNavApp(), host.isInMultiWindowMode()));
+        open.setEnabled(nav != null);
+        open.setAlpha(nav != null ? 1f : 0.5f);
+        open.setMinHeight(ui.dp(52));
+        c.addView(open, ui.matchW());
+        TextView choose = ui.button("Escolher app", false, v -> host.show("navapps"));
+        choose.setMinHeight(ui.dp(48));
+        c.addView(choose, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        status = ui.label("");
+        status.setTextSize(12);
+        status.setGravity(Gravity.CENTER);
+        c.addView(status, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(360), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        f.addView(c, lp);
+        return f;
+    }
+
+    private View carCard() {
+        LinearLayout card = ui.card();
         LinearLayout r = ui.row();
-        LinearLayout a = ui.col(), b = ui.col();
-        speed = ui.metric(a, "Velocidade", "km/h");
-        temp = ui.metric(a, "Motor", "°C");
-        range = ui.metric(b, "Autonomia", "km");
-        avg = ui.metric(b, "Consumo médio", "L/100");
-        r.addView(a, Ui.weight(1));
-        r.addView(b, Ui.weight(1));
-        veh.addView(r, ui.matchW());
-        side.addView(veh, ui.margins(Ui.vweight(1), 0, 12, 0, 0));
-        root.addView(side, Ui.weight(1));
-        return root;
+        car = new CarHero(ui.ctx(), ui.p, ui.theme, true);
+        r.addView(car, ui.margins(Ui.weight(1.3f), 0, 0, 8, 0));
+        View d = new View(ui.ctx());
+        d.setBackgroundColor(ui.p.line);
+        r.addView(d, new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout m = ui.col();
+        m.setPadding(ui.dp(14), 0, 0, 0);
+        m.setGravity(Gravity.CENTER_VERTICAL);
+        avg = ui.text("—", 30, ui.p.text, true);
+        m.addView(avg);
+        m.addView(ui.label("Consumo médio (L/100km)"));
+        fuel = ui.text("—", 30, ui.p.text, true);
+        m.addView(fuel, ui.margins(ui.wrap(), 0, 12, 0, 0));
+        m.addView(ui.label("Combustível (%)"));
+        r.addView(m, Ui.weight(1));
+        card.addView(r, Ui.vweight(1));
+        return card;
     }
 
     @Override
     public void onShow() {
         music.attach();
-        status.setText(host.isInMultiWindowMode() ? "Multi-janela ativa: o mapa abrirá ao lado"
-                : "Multi-janela inativa: o mapa abrirá em tela cheia (habilitação na central a verificar)");
+        if (car != null) car.onShow();
+        if (status != null) {
+            status.setText(host.isInMultiWindowMode() ? "Multi-janela ativa: o mapa abrirá ao lado"
+                    : "Multi-janela inativa: abre em tela cheia (habilitação na central a verificar)");
+        }
+        VehicleSnapshot s = VehicleApi.get().last();
+        if (s != null) onVehicle(s);
     }
 
-    @Override public void onHide() { music.detach(); }
+    @Override
+    public void onHide() {
+        music.detach();
+        if (car != null) car.onHide();
+    }
+
+    @Override public void onBrandChanged() { if (car != null) car.refreshBrand(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        speed.setText(Ui.fmt(s.speedKmh, 0));
-        temp.setText(Ui.fmt(s.coolantTempC, 0));
-        range.setText(Ui.fmt(s.rangeKm, 0));
-        avg.setText(Ui.fmt(s.avgConsumptionL100, 1));
+        if (avg != null) avg.setText(Ui.fmt(s.avgConsumptionL100, 1));
+        if (fuel != null) fuel.setText(Ui.fmt(s.fuelLevelPct, 0));
+        if (car != null) car.setDoors(s.doors);
     }
 }

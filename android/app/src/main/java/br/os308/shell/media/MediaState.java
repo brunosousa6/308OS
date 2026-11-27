@@ -22,8 +22,8 @@ public final class MediaState {
     /** Motivo mostrado abaixo do título quando não há sessão. */
     public static String reason(Kind k) {
         switch (k) {
-            case NO_ACCESS: return "Sem acesso às notificações (ver Ajustes).";
-            case NO_SESSION: return "Nenhum player ativo no momento.";
+            case NO_ACCESS: return "Sem acesso às notificações.";
+            case NO_SESSION: return "Nenhum player ativo.";
             default: return "";
         }
     }

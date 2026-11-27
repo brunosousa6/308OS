@@ -21,8 +21,11 @@ public final class Ui {
     public static final int RADIUS = 14;
     private final Context c;
     public final Palette p;
+    public final ThemeSpec theme;
 
-    public Ui(Context c, Palette p) { this.c = c; this.p = p; }
+    public Ui(Context c, Palette p, ThemeSpec theme) { this.c = c; this.p = p; this.theme = theme; }
+
+    public Ui(Context c, Palette p) { this(c, p, ThemeSpec.defaults()); }
 
     public Context ctx() { return c; }
 
@@ -40,7 +43,7 @@ public final class Ui {
     public TextView text(CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * p.fontScale);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -70,11 +73,19 @@ public final class Ui {
         return l;
     }
 
+    /** Cartão do tema: preenchimento translúcido, borda fina clara e raio editáveis. */
+    public GradientDrawable cardBg(int fill) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(dp(p.radiusDp));
+        if (p.borderDp > 0) g.setStroke(Math.max(1, dp(p.borderDp)), p.line);
+        return g;
+    }
+
     public LinearLayout card() {
         LinearLayout l = col();
-        l.setBackground(round(p.surface, RADIUS));
-        l.setPadding(dp(18), dp(16), dp(18), dp(16));
-        l.setElevation(p.night ? 0 : dp(1));
+        l.setBackground(cardBg(p.surface));
+        l.setPadding(dp(18), dp(14), dp(18), dp(14));
         return l;
     }
 
@@ -85,7 +96,7 @@ public final class Ui {
         b.setMinHeight(dp(64));
         b.setPadding(dp(20), dp(10), dp(20), dp(10));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-                round(primary ? p.accent : p.surface2, RADIUS), null));
+                primary ? round(p.accent, Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2), null));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(l);

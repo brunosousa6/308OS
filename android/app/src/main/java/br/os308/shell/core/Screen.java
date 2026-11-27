@@ -29,6 +29,9 @@ public abstract class Screen {
 
     public void onHide() {}
 
+    /** O pacote de marca (fotos/logo) terminou de carregar ou mudou: a tela pode redesenhar. */
+    public void onBrandChanged() {}
+
     /** Chamado na thread principal a ~1 Hz enquanto a tela está visível. */
     public void onVehicle(VehicleSnapshot s) {}
 }

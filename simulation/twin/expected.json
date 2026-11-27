@@ -5,7 +5,9 @@
 "checks":[
 {"scenario":"short_trip","t_ms":500,"signals":{"speed_kmh":{"status":"no_data","value":null},"rpm":{"status":"no_data","value":null},"doors.trunk":{"status":"no_data","value":null}},"steering_key":null,"adjacent":{"media_volume":null,"projection":null}},
 {"scenario":"short_trip","t_ms":1000,"signals":{"speed_kmh":{"status":"valid","value":0},"rpm":{"status":"valid","value":0},"instant_consumption_l100":{"status":"unavailable","value":null},"acc_on":{"status":"valid","value":true},"coolant_temp_c":{"status":"valid","value":38}},"steering_key":null},
-{"scenario":"short_trip","t_ms":3500,"signals":{"rpm":{"status":"valid","value":250,"age_ms":500},"speed_kmh":{"status":"valid","value":0}},"steering_key":null},
+{"scenario":"short_trip","t_ms":3500,"signals":{"rpm":{"status":"valid","value":250,"age_ms":500},"speed_kmh":{"status":"valid","value":0},"doors.front_left":{"status":"valid","value":true},"doors.trunk":{"status":"valid","value":false}},"steering_key":null},
+{"scenario":"short_trip","t_ms":6500,"signals":{"doors.front_left":{"status":"valid","value":true,"age_ms":500},"speed_kmh":{"status":"valid","value":0}},"steering_key":null},
+{"scenario":"short_trip","t_ms":7000,"signals":{"doors.front_left":{"status":"valid","value":false,"age_ms":0},"doors.rear_left":{"status":"valid","value":false}},"steering_key":null},
 {"scenario":"short_trip","t_ms":6000,"signals":{"rpm":{"status":"valid","value":850}},"steering_key":null,"adjacent":{"media_volume":12,"projection":"connecting"}},
 {"scenario":"short_trip","t_ms":14000,"signals":{"speed_kmh":{"status":"valid","value":45},"rpm":{"status":"valid","value":2550},"instant_consumption_l100":{"status":"valid","value":8.6}},"steering_key":"NEXT","adjacent":{"media_volume":15}},
 {"scenario":"short_trip","t_ms":26000,"signals":{"speed_kmh":{"status":"valid","value":0},"rpm":{"status":"valid","value":850},"odometer_km":{"status":"valid","value":87432.7}},"steering_key":"NEXT"},

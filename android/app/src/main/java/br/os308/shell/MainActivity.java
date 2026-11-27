@@ -1,6 +1,7 @@
 package br.os308.shell;
 
 import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,9 +20,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import br.os308.shell.core.BgDrawable;
+import br.os308.shell.core.BrandPack;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
+import br.os308.shell.core.ThemeSpec;
+import br.os308.shell.core.ThemeStore;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
@@ -38,34 +43,38 @@ import br.os308.shell.screens.NotificationsPanel;
 import br.os308.shell.screens.QuickSettingsPanel;
 import br.os308.shell.screens.SettingsScreen;
 import br.os308.shell.screens.SplitScreen;
+import br.os308.shell.screens.ThemeEditorScreen;
 import br.os308.shell.screens.TripScreen;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.Icon;
 
 /**
- * 308 Shell — atividade HOME única. Barra lateral (trilho) + barra de status + área de conteúdo + painéis.
- * Telas são Views construídas em código (leve para Allwinner T3 / 2 GB).
+ * 308 Shell — atividade única. Barra superior (marca · relógio · temperatura) + conteúdo + navegação inferior
+ * (abas definidas pelo tema) + painéis. Telas são Views construídas em código (leve para Allwinner T3 / 2 GB).
  */
-public final class MainActivity extends Activity implements VehicleApi.Listener, NotificationService.Listener {
+public final class MainActivity extends Activity implements VehicleApi.Listener, NotificationService.Listener, BrandPack.Listener {
     private static boolean bootShown;
 
     private Prefs prefs;
     private Ui ui;
     private Palette pal;
+    private ThemeSpec theme;
     private final Map<String, Screen> screens = new LinkedHashMap<>();
-    private final Map<String, LinearLayout> railItems = new LinkedHashMap<>();
+    private final Map<String, LinearLayout> tabItems = new LinkedHashMap<>();
     private FrameLayout content, overlay;
     private Screen current, panel;
     private String currentKey = "home";
-    private TextView clock, date, outside, simBadge, notifCount;
+    private TextView clock, outside, simBadge, notifCount, brand;
+    private ImageView logo;
     private boolean nightApplied;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final SimpleDateFormat clockFmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
+    private final Date now = new Date();
     private final Runnable clockTick = new Runnable() {
         @Override public void run() {
-            Date d = new Date();
-            clock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(d));
-            date.setText(new SimpleDateFormat("EEE, d MMM", new Locale("pt", "BR")).format(d));
+            now.setTime(System.currentTimeMillis());
+            clock.setText(clockFmt.format(now));
             if (prefs.isNight() != nightApplied) recreate();   // modo automático dia/noite
             handler.postDelayed(this, 15_000);
         }
@@ -75,25 +84,24 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
+        theme = ThemeStore.load(prefs);
         nightApplied = prefs.isNight();
-        pal = Palette.of(nightApplied);
-        ui = new Ui(this, pal);
+        pal = Palette.of(theme, nightApplied);
+        ui = new Ui(this, pal, theme);
+        BrandPack.get().refresh(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setStatusBarColor(pal.rail);
-        getWindow().setNavigationBarColor(pal.rail);
+        getWindow().setStatusBarColor(pal.bgTop);
+        getWindow().setNavigationBarColor(pal.bgBottom);
         if (saved != null) currentKey = saved.getString("screen", "home");
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(pal.bg);
-        LinearLayout main = ui.row();
-        main.setGravity(Gravity.NO_GRAVITY);
-        main.addView(buildRail(), new LinearLayout.LayoutParams(ui.dp(104), ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout right = ui.col();
-        right.addView(buildStatusBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
+        root.setBackground(new BgDrawable(pal));
+        LinearLayout main = ui.col();
+        main.addView(buildTopBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
         content = new FrameLayout(this);
-        content.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(16));
-        right.addView(content, Ui.vweight(1));
-        main.addView(right, Ui.weight(1));
+        content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
+        main.addView(content, Ui.vweight(1));
+        main.addView(buildBottomBar(), ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(62)), 10, 0, 10, 6));
         root.addView(main, Ui.fill());
         overlay = new FrameLayout(this);
         overlay.setBackgroundColor(0x99000000);
@@ -113,82 +121,143 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private void registerScreens() {
         screens.put("home", new HomeScreen(this, ui));
         screens.put("trip", new TripScreen(this, ui));
-        screens.put("nav", new NavScreen(this, ui));
+        screens.put("nav", new SplitScreen(this, ui));
+        screens.put("navapps", new NavScreen(this, ui));
         screens.put("music", new MusicScreen(this, ui));
-        screens.put("split", new SplitScreen(this, ui));
         screens.put("apps", new AppsScreen(this, ui));
         screens.put("auto", new AutoScreen(this, ui));
         screens.put("settings", new SettingsScreen(this, ui));
         screens.put("eq", new EqScreen(this, ui));
         screens.put("diag", new DiagScreen(this, ui));
+        screens.put("theme", new ThemeEditorScreen(this, ui));
     }
 
-    private View buildRail() {
-        LinearLayout rail = ui.col();
-        rail.setBackgroundColor(pal.rail);
-        rail.setGravity(Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(0, ui.dp(10), 0, ui.dp(10));
-        TextView logo = ui.text("308", 22, 0xFFFFFFFF, true);
-        logo.setGravity(Gravity.CENTER);
-        rail.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(34)));
-        Object[][] items = {
-                {"home", "Início", Icon.Kind.HOME}, {"trip", "Carro", Icon.Kind.CAR}, {"nav", "Mapa", Icon.Kind.NAV},
-                {"music", "Música", Icon.Kind.MUSIC}, {"split", "Dividida", Icon.Kind.SPLIT}, {"auto", "Auto", Icon.Kind.AUTO},
-                {"apps", "Apps", Icon.Kind.APPS}, {"settings", "Ajustes", Icon.Kind.SETTINGS}};
-        for (Object[] it : items) {
-            final String key = (String) it[0];
-            LinearLayout b = ui.col();
+    private View buildTopBar() {
+        FrameLayout bar = new FrameLayout(this);
+        bar.setPadding(ui.dp(22), 0, ui.dp(10), 0);
+        LinearLayout left = ui.row();
+        logo = new ImageView(this);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        left.addView(logo, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
+        brand = ui.text(theme.text("brand"), 20, pal.text, true);
+        left.addView(brand);
+        simBadge = ui.chip(theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+        simBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lp = ui.wrap();
+        lp.leftMargin = ui.dp(14);
+        left.addView(simBadge, lp);
+        bar.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+        applyLogo();
+
+        clock = ui.text("--:--", 28, pal.text, true);
+        clock.setGravity(Gravity.CENTER);
+        bar.addView(clock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        LinearLayout right = ui.row();
+        outside = ui.text("— °C", 20, pal.text, false);
+        outside.setPadding(0, 0, ui.dp(10), 0);
+        right.addView(outside);
+        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+        notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
+        notifCount.setVisibility(View.GONE);
+        right.addView(notifCount);
+        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));   // fixa: o tema não a remove
+        bar.addView(right, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
+        return bar;
+    }
+
+    private void applyLogo() {
+        android.graphics.Bitmap b = BrandPack.get().logo();
+        boolean on = theme.logoTopbar && b != null;
+        logo.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) logo.setImageBitmap(b);
+    }
+
+    @Override public void onBrandLoaded() {
+        if (logo != null) applyLogo();
+        if (current != null) current.onBrandChanged();
+    }
+
+    private static String tabLabel(String id) {
+        switch (id) {
+            case "home": return "Início";
+            case "trip": return "Carro";
+            case "nav": return "Mapa";
+            case "music": return "Música";
+            case "apps": return "Apps";
+            case "auto": return "Auto";
+            case "eq": return "Áudio";
+            case "diag": return "Diagnóstico";
+            default: return "Ajustes";
+        }
+    }
+
+    private static Icon.Kind tabIcon(String id) {
+        switch (id) {
+            case "home": return Icon.Kind.HOME;
+            case "trip": return Icon.Kind.CAR;
+            case "nav": return Icon.Kind.NAV;
+            case "music": return Icon.Kind.MUSIC;
+            case "apps": return Icon.Kind.APPS;
+            case "auto": return Icon.Kind.AUTO;
+            case "eq": return Icon.Kind.EQ;
+            case "diag": return Icon.Kind.DIAG;
+            default: return Icon.Kind.SETTINGS;
+        }
+    }
+
+    private View buildBottomBar() {
+        LinearLayout bar = ui.row();
+        GradientDrawable bg = ui.cardBg(pal.rail);
+        bg.setCornerRadius(ui.dp(31));
+        bar.setBackground(bg);
+        bar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        for (String key : theme.tabs) {
+            LinearLayout b = ui.row();
             b.setGravity(Gravity.CENTER);
             ImageView iv = new ImageView(this);
-            iv.setImageDrawable(new Icon((Icon.Kind) it[2], 0xFFB8C0CC));
-            b.addView(iv, new LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)));
-            TextView t = ui.text((String) it[1], 12, 0xFFB8C0CC, false);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, ui.dp(3), 0, 0);
+            iv.setImageDrawable(new Icon(tabIcon(key), pal.text));
+            b.addView(iv, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
+            TextView t = ui.text(tabLabel(key), 18, pal.text, false);
+            t.setPadding(ui.dp(10), 0, 0, 0);
             b.addView(t);
             b.setClickable(true);
             b.setOnClickListener(v -> show(key));
-            rail.addView(b, ui.margins(new LinearLayout.LayoutParams(ui.dp(88), 0, 1), 0, 2, 0, 2));
-            railItems.put(key, b);
+            bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            tabItems.put(key, b);
         }
-        return rail;
+        return bar;
     }
 
-    private View buildStatusBar() {
-        LinearLayout bar = ui.row();
-        bar.setPadding(ui.dp(20), 0, ui.dp(12), 0);
-        clock = ui.text("--:--", 26, pal.text, true);
-        bar.addView(clock);
-        date = ui.label("");
-        date.setPadding(ui.dp(12), ui.dp(6), 0, 0);
-        bar.addView(date);
-        simBadge = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
-        simBadge.setVisibility(View.GONE);
-        LinearLayout.LayoutParams lp = ui.wrap();
-        lp.leftMargin = ui.dp(16);
-        bar.addView(simBadge, lp);
-        View spacer = new View(this);
-        bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
-        outside = ui.text("", 18, pal.text, false);
-        bar.addView(outside);
-        bar.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
-        notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
-        notifCount.setVisibility(View.GONE);
-        bar.addView(notifCount);
-        bar.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
-        return bar;
+    /** Pílula ativa com brilho (preenchimento em degradê + borda no destaque; intensidade = theme.glow). */
+    private GradientDrawable activePill() {
+        int a = Palette.withAlpha(pal.glow, (int) (0x2A + 0x50 * pal.glowK));
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {Palette.withAlpha(pal.glow, (int) (0x40 + 0x60 * pal.glowK)), a});
+        g.setCornerRadius(ui.dp(27));
+        g.setStroke(Math.max(1, ui.dp(1.5f)), Palette.withAlpha(pal.glow, (int) (0x60 + 0x90 * pal.glowK)));
+        return g;
     }
 
     private View iconButton(Icon.Kind k, View.OnClickListener l) {
         ImageView iv = new ImageView(this);
         iv.setImageDrawable(new Icon(k, pal.text));
-        iv.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
         iv.setClickable(true);
         iv.setOnClickListener(l);
         return iv;
     }
 
+    /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
+    private String tabFor(String key) {
+        if (tabItems.containsKey(key)) return key;
+        String parent = "eq".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) ? "home" : "navapps".equals(key) ? "nav" : null;
+        return parent != null && tabItems.containsKey(parent) ? parent : null;
+    }
+
     public void show(String key) {
+        if ("split".equals(key)) key = "nav";   // alias antigo
         Screen next = screens.get(key);
         if (next == null) return;
         if (current != null) current.onHide();
@@ -198,10 +267,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         content.addView(v, Ui.fill());
         current = next;
         currentKey = key;
-        for (Map.Entry<String, LinearLayout> e : railItems.entrySet()) {
-            boolean on = e.getKey().equals(key) || (key.equals("eq") && e.getKey().equals("music")) || (key.equals("diag") && e.getKey().equals("trip"));
-            e.getValue().setBackground(on ? ui.round(0xFF1F2733, 14) : null);
-        }
+        String active = tabFor(key);
+        for (Map.Entry<String, LinearLayout> e : tabItems.entrySet()) e.getValue().setBackground(e.getKey().equals(active) ? activePill() : null);
         next.onShow();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) next.onVehicle(s);
@@ -227,12 +294,20 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     public Prefs prefs() { return prefs; }
 
-    /** Reaplica tema (dia/noite) reconstruindo as telas. */
+    public ThemeSpec theme() { return theme; }
+
+    /** Reaplica tema (dia/noite ou edição) reconstruindo as telas. */
     public void applyTheme() { recreate(); }
+
+    /** "24,5 °C" / "25 °C"; "— °C" quando a temperatura não está disponível. */
+    static String tempText(Float t) {
+        if (t == null) return "— °C";
+        return (Math.abs(t - Math.round(t)) < 0.05f ? String.valueOf(Math.round(t)) : String.format(Locale.US, "%.1f", t).replace('.', ',')) + " °C";
+    }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        outside.setText(s.outsideTempC == null ? "" : Ui.fmt(s.outsideTempC, 0) + "°C  ");
+        outside.setText(tempText(s.outsideTempC));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         if (current != null) current.onVehicle(s);
         if (panel != null) panel.onVehicle(s);
@@ -255,6 +330,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         MediaHub.get(this).start();
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
         NotificationService.addListener(this);
+        BrandPack.get().addListener(this);
         onNotificationsChanged();
         handler.post(clockTick);
         if (current != null) current.onShow();
@@ -265,6 +341,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         super.onPause();
         VehicleApi.get().removeListener(this);
         NotificationService.removeListener(this);
+        BrandPack.get().removeListener(this);
         handler.removeCallbacks(clockTick);
         if (current != null) current.onHide();
     }

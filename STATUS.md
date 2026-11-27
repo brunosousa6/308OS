@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Redesenho visual do Shell (referências do usuário)
+- **Executor:** `android-developer` (Sonnet), revisado pelo Opus.
+- **Tema editável `308os.theme/1`:** cores, textos, cards, abas e pontos de callout. Editor em Ajustes → Aparência com Aplicar/Restaurar/Exportar/Importar (`getExternalFilesDir`, sem permissão nova).
+- **Telas:** Início (hero com foto, callout da porta, soleira, 4 métricas e cards Navegar/mídia/Android Auto), Carro (grade do computador de bordo) e Tela dividida, com barra inferior de 5 abas.
+- **Pacote de marca local** (`assets_local/marca`, fora do Git): fotos recortadas das referências; o logo aguarda o arquivo do usuário. Sem o pacote, usa o desenho vetorial. `gen_bootanimation.py --logo`.
+- **Galeria v2** em `diagnostics/gallery_20261127_v2/` (27 capturas, API 36). PSS 53,7 MB; heap 11,1 MB.
+- **Testes:** JVM 78/78; Python 180 OK.
+- **Pendente:** esfumaçar a borda da foto; layout e desempenho na central API 25.
+
 ### 2026-11-27 — Fechamento parcial da Fase 1B (limite de uso)
 - 05 coleta `/nwdappconfig` (UartConfig.ini, OneClearConfig.xml) e o framework NWD compilado; 10 lê `settings get system mcu_*`. A guarda aceita leitura e recusa `settings put`. PowerShell 171/171.
 - Redesenho visual em andamento, não commitado. Ver SESSION_HANDOFF.

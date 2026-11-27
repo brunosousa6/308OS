@@ -27,7 +27,10 @@ public final class MusicCard implements MediaHub.Listener {
     private boolean artistWrap;
     private final MediaHub hub;
 
-    public MusicCard(Ui ui, boolean large) {
+    public MusicCard(Ui ui, boolean large) { this(ui, large, false); }
+
+    /** compact: capa menor, sem barra de progresso (cartão do Início). */
+    public MusicCard(Ui ui, boolean large, boolean compact) {
         this.ui = ui;
         hub = MediaHub.get(ui.ctx());
         view = ui.card();
@@ -36,11 +39,11 @@ public final class MusicCard implements MediaHub.Listener {
         art.setBackground(ui.round(ui.p.surface2, 10));
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
-        int s = ui.dp(large ? 200 : 88);
+        int s = ui.dp(large ? 200 : compact ? 62 : 88);
         top.addView(art, new LinearLayout.LayoutParams(s, s));
         LinearLayout meta = ui.col();
         meta.setPadding(ui.dp(16), 0, 0, 0);
-        title = ui.text("—", large ? 28 : 20, ui.p.text, true);
+        title = ui.text("—", large ? 28 : compact ? 22 : 20, ui.p.text, true);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         artist = ui.text("", large ? 20 : 16, ui.p.textDim, false);
@@ -56,6 +59,7 @@ public final class MusicCard implements MediaHub.Listener {
         progress.setMax(1000);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.p.accent));
         view.addView(progress, ui.margins(ui.matchW(), 0, 14, 0, 6));
+        if (compact) progress.setVisibility(View.GONE);
 
         LinearLayout ctr = ui.row();
         ctr.setGravity(Gravity.CENTER);
@@ -66,7 +70,7 @@ public final class MusicCard implements MediaHub.Listener {
         playButton = (ImageView) control(playIcon, true, v -> hub.playPause());
         ctr.addView(playButton, ui.margins(Ui.weight(1.3f), 10, 0, 10, 0));
         ctr.addView(control(new Icon(Icon.Kind.NEXT, ui.p.text), false, v -> hub.next()), Ui.weight(1));
-        view.addView(ctr, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(large ? 80 : 64)));
+        view.addView(ctr, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(large ? 80 : compact ? 50 : 64)), 0, compact ? 10 : 0, 0, 0));
     }
 
     private View control(Icon icon, boolean primary, View.OnClickListener l) {
