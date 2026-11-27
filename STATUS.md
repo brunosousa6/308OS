@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-27 — Correção da redação de IMEI
+- A regra de IMEI (15 dígitos) também apagava trechos de dumps hex dos quadros MCU (`F<IMEI>`). Agora exige que não haja caractere hex adjacente, no PowerShell e no Python.
+- 3 vetores compartilhados novos. Python 178 OK (2 pulados); PowerShell 171/171.
+
 ### 2026-11-27 — Fase 1B: E1 parte 2, engenharia reversa NWD aprofundada
 - **Executor:** `reverse-engineer` (Sonnet), revisado pelo Opus. Documento: `docs/research/NWD_REVERSE_ENGINEERING.md`, com 11 seções. Resumo `nwd_catalog_summary.json` (131 KB, só localizadores e nomes, sem código).
 - **Cadeia MCU (estático + observado):** `com.nwd.kernel` (processo `com.nwd.kernel.setting`) → JNI `com.nwd.SerialPort` → `/dev/ttyS3`. O padrão de 57600 vem do `UartConfig.ini`, que não foi coletado.

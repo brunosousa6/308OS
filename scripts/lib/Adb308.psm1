@@ -221,7 +221,7 @@ function Protect-308Text {
             $l = $l -replace '(?i)(\bnet\.hostname\s*[=:]\s*)\S+', '${1}REDACTED'
             $l = $l -replace '(?i)\bandroid-[0-9a-f]{8,}\b', 'android-REDACTED'                       # hostname derivado do Android ID
             $l = $l -replace '(?i)(\b[\w.\-]*mac[\w.\-]*\s*[=:]\s*)[0-9a-f]{12}\b', '${1}REDACTED'   # MAC sem separador, só quando a chave é de MAC
-            $l = $l -replace '(?<!\d)\d{15}(?!\d)', '<IMEI>'
+            $l = $l -replace '(?<![0-9A-Fa-f])\d{15}(?![0-9A-Fa-f])', '<IMEI>'   # não morde dumps hex (quadros MCU)
             $l
         }
     }

@@ -40,7 +40,7 @@ MAC = re.compile(r"(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b")
 _NET_HOSTNAME = re.compile(r"(?i)(\bnet\.hostname\s*[=:]\s*)\S+")
 _ANDROID_HOST = re.compile(r"(?i)\bandroid-[0-9a-f]{8,}\b")
 _MAC12 = re.compile(r"(?i)(\b[\w.\-]*mac[\w.\-]*\s*[=:]\s*)[0-9a-f]{12}\b")
-_IMEI = re.compile(r"(?<!\d)\d{15}(?!\d)")
+_IMEI = re.compile(r"(?<![0-9A-Fa-f])\d{15}(?![0-9A-Fa-f])")   # não morde dumps hex (quadros MCU)
 
 
 class BlockedCommand(PermissionError):

@@ -1,17 +1,125 @@
 {
   "_comment": "Vetores de redação compartilhados: Protect-308Text (PowerShell) e redact (Python) precisam concordar. Dados FICTÍCIOS.",
   "cases": [
-    {"name": "serialno em propriedade", "input": "[ro.serialno]: [ABC123XYZ]", "absent": ["ABC123XYZ"]},
-    {"name": "propriedade comum preservada", "input": "[ro.product.model]: [QUAD_CORE]", "present": ["[ro.product.model]: [QUAD_CORE]"]},
-    {"name": "hostname android-hex em colchetes", "input": "[net.hostname]: [android-1a2b3c4d5e6f7a8b]", "absent": ["1a2b3c4d5e6f7a8b"]},
-    {"name": "hostname android-hex em chave=valor", "input": "net.hostname=android-1a2b3c4d5e6f7a8b", "absent": ["1a2b3c4d5e6f7a8b"], "present": ["net.hostname=REDACTED"]},
-    {"name": "hostname android-hex em texto livre", "input": "dhcp host android-0123456789abcdef lease 3600", "absent": ["0123456789abcdef"], "present": ["android-REDACTED", "lease 3600"]},
-    {"name": "MAC de 12 hex sem separador (chave de MAC)", "input": "androidboot.mac=02aabbccddee foo", "absent": ["02aabbccddee"], "present": ["foo"]},
-    {"name": "MAC de 12 hex em propriedade", "input": "[ro.wifi.mac]: [02aabbccddee]", "absent": ["02aabbccddee"]},
-    {"name": "12 hex fora de chave de MAC é preservado", "input": "build.id=0123456789ab", "present": ["0123456789ab"]},
-    {"name": "MAC com separador", "input": "link aa:bb:cc:dd:ee:ff up", "absent": ["aa:bb:cc"]},
-    {"name": "IMEI em propriedade", "input": "[ril.imei]: [356938035643809]", "absent": ["356938035643809"]},
-    {"name": "IMEI (15 dígitos) em linha qualquer", "input": "dump: device 490154203237518 registered", "absent": ["490154203237518"], "present": ["<IMEI>", "registered"]},
-    {"name": "14 e 16 dígitos não são IMEI", "input": "n14=12345678901234 n16=1234567890123456", "present": ["12345678901234", "1234567890123456"]}
+    {
+      "name": "serialno em propriedade",
+      "input": "[ro.serialno]: [ABC123XYZ]",
+      "absent": [
+        "ABC123XYZ"
+      ]
+    },
+    {
+      "name": "propriedade comum preservada",
+      "input": "[ro.product.model]: [QUAD_CORE]",
+      "present": [
+        "[ro.product.model]: [QUAD_CORE]"
+      ]
+    },
+    {
+      "name": "hostname android-hex em colchetes",
+      "input": "[net.hostname]: [android-1a2b3c4d5e6f7a8b]",
+      "absent": [
+        "1a2b3c4d5e6f7a8b"
+      ]
+    },
+    {
+      "name": "hostname android-hex em chave=valor",
+      "input": "net.hostname=android-1a2b3c4d5e6f7a8b",
+      "absent": [
+        "1a2b3c4d5e6f7a8b"
+      ],
+      "present": [
+        "net.hostname=REDACTED"
+      ]
+    },
+    {
+      "name": "hostname android-hex em texto livre",
+      "input": "dhcp host android-0123456789abcdef lease 3600",
+      "absent": [
+        "0123456789abcdef"
+      ],
+      "present": [
+        "android-REDACTED",
+        "lease 3600"
+      ]
+    },
+    {
+      "name": "MAC de 12 hex sem separador (chave de MAC)",
+      "input": "androidboot.mac=02aabbccddee foo",
+      "absent": [
+        "02aabbccddee"
+      ],
+      "present": [
+        "foo"
+      ]
+    },
+    {
+      "name": "MAC de 12 hex em propriedade",
+      "input": "[ro.wifi.mac]: [02aabbccddee]",
+      "absent": [
+        "02aabbccddee"
+      ]
+    },
+    {
+      "name": "12 hex fora de chave de MAC é preservado",
+      "input": "build.id=0123456789ab",
+      "present": [
+        "0123456789ab"
+      ]
+    },
+    {
+      "name": "MAC com separador",
+      "input": "link aa:bb:cc:dd:ee:ff up",
+      "absent": [
+        "aa:bb:cc"
+      ]
+    },
+    {
+      "name": "IMEI em propriedade",
+      "input": "[ril.imei]: [356938035643809]",
+      "absent": [
+        "356938035643809"
+      ]
+    },
+    {
+      "name": "IMEI (15 dígitos) em linha qualquer",
+      "input": "dump: device 490154203237518 registered",
+      "absent": [
+        "490154203237518"
+      ],
+      "present": [
+        "<IMEI>",
+        "registered"
+      ]
+    },
+    {
+      "name": "14 e 16 dígitos não são IMEI",
+      "input": "n14=12345678901234 n16=1234567890123456",
+      "present": [
+        "12345678901234",
+        "1234567890123456"
+      ]
+    },
+    {
+      "name": "quadro hex MCU com 15 dígitos seguidos preservado",
+      "input": "KernelProtocal: RX F00C0101000000000000000F3A",
+      "present": [
+        "F00C0101000000000000000F3A"
+      ]
+    },
+    {
+      "name": "IMEI isolado continua redigido",
+      "input": "imei=356938035643809",
+      "absent": [
+        "356938035643809"
+      ]
+    },
+    {
+      "name": "IMEI entre espaços redigido",
+      "input": "device id 490154203237518 ok",
+      "absent": [
+        "490154203237518"
+      ]
+    }
   ]
 }
