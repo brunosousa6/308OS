@@ -93,6 +93,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-28 — Integração (decisão do usuário): ré, faróis e aviso de portas no `nwd_can`; H5 preparado
+- **Decisão do usuário:** o 308 OS vira a tela inicial (H5), com os serviços da NWD por baixo. Trazer para dentro o que for nosso; rádio e Android Auto seguem nos apps NWD/HUR. ROM própria só com recuperação testada.
+- **Provider `nwd_can`** (executor `android-developer`, revisado pelo Opus): receiver dinâmico **somente leitura**, sem permissões novas.
+  - **Ré:** `ACTION_BACKCAR_STATE_CHANGE`/`extra_back_state`, **confirmado**. A saída forçada pelo watchdog (`extra_check_from=2`) vira UNKNOWN.
+  - **Iluminação:** `ACTION_ILL_STATE_CHANGE`/`extra_ill_state`, **confirmado**. Faróis é só **provável** (não distingue lanterna, baixo e alto).
+  - **Aviso de porta:** `ACTION_CAN_DOOR_STATE_CHANGE`, mas **sem dizer qual abertura**. 0 não significa fechada.
+  - **Estado inicial:** lido em `Settings.System`, porque os broadcasts não são sticky.
+- **IDs separados:** launcher `br.os308.shell`, eval `br.os308.shell.eval` ("308 OS eval"). Roteiro do H5 com reversão em NEXT_CONNECTION §6.
+- **Testes:** JVM 197/197 (+21), lint, `assembleEvalDebug` e `assembleLauncherDebug` OK. aapt confirma os ids; HOME só no launcher.
+- **Pendente:** contrato `vehicle_api.json` (ids `lights.illumination`, `doors.nwd_notice`); aviso de porta na UI (hoje só no Diagnóstico); abertura por porta via `DoorInfo`; validar na central.
+
 ### 2026-11-28 — Correção: destaque do botão de fonte em Ajustes
 - **Causa:** a view de Ajustes fica em cache (`Screen.view()`) e o destaque só era definido ao criar o botão.
 - **Correção:** `Ui.setPrimary()` reaplica o estilo. Ajustes reestiliza os botões de fonte no clique e no `onShow` (a fonte pode mudar fora da tela).

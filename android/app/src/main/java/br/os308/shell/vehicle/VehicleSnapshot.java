@@ -37,6 +37,12 @@ public final class VehicleSnapshot {
 
     public static final class Doors {
         public Boolean frontLeft, frontRight, rearLeft, rearRight, trunk, hood;
+        /**
+         * Aviso de portas da NWD (aditivo; só o provider nwd_can): TRUE = a NWD está exibindo o aviso (alguma abertura mudou;
+         * QUAL não é identificada); FALSE = sem aviso ativo (NÃO significa portas fechadas); null = desconhecido.
+         * Nunca preenche as aberturas individuais acima.
+         */
+        public Boolean nwdNotice;
 
         public boolean anyOpen() {
             return t(frontLeft) || t(frontRight) || t(rearLeft) || t(rearRight) || t(trunk) || t(hood);

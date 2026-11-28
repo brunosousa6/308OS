@@ -3,7 +3,8 @@ package br.os308.shell.vehicle;
 /**
  * Provedor "nwd_can": dados do carro vindos do serviço CAN da NWD (com.nwd.can.setting), SOMENTE POR LEITURA
  * (callbacks; ver ADR-004 e ADR-006). Origem {@code nwd_can}, nunca simulado. Ligado apenas quando o usuário
- * seleciona a fonte em Ajustes. Lógica pura (sem android.*): o transporte fica em {@link NwdCanLink}.
+ * seleciona a fonte em Ajustes. Lógica pura (sem android.*): o transporte fica em {@link NwdCanLink} (CarInfo) e
+ * {@link NwdBroadcastLink} (broadcasts).
  *
  * Honestidade: serviço ausente / falha de ligação / serviço caído => todos os sinais INDISPONÍVEIS (nenhum valor);
  * ligado mas sem nenhum quadro => null ("sem dados"); sem quadro novo há {@link #STALE_MS} => DESATUALIZADO;
@@ -13,6 +14,12 @@ package br.os308.shell.vehicle;
  * O serviço só publica quando o CarInfo MUDA (CarInfo.isEquals em AbsSender); por isso a janela de "desatualizado"
  * é generosa: com tudo constante (carro parado, motor desligado) o sinal pode aparecer como desatualizado — honesto
  * ("sem atualização no prazo"), não um valor falso. Prazo escolhido sem medição em hardware: NÃO VERIFICADO.
+ *
+ * Broadcasts da NWD (somente leitura, independentes do CarInfo; classificação em {@link NwdBroadcastDecode}):
+ * ré (CONFIRMADO) -> {@code reverse}; iluminação ILL -> {@code lights.illumination} (CONFIRMADO) e {@code lights.headlights}
+ * (PROVÁVEL: não distingue lanterna/farol baixo/alto); aviso de portas -> {@code doors.nwdNotice} ("alguma abertura",
+ * qual não identificada; as seis aberturas seguem INDISPONÍVEIS). São sinais por evento: valem até o próximo evento (sem
+ * prazo de "desatualizado"), são descartados ao desativar o provider e nunca vêm de evento de sessão anterior.
  */
 public final class NwdCanProvider implements VehicleProvider, ManagedProvider, NwdCanLink.Sink {
     public static final String ID = "nwd_can";
@@ -21,11 +28,18 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     static final String[] DECODED = {"speed_kmh", "rpm", "coolant_temp_c", "outside_temp_c", "battery_v", "parking_brake",
             "lights.turn_left", "lights.turn_right", "acc_on"};
-    /** Existem no CarInfo mas NÃO são decodificados (codificação por fornecedor / sem posição): sempre indisponíveis. */
-    static final String[] NOT_DECODED = {"reverse", "doors.front_left", "doors.front_right", "doors.rear_left",
+    /**
+     * Existem no CarInfo mas NÃO são decodificados (codificação por fornecedor / sem posição): sempre indisponíveis.
+     * Ré, faróis e aviso de portas vêm dos broadcasts (ver {@link #applyBroadcastSignals}), não do CarInfo.
+     */
+    static final String[] NOT_DECODED = {"doors.front_left", "doors.front_right", "doors.rear_left",
             "doors.rear_right", "doors.trunk", "doors.hood", "fuel_level_pct"};
 
     private volatile NwdCanLink link;
+    private volatile NwdBroadcastLink blink;
+    private final NwdBroadcastState body = new NwdBroadcastState();
+    private volatile int bGen;
+    private volatile boolean bOn;
     private volatile NwdCarInfo last;
     private volatile int frames;
     private volatile int layoutErrors;
@@ -36,8 +50,19 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     public NwdCanProvider(NwdCanLink link) { this.link = link; }
 
+    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts) {
+        this.link = link;
+        this.blink = broadcasts;
+    }
+
     /** Liga o canal (Android). Chamado uma vez pela VehicleApi quando há Context. */
     public void attach(NwdCanLink l) { this.link = l; }
+
+    /** Liga o canal de broadcasts (Android): ré, faróis e aviso de portas, somente leitura. */
+    public void attachBroadcast(NwdBroadcastLink b) { this.blink = b; }
+
+    /** Estado dos sinais vindos de broadcast (Diagnóstico e testes). */
+    public NwdBroadcastState broadcastState() { return body; }
 
     @Override public String id() { return ID; }
 
@@ -69,11 +94,38 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     @Override public void activate() {
         NwdCanLink l = link;
         last = null;                                         // quadro tardio de uma sessão anterior nunca vale como novo
+        body.clear();
+        startBroadcasts();
         if (l != null) l.start(this);
+    }
+
+    /**
+     * Registra o receiver com um Sink novo por ativação: evento atrasado de uma sessão anterior (geração diferente) ou
+     * recebido depois de {@link #deactivate} é descartado e nunca aparece como atual.
+     */
+    private void startBroadcasts() {
+        NwdBroadcastLink b = blink;
+        if (b == null) return;
+        final int g = ++bGen;
+        bOn = true;
+        b.start(new NwdBroadcastLink.Sink() {
+            @Override public void onBroadcast(String action, Object primary, Object checkFrom, long nowMs) {
+                if (bOn && g == bGen) body.onBroadcast(action, primary, checkFrom, nowMs);
+            }
+
+            @Override public void onSetting(String key, int value, long nowMs) {
+                if (bOn && g == bGen) body.onSetting(key, value, nowMs);
+            }
+        });
     }
 
     @Override public void deactivate() {
         NwdCanLink l = link;
+        bOn = false;
+        bGen++;
+        NwdBroadcastLink b = blink;
+        if (b != null) b.stop();
+        body.clear();
         if (l != null) l.stop();
         last = null;
     }
@@ -106,12 +158,21 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             VehicleSnapshot s = blank(nowMs);
             for (String id : DECODED) s.unavailable.add(id);
             for (String id : NOT_DECODED) s.unavailable.add(id);
+            applyBroadcastSignals(s, nowMs, st == NwdCanLink.State.ABSENT);   // broadcasts não dependem do binder do CAN
             return s;
         }
         NwdCarInfo c = last;
-        if (c == null) return null;                          // ligado/ligando sem nenhum quadro: "sem dados"
+        if (c == null) {
+            if (!body.anyKnown(nowMs)) return null;          // ligado/ligando sem nenhum quadro nem broadcast: "sem dados"
+            VehicleSnapshot s = blank(nowMs);                // só broadcasts: o resto do CarInfo ainda não chegou
+            for (String id : DECODED) s.noData.add(id);
+            for (String id : NOT_DECODED) s.unavailable.add(id);
+            applyBroadcastSignals(s, nowMs, false);
+            return s;
+        }
         VehicleSnapshot s = blank(nowMs);
         for (String id : NOT_DECODED) s.unavailable.add(id);
+        applyBroadcastSignals(s, nowMs, false);              // antes do ramo "desatualizado": são por evento, não por quadro
         if (nowMs - c.receivedAtMs > STALE_MS) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
             return s;
@@ -135,6 +196,28 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "lights.turn_right", s.lights.turnRight != null);
         mark(s, "acc_on", s.accOn != null);
         return s;
+    }
+
+    /**
+     * Ré, iluminação e aviso de portas a partir dos broadcasts. Desconhecido => campo null com o id em noData (ainda sem
+     * evento/leitura inicial, ou evento inválido) ou em unavailable (serviço da NWD ausente, ou receiver não registrado).
+     * O aviso de portas NÃO tem id em nenhum conjunto: null já significa "sem dado" e as aberturas seguem em unavailable.
+     */
+    private void applyBroadcastSignals(VehicleSnapshot s, long nowMs, boolean serviceAbsent) {
+        NwdBroadcastLink b = blink;
+        boolean dead = serviceAbsent || b == null || b.state() == NwdBroadcastLink.State.FAILED;
+        Boolean rev = body.reverse();
+        if (rev != null) s.reverse = rev;
+        else (dead ? s.unavailable : s.noData).add("reverse");
+        Boolean ill = body.illumination();
+        if (ill != null) {
+            s.lights.illumination = ill;             // CONFIRMADO: é exatamente o sinal ILL
+            s.lights.headlights = ill;               // PROVÁVEL: ILL acende com os faróis; não distingue lanterna/baixo/alto
+        } else {
+            (dead ? s.unavailable : s.noData).add("lights.illumination");
+            (dead ? s.unavailable : s.noData).add("lights.headlights");
+        }
+        s.doors.nwdNotice = body.doorNotice(nowMs);
     }
 
     private static VehicleSnapshot blank(long nowMs) {
@@ -162,6 +245,11 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             b.append("\nbruto (NÃO verificado): marcha=").append(c.gear).append(" porta=").append(c.doorOpen)
                     .append(" acc=").append(c.accStatus);
         }
+        NwdBroadcastLink bl = blink;
+        b.append("\nbroadcasts NWD (somente leitura): ")
+                .append(bl == null ? "sem canal" : bl.state() + (bl.detail().isEmpty() ? "" : " — " + bl.detail()));
+        b.append('\n').append(body.describe(nowMs));
+        b.append("\naviso de porta ≠ porta aberta por abertura; faróis = ILL (lanterna/baixo/alto não distinguidos)");
         b.append("\nvelocidade pode vir do GPS do serviço NWD (não verificado)");
         return b.toString();
     }

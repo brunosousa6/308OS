@@ -104,13 +104,19 @@ public final class VehicleAlertController {
         /** Com ré/câmera/ré desconhecida: banner só em área segura, nunca sobre a imagem da câmera. */
         public final boolean safeAreaOnly;
         public final boolean simulated;
+        /**
+         * A NWD exibe o aviso de portas (nwd_can) com dado atual: ALGUMA abertura mudou, qual NÃO é identificada. Não é
+         * "porta aberta" por abertura e não altera masks/state (o aviso por abertura continua dependendo de aberturas
+         * conhecidas). Mudança aqui troca a instância mas NÃO a versão (nada a re-animar).
+         */
+        public final boolean doorNotice;
         public final int version;
         /** Estado para o renderer: aberturas conforme confirmadas pelo controlador; luzes/sensores como entraram. */
         public final VehicleBodyState display;
 
         private Result(State state, Reason reason, int openMask, int unknownMask, int latchedMask, boolean unavailable,
                        boolean stale, boolean unknownPresent, boolean allClosed, boolean banner, boolean safe,
-                       boolean simulated, int version, VehicleBodyState display) {
+                       boolean simulated, boolean doorNotice, int version, VehicleBodyState display) {
             this.state = state;
             this.reason = reason;
             this.openMask = openMask;
@@ -123,6 +129,7 @@ public final class VehicleAlertController {
             this.bannerAllowed = banner;
             this.safeAreaOnly = safe;
             this.simulated = simulated;
+            this.doorNotice = doorNotice;
             this.version = version;
             this.display = display;
         }
@@ -179,7 +186,7 @@ public final class VehicleAlertController {
         this.staleAfterMs = staleAfterMs;
         clearEpisode();
         result = new Result(State.HIDDEN, Reason.NONE, 0, VehicleBodyState.ALL_OPENINGS_MASK, 0, true, false, true, false,
-                false, false, false, 0, VehicleBodyState.unknown());
+                false, false, false, false, 0, VehicleBodyState.unknown());
     }
 
     /** Resultado mais recente (nunca nulo). */
@@ -227,7 +234,7 @@ public final class VehicleAlertController {
         lastBody = null;
         lastUi = null;
         result = new Result(State.HIDDEN, Reason.NONE, 0, VehicleBodyState.ALL_OPENINGS_MASK, 0, true, false, true,
-                false, false, false, false, ++version, VehicleBodyState.unknown());
+                false, false, false, false, false, ++version, VehicleBodyState.unknown());
         return result;
     }
 
@@ -333,12 +340,14 @@ public final class VehicleAlertController {
         final boolean safe = ui.reverse != Reverse.INACTIVE || ui.cameraActive;
         final boolean allClosed = !timeStale && closedRaw == VehicleBodyState.ALL_OPENINGS_MASK;
         VehicleBodyState display = buildDisplay(body, openShown, unknownRaw, timeStale);
+        final boolean notice = !timeStale && body.doorNotice() == VehicleBodyState.OnOff.ON;
         Result r = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, unknownRaw != 0, allClosed,
-                banner, safe, body.simulated, version, display);
+                banner, safe, body.simulated, notice, version, display);
         if (!r.sameAs(result)) {
             result = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, unknownRaw != 0, allClosed,
-                    banner, safe, body.simulated, ++version, display);
-        } else if (r.allClosedConfirmed != result.allClosedConfirmed || r.unknownPresent != result.unknownPresent) {
+                    banner, safe, body.simulated, notice, ++version, display);
+        } else if (r.allClosedConfirmed != result.allClosedConfirmed || r.unknownPresent != result.unknownPresent
+                || r.doorNotice != result.doorNotice) {
             result = r; // só flags derivadas mudaram: nova instância, mesma versão (nada a re-animar)
         }
         return result;

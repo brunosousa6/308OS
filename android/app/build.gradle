@@ -35,6 +35,8 @@ android {
     productFlavors {
         eval {
             dimension 'mode'
+            // id próprio: eval e launcher coexistem na central (o eval vira reserva se o launcher falhar)
+            applicationIdSuffix '.eval'
             buildConfigField 'boolean', 'IS_LAUNCHER', 'false'
             // painel de simulação manual (ManualSimSource): SOMENTE neste flavor de laboratório
             buildConfigField 'boolean', 'SIM_PANEL', 'true'

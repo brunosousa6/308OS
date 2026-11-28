@@ -85,11 +85,12 @@ public class NwdCanProviderTest {
         assertTrue(s.stale.isEmpty());
         assertTrue(s.noData.isEmpty());
         assertTrue(s.alerts.isEmpty());      // sem alertas derivados enquanto as escalas não forem validadas
-        assertEquals("", DataHealth.describe(s).replace("INDISPONÍVEL na fonte: ré, portas, combustível", ""));
+        // ré/faróis dependem dos broadcasts: sem canal de broadcast neste teste => indisponíveis (nunca inventados)
+        assertEquals("INDISPONÍVEL na fonte: portas, combustível, ré, luzes", DataHealth.describe(s));
     }
 
     @Test
-    public void reNuncaEDecodificadaEPortasEFlagUnicoNaoViraPosicao() {
+    public void reSemBroadcastNaoEInventadaEPortasEFlagUnicoNaoViraPosicao() {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));                  // gear=2, doorOpen=1 (brutos)
@@ -98,10 +99,11 @@ public class NwdCanProviderTest {
         assertEquals("?", s.gear);
         assertNull(s.doors.frontLeft);
         assertNull(s.doors.trunk);
-        assertTrue(s.unavailable.contains("reverse"));
+        assertTrue(s.unavailable.contains("reverse"));      // ré só vem por broadcast; sem canal de broadcast = indisponível
         assertTrue(s.unavailable.contains("doors.front_left"));
         assertTrue(s.unavailable.contains("doors.hood"));
         assertEquals("indisponível", DataHealth.qualityOf(s, "reverse", false));
+        assertNull(s.doors.nwdNotice);
     }
 
     @Test

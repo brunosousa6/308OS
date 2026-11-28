@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flavor "eval": nome distinto para não confundir com o launcher na lista de apps. -->
+<resources>
+    <string name="app_name">308 OS eval</string>
+</resources>

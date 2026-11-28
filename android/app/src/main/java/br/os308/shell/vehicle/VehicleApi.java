@@ -85,6 +85,7 @@ public final class VehicleApi {
         if (attached) return;
         attached = true;
         nwdCan.attach(new NwdCanBinderLink(ctx));
+        nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
     }
 
     /**

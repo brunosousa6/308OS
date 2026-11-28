@@ -85,6 +85,7 @@ public final class DiagScreen extends Screen {
         line(g, s, "Ré", "reverse", tri(s.reverse, "engatada", "inativa"), s.reverse != null);
         line(g, s, "Motor", "coolant_temp_c", num(s.coolantTempC, 0, "°C"), s.coolantTempC != null);
         line(g, s, "Combustível", "fuel_level_pct", num(s.fuelLevelPct, 0, "%"), s.fuelLevelPct != null);
+        line(g, s, "Aviso de porta (NWD)", "doors.nwd_notice", tri(s.doors.nwdNotice, "ATIVO (qual: desconhecida)", "sem aviso (≠ fechadas)"), s.doors.nwdNotice != null);
         line(g, s, "Porta motorista", "doors.front_left", tri(s.doors.frontLeft, "ABERTA", "fechada"), s.doors.frontLeft != null);
         line(g, s, "Porta passageiro", "doors.front_right", tri(s.doors.frontRight, "ABERTA", "fechada"), s.doors.frontRight != null);
         line(g, s, "Porta tras. esq.", "doors.rear_left", tri(s.doors.rearLeft, "ABERTA", "fechada"), s.doors.rearLeft != null);

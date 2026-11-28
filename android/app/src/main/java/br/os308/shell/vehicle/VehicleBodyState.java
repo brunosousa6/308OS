@@ -78,15 +78,17 @@ public final class VehicleBodyState {
     private final Quality[] quality;
     private final OnOff[] lights;
     private final Level[] sensors;
+    private final OnOff doorNotice;
     public final long timestampMs;
     public final String source;
     public final boolean simulated;
 
-    private VehicleBodyState(Status[] st, Quality[] q, OnOff[] l, Level[] s, long ts, String src, boolean sim) {
+    private VehicleBodyState(Status[] st, Quality[] q, OnOff[] l, Level[] s, OnOff notice, long ts, String src, boolean sim) {
         status = st;
         quality = q;
         lights = l;
         sensors = s;
+        doorNotice = notice;
         timestampMs = ts;
         source = src;
         simulated = sim;
@@ -104,6 +106,12 @@ public final class VehicleBodyState {
     public OnOff light(Light l) { return lights[l.ordinal()]; }
 
     public Level sensor(Sector s) { return sensors[s.ordinal()]; }
+
+    /**
+     * Aviso de portas da NWD (nwd_can): ON = a NWD exibe o aviso de alguma abertura (qual: desconhecida); OFF = sem aviso
+     * (NÃO é "tudo fechado"); UNKNOWN = sem dado. Não altera as seis aberturas, que continuam UNKNOWN nessa fonte.
+     */
+    public OnOff doorNotice() { return doorNotice; }
 
     /** Máscara de aberturas efetivamente OPEN (qualidade OK). */
     public int openMask() {
@@ -160,6 +168,7 @@ public final class VehicleBodyState {
         lightFrom(b, s, all, Light.HEADLIGHTS, s.lights.headlights, "lights.headlights");
         lightFrom(b, s, all, Light.TURN_LEFT, s.lights.turnLeft, "lights.turn_left");
         lightFrom(b, s, all, Light.TURN_RIGHT, s.lights.turnRight, "lights.turn_right");
+        if (!all && s.doors.nwdNotice != null) b.doorNotice(s.doors.nwdNotice ? OnOff.ON : OnOff.OFF);
         Sector[] sec = Sector.values();
         for (int i = 0; i < SectorCount.PER_END; i++) {
             sensorFrom(b, s, all, sec[i], s.parking.front[i], "parking.front_" + (i + 1));
@@ -192,6 +201,7 @@ public final class VehicleBodyState {
         System.arraycopy(quality, 0, b.quality, 0, N_OPEN);
         System.arraycopy(lights, 0, b.lights, 0, N_LIGHT);
         System.arraycopy(sensors, 0, b.sensors, 0, N_SECTOR);
+        b.notice = doorNotice;
         b.ts = timestampMs;
         b.src = source;
         b.sim = simulated;
@@ -204,6 +214,7 @@ public final class VehicleBodyState {
         private final Quality[] quality = new Quality[N_OPEN];
         private final OnOff[] lights = new OnOff[N_LIGHT];
         private final Level[] sensors = new Level[N_SECTOR];
+        private OnOff notice = OnOff.UNKNOWN;
         private long ts;
         private String src = "none";
         private boolean sim;
@@ -228,6 +239,8 @@ public final class VehicleBodyState {
 
         public Builder sensor(Sector s, Level v) { sensors[s.ordinal()] = v; return this; }
 
+        public Builder doorNotice(OnOff v) { notice = v == null ? OnOff.UNKNOWN : v; return this; }
+
         public Builder timestamp(long t) { ts = t; return this; }
 
         public Builder source(String s) { src = s == null ? "none" : s; return this; }
@@ -235,7 +248,7 @@ public final class VehicleBodyState {
         public Builder simulated(boolean b) { sim = b; return this; }
 
         public VehicleBodyState build() {
-            return new VehicleBodyState(status.clone(), quality.clone(), lights.clone(), sensors.clone(), ts, src, sim);
+            return new VehicleBodyState(status.clone(), quality.clone(), lights.clone(), sensors.clone(), notice, ts, src, sim);
         }
     }
 
@@ -246,7 +259,7 @@ public final class VehicleBodyState {
         VehicleBodyState b = (VehicleBodyState) o;
         return timestampMs == b.timestampMs && simulated == b.simulated && source.equals(b.source)
                 && Arrays.equals(status, b.status) && Arrays.equals(quality, b.quality)
-                && Arrays.equals(lights, b.lights) && Arrays.equals(sensors, b.sensors);
+                && Arrays.equals(lights, b.lights) && Arrays.equals(sensors, b.sensors) && doorNotice == b.doorNotice;
     }
 
     /** Igualdade visual: ignora timestamp (para não redesenhar quando só o relógio mudou). */
@@ -262,6 +275,7 @@ public final class VehicleBodyState {
         h = 31 * h + Arrays.hashCode(quality);
         h = 31 * h + Arrays.hashCode(lights);
         h = 31 * h + Arrays.hashCode(sensors);
+        h = 31 * h + doorNotice.ordinal();
         h = 31 * h + (int) (timestampMs ^ (timestampMs >>> 32));
         return 31 * h + (simulated ? 1 : 0);
     }

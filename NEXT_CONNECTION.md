@@ -123,7 +123,18 @@ Executar este passo só se o usuário tiver decidido incluí-lo, e **depois** de
 - [ ] **Não** usar o botão Wi-Fi das configurações rápidas do 308 OS durante a sessão: desligar o Wi-Fi derruba o ADB.
 - [ ] Abrir pelo ícone. Validar escala a 1024×600, fluidez e memória (tela Diagnóstico).
 - [ ] Testar a ré com o 308 OS em primeiro plano: a câmera precisa continuar aparecendo.
-- [ ] Remover depois, se preferir: `adb uninstall br.os308.shell`.
+- [ ] Remover depois, se preferir: `adb uninstall br.os308.shell` (APKs antigos, de antes de 2026-11-28) ou `adb uninstall br.os308.shell.eval` (atuais).
+
+## 6. H5 — 308 OS como tela inicial (launcher) — ⚠️ EXIGE AUTORIZAÇÃO PRÓPRIA
+Desde 2026-11-28 os flavors têm ids distintos: **launcher = `br.os308.shell`**, **eval = `br.os308.shell.eval`** ("308 OS eval").
+O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o launcher **substitui** esse eval (mesma chave debug).
+- [ ] Pré-condições: backup ÍNTEGRO (ok, `backups/session_20261127_175531`), carro parado, ADB pelo Wi-Fi estável.
+- [ ] Instalar primeiro o eval novo (`br.os308.shell.eval`) como reserva: ele continua no menu se o launcher falhar.
+- [ ] `gradlew assembleLauncherDebug` → `adb install -r android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk`.
+- [ ] Apertar HOME na central: escolher "308 OS" → "Sempre". Não usar `settings put`/`cmd package set-home-activity` (escrita fora da guarda).
+- [ ] Testar, nesta ordem: ré engatada e desengatada (a câmera aparece e **volta**); desligar/ligar a ignição (a NWD tem um `ProcessManager` que encerra processos fora da lista `/nwdappconfig/app/OneClearConfig.xml`; não verificado se poupa o HOME); rádio, BT e Android Auto abrem e o HOME volta ao 308 OS.
+- [ ] **Reversão:** (1) Configurações → Apps → Apps padrão → Tela inicial → launcher da NWD (`com.android.launcher`); ou (2) `adb uninstall br.os308.shell`, que devolve o HOME da NWD e mantém o eval.
+- [ ] Registrar no STATUS: escolha do HOME aceita? persiste após reiniciar? ré volta? algum processo encerrado?
 
 ## Proibido nesta conexão
 - **Comandos:** flash, erase, format, `dd of=`, remount rw, `setprop`, `settings put`, `pm disable/uninstall` de apps NWD.
