@@ -50,7 +50,10 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [ ] (So) Esfumaçar a borda da foto (CarHero); revisar as capturas da v3 que ainda não foram vistas
 - [x] `applicationId` distinto: launcher `br.os308.shell`, eval `br.os308.shell.eval` ("308 OS eval") — 2026-11-28; roteiro H5 em NEXT_CONNECTION §6
 - [ ] (decisão do usuário, 2026-11-28) Integração: 308 OS como HOME (H5) com os serviços NWD por baixo; trazer para dentro o que for nosso (player local, ré/faróis/portas, volante, BT se viável); rádio e Android Auto seguem nos apps NWD/HUR com retorno ao HOME; ROM própria só com recuperação FEL/SD testada
-- [ ] (So) Portas por abertura via `addDoorCallBack` (tx 11/12, `RemoteProtocalPack.packDoorInfo`: bits 7..2 = FL,FR,BL,BR,tampa,capô) — só leitura; incluir na lista do NwdTxGuard com teste
+- [x] Portas por abertura via `addDoorCallBack` tx 11/12 (ADR-007, 2026-11-28) — [ ] validar bits por porta na central (NEXT_CONNECTION §7)
+- [x] Exibição BT (título/artista, chamada sem número) e rádio FM no MediaHub, só leitura (ADR-007) — [ ] validar na central
+- [ ] (So) Backlog da revisão 2026-11-28: contadores `volatile ++` cosméticos (NwdCanProvider:151-160); ré forjável por broadcast sem permissão (só informativo)
+- [ ] (So) Player de música local próprio (pendrive/cartão), parte da integração decidida em 2026-11-28
 - [ ] (decisão) Computador de bordo (consumo, autonomia, Trip A/B): a caixa é HiWorld (só `mstrOuttemp` vai ao CarInfo) e o `TripInfo` fica restrito à UI interna do com.nwd.can.setting (nenhum pacote remoto). Alternativas: OBD ELM327 ou modificar o app NWD (system, proibido nesta fase)
 - [ ] (So) Modo "aprender" dos botões do volante (pedido do usuário 2026-11-27): ouvir `com.nwd.action.ACTION_KEY_VALUE` (só leitura), mapear código → ação do Shell, editável ao vivo; padrão `0x07` (fonte) → mudo. A NWD continua tratando a tecla em paralelo (não dá para suprimir sem alterar o app dela). Códigos observados: vol+ 0x0E, vol− 0x0F, próxima 0x05, anterior 0x11, fonte 0x07 (quadro MCU `F00601010002 00<cod><cs>`); teclas do painel: `gt9xx_ts` scanCode 302/303 = Volume_Up/Down. Falta: extras do broadcast (nome/valor da tecla)
 - [ ] (central, autorização) H2 lote `system` → ÍNTEGRO; D4; H4 APK eval
@@ -61,7 +64,7 @@ Fase: **OFFLINE** (não conectar à central) · Atualizado: 2026-11-27
 - [x] `decode` Python/Java: rejeita resposta truncada e aceita ATS0 (achado da revisão; paridade testada)
 - [x] (So) Obd2VehicleProvider Java: ElmTransport/Replay/Tcp, ObdGuard (mesma lista fechada do Python, único ponto de escrita), 23 testes JVM; inativo por padrão
 - [ ] (decisão do usuário) Permissão INTERNET no manifest e ponto de injeção no VehicleApi para OBD real
-- [B] NwdVehicleProvider — aguarda APKs (H2)
+- [x] NwdVehicleProvider → substituído pelo provider `nwd_can` (ADR-006/007)
 
 ## P7 Consolidação
 - [x] Documentação obrigatória (§14) completa · NEXT_CONNECTION.md

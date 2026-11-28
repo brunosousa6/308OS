@@ -162,6 +162,21 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     /** Quadro do callback de portas (já autenticado pelo uid da NWD): decodificação estrita em {@link NwdDoorState}. */
     @Override public void onDoorFrame(byte[] frame, long nowMs) { doors.onFrame(frame, nowMs); }
 
+    /** Chamada recusada por uid (callback de portas ou de CarInfo): só diagnóstico, nunca altera dado de veículo. */
+    @Override public void onUidRefused(boolean doorChannel, int callingUid, int expectedUid) {
+        doors.onUidRefused(doorChannel, callingUid, expectedUid);
+    }
+
+    /**
+     * Vínculo caiu (binder morreu / serviço desconectado): as mudanças de porta durante a queda foram perdidas, então o
+     * estado antigo não vale mais, mesmo que o poll não pegue DISCONNECTED (o serviço pode reconectar antes do próximo
+     * poll e o estado antigo nunca viraria "sem dados"). Também descarta o último CarInfo.
+     */
+    @Override public void onLinkLost() {
+        doors.clearStates();
+        last = null;
+    }
+
     public int frames() { return frames; }
 
     public int layoutErrors() { return layoutErrors; }
@@ -174,7 +189,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         NwdCanLink.State st = l.state();
         if (st == NwdCanLink.State.ABSENT || st == NwdCanLink.State.FAILED || st == NwdCanLink.State.DISCONNECTED) {
             last = null;                                     // serviço fora: quadro antigo não pode reaparecer ao reconectar
-            doors.clear();                                   // mudanças durante a queda foram perdidas: nada de "fechado" antigo
+            doors.clearStates();                             // mudanças durante a queda foram perdidas: nada de "fechado" antigo
             VehicleSnapshot s = blank(nowMs);
             for (String id : DECODED) s.unavailable.add(id);
             for (String id : NOT_DECODED) s.unavailable.add(id);

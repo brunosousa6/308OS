@@ -254,7 +254,9 @@ public final class AlertOverlay {
         int open = r.openMask;
         String t;
         if (open != 0) t = VehicleBodyState.title(open);
-        else t = r.unavailable ? AlertHistory.UNAVAILABLE_TEXT : "Aberturas verificadas";
+        else if (r.unavailable) t = AlertHistory.UNAVAILABLE_TEXT;
+        else if (r.allClosedConfirmed) t = VehicleBodyState.closedLabel(r.display.hoodMonitored(), true);   // capô não monitorado: ressalva
+        else t = "Aberturas: parte sem dados";                 // nunca "verificadas" com abertura sem dado
         title.setText(t);
         bannerText.setText(open != 0 && !r.unavailable ? t : (r.unavailable ? AlertHistory.UNAVAILABLE_TEXT : t));
         StringBuilder b = new StringBuilder();

@@ -16,6 +16,7 @@ public final class NwdDoorState {
     private int accepted;
     private int rejected;
     private long lastAtMs;
+    private int doorRefused, carRefused, doorUid, carUid, doorExpected, carExpected;
 
     private static Status[] unknown() {
         Status[] s = new Status[VehicleBodyState.N_OPEN];
@@ -39,21 +40,73 @@ public final class NwdDoorState {
         return false;
     }
 
-    /** Descarta tudo (nova sessão, serviço caiu): volta a UNKNOWN e zera contadores. */
+    /** Descarta tudo (nova sessão): volta a UNKNOWN e zera contadores (inclusive os de uid recusado). */
     public synchronized void clear() {
         cur = unknown();
         accepted = 0;
         rejected = 0;
         lastAtMs = 0;
+        doorRefused = 0;
+        carRefused = 0;
+        doorUid = 0;
+        carUid = 0;
+        doorExpected = 0;
+        carExpected = 0;
+    }
+
+    /**
+     * Serviço caiu / vínculo perdido: as aberturas voltam a UNKNOWN (mudanças durante a queda foram perdidas), mas os
+     * contadores de diagnóstico (inclusive uid recusado) são preservados para o Diagnóstico.
+     */
+    public synchronized void clearStates() { cur = unknown(); }
+
+    /**
+     * Uma chamada foi recusada por uid. Só um contador e o último uid por canal (sem mapa por uid: um app hostil não
+     * faz isto crescer). {@code doorChannel}: callback de portas; senão, callback do CarInfo.
+     */
+    public synchronized void onUidRefused(boolean doorChannel, int uid, int expected) {
+        if (doorChannel) {
+            doorRefused++;
+            doorUid = uid;
+            doorExpected = expected;
+        } else {
+            carRefused++;
+            carUid = uid;
+            carExpected = expected;
+        }
     }
 
     public synchronized int accepted() { return accepted; }
 
     public synchronized int rejected() { return rejected; }
 
+    /** Chamadas recusadas por uid no callback de portas. */
+    public synchronized int uidRefusedDoors() { return doorRefused; }
+
+    /** Chamadas recusadas por uid no callback do CarInfo. */
+    public synchronized int uidRefusedCarInfo() { return carRefused; }
+
+    /** Texto de uid recusado ("" se nenhuma): "3 quadros recusados (uid 10037 ≠ esperado 1000)". Só números. */
+    public synchronized String refusedText() {
+        StringBuilder b = new StringBuilder();
+        if (doorRefused > 0) b.append(refused("portas", doorRefused, doorUid, doorExpected));
+        if (carRefused > 0) {
+            if (b.length() > 0) b.append("; ");
+            b.append(refused("CarInfo", carRefused, carUid, carExpected));
+        }
+        return b.toString();
+    }
+
+    private static String refused(String channel, int n, int uid, int expected) {
+        return channel + ": " + n + (n == 1 ? " quadro recusado" : " quadros recusados") + " (uid " + uid + " ≠ esperado "
+                + expected + ")";
+    }
+
     public synchronized String describe(long nowMs) {
         String when = accepted == 0 ? "nenhum quadro" : "último há " + Math.max(0, (nowMs - lastAtMs) / 1000) + " s";
-        return "portas (DoorInfo, só na mudança): " + NwdDoorDecode.describe(cur) + " · quadros " + accepted
+        String s = "portas (DoorInfo, só na mudança): " + NwdDoorDecode.describe(cur) + " · quadros " + accepted
                 + " · rejeitados " + rejected + " · " + when;
+        String r = refusedText();
+        return r.isEmpty() ? s : s + " · " + r;
     }
 }

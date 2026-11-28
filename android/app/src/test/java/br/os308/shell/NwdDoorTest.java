@@ -160,6 +160,108 @@ public class NwdDoorTest {
         @Override public void onLegacyBytes(int length, long nowMs) { fail("legacy"); }
 
         @Override public void onDoorFrame(byte[] f, long nowMs) { frames.add(f); }
+
+        final List<int[]> refused = new ArrayList<>();
+        int lost;
+
+        @Override public void onUidRefused(boolean doors, int callingUid, int expectedUid) {
+            refused.add(new int[] {doors ? 1 : 0, callingUid, expectedUid});
+        }
+
+        @Override public void onLinkLost() { lost++; }
+    }
+
+    @Test
+    public void uidRecusadoEContadoEInformadoAoSinkComUidRecebidoEEsperado() {
+        CountingSink sink = new CountingSink();
+        NwdDoorReceiver r = new NwdDoorReceiver(1000, sink);
+        assertEquals(0, r.uidRefused());
+        for (int uid : new int[] {10037, 10037, 0}) {
+            try {
+                r.receive(uid, frame(0x80), 1);
+                fail("deveria recusar");
+            } catch (SecurityException expected) {
+                // recusado
+            }
+        }
+        assertEquals(3, r.uidRefused());
+        assertEquals(0, r.lastRefusedUid());
+        assertEquals(1000, r.serviceUid());
+        assertEquals(3, sink.refused.size());
+        assertArrayEquals(new int[] {1, 10037, 1000}, sink.refused.get(0));
+        assertTrue(sink.frames.isEmpty());
+        r.receive(1000, frame(0x80), 2);                         // uid certo não conta como recusa
+        assertEquals(3, r.uidRefused());
+    }
+
+    @Test
+    public void estadoDePortasMostraQuadrosRecusadosComUidRecebidoEEsperado() {
+        NwdDoorState st = new NwdDoorState();
+        assertEquals("", st.refusedText());
+        assertFalse(st.describe(0).contains("recusado"));
+        st.onUidRefused(true, 10037, 1000);
+        assertEquals("portas: 1 quadro recusado (uid 10037 ≠ esperado 1000)", st.refusedText());
+        st.onUidRefused(true, 10042, 1000);
+        st.onUidRefused(false, 7, 1000);
+        String d = st.describe(5000);
+        assertTrue(d, d.contains("portas: 2 quadros recusados (uid 10042 ≠ esperado 1000)"));
+        assertTrue(d, d.contains("CarInfo: 1 quadro recusado (uid 7 ≠ esperado 1000)"));
+        assertEquals(2, st.uidRefusedDoors());
+        assertEquals(1, st.uidRefusedCarInfo());
+        st.clearStates();                                          // queda do serviço: diagnóstico preservado
+        assertEquals(2, st.uidRefusedDoors());
+        st.clear();                                                // nova sessão zera
+        assertEquals("", st.refusedText());
+    }
+
+    @Test
+    public void diagnosticoDoProviderMostraUidRecusadoESobreviveAQuedaDoServico() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = new NwdCanProvider(l);
+        p.activate();
+        l.sink.onUidRefused(true, 10037, 1000);
+        assertTrue(p.detail(1000).contains("1 quadro recusado (uid 10037 ≠ esperado 1000)"));
+        l.st = NwdCanLink.State.DISCONNECTED;
+        p.read(1100);                                              // o poll na queda não apaga o diagnóstico
+        assertTrue(p.detail(1200).contains("uid 10037"));
+    }
+
+    @Test
+    public void linkPerdidoVoltaPortasAoDesconhecidoMesmoSemOPollVerDisconnected() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = new NwdCanProvider(l);
+        p.activate();
+        l.sink.onDoorFrame(frame(0x00), 1000);
+        assertEquals(Boolean.FALSE, p.read(1100).doors.frontLeft);
+        l.sink.onLinkLost();                                       // queda + reconexão entre dois polls (state segue CONNECTED)
+        assertNull(p.read(1200));                                  // nada de "fechado" antigo
+        assertFalse(p.doorState().anyKnown());
+        l.sink.onDoorFrame(frame(0x80), 1300);                     // só o próximo quadro volta a valer
+        assertEquals(Boolean.TRUE, p.read(1400).doors.frontLeft);
+    }
+
+    @Test
+    public void textoDeTudoFechadoNaoAfirmaOCapoQuandoNaoMonitorado() {
+        VehicleBodyState.Builder semCapo = VehicleBodyState.builder();
+        for (Opening o : Opening.values()) semCapo.opening(o, Status.CLOSED);
+        semCapo.opening(Opening.HOOD, Status.UNKNOWN, Quality.UNAVAILABLE);
+        VehicleBodyState b = semCapo.build();
+        assertTrue(b.allClosedConfirmed());
+        assertFalse(b.hoodMonitored());
+        assertEquals("Portas e porta-malas fechados (capô não monitorado)", VehicleBodyState.closedLabel(b.hoodMonitored(), false));
+        assertEquals("Portas e porta-malas verificados (capô não monitorado)", VehicleBodyState.closedLabel(b.hoodMonitored(), true));
+        assertEquals("Portas e porta-malas fechados", VehicleBodyState.closedTitleShort(false));
+        assertEquals("Capô não monitorado", VehicleBodyState.closedNote(false));
+
+        VehicleBodyState.Builder seis = VehicleBodyState.builder();
+        for (Opening o : Opening.values()) seis.opening(o, Status.CLOSED);
+        VehicleBodyState all = seis.build();
+        assertTrue(all.allClosedConfirmed());
+        assertTrue(all.hoodMonitored());
+        assertEquals("Aberturas fechadas", VehicleBodyState.closedLabel(all.hoodMonitored(), false));
+        assertEquals("Aberturas verificadas", VehicleBodyState.closedLabel(all.hoodMonitored(), true));
+        assertEquals("Aberturas fechadas", VehicleBodyState.closedTitleShort(true));
+        assertEquals("", VehicleBodyState.closedNote(true));
     }
 
     @Test

@@ -146,6 +146,28 @@ public final class VehicleBodyState {
         return true;
     }
 
+    /** O capô é monitorado por esta fonte? Falso quando a fonte o declara indisponível (mesma regra de {@link #confirmableMask()}). */
+    public boolean hoodMonitored() { return (confirmableMask() & Opening.HOOD.bit()) != 0; }
+
+    /**
+     * Texto de "tudo fechado" HONESTO. Com as seis aberturas confirmáveis: "Aberturas fechadas" / "Aberturas verificadas".
+     * Com o capô não monitorado (nwd_can/HiWorld): nunca afirma o capô. Só chamar com {@link #allClosedConfirmed()}.
+     * {@code verified}: usa o verbo "verificadas" (popup global) em vez de "fechadas" (início).
+     */
+    public static String closedLabel(boolean hoodMonitored, boolean verified) {
+        if (hoodMonitored) return verified ? "Aberturas verificadas" : "Aberturas fechadas";
+        return verified ? "Portas e porta-malas verificados (capô não monitorado)"
+                : "Portas e porta-malas fechados (capô não monitorado)";
+    }
+
+    /** Título curto (cabe em 1 linha a 18sp em 1024x600): o capô fica na nota {@link #closedNote(boolean)}. */
+    public static String closedTitleShort(boolean hoodMonitored) {
+        return hoodMonitored ? "Aberturas fechadas" : "Portas e porta-malas fechados";
+    }
+
+    /** Nota que acompanha o título curto; vazia quando o capô é monitorado. Vai ANTES de outro texto na linha (truncamento). */
+    public static String closedNote(boolean hoodMonitored) { return hoodMonitored ? "" : "Capô não monitorado"; }
+
     public boolean anyStale() {
         for (Quality q : quality) if (q == Quality.STALE) return true;
         return false;

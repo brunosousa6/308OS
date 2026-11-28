@@ -2,6 +2,7 @@ package br.os308.shell;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -126,5 +127,48 @@ public class NwdMediaDecodeTest {
         assertEquals(Pick.SESSION, NwdMediaDecode.pick(Call.NONE, false, true, false, A2dp.CONNECTED));
         assertEquals(Pick.NONE, NwdMediaDecode.pick(Call.NONE, false, false, false, A2dp.UNKNOWN));
         assertEquals(Pick.NONE, NwdMediaDecode.pick(null, false, false, false, null));
+    }
+
+    // ---- decisão dos botões: tecla de mídia ao sistema nunca com chamada/rádio/A2DP da NWD
+
+    @Test
+    public void botoesNuncaEnviamTeclaComChamadaRadioOuA2dpConectado() {
+        for (Call call : Call.values()) {
+            for (A2dp a : A2dp.values()) {
+                for (boolean radio : new boolean[] {false, true}) {
+                    for (boolean present : new boolean[] {false, true}) {
+                        for (boolean playing : new boolean[] {false, true}) {
+                            if (playing && !present) continue;
+                            NwdMediaDecode.Control c = NwdMediaDecode.control(call, playing, present, radio, a);
+                            boolean nwdBusy = call != Call.NONE || radio || a == A2dp.CONNECTED || a == A2dp.PLAYING;
+                            if (nwdBusy) {
+                                assertTrue("sem tecla: " + call + radio + a + present + playing,
+                                        c != NwdMediaDecode.Control.SEND_KEY);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void botoesAbremOAppNwdCorrespondente() {
+        assertEquals(NwdMediaDecode.Control.OPEN_PHONE, NwdMediaDecode.control(Call.INCOMING, true, true, true, A2dp.PLAYING));
+        assertEquals(NwdMediaDecode.Control.OPEN_RADIO, NwdMediaDecode.control(Call.NONE, false, false, true, A2dp.PLAYING));
+        assertEquals(NwdMediaDecode.Control.OPEN_BLUETOOTH, NwdMediaDecode.control(Call.NONE, false, false, false, A2dp.CONNECTED));
+        assertEquals(NwdMediaDecode.Control.OPEN_BLUETOOTH, NwdMediaDecode.control(Call.NONE, false, false, false, A2dp.PLAYING));
+        // sessão tocando é controlada diretamente (TransportControls da sessão, não tecla de sistema)
+        assertEquals(NwdMediaDecode.Control.SESSION, NwdMediaDecode.control(Call.NONE, true, true, false, A2dp.CONNECTED));
+        // sessão pausada exibida: continua a ser a controlada (coerente com pick)
+        assertEquals(NwdMediaDecode.Control.SESSION, NwdMediaDecode.control(Call.NONE, false, true, false, A2dp.CONNECTED));
+    }
+
+    @Test
+    public void teclaDeMidiaSoSemNadaDaNwdESemSessao() {
+        assertEquals(NwdMediaDecode.Control.SEND_KEY, NwdMediaDecode.control(Call.NONE, false, false, false, A2dp.DISCONNECTED));
+        assertEquals(NwdMediaDecode.Control.SEND_KEY, NwdMediaDecode.control(Call.NONE, false, false, false, A2dp.UNKNOWN));
+        assertEquals(NwdMediaDecode.Control.SEND_KEY, NwdMediaDecode.control(Call.NONE, false, false, false, A2dp.CONNECTING));
+        assertEquals(NwdMediaDecode.Control.SEND_KEY, NwdMediaDecode.control(null, false, false, false, null));
     }
 }

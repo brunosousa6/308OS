@@ -1,38 +1,28 @@
 # SESSION_HANDOFF
 
-**Sessão:** 2026-11-27 (Opus 5.5, arquiteto) · **Fase:** 1B — esteira offline (`308_OS_FASE_1B_MODO_ESTEIRA.md`)
+**Sessão:** 2026-11-28 (Opus 5.5, arquiteto) · **Fase:** 1B; o usuário vai à central em seguida.
+
+## Decisão do usuário (2026-11-28)
+O 308 OS vira a tela inicial (H5), com os serviços da NWD por baixo. Trazer para dentro o que for nosso. Rádio, Android Auto e câmera de ré ficam nos apps NWD/HUR, com retorno ao HOME. ROM própria só com recuperação FEL/SD testada. ADR-007 aceito.
 
 ## Concluído (commits locais)
-| Lote | Commit | Entrega |
-|---|---|---|
-| E3+E5 docs | 6cbadf4 | HARDWARE/KERNEL (matriz), ANDROID_AUTO (HUR 8.2 + AOA 18d1:2d00 observados), NEXT_CONNECTION §4b |
-| E4 | 1880563 | Digital Twin `308os.twin-scenario/1`, replay Python/Java com paridade, provider no Shell; AUDIO_SYSTEM |
-| E5/E6 | 9a0564c, 0edbc04 | backend de projeção; estados honestos; galeria API 36 em `diagnostics/gallery_20261127/`; gates D1–D6 |
-| E1 | 011e282, 4e23eaa | `nwd-re` (28/28: 9 completos, 19 parciais, 0 falhos); quadro MCU F0 validado (3 178 amostras); broadcasts passivos |
-| E2 | 1e8bf77 | falso OK corrigido (verificação por artefato); `-HashPolicy`/`-DoubleRead`/`-Batch` (D1 pendente) |
-| E7 | 1a25d8c | laboratório de ROM com fixtures artificiais; overlay com obrigatórios |
-| redação | 38a0d08 | IMEI não apaga hex do MCU |
-| coleta | (este commit) | 05 coleta /nwdappconfig + framework NWD compilado; 10 lê `settings get system mcu_*` |
+| Commit | Entrega |
+|---|---|
+| afead11 | destaque do botão de fonte em Ajustes (`Ui.setPrimary`) |
+| cadcc34 | ré, iluminação e aviso de porta por broadcast; ids eval `br.os308.shell.eval` / launcher `br.os308.shell`; roteiro H5 |
+| 75ca5af | NWD_REVERSE_ENGINEERING §12 (BT, rádio, portas, câmera) |
+| e43d2ee | ADR-007 |
+| 496273f | MediaHub: fonte "NWD (somente exibição)" |
+| fb0b4a4 | portas por abertura (DoorCallBack tx 11/12); `vehicle_api.json`; `10_observe_nwd` + 7 chaves; NEXT_CONNECTION §7 |
+| (este) | correções da revisão: texto sem capô, uid recusado, varredura somente-leitura, sessão por bind, `onLinkLost`, mídia sem tecla |
 
 ## Testes (último resultado)
-Python 180 OK (2 pulados) · PowerShell 171/171 · Android JVM 78/78, lint/assemble eval OK.
+JVM 240/240 · Python 194 OK (2 pulados) · PowerShell 171/171 · lint e os dois APKs OK (eval `4e79c9d68704…`, launcher `61a8a2915ee9…`).
 
-## Redesenho visual (concluído, `ad8fe01`)
-- Tema `308os.theme/1` + editor; pacote de marca local `assets_local/marca/` (nunca versionar); galeria v2 em `diagnostics/gallery_20261127_v2/`.
-- Pendente: esfumaçar a borda da foto do carro; `logo.png` do usuário; validar layout/desempenho na central (API 25).
+## Próxima ação
+1. **Na central:** seguir NEXT_CONNECTION, "Visita de 2026-11-28" e §7. Instalar o eval novo só com confirmação do usuário (escreve na central); o H5 (§6) só com autorização na hora.
+2. Ao voltar: registrar os resultados do §7 no STATUS e promover "provável" a "confirmado" onde a validação mostrar.
+3. Depois: modo aprender do volante; player local; OBD ELM327 quando houver o adaptador.
 
-## Decisões pendentes do usuário
-D1–D6 (STATUS.md). Novas:
-- ADR para callbacks de leitura em KernelService/CanService (exportados sem permissão e com superfícies de ESCRITA; hoje proibidos).
-- `id` do boot.img em imagem real.
-- systemui como obrigatório.
-- Backup de mmcblk0boot0/1 e de `alog`.
-- AVD API 25 (download de ~1 GB) para medir na mesma API.
-
-## Próxima ação (atualizado 2026-11-27 19:50)
-- **Central:** backup ÍNTEGRO 12/12 (`backups/session_20261127_175531`). APK eval **instalado** (H4). Provider `nwd_can` conecta, mas a caixa CAN **não** envia rotação nem temperatura do motor.
-1. Corrigir o destaque do botão de fonte em Ajustes; ligar ré, faróis e portas aos broadcasts confirmados (STATUS, entrada de 19:50) no provider `nwd_can`.
-2. Modo aprender do volante (TASKS).
-3. OBD ELM327 Bluetooth quando o usuário tiver o adaptador (caminho B para rotação e temperatura).
-4. H5 (tela inicial) só com nova autorização.
-- Ao ligar o motor, o ADB pelo Wi-Fi pode cair; reconectar com `adb connect`.
+## Bloqueios
+Nenhum no PC. O APK eval antigo (`br.os308.shell`) continua instalado na central; o launcher, ao ser instalado, substitui esse APK.

@@ -185,6 +185,7 @@ public final class MediaHub {
     }
 
     private void publish() {
+        if (listeners.isEmpty()) return;      // sem ouvintes: não monta NowPlaying (metadados/bitmap) à toa; addListener() recalcula
         NowPlaying np = current();
         for (Listener l : listeners) l.onMedia(np);
     }
@@ -192,17 +193,30 @@ public final class MediaHub {
     public void addListener(Listener l) { listeners.add(l); l.onMedia(current()); }
     public void removeListener(Listener l) { listeners.remove(l); }
 
-    /** Fonte NWD (somente exibição) em tela: os botões só abrem o app NWD correspondente. */
-    private boolean openNwdIfShown() {
-        String pkg = current().nwdPackage;
-        if (pkg == null) return false;
-        Apps.launch(app, pkg);
-        return true;
+    /**
+     * Decisão dos botões (pura em {@link NwdMediaDecode#control}). Chamada, rádio (fonte 4) ou A2DP conectado/tocando:
+     * abre o app NWD e NUNCA envia tecla de mídia ao sistema. Devolve true se tratou abrindo o app NWD.
+     */
+    private boolean openNwdApp(NwdMediaDecode.Control c) {
+        switch (c) {
+            case OPEN_PHONE: Apps.launch(app, Apps.NWD_PHONE); return true;
+            case OPEN_RADIO: Apps.launch(app, Apps.NWD_RADIO); return true;
+            case OPEN_BLUETOOTH: Apps.launch(app, Apps.NWD_BT_MUSIC); return true;
+            default: return false;
+        }
+    }
+
+    private NwdMediaDecode.Control control() {
+        MediaController c = controller;
+        PlaybackState st = c == null ? null : c.getPlaybackState();
+        boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+        return NwdMediaDecode.control(nwd.call(), playing, c != null, nwd.radioSource(), nwd.a2dp());
     }
 
     public void playPause() {
-        if (openNwdIfShown()) return;
-        if (controller != null) {
+        NwdMediaDecode.Control c = control();
+        if (openNwdApp(c)) return;
+        if (c == NwdMediaDecode.Control.SESSION && controller != null) {
             PlaybackState st = controller.getPlaybackState();
             if (st != null && st.getState() == PlaybackState.STATE_PLAYING) controller.getTransportControls().pause();
             else controller.getTransportControls().play();
@@ -212,13 +226,17 @@ public final class MediaHub {
     }
 
     public void next() {
-        if (openNwdIfShown()) return;
-        if (controller != null) controller.getTransportControls().skipToNext(); else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
+        NwdMediaDecode.Control c = control();
+        if (openNwdApp(c)) return;
+        if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToNext();
+        else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
     }
 
     public void previous() {
-        if (openNwdIfShown()) return;
-        if (controller != null) controller.getTransportControls().skipToPrevious(); else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+        NwdMediaDecode.Control c = control();
+        if (openNwdApp(c)) return;
+        if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToPrevious();
+        else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
     }
 
     private void sendKey(int code) {

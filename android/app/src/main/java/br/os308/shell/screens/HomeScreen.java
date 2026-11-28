@@ -215,9 +215,12 @@ public final class HomeScreen extends Screen {
             alert.setTextColor(s.speedKmh != null && s.speedKmh > 5 ? ui.p.bad : ui.p.warn);
             alertSub.setText(h1.isEmpty() ? "Toque para ver o veículo" : h1);
         } else if (body.allClosedConfirmed()) {
-            alert.setText("Aberturas fechadas");
+            boolean hood = body.hoodMonitored();            // capô não monitorado (nwd_can): nunca afirma o capô
+            String note = VehicleBodyState.closedNote(hood);
+            alert.setText(VehicleBodyState.closedTitleShort(hood));
             alert.setTextColor(ui.p.ok);
-            alertSub.setText(s.alerts.isEmpty() ? "Dado atual" : "⚠ " + s.alerts.get(0).text);
+            String tail = s.alerts.isEmpty() ? "Dado atual" : "⚠ " + s.alerts.get(0).text;
+            alertSub.setText(note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
             alert.setText(body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);

@@ -35,6 +35,18 @@ public interface NwdCanLink {
          * de Binder, de forma síncrona para o serviço: retornar rápido.
          */
         void onDoorFrame(byte[] frame, long nowMs);
+
+        /**
+         * Chamada RECUSADA por uid diferente do pacote da NWD (diagnóstico de campo). {@code doors}=true: callback de
+         * portas; false: callback do CarInfo. Só números (uid recebido e esperado); thread de Binder: só contar.
+         */
+        void onUidRefused(boolean doors, int callingUid, int expectedUid);
+
+        /**
+         * O vínculo com o serviço caiu (binder morreu / serviço desconectado) na sessão ATUAL. Eventos de porta perdidos
+         * durante a queda tornam o estado antigo inválido: quem recebe volta as portas a "sem dados". Chamado FORA de lock.
+         */
+        void onLinkLost();
     }
 
     /** O serviço existe? (consulta ao PackageManager; não liga nada). */

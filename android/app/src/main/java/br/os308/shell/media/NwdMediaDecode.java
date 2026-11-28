@@ -143,4 +143,25 @@ public final class NwdMediaDecode {
         if (sessionPresent) return Pick.SESSION;
         return Pick.NONE;
     }
+
+    /** O que os botões play/próxima/anterior devem fazer (ver {@link #control}). */
+    public enum Control { OPEN_PHONE, OPEN_RADIO, OPEN_BLUETOOTH, SESSION, SEND_KEY }
+
+    /**
+     * Decisão dos botões de mídia. Regra de segurança: {@link Control#SEND_KEY} (tecla de mídia ao SISTEMA, que a NWD pode
+     * tratar como troca de fonte no MCU) só quando NÃO há chamada, nem rádio (fonte 4), nem A2DP conectado/tocando, nem
+     * sessão a controlar. Nesses casos abre-se o app NWD correspondente (nada é enviado à central).
+     * Ordem (igual à de {@link #pick} para o que está EXIBIDO; sessão pausada continua a ser controlada diretamente, via
+     * TransportControls da própria sessão, que não é tecla de sistema): chamada &gt; sessão tocando &gt; rádio &gt;
+     * sessão presente (pausada) &gt; A2DP CONNECTED/PLAYING &gt; tecla. Decisão: a sessão exibida pausada tem precedência
+     * sobre A2DP CONNECTED (coerente com a tela); sem sessão, A2DP CONNECTED já impede a tecla.
+     */
+    public static Control control(Call call, boolean sessionPlaying, boolean sessionPresent, boolean radioSource, A2dp a2dp) {
+        if (call != null && call != Call.NONE) return Control.OPEN_PHONE;
+        if (sessionPresent && sessionPlaying) return Control.SESSION;
+        if (radioSource) return Control.OPEN_RADIO;
+        if (sessionPresent) return Control.SESSION;
+        if (a2dp == A2dp.CONNECTED || a2dp == A2dp.PLAYING) return Control.OPEN_BLUETOOTH;
+        return Control.SEND_KEY;
+    }
 }

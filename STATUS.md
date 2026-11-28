@@ -30,7 +30,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 70/70 ✅ |
 | Testes PowerShell (scripts) | 111/111 ✅ (157 vetores da guarda + vetores de redação compartilhados) |
-| Testes Android JVM | 148/148 ✅ (lint sem NewApi/DrawAllocation) |
+| Testes Android JVM | 240/240 ✅ (lint sem NewApi/DrawAllocation; varredura somente-leitura em vehicle/ e media/) |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -92,6 +92,23 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-28 — ADR-007: portas por abertura, exibição de BT/rádio, revisão e pronto para a central
+- **ADR-007 aceito** (usuário: "siga como você recomendar"):
+  - portas por `DoorCallBack` tx 11/12, só leitura (lista de permissões do guarda: [11,12,17,18,27,28]);
+  - BT e rádio **só exibição**, sem enviar nada.
+- **Portas:** quadro `6E 03 01 <bits> FF`. FL/FR confirmados; traseiras e porta-malas prováveis; capô não monitorado (HiWorld). A Home e o popup dizem "Portas e porta-malas fechados (capô não monitorado)".
+- **Mídia NWD:** título e artista BT (`com.bt.ACTION_AVRCP_MUSIC_ID3`), estado de chamada sem número, FM pelo broadcast de frequência quando a fonte é 4. Com BT, rádio ou chamada ativos, os botões abrem o app da NWD e não enviam tecla. O receiver fica vivo enquanto o processo existir.
+- **Revisão (`code-reviewer`):** nenhum crítico. Corrigidos:
+  - texto "fechadas" sem capô;
+  - contador de uid recusado no Diagnóstico;
+  - teste de varredura somente-leitura;
+  - `ServiceConnection` por sessão e `forget()` fora do lock;
+  - portas limpas ao perder o link;
+  - mídia sem tecla de sistema.
+- **Coleta:** `10_observe_nwd` lê 7 chaves novas de `Settings`. O contrato `vehicle_api.json` foi atualizado e o roteiro está em NEXT_CONNECTION (resumo da visita, §6 H5, §7 validação).
+- **Testes:** JVM 240/240 · Python 194 OK (2 pulados) · PowerShell 171/171 · lint OK. APKs: eval `4e79c9d68704…`, launcher `61a8a2915ee9…`.
+- **Falta validar na central:** bits por porta, uid do CanService, título BT, frequência FM, H5.
 
 ### 2026-11-28 — Integração (decisão do usuário): ré, faróis e aviso de portas no `nwd_can`; H5 preparado
 - **Decisão do usuário:** o 308 OS vira a tela inicial (H5), com os serviços da NWD por baixo. Trazer para dentro o que for nosso; rádio e Android Auto seguem nos apps NWD/HUR. ROM própria só com recuperação testada.

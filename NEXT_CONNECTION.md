@@ -142,6 +142,8 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 
 ## 7. Validação ADR-007 com o APK novo (carro parado; só leitura)
 Fonte `nwd_can` selecionada em Ajustes. Conferir na tela Diagnóstico e no popup de aberturas; anotar o que aparece.
+- [ ] O id novo (`br.os308.shell.eval`) começa **sem** acesso a notificações: conceder de novo pela tela de mídia do 308 OS, que abre a tela do Android (toque do usuário, sem `settings put`). Repetir no launcher após o H5.
+- [ ] Na tela Diagnóstico, conferir se há "quadros recusados por uid": se houver, as portas ficam mudas; anotar o uid mostrado.
 - [ ] **Coleta de leitura antes:** `10_observe_nwd.ps1` agora lê também `mcu_no_source_device_state`, `can_door_show_state`, `mcu_current_source`, `mcu_system_volume`, `key_bt_state`, `key_bt_a2dp_state` e `nwd_radio_state`.
 - [ ] **Portas, uma de cada vez (abrir, esperar 5 s, fechar):** dianteira esquerda, dianteira direita, traseira esquerda, traseira direita, porta-malas e capô. Cada uma deve acender só a sua abertura. As traseiras podem vir invertidas (config da NWD não coletada).
 - [ ] Com o Shell inscrito: câmera de ré, widget de velocidade e rádio da NWD continuam normais?
