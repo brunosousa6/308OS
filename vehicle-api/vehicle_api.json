@@ -6,7 +6,7 @@
   "providers": {
     "simulated": { "status": "implementado", "description": "ciclo de condução sintético e determinístico" },
     "obd2_elm327": { "status": "python: replay testado, hardware não verificado; java: esqueleto", "description": "adaptador ELM327 Bluetooth/Wi-Fi, PIDs SAE J1979 modo 01 (somente leitura; toolkit/obd_elm.py)" },
-    "nwd": { "status": "bloqueado", "description": "dados que o firmware NWD/MCU já publica — formato desconhecido" }
+    "nwd": { "status": "java: nwd_can somente leitura (ADR-006/007), validado em parte na central; python: não implementado", "description": "dados que o firmware NWD/MCU já publica (CarInfo, broadcasts, DoorCallBack); sem escrita" }
   },
   "signals": [
     { "id": "speed_kmh",           "type": "float", "unit": "km/h", "min": 0, "max": 250,  "sources": { "obd2": "01 0D", "nwd": "?" } },
@@ -25,9 +25,9 @@
     { "id": "trip_km",             "type": "float", "unit": "km",   "derived": "integração da velocidade", "sources": { "nwd": "?" } },
     { "id": "odometer_km",         "type": "float", "unit": "km",   "sources": { "nwd": "?" } },
     { "id": "gear",                "type": "string", "values": ["P", "R", "N", "D", "1", "2", "3", "4", "5", "6", "?"], "sources": { "nwd": "?" } },
-    { "id": "reverse",             "type": "bool",  "sources": { "nwd": "? (fio de ré / MCU)" } },
-    { "id": "doors",               "type": "object", "fields": ["front_left", "front_right", "rear_left", "rear_right", "trunk", "hood"], "sources": { "nwd": "? (caixa CAN)" } },
-    { "id": "lights",              "type": "object", "fields": ["headlights", "illumination"], "sources": { "nwd": "? (ILL / CAN)" } },
+    { "id": "reverse",             "type": "bool",  "sources": { "nwd": "broadcast ACTION_BACKCAR_STATE_CHANGE extra_back_state (confirmado; ADR-006/007)" } },
+    { "id": "doors",               "type": "object", "fields": ["front_left", "front_right", "rear_left", "rear_right", "trunk", "hood", "nwd_notice"], "sources": { "nwd": "Binder DoorCallBack tx 11/12, quadro 6E 03 01 <bits> FF (FL/FR confirmados; traseiras/mala prováveis; capô não verificado); nwd_notice = aviso ACTION_CAN_DOOR_STATE_CHANGE sem identificar a abertura (ADR-007)" } },
+    { "id": "lights",              "type": "object", "fields": ["headlights", "illumination"], "sources": { "nwd": "broadcast ACTION_ILL_STATE_CHANGE extra_ill_state: illumination confirmado, headlights provável" } },
     { "id": "parking_brake",       "type": "bool",  "sources": { "nwd": "?" } },
     { "id": "dtc_count",           "type": "int",   "sources": { "obd2": "01 01" } },
     { "id": "alerts",              "type": "list",  "derived": "regras locais (temperatura, bateria, combustível, portas)" }

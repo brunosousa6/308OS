@@ -41,6 +41,14 @@ $cmds = [ordered]@{
     mcu_handbrake = 'settings get system mcu_hand_break'
     mcu_state     = 'settings get system mcu_state'
     mcu_mute      = 'settings get system mcu_mute_state'
+    # ADR-007 (2026-11-28): estado inicial de iluminação/aviso de porta, fonte atual, BT e rádio (só leitura, sem dado pessoal)
+    mcu_nosource  = 'settings get system mcu_no_source_device_state'
+    can_door      = 'settings get system can_door_show_state'
+    mcu_source    = 'settings get system mcu_current_source'
+    mcu_volume    = 'settings get system mcu_system_volume'
+    bt_state      = 'settings get system key_bt_state'
+    bt_a2dp       = 'settings get system key_bt_a2dp_state'
+    radio_state   = 'settings get system nwd_radio_state'
     iw_list       = 'iw list'
     wireless      = 'cat /proc/net/wireless'
 }

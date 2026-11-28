@@ -18,8 +18,15 @@ package br.os308.shell.vehicle;
  * Broadcasts da NWD (somente leitura, independentes do CarInfo; classificação em {@link NwdBroadcastDecode}):
  * ré (CONFIRMADO) -> {@code reverse}; iluminação ILL -> {@code lights.illumination} (CONFIRMADO) e {@code lights.headlights}
  * (PROVÁVEL: não distingue lanterna/farol baixo/alto); aviso de portas -> {@code doors.nwdNotice} ("alguma abertura",
- * qual não identificada; as seis aberturas seguem INDISPONÍVEIS). São sinais por evento: valem até o próximo evento (sem
+ * qual não identificada; evidência auxiliar). São sinais por evento: valem até o próximo evento (sem
  * prazo de "desatualizado"), são descartados ao desativar o provider e nunca vêm de evento de sessão anterior.
+ *
+ * Portas por abertura (ADR-007): callback addDoorCallBack (tx 11) do CanService; quadro {@code 6E 03 01 <bits> FF}
+ * decodificado por {@link NwdDoorDecode} em {@link NwdDoorState} (FL/FR/BL/BR/porta-malas). Tem PRECEDÊNCIA sobre o
+ * aviso {@code doors.nwdNotice}, que segue como evidência auxiliar. Só chega na MUDANÇA e sem snapshot ao inscrever:
+ * até o 1º quadro as cinco aberturas são "sem dados" (nunca "fechado"); valem até o próximo evento (sem prazo de
+ * "desatualizado") e são descartadas ao ativar/desativar ou se o serviço cair. O capô fica SEMPRE indisponível
+ * ({@link NwdDoorDecode#HOOD_PROVIDED}). BL/BR/porta-malas: provável, não verificado (config de inversão/blindagem).
  */
 public final class NwdCanProvider implements VehicleProvider, ManagedProvider, NwdCanLink.Sink {
     public static final String ID = "nwd_can";
@@ -32,12 +39,16 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
      * Existem no CarInfo mas NÃO são decodificados (codificação por fornecedor / sem posição): sempre indisponíveis.
      * Ré, faróis e aviso de portas vêm dos broadcasts (ver {@link #applyBroadcastSignals}), não do CarInfo.
      */
-    static final String[] NOT_DECODED = {"doors.front_left", "doors.front_right", "doors.rear_left",
-            "doors.rear_right", "doors.trunk", "doors.hood", "fuel_level_pct"};
+    static final String[] NOT_DECODED = {"fuel_level_pct"};
+    /** Cinco aberturas lidas do quadro DoorInfo; o capô é tratado à parte (sempre indisponível). */
+    static final VehicleBodyState.Opening[] DOOR_OPENINGS = {VehicleBodyState.Opening.FRONT_LEFT,
+            VehicleBodyState.Opening.FRONT_RIGHT, VehicleBodyState.Opening.REAR_LEFT, VehicleBodyState.Opening.REAR_RIGHT,
+            VehicleBodyState.Opening.TRUNK};
 
     private volatile NwdCanLink link;
     private volatile NwdBroadcastLink blink;
     private final NwdBroadcastState body = new NwdBroadcastState();
+    private final NwdDoorState doors = new NwdDoorState();
     private volatile int bGen;
     private volatile boolean bOn;
     private volatile NwdCarInfo last;
@@ -60,6 +71,9 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     /** Liga o canal de broadcasts (Android): ré, faróis e aviso de portas, somente leitura. */
     public void attachBroadcast(NwdBroadcastLink b) { this.blink = b; }
+
+    /** Estado de portas por abertura (DoorInfo; Diagnóstico e testes). */
+    public NwdDoorState doorState() { return doors; }
 
     /** Estado dos sinais vindos de broadcast (Diagnóstico e testes). */
     public NwdBroadcastState broadcastState() { return body; }
@@ -95,6 +109,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         NwdCanLink l = link;
         last = null;                                         // quadro tardio de uma sessão anterior nunca vale como novo
         body.clear();
+        doors.clear();
         startBroadcasts();
         if (l != null) l.start(this);
     }
@@ -127,6 +142,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         if (b != null) b.stop();
         body.clear();
         if (l != null) l.stop();
+        doors.clear();                                       // depois de stop(): quadro em voo não ressurge
         last = null;
     }
 
@@ -143,6 +159,9 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     @Override public void onLegacyBytes(int length, long nowMs) { legacyFrames++; }
 
+    /** Quadro do callback de portas (já autenticado pelo uid da NWD): decodificação estrita em {@link NwdDoorState}. */
+    @Override public void onDoorFrame(byte[] frame, long nowMs) { doors.onFrame(frame, nowMs); }
+
     public int frames() { return frames; }
 
     public int layoutErrors() { return layoutErrors; }
@@ -155,23 +174,27 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         NwdCanLink.State st = l.state();
         if (st == NwdCanLink.State.ABSENT || st == NwdCanLink.State.FAILED || st == NwdCanLink.State.DISCONNECTED) {
             last = null;                                     // serviço fora: quadro antigo não pode reaparecer ao reconectar
+            doors.clear();                                   // mudanças durante a queda foram perdidas: nada de "fechado" antigo
             VehicleSnapshot s = blank(nowMs);
             for (String id : DECODED) s.unavailable.add(id);
             for (String id : NOT_DECODED) s.unavailable.add(id);
+            applyDoors(s, false);
             applyBroadcastSignals(s, nowMs, st == NwdCanLink.State.ABSENT);   // broadcasts não dependem do binder do CAN
             return s;
         }
         NwdCarInfo c = last;
         if (c == null) {
-            if (!body.anyKnown(nowMs)) return null;          // ligado/ligando sem nenhum quadro nem broadcast: "sem dados"
-            VehicleSnapshot s = blank(nowMs);                // só broadcasts: o resto do CarInfo ainda não chegou
+            if (!body.anyKnown(nowMs) && !doors.anyKnown()) return null;   // ligado/ligando sem quadro/broadcast/porta: "sem dados"
+            VehicleSnapshot s = blank(nowMs);                // só broadcasts/portas: o resto do CarInfo ainda não chegou
             for (String id : DECODED) s.noData.add(id);
             for (String id : NOT_DECODED) s.unavailable.add(id);
+            applyDoors(s, true);
             applyBroadcastSignals(s, nowMs, false);
             return s;
         }
         VehicleSnapshot s = blank(nowMs);
         for (String id : NOT_DECODED) s.unavailable.add(id);
+        applyDoors(s, true);                                 // por evento: valem até o próximo, sem prazo de "desatualizado"
         applyBroadcastSignals(s, nowMs, false);              // antes do ramo "desatualizado": são por evento, não por quadro
         if (nowMs - c.receivedAtMs > STALE_MS) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
@@ -220,6 +243,33 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         s.doors.nwdNotice = body.doorNotice(nowMs);
     }
 
+    /**
+     * Aberturas do quadro DoorInfo. {@code linked}=false (serviço ausente/caído): as cinco ficam INDISPONÍVEIS; true: sem
+     * quadro ainda (ou inválido) => SEM DADOS, nunca "fechado". O capô é sempre INDISPONÍVEL (ver NwdDoorDecode.HOOD_PROVIDED),
+     * o que permite a {@code allClosedConfirmed} considerar só as cinco aberturas lidas.
+     */
+    private void applyDoors(VehicleSnapshot s, boolean linked) {
+        VehicleSnapshot.Doors d = s.doors;
+        Boolean[] v = new Boolean[DOOR_OPENINGS.length];
+        for (int i = 0; i < DOOR_OPENINGS.length; i++) {
+            VehicleBodyState.Status st = linked ? doors.status(DOOR_OPENINGS[i]) : VehicleBodyState.Status.UNKNOWN;
+            v[i] = st == VehicleBodyState.Status.UNKNOWN ? null : Boolean.valueOf(st == VehicleBodyState.Status.OPEN);
+            if (v[i] == null) (linked ? s.noData : s.unavailable).add(DOOR_OPENINGS[i].signalId);
+        }
+        d.frontLeft = v[0];
+        d.frontRight = v[1];
+        d.rearLeft = v[2];
+        d.rearRight = v[3];
+        d.trunk = v[4];
+        if (NwdDoorDecode.HOOD_PROVIDED) {                   // ver NwdDoorDecode: hoje false (caixa HiWorld não preenche)
+            VehicleBodyState.Status h = linked ? doors.status(VehicleBodyState.Opening.HOOD) : VehicleBodyState.Status.UNKNOWN;
+            d.hood = h == VehicleBodyState.Status.UNKNOWN ? null : Boolean.valueOf(h == VehicleBodyState.Status.OPEN);
+            if (d.hood == null) (linked ? s.noData : s.unavailable).add(VehicleBodyState.Opening.HOOD.signalId);
+        } else {
+            s.unavailable.add(VehicleBodyState.Opening.HOOD.signalId);
+        }
+    }
+
     private static VehicleSnapshot blank(long nowMs) {
         VehicleSnapshot s = new VehicleSnapshot();
         s.timestampMs = nowMs;
@@ -249,7 +299,10 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         b.append("\nbroadcasts NWD (somente leitura): ")
                 .append(bl == null ? "sem canal" : bl.state() + (bl.detail().isEmpty() ? "" : " — " + bl.detail()));
         b.append('\n').append(body.describe(nowMs));
-        b.append("\naviso de porta ≠ porta aberta por abertura; faróis = ILL (lanterna/baixo/alto não distinguidos)");
+        b.append('\n').append(doors.describe(nowMs));
+        b.append("\nportas: FL/FR confirmadas em log; BL/BR/porta-malas PROVÁVEL, NÃO VERIFICADO (inversão/blindagem de traseiras"
+                + " pela configuração do carro); capô: não fornecido pela caixa (UNKNOWN)");
+        b.append("\naviso de porta ≠ porta aberta por abertura (NWD, só auxiliar; o quadro DoorInfo por abertura tem precedência); faróis = ILL (lanterna/baixo/alto não distinguidos)");
         b.append("\nvelocidade pode vir do GPS do serviço NWD (não verificado)");
         return b.toString();
     }

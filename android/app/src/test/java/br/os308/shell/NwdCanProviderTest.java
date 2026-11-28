@@ -83,10 +83,13 @@ public class NwdCanProviderTest {
         assertEquals(Boolean.FALSE, s.lights.turnRight);
         assertEquals(Boolean.TRUE, s.accOn);
         assertTrue(s.stale.isEmpty());
-        assertTrue(s.noData.isEmpty());
+        // só as cinco aberturas ficam "sem dados" (nenhum quadro DoorInfo ainda); nada do CarInfo
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("doors.front_left", "doors.front_right",
+                "doors.rear_left", "doors.rear_right", "doors.trunk")), s.noData);
         assertTrue(s.alerts.isEmpty());      // sem alertas derivados enquanto as escalas não forem validadas
         // ré/faróis dependem dos broadcasts: sem canal de broadcast neste teste => indisponíveis (nunca inventados)
-        assertEquals("INDISPONÍVEL na fonte: portas, combustível, ré, luzes", DataHealth.describe(s));
+        // capô indisponível (a caixa não o fornece) e as cinco aberturas sem quadro DoorInfo ainda
+        assertEquals("INDISPONÍVEL na fonte: combustível, portas, ré, luzes\nSEM DADOS: portas", DataHealth.describe(s));
     }
 
     @Test
@@ -100,8 +103,8 @@ public class NwdCanProviderTest {
         assertNull(s.doors.frontLeft);
         assertNull(s.doors.trunk);
         assertTrue(s.unavailable.contains("reverse"));      // ré só vem por broadcast; sem canal de broadcast = indisponível
-        assertTrue(s.unavailable.contains("doors.front_left"));
-        assertTrue(s.unavailable.contains("doors.hood"));
+        assertTrue(s.noData.contains("doors.front_left"));        // ligado, sem quadro DoorInfo ainda: sem dado, nunca "fechado"
+        assertTrue(s.unavailable.contains("doors.hood"));         // capô: a caixa não o fornece (ADR-007)
         assertEquals("indisponível", DataHealth.qualityOf(s, "reverse", false));
         assertNull(s.doors.nwdNotice);
     }

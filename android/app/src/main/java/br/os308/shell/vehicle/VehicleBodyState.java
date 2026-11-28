@@ -127,9 +127,22 @@ public final class VehicleBodyState {
         return m;
     }
 
-    /** Verdadeiro somente se TODAS as seis aberturas estão confirmadas fechadas (desconhecido impede). */
+    /**
+     * Aberturas que a fonte PODE confirmar: todas, exceto o capô quando a fonte o declara indisponível
+     * (qualidade UNAVAILABLE, p.ex. nwd_can: a caixa HiWorld não preenche o capô, ADR-007). Só o capô é dispensável, e só
+     * com UNAVAILABLE explícito: fonte inteira ausente (as seis UNAVAILABLE) continua sem poder confirmar as cinco portas.
+     */
+    public int confirmableMask() {
+        return quality[Opening.HOOD.ordinal()] == Quality.UNAVAILABLE ? ALL_OPENINGS_MASK & ~Opening.HOOD.bit() : ALL_OPENINGS_MASK;
+    }
+
+    /**
+     * Verdadeiro somente se TODAS as aberturas confirmáveis ({@link #confirmableMask()}: as seis, ou as cinco sem o capô
+     * quando a fonte o declara indisponível) estão confirmadas fechadas por dado atual (desconhecido impede).
+     */
     public boolean allClosedConfirmed() {
-        for (Opening o : OPENINGS) if (effective(o) != Status.CLOSED) return false;
+        int m = confirmableMask();
+        for (Opening o : OPENINGS) if ((m & o.bit()) != 0 && effective(o) != Status.CLOSED) return false;
         return true;
     }
 

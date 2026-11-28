@@ -28,6 +28,13 @@ public interface NwdCanLink {
 
         /** Quadro legado em bytes (onDistributeCanData) recebido: NÃO decodificado; só contado. */
         void onLegacyBytes(int length, long nowMs);
+
+        /**
+         * Quadro recebido pelo callback de PORTAS (addDoorCallBack, tx 1 do callback); já autenticado pelo uid da NWD.
+         * Pode ser nulo/inválido: quem decodifica ({@link NwdDoorState}) trata como "desconhecido". Chamado em thread
+         * de Binder, de forma síncrona para o serviço: retornar rápido.
+         */
+        void onDoorFrame(byte[] frame, long nowMs);
     }
 
     /** O serviço existe? (consulta ao PackageManager; não liga nada). */

@@ -338,13 +338,14 @@ public final class VehicleAlertController {
         }
         final boolean banner = ui.shellForeground && !ui.externalAppForeground;
         final boolean safe = ui.reverse != Reverse.INACTIVE || ui.cameraActive;
-        final boolean allClosed = !timeStale && closedRaw == VehicleBodyState.ALL_OPENINGS_MASK;
+        final int confirmable = body.confirmableMask();       // sem o capô quando a fonte o declara indisponível (ADR-007)
+        final boolean allClosed = !timeStale && (closedRaw & confirmable) == confirmable;
         VehicleBodyState display = buildDisplay(body, openShown, unknownRaw, timeStale);
         final boolean notice = !timeStale && body.doorNotice() == VehicleBodyState.OnOff.ON;
-        Result r = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, unknownRaw != 0, allClosed,
+        Result r = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, (unknownRaw & confirmable) != 0, allClosed,
                 banner, safe, body.simulated, notice, version, display);
         if (!r.sameAs(result)) {
-            result = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, unknownRaw != 0, allClosed,
+            result = new Result(st, why, openShown, unknownRaw, latch, unavailable, stale, (unknownRaw & confirmable) != 0, allClosed,
                     banner, safe, body.simulated, notice, ++version, display);
         } else if (r.allClosedConfirmed != result.allClosedConfirmed || r.unknownPresent != result.unknownPresent
                 || r.doorNotice != result.doorNotice) {

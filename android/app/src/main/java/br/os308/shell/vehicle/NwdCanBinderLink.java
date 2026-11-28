@@ -22,8 +22,11 @@ import java.util.concurrent.ThreadFactory;
  * - Liga por Intent EXPLÍCITO (componente com.nwd.can.setting/com.nwd.can.service.CanService, action
  *   com.nwd.can.service.ACTION_CAN_SERVICE) com flags 0: NUNCA BIND_AUTO_CREATE (não cria o serviço da NWD).
  * - Toda chamada ao serviço passa por {@link #call}, o ÚNICO ponto de envio, que exige {@link NwdTxGuard} antes de
- *   montar o Parcel: só inscrição/cancelamento de callback de CarInfo. A interface do serviço NÃO é copiada para o app.
- * - Recebe por um Binder-callback próprio (onTransact) que só aceita chamadas do uid do pacote da NWD.
+ *   montar o Parcel: só inscrição/cancelamento de callback de CarInfo (17/18, 27/28) e de portas (11/12, ADR-007).
+ *   A interface do serviço NÃO é copiada para o app.
+ * - Recebe por Binder-callbacks próprios (onTransact) que só aceitam chamadas do uid do pacote da NWD. O de portas é
+ *   uma instância separada (descritor ICanRemoteModelCallback, tx 1 = byte[]); a inscrição de portas (11) é melhor
+ *   esforço: se falhar, o CarInfo segue e o motivo aparece em {@link #stateDetail()}. Cancelada (12) em {@link #stop()}.
  * Efeito colateral CONHECIDO (ADR-006): a inscrição 27 liga o modo CarInfo tipado do serviço para TODOS os clientes
  * enquanto estivermos inscritos; é desfeita em {@link #stop()} (cancelamentos 18 e 28) ou quando o processo morre.
  * Verificação: código descompilado CONFIRMADO; comportamento na central NÃO VERIFICADO.
@@ -47,6 +50,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
     private Sink sink;
     private IBinder service;
     private CarInfoCallback callback;
+    private DoorCallback doorCallback;
     private ExecutorService exec;
     private boolean reg17, reg27, linked;
     private int generation;
@@ -92,6 +96,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
                 reg27 = false;
                 linked = false;
                 service = null;
+                if (doorCallback != null) doorCallback.sub.forget();   // inscrição de portas morreu com o serviço (por sessão)
             }
             Log.d(TAG, "binderDied");
         }
@@ -101,16 +106,18 @@ public final class NwdCanBinderLink implements NwdCanLink {
         @Override public void onServiceConnected(ComponentName name, final IBinder binder) {
             final int gen;
             final CarInfoCallback cb;
+            final DoorCallback dcb;
             final ExecutorService ex;
             synchronized (lock) {
                 if (state == State.IDLE) return;                 // chegou depois de stop()
                 gen = generation;
                 cb = callback;
+                dcb = doorCallback;
                 ex = exec;
             }
-            if (binder == null || cb == null || ex == null) { fail("binder nulo"); return; }
+            if (binder == null || cb == null || dcb == null || ex == null) { fail("binder nulo"); return; }
             try {
-                ex.execute(new Runnable() { @Override public void run() { register(binder, cb, gen); } });
+                ex.execute(new Runnable() { @Override public void run() { register(binder, cb, dcb, gen); } });
             } catch (RuntimeException e) {
                 fail("executor encerrado");
             }
@@ -125,6 +132,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
                 reg27 = false;
                 linked = false;
                 service = null;
+                if (doorCallback != null) doorCallback.sub.forget();
             }
             Log.d(TAG, "onServiceDisconnected");
         }
@@ -158,6 +166,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
             sink = s;
             generation++;
             callback = new CarInfoCallback(uid, s);
+            doorCallback = new DoorCallback(new NwdDoorReceiver(uid, s));
             exec = Executors.newSingleThreadExecutor(new ThreadFactory() {
                 @Override public Thread newThread(Runnable r) {
                     Thread t = new Thread(r, "nwdcan-link");
@@ -188,10 +197,13 @@ public final class NwdCanBinderLink implements NwdCanLink {
         final boolean r17, r27, wasLinked;
         final ExecutorService ex;
         final CarInfoCallback cb;
+        final DoorCallback dcb;
         synchronized (lock) {
             if (state == State.IDLE) return;
             cb = callback;
+            dcb = doorCallback;
             if (cb != null) cb.enabled = false;
+            if (dcb != null) dcb.receiver.disable();
             generation++;
             b = service;
             r17 = reg17;
@@ -204,13 +216,14 @@ public final class NwdCanBinderLink implements NwdCanLink {
             linked = false;
             sink = null;
             callback = null;
+            doorCallback = null;
             exec = null;
             state = State.IDLE;
             detail = "encerrado";
         }
         Runnable cleanup = new Runnable() {
             @Override public void run() {
-                if (b != null) unregister(b, cb, r17, r27, wasLinked);
+                if (b != null) unregister(b, cb, dcb, r17, r27, wasLinked);
                 main.post(new Runnable() {
                     @Override public void run() {
                         try { app.unbindService(conn); } catch (RuntimeException ignored) { /* já solto */ }
@@ -231,7 +244,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
     }
 
     /** Inscreve (17 e 27) em thread de fundo. Qualquer recusa/erro: desfaz o que foi feito e marca FAILED. */
-    private void register(IBinder binder, CarInfoCallback cb, int gen) {
+    private void register(IBinder binder, CarInfoCallback cb, DoorCallback dcb, int gen) {
         boolean attempted = false;
         try {
             synchronized (lock) { if (gen != generation) return; service = binder; }
@@ -251,21 +264,50 @@ public final class NwdCanBinderLink implements NwdCanLink {
                 }
             }
             if (superseded) {            // stop() ocorreu durante a inscrição: desfaz agora (stop não viu as flags)
-                unregister(binder, cb, true, true, true);
+                unregister(binder, cb, dcb, true, true, true);
                 return;
             }
             Log.d(TAG, "inscrito: addCarInfoCallBack + addCanCarInfoCallBack");
+            registerDoors(binder, dcb, gen);
         } catch (RemoteException | RuntimeException e) {
             synchronized (lock) { reg17 = false; reg27 = false; }
             if (attempted) {             // cancela ambos mesmo sem saber qual foi aceito (cancelar o que não existe é inofensivo)
-                try { unregister(binder, cb, true, true, true); } catch (RuntimeException ignored) { /* melhor esforço */ }
+                try { unregister(binder, cb, dcb, true, true, true); } catch (RuntimeException ignored) { /* melhor esforço */ }
             }
             fail("inscrição falhou: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage()));
         }
     }
 
-    /** Cancela as inscrições (18 e 28) e solta o linkToDeath; melhor esforço, nunca lança. */
-    private void unregister(IBinder binder, CarInfoCallback cb, boolean r17, boolean r27, boolean wasLinked) {
+    /**
+     * Inscreve o callback de PORTAS (tx 11), depois do CarInfo, em melhor esforço: falha não derruba o link (o motivo vai
+     * para {@link #stateDetail()}). Se stop() ocorreu durante a inscrição, cancela (12) agora.
+     */
+    private void registerDoors(IBinder binder, DoorCallback dcb, int gen) {
+        synchronized (lock) { if (gen != generation) return; }
+        boolean ok = dcb.sub.subscribe(doorOps(binder, dcb));
+        boolean superseded;
+        synchronized (lock) {
+            superseded = gen != generation;
+            if (!superseded && state == State.CONNECTED) {
+                detail = ok ? "inscrito (17+27+portas 11)" : "inscrito (17+27); portas 11 falhou: " + dcb.sub.error();
+            }
+        }
+        if (superseded) { dcb.sub.unsubscribe(doorOps(binder, dcb)); return; }
+        Log.d(TAG, ok ? "inscrito: addDoorCallBack" : "portas não inscritas: " + dcb.sub.error());
+    }
+
+    /** Operações de inscrição de portas: sempre pelo {@link #call} (guard antes do Parcel). */
+    private static NwdDoorSubscription.Ops doorOps(final IBinder binder, final DoorCallback dcb) {
+        return new NwdDoorSubscription.Ops() {
+            @Override public void add() throws RemoteException { call(binder, NwdTxGuard.TX_ADD_DOOR_CALLBACK, dcb); }
+
+            @Override public void remove() throws RemoteException { call(binder, NwdTxGuard.TX_REMOVE_DOOR_CALLBACK, dcb); }
+        };
+    }
+
+    /** Cancela as inscrições (12, 18 e 28) e solta o linkToDeath; melhor esforço, nunca lança. */
+    private void unregister(IBinder binder, CarInfoCallback cb, DoorCallback dcb, boolean r17, boolean r27, boolean wasLinked) {
+        if (dcb != null && dcb.sub.unsubscribe(doorOps(binder, dcb))) Log.d(TAG, "cancelamento 12 (portas) enviado");
         if (r27) {
             try { call(binder, NwdTxGuard.TX_REMOVE_CAN_CAR_INFO_CALLBACK, cb); } catch (RemoteException | RuntimeException e) { Log.w(TAG, "cancelamento 28: " + e); }
         }
@@ -339,6 +381,43 @@ public final class NwdCanBinderLink implements NwdCanLink {
                     }
                 }
             }
+            if ((flags & IBinder.FLAG_ONEWAY) == 0) reply.writeNoException();
+            return true;
+        }
+    }
+
+    /**
+     * Callback de PORTAS (ICanRemoteModelCallback; só a tx 1 onDistributeCanData(byte[]) é aceita). O uid do chamador é
+     * conferido ANTES de ler o Parcel; chamada síncrona do CanService: só decodifica/publica, sem trabalho pesado.
+     */
+    private static final class DoorCallback extends Binder {
+        final NwdDoorReceiver receiver;
+        /** Inscrição POR SESSÃO (por instância do callback): um stop() antigo nunca desfaz/mascara o start() seguinte. */
+        final NwdDoorSubscription sub = new NwdDoorSubscription();
+
+        DoorCallback(NwdDoorReceiver receiver) { this.receiver = receiver; }
+
+        @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+            if (code == IBinder.INTERFACE_TRANSACTION) {
+                reply.writeString(CB_DESCRIPTOR);
+                return true;
+            }
+            if (code != CB_CAN_DATA) return super.onTransact(code, data, reply, flags);
+            int uid = Binder.getCallingUid();
+            try {
+                receiver.authorize(uid);                        // uid estranho: recusa ANTES de ler o Parcel
+            } catch (SecurityException e) {
+                Log.w(TAG, "callback de portas recusou uid " + uid);
+                throw e;
+            }
+            data.enforceInterface(CB_DESCRIPTOR);
+            byte[] frame;
+            try {
+                frame = data.createByteArray();
+            } catch (RuntimeException e) {
+                frame = null;                                   // Parcel malformado: vira "desconhecido", nunca "fechado"
+            }
+            receiver.receive(uid, frame, System.currentTimeMillis());
             if ((flags & IBinder.FLAG_ONEWAY) == 0) reply.writeNoException();
             return true;
         }

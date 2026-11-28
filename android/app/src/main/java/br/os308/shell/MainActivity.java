@@ -380,7 +380,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onPause() {
         super.onPause();
         alerts.onPause();
-        MediaHub.get(this).stop();   // desregistra a leitura passiva NWD (BT/rádio); onResume religa
+        // MediaHub NÃO é parado aqui: como HOME, o 308 OS pausa sempre que um app NWD abre; o título BT (ID3) não é
+        // sticky e pedir reenvio é proibido (ADR-007), então o receiver fica vivo enquanto o processo existir.
         VehicleApi.get().removeListener(this);
         NotificationService.removeListener(this);
         BrandPack.get().removeListener(this);

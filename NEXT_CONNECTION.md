@@ -3,6 +3,10 @@
 > **Shell-first (2026-11-27):** cada etapa física é um gate autorizado separadamente: **H1** ler (§1–2, §4, §4b) · **H2** backup (§3) ·
 > **H3** otimização ([ANDROID_OPTIMIZATION_PLAN.md](docs/ANDROID_OPTIMIZATION_PLAN.md)) · **H4** APK eval (§5) · **H5** launcher como HOME.
 > Este roteiro cobre H1 e H2. H3–H5 **não** acontecem nesta conexão.
+>
+> **Visita de 2026-11-28 (resumo):** H1, H2 (backup ÍNTEGRO) e H4 já foram feitos em 2026-11-27. Ordem desta visita:
+> (1) §1 conectar → (2) `10_observe_nwd.ps1` (leitura) → (3) instalar o eval novo `br.os308.shell.eval` (§5; escreve na central: confirmar com o usuário) e fazer a validação do §7 →
+> (4) **H5 (§6) só se o usuário autorizar na hora** → (5) desconectar e copiar o backup para 2 meios offline.
 
 Objetivo: **levantar tudo em modo somente leitura**, sair com backups verificados e não alterar nada na central.
 Tempo estimado: 45 a 90 minutos (o backup de partições ocupa a maior parte).
@@ -135,6 +139,17 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 - [ ] Testar, nesta ordem: ré engatada e desengatada (a câmera aparece e **volta**); desligar/ligar a ignição (a NWD tem um `ProcessManager` que encerra processos fora da lista `/nwdappconfig/app/OneClearConfig.xml`; não verificado se poupa o HOME); rádio, BT e Android Auto abrem e o HOME volta ao 308 OS.
 - [ ] **Reversão:** (1) Configurações → Apps → Apps padrão → Tela inicial → launcher da NWD (`com.android.launcher`); ou (2) `adb uninstall br.os308.shell`, que devolve o HOME da NWD e mantém o eval.
 - [ ] Registrar no STATUS: escolha do HOME aceita? persiste após reiniciar? ré volta? algum processo encerrado?
+
+## 7. Validação ADR-007 com o APK novo (carro parado; só leitura)
+Fonte `nwd_can` selecionada em Ajustes. Conferir na tela Diagnóstico e no popup de aberturas; anotar o que aparece.
+- [ ] **Coleta de leitura antes:** `10_observe_nwd.ps1` agora lê também `mcu_no_source_device_state`, `can_door_show_state`, `mcu_current_source`, `mcu_system_volume`, `key_bt_state`, `key_bt_a2dp_state` e `nwd_radio_state`.
+- [ ] **Portas, uma de cada vez (abrir, esperar 5 s, fechar):** dianteira esquerda, dianteira direita, traseira esquerda, traseira direita, porta-malas e capô. Cada uma deve acender só a sua abertura. As traseiras podem vir invertidas (config da NWD não coletada).
+- [ ] Com o Shell inscrito: câmera de ré, widget de velocidade e rádio da NWD continuam normais?
+- [ ] **Ré e faróis:** engatar e desengatar a ré; lanterna, farol baixo e alto (qual deles acende "faróis"?).
+- [ ] **BT:** música tocando pelo celular → título e artista no 308 OS; pausar (some o "tocando"?); ligação recebida → "Chamada entrando" (sem número).
+- [ ] **Rádio:** fonte FM → "FM xx,x MHz" igual ao app da NWD; trocar de estação; sair do rádio.
+- [ ] **Volante:** sem mudança nesta versão (o modo aprender ainda não foi feito).
+- [ ] Ao final: `10_observe_nwd.ps1 -Snapshot validacao_adr007` para guardar o logcat.
 
 ## Proibido nesta conexão
 - **Comandos:** flash, erase, format, `dd of=`, remount rw, `setprop`, `settings put`, `pm disable/uninstall` de apps NWD.

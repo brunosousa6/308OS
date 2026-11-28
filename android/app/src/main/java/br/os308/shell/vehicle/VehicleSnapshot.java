@@ -40,7 +40,8 @@ public final class VehicleSnapshot {
         /**
          * Aviso de portas da NWD (aditivo; só o provider nwd_can): TRUE = a NWD está exibindo o aviso (alguma abertura mudou;
          * QUAL não é identificada); FALSE = sem aviso ativo (NÃO significa portas fechadas); null = desconhecido.
-         * Nunca preenche as aberturas individuais acima.
+         * Evidência auxiliar: nunca preenche as aberturas individuais acima (estas vêm do quadro DoorInfo, que tem
+         * precedência).
          */
         public Boolean nwdNotice;
 

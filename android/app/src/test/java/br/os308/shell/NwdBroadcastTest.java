@@ -321,8 +321,9 @@ public class NwdBroadcastTest {
         assertNull(s.doors.frontLeft);
         assertNull(s.doors.rearRight);
         assertNull(s.doors.trunk);
-        assertTrue(s.unavailable.contains("doors.rear_right"));
-        assertTrue(s.unavailable.contains("doors.trunk"));
+        assertTrue(s.noData.contains("doors.rear_right"));            // sem quadro DoorInfo: sem dado (o aviso não preenche)
+        assertTrue(s.noData.contains("doors.trunk"));
+        assertTrue(s.unavailable.contains("doors.hood"));
         VehicleBodyState b = VehicleBodyState.fromSnapshot(s);
         assertEquals(VehicleBodyState.OnOff.ON, b.doorNotice());
         for (VehicleBodyState.Opening o : VehicleBodyState.Opening.values()) {

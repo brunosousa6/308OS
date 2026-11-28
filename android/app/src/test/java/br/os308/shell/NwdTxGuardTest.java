@@ -61,7 +61,7 @@ public class NwdTxGuardTest {
     }
 
     @Test
-    public void somenteInscricoesDeLeituraDoCarInfoPassam() {
+    public void somenteInscricoesDeLeituraDeCarInfoEPortasPassam() {
         assertEquals(17, NwdTxGuard.TX_ADD_CAR_INFO_CALLBACK);        // addCarInfoCallBack
         assertEquals(18, NwdTxGuard.TX_REMOVE_CAR_INFO_CALLBACK);     // removeCarInfoCallBack
         assertEquals(27, NwdTxGuard.TX_ADD_CAN_CAR_INFO_CALLBACK);    // addCanCarInfoCallBack
@@ -70,14 +70,29 @@ public class NwdTxGuardTest {
         NwdTxGuard.require(18);
         NwdTxGuard.require(27);
         NwdTxGuard.require(28);
-        assertEquals(4, NwdTxGuard.allowedCodes().length);
+        assertEquals(11, NwdTxGuard.TX_ADD_DOOR_CALLBACK);            // addDoorCallBack (ADR-007)
+        assertEquals(12, NwdTxGuard.TX_REMOVE_DOOR_CALLBACK);         // removeDoorCallBack
+        NwdTxGuard.require(11);
+        NwdTxGuard.require(12);
+        assertEquals(6, NwdTxGuard.allowedCodes().length);
+        assertEquals("addDoorCallBack", NwdTxGuard.nameOf(11));
+        assertEquals("removeDoorCallBack", NwdTxGuard.nameOf(12));
     }
 
     @Test
-    public void varreduraCompletaSoQuatroCodigosPassam() {
+    public void portasNaoAbremEscritaSendCanDataEUartContinuamRecusados() {
+        refused(1);    // sendCanData
+        refused(5);    // doCheckSumAndWriteData2Uart4CanBox
+        refused(10);   // vizinhos de 11/12 (outros add*CallBack/remove*) não entram
+        refused(13);
+        refused(14);
+    }
+
+    @Test
+    public void varreduraCompletaSoSeisCodigosPassam() {
         List<Integer> ok = new ArrayList<>();
         for (int c = -5; c <= 100; c++) if (NwdTxGuard.isAllowed(c)) ok.add(c);
-        assertEquals(java.util.Arrays.asList(17, 18, 27, 28), ok);
+        assertEquals(java.util.Arrays.asList(11, 12, 17, 18, 27, 28), ok);
         refused(Integer.MAX_VALUE);
         refused(Integer.MIN_VALUE);
         refused(1598968902);   // INTERFACE_TRANSACTION não é enviado ao serviço
@@ -143,6 +158,12 @@ public class NwdTxGuardTest {
             n++;
             assertTrue(m.group(1), m.group(1).startsWith("NwdTxGuard.TX_"));
         }
-        assertEquals(4, n);
+        assertEquals(6, n);   // 11, 12, 17, 18, 27, 28
+        for (String c : new String[] {"TX_ADD_DOOR_CALLBACK", "TX_REMOVE_DOOR_CALLBACK"}) {
+            Matcher mc = Pattern.compile("call\\(\\w+, NwdTxGuard\\." + c + ",").matcher(src);
+            int k = 0;
+            while (mc.find()) k++;
+            assertEquals(c, 1, k);
+        }
     }
 }
