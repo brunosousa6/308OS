@@ -103,6 +103,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **IDs separados:** launcher `br.os308.shell`, eval `br.os308.shell.eval` ("308 OS eval"). Roteiro do H5 com reversão em NEXT_CONNECTION §6.
 - **Testes:** JVM 197/197 (+21), lint, `assembleEvalDebug` e `assembleLauncherDebug` OK. aapt confirma os ids; HOME só no launcher.
 - **Pendente:** contrato `vehicle_api.json` (ids `lights.illumination`, `doors.nwd_notice`); aviso de porta na UI (hoje só no Diagnóstico); abertura por porta via `DoorInfo`; validar na central.
+- **Análise estática** (executor `reverse-engineer`, em NWD_REVERSE_ENGINEERING §12):
+  - **BT:** o `bc03` usa UART própria com comandos AT# e **não tem MediaSession**. Dá para ler, sem dado pessoal: `key_bt_state` (3/4/5 = entrando, saindo, em chamada), `key_bt_a2dp_state` e título/artista (`AVRCP_MUSIC_ID3`). Todo comando é proprietário; `A2DP_CONTROL_COMMAND` troca a fonte no MCU (escrita indireta): **não usar**. Os providers de agenda e SMS ficam **fora** (privacidade).
+  - **Rádio:** estado e frequência por broadcast (`ACTION_SEND_RADIO_FREQUENCE_NEW`, int) quando a fonte é FM. A sintonia passa pelo framework da NWD, que não foi coletado.
+  - **Portas:** `addDoorCallBack` tx 11/12 **confirmado**; os bits FL, FR, BL, BR, porta-malas e capô estão em `RemoteProtocalPack:459-463`. Não há estado inicial ao registrar. O capô depende do analisador CAN ativo; o HiWorld não preenche.
+  - **Câmera de ré:** Camera API v1 (ids 2/7) em janela própria da NWD. O Shell só deve ceder a tela, nunca abrir a câmera.
 
 ### 2026-11-28 — Correção: destaque do botão de fonte em Ajustes
 - **Causa:** a view de Ajustes fica em cache (`Screen.view()`) e o destaque só era definido ao criar o botão.
