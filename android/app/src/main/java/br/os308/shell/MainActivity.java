@@ -380,6 +380,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onPause() {
         super.onPause();
         alerts.onPause();
+        MediaHub.get(this).stop();   // desregistra a leitura passiva NWD (BT/rádio); onResume religa
         VehicleApi.get().removeListener(this);
         NotificationService.removeListener(this);
         BrandPack.get().removeListener(this);

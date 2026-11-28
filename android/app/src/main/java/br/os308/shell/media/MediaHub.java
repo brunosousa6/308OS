@@ -14,6 +14,8 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
 
+import br.os308.shell.core.Apps;
+
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -21,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 308 Media — informações de reprodução de qualquer player (Spotify, YouTube Music, rádio NWD se publicar sessão).
  * Sem sessão de mídia (ou sem acesso a notificações) mostra "Sem mídia" com o motivo; nunca inventa uma faixa.
  * Os botões ainda enviam teclas de mídia (AudioManager), que players/rádio podem tratar.
+ * Fonte adicional "NWD (somente exibição)": chamada/Bluetooth/rádio lidos passivamente por {@link NwdMediaMonitor};
+ * com ela exibida, os botões só abrem o app NWD correspondente (nada é enviado à central).
  */
 public final class MediaHub {
     public static final class NowPlaying {
@@ -29,6 +33,8 @@ public final class MediaHub {
         public boolean playing;
         public long positionMs, durationMs;
         public MediaState.Kind kind = MediaState.Kind.ACTIVE;
+        /** Pacote do app NWD da fonte exibida (null = sessão de mídia comum ou sem mídia). */
+        public String nwdPackage;
     }
 
     public interface Listener { void onMedia(NowPlaying np); }
@@ -40,6 +46,7 @@ public final class MediaHub {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private MediaController controller;
     private MediaSessionManager msm;
+    private final NwdMediaMonitor nwd;
 
     private final MediaController.Callback cb = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { publish(); }
@@ -54,6 +61,7 @@ public final class MediaHub {
     private MediaHub(Context c) {
         app = c.getApplicationContext();
         audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+        nwd = new NwdMediaMonitor(app, handler, this::publish);
     }
 
     public static synchronized MediaHub get(Context c) {
@@ -74,6 +82,7 @@ public final class MediaHub {
             } catch (SecurityException ignored) {
             }
         }
+        nwd.start();   // idempotente
         bind();
         handler.removeCallbacks(simTick);
         handler.postDelayed(simTick, 1000);   // atualiza a posição da sessão real a 1 Hz
@@ -84,6 +93,7 @@ public final class MediaHub {
         if (msm != null) {
             try { msm.removeOnActiveSessionsChangedListener(sessionsListener); } catch (Exception ignored) { }
         }
+        nwd.stop();
     }
 
     private void bind() {
@@ -112,6 +122,40 @@ public final class MediaHub {
     };
 
     public NowPlaying current() {
+        NowPlaying np = session();
+        NwdMediaDecode.Pick pick = pick(np);
+        switch (pick) {
+            case CALL: return nwdNow(NwdMediaDecode.callLabel(nwd.call()), "", "Telefone (NWD)", false, Apps.NWD_PHONE);
+            case RADIO: {
+                String f = nwd.freqLabel();
+                return f != null ? nwdNow(f, "", "Rádio (NWD)", true, Apps.NWD_RADIO)
+                        : nwdNow("Rádio (NWD)", "Frequência indisponível", "Rádio (NWD)", true, Apps.NWD_RADIO);
+            }
+            case BLUETOOTH: {
+                String t = nwd.title();
+                String a = nwd.artist();
+                return nwdNow(t != null ? t : "Título indisponível", a != null ? a : "", "Bluetooth (NWD)", true, Apps.NWD_BT_MUSIC);
+            }
+            default: return np;
+        }
+    }
+
+    private NwdMediaDecode.Pick pick(NowPlaying session) {
+        boolean present = controller != null;
+        return NwdMediaDecode.pick(nwd.call(), present && session.playing, present, nwd.radioSource(), nwd.a2dp());
+    }
+
+    private NowPlaying nwdNow(String title, String artist, String label, boolean playing, String pkg) {
+        NowPlaying n = new NowPlaying();
+        n.title = title;
+        n.artist = artist;
+        n.app = label;
+        n.playing = playing;
+        n.nwdPackage = pkg;
+        return n;
+    }
+
+    private NowPlaying session() {
         NowPlaying np = new NowPlaying();
         if (controller == null) {
             np.kind = MediaState.of(hasNotificationAccess(), false);
@@ -148,7 +192,16 @@ public final class MediaHub {
     public void addListener(Listener l) { listeners.add(l); l.onMedia(current()); }
     public void removeListener(Listener l) { listeners.remove(l); }
 
+    /** Fonte NWD (somente exibição) em tela: os botões só abrem o app NWD correspondente. */
+    private boolean openNwdIfShown() {
+        String pkg = current().nwdPackage;
+        if (pkg == null) return false;
+        Apps.launch(app, pkg);
+        return true;
+    }
+
     public void playPause() {
+        if (openNwdIfShown()) return;
         if (controller != null) {
             PlaybackState st = controller.getPlaybackState();
             if (st != null && st.getState() == PlaybackState.STATE_PLAYING) controller.getTransportControls().pause();
@@ -159,10 +212,12 @@ public final class MediaHub {
     }
 
     public void next() {
+        if (openNwdIfShown()) return;
         if (controller != null) controller.getTransportControls().skipToNext(); else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
     }
 
     public void previous() {
+        if (openNwdIfShown()) return;
         if (controller != null) controller.getTransportControls().skipToPrevious(); else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
     }
 
