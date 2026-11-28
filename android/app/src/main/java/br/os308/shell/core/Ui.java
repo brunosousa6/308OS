@@ -95,12 +95,18 @@ public final class Ui {
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(64));
         b.setPadding(dp(20), dp(10), dp(20), dp(10));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-                primary ? round(p.accent, Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2), null));
+        setPrimary(b, primary);
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(l);
         return b;
+    }
+
+    /** Reaplica o destaque (ativo/inativo) de um botão já criado por {@link #button}. */
+    public void setPrimary(TextView b, boolean primary) {
+        b.setTextColor(primary ? p.accentText : p.text);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                primary ? round(p.accent, Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2), null));
     }
 
     public TextView chip(CharSequence s, int fg, int bg) {

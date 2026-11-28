@@ -24,8 +24,18 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 public final class SettingsScreen extends Screen {
     private EditText home, work;
     private TextView moving;
+    private final java.util.Map<VehicleProvider, TextView> sourceButtons = new java.util.LinkedHashMap<>();
 
     public SettingsScreen(MainActivity h, Ui ui) { super(h, ui); }
+
+    /** Destaca só o provider ativo (pode ter mudado no clique ou fora desta tela). */
+    private void refreshSourceButtons() {
+        VehicleProvider active = VehicleApi.get().active();
+        for (java.util.Map.Entry<VehicleProvider, TextView> e : sourceButtons.entrySet()) {
+            ui.setPrimary(e.getValue(), e.getKey() == active);
+            e.getValue().setAlpha(e.getKey().status() == VehicleProvider.Status.AVAILABLE ? 1f : 0.55f);
+        }
+    }
 
     @Override public String title() { return "Ajustes"; }
 
@@ -51,12 +61,15 @@ public final class SettingsScreen extends Screen {
         }
 
         left.addView(ui.title("Fonte de dados do veículo"));
+        sourceButtons.clear();
         for (VehicleProvider p : VehicleApi.get().providers()) {
             boolean active = VehicleApi.get().active() == p;
-            View b = ui.button(p.description(), active, v -> {
+            TextView b = ui.button(p.description(), active, v -> {
                 if (!VehicleApi.get().select(p.id())) Toast.makeText(host, "Indisponível: " + p.description(), Toast.LENGTH_LONG).show();
                 else host.prefs().setVehicleSource(p.id());
+                refreshSourceButtons();   // a view fica em cache: o destaque precisa ser reaplicado
             });
+            sourceButtons.put(p, b);
             b.setAlpha(p.status() == VehicleProvider.Status.AVAILABLE ? 1f : 0.55f);
             left.addView(b, ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
@@ -102,6 +115,9 @@ public final class SettingsScreen extends Screen {
         e.setTextSize(18);
         return e;
     }
+
+    @Override
+    public void onShow() { refreshSourceButtons(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {

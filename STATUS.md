@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-28 — Correção: destaque do botão de fonte em Ajustes
+- **Causa:** a view de Ajustes fica em cache (`Screen.view()`) e o destaque só era definido ao criar o botão.
+- **Correção:** `Ui.setPrimary()` reaplica o estilo. Ajustes reestiliza os botões de fonte no clique e no `onShow` (a fonte pode mudar fora da tela).
+- **Testes:** JVM 176/176, lint e `assembleEvalDebug` OK. Ainda não visto na central.
+
 ### 2026-11-27 20:00 — Encerramento: computador de bordo, caixa HiWorld e próximos passos
 - **Caixa CAN identificada (provável, por evidência):** é do tipo **Peugeot HiWorld**.
   - No código da NWD, o analisador HiWorld só preenche `mstrOuttemp` no `CarInfo`. Na central chegou exatamente a temperatura externa (18 °C, confere com o painel) e nada de rotação.
