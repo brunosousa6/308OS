@@ -93,6 +93,18 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-29 (tarde) — ADR-008 validado de ouvido; caixa CAN Raise confirmada; lentidão = GPS da NWD
+- **ADR-008 na central** (`dae6147`): os comandos BT e de rádio **dentro do 308 OS funcionam** (relato do usuário). Ao selecionar a fonte, porém, ainda abre o app da NWD.
+- **Troca de fonte (ADR-009, rascunho, sem commit):** o código pede `ACTION_REQUEST_CHANGE_SOURCE` (0/4) ao kernel. O ajuste no `NwdReadOnlySweepTest` foi **negado pelo controle de permissões**. Aguarda o usuário editar o teste ou liberar a regra.
+- **Configuração CAN lida (confirmado):** `can_config_app_cartype_json` mostra `canprovider_raise_fd` / `peugeot_3008.raise.CanManager`, "Peugeot 308 2012~2015". A hipótese HiWorld está descartada.
+  - EQ: `mcu_max_treble_tenor_bass_volume=14`, `mcu_max_balance_fader=14`; atuais agudos 7, médios 7, graves 10, balanço 7, fader 7.
+- **CarInfo com o motor ligado:** `spd=2` chegou, mas rpm continua `-1`. Os callbacks são raros (só na mudança).
+  - `canapp_debug=1` foi ligado (autorizado) e **revertido**: a `CanLog` só lê a chave no `init`, então é preciso reiniciar a central, e com ela ligada a NWD grava logs no armazenamento.
+- **Lentidão (medido):** o 308 OS desenha com 8 ms de mediana, 6% de quadros com engasgo e PSS ~14 MB. O sistema está com carga 5–8, e o `system_server` usa ~200% de CPU em **duas threads `GPS NATIVE THREAD`** (laço no HAL de GPS).
+  - Há 10 pedidos de GPS ativos, todos da NWD; o launcher antigo `com.android.launcher` pedia a cada 50 ms.
+  - Parar o launcher antigo (`am force-stop`, volta no boot) **não** baixou a CPU do GPS. Teste sugerido ao usuário: desligar a Localização.
+- **Android Auto:** decisão do usuário: continua abrindo pelo app do HUR; no Shell, só um atalho.
+
 ### 2026-11-29 — Central (192.168.1.127): eval novo, portas reais e H5 concluído
 - **Leitura** (sessão `diagnostics/session_20261129_122525`): `10_observe_nwd` com as chaves novas: `mcu_backcar_state`=0, `mcu_no_source_device_state`=0, `can_door_show_state`=0, `mcu_current_source`=0, `mcu_system_volume`=5, `key_bt_state`=0, `key_bt_a2dp_state`=0, `nwd_radio_state`=1, `mcu_state`=1.
 - **Instalado (autorizado):** eval `br.os308.shell.eval` → **as portas funcionam com dado real** (relato do usuário). Depois, o launcher `br.os308.shell` (H5, autorizado), que substituiu o eval antigo.
