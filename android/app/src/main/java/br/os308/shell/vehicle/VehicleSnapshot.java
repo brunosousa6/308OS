@@ -26,6 +26,8 @@ public final class VehicleSnapshot {
     public final Doors doors = new Doors();
     public final Lights lights = new Lights();
     public final Parking parking = new Parking();
+    /** Computador de bordo bruto (aditivo; só o provider nwd_can): ver {@link Board}. */
+    public final Board board = new Board();
     public final List<Alert> alerts = new ArrayList<>();
     /**
      * Honestidade de dados (aditivo): ids de sinais cujo campo acima ficou null por estarem desatualizados (stale),
@@ -56,6 +58,20 @@ public final class VehicleSnapshot {
         public Boolean headlights, illumination;
         /** Setas (aditivo): null = sem evidência válida (UNKNOWN). */
         public Boolean turnLeft, turnRight;
+    }
+
+    /**
+     * Computador de bordo vindo do CarInfo da NWD (aditivo; só o provider nwd_can, sempre null nos demais). Os valores
+     * "Raw" são os que a NWD já escalou (divisão inteira), SEM unidade declarada no código (provável, não validado em
+     * campo): a UI deve rotulá-los "bruto" e NUNCA convertê-los (não alimentam consumo L/100, km/L, autonomia ou odômetro
+     * em km). null = sem valor atual; {@link #stale} lista os ids (ver NwdCarMerger.Def#id) que têm valor guardado mas
+     * já desatualizado. Estes ids NÃO entram em {@link VehicleSnapshot#stale}/{@code unavailable}/{@code noData}.
+     */
+    public static final class Board {
+        public Float instantOilRaw, avgOilRaw, tripARaw, tripBRaw, odometerRaw, rangeRaw, avgSpeedRaw, fuelRaw, waterTempC;
+        /** Códigos de unidade (consumo/velocidade) e cintos 0/1, todos brutos. */
+        public Integer oilUnitCode, speedUnitCode, beltDriverRaw, beltPassengerRaw;
+        public final Set<String> stale = new LinkedHashSet<>();
     }
 
     /**

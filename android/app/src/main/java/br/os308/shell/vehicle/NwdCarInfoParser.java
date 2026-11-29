@@ -3,10 +3,12 @@ package br.os308.shell.vehicle;
 /**
  * Decodificador do CarInfo (Parcelable) do serviço CAN da NWD, SOMENTE LEITURA, sobre {@link NwdParcelReader}.
  * Ordem EXATA dos campos = CarInfo.writeToParcel / CarInfo(Parcel) do jadx de com.nwd.can.setting
- * (v.26.01.27A_3.0[2600]; sdk/data/CarInfo.java:345-486 e 543-684; as duas ordens são idênticas, 142 campos).
+ * (v.26.01.27A_3.0[2600]; sdk/data/CarInfo.java:345-486 e 543-684; as duas ordens são idênticas, 142 campos;
+ * o campo de índice i está na linha 345+i do writeToParcel).
  * Tipos: I=int, B=byte (um int de 4 bytes no Parcel), F=float, S=String. CONFIRMADO no código; não validado em hardware.
  * O payload deve ser consumido por completo: sobra ou falta de dados = layout incompatível (rejeita, nunca adivinha).
- * Só os campos usados pelo 308 OS são guardados; os demais são lidos e descartados para manter o alinhamento.
+ * Todos os 142 campos são retidos em {@link NwdCarInfo#raw} (dump de campo); os usados pelo 308 OS também vão para campos
+ * tipados. Não há campo de versão no Parcel: versão diferente só aparece como falta/sobra de dados ou troca de tipo (rejeita).
  */
 public final class NwdCarInfoParser {
     private NwdCarInfoParser() {}
@@ -157,38 +159,98 @@ public final class NwdCarInfoParser {
         "B:mRecoveryLevel"
     };
 
+    /**
+     * Campos que o construtor de CarInfo inicializa com -1 (jadx sdk/data/CarInfo.java:180-232; 53 campos). Os demais
+     * começam em 0/0f/null: um 0 neles não distingue "valor zero" de "nunca preenchido".
+     */
+    static final String[] CTOR_MINUS_ONE = {
+        "mDrivingMile", "mDrivingMile1", "mDrivingMile2", "mDrivingMile3", "mCanDriverMileage", "mCanDriverMileage2",
+        "mCanDriverMileage3", "mElecPow1", "mElecPow2", "mElecPow3", "mElecCanDriver1", "mElecCanDriver2", "mElecCanDriver3",
+        "mTRIPAMile", "mTRIPBMile", "mInstantanSpeed", "mEquallySpeed", "mEquallySpeed2", "mEquallySpeed3", "mDriverTime1",
+        "mDriverTime2", "mDriverTime3", "mEngineSpeed", "mInstantanOil", "mAverageOil", "mAverageOil2", "mAverageOil3",
+        "mOilSurplus", "mBatteryVoltage", "mElectric", "mBatteryVoltageStatus", "mBatteryCapacity", "mSafetyBelt",
+        "mFrontRightSafetyBelt", "mHandbrake", "mCleaningLiquid", "mFrontLeftDoorLock", "mFrontRightDoorLock",
+        "mBackLeftDoorLock", "mBackRightDoorLock", "mHighbeam", "mDippedheadlight", "mBeforeFogLamps", "mAfterFogLamps",
+        "mRightTurnSignal", "mLeftTurnSignal", "mHazardWarningSignal", "mBigLamps", "mSmallLamps", "mLampWidthLight",
+        "mBackLight", "mBrakeLight", "mCautionLight"
+    };
+
+    private static final java.util.HashMap<String, Integer> INDEX = new java.util.HashMap<>();
+    private static final boolean[] CTOR_INIT = new boolean[FIELDS.length];
+
+    static {
+        for (int i = 0; i < FIELDS.length; i++) INDEX.put(FIELDS[i].substring(2), i);
+        for (String n : CTOR_MINUS_ONE) CTOR_INIT[INDEX.get(n)] = true;
+    }
+
     public static int fieldCount() { return FIELDS.length; }
 
     /** "TIPO:campo" da posição i (0-based) da sequência do Parcel. */
     public static String fieldSpec(int i) { return FIELDS[i]; }
 
+    /** Nome do campo da posição i (0-based). */
+    public static String fieldName(int i) { return FIELDS[i].substring(2); }
+
     /** Posição (0-based) de um campo na sequência do Parcel; -1 se não existir. Usado em testes. */
     public static int indexOf(String field) {
-        for (int i = 0; i < FIELDS.length; i++) if (FIELDS[i].substring(2).equals(field)) return i;
-        return -1;
+        Integer i = INDEX.get(field);
+        return i == null ? -1 : i;
     }
+
+    /**
+     * O valor é o padrão do construtor do CarInfo para o campo i (-1 para os 53 inicializados; 0/0f/null para os demais)?
+     * Padrão = "nunca preenchido" para os -1, mas AMBÍGUO com valor real zero para os não inicializados.
+     */
+    public static boolean isCtorDefault(int i, Object v) {
+        if (v == null) return true;                                       // String nula = padrão
+        if (v instanceof String) return false;
+        double d = ((Number) v).doubleValue();
+        return CTOR_INIT[i] ? d == -1d : d == 0d;
+    }
+
+    /** O campo i é inicializado com -1 pelo construtor (sentinela inequívoca)? */
+    public static boolean hasMinusOneSentinel(int i) { return CTOR_INIT[i]; }
 
     /** Lê um CarInfo completo (já após a marca "não-nulo" do tipo composto). */
     public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs) {
         NwdCarInfo c = new NwdCarInfo();
         c.receivedAtMs = receivedAtMs;
-        for (String f : FIELDS) {
-            String name = f.substring(2);
-            switch (f.charAt(0)) {
+        Object[] raw = new Object[FIELDS.length];
+        for (int i = 0; i < FIELDS.length; i++) {
+            String name = FIELDS[i].substring(2);
+            switch (FIELDS[i].charAt(0)) {
                 case 'I': {
                     int v = r.readInt();
-                    if (name.equals("mInstantanSpeed")) c.instantanSpeed = v;
-                    else if (name.equals("mEngineSpeed")) c.engineSpeed = v;
+                    raw[i] = v;
+                    switch (name) {
+                        case "mInstantanSpeed": c.instantanSpeed = v; break;
+                        case "mEngineSpeed": c.engineSpeed = v; break;
+                        case "mDrivingMile": c.drivingMile = v; break;
+                        case "mCanDriverMileage": c.canDriverMileage = v; break;
+                        case "mEquallySpeed": c.equallySpeed = v; break;
+                        default: break;
+                    }
                     break;
                 }
                 case 'F': {
                     float v = r.readFloat();
-                    if (name.equals("mCoolantTemp")) c.coolantTemp = v;
-                    else if (name.equals("mBatteryVoltage")) c.batteryVoltage = v;
+                    raw[i] = v;
+                    switch (name) {
+                        case "mCoolantTemp": c.coolantTemp = v; break;
+                        case "mBatteryVoltage": c.batteryVoltage = v; break;
+                        case "mTRIPAMile": c.tripAMile = v; break;
+                        case "mTRIPBMile": c.tripBMile = v; break;
+                        case "mInstantanOil": c.instantanOil = v; break;
+                        case "mAverageOil": c.averageOil = v; break;
+                        case "mOilSurplus": c.oilSurplus = v; break;
+                        case "mWaterTemp": c.waterTemp = v; break;
+                        default: break;
+                    }
                     break;
                 }
                 case 'B': {
                     byte v = r.readByte();
+                    raw[i] = v;
                     switch (name) {
                         case "mHandbrake": c.handbrake = v; break;
                         case "mLeftTurnSignal": c.leftTurnSignal = v; break;
@@ -198,19 +260,25 @@ public final class NwdCarInfoParser {
                         case "mGear": c.gear = v; break;
                         case "mTempUnit": c.tempUnit = v; break;
                         case "mSpeedUnit": c.speedUnit = v; break;
+                        case "mSafetyBelt": c.safetyBelt = v; break;
+                        case "mFrontRightSafetyBelt": c.frontRightSafetyBelt = v; break;
+                        case "mBigLamps": c.bigLamps = v; break;
+                        case "mOilConsumptionUnit": c.oilConsumptionUnit = v; break;
                         default: break;
                     }
                     break;
                 }
                 case 'S': {
                     String v = r.readString();
+                    raw[i] = v;
                     if (name.equals("mstrOuttemp")) c.outTempText = v;
                     break;
                 }
-                default: throw new NwdParseException("tipo de campo desconhecido: " + f);
+                default: throw new NwdParseException("tipo de campo desconhecido: " + FIELDS[i]);
             }
         }
         if (r.remaining() != 0) throw new NwdParseException("layout incompatível: sobraram " + r.remaining() + " bytes após " + FIELDS.length + " campos");
+        c.raw = raw;
         return c;
     }
 }

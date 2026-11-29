@@ -7,6 +7,8 @@ import java.util.Calendar;
 
 public final class Prefs {
     public static final String THEME_DAY = "day", THEME_NIGHT = "night", THEME_AUTO = "auto";
+    /** Chave de debug: log compacto de mudanças do CarInfo da NWD (tag 308os.carinfo); sempre ligado no flavor eval. */
+    public static final String KEY_CARINFO_LOG = "debug_carinfo_log";
     private final SharedPreferences sp;
 
     public Prefs(Context c) { sp = c.getSharedPreferences("os308", Context.MODE_PRIVATE); }

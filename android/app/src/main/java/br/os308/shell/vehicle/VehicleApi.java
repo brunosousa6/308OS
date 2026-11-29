@@ -3,8 +3,10 @@ package br.os308.shell.vehicle;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import br.os308.shell.BuildConfig;
+import br.os308.shell.core.Prefs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,7 @@ public final class VehicleApi {
     private ManualSimSource manual;
     private final NwdCanProvider nwdCan = new NwdCanProvider();
     private boolean attached;
+    private Prefs prefs;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -86,6 +89,28 @@ public final class VehicleApi {
         attached = true;
         nwdCan.attach(new NwdCanBinderLink(ctx));
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
+        prefs = new Prefs(ctx);
+        applyCarInfoLog();
+    }
+
+    /** Provider NWD CAN (computador de bordo bruto, dump do CarInfo): sempre o mesmo objeto, ativo ou não. */
+    public NwdCanProvider nwdCan() { return nwdCan; }
+
+    /** Log de campo do CarInfo ligado? Sempre no flavor eval (laboratório); no launcher só pela chave de debug nas prefs. */
+    public boolean carInfoLogEnabled() {
+        return BuildConfig.SIM_PANEL || (prefs != null && prefs.getBool(Prefs.KEY_CARINFO_LOG, false));
+    }
+
+    /** Liga/desliga a chave de debug (prefs) do log compacto de mudanças do CarInfo (tag 308os.carinfo, no máx. 1 linha/s). */
+    public void setCarInfoLogPref(boolean on) {
+        if (prefs != null) prefs.putBool(Prefs.KEY_CARINFO_LOG, on);
+        applyCarInfoLog();
+    }
+
+    private void applyCarInfoLog() {
+        nwdCan.merger().setLogSink(carInfoLogEnabled() ? new NwdCarMerger.LogSink() {
+            @Override public void line(String text) { Log.i("308os.carinfo", text); }
+        } : null);
     }
 
     /**

@@ -161,10 +161,13 @@ public final class TripScreen extends Screen {
         LinearLayout actions = ui.row();
         TextView b1 = ui.button("Estacionamento", false, v -> host.show("parking"));
         TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
+        TextView b3 = ui.button("Bordo (CAN)", false, v -> host.show("bordo"));   // dados brutos da caixa CAN, não validado
         b1.setMinHeight(ui.dp(52));
         b2.setMinHeight(ui.dp(52));
+        b3.setMinHeight(ui.dp(52));
         actions.addView(b1, Ui.weight(1));
         actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        actions.addView(b3, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         p.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
         return p;
     }

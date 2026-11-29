@@ -441,7 +441,22 @@ public final class NwdCanBinderLink implements NwdCanLink {
 
         @Override public float readFloat() { need(4); return p.readFloat(); }
 
-        @Override public String readString() { need(4); return p.readString(); }
+        /**
+         * Parcel.readString além do fim devolve null (e consome o que houver) sem exceção: antes de ler confere o tamanho
+         * declarado (int de caracteres UTF-16; -1 = null) contra o que sobra, para que um CarInfo truncado seja REJEITADO
+         * em vez de virar string nula. Layout: int n, depois (n+1) chars de 2 bytes (com terminador), alinhado a 4 bytes.
+         */
+        @Override public String readString() {
+            need(4);
+            int pos = p.dataPosition();
+            int n = p.readInt();
+            p.setDataPosition(pos);
+            if (n == -1) return p.readString();
+            if (n < 0 || n > 4096) throw new NwdParseException("string com tamanho inválido: " + n);
+            int bytes = (((n + 1) * 2) + 3) & ~3;
+            need(4 + bytes);
+            return p.readString();
+        }
 
         @Override public int remaining() { return p.dataAvail(); }
     }

@@ -28,7 +28,8 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class DiagScreen extends Screen {
     private VehicleInteractiveView top;
-    private TextView signals, alerts, providers, system;
+    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn;
+    private boolean showDefaults;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -58,6 +59,21 @@ public final class DiagScreen extends Screen {
         acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
         if (BuildConfig.SIM_PANEL) acts.addView(ui.button("Painel SIMULADO", false, v -> host.show("simpanel")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         info.addView(acts, ui.matchW());
+        info.addView(ui.title("CarInfo bruto (dado REAL da caixa CAN)"), ui.margins(ui.matchW(), 0, 14, 0, 0));
+        LinearLayout dacts = ui.row();
+        defaultsBtn = ui.button("Mostrar campos padrão", false, v -> { showDefaults = !showDefaults; refreshDump(); });
+        logBtn = ui.button("", false, v -> {
+            VehicleApi api = VehicleApi.get();
+            if (!BuildConfig.SIM_PANEL) api.setCarInfoLogPref(!api.carInfoLogEnabled());
+            refreshDump();
+        });
+        dacts.addView(defaultsBtn, Ui.weight(1));
+        dacts.addView(logBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        dacts.addView(ui.button("Bordo (CAN)", false, v -> host.show("bordo")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        info.addView(dacts, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        dump = ui.label("");
+        dump.setTextSize(11);
+        info.addView(dump, ui.margins(ui.matchW(), 0, 6, 0, 0));
         info.addView(ui.title("Central"), ui.margins(ui.matchW(), 0, 14, 0, 0));
         system = ui.label("");
         info.addView(system, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -75,8 +91,25 @@ public final class DiagScreen extends Screen {
 
     private static String tri(Boolean v, String t, String f) { return v == null ? "—" : v ? t : f; }
 
+    /**
+     * Dump do CarInfo: TODOS os campos crus (142) dos dois objetos alternados, com origem e idade; sem decodificar nem
+     * filtrar sentinelas. Só vem da fonte nwd_can (dado real); com outra fonte o dump fica vazio.
+     */
+    private void refreshDump() {
+        VehicleApi api = VehicleApi.get();
+        NwdCanProvider p = api.nwdCan();
+        defaultsBtn.setText(showDefaults ? "Ocultar campos padrão" : "Mostrar campos padrão");
+        boolean log = api.carInfoLogEnabled();
+        logBtn.setText(BuildConfig.SIM_PANEL ? "Log 308os.carinfo: ligado (eval)" : log ? "Log 308os.carinfo: LIGADO" : "Log 308os.carinfo: desligado");
+        StringBuilder b = new StringBuilder();
+        if (api.active() != p) b.append("Fonte nwd_can inativa: sem quadros novos (escolha a fonte em Ajustes).\n");
+        b.append(p.merger().dump(System.currentTimeMillis(), showDefaults));
+        dump.setText(b.toString());
+    }
+
     @Override
     public void onVehicle(VehicleSnapshot s) {
+        refreshDump();
         top.setBodyState(VehicleBodyState.fromSnapshot(s));
         StringBuilder g = new StringBuilder();
         g.append("Origem: ").append(s.source).append(s.simulated ? " (SIMULADO)" : "").append("\n");

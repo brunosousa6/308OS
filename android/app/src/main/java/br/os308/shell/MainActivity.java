@@ -34,6 +34,7 @@ import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.screens.AlertOverlay;
 import br.os308.shell.screens.AppsScreen;
 import br.os308.shell.screens.AutoScreen;
+import br.os308.shell.screens.BoardScreen;
 import br.os308.shell.screens.BootOverlay;
 import br.os308.shell.screens.DiagScreen;
 import br.os308.shell.screens.EqScreen;
@@ -139,6 +140,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("diag", new DiagScreen(this, ui));
         screens.put("theme", new ThemeEditorScreen(this, ui));
         screens.put("parking", new ParkingScreen(this, ui));
+        screens.put("bordo", new BoardScreen(this, ui));   // computador de bordo bruto da caixa CAN (NWD), somente leitura
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
 

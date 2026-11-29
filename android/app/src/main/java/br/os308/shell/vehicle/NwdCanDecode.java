@@ -31,10 +31,14 @@ public final class NwdCanDecode {
 
     public static Float rpm(int raw) { return raw >= 0 && raw <= RPM_MAX ? Float.valueOf(raw) : null; }
 
-    /** 0.0f exato = padrão de campo não inicializado (ambíguo com 0 °C real): indisponível. */
+    /**
+     * 0.0f exato = padrão de campo não inicializado (ambíguo com 0 °C real): indisponível. -40.0f exato = byte 0 do quadro
+     * (RaiseCommonCanProtocalUtil.java:324-326 faz byte-40): "sem dado" do carro, não -40 °C reais (STATUS: clt=-40 com
+     * 90 °C no painel): indisponível. Faixa válida: (-40, 215].
+     */
     public static Float coolantC(float raw) {
-        if (Float.isNaN(raw) || raw == 0f) return null;
-        return raw >= COOLANT_MIN_C && raw <= COOLANT_MAX_C ? Float.valueOf(raw) : null;
+        if (Float.isNaN(raw) || raw == 0f || raw <= COOLANT_MIN_C) return null;
+        return raw <= COOLANT_MAX_C ? Float.valueOf(raw) : null;
     }
 
     public static Float batteryV(float raw) {
