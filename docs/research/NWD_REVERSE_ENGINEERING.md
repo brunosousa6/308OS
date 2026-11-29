@@ -25,7 +25,7 @@ Resumo compartilhável (só localizadores/nomes/ações): `docs/research/nwd_cat
 3. **Sinais de carro não vêm pela UART do MCU nesta amostra (OBS):** nenhum quadro tipo 17 (CAN) nem tipo 3 legível; **ré** e **iluminação (ill_det_switch)** chegam por *uevent* de `switch` no framework (`system_server`, classes `com.nwd.app.NwdUEventObserver`/`NwdKeyManager`, **não coletadas**), que emitem o broadcast `com.android.action.ACTION_BACKCAR_STATE_CHANGE` (§5).
 4. **CAN box em `/dev/ttyS4` (OBS)** aberto por `com.nwd.can.setting` (que **é** `/nwdappconfig/app/.app/CanAllInOne.apk`, coletado: `nwd_catalog.json` → `session_check.remote_path`). Há dezenas de famílias de protocolo de caixa CAN (cabeçalhos `0x2E`, `0xFD/0xFC`, `0xAA55`, `0x55A0`…) e *carcases* por marca/fornecedor; a configurada nesta central **não está identificada** (§4). Quadro TX observado (300×, período ≈5 s): `FD 06 A7 05 00 00 B2`, compatível com o formato `FD` (soma) de `RaiseCanProtocalFD`/`LuzhenCanProtocalFD`, mas não prova fornecedor (§4.3).
 5. **Interfaces passivas utilizáveis** (leitura): broadcasts sem permissão (§8), `Settings.System` `mcu_*` (§8.2) e dois Binder exportados sem permissão (`KernelService`, `CanService`) com callbacks de leitura; **ambos expõem também escrita** (§9) — proibido sem ADR.
-6. **HUR (`gb.xxy.hr`) é encerrado** por `ProcessManager` do kernel via `NwdManager.forceStopPackage` (framework) em varreduras de energia/sleep, usando a lista `/nwdappconfig/app/OneClearConfig.xml` (não coletada); 3 ocorrências observadas (§6.5).
+6. **HUR (`gb.xxy.hr`) é encerrado** por `ProcessManager` do kernel via `NwdManager.forceStopPackage` (framework) em varreduras de energia/sleep, **poupando** só quem consta em `/nwdappconfig/app/OneClearConfig.xml` (lista de proteção; coletada em `session_20261127_175531`; o HUR não consta); 3 ocorrências em 11-27 + 1 em 11-29 (§6.5; `docs/architecture/ANDROID_AUTO.md` §8.1).
 7. **Projeção:** nenhuma lógica AOA/`UsbAccessory` nos APKs NWD; só gatilhos para `net.easyconn`, `com.zjinnova.zlink` e `com.huawei.hicar`, **não instalados** nesta central (`sys.nwd.support.hicar=false`, `zj.phonelink.type=none`) (§6.6).
 8. **`libarm.so`** de `music.ui`/`video.ui` é um 7z (LZMA+BCJ) com bibliotecas de runtime de player (`libvplayer.so`, `libffmpeg.so`, `libOMX.*`, `libvvo.*`, …) — conjunto típico do **Vitamio** (INF por nomes) (§7).
 
@@ -236,7 +236,7 @@ Aviso adicional: kernel e `setting.service` são `debuggable=true` (manifest). O
 |---|---|
 | APK/dados do **HUR** (`gb.xxy.hr`) | só OBS de logcat/`ps`; nada sobre AOA ou o que o app faz ao ser encerrado |
 | **Framework NWD** em `/system/framework` (`NwdManager`, `NwdKeyManager`, `NwdUEventObserver`, `NwdFmManager`, `Hardware.getReverseCarState/getMcuType`) — só há `V:ls_system_framework.txt` | caminho de ré/iluminação/volume é OBS por log, sem código; não se sabe como o framework lê o switch/GPIO |
-| `/nwdappconfig/app/UartConfig.ini`, `OneClearConfig.xml` (e `/config/app/*`) | baud efetivo e tty do kernel/CAN/BT e lista de poda do HUR não verificados |
+| `/nwdappconfig/app/UartConfig.ini`, `OneClearConfig.xml` (e `/config/app/*`) | **coletados** em `session_20261127_175531/vendor_files/nwdappconfig/app/` (ver `docs/architecture/ANDROID_AUTO.md` §8.1); `OneClearConfig.xml` é lista de **proteção** e o HUR não consta; baud efetivo e tty reais continuam não verificados |
 | `/system/lib/libserial_port{,_nwd}.so` (37.888 B) | JNI real da UART não analisado; só as cópias de 5 KB dos APKs |
 | Nós `/dev` (`/dev/asp-bd37033`, `goc_serial`, `ttyS0`), listagem de `/sys` | nós de áudio/BT não observados |
 | `fd_` de `com.nwd.radio`, `com.bt.bc03`, `can.help`, `mycar`, `whole.machine`, `factory.setting` | só 10 processos NWD tiveram fd listado |
@@ -578,3 +578,183 @@ Premissas a registrar: (1) todos os itens **escrevem em hardware por serviço NW
 - **§12.2 "a sintonia … não toca o MCU"** continua valendo para a sintonia, mas **o `InitFM` escreve quadro 3/2** e a troca de fonte para rádio é MCU (OBS `L2:25877-25882`). **"OBS: … o rádio não foi usado"** (fim de §12.2) está **errado**: a fonte rádio foi selecionada em `L2:25858` e `L2:27559`. A linha "Sintonizar/seek/predefinida" de §12.5 ("sem quadro MCU no APK") deve ser lida com esta ressalva.
 - **§12.1 "ACTION_A2DP_CONTROL_COMMAND … proibido"** mantido; acrescenta-se que sem troca de fonte (fonte já 0) o quadro não sai, mas a corrida e o desvio do Binder tornam o Binder preferível.
 - **Lacunas:** `Hardware.setAudioParamArm`, `NwdFmManager`, `NwdAudioICManager` (framework) não coletados: efeito real do EQ e do FM não verificado; valores de `arm_ctrl_ic`, `audio_ic`, `arm_ctrl_fxp` e estado do `BTService` não coletados; MA/MD/ME sem OBS; retorno do Shell após fonte 4 sem OBS; nenhuma chamada telefônica nos logs.
+
+## 14. Computador de bordo e dados do carro (analisador CAN ativo, quadros, caminhos de leitura)
+
+Análise de 2026-11-29, **somente leitura e offline** (nada foi enviado à central; ADB não usado). Escopo: o que a caixa CAN pode entregar de computador de bordo, rotação, temperatura do motor, combustível etc., e como o Shell poderia ler **sem escrever**.
+
+**Classificação** (pedido do usuário): **confirmado** = fato de arquivo (código lido ou linha de log citada); **provável** = decorre de confirmados mas falta o dado cru; **não verificado** = depende de coleta que não existe. Mantêm-se as tags OBS/EST/INF/PEND do §0.
+**Localizadores novos.** `JC/<arq>:<linha>` = `J/com.nwd.can.setting/sources/com/nwd/can/<arq>:<linha>`. `L27:<n>` = `diagnostics/session_20261127_182421/nwd/logcat.txt` (linha n). `L29:<n>` = `diagnostics/session_20261129_122525/nwd/logcat.txt`. `UC:<n>` = `diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/UartConfig.ini`. Offset de dado `d<k>` = índice `3+k` do quadro `[FD|FC][len][tipo][d0][d1]…[soma]` (`JC/service/protocal/raise/RaiseCanProtocalFD.java:59-69,94-96`: `getProtocalStartOffset()=3`, `len=total-1`); `LE16/BE16` = inteiro de 16 bits (`JC/sdk/util/JavaDecode.java:9-21`: flag `true` = little-endian, `false` = big-endian).
+
+### 14.1 Resumo e correções
+
+1. **Evidência forte de que o analisador ativo NÃO é HiWorld**, ao contrário de `STATUS.md:158`, ADR-007 e §12 (linhas 268/406/417). Todo quadro TX da caixa é `FD…` (cabeçalho Raise/Luzhen/Simple-FD). `peugeot/hiworld` usa `HIWORLD_5AA5` (`JC/service/impl/carcase/peugeot/hiworld/CanManager.java:483`; `SOF=5A A5`, `JC/service/protocal/hiworld/HWCanProtocal5AA5.java:14-15`) e não poderia ter emitido `FD`. O quadro periódico `FD 06 A7 05 00 00 B2` coincide byte a byte com `requestCarTypeSetting(b=5, b2=0)` do carcase **`peugeot/raise`** (`JC/service/impl/carcase/peugeot/raise/CanProtocalUtil.java:393-401`) e do **`peugeot_3008/raise`** (`.../peugeot_3008/raise/CanManager.java:93,304`, tipo fixo `5`). **Classificação: provável** (só há TX; falta o JSON de configuração).
+2. **A caixa fala um protocolo "comum" (provável: Raise tipo `0x7D`)**: o log (confirmado) mostra `openCamera4TurnLight` alternando a cada 0,4 s, e esse método só é chamado, no ramo Peugeot, por `CommonProtocalManager.onGetLightSignal` (§14.3). Que o protocolo comum seja o **Raise `0x7D`** (e não o comum do HiWorld, que também passa por `CommonProtocalManager`) apoia-se só na inferência do TX `FD` (§14.2). Esse protocolo comum preenche **no `CarInfo`** rotação, temperatura do líquido, consumo instantâneo/médio, odômetro, Trip A/B, velocidade, cintos, freio de mão, ACC e portas (§14.4-A). A caixa entregou **ACC=1 e temperatura externa** (STATUS.md:180) e o `-40` de `mCoolantTemp` só é produzível por `byte-40` com byte 0 nesse mesmo código. Logo, **o canal existe; o que falta provar é se a caixa envia rotação/consumo** (não observado).
+3. **TripInfo (consumo/autonomia/Trip A/B do PSA, tipos `0x33-0x35`) fica só na UI interna** (confirmado de novo: `JC/service/impl/carcase/peugeot/raise/CanManager.java:304-307`; nenhuma classe de `sdk/`, `service/abs/` ou `service/outer/` menciona `TripInfo`). Mas o **mesmo conteúdo (consumo, média, autonomia, Trip A/B) existe também no `CarInfo`** pelo caminho comum (sub-tipos 3, 4, 7), que chega ao Shell por tx 17/27. O `NwdCarInfoParser` **já lê** esses campos do Parcel e **os descarta** (`android/.../NwdCarInfoParser.java:16-44,172-209`).
+4. **Capô:** o `peugeot/raise` e o comum Raise preenchem `mFrontCover` (`raise/CanProtocalUtil.java:1058`; `RaiseCommonCanProtocalUtil.java:290`). A frase "capô não monitorado (HiWorld)" (STATUS.md:123, ADR-007) só vale se o analisador for HiWorld: **reclassificar o capô como "não verificado, provável disponível"** e testar abrindo o capô (§14.7).
+5. **Correção a §4.3:** "o tipo `0xA7` não consta em `ProtocalConst` de `peugeot/luzhen`" é verdade, mas `0xA7` é `REQ_CARTYPE_SETTING` em `peugeot/raise`, `peugeot/oudi` e `peugeot_3008/raise` (`.../peugeot/raise/ProtocalConst.java:16`). O quadro periódico **não é "sem dono"**.
+6. **Nenhum byte RX da caixa existe em log** (confirmado, §14.3). Toda afirmação sobre o que a caixa envia é indireta (ACK `FF` e efeitos colaterais).
+7. **Há dois objetos `CarInfo` independentes, publicados de forma intercalada** (confirmado): o do carcase (`static mCarInfo`, `JC/service/impl/carcase/peugeot/raise/CanProtocalUtil.java:44`; só recebe `mstrOuttemp`, `:4455`) vai por `AbsSender.showCarInfo` (`AbsSender.java:501`, chamado em `peugeot/raise/CanManager.java:204-206`); o do protocolo comum (`RaiseCommonCanProtocalUtil.java:39,53`, instância própria) vai por `showCarInfo4CommonData` (`AbsSender.java:582`). Ambos são comparados com o **único** `AbsSender.mCarInfo` (`:559-560`, `:611-614`), então **cada quadro 0x36 e cada quadro 0x7D publica um `CarInfo` diferente**: o do carcase com todo o resto no valor inicial (`mCoolantTemp=0`, `mAccStatus=0`, `mEngineSpeed=-1`…) e o comum com o que já chegou. Só velocidade, rotação e odômetro são mesclados entre os dois (`mCom*`, `AbsSender.java:518-529`). **Consequência para o Shell:** um campo voltando ao valor inicial **não** significa que o valor foi zerado.
+
+### 14.2 Como o analisador Peugeot é escolhido e qual está ativo
+
+**Cadeia de escolha (confirmado, EST):**
+1. `UartConfig.ini` só define porta e velocidade: `key_can_uart=/dev/ttyS4` (`UC:70`), `key_can_uart_bitrate=38400` (`UC:71`), `key_tmps_uart=/dev/ttyS5` (`UC:62`), caminhos de arquivos CAN `mcu_can_path`/`app_can_path` (`UC:86,89`). **Não há chave de fornecedor/carcase.**
+2. A classe do carcase vem de `CanConfig.canManagerClassName` (`JC/service/abs/AbsCanFactory.java:139-182`), lida, em ordem, de: (a) `<ro.nwd.internal.path>/canconfig.xml` (= `/mnt/media_rw/sdcard`, `getprop.txt` das sessões 27 e 29) e `<ro.nwd.config.path>/app/canconfig.xml` (= `/nwdappconfig`) (`JC/service/util/XmlUtil.java:36,40`; `J/com.nwd.can.setting/sources/com/android/utils/utils/NwdConfigUtils.java:11-17`; o backup `nwdappconfig/app` **não tem** `canconfig.xml`, só `CanRuleConfig.xml` e `CanVoiceCommand.xml`); (b) `Settings.System` `can_config_app_cartype_json` (JSON `CanConfig`, `JC/sdk/util/CanConfigUtil.java:179-194`; chave em `JC/sdk/data/define/CanSettingTableKey.java:83`); (c) padrão `...carcase.wellcome.impl.WellcomeManager` (`JC/sdk/data/define/CanConfig.java:20`). Chaves auxiliares: `can_carversion_key` (`CanSettingTableKey.java:77`), `can_current_car_mode` (`:87`).
+3. O protocolo de fio vem do carcase: `getCanProducer().getProtocalProducer()` (`AbsCanFactory.java:262-269`). Peugeot: `raise`=`RAISE_FD` 19200 (`.../peugeot/raise/CanManager.java:730-731`), `oudi`=`RAISE_FD` 19200 (`.../oudi/CanManager.java:294-295`), `peugeot_3008/raise`=`RAISE_FD` 19200 (`.../peugeot_3008/raise/CanManager.java:218-219`), `hiworld`=`HIWORLD_5AA5` 38400 (`:482-483`), `binary`/`simple`/`luzhen`/`xinbas` = `*_2E` 38400. A velocidade da UART é a **do protocolo** (`DataHandler.java:364-366`), não a do `UartConfig` (38400 vs 19200 para Raise: **não verificado qual vale no hardware**).
+4. **Nenhum dos três locais acima foi coletado** (`can_config_app_cartype_json`, `canconfig.xml` e `can_carversion_key` vivem em `/data`, fora do backup de 12 partições: `backups/session_20261127_175531`). **Por isso a escolha é inferida, não lida.**
+
+**Discriminação por TX observado (INF, provável):**
+
+| Observado (L27) | Casa com | Não casa com |
+|---|---|---|
+| Cabeçalho `FD` em todos os TX (`L27:38784` e demais) | família FD: `peugeot/raise`, `oudi`, `3008/raise` (e `luzhen`/`simple` FD de outras marcas) | `hiworld` (`5A A5`), `*_2E` (`2E`) |
+| `FD 06 A7 05 00 00 B2` a cada 5,0 s (263 vezes; `L27:38784` a `54447`; thread `can_req_data`, tid 8513) | `peugeot/raise` (`b=carType 5`, `b2=carVersion 0`, `raise/CanProtocalUtil.java:393-401`; carType 5 = chaves `*_KEEP`, `raise/ProtocalConst.java:150`; versão 0 = chave sem sufixo `_l/_m/_h`, `:168-176`) e `3008/raise` (tipo fixo 5) | `oudi` (`b2` fixo `2`, `oudi/CanProtocalUtil.java:279`) |
+| Período 5 s | `CanReqDataManager.notifyCarType` reenvia a cada `mCarTypeTime*1000` ms (`JC/service/impl/manager/CanReqDataManager.java:214-224`; `can_app_set_cartype_time_key`; `CanRuleConfig.xml:27` traz `cartype_time_settings="255"` = inválido) | |
+| `FD 04 8F 29` e `FD 04 8F 38` (21 e 5 vezes) | `REQ_HOST_SETTING=0x8F` (`raise/CanProtocalUtil.java:790-800`) | |
+| `FD 07 09 0D 00 00 00` e `FD 05 09 0F 05` | tipo `0x09`: **não** consta em `peugeot/raise/ProtocalConst`; origem **não identificada** (`JC/service/impl/manager/CanMcuGainManager.java:132,177` usa `mSettingType=9` para ganho/AMP, mas a ligação com este quadro **não foi verificada**) | |
+
+**Resta ambíguo:** `peugeot/raise` × `peugeot_3008/raise` (mesmo TX). Diferem em RX: o 3008 só aceita `{2,8,41,33,39,51,52,53,54,56}` (`.../peugeot_3008/raise/ProtocalConst.java:30`) contra 28 tipos do `peugeot/raise` (`.../peugeot/raise/ProtocalConst.java:65`). Para a **leitura do computador de bordo não importa**: os dois decodificam `0x33-0x35` com os mesmos offsets (`raise/CanProtocalUtil.java:4551-4627` e `3008/raise/CanProtocalUtil.java:815-870`; o 3008 não decodifica hora nem `mInstantSpeed`). Para o **capô/diagnóstico/alertas** importa. Fecha-se lendo `can_config_app_cartype_json` (§14.7-A).
+
+### 14.3 Quadros RX da caixa vistos nos logs
+
+**Fato central (confirmado):** a caixa CAN **não tem nenhum byte RX em log**. `UartCommunication.readData` não loga (§4.3); `DataHandler.distribution` só imprime o quadro com `CanLog.print`, que é **silencioso** (`sPrintLog` vem de `Settings.System canapp_debug`, padrão 0: `JC/service/util/CanLog.java:19-27,52,79-85`; `DataHandler.java:266`). O único RX impresso é o byte avulso rejeitado por `checkCompleteProtocal==-2` (`J/com.nwd.can.setting/sources/com/android/utils/uart/UartWorker.java:69-75`): `FE` (1 byte), em `L27:52580-52582` (18:25:16, junto do início da ré) e em `diagnostics/session_20261129_122525/radio_102_3/nwd/logcat.txt:39598`. `0xFE` não é cabeçalho FD/FC (`RaiseCanProtocalFD.java:11-12,31-33`): **ruído ou quadro desalinhado**, sem significado inventado.
+
+**Contador indireto (confirmado):** cada quadro recebido, aceito **ou descartado**, gera um ACK `FF` impresso como `nwdapp_UartCommunication: FF` (`DataHandler.java:287,303,315`; `getIsWriteACK()=true` em `RaiseCanProtocalFD.java:84-86`; `writeACK2CanBox`, `AbsCanManager.java:277-282`). Logo `#FF` = nº de quadros RX (inclusive os que o analisador ignora).
+
+| Janela (arquivo) | `FF` (RX) | Cadência | O que acompanha (log) | Leitura |
+|---|---|---|---|---|
+| 11-27 18:02:42 a 18:24 (`L27:40365-52425`; estado do motor **não registrado**) | 32 em ~22 min | esparso (13 no minuto 18:21) | nada | caixa **quieta** quando nada muda; **sem fluxo periódico** nessa janela |
+| 11-27 18:25:15,002 a 18:25:23,189 (`L27:52426-52875`) | **82 em 8,2 s** | ≈10 Hz | `RadarViewNew: showBackCarView` (`L27:52493,52507`); `FD 04 8F 29` TX em `L27:52865` | rajada durante a ré (radar/câmera): **provável** quadros `0x32/0x31` (`raise/CanProtocalUtil.java:207-214`) |
+| 11-27 18:31–18:41 (arquivo `logcat_184209_porta_malas.txt`) | pares de 2 `FF` a 0,2-1,0 s, ~30-40 s entre pares (18:34:02, 18:34:32, 18:35:12, 18:35:50) | evento | nomes dos arquivos (`volante_*`, `porta_*`) coincidem em ordem com os pares | cada ação (volante, porta, farol) produz **2 quadros** (aperta/solta): **provável**, associação só temporal |
+| 11-29 12:16:31 a 12:18:36 (`L29:37756-38959`) | 313 em 126 s | **2,5 Hz constante** (25 por 10 s) | `CarCameraManager: openCamera4TurnLight:true:false` (142×) e `false:false` (143×), alternando a cada 0,4 s (`L29:37757-37771`); `can_gps_speed_range not found!` após cada quadro | **pisca ligado** (confirmado pelo log; o NWD decodificou `z=esquerda`, `z2=direita`; o lado físico **não foi verificado**) |
+| 11-29 12:19:31-33 (`L29`, 24 `FF` em 3 s) | 24 | ≈8 Hz | | rajada tipo ré (**provável**) |
+
+**Mapeamento quadro→efeito (confirmado por código):** pisca = `RaiseCommonCanProtocalUtil.responseBasicInfo` caso 1 (`.../protocal/raise/RaiseCommonCanProtocalUtil.java:248-263`) → `CommonProtocalCallback.onGetLightSignal` → `CommonProtocalManager.java:111-115` → `CarCameraManager.openCamera4TurnLight` (log em `CarCameraManager.java:1386`). No ramo Peugeot não há outro chamador (`grep openCamera4TurnLight` só acha `CommonProtocalManager` e carcases `proton`). `RaiseCanProtocalFD.isCommonData` (`:124-127`) devolve verdadeiro para o **tipo `0x7D` ou `0x7E`** (índice 2 do quadro); `0x7E` não tem tratamento em `receiveData` (`RaiseCommonCanProtocalUtil.java:431-443`): **descartado em silêncio**. **Conclusão (provável):** a caixa envia quadros `FD len 7D 01 <bits>` na cadência do pisca.
+
+**Ciclo de decisão por quadro RX** (`AbsCanManager.responseDataFilter`, `JC/service/abs/AbsCanManager.java:206-230`; `DataHandler.java:265-316`): 1º `0x2E 0x69` = atualização de caixa; 2º tipo `0x7D/0x7E` = comum (`filtro 3`, vai a `CommonProtocalManager.receiveCanData`, `:303-306`); 3º tipo na lista `responseDataTypes` do carcase = tratado (`filtro 1`, `carcase.receive`); 4º **qualquer outro tipo = descartado** (`filtro 0`; só vira linha no `LogView`). Lista do `peugeot/raise`: `1,2,33,34,41,49,50,51,39,52,53,54,79,56,58,64,59,63,61,65,84,57,55,85,86,127,67,78`. **Sim: há quadros RX que o analisador descarta** (tudo fora dessa lista e de `0x7D`); como não há bytes, **não se sabe quais tipos chegam** (não verificado).
+
+### 14.4 Decodificação por analisador
+
+**A) Protocolo comum Raise, tipo `0x7D`, sub-tipo = `d0`** (`RaiseCommonCanProtocalUtil.java:206-366`; vai ao **`CarInfo`** → `AbsSender.showCarInfo4CommonData`, `JC/service/abs/AbsSender.java:582-624`). Divisão `/N` é **inteira** (`beiqi_ec/raise/CanProtocalUtil$$ExternalSyntheticOutline0.java`: `int/int`), então valores com decimais perdem a parte fracionária (**provável**; unidades não declaradas no código):
+
+| sub (`d0`) | Campo `CarInfo` | Offsets/escala | Linhas |
+|---|---|---|---|
+| `1` | `mLeftTurnSignal`/`mRightTurnSignal`/`mHazardWarningSignal` | `d1` bit4=esq., bit3=dir.; ambos=pisca-alerta | `:248-263` |
+| `2` | `mRainWipwerLevel` | `d1 & 7` | `:264-266` |
+| `3` | `mInstantanSpeed`, `mEquallySpeed`, `mSpeedUnit` | `d1-2` LE16 `/100`; `d3-4` LE16 `/100`; `d5` | `:267-272` |
+| `4` | `mDrivingMile`, `mCanDriverMileage`, `mTRIPAMile`, `mTRIPBMile` | `d1-3` LE24 (cru); `d4-5` LE16 `/10`; `d6-8` LE24 `/10`; `d9-11` LE24 `/10` | `:274-280` |
+| `5` | `DoorInfo` (portas, **capô**) | `d1` bits 7=FR, 6=FL, 5=BR, 4=BL, 3=porta-malas, 2=capô | `:282-294` |
+| `6` | `mSafetyBelt`, `mFrontRightSafetyBelt`, `mAccStatus`, `mBigLamps`, `mHandbrake`, `mGear` | `d1` bits 5,4,3,2,0; `d2`=código de marcha (`getGear`, `:401-423`) | `:295-304` |
+| `7` | `mInstantanOil`, `mAverageOil`, `mOilConsumptionUnit` | `d1-2` LE16 `/10`; `d3-4` LE16 `/10`; `d5` | `:305-311` |
+| `8` | ângulo do volante | `d1-2` LE16 com sinal | `:312-321` |
+| `9` | `mWaterTemp`, `mstrOuttemp`, `mCoolantTemp` | `d1`-40; `d2`-40 (texto `"NN℃"`); `d3`-40 | `:322-328` |
+| `10` | `mEngineSpeed` (rpm) | `d1-2` LE16 `/4` | `:329-333` |
+| `11` | `mBatteryVoltage` | `d1-2` LE16 `/1000` (inteiro: volts inteiros) | `:334-338` |
+| `12`/`13` | pulsos de pneu / travas e teto solar | | `:339-361` |
+| `0x80`,`0x8F`,`0xF0`,`0xF1` | tecla do painel, versão da caixa (texto), central | | `:210-246` |
+
+**B) `peugeot/raise` (tipos específicos PSA)**, decodificados em `.../peugeot/raise/CanProtocalUtil.java` (despacho `:164-266`):
+
+| Tipo | Conteúdo | Offsets/escala | Destino | Linhas |
+|---|---|---|---|---|
+| `0x33` (51) TripInfo p.0 | consumo instantâneo, autonomia, distância, hora, velocidade | `d0-1` BE16 `/10` (>300 → -1) = `mInstantOilConsumption`; `d2-3` BE16 (>2000 → -1) = `mCanDriverMileage`; `d4-5` BE16 (>6000 → -1) = `mDistanceMileage`; `d6,d7,d8` = h:m:s (`0xFF`="--") em `mStartStopTime`; `d9-10` BE16 `/100` = `mInstantSpeed` | **só UI** (`onGetTripInfo`, `CanManager.java:304-307`) | `:4551-4593` |
+| `0x34` (52) Trip A | consumo médio, velocidade média, distância | `d0-1` BE16 `/10` (>300 → -1); `d2-3` BE16 (>250 → -1); `d4-5` BE16 (>9999 → -1) | só UI | `:4594-4610` |
+| `0x35` (53) Trip B | idem | idem | só UI | `:4611-4627` |
+| `0x36` (54) temp. externa | `mstrOuttemp` | `d0`: bit7=sinal (valor `-(d0&127)`), senão `d0&127`, inteiro, `"NN℃"` | **`CarInfo`** (`showCarInfo`, `CanManager.java:204-206`) | `:4444-4457` |
+| `0x38` (56) corpo | portas **e capô**, configurações | `d0` bits 7=FL, 6=FR, 5=BL, 4=BR, 3=porta-malas, 2=capô | `DoorInfo`, `CentralState` | `:1049-1108` |
+| `0x37` (55) / `0x3A` (58) | alertas e diagnóstico PSA (mapas `mWarningMap`/`mDiagnosticInfoMap`) | | UI e popup (`AppStartHelper.startCanApp("feature_diagnosis_settings")`, `CanManager.java:296-301`) | `:53-170`, `:4368`, `:4632` |
+| `0x3D`(61)/`0x3B`(59)/`0x3F`(63) | velocidade de cruzeiro/memória | | UI | `:4513-4546` |
+
+Nenhum tipo do `peugeot/raise` preenche `mEngineSpeed`, `mCoolantTemp`, `mOilSurplus` (nível), `mOilLowWarning` nem `mDrivingMile` no `CarInfo`: **só o caminho comum (A)** o faz. O nível de combustível não é setado por **nenhum** analisador Peugeot (`grep mOilSurplus =` só acha VW/Audi/Renault).
+
+**C) Alternativos** (só relevantes se a configuração real for outra; todos preenchem **só** `mstrOuttemp` no `CarInfo`, exceto `binary`):
+- `peugeot/hiworld` (5AA5): TripInfo nos tipos `0x13/0x14/0x15` (19/20/21): `0x13` = `d0-1` BE16 `/10` (consumo instantâneo) e `d2-3` BE16 (autonomia); `0x14/0x15` = `d0-1` BE16 `/10` (consumo médio), byte `d3` (velocidade média, `0xFF` inválido), `d4-5` BE16 (distância) (`.../hiworld/CanProtocalUtil.java:1329-1384`); temp. externa vem do quadro de A/C `d11*0,5-40` (`:1037-1042`); **não** tem rpm. Comum HiWorld: tipos `0x1A/0xD7/0x5E` (`HWCanProtocal5AA5.java:141-144`, não lido em detalhe).
+- `peugeot/binary` (2E): **único** com `mInstantanSpeed`/`mEngineSpeed` direto no `CarInfo` (`.../binary/CanProtocalUtil.java:446-448`; tipos `IND_CAR_SPEED_INFO=22`, `IND_ENGINE_SPEED_INFO=23`, `ProtocalConst.java:41,50`). Hipótese descartada pelos TX (`FD`).
+- `oudi`, `simple`, `luzhen`, `xinbas`: TripInfo só UI; temp. externa em `CarInfo`.
+
+### 14.5 Caminhos de leitura para o Shell (somente leitura)
+
+| # | Caminho | O que entrega | Veredito |
+|---|---|---|---|
+| a | `ICanRemote4OuterFeature` tx 17/27 (`addCarInfoCallBack`/`addCanCarInfoCallBack`), já na lista de permissão (ADR-006) | `CarInfo` completo (Parcel de ~100 campos). Com tx 27 registrado, `isNewCanCarInfo()` (`AbsFeature.java:213-216`) faz o serviço enviar o objeto (`CanRemote4AppFeature.java:58-87`, `onDistributeCarInfo`); sem ele, bytes legados `0x6E 0x02…` por `onDistributeCanData` (`:89-196`) | **confirmado** como canal (e, por inferência do log, **não suprimido**: o código alcança `can_gps_speed_range` depois de ler `can_config_obd_speed`, `can_config_speed` e `can_config_speed_source` com `getIntValue` sem padrão, que registra `"X not found!"` quando a chave falta, `CanSettingTableKey.java:180-186`; nenhuma dessas três aparece como ausente em L27/L29, então as chaves existem e as duas flags de OBD não valem 1); **só emite quando o `CarInfo` muda** (`CarInfo.isEquals`, `AbsSender.java:610-614`) e **não** quando `can_config_obd_speed==1` ou `can_config_speed==1` (o caminho comum retorna antes, `:591-593`) |
+| b | `TripInfo` | só `responseTripInfo` → UI | **sem caminho remoto** (confirmado) |
+| c | `onDistributeCanData` com tipos além de 3 | `handleData` roteia `bArr[1]` = 1 A/C, 2 CarInfo, 3 portas, 4 radar, 6, 7, 10, 11; `bArr[0]!=0x6E` vai a `addCanDataCallBack` (`CanRemote4AppFeature.java:100-130,132-197`). **Todos os `distribution(byte[])` do serviço são saídas de `RemoteProtocalPack`** (greps em `AbsSender`, `CarCameraManager`, `CommonProtocalManager`); **o quadro FD cru não é encaminhado** | **não há bytes crus pelo Binder** (confirmado) |
+| d | Broadcast/Settings/ContentProvider de computador de bordo | `Settings.System` só traz configuração (`can_*`); nenhum broadcast de consumo/rpm no catálogo; `can_door_show_state`/`ACTION_CAN_DOOR_STATE_CHANGE` são estado de tela (§4.3) | **não encontrado** |
+| e | logcat com quadros crus | só com `canapp_debug=1` (`CanLog.java:19-27`; `DataHandler.java:266`) | **exige escrita em `Settings.System`**: fora do somente-leitura, precisa de autorização/ADR (§14.7-E). Nada grava `canapp_debug` em nenhum APK NWD (grep) |
+| f | `LogView` (tela de depuração da NWD) mostra hex por categoria (`DataHandler.printLog`, `:668-677,740-745`) | quadros RX com a categoria (`getDataCategory`, `raise/CanManager.java:736-775`) e os descartados (filtro 0) | abre-se pelo botão `btn_debug` em `CanFactoryActivity.java:1008` e pelo diálogo de falha de `CanHelpActivity.java:251`. **Ação do usuário na UI da NWD**, sem comando nosso; **risco:** a mesma tela tem botões que alteram tipo de dispositivo (`onDeviceTypeChanged`, `:1000-1003`), então só pressionar `btn_debug` (**não verificado** se pede senha) |
+| g | `ACTION_CAN_DEBUG_CMD` | injeta quadro falso em `distribution` (`DataHandler.java:88-121`) | **superfície de escrita: PROIBIDO** (contaminaria o `CarInfo` com dado falso) |
+
+**(b) A caixa envia rpm/temperatura do motor?** **Não verificado, e sem dado cru.** Indícios: (1) o caminho comum existe e chega (pisca, ACC); (2) `rpm=-1` é o valor **inicial** do `CarInfo` (`JC/sdk/data/CarInfo.java:202`), então rpm=-1 significa "o sub-tipo 10 nunca chegou"; (3) `mCoolantTemp` não tem valor inicial (float 0) e só é gravado por `byte-40` (`:324-326`). **Leitura mais simples do "clt=-40/0" do STATUS.md:181 (provável):** são os **dois objetos `CarInfo` alternando** (item 7 de 14.1): o comum com `-40` (sub-tipo 9 chegou com o byte do líquido = 0) e o do carcase com `0` (nunca preenchido). Alternativa: `-40`/`0` serem `mCoolantTemp`/`mWaterTemp` do mesmo objeto (o dado cru e a ordem de chegada não foram guardados); (4) ACC=1 só é gravado pelo sub-tipo 6 (`:300`): se o ACC=1 veio do `CarInfo`, o sub-tipo 6 chegou (cintos, freio de mão, marcha vêm juntos). **A caixa parece mandar o quadro de temperatura (com o líquido zerado) e não mandar o de rotação.** Isto é coerente com uma caixa Raise genérica que só preenche o que o carro expõe no barramento ligado a ela (não verificado qual).
+
+### 14.6 Alternativas se a caixa não enviar (OBD e reconstrução)
+
+**OBD ELM327 (padrão SAE J1979 / ISO 15031-5), já no repositório:** PIDs `0x04,0x05,0x0C,0x0D,0x0F,0x10,0x11,0x2F,0x42,0x46` (`android/.../Obd2Decoder.java:40-49`; `toolkit/obd_elm.py:29-31`; lista de comandos permitida `ALLOWED_COMMANDS`, `:30`): carga, temp. do líquido (`A-40`), rpm (`(256A+B)/4`), velocidade, temp. de admissão, **MAF** (`(256A+B)/100` g/s), TPS, **nível de combustível** (`A*100/255`), tensão do módulo, temp. externa. **Tudo padrão.** Não é padrão: consumo instantâneo/médio, autonomia e Trip A/B **do painel PSA**, que são calculados no BSI/painel e circulam em quadros proprietários do barramento do carro (a própria caixa Raise os decodifica, `0x33-0x35`). Não há PID padrão; identificadores/DIDs PSA **não estão no repositório e não devem ser inventados**.
+
+**Reconstruir o computador de bordo no Shell a partir de OBD padrão (estimativa, rotular como tal):**
+- **Distância** = integral de `v` (PID `0x0D`, inteiro km/h; amostrar ≥1 Hz) **ou** GPS; **tempo** = soma dos intervalos; **velocidade média** = distância/tempo (o PSA pode contar só tempo em movimento: **não verificado**).
+- **Consumo instantâneo:** `L/h = MAF[g/s]*3600 / (AFR*ρ)`. **Só vale para gasolina estequiométrica** (AFR≈14,7; ρ≈0,72-0,76 kg/L, valores de engenharia gerais, **não verificados nesta sessão**). `L/100 km = (L/h)/v*100` (indefinido parado: mostrar L/h). **Flex:** AFR depende da mistura (o resultado erra); **diesel:** funciona em mistura pobre, a fórmula por MAF **não vale**: usar taxa de combustível do motor (PID `0x5E`, `L/h=(256A+B)/20`, SAE J1979:2012, **só se a ECU declarar suporte**). O repositório **não registra o motor do carro**: **não verificado**.
+- **Consumo médio** = soma de litros/soma de km desde o último "zerar" (estado **do Shell**, não do carro; não lê nem zera o Trip do PSA).
+- **Autonomia** = (`0x2F` × capacidade do tanque) / consumo médio recente. **A capacidade do tanque não está no repositório** (pedir ao usuário; não inventar). Nível PID `0x2F` muitas vezes é lento/oscilante.
+- **Fontes:** SAE J1979 / ISO 15031-5 (tabela de PIDs; resumo público em en.wikipedia.org/wiki/OBD-II_PIDs, **não consultado** aqui; fórmulas dos PIDs implementados conferem com `Obd2Decoder.java`).
+- **PIDs suportados:** medir primeiro `0100/0120/0140/0160` (bitmaps); o `obd_elm.py` só permite `01xx` dos PIDs conhecidos (`:29-31`).
+
+**"Reconstruir e interpretar o CAN" (rota do usuário):** duas variantes, **nenhuma disponível hoje**:
+1. **Pelo que a NWD já decodifica** (preferida): obter o `CarInfo` completo (§14.5-a), os campos já saem interpretados (rpm/consumo/Trip) sem tocar no CAN. Falta só **provar que a caixa os envia** (§14.7).
+2. **Sniffer passivo no barramento do carro** (OBD pinos CAN, ELM327 em modo monitor `ATMA`/`STMA`, ou transceiver externo em modo "listen only"): exigiria (i) **ADR novo** (modo monitor não está em `ALLOWED_COMMANDS`, `obd_elm.py:30`); (ii) saber **qual barramento e taxa** (o esquema elétrico do 308 e a topologia do gateway **não estão no repositório**: **não verificado**; o OBD do PSA pode ou não expor o barramento onde o painel publica o trip); (iii) correlação manual quadro↔painel. Não recomendado antes de 14.7.
+
+### 14.7 Plano de captura em campo (SOMENTE LEITURA)
+
+**Pré-requisito comum:** o usuário religa o ADB Wi-Fi; só comandos de leitura (`settings get`, `dumpsys`, `logcat -d`), nunca `settings put`/`setprop`/`am broadcast`/`input`. Com **motor ligado e carro andando**, em local seguro e com um passageiro anotando o painel.
+
+**A. Fechar o analisador ativo (rápido, parado):** com os scripts `10_observe_nwd`/`settings get system` (padrão já usado): `can_config_app_cartype_json` (contém `canManagerClassName`, `carVersionKey`, `canUartBitrate`), `can_carversion_key`, `can_current_car_mode`, `can_app_set_cartype_time_key`, `can_config_speed_source`, `can_config_speed`, `can_config_obd_speed`, `can_gps_speed_range`. **Resultado esperado:** classe `...carcase.peugeot.raise.CanManager` (ou `peugeot_3008.raise`/`oudi`/outra). Também: `ls` do armazenamento interno por `canconfig.xml` (somente listagem). **Fecha 14.2 e o capô.**
+
+**B. Dump cru do `CarInfo` (o passo que fecha a pergunta rpm/consumo):** com o provider `nwd_can` (tx 17/27, já permitido), registrar **todos** os campos do Parcel (hoje `NwdCarInfoParser.parse` guarda 12 e descarta o resto, `:172-209`) e salvar, a cada mudança, `timestamp + valores brutos` **sem decodificar nem filtrar sentinelas** (`-1`, `0`, `-40` ficam visíveis). **Pedido ao `android-developer`** (fora do escopo desta análise; **atenção ao item 7 de 14.1**: gravar a **ordem de chegada** e aplicar regra de "último valor não-sentinela por campo", senão `coolantC` do Shell alterna entre `-40` e indisponível): ampliar o parser para reter `mDrivingMile`, `mCanDriverMileage`, `mTRIPAMile`, `mTRIPBMile`, `mInstantanOil`, `mAverageOil`, `mOilConsumptionUnit`, `mEquallySpeed`, `mWaterTemp`, `mSafetyBelt`, `mBigLamps`, `mBatteryVoltage` e exibir/gravar um **dump bruto** na tela Diagnóstico (marcado como dado real, nunca simulado). Rodar: (1) parado, motor desligado/ACC; (2) motor ligado em marcha lenta (~700 rpm); (3) 2000-2500 rpm parado; (4) andando, velocidade constante e variando; (5) trocar a página do computador de bordo no painel do carro e anotar valores.
+- **Critérios:** `mEngineSpeed` sai de `-1` e acompanha o painel → a caixa envia rpm (sub-tipo 10); se continuar `-1` → **não envia** (OBD). `mCoolantTemp`/`mWaterTemp` seguindo o painel (90 °C) ou ficando `-40/0`. `mInstantanOil`/`mAverageOil`/`mTRIPAMile`/`mDrivingMile` mudando com a direção.
+
+**C. Contadores de `FF` (somente logcat, sem mexer em nada):** capturar `logcat -d -v threadtime` filtrado por `nwdapp_UartCommunication`, `CarCameraManager`, `GpsSpeedParser`, `W can` durante B. Medir `#FF`/s por situação (parado, rpm 2000, andando, pisca, ré). Se **andando** os `FF` surgirem em cadência (ex.: 1-10 Hz) **sem** pisca, a caixa **envia** fluxo (qual tipo, ainda desconhecido). Se não houver `FF` além dos eventos, a caixa **não envia fluxo periódico** de rpm/velocidade. Observação adicional: `can_gps_speed_range not found!` aparece após cada quadro comum **enquanto a velocidade CAN é 0** (substituição por GPS, `AbsSender.java:599-606`); **sumir** com o carro andando indica velocidade CAN >0 chegando, **mas só se `can_config_speed_source != 2`** (com `2` o GPS é usado sempre, `AbsSender.java:599-600`): ler primeiro 14.7-A.
+
+**D. Tela de depuração da NWD (ação do usuário, sem comando nosso):** tela de fábrica da CAN (`CanFactoryActivity`, botão `btn_debug`, `CanFactoryActivity.java:1008`; o **caminho de menu até ela não foi verificado**); fotografar a lista hex com o filtro `todos`, andando e parado. Cada linha traz a **categoria** (`title_trip`, `title_out_temp`, `title_radar`…; `raise/CanManager.java:736-775`) e os quadros **descartados** (filtro 0). Dá os **bytes RX reais** por tipo. Registrar também a **página "versão da caixa"** (`responseCanVersion`, `raise/CanProtocalUtil.java:1045`) e a página de computador de bordo da NWD (`TripFragment`), que mostra os mesmos valores já decodificados. Cuidado: não tocar nos controles de tipo/dispositivo da mesma tela.
+
+**E. Se (D) não bastar (exige decisão/ADR):** gravar `Settings.System canapp_debug=1` por ADB faria `CanLog.print` imprimir **cada quadro RX em hex** no logcat (tag `CAN`, `DataHandler.java:266`). É **escrita de configuração** (reversível: voltar a 0), portanto **só com autorização explícita do usuário/ADR**; **não** usar `ACTION_CAN_DEBUG_CMD`.
+
+**F. Capô/portas (1 minuto):** abrir o capô e cada porta, com o `DoorCallBack` (tx 11/12, ADR-007) ligado e o dump B; se `DoorInfo` bit 2 variar, o analisador preenche o capô (confirma raise/comum).
+
+### 14.8 Tabela campo → origem → caminho de leitura → classificação
+
+Legenda do caminho: **CarInfo** = tx 17/27 (somente leitura, já permitido); **UI-só** = sem caminho remoto; **OBD** = ELM327 padrão. "Decodificação" = o que o código da NWD faz; "A caixa envia?" depende do dump B/D.
+
+| Campo | Origem na NWD (tipo; offset; escala) | Caminho de leitura | Decodificação | A caixa envia? | Observado |
+|---|---|---|---|---|---|
+| Velocidade | comum sub 3 `d1-2` LE16/100 (`RaiseCommon…:267-272`); `0x33 d9-10` BE16/100 (UI) | CarInfo (`mInstantanSpeed`); pode ser **substituída por GPS** (`AbsSender.java:546-552` (carcase) e `:599-606` (comum)) | confirmado | não verificado | Shell recebe valor; origem (CAN×GPS) ambígua |
+| Rotação | comum sub 10 `d1-2` LE16/4 (`:329-333`); `binary` tipo 23 | CarInfo (`mEngineSpeed`) ou OBD `0x0C` | confirmado | **provável que NÃO** (`-1` com motor ligado) | `-1` a 2000 rpm (STATUS.md:181) |
+| Temp. do líquido | comum sub 9 `d3`-40 e `d1`-40 (`:322-328`) | CarInfo (`mCoolantTemp`/`mWaterTemp`) ou OBD `0x05` | confirmado | **provável que chega zerado** (`-40`) ou dois objetos alternando (14.1-7) | `-40/0` com 90 °C no painel |
+| Temp. externa | `0x36 d0` (sinal bit7, int °C) (`raise/CanProtocalUtil.java:4444-4457`); comum sub 9 `d2`-40 | CarInfo (`mstrOuttemp`) | confirmado | **confirmado** | 18 °C = painel (STATUS.md:180) |
+| Consumo instantâneo | `0x33 d0-1` BE16/10 (UI); comum sub 7 `d1-2` LE16/10 | **UI-só** (TripInfo); CarInfo `mInstantanOil` | confirmado | não verificado | nunca lido (parser descarta) |
+| Consumo médio | `0x34/0x35 d0-1` BE16/10 (UI); comum sub 7 `d3-4` | UI-só; CarInfo `mAverageOil` | confirmado | não verificado | idem |
+| Autonomia | `0x33 d2-3` BE16 (>2000 inválido) (UI); comum sub 4 `d4-5` LE16/10 | UI-só; CarInfo `mCanDriverMileage` | confirmado (nome; unidade km **provável**) | não verificado | idem |
+| Distância/viagem atual | `0x33 d4-5` BE16 (UI) | UI-só | confirmado | não verificado | idem |
+| Trip A/B (média, distância) | `0x34/0x35 d2-3,d4-5` BE16 (UI); comum sub 4 `d6-8,d9-11` LE24/10 | UI-só; CarInfo `mTRIPAMile`/`mTRIPBMile` (**só distância**) | confirmado | não verificado | idem |
+| Velocidade média Trip | `0x34/0x35 d2-3` BE16 (>250 inválido) (UI); comum sub 3 `d3-4` | UI-só; CarInfo `mEquallySpeed` | confirmado | não verificado | idem |
+| Tempo stop-start | `0x33 d6-8` (h,m,s) (UI) | UI-só | confirmado | não verificado | idem |
+| Odômetro | comum sub 4 `d1-3` LE24 (cru, unidade não declarada) | CarInfo `mDrivingMile` | confirmado; unidade **não verificada** | não verificado | idem |
+| Nível de combustível | **nenhum analisador Peugeot/comum o grava** (`mOilSurplus`) | OBD `0x2F` | n/a | **provável que NÃO** | — |
+| Aviso de reserva | `mOilLowWarning` não gravado; alertas PSA em `0x37` (UI/popup) | UI-só; OBD `0x2F` (limiar nosso) | n/a | não verificado | — |
+| Tensão da bateria | comum sub 11 `d1-2` LE16/1000 (**divisão inteira**) | CarInfo `mBatteryVoltage`; OBD `0x42` | confirmado | não verificado | — |
+| Luzes de pisca | comum sub 1 `d1` bits 4/3 (`:248-263`) | CarInfo; efeito observável em `CarCameraManager` | confirmado | **confirmado** (log: o NWD decodificou "esquerda"; o lado físico não foi verificado) | L29:37757-38959 |
+| Faróis | (MCU) `ACTION_ILL_STATE_CHANGE`; comum sub 6 bit2 `mBigLamps` (farol alto?, **não verificado**) | broadcast MCU (confirmado); CarInfo | MCU confirmado | MCU sim; CAN não verificado | STATUS.md:140 |
+| Cintos | comum sub 6 `d1` bits 5,4 | CarInfo `mSafetyBelt`/`mFrontRightSafetyBelt` | confirmado | **provável** (se ACC veio do CarInfo) | sem dump |
+| Freio de mão | comum sub 6 `d1` bit0 | CarInfo `mHandbrake` | confirmado | **não verificado** (o `mcu_hand_break` do MCU ficou 0; o CarInfo não foi inspecionado) | 2 `FF` na troca (L27, provável) |
+| ACC | comum sub 6 `d1` bit3 | CarInfo `mAccStatus` | confirmado | **provável** | ACC=1 (STATUS.md:180) |
+| Marcha/ré | comum sub 6 `d2` (`getGear`) | CarInfo `mGear`; ré por MCU (confirmado) | código NWD, não PSA | não verificado | — |
+| Portas | comum sub 5; `0x38`; ambos com **capô** | DoorCallBack tx 11/12 (ADR-007) | confirmado | portas sim; **capô não verificado** | FL/FR reais |
+| Alertas/diagnóstico PSA | `0x37`, `0x3A` | UI-só | confirmado | não verificado | — |
+| Ré/radar | `0x31/0x32`; comum tipo 37 | DoorCallBack-like (`addRadarCallBack`, fora da lista de permissão) | confirmado | **confirmado** (82 `FF` em 8 s) | L27:52426-52875 |
+
+### 14.9 Lacunas e decisões
+
+1. **Decisão ao arquiteto:** reclassificar "caixa HiWorld" (STATUS.md:158, ADR-007, §12) como **hipótese refutada pelo TX** (provável Peugeot Raise-FD) e o capô como "não verificado, provável disponível". **Não editei** STATUS/ADR.
+2. **Pedido de código:** reter e gravar todos os campos do `CarInfo` (§14.7-B). Sem isso, rpm/consumo permanecem "não verificado".
+3. **Dado que decide tudo:** os três itens de §14.7-A, o dump B e (opcional) as fotos de D.
+4. **Risco de leitura incorreta:** divisão inteira em consumo e tensão (resolução baixa), velocidade podendo vir do GPS, `0` ambíguo (não preenchido × valor).
+5. **Baud 19200 × 38400** e origem dos tipos `0x09` TX: não verificados.

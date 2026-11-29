@@ -13,7 +13,7 @@
 1. **Portas:** a lista de permissões do `NwdTxGuard` passa a incluir **11 e 12**, além de 17, 18, 27 e 28. O tx 1 **de saída** (`sendCanData`) continua recusado. O tx 1 **de entrada** no nosso callback é só recepção e é aceito apenas do uid da NWD, como no ADR-006.
    - O quadro só é decodificado se o prefixo for exatamente `6E 03 01` e o tamanho bater; qualquer outra coisa vira UNKNOWN.
    - Sem estado inicial: cada abertura fica UNKNOWN até o primeiro quadro.
-   - O capô fica UNKNOWN com a caixa HiWorld até ser observado em campo.
+   - O capô fica UNKNOWN até ser observado em campo. *(Errata de 2026-11-29: a caixa provavelmente **não** é HiWorld e sim do protocolo Raise, cujo analisador preenche o capô; NWD_REVERSE_ENGINEERING §14. Manter UNKNOWN até ver o bit 2 com o capô aberto.)*
 2. **BT e rádio:** só **exibição**. Ler `Settings.System` e receber broadcasts passivos (título/artista, estado A2DP/chamada, frequência FM).
    - **Proibido:** enviar qualquer broadcast da NWD (inclusive `ACTION_QUERY_A2DP_ID3` e `A2DP_CONTROL_COMMAND`), fazer bind em `BTService`/`RadioService` e ler os providers `com.nwd.bt.provider`/`com.visualframe.btphone` (agenda, SMS).
    - Os comandos continuam nos apps da NWD, abertos por Intent.

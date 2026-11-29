@@ -155,7 +155,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Testes:** JVM 176/176, lint e `assembleEvalDebug` OK. Ainda não visto na central.
 
 ### 2026-11-27 20:00 — Encerramento: computador de bordo, caixa HiWorld e próximos passos
-- **Caixa CAN identificada (provável, por evidência):** é do tipo **Peugeot HiWorld**.
+- **Caixa CAN identificada (provável, por evidência):** é do tipo **Peugeot HiWorld**. *(Errata de 2026-11-29: hipótese refutada pelo TX `FD 06 A7…`, que é do protocolo Raise; ver NWD_REVERSE_ENGINEERING §14.)*
   - No código da NWD, o analisador HiWorld só preenche `mstrOuttemp` no `CarInfo`. Na central chegou exatamente a temperatura externa (18 °C, confere com o painel) e nada de rotação.
   - O analisador "binary", que preenche `mEngineSpeed`, não é o que está em uso.
 - **Computador de bordo:** a NWD recebe da caixa consumo instantâneo, autonomia e Trip A/B (consumo médio, velocidade média e distância) em `TripInfo`.
