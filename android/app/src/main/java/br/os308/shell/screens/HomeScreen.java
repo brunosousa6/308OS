@@ -9,11 +9,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Apps;
 import br.os308.shell.core.BrandPack;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
-import br.os308.shell.projection.ProjectionHub;
+import br.os308.shell.projection.UsbPhone;
+import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.VehicleApi;
@@ -37,6 +39,7 @@ public final class HomeScreen extends Screen {
     private CarHero hero;
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
+    private final UsbPresence.Listener usbListener = m -> updateAutoState();
 
     public HomeScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -154,23 +157,33 @@ public final class HomeScreen extends Screen {
         return f;
     }
 
+    /** Atalho do Android Auto: toque abre o Headunit Reloaded (tela cheia, pela intent de launcher); a seta abre os detalhes. */
     private View autoCard() {
         LinearLayout c = ui.row();
         c.setBackground(ui.cardBg(ui.p.surface));
-        c.setPadding(ui.dp(18), 0, ui.dp(18), 0);
+        c.setPadding(ui.dp(18), 0, 0, 0);
         c.setClickable(true);
-        c.setOnClickListener(v -> host.show("auto"));
+        c.setOnClickListener(v -> Apps.launch(host, Apps.HUR));
         ImageView ic = new ImageView(ui.ctx());
         ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
         c.addView(ic, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
         LinearLayout t = ui.col();
         t.addView(ui.text("Android Auto", 21, ui.p.text, true));
         autoState = ui.label("");
+        autoState.setMaxLines(2);
         t.addView(autoState);
         c.addView(t, ui.margins(Ui.weight(1), 16, 0, 0, 0));
-        TextView arrow = ui.text("›", 34, ui.p.textDim, false);
-        c.addView(arrow);
+        TextView arrow = ui.text("›", 34, ui.p.textDim, false);   // detalhes (backends/estado), separado do atalho
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setPadding(ui.dp(14), 0, ui.dp(18), 0);
+        arrow.setClickable(true);
+        arrow.setOnClickListener(v -> host.show("auto"));
+        c.addView(arrow, new LinearLayout.LayoutParams(ViewWrap.WRAP, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         return c;
+    }
+
+    private void updateAutoState() {
+        if (autoState != null) autoState.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
     }
 
     private void applyLogo() {
@@ -184,6 +197,7 @@ public final class HomeScreen extends Screen {
     public void onShow() {
         music.attach();
         hero.onShow();
+        UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
     }
@@ -192,6 +206,7 @@ public final class HomeScreen extends Screen {
     public void onHide() {
         music.detach();
         hero.onHide();
+        UsbPresence.get(host).detach(usbListener);
     }
 
     @Override
@@ -226,7 +241,6 @@ public final class HomeScreen extends Screen {
             alert.setTextColor(ui.p.textDim);
             alertSub.setText(h1.isEmpty() ? "Fonte sem informação de portas" : h1);
         }
-        if (autoState != null) autoState.setText(AutoScreen.stateName(ProjectionHub.get(host, host.prefs()).active().state()));
     }
 
     /** Evita importar ViewGroup só para a constante. */

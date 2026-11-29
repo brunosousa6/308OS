@@ -16,6 +16,8 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.projection.ProjectionBackend;
 import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.projection.SimulatedProjection;
+import br.os308.shell.projection.UsbPhone;
+import br.os308.shell.projection.UsbPresence;
 
 /**
  * 308 Connect — estado da projeção por backend (indisponível · receptor externo · simulado).
@@ -24,7 +26,8 @@ import br.os308.shell.projection.SimulatedProjection;
 public final class AutoScreen extends Screen {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<TextView> selectors = new ArrayList<>();
-    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn;
+    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt;
+    private final UsbPresence.Listener usbListener = m -> { if (usbTxt != null) usbTxt.setText(UsbPhone.status(m)); };
     private ProjectionHub hub;
     private boolean shown;
     private final Runnable tick = new Runnable() {
@@ -97,6 +100,8 @@ public final class AutoScreen extends Screen {
         tips.addView(ui.title("Conexão"));
         tips.addView(ui.label("USB com fio é o caminho observado na coleta (hipótese a validar no carro); sem fio é limitado e não verificado."),
                 ui.margins(ui.matchW(), 0, 6, 0, 0));
+        usbTxt = ui.body("");   // leitura passiva da lista USB (sem abrir o aparelho); não diz se o HUR está em execução
+        tips.addView(usbTxt, ui.margins(ui.matchW(), 0, 8, 0, 0));
         tips.addView(ui.button("Bluetooth (telefone NWD)", false, v -> Apps.launch(host, Apps.NWD_PHONE)), ui.margins(ui.matchW(), 0, 10, 0, 0));
         tips.addView(ui.button("Ajustes de Wi-Fi", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
         tips.addView(ui.button("Ajustes de Bluetooth", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
@@ -143,6 +148,7 @@ public final class AutoScreen extends Screen {
     @Override
     public void onShow() {
         shown = true;
+        UsbPresence.get(host).attach(usbListener);
         refresh();
         handler.postDelayed(tick, 1000);
     }
@@ -150,6 +156,7 @@ public final class AutoScreen extends Screen {
     @Override
     public void onHide() {
         shown = false;
+        UsbPresence.get(host).detach(usbListener);
         handler.removeCallbacks(tick);
     }
 }

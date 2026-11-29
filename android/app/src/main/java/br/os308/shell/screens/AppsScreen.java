@@ -18,11 +18,16 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.UsbPhone;
+import br.os308.shell.projection.UsbPresence;
+import br.os308.shell.widget.Icon;
 
 /** Menu de aplicativos (todos os apps com LAUNCHER). Ícones carregados em segundo plano. */
 public final class AppsScreen extends Screen {
     private GridLayout grid;
     private boolean loaded;
+    private TextView autoSub;
+    private final UsbPresence.Listener usbListener = m -> updateAuto();
 
     public AppsScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -39,6 +44,7 @@ public final class AppsScreen extends Screen {
 
     @Override
     public void onShow() {
+        UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB (atalho Android Auto)
         if (loaded) return;
         loaded = true;
         final PackageManager pm = host.getPackageManager();
@@ -54,9 +60,12 @@ public final class AppsScreen extends Screen {
             }
             host.runOnUiThread(() -> {
                 int cell = (grid.getWidth() > 0 ? grid.getWidth() : ui.dp(880)) / 6;
+                GridLayout.LayoutParams alp = new GridLayout.LayoutParams();
+                alp.width = cell;
+                grid.addView(autoTile(), alp);   // atalho integrado; a entrada crua do HUR abaixo é omitida (mesma ação)
                 for (int k = 0; k < list.size(); k++) {
                     final ResolveInfo ri = list.get(k);
-                    if (ri.activityInfo.packageName.equals(host.getPackageName())) continue;
+                    if (ri.activityInfo.packageName.equals(host.getPackageName()) || ri.activityInfo.packageName.equals(Apps.HUR)) continue;
                     LinearLayout t = ui.col();
                     t.setGravity(Gravity.CENTER);
                     t.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
@@ -78,4 +87,32 @@ public final class AppsScreen extends Screen {
             });
         }, "apps-loader").start();
     }
+
+    /** "Android Auto": abre o Headunit Reloaded pela activity de launcher; sem o app, texto honesto e toque inofensivo. */
+    private View autoTile() {
+        LinearLayout t = ui.col();
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
+        ImageView iv = new ImageView(ui.ctx());
+        iv.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
+        t.addView(iv, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        TextView tv = ui.text("Android Auto", 14, ui.p.text, true);
+        tv.setGravity(Gravity.CENTER);
+        t.addView(tv, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        autoSub = ui.label("");
+        autoSub.setTextSize(11);
+        autoSub.setGravity(Gravity.CENTER);
+        autoSub.setMaxLines(3);
+        t.addView(autoSub, ui.matchW());
+        t.setClickable(true);
+        t.setOnClickListener(v -> Apps.launch(host, Apps.HUR));
+        updateAuto();
+        return t;
+    }
+
+    private void updateAuto() {
+        if (autoSub != null) autoSub.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+    }
+
+    @Override public void onHide() { UsbPresence.get(host).detach(usbListener); }
 }

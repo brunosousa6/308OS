@@ -14,9 +14,9 @@
 
 ## Pendente
 1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
-2. **Atalho Android Auto** (o HUR abre pelo app dele): `android-developer` em andamento.
+2. **Atalho Android Auto:** feito (Home, Navegação, Apps; estado USB passivo 18d1:4ee1/2d00, sem permissão nova). **Não instalado na central** (o usuário saiu); instalar na próxima visita e validar o texto com o celular conectado.
 3. **Próxima visita:** NEXT_CONNECTION §6b (dirigir com o log do CarInfo, `canapp_debug` + reboot, teste da Localização, ADR-009, capô).
 4. Backlog: modo aprender do volante, player local, consolidar as telas "trip" e "bordo", `didisrv` (root, `/data/local/tmp`, papel não verificado).
 
 ## Testes
-JVM 296/296 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
+JVM 300/300 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
