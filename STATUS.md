@@ -103,7 +103,18 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
   - **Correção feita pelo usuário na própria interface da NWD** (nós não rodamos `setprop`). Reversão: a mesma tela, "Tema do sistema".
 - **Resultado:** o HOME vai para o 308 OS, e **o sistema já inicia no 308 OS** após desligar e ligar.
 - **Limites relatados pelo usuário:** BT, FM e Maps abrem apps externos; o equalizador não age (é só software e ainda não há player). Decisão do usuário: analisar comandos de mídia pelos serviços NWD (futuro ADR-008).
-- **ADB pelo Wi-Fi:** caiu durante a sonda e, após o reinício, a porta 5555 fechou (não volta sozinha).
+- **ADB pelo Wi-Fi:** caiu durante a sonda e, após o reinício, a porta 5555 fechou (não volta sozinha). O usuário religou o ADB manualmente.
+- **Testes H5 do usuário:** a **ré** mostra a câmera e volta ao 308 OS; o **boot já inicia no 308 OS**.
+- **Validação ADR-007 com dado real** (`radio_102_3/`, só leitura):
+  - **Rádio:** `mcu_current_source=4` com o FM tocando (**confirmado**). A frequência está em 10 kHz: `tuneStation = 10230` = 102,3 MHz (**confirmado**).
+  - A sintonia vai pelo tuner do Allwinner (`NwdFmManager-JNI: fm set frequency`), não pelo MCU.
+  - O app de rádio da NWD recebe a frequência por callback do serviço, e o broadcast `SEND_RADIO_FREQUENCE_NEW` não apareceu: **o 308 OS ainda não mostra a frequência**.
+  - Com o Shell em primeiro plano, a fonte continuou 4 (o rádio não emudeceu).
+  - **BT:** `key_bt_a2dp_state=3` tocando (**confirmado**). `com.bt.ACTION_AVRCP_MUSIC_ID3` é enviado, e **o título e o artista aparecem no 308 OS** (confirmado pelo usuário).
+  - **Comando BT observado:** `requestPlayControl command=1` → `AT#MA` (tocar/pausar) na UART do módulo BT, sem MCU. Próxima e anterior não foram observadas.
+  - **Áudio:** `arm_ctrl_ic=1`, `audio_ic=1`, `arm_ctrl_dsp=0`: o EQ vai pelo ramo ARM, **sem MCU** (NWD_REVERSE_ENGINEERING §13).
+- **Análise §13** (`reverse-engineer`): os comandos de mídia pelos serviços NWD são viáveis. A ordem proposta para o ADR-008 é: BT tx 23 → EQ (SettingFeature tx 6/31, só com `arm_ctrl_ic==1`) → rádio (só com fonte 4) → atender e desligar. A troca de fonte fica fora do ADR-008 (escrita MCU indireta).
+- **Final:** o eval `br.os308.shell.eval` foi removido (pedido do usuário: um app só). Na central fica só o launcher `br.os308.shell`.
 
 ### 2026-11-28 — ADR-007: portas por abertura, exibição de BT/rádio, revisão e pronto para a central
 - **ADR-007 aceito** (usuário: "siga como você recomendar"):

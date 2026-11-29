@@ -418,3 +418,163 @@ Legenda: confirmado = código **e** log/OBS; provável = código sem OBS do dado
 6. **Câmera:** o Shell cede a tela, não abre a câmera; qualquer teste exige ADR de segurança.
 7. **Coleta adicional (somente leitura, próxima janela online):** valores de `Settings.System` (`key_bt_state`, `key_bt_a2dp_state`, `nwd_radio_state`, `mcu_current_source`); `/nwdappconfig/app/platform.xml` e as propriedades de configuração de câmera/CAN (`camera_ccd`, `getShieldedRearDoor`); `/system/framework/*nwd*` (`NwdFmManager`, `Hardware`); teste com a porta traseira e o porta-malas lendo o `byte[]` do Binder de porta (somente leitura) para ver os bits BL/BR/porta-malas.
 8. **Errata de §8.1:** as linhas `AWRadioManager.java:645,483,489` citadas ali para os envios de rádio estão desalinhadas; os envios reais são `:434-440` (`ACTION_RADIO_STATE`) e `:590-601` (`ACTION_SEND_RADIO_FREQUENCE(_NEW)`).
+
+## 13. Comandos de mídia/áudio via serviços NWD
+
+Escopo (decisão do usuário, 2026-11-29): avaliar **só** chamadas que os próprios apps NWD fazem nos serviços NWD, para BT, rádio FM e equalizador funcionarem no launcher. Nada aqui monta quadro CAN/MCU; nenhuma superfície foi exercitada (análise estática + logs já coletados). Esta seção **não repete** §12; corrige-o onde indicado (13.8). Fica pendente o ADR-008 (13.7).
+
+**Classificação usada.** *Confirmado* = código **e** observação em log; *provável* = código sem observação do dado; *não verificado* = falta arquivo/valor/teste.
+
+**Locadores adicionais** (além de §0 e §12): `L3:<n>` = linha n de `diagnostics/session_20261129_122525/nwd/logcat.txt` (coleta de 29/11, com o Shell instalado); `L:` e `L2:` como em §0/§12. `J/<pacote>/…` como em §0. Nenhum número de telefone, nome, título de faixa ou MAC foi copiado; citam-se só linhas. Os logs do BT/telefone seguem sendo dado pessoal (`AtPoundProtocalUtil.java:1054` loga o número discado).
+
+### 13.0 Resumo
+
+1. **`playControl`: não há conflito, há duas camadas.** O Binder (tx 23) soma 1 antes de chegar ao módulo; o broadcast `ACTION_A2DP_CONTROL_COMMAND` não soma. §12 comparou camadas diferentes (13.2).
+2. **BT música pelo Binder `BTFeature.playControl` não troca fonte, não toca o MCU**: vira `AT#..` na UART do módulo BC03. É o comando de menor risco desta seção. O broadcast equivalente **troca a fonte** quando ela não é 0 (escrita MCU indireta).
+3. **Rádio: a sintonia em si não gera quadro MCU, mas o *start* do FM gera** (erro de §12.2): `InitFM` envia sozinho um quadro tipo 3/2 ao MCU pelo mecanismo `EMU_SEND_DATA_TO_MCU` (OBS). Entrar na fonte rádio é troca de fonte (MCU). O rádio dentro do Shell só é aceitável **se a fonte já for 4** (colocada pelo próprio app de rádio da NWD).
+4. **EQ/graves/agudos/balanço/fader:** nesta central o caminho é o **IC de áudio controlado pelo ARM** (`arm_ctrl_ic`), via `SettingFeature` (Binder do `setting.service`, sem permissão); **não** gera quadro MCU nesse ramo (OBS `L2:43380`). Persistência em `Settings.System` `mcu_*`.
+5. **Troca de fonte** tem 3 entradas públicas (mais gatilhos automáticos do kernel) e termina sempre no quadro MCU tipo 1/3. **Fora do ADR-008.** OBS: abrir o Shell não gerou quadro de fonte (`L3:22928-22942`), mas a fonte **já era 0** (BT music no topo): isso **não** reduz o risco do caso fonte 4 (13.1(a)).
+
+### 13.1 Troca de fonte de áudio (item 5, vem primeiro porque condiciona o resto)
+
+**Fim da cadeia (confirmado).** `MCUDeviceManager.requestChangeSource` (`J/com.nwd.kernel/.../source/MCUDeviceManager.java:447-473`) → `ActionProtocalUtil.requestChangeSource` (`.../protocal/ActionProtocalUtil.java:117-128`): quadro `[tipo 1, subtipo 3]` com dados `[sourceType, sourceId]` → `ProtocalUtil.writeDataToMCU`. Efeitos do mesmo método: grava `Settings.System mcu_current_source` e envia `com.nwd.action.ACTION_CHANGE_SOURCE` (`:461-466`); no primeiro envio com id 4 manda dados de rádio ao MCU (`sendRadioCurrentData/sendRadioPrestoreData`, `:448-452`) e dá `startService` no serviço de rádio (`:453-459`); só pula o quadro se `arm_ctrl_fxp=1` (`:467`; OBS: o quadro é enviado, logo é 0 aqui). `changeSource2Mcu` ainda envia um `MEDIA_BUTTON` STOP ao Android (`SourceMgr.java:1046-1051`; OBS `L2:25860`).
+OBS (quadros, fonte→rádio e volta): `L2:25858-25859` (`F00501030000040D`, dados `00 04`), `L2:28443-28444` e `L2:28468-28469` (`F005010300000009`, dados `00 00`); decodificação confere com `ActionProtocalUtil.java:118-121` e soma módulo 256. Ao ativar o BT music (`Appid=15`, `SourceId=-125` lógico) o kernel envia **fonte MCU 0** (Android), mesmo vindo do rádio: `L2:28436-28444`, `L2:28461-28469`.
+
+**Entradas** (todas sem permissão; quem envia no app NWD):
+
+| Entrada | Formato | Uso pelos apps NWD (EST) |
+|---|---|---|
+| `com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE` | extra `extra_source_id` (byte) → `SourceMgr.java:534-538` | `KernelUtils.requestChangeSourceDirect`; BT music ao voltar (`J/com.nwd.bt.music/.../Playbtmusic/BaseInterface.java:730-731`); `BTManager.java:329-332`; `ProcessManager.java:503,537` |
+| `com.nwd.action.ACTION_APP_IN_OUT` | extras `extra_app_id`, `extra_operation`, `extra_event` (int) → `notifyNwdAppIn` (`SourceMgr.java:512-522,1390-1403`; ignora se ACC≠ligado e appid≠4) | rádio ao abrir: `appStart(8)` (`J/com.nwd.radio/.../Playradio/BaseInterface.java:632`); BT music `appStart(15)` (`BTMusicHelper.java:15-16`); launcher NWD `appStart(4)` (`NwdUtils.java:26-27`, `Launcher.java:909`) |
+| `com.nwd.action.ACTION_START_ACTIVITY` (**emitido pelo framework**, não achado em APK) | `extra_package_name`, `extra_class_name` → `notifyThirdAppIn` (`SourceMgr.java:524-532,1356-1386`), controlado por `key_is_third_switch_source` (padrão `true`, `NwdConfig.java:15,42`) | gatilho automático ao abrir qualquer app de terceiros |
+
+**Automáticos do kernel:** `ACTION_STREAM_MUSIC` com som de app terceiro (`SourceMgr.java:546-559`; nenhum "switch source by third app sound" nos logs `L2`/`L3`: 0 ocorrências) e `ProcessManager.clearMCUSource` (limpeza de memória; `MCUKeyReceiver.java:313-314`, `ProcessManager.java:488-512`): se a app do topo não é de fonte MCU e a fonte ≠ 0, o kernel volta a 0 e, se o topo não é o BT music, **manda `ACTION_A2DP_MUTE`** (`:506-508`), que pausa e muda o BT (13.2).
+
+**O Shell já é tratado como app de terceiros (confirmado).** Ao abrir `br.os308.shell` o kernel registra "start other app" com `Appid=255, SourceId=-1` (`L3:22928-22942`) e **nenhum quadro 1/3** na janela `L3:22925-22975` (só o batimento `F005000200000007`). O topo anterior era o BT music, cuja fonte MCU já é 0 (`L2:28436-28444`): **não havia o que trocar**. Logo: o Shell não precisa emitir comando de fonte para ser exibido a partir da fonte 0; **nada se sabe** sobre abri-lo vindo da fonte 4.
+
+**Riscos (não verificados, exigem teste online):** (a) com a fonte em 4 e o Shell vindo ao primeiro plano, o caminho `notifyThirdAppIn` (`switchSource=true`) **provavelmente devolve a fonte a 0** (rádio mudo com o chip ligado); nenhuma coleta cobre esse caso; (b) o launcher NWD sempre emite `appStart(4)` ao voltar (`Launcher.java:909`); se o Shell for HOME, esse broadcast deixa de existir (INF: o retorno depende do caminho (a)); (c) `ACTION_APP_IN_OUT` e `ACTION_REQUEST_CHANGE_SOURCE` **são o que o app de rádio/BT da NWD enviam**, mas o efeito é escrita MCU por serviço NWD: o pedido do usuário ("só as mesmas chamadas que os apps NWD fazem") é satisfeito, o de "nunca quadro MCU" **não** — decisão ao arquiteto.
+**Reverter:** só a própria NWD (HOME/app NWD) devolve a fonte; o Shell não deve tentar (loop com `ProcessManager`).
+**Classificação:** cadeia até o quadro = **confirmado** (código + `L2:25858-25859`); retorno ao Shell = **não verificado**.
+
+**Alternativa sem emitir broadcast de fonte:** `startActivity` do app NWD (`com.nwd.radio/.home_horizontalActivity`, MAIN/LAUNCHER, `J/com.nwd.radio/resources/AndroidManifest.xml:4-9`): é o próprio app que envia `appStart(8)` no `onResume`. É a chamada do usuário, não nossa, mas **tira o Shell de cena** (o rádio NWD fica no topo).
+
+### 13.2 BT música: play/pause/próxima/anterior (item 1)
+
+**Resolução da numeração (confirmado onde há OBS).**
+
+| Chamador | Arg | Passa por | Código na camada IBC03 | AT# (`AtPoundProtocalUtil.java:22-28,986-1009`) | OBS do efeito |
+|---|---|---|---|---|---|
+| Binder tx 23 / UI bt.music | 0 | soma 1 (`A2DPManager.java:244-262`) | 1 (PLAY) | `MA` | não observado (UI usa 0 como alternar: `BaseInterface.java:666`, `:198`) |
+| idem | 1 | → 2 (PAUSE) | | `MJ` | **`L3:44146-44151`**: `MJ` → `ON_NWDBT_PAUSE_MUSIC` |
+| idem | 2 | → 3 (NEXT) | | `MD` | não observado (UI "próxima": `BaseInterface.java:694`) |
+| idem | 3 | → 4 (PREVIOUS) | | `ME` | não observado (UI "anterior": `:680`) |
+| idem | 4 | → 5 (FORCE_PLAY) | | `MS` | **`L:36243-36251`**: `autoPlay` chama `playControl(4)` (`BaseInterface.java:709`) → `MS` → `ON_NWDBT_PLAY_MUSIC`/`a2dp_Play`, "command = 5" |
+| Broadcast `ACTION_A2DP_CONTROL_COMMAND` | `extra_command` (padrão **0**) | **direto** em `IBC03Feature.playControl` (`BTManager.java:92,333-337`) | = arg (0 STOP `MC`, 1 PLAY `MA`, 2 PAUSE `MJ`, 3 NEXT `MD`, 4 PREV `ME`, 5 FORCE `MS`; `BC03BTConstant.java:86-91`) | | `L3:44149`: "command = 2" → `MJ` (aqui disparado pelo próprio módulo, `A2DPManager.java:347-350`, na mesma camada IBC03) |
+
+O conflito de §12 vinha de ler `BC03BTConstant` (camada de baixo) contra o uso da UI (camada de cima). Rótulos do `A2DPManager` (`:121-141`) são consistentes com a camada de cima. **Observação:** o chamador `A2DPManager` ignora comandos de tecla se o BT music está "mudo" (`:119`); o Binder **não** tem essa guarda (`BTManager.java:1495-1498`).
+
+**Superfície preferida: Binder `com.bt.BTFeature` tx 23.**
+- Formato: `writeInterfaceToken("com.bt.BTFeature")`, `writeInt(arg)`, `transact(23, in, out, 0)`; resposta `readException()` + `readInt()` (`J/com.bt.bc03/.../com/bt/BTFeature.java:16,757-770`). Intent de bind: ação `com.bt.ACTION_START_SERVICE` (`BTConstant.java:9`); exportado, sem permissão (§12.1).
+- Efeito: `AtPoundBC03Feature.playControl` descarta o comando se `key_bt_state==5` (em chamada) ou HiCar (`AtPoundBC03Feature.java:218-225`); senão `AT#..` pela UART do módulo (**não** é o MCU, §3/§12.1). OBS dos bytes `AT#MS` no `L:36246-36248` e `AT#MJ` no `L3:44147-44149`.
+- **Não troca fonte nem fala com `kernel`/MCU** (nenhuma chamada a `KernelUtils` nesse caminho: `BTManager.java:1495-1498` → `A2DPManager.java:244-262`).
+- Risco: (a) o `bind` dispara `initData` (7 consultas AT# + leitura de USB, `BTManager.java:1200-1226`, §12.1); (b) `BTService` pode não estar rodando (o dump `services_nwd.txt` parece filtrado por "nwd" e não lista o serviço: **não verificado**); (c) com a fonte ≠ 0 o módulo pausa/muta o BT sozinho (`A2DPManager.java:77-88` → `pauseMusicAndMute`, `:347-350`), então o comando "toca" mas o áudio fica mudo; (d) estado de **mute A2DP** após o Shell vir ao topo: o kernel pode mandar `ACTION_A2DP_MUTE` (`BTManager.java:318-323`, `ProcessManager.java:506-508`) e `playControl` não desfaz o mute (só `ACTION_A2DP_CONTROL_COMMAND` envia o "unmute" `net.easyconn.a2dp.acquire`, `BTManager.java:333-336`, `A2DPManager.java:73-75`): **não verificado** se o BT audível depende disso; (e) `MS` (arg 4) é o "iniciar" da NWD ao conectar; usar só se `key_bt_a2dp_state>=2` e `isBTMusicPlaying()` (tx 24) for falso.
+- Reverter: sem estado persistente; `arg 1` (pausa) é idempotente; não há "desfazer".
+- **Classificação:** comando e caminho **confirmado** para args 1 e 4 (OBS); args 0/2/3 **provável** (AT# lido em código, efeito não visto); estado de mute **não verificado**.
+
+**Broadcast `com.nwd.ACTION_A2DP_CONTROL_COMMAND` (não usar).** Antes de comandar, se `mcu_current_source != 0` chama `KernelUtils.requestChangeSourceDirect(ctx, 0)` (`BTManager.java:329-332`) = troca de fonte → quadro 1/3 (13.1). Com a fonte já em 0 não há quadro, mas há *corrida* entre ler a fonte e o receptor processar. Receiver dinâmico, sem permissão (`:1073`). **Provável; proibido** (escrita MCU condicional).
+**`com.nwd.ACTION_PLAY_BTMUSIC_CMD`** só funciona com a Activity do BT music viva (§12.1): inútil. **`MEDIA_BUTTON`**: não existe sessão BT (§12.1); o kernel, aliás, **envia** um `MEDIA_BUTTON` STOP ao trocar para fonte MCU (`SourceMgr.java:1046-1051`), ou seja, o Shell não deve manter `MediaSession` ativa contando com teclas.
+
+### 13.3 BT telefone: atender, recusar, desligar, discar (item 2)
+
+- **App NWD usa o Binder `BTFeature`:** `answerCall` tx 14 (`J/com.nwd.android.phone/.../btphone/BtCallOnLineFunc.java:376`), `cancelCall` tx 15 (`:365`, precedido do broadcast interno `com.nwd.BluetoothEndCall` que só fecha a janela do próprio app: `:364`, receptor `BtBroadcastReceiver.java:252`), `dial_BC(String)` tx 13 (`BaseInterface.java:593`, `BtCallDetailFunc.java:247`). Formato: token `com.bt.BTFeature`, sem args (14/15) ou `writeString(número)` (13); resposta `readException()`+`readInt()` (`BTFeature.java:202-214,318-331`).
+- **Alternativa desenhada para terceiros: broadcast `com.nwd.bluetooth.hfp.operation`** (`extra_hfp_operation` int 1 discar, 2 atender, 3 desligar; `extra_hfp_callnum` String). Receiver sempre registrado, sem permissão (`BTManager.java:365-381,1076`; log "action from third app", `:367`). **Não exige `bind`** (sem as 7 consultas do `initData`). Cai nos mesmos `HFPManager` que o Binder (`:370-377`, `BTManager.java:1430-1445`).
+- **Efeito:** `HFPManager.acceptCall/cancelCall/dial` (`HFPManager.java:240-287`) → AT# na UART do módulo: aceitar `CE`, recusar `CF` (chamada entrando), desligar `CG` (em chamada/saindo; em `END_CALL` só na plataforma 3), discar `CW<número>` (`AtPoundProtocalUtil.java:22,31,39,80,1052-1054,1111-1123`; estados `HFPManager.java:143-147,245-271`). Na plataforma 3 (K20N, `GP2:254`) `cancelCall` fora de `END_CALL` e `acceptCall` com `CALL_IN` fazem `shortMute` (`HFPManager.java:241-243,279-281`) → `SettingFeature.shortMute` → neste ramo `arm_ctrl_ic` é mudo do amplificador por ~`ms` com `Thread.sleep(100)` (`OsSystemVolumeManager.java:1528-1545`), **sem quadro MCU** (com `arm_ctrl_ic=0` seria `requestShortMute`, MCU: ramo não aplicável aqui, 13.5).
+- Risco: desligar na chamada errada; **o Shell não conhece o estado** sem `Settings.System key_bt_state` (3 entrando, 4 saindo, 5 em chamada; §12.1): usar como guarda (recusar só com 3; desligar só com 4/5; atender só com 3). A janela flutuante da NWD continua (§12.1). Discar envolve **dado pessoal** (número em claro no log do BT: `AtPoundProtocalUtil.java:1054`).
+- Reverter: não há (chamada encerrada); recusa/atender são irreversíveis.
+- **Classificação:** **provável** (código completo; **nenhuma chamada nos logs**: 0 ocorrências de `requestAcceptCall/CancelCall/Dial` em `L2`/`L3`); discar = não recomendado.
+
+### 13.4 Rádio FM (item 3)
+
+**Superfícies** (serviço `com.nwd.radio.service/.RadioService`, exportado, sem permissão, §12.2). Em OBS o serviço roda (`startRequested=true`, `SV2:79-93`) e é o ramo `AWRadioManager`.
+
+| Comando | Superfície e formato exato | Referência |
+|---|---|---|
+| Sintonizar | Broadcast `com.nwd.action.ACTION_SET_RADIO_FREQUENCE`, extra `extra_radio_frequence` (int; FM em 10 kHz: 8750 = 87,50 MHz; faixa/passo por região `AWFmUtils.java:10-16,39-52`); mantém a banda atual | `RadioService.java:121-139`; `RadioConstant.java:11,16` |
+| Sintonizar (banda/predefinida) | Binder tx 1 `setCurrentFrequency(int freq, byte banda, int prefIdx)`: token `com.nwd.radio.service.RadioFeature`, `writeInt`, `writeByte`, `writeInt` | `RadioFeature.java:74,341-349`; `AWRadioManager.java:285-290` |
+| Seek ± (passo) | tx 3 `seek(boolean)` (`writeInt(1/0)`) → `tuneStationAsync(freq, subir)` | `RadioFeature.java:379-386`; `AWRadioManager.java:299-302`; `AWFMFeature.java:483-504` |
+| Busca automática ± | tx 4 `search(boolean)` | `AWRadioManager.java:304-308` |
+| Trocar banda | tx 5 `changeBand()`: FM1-3 = bandas 0..2, AM = 3..4 (`GetIsAvailableStation`, `AWRadioManager.java:681-691`) | `AWFMFeature.java:1236-1265` |
+| Predefinida ±1 | tx 26 `prefeb(boolean)` (6 por banda) | `AWFMFeature.java:1643-1672` |
+| **Evitar** | tx 6 `AMS`, tx 7 `INTRO`, tx 20 `saveCurrentFrequency`: **regravam as predefinidas** persistentes do serviço (`SavePreFrequencyData`, `AWFMFeature.java:252,962,1772`); tx 24 `registCallback` (dispara `InitFM`); `ACTION_KEY_VALUE`/`com.nwd.action.ACTION_TEST_KEY` (`RadioService.java:99-115`: teclas do painel, que chegam a `RadioProtocalUtil` → MCU, §12.2) | |
+
+**O que o serviço faz por baixo (código; chip = `NwdFmManager`, framework, não coletado).**
+- Sintonia: `ShortMute` (broadcast `com.nwd.ACTION_REQUEST_SHORT_MUTE`, **só** se a fonte for 4, `AWFMFeature.java:2102-2114`) → mensagem 15 atrasada → `tuneStation`: `powerUp()` **mesmo fora da fonte rádio** (`:563-566`), `AWNative.setFrequency`, e depois `setMute(false)` com `AWNative.setVolume(47)` (`:543-561,691-706`): o chip FM é **desmutado com volume próprio 47** independentemente da fonte. Fora da fonte 4 isso não deve sair no alto-falante, mas o roteamento do FM (HAL de áudio × MCU) **não foi verificado**.
+- **`InitFM` escreve no MCU** (corrige §12.2): `SendRadioInitStateToMcuToMute(0)` e `(1)` (`AWFMFeature.java:211,241,2014-2018`) enviam o quadro tipo 3/2 `[mute]` com o broadcast `EMU_SEND_DATA_TO_MCU` (`:1958-1966`), condicionado a `GetIsT7ArmRadio` (plataforma 3 e API>23, `:1968-1970`). **OBS:** `L2:25877-25882` (`F0040302000009`, depois `F004030200010A`) logo após a troca de fonte (`L2:25858`). Gatilhos de `InitFM` (grep): `registCallback` com fonte 4 (`AWRadioManager.java:450-459`), `ACTION_APP_IN_OUT` appid 8 (`:64-73`), `ACTION_CHANGE_SOURCE` para 4 (`:104-110`), religamento do ACC com RDS ligado (`:93-100`) e mensagens 29/34 internas (`AWFMFeature.java:1157-1190`). Ou seja, **um `bind + registCallback` com a fonte em 4 já escreve no MCU** (pelo serviço, não por nós). O `bind` puro **não** chama `InitFM` (§12.2: só `registCallback`).
+- Troca de fonte para rádio: **não** é feita pelo `RadioService`; é o app de rádio (`appStart(8)`, 13.1) → MCU. Saindo da fonte 4 o serviço faz `ExitFm` sozinho (`AWRadioManager.java:77-117`) e **pausa o BT** (13.2).
+- Persistência: `SharedPreferences` privadas do serviço (predefinidas, última banda/frequência, `AWFMFeature.java:252-...`); **não** reversíveis de fora.
+- Leitura (§12.2): continua valendo (`nwd_radio_state`, `…_FREQUENCE_NEW` só com fonte 4).
+
+**Risco no carro:** (a) comandar com a fonte ≠ 4 liga o chip e o desmuta sem som útil e consome o sintonizador; (b) com a fonte em 4 e o Shell em primeiro plano, a fonte pode ser devolvida a 0 (13.1(a)); (c) `AMS`/`save` apagam as estações do usuário; (d) valor fora da faixa é **corrigido para a 1ª predefinida** (`AWFMFeature.java:546-549`), não rejeitado.
+**Guardas do Shell (se aceito):** ler `Settings.System mcu_current_source==4` e `nwd_radio_state`; frequência dentro da faixa lida (`getRadioPoint` é leitura com efeito: usar a faixa FM padrão 8750-10800 apenas como limite **máximo**); intervalo ≥ 400 ms (a NWD usa atraso de `DelaySendTurnMsgTime`, `AWFMFeature.java:503`); **nunca** `registCallback`.
+**Reverter:** voltar à frequência anterior (leitura prévia); a fonte só pela NWD.
+**Classificação:** sintonia/seek/banda/predefinida pelo código = **provável** (OBS só da troca de fonte e do `InitFM`: `L2:25858,25877-25882`; nenhum log de sintonia); escrita MCU do `InitFM` = **confirmado**; roteamento do áudio FM = **não verificado**.
+
+### 13.5 Equalizador e áudio (item 4)
+
+**Quem aplica.** O app `com.nwd.audioset` é só UI; grava pelo Binder `SettingFeature` do `com.nwd.setting.service/.SettingService`:
+- Serviço exportado por filtro de intent (`com.nwd.setting.service.ACTION_SETTING_SERVICE`), **sem permissão**, processo `com.nwd.kernel.setting` (`diagnostics/nwd_re/session_20261127_121524_full/raw/com.nwd.setting.service.json` → `manifest.components[0]`); `onBind` devolve o `SettingManager` (`SettingService.java:122-123`); **nenhuma** checagem de chamador no pacote (`getCallingUid` etc.: 0 ocorrências em `com/nwd/setting`).
+- OBS: clientes ligados com uid comum: `com.nwd.audioset` (u0a29), `com.android.launcher:smallota` (u0a37) e `com.bt.bc03` (u0a18), `SV2:34-60`.
+- Descritor `com.nwd.setting.service.SettingFeature`; tx em `J/com.nwd.setting.service/.../SettingFeature.java:91-129`.
+
+**Formato (proxy do audioset, `J/com.nwd.audioset/.../setting/service/SettingFeature.java`).**
+- tx 6 `setAudioParam(int tipo, int valor)`: `writeInt`, `writeInt` (`:269-282`). tx 7 `getAudioParam(int)` → `readInt` (`:67-79`).
+- tx 31 `setDspAudio(byte tipo, byte valor)`: `writeByte`, `writeByte` (`:360-372`). tx 32 `getDspAudio(byte)` → `readInt` (`:83-95`).
+- Tipos de `setAudioParam` usados por apps NWD: **0 agudos, 1 médios, 2 graves** (sentido pelos logs `TREBLE/TENOR/BASS`, `L2:43460-43465`, e `McuAudioManager.java:371-390`); chamados pelo app de ajustes da NWD, `J/com.android.car.setting/.../visualframe/carsetting/AudioSetting.java:61,65,69` (reset em `:87-89` com `mcu_max_treble_tenor_bass_volume/2`), **não** pelo `audioset`, que só usa 5, 7, 12, 13, 17 em tx 6 e as bandas DSP em tx 31 (varredura de `setAudioParam(` em todos os pacotes: `com.android.car.setting` usa 0,1,2,5,7,12,13,14,17; `audioset` 5,7,12,13,17; demais pacotes só 14, 12/13/7 em `whole.machine` e 17 em `radio`). **5 preset de EQ** (0 personalizado, 1..5 presets; `:391-444`; `CommonAudioEffectFragment.java:233,240`), **7 grave pesado** (`:449-452`; reset usa `max/2`, `CommonAudioEffectFragment.java:379-382`), **12 fader** e **13 balanço** (`CommonAudioStorageFragment.java:197-199`), **17 loudness** 0/1 (`CommonAudioEffectFragment.java:218`). **14 = volume do sistema** (`McuAudioManager.java:495-497`) e 16 = volume BT: fora do escopo.
+- `setDspAudio`: bandas **11..20** (`McuAudioManager.java:196`, `DspAudioManager.java:107`; UI em `CommonAudioEffectFragment.java:253-283`).
+- Faixas: balanço/fader `0..mcu_max_balance_fader`, padrão **14**, centro **7** (`MCUSoundSetting.java:20-22`; OBS `L2:42054-42055`); agudos/médios/graves: máximo `mcu_max_treble_tenor_bass_volume` (centro = max/2, `AudioSetting.java:85-89`; valor não coletado), OBS atuais `7/7/10` (`L2:43461-43465`), escala 0..14 apenas INF; bandas DSP: máximo `dsp_max_eq` (padrão 6, `CommonAudioEffectFragment.java:176-179`), valores observados 2..6 (`L2:43489-43501`). **Não há clamp no serviço** (`McuAudioManager.java:490-508`): o Shell tem de limitar.
+
+**Caminho efetivo nesta central (confirmado).** `McuAudioManager.setAudioParam` (`:490-508`) escolhe por configuração: (i) `misArmAudioIc` (`arm_ctrl_dsp`; forçado falso se `ro.product.nwd.platform=K20N`, `McuAudioManager.java:106-109`, `GP2:254`); (ii) tipo 14 = volume; (iii) **`SettingManager.isArmCtrlIc` (`arm_ctrl_ic==1`, `SettingManager.java:99,986-988`) → `SettingManager.setAudioParamArm` = `android.os.Hardware.setAudioParamArm` por reflexão (framework, **não coletado**; exceções são engolidas, `:1041-1047`) + `saveAudioParamArm` (grava `Settings.System`, `McuAudioManager.java:364-466`)**; (iv) MCU "data through" ou `AudioProtocalUtil.requestSetAudioParam` (**quadro MCU tipo 13**, `AudioProtocalUtil.java:96-103`). OBS: `misArmCtrlIc=true` em `OsAudioManager` (`L2:43380`, mesmo getter) → ramo (iii), **sem quadro MCU**. Para `setDspAudio` o ramo `arm_ctrl_ic` é igual (`DspAudioManager.java:104-134`). **Com `arm_ctrl_ic=0` o mesmo Binder viraria quadro MCU 13/1 ou 13/16-18: a guarda do ADR deve ler `arm_ctrl_ic` e recusar se não for 1.** `setGainParam` tx 8 sempre vai ao MCU (`McuAudioManager.java:510-512`): proibido.
+**Persistência:** `Settings.System` `mcu_eq`, `mcu_treble`, `mcu_tenor`, `mcu_bass`, `mcu_heavy_bass`, `mcu_fader`, `mcu_balance`, `mcu_state_equal` (+ `mcu_dsp_*`) (`McuAudioManager.java:374-389,444,451,455,459,463`; nomes em `J/com.nwd.audioset/.../kernel/source/SettingTableKey.java:13-57`); reaplicados no boot (OBS `L2:43459-43501`, valores `L2:42052-42062`). Efeito sobre BT/FM: o IC de áudio é do sistema (JNI `NwdAudioICManager`, `L:36237`), então o EQ valeria para todas as fontes (INF).
+**Outros caminhos que não servem:** a UI "ARM" (`audio_ic==0`, `home_horizontalActivity.java:286-293`) só emite `com.nwd.ACTION_ANDROIDEQ_CHANGE` para o `Equalizer` do **player NWD** (`J/com.nwd.android.music.ui/.../AndroidEqSet.java:35-49`), sem efeito em BT/FM; `audio_ic` não foi coletado.
+**Risco:** valores extremos (graves/grave pesado altos, loudness) distorcem ou ficam altos; fader/balanço nas pontas deixam um lado mudo; como o `Hardware.setAudioParamArm` falha em silêncio, `Settings.System` pode mostrar o valor sem que o hardware o aplique (**leitura de volta não prova o efeito**).
+**Reverter:** ler antes (`getAudioParam` tx 7 ou `Settings.System`) e regravar; o "padrão" da NWD é `setAudioParam(5,1)`, `(7,max/2)`, `(17,0)` (`CommonAudioEffectFragment.java:378-382`).
+**Lista proibida deste Binder:** tx 28 `requestOSFactoryReset`, 8 `setGainParam`, 10 `setMute`, 39 `shortMute`, 11 `setSystemFeature`, 33 `setAmplifierSwitch`, 20/21 vídeo, 22+ callbacks e tipos 14/16 de tx 6.
+**Classificação:** caminho ARM e persistência = **confirmado** (OBS `L2:43380,43459-43501`); aplicação real no som e a faixa dos tipos 0..2 = **provável/não verificado** (framework `Hardware` ausente).
+
+### 13.6 Tabela final
+
+| Função | Superfície | Formato | Efeito | Risco | Classificação |
+|---|---|---|---|---|---|
+| BT play/pausa/próx./ant. | Binder `com.bt.BTFeature` tx 23 | token + `int` 0=MA 1=MJ(pausa) 2=MD 3=ME 4=MS | AT# na UART do BC03; **sem troca de fonte, sem MCU** | fonte ≠ 0 ou mute A2DP: sem som; `bind` faz 7 consultas AT# | confirmado (args 1, 4); provável (0, 2, 3) |
+| idem por broadcast | `com.nwd.ACTION_A2DP_CONTROL_COMMAND`, `extra_command` (int, camada IBC03: 1 play, 2 pausa, 3 próx., 4 ant., 5 force, padrão 0 = stop) | broadcast sem permissão | se `mcu_current_source≠0`: `ACTION_REQUEST_CHANGE_SOURCE(0)` → quadro 1/3 | escrita MCU condicional; corrida | provável; **proibido** |
+| Atender / recusar / desligar | broadcast `com.nwd.bluetooth.hfp.operation` (`extra_hfp_operation` 2 / 3) ou Binder tx 14/15 | int | AT# `CE`/`CF`/`CG` + `shortMute` (mudo do amplificador, ramo ARM) | irreversível; guardar por `key_bt_state` | provável (sem chamada observada) |
+| Discar | `…hfp.operation` 1 + `extra_hfp_callnum` (String) ou tx 13 | String | AT# `CW<número>` | **dado pessoal** em log; discagem acidental | provável; não recomendado |
+| Sintonizar | broadcast `com.nwd.action.ACTION_SET_RADIO_FREQUENCE`, `extra_radio_frequence` (int 10 kHz) | int | `tuneStation`: chip ligado/desmutado (vol. 47); sem quadro MCU na sintonia | com fonte ≠ 4: sintonizador ligado sem som; fora da faixa → 1ª predefinida | provável |
+| Seek/busca/banda/predefinida ± | Binder `RadioFeature` tx 3, 4, 5, 26 (`com.nwd.radio.service.RadioFeature`) | `int`/vazio | mesmo; `changeBand` faz `shortmute(150)` sem checar fonte (`AWFMFeature.java:1255,1258`) | idem; usa `bind` | provável |
+| Rádio: AMS/INTRO/salvar predefinida | tx 6, 7, 20 | vazio / byte | **regrava predefinidas persistentes** | perda de estações | provável; **proibido** |
+| Rádio: `registCallback` | tx 24 | binder | `InitFM` → **quadro MCU 3/2 autônomo** se fonte 4 | escrita MCU via serviço NWD | **confirmado** (`L2:25877-25882`); evitar |
+| EQ preset / agudos-médios-graves / grave pesado / loudness | `SettingFeature` tx 6 tipos 5, 0, 1, 2, 7, 17 | `int, int` | ARM: `Hardware.setAudioParamArm` + `Settings.System mcu_*`; **sem MCU** se `arm_ctrl_ic=1` | distorção/volume alto; falha silenciosa | confirmado (caminho); provável (efeito) |
+| Balanço / fader | tx 6 tipos 13, 12 | `int, int` (0..14, centro 7) | idem | lado mudo | confirmado (caminho); provável (efeito) |
+| EQ de bandas DSP | tx 31 `setDspAudio` bandas 11..20 | `byte, byte` | idem | idem | provável |
+| Volume/mudo | tx 6 tipo 14/16, tx 10, tx 39 | | volume do IC/mudo do sistema; mudo é recusado em ré (`McuAudioManager.java:514-524`) | fica mudo / volume alto | provável; **fora do ADR-008** |
+| Trocar fonte (rádio/BT/Android) | `ACTION_REQUEST_CHANGE_SOURCE`; `ACTION_APP_IN_OUT`; (auto) `ACTION_START_ACTIVITY` | byte; ints | **quadro MCU 1/3** `[tipo, id]` | fonte presa/rádio mudo; pausa e muta o BT; `MEDIA_BUTTON` STOP | **confirmado** (`L2:25858-25859`); **proibido** |
+| Teclas do painel / injeção | `ACTION_KEY_VALUE`, `ACTION_TEST_KEY`, `EMU_SEND_DATA_TO_MCU` | | quadro MCU arbitrário | | **proibido** (§9) |
+
+### 13.7 Recomendação para o ADR-008 (menor risco primeiro)
+
+Premissas a registrar: (1) todos os itens **escrevem em hardware por serviço NWD** (módulo BT, IC de áudio, sintonizador), nenhum monta quadro MCU; (2) **nenhum** envia comando de fonte; (3) cada superfície é sem permissão e sem checagem de chamador, portanto o ADR precisa de **lista de permissão no `NwdTxGuard`** (descritor + tx + tipos), não de confiança no serviço.
+
+1. **BT música (aceitável):** só `BTFeature` tx 23. Observados em log (args **1** pausa e **4** iniciar): aceitáveis já; args **0, 2, 3** (alternar, próxima, anterior) só **depois da validação (a)** abaixo, pois o AT# `MA`/`MD`/`ME` ainda não foi visto no módulo; `4` apenas se `isBTMusicPlaying()` falso. Guardas: `mcu_current_source==0`, `mcu_state==1`, sem ré (`mcu_backcar_state==0`), `key_bt_state!=5`, `key_bt_a2dp_state>=2`; intervalo ≥ 300 ms; sem `ACTION_A2DP_CONTROL_COMMAND`. Registrar: o `bind` faz 7 consultas AT#.
+2. **Equalizador (aceitável com guarda):** `SettingFeature` tx 6 só com tipos `{0,1,2,5,7,12,13,17}` (0/1/2 são chamados por `com.android.car.setting`, `AudioSetting.java:61,65,69`; 5/7/12/13/17 também pelo `audioset`) e tx 31 só com `11..20`; **recusar se `arm_ctrl_ic!=1`**; limitar valores (0..14; DSP 0..`dsp_max_eq`); ler e guardar o estado antes (reversão); proibir o restante (13.5). Leitura-de-volta por `Settings.System` não prova efeito: exigir teste auditivo.
+3. **Rádio (condicional):** sintonia por `ACTION_SET_RADIO_FREQUENCE` (sem `bind`) e seek/banda/predefinida por tx 3/4/5/26, **só** com `mcu_current_source==4`; nunca `registCallback`, AMS/INTRO/save. **Bloqueio antes de aceitar:** testar se o Shell em primeiro plano derruba a fonte 4 (13.1(a)); sem isso o "rádio dentro do Shell" pode ficar mudo.
+4. **Atender/desligar (condicional):** broadcast `hfp.operation` 2/3 com guarda de `key_bt_state`. Discar: **não**, até haver decisão de privacidade (§12.6.3).
+5. **Fora do ADR-008:** troca de fonte (qualquer via), volume/mudo, `registCallback`, teclas/EMU, `setGainParam`, `requestOSFactoryReset`. Se o usuário exigir entrar no rádio pelo Shell, abrir a Activity NWD (13.1) em vez de emitir broadcast de fonte, e tratar como ADR separado.
+
+**Validação sugerida (online, somente leitura, ordem de custo):** (a) com o app NWD de BT music, apertar anterior/próxima/alternar e conferir os `requestPlayControl` no logcat (fecha `MA`/`MD`/`ME`); (b) `settings get system arm_ctrl_ic`/`audio_ic`/`mcu_current_source`; (c) abrir o rádio NWD, depois trazer o Shell, e observar `requestChangeSource`/`mcu_current_source` (fecha 13.1(a)); (d) um ciclo real de chamada para fechar 13.3; (e) coletar `/system/framework/*nwd*` (`Hardware`, `NwdFmManager`).
+
+### 13.8 Correções a §12 e lacunas
+
+- **§12.1 item "Numeração de `playControl`: conflito"** → resolvido em 13.2 (duas camadas; OBS para `MJ` e `MS`).
+- **§12.2 "a sintonia … não toca o MCU"** continua valendo para a sintonia, mas **o `InitFM` escreve quadro 3/2** e a troca de fonte para rádio é MCU (OBS `L2:25877-25882`). **"OBS: … o rádio não foi usado"** (fim de §12.2) está **errado**: a fonte rádio foi selecionada em `L2:25858` e `L2:27559`. A linha "Sintonizar/seek/predefinida" de §12.5 ("sem quadro MCU no APK") deve ser lida com esta ressalva.
+- **§12.1 "ACTION_A2DP_CONTROL_COMMAND … proibido"** mantido; acrescenta-se que sem troca de fonte (fonte já 0) o quadro não sai, mas a corrida e o desvio do Binder tornam o Binder preferível.
+- **Lacunas:** `Hardware.setAudioParamArm`, `NwdFmManager`, `NwdAudioICManager` (framework) não coletados: efeito real do EQ e do FM não verificado; valores de `arm_ctrl_ic`, `audio_ic`, `arm_ctrl_fxp` e estado do `BTService` não coletados; MA/MD/ME sem OBS; retorno do Shell após fonte 4 sem OBS; nenhuma chamada telefônica nos logs.

@@ -1,28 +1,28 @@
 # SESSION_HANDOFF
 
-**Sessão:** 2026-11-28 (Opus 5.5, arquiteto) · **Fase:** 1B; o usuário vai à central em seguida.
+**Sessão:** 2026-11-29 (Opus 5.5, arquiteto) · visita à central (192.168.1.127) concluída.
 
-## Decisão do usuário (2026-11-28)
-O 308 OS vira a tela inicial (H5), com os serviços da NWD por baixo. Trazer para dentro o que for nosso. Rádio, Android Auto e câmera de ré ficam nos apps NWD/HUR, com retorno ao HOME. ROM própria só com recuperação FEL/SD testada. ADR-007 aceito.
+## Estado da central
+- **308 OS é a tela inicial** (launcher `br.os308.shell`, único app nosso instalado).
+  - O HOME foi trocado pelo usuário no "launcher padrão" das configurações do carro da NWD (`persist.nwd.launcher.default`). Reversão: a mesma tela, "Tema do sistema".
+  - O boot inicia no 308 OS; a ré mostra a câmera e volta.
+- **Dados reais:**
+  - portas OK; BT título/artista OK; rádio: fonte 4 e frequência 10230 (10 kHz) confirmadas;
+  - `arm_ctrl_ic=1` (EQ sem MCU);
+  - `AT#MA` observado (tocar/pausar).
+- **ADB pelo Wi-Fi:** não volta sozinho após o reinício; o usuário religa manualmente.
 
-## Concluído (commits locais)
-| Commit | Entrega |
-|---|---|
-| afead11 | destaque do botão de fonte em Ajustes (`Ui.setPrimary`) |
-| cadcc34 | ré, iluminação e aviso de porta por broadcast; ids eval `br.os308.shell.eval` / launcher `br.os308.shell`; roteiro H5 |
-| 75ca5af | NWD_REVERSE_ENGINEERING §12 (BT, rádio, portas, câmera) |
-| e43d2ee | ADR-007 |
-| 496273f | MediaHub: fonte "NWD (somente exibição)" |
-| fb0b4a4 | portas por abertura (DoorCallBack tx 11/12); `vehicle_api.json`; `10_observe_nwd` + 7 chaves; NEXT_CONNECTION §7 |
-| (este) | correções da revisão: texto sem capô, uid recusado, varredura somente-leitura, sessão por bind, `onLinkLost`, mídia sem tecla |
-
-## Testes (último resultado)
-JVM 240/240 · Python 194 OK (2 pulados) · PowerShell 171/171 · lint e os dois APKs OK (eval `4e79c9d68704…`, launcher `61a8a2915ee9…`).
+## Pendências do usuário (relato 2026-11-29)
+1. **Rádio:** o 308 OS não mostra a frequência (a NWD usa callback do serviço, não broadcast), e o comando abre o app da NWD.
+2. **BT:** a exibição funciona; o comando abre o app da NWD.
+3. **Equalizador:** sem efeito (é software e ainda não há player).
+4. **Maps:** abre o app do Google.
 
 ## Próxima ação
-1. **Na central:** seguir NEXT_CONNECTION, "Visita de 2026-11-28" e §7. Instalar o eval novo só com confirmação do usuário (escreve na central); o H5 (§6) só com autorização na hora.
-2. Ao voltar: registrar os resultados do §7 no STATUS e promover "provável" a "confirmado" onde a validação mostrar.
-3. Depois: modo aprender do volante; player local; OBD ELM327 quando houver o adaptador.
+1. Redigir o **ADR-008** a partir de NWD_REVERSE_ENGINEERING §13.7. Ordem: BT tx 23 → EQ (tx 6/31, guarda `arm_ctrl_ic==1`) → rádio só com fonte 4. Troca de fonte excluída. Precisa de aceite do usuário.
+2. Implementar o BT primeiro, com guarda por descritor+tx, e depois o EQ com leitura e reversão. Validar na central com o usuário ouvindo.
+3. Frequência do rádio: avaliar `RadioFeature` (o callback dispara InitFM → quadro MCU 3/2: só se a fonte já for 4).
+4. Backlog: player local, modo aprender do volante, OBD ELM327, mapa.
 
-## Bloqueios
-Nenhum no PC. O APK eval antigo (`br.os308.shell`) continua instalado na central; o launcher, ao ser instalado, substitui esse APK.
+## Testes
+Sem mudança de código nesta visita. Últimos resultados: JVM 240/240 · Python 194 OK · PowerShell 171/171.
