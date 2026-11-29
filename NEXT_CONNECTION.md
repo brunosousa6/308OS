@@ -136,6 +136,7 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 - [ ] Instalar primeiro o eval novo (`br.os308.shell.eval`) como reserva: ele continua no menu se o launcher falhar.
 - [ ] `gradlew assembleLauncherDebug` → `adb install -r android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk`.
 - [ ] Apertar HOME na central: escolher "308 OS" → "Sempre". Não usar `settings put`/`cmd package set-home-activity` (escrita fora da guarda).
+- [ ] **Isso não basta nesta central** (confirmado em 2026-11-29): a NWD força o HOME por `persist.nwd.launcher.default`. O usuário escolhe "308 OS" no **launcher padrão das configurações do carro da NWD** (`com.android.car.setting`/DefaultSetting). Reversão: a mesma tela, "Tema do sistema".
 - [ ] Testar, nesta ordem: ré engatada e desengatada (a câmera aparece e **volta**); desligar/ligar a ignição (a NWD tem um `ProcessManager` que encerra processos fora da lista `/nwdappconfig/app/OneClearConfig.xml`; não verificado se poupa o HOME); rádio, BT e Android Auto abrem e o HOME volta ao 308 OS.
 - [ ] **Reversão:** (1) Configurações → Apps → Apps padrão → Tela inicial → launcher da NWD (`com.android.launcher`); ou (2) `adb uninstall br.os308.shell`, que devolve o HOME da NWD e mantém o eval.
 - [ ] Registrar no STATUS: escolha do HOME aceita? persiste após reiniciar? ré volta? algum processo encerrado?

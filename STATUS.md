@@ -93,6 +93,18 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-29 — Central (192.168.1.127): eval novo, portas reais e H5 concluído
+- **Leitura** (sessão `diagnostics/session_20261129_122525`): `10_observe_nwd` com as chaves novas: `mcu_backcar_state`=0, `mcu_no_source_device_state`=0, `can_door_show_state`=0, `mcu_current_source`=0, `mcu_system_volume`=5, `key_bt_state`=0, `key_bt_a2dp_state`=0, `nwd_radio_state`=1, `mcu_state`=1.
+- **Instalado (autorizado):** eval `br.os308.shell.eval` → **as portas funcionam com dado real** (relato do usuário). Depois, o launcher `br.os308.shell` (H5, autorizado), que substituiu o eval antigo.
+- **HOME — causa confirmada:**
+  - O Android gravou "308 OS → Sempre" (`preferred-activities`: `br.os308.shell/.MainActivity`, `mAlways=true`).
+  - Mesmo assim, o HOME resolvia para `com.android.launcher`, porque o framework da NWD força o launcher com `persist.nwd.launcher.default=com.android.launcher` (getprop). Isso é lido em `Launcher.java:599`.
+  - A opção está no app de configurações do carro da NWD (`com.android.car.setting`, `DefaultSetting.java:290`, que grava a propriedade).
+  - **Correção feita pelo usuário na própria interface da NWD** (nós não rodamos `setprop`). Reversão: a mesma tela, "Tema do sistema".
+- **Resultado:** o HOME vai para o 308 OS, e **o sistema já inicia no 308 OS** após desligar e ligar.
+- **Limites relatados pelo usuário:** BT, FM e Maps abrem apps externos; o equalizador não age (é só software e ainda não há player). Decisão do usuário: analisar comandos de mídia pelos serviços NWD (futuro ADR-008).
+- **ADB pelo Wi-Fi:** caiu durante a sonda e, após o reinício, a porta 5555 fechou (não volta sozinha).
+
 ### 2026-11-28 — ADR-007: portas por abertura, exibição de BT/rádio, revisão e pronto para a central
 - **ADR-007 aceito** (usuário: "siga como você recomendar"):
   - portas por `DoorCallBack` tx 11/12, só leitura (lista de permissões do guarda: [11,12,17,18,27,28]);
