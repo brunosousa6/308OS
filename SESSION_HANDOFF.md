@@ -1,28 +1,22 @@
 # SESSION_HANDOFF
 
-**Sessão:** 2026-11-29 (Opus 5.5, arquiteto) · visita à central (192.168.1.127) concluída.
+**Sessão:** 2026-11-29 (Opus 5.5, arquiteto) · o usuário saiu com o carro; o trabalho segue offline.
 
-## Estado da central
-- **308 OS é a tela inicial** (launcher `br.os308.shell`, único app nosso instalado).
-  - O HOME foi trocado pelo usuário no "launcher padrão" das configurações do carro da NWD (`persist.nwd.launcher.default`). Reversão: a mesma tela, "Tema do sistema".
-  - O boot inicia no 308 OS; a ré mostra a câmera e volta.
-- **Dados reais:**
-  - portas OK; BT título/artista OK; rádio: fonte 4 e frequência 10230 (10 kHz) confirmadas;
-  - `arm_ctrl_ic=1` (EQ sem MCU);
-  - `AT#MA` observado (tocar/pausar).
-- **ADB pelo Wi-Fi:** não volta sozinho após o reinício; o usuário religa manualmente.
+## Estado da central (instalado 2026-11-29, `fd7f10b`)
+- 308 OS = tela inicial (launcher `br.os308.shell`, único app nosso). HOME pela opção "launcher padrão" da NWD.
+- ADR-007 (portas, BT, rádio, leitura) e ADR-008 (comandos BT/rádio/EQ) **validados de ouvido**. Tela "Computador de bordo (CAN)" instalada, **não validada**.
+- `canapp_debug` revertido (`null`). O launcher antigo da NWD foi parado por `am force-stop` (volta no boot).
 
-## Pendências do usuário (relato 2026-11-29)
-1. **Rádio:** o 308 OS não mostra a frequência (a NWD usa callback do serviço, não broadcast), e o comando abre o app da NWD.
-2. **BT:** a exibição funciona; o comando abre o app da NWD.
-3. **Equalizador:** sem efeito (é software e ainda não há player).
-4. **Maps:** abre o app do Google.
+## Fatos novos
+- **Caixa CAN:** `canprovider_raise_fd` / `peugeot_3008.raise.CanManager` (confirmado pelo `can_config_app_cartype_json`).
+- **EQ:** máximo 14 nas faixas de agudos/médios/graves e de balanço/fader.
+- **Lentidão:** duas threads `GPS NATIVE THREAD` no `system_server`, ~200% de CPU (HAL de GPS da NWD). O 308 OS usa ~2%.
 
-## Próxima ação
-1. Redigir o **ADR-008** a partir de NWD_REVERSE_ENGINEERING §13.7. Ordem: BT tx 23 → EQ (tx 6/31, guarda `arm_ctrl_ic==1`) → rádio só com fonte 4. Troca de fonte excluída. Precisa de aceite do usuário.
-2. Implementar o BT primeiro, com guarda por descritor+tx, e depois o EQ com leitura e reversão. Validar na central com o usuário ouvindo.
-3. Frequência do rádio: avaliar `RadioFeature` (o callback dispara InitFM → quadro MCU 3/2: só se a fonte já for 4).
-4. Backlog: player local, modo aprender do volante, OBD ELM327, mapa.
+## Pendente
+1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
+2. **Atalho Android Auto** (o HUR abre pelo app dele): `android-developer` em andamento.
+3. **Próxima visita:** NEXT_CONNECTION §6b (dirigir com o log do CarInfo, `canapp_debug` + reboot, teste da Localização, ADR-009, capô).
+4. Backlog: modo aprender do volante, player local, consolidar as telas "trip" e "bordo", `didisrv` (root, `/data/local/tmp`, papel não verificado).
 
 ## Testes
-Sem mudança de código nesta visita. Últimos resultados: JVM 240/240 · Python 194 OK · PowerShell 171/171.
+JVM 296/296 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.

@@ -141,6 +141,17 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 - [ ] **Reversão:** (1) Configurações → Apps → Apps padrão → Tela inicial → launcher da NWD (`com.android.launcher`); ou (2) `adb uninstall br.os308.shell`, que devolve o HOME da NWD e mantém o eval.
 - [ ] Registrar no STATUS: escolha do HOME aceita? persiste após reiniciar? ré volta? algum processo encerrado?
 
+## 6b. Próxima visita (depois de 2026-11-29) — dirigir e fechar o computador de bordo
+1. **Computador de bordo:** abrir Diagnóstico → ligar o log do CarInfo (`308os.carinfo`). Dirigir 5–10 min.
+   - Comparar a tela "Bordo (CAN)" com o painel: rpm, temperatura do motor, consumo, Trip A/B e autonomia.
+   - Depois, `10_observe_nwd.ps1 -Snapshot dirigindo` e o dump do CarInfo (botão no Diagnóstico).
+2. **Quadros crus (opcional, autorizado em 2026-11-29):**
+   - `settings put system canapp_debug 1`, **reiniciar a central** (a `CanLog` só lê no `init`), dirigir e capturar o logcat;
+   - **depois `settings delete system canapp_debug`**, porque com a chave ligada a NWD grava log no armazenamento.
+3. **Lentidão:** desligar a Localização do Android por 2 min e medir `dumpsys cpuinfo`. Se o `system_server` cair dos ~200%, o laço é do GPS. Religar.
+4. **ADR-009** (se ativado): rádio → BT → rádio pela tela Música, ouvindo. Conferir se o BT volta sem ficar mudo.
+5. **Capô:** abrir e ver o bit 2 do DoorCallBack (Diagnóstico).
+
 ## 7. Validação ADR-007 com o APK novo (carro parado; só leitura)
 Fonte `nwd_can` selecionada em Ajustes. Conferir na tela Diagnóstico e no popup de aberturas; anotar o que aparece.
 - [ ] O id novo (`br.os308.shell.eval`) começa **sem** acesso a notificações: conceder de novo pela tela de mídia do 308 OS, que abre a tela do Android (toque do usuário, sem `settings put`). Repetir no launcher após o H5.
