@@ -1,5 +1,6 @@
 package br.os308.shell.screens;
 
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -14,6 +15,11 @@ import br.os308.shell.audio.EqPresets;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.NwdEqBaseline;
+import br.os308.shell.media.NwdMediaControl;
+import br.os308.shell.media.NwdMediaGuard;
+import br.os308.shell.media.NwdMediaOutcome;
 
 /**
  * 308 Audio — EQ de software por ID de sessão do próprio app (hoje sem sessão: indisponível), sessão global 0 só como
@@ -23,7 +29,9 @@ public final class EqScreen extends Screen {
     private AudioEngine engine;
     private LinearLayout eqBody, bands;
     private LinearLayout sessionBox;   // efeitos de sessão (graves): no card da direita, para não apertar as bandas
-    private TextView status, expBtn;
+    private TextView status, expBtn, nwdNote, nwdStatusView;
+    private LinearLayout nwdBox;
+    private NwdMediaControl nwdControl;
 
     public EqScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -49,25 +57,155 @@ public final class EqScreen extends Screen {
         eq.addView(expBtn, ui.matchW());
         eqBody = ui.col();    // controles reais do EQ: só existem quando há sessão-alvo
         eq.addView(eqBody, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
-        root.addView(eq, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
+        root.addView(eq, ui.margins(Ui.weight(1f), 0, 0, 12, 0));
 
         LinearLayout amp = ui.card();
         amp.addView(ui.title("Processador de áudio NWD"));
-        for (String c : AudioPolicy.NWD_CONTROLS) {
-            LinearLayout r = ui.row();
-            r.addView(ui.body(c), Ui.weight(1));
-            r.addView(ui.text("INDISPONÍVEL", 15, ui.p.warn, true));
-            amp.addView(r, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        }
-        amp.addView(ui.text(AudioPolicy.nwdStatus(), 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 12, 0, 12));
+        nwdBox = ui.col();
+        amp.addView(nwdBox, ui.matchW());
+        nwdStatusView = ui.text(AudioPolicy.nwdStatus(), 13, ui.p.textDim, false);
+        amp.addView(nwdStatusView, ui.margins(ui.matchW(), 0, 12, 0, 12));
         amp.addView(ui.button("Abrir áudio NWD", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.matchW());
         sessionBox = ui.col();
         amp.addView(sessionBox, ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (Apps.installed(host, Apps.VIPER)) amp.addView(ui.button("ViPER4Android", false, v -> Apps.launch(host, Apps.VIPER)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(amp);
-        root.addView(sv, Ui.weight(1));
+        root.addView(sv, Ui.weight(1.6f));
         return root;
+    }
+
+    // ---- Processador de áudio NWD (ADR-008): só com arm_ctrl_ic == 1; cada ajuste passa pelo NwdMediaGuard
+
+    private static final int[][] SLIDERS = {{0}, {1}, {2}, {13}, {12}, {7}};
+    private static final String[] SLIDER_NAMES = {"Agudos", "Médios", "Graves", "Balanço", "Fader", "Grave pesado (provável)"};
+
+    private final NwdMediaControl.Listener nwdListener = new NwdMediaControl.Listener() {
+        @Override public void onOutcome(NwdMediaOutcome o) {
+            if (o != null && o.isWarn()) buildNwd();   // recusado/falhou: relê o Settings e reposiciona os controles (e reexibe o motivo)
+            else showOutcome(o);
+        }
+    };
+
+    private void showOutcome(NwdMediaOutcome o) {
+        if (nwdNote == null || o == null) return;
+        long now = SystemClock.elapsedRealtime();
+        nwdNote.setText(o.message(now));
+        nwdNote.setTextColor(o.isWarn() ? ui.p.warn : ui.p.textDim);
+        if (o.waiting(now)) {   // reescreve quando a espera acabar ("sem confirmação")
+            nwdNote.postDelayed(() -> { if (nwdNote != null && nwdControl.last() == o) showOutcome(o); }, NwdMediaOutcome.WAIT_MS + 100);
+        }
+    }
+
+    private int settingValue(NwdEqBaseline cur, int type) {
+        Integer v;
+        switch (type) {
+            case 0: v = cur.treble; break;
+            case 1: v = cur.tenor; break;
+            case 2: v = cur.bass; break;
+            case 5: v = cur.eq; break;
+            case 7: v = cur.heavy; break;
+            case 12: v = cur.fader; break;
+            case 13: v = cur.balance; break;
+            default: v = cur.loudness; break;
+        }
+        return v == null ? 0 : v.intValue();
+    }
+
+    private void buildNwd() {
+        nwdBox.removeAllViews();
+        nwdControl = MediaHub.get(host).control();
+        NwdMediaGuard.Snapshot snap = nwdControl.readSnapshot();
+        String block = NwdMediaGuard.eqBlockReason(snap);
+        nwdStatusView.setText(block == null ? AudioPolicy.nwdStatusActive() : AudioPolicy.nwdStatus());
+        if (block != null) {
+            nwdNote = null;
+            for (String c : AudioPolicy.NWD_CONTROLS) {
+                LinearLayout r = ui.row();
+                r.addView(ui.body(c), Ui.weight(1));
+                r.addView(ui.text("INDISPONÍVEL", 15, ui.p.warn, true));
+                nwdBox.addView(r, ui.margins(ui.matchW(), 0, 8, 0, 0));
+            }
+            nwdBox.addView(ui.text("Motivo: " + block + ". Nada é enviado.", 14, ui.p.warn, false), ui.margins(ui.matchW(), 0, 10, 0, 0));
+            return;
+        }
+        NwdEqBaseline cur = nwdControl.readBaseline();
+        nwdBox.addView(ui.text("Controles ligados ao IC de áudio da central (arm_ctrl_ic = 1). Efeito sonoro: valide de ouvido.",
+                13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
+
+        // preset 0..5 (0 = personalizado); os nomes dos presets da NWD não foram verificados
+        LinearLayout pr = ui.row();
+        pr.setGravity(Gravity.CENTER_VERTICAL);
+        final int[] preset = {settingValue(cur, 5)};
+        final TextView pl = ui.body("Preset " + preset[0] + (preset[0] == 0 ? " (personalizado)" : ""));
+        pr.addView(ui.button("‹", false, v -> sendPreset(pl, preset, -1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)), 0, 0, 8, 0));
+        pr.addView(pl, Ui.weight(1));
+        pr.addView(ui.button("›", false, v -> sendPreset(pl, preset, +1)), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)));
+        nwdBox.addView(pr, ui.margins(ui.matchW(), 0, 6, 0, 4));
+        nwdBox.addView(ui.text("Presets 1-5 recarregam agudos/médios/graves; os valores abaixo vêm do Settings e podem não refletir o preset.",
+                12, ui.p.textDim, false), ui.matchW());
+
+        LinearLayout rowL = null;
+        for (int i = 0; i < SLIDERS.length; i++) {
+            int type = SLIDERS[i][0];
+            int max = NwdMediaGuard.eqMax(type, snap);
+            if (i % 2 == 0) {
+                rowL = ui.row();
+                nwdBox.addView(rowL, ui.matchW());
+            }
+            View cell;
+            if (max < 0) {
+                cell = ui.text(SLIDER_NAMES[i] + ": faixa não lida (mcu_max_*); ajuste recusado", 13, ui.p.warn, false);
+            } else {
+                cell = eqSlider(SLIDER_NAMES[i], type, max, Math.min(max, Math.max(0, settingValue(cur, type))));
+            }
+            rowL.addView(cell, ui.margins(Ui.weight(1), 0, 0, i % 2 == 0 ? 10 : 0, 0));
+        }
+        if (SLIDERS.length % 2 == 1) rowL.addView(new View(ui.ctx()), Ui.weight(1));
+
+        final int[] loud = {settingValue(cur, 17)};
+        final TextView lb = ui.button("", loud[0] == 1, null);
+        lb.setText("Loudness: " + (loud[0] == 1 ? "ligado" : "desligado"));
+        lb.setOnClickListener(v -> {
+            loud[0] = loud[0] == 1 ? 0 : 1;
+            nwdControl.eqSet(17, loud[0]);
+            lb.setText("Loudness: " + (loud[0] == 1 ? "ligado" : "desligado"));
+            ui.setPrimary(lb, loud[0] == 1);
+        });
+        nwdBox.addView(lb, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        nwdBox.addView(ui.button("Restaurar como estava", false, v -> nwdControl.eqRestore()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout gain = ui.row();
+        gain.addView(ui.body("Ganho / limitador"), Ui.weight(1));
+        gain.addView(ui.text("INDISPONÍVEL", 15, ui.p.warn, true));
+        nwdBox.addView(gain, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        nwdNote = ui.text("", 14, ui.p.textDim, false);
+        nwdBox.addView(nwdNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        showOutcome(nwdControl.last());
+    }
+
+    private void sendPreset(TextView label, int[] preset, int delta) {
+        preset[0] = (preset[0] + delta + 6) % 6;
+        label.setText("Preset " + preset[0] + (preset[0] == 0 ? " (personalizado)" : ""));
+        nwdControl.eqSet(5, preset[0]);
+    }
+
+    /** Slider 0..max; envia SÓ ao soltar (evita rajada contra o intervalo mínimo do guarda e perda do valor final). */
+    private View eqSlider(final String label, final int type, int max, int value) {
+        LinearLayout box = ui.col();
+        final TextView t = ui.label(label + ": " + value);
+        box.addView(t);
+        SeekBar sb = new SeekBar(ui.ctx());
+        sb.setMax(max);
+        sb.setProgress(value);
+        sb.setMinimumHeight(ui.dp(40));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) { t.setText(label + ": " + p); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) { nwdControl.eqSet(type, s.getProgress()); }
+        });
+        box.addView(sb, ui.matchW());
+        box.setPadding(0, ui.dp(4), 0, ui.dp(4));
+        return box;
     }
 
     private interface IntSink { void set(int v); }
@@ -162,7 +300,14 @@ public final class EqScreen extends Screen {
         sessionBox.addView(slider("Graves (efeito de sessão)", 0, 1000, engine.bassStrength(), v -> engine.setBass(v)), ui.matchW());
     }
 
-    @Override public void onShow() { refresh(); }
+    @Override public void onShow() {
+        refresh();
+        buildNwd();
+        nwdControl.addListener(nwdListener);
+    }
 
-    @Override public void onHide() { if (!engine.enabled()) engine.close(); }
+    @Override public void onHide() {
+        if (nwdControl != null) nwdControl.removeListener(nwdListener);
+        if (!engine.enabled()) engine.close();
+    }
 }

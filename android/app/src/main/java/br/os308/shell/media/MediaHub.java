@@ -2,6 +2,7 @@ package br.os308.shell.media;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -18,15 +19,25 @@ import br.os308.shell.core.Apps;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 /**
  * 308 Media — informações de reprodução de qualquer player (Spotify, YouTube Music, rádio NWD se publicar sessão).
  * Sem sessão de mídia (ou sem acesso a notificações) mostra "Sem mídia" com o motivo; nunca inventa uma faixa.
- * Os botões ainda enviam teclas de mídia (AudioManager), que players/rádio podem tratar.
- * Fonte adicional "NWD (somente exibição)": chamada/Bluetooth/rádio lidos passivamente por {@link NwdMediaMonitor};
- * com ela exibida, os botões só abrem o app NWD correspondente (nada é enviado à central).
+ * Fonte adicional "NWD": chamada/Bluetooth/rádio lidos passivamente por {@link NwdMediaMonitor}. Os comandos diretos da
+ * NWD (BT play/pausa/próxima/anterior; rádio seek/busca/banda/predefinida/sintonia) seguem o ADR-008 e passam SEMPRE pelo
+ * {@link NwdMediaGuard} via {@link NwdMediaControl}; onde o comando direto não é permitido (chamada, play/pausa do rádio)
+ * o botão continua abrindo o app NWD correspondente.
+ * Desempenho: só publica quando o NowPlaying muda (igualdade), o tick de 1 Hz só roda quando há algo a atualizar
+ * (posição de player tocando ou resultado de comando visível), o acesso a notificações é cacheado por ContentObserver e a
+ * capa é reduzida em thread de fundo.
  */
 public final class MediaHub {
+    /** Lado máximo (px) da capa entregue à UI; o cartão grande tem 160 dp (mdpi = 160 px). */
+    static final int ART_MAX_PX = 256;
+
     public static final class NowPlaying {
         public String title, artist, album, app;
         public Bitmap art;
@@ -35,6 +46,25 @@ public final class MediaHub {
         public MediaState.Kind kind = MediaState.Kind.ACTIVE;
         /** Pacote do app NWD da fonte exibida (null = sessão de mídia comum ou sem mídia). */
         public String nwdPackage;
+        /** Pacote da sessão de mídia exibida (null se a fonte exibida não é uma sessão). */
+        public String sessionPackage;
+        public NwdMediaDecode.Pick pick = NwdMediaDecode.Pick.NONE;
+        /** Mostra os controles diretos do rádio / BT (ADR-008; o guarda ainda decide cada comando). */
+        public boolean radioControls, btControls;
+        /** Resultado do último comando direto ("enviado, aguardando NWD", recusa...); vazio se nenhum. */
+        public String note = "";
+        public boolean noteWarn;
+
+        /** Igualdade para a UI (posição em segundos; capa por identidade). */
+        public boolean sameAs(NowPlaying o) {
+            return o != null && eq(title, o.title) && eq(artist, o.artist) && eq(album, o.album) && eq(app, o.app)
+                    && art == o.art && playing == o.playing && positionMs / 1000 == o.positionMs / 1000
+                    && durationMs == o.durationMs && kind == o.kind && eq(nwdPackage, o.nwdPackage)
+                    && eq(sessionPackage, o.sessionPackage) && pick == o.pick && radioControls == o.radioControls
+                    && btControls == o.btControls && eq(note, o.note) && noteWarn == o.noteWarn;
+        }
+
+        private static boolean eq(String a, String b) { return a == null ? b == null : a.equals(b); }
     }
 
     public interface Listener { void onMedia(NowPlaying np); }
@@ -45,12 +75,37 @@ public final class MediaHub {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private MediaController controller;
+    /** Cópias locais: getMetadata()/getPlaybackState() são chamadas Binder que desserializam (inclusive a capa) a cada uso. */
+    private MediaMetadata metadata;
+    private PlaybackState playback;
     private MediaSessionManager msm;
     private final NwdMediaMonitor nwd;
+    private final NwdMediaControl control;
+    private NowPlaying lastPublished;
+    private boolean tickScheduled;
+    private boolean radioFreqRequested;
+    /** Cache de enabled_notification_listeners (null = ainda não lido). Atualizado por ContentObserver. */
+    private Boolean notifAccess;
+    private final ContentObserver notifObserver = new ContentObserver(handler) {
+        @Override public void onChange(boolean selfChange) {
+            notifAccess = null;
+            bind();
+        }
+    };
+
+    // capa reduzida em fundo
+    private Bitmap artSrc, artScaled;
+    private final ExecutorService artExec = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        @Override public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "media-art");
+            t.setDaemon(true);
+            return t;
+        }
+    });
 
     private final MediaController.Callback cb = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata metadata) { publish(); }
-        @Override public void onPlaybackStateChanged(PlaybackState state) { publish(); }
+        @Override public void onMetadataChanged(MediaMetadata m) { metadata = m; publish(); }
+        @Override public void onPlaybackStateChanged(PlaybackState state) { playback = state; publish(); ensureTick(); }
         @Override public void onSessionDestroyed() { controller = null; bind(); }
     };
 
@@ -61,7 +116,24 @@ public final class MediaHub {
     private MediaHub(Context c) {
         app = c.getApplicationContext();
         audio = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-        nwd = new NwdMediaMonitor(app, handler, this::publish);
+        nwd = new NwdMediaMonitor(app, handler, new Runnable() {
+            @Override public void run() {
+                control.onNwdEvent();
+                radioFreqRequestedReset();
+                publish();
+            }
+        });
+        control = new NwdMediaControl(app, handler, nwd);
+        control.addListener(new NwdMediaControl.Listener() {
+            @Override public void onOutcome(NwdMediaOutcome o) {
+                publish();
+                ensureTick();
+            }
+        });
+    }
+
+    private void radioFreqRequestedReset() {
+        if (!nwd.radioSource()) radioFreqRequested = false;
     }
 
     public static synchronized MediaHub get(Context c) {
@@ -69,13 +141,25 @@ public final class MediaHub {
         return instance;
     }
 
+    /** Comandos diretos da NWD (ADR-008) e o estado "enviado, aguardando NWD". */
+    public NwdMediaControl control() { return control; }
+
     public boolean hasNotificationAccess() {
-        String enabled = Settings.Secure.getString(app.getContentResolver(), "enabled_notification_listeners");
-        return enabled != null && enabled.contains(app.getPackageName());
+        Boolean v = notifAccess;
+        if (v == null) {
+            String enabled = Settings.Secure.getString(app.getContentResolver(), "enabled_notification_listeners");
+            v = enabled != null && enabled.contains(app.getPackageName());
+            notifAccess = v;
+        }
+        return v;
     }
 
     public void start() {
-        if (msm == null) msm = (MediaSessionManager) app.getSystemService(Context.MEDIA_SESSION_SERVICE);
+        if (msm == null) {
+            msm = (MediaSessionManager) app.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            app.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor("enabled_notification_listeners"), false, notifObserver);
+        }
         if (hasNotificationAccess()) {
             try {
                 msm.addOnActiveSessionsChangedListener(sessionsListener, new ComponentName(app, NotificationService.class));
@@ -84,21 +168,24 @@ public final class MediaHub {
         }
         nwd.start();   // idempotente
         bind();
-        handler.removeCallbacks(simTick);
-        handler.postDelayed(simTick, 1000);   // atualiza a posição da sessão real a 1 Hz
+        ensureTick();
     }
 
     public void stop() {
         handler.removeCallbacks(simTick);
+        tickScheduled = false;
         if (msm != null) {
             try { msm.removeOnActiveSessionsChangedListener(sessionsListener); } catch (Exception ignored) { }
         }
         nwd.stop();
+        control.release();
     }
 
     private void bind() {
         if (controller != null) controller.unregisterCallback(cb);
         controller = null;
+        metadata = null;
+        playback = null;
         if (msm != null && hasNotificationAccess()) {
             try {
                 List<MediaController> list = msm.getActiveSessions(new ComponentName(app, NotificationService.class));
@@ -110,34 +197,79 @@ public final class MediaHub {
             } catch (SecurityException ignored) {
             }
         }
-        if (controller != null) controller.registerCallback(cb, handler);
+        if (controller != null) {
+            controller.registerCallback(cb, handler);
+            metadata = controller.getMetadata();     // uma leitura por (re)ligação; depois só os callbacks atualizam
+            playback = controller.getPlaybackState();
+        }
         publish();
+        ensureTick();
+    }
+
+    private boolean isPlaying() {
+        PlaybackState st = playback;
+        return st != null && st.getState() == PlaybackState.STATE_PLAYING;
+    }
+
+    /** Há algo que muda sozinho com o tempo? (posição de player tocando; resultado de comando visível). */
+    private boolean needsTick() {
+        if (controller != null && isPlaying()) return true;
+        NwdMediaOutcome o = control.last();
+        return o != null && o.visible(SystemClock.elapsedRealtime());
+    }
+
+    private void ensureTick() {
+        if (tickScheduled || listeners.isEmpty() || !needsTick()) return;
+        tickScheduled = true;
+        handler.postDelayed(simTick, 1000);
     }
 
     private final Runnable simTick = new Runnable() {
         @Override public void run() {
+            tickScheduled = false;
             publish();
-            handler.postDelayed(this, 1000);
+            ensureTick();
         }
     };
 
     public NowPlaying current() {
         NowPlaying np = session();
         NwdMediaDecode.Pick pick = pick(np);
+        NowPlaying out;
         switch (pick) {
-            case CALL: return nwdNow(NwdMediaDecode.callLabel(nwd.call()), "", "Telefone (NWD)", false, Apps.NWD_PHONE);
+            case CALL:
+                out = nwdNow(NwdMediaDecode.callLabel(nwd.call()), "", "Telefone (NWD)", false, Apps.NWD_PHONE);
+                break;
             case RADIO: {
                 String f = nwd.freqLabel();
-                return f != null ? nwdNow(f, "", "Rádio (NWD)", true, Apps.NWD_RADIO)
+                out = f != null ? nwdNow(f, "", "Rádio (NWD)", true, Apps.NWD_RADIO)
                         : nwdNow("Rádio (NWD)", "Frequência indisponível", "Rádio (NWD)", true, Apps.NWD_RADIO);
+                out.radioControls = true;
+                break;
             }
             case BLUETOOTH: {
                 String t = nwd.title();
                 String a = nwd.artist();
-                return nwdNow(t != null ? t : "Título indisponível", a != null ? a : "", "Bluetooth (NWD)", true, Apps.NWD_BT_MUSIC);
+                out = nwdNow(t != null ? t : "Título indisponível", a != null ? a : "", "Bluetooth (NWD)", true, Apps.NWD_BT_MUSIC);
+                out.btControls = true;
+                break;
             }
-            default: return np;
+            default:
+                out = np;
+                if (controller != null) out.sessionPackage = controller.getPackageName();
+                // sem sessão, mas A2DP conectado (pausado): o botão de play do BT pode retomar
+                if (controller == null && nwd.call() == NwdMediaDecode.Call.NONE && nwd.a2dp() == NwdMediaDecode.A2dp.CONNECTED
+                        && !nwd.radioSource()) {
+                    out.btControls = true;
+                }
         }
+        out.pick = pick;
+        NwdMediaOutcome o = control.last();
+        if (o != null) {
+            out.note = o.message(SystemClock.elapsedRealtime());
+            out.noteWarn = o.isWarn();
+        }
+        return out;
     }
 
     private NwdMediaDecode.Pick pick(NowPlaying session) {
@@ -162,16 +294,17 @@ public final class MediaHub {
             np.artist = MediaState.reason(np.kind);
             return np;
         }
-        MediaMetadata md = controller.getMetadata();
+        MediaMetadata md = metadata;
         if (md != null) {
             np.title = md.getString(MediaMetadata.METADATA_KEY_TITLE);
             np.artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST);
             np.album = md.getString(MediaMetadata.METADATA_KEY_ALBUM);
             np.durationMs = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
-            np.art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-            if (np.art == null) np.art = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            Bitmap art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (art == null) art = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            np.art = artFor(art);
         }
-        PlaybackState st = controller.getPlaybackState();
+        PlaybackState st = playback;
         if (st != null) {
             np.playing = st.getState() == PlaybackState.STATE_PLAYING;
             long pos = st.getPosition();
@@ -184,41 +317,94 @@ public final class MediaHub {
         return np;
     }
 
+    /** Capa para a UI: a própria se já é pequena; senão a versão reduzida em fundo (null até ficar pronta). */
+    private Bitmap artFor(final Bitmap src) {
+        if (src == null) return null;
+        if (src.getWidth() <= ART_MAX_PX && src.getHeight() <= ART_MAX_PX) return src;
+        if (src == artSrc) return artScaled;
+        artSrc = src;
+        artScaled = null;
+        try {
+            artExec.execute(new Runnable() {
+                @Override public void run() {
+                    int w = src.getWidth(), h = src.getHeight();
+                    float k = (float) ART_MAX_PX / Math.max(w, h);
+                    final Bitmap small;
+                    try {
+                        small = Bitmap.createScaledBitmap(src, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), true);
+                    } catch (RuntimeException | OutOfMemoryError e) {
+                        return;
+                    }
+                    handler.post(new Runnable() {
+                        @Override public void run() {
+                            if (artSrc == src) {
+                                artScaled = small;
+                                publish();
+                            }
+                        }
+                    });
+                }
+            });
+        } catch (RuntimeException e) {
+            artSrc = null;
+        }
+        return null;
+    }
+
     private void publish() {
         if (listeners.isEmpty()) return;      // sem ouvintes: não monta NowPlaying (metadados/bitmap) à toa; addListener() recalcula
         NowPlaying np = current();
+        if (np.radioControls && !radioFreqRequested) {
+            radioFreqRequested = true;          // uma vez por entrada na fonte rádio; o guarda ainda confere a fonte
+            if (nwd.freqLabel() == null) control.radioRequestFrequency();
+        }
+        if (np.sameAs(lastPublished)) return; // nada mudou para a UI
+        lastPublished = np;
         for (Listener l : listeners) l.onMedia(np);
     }
 
-    public void addListener(Listener l) { listeners.add(l); l.onMedia(current()); }
+    public void addListener(Listener l) {
+        boolean first = listeners.isEmpty();
+        listeners.addIfAbsent(l);
+        NowPlaying np = current();
+        if (first || !np.sameAs(lastPublished)) {   // todos os ouvintes ficam alinhados com o último publicado
+            lastPublished = np;
+            for (Listener x : listeners) x.onMedia(np);
+        } else {
+            l.onMedia(lastPublished);
+        }
+        ensureTick();
+    }
+
     public void removeListener(Listener l) { listeners.remove(l); }
 
     /**
-     * Decisão dos botões (pura em {@link NwdMediaDecode#control}). Chamada, rádio (fonte 4) ou A2DP conectado/tocando:
-     * abre o app NWD e NUNCA envia tecla de mídia ao sistema. Devolve true se tratou abrindo o app NWD.
+     * Decisão dos botões (pura em {@link NwdMediaDecode#control}). Chamada: abre o app de telefone. Rádio (fonte 4):
+     * anterior/próxima viram seek -/+ direto (ADR-008); play/pausa não tem comando direto permitido: abre o rádio NWD.
+     * A2DP conectado/tocando: comando direto de BT (ADR-008). Nunca envia tecla de mídia ao sistema nesses casos.
      */
     private boolean openNwdApp(NwdMediaDecode.Control c) {
-        switch (c) {
-            case OPEN_PHONE: Apps.launch(app, Apps.NWD_PHONE); return true;
-            case OPEN_RADIO: Apps.launch(app, Apps.NWD_RADIO); return true;
-            case OPEN_BLUETOOTH: Apps.launch(app, Apps.NWD_BT_MUSIC); return true;
-            default: return false;
+        if (c == NwdMediaDecode.Control.OPEN_PHONE) {
+            Apps.launch(app, Apps.NWD_PHONE);
+            return true;
         }
+        return false;
     }
 
-    private NwdMediaDecode.Control control() {
+    private NwdMediaDecode.Control route() {
         MediaController c = controller;
-        PlaybackState st = c == null ? null : c.getPlaybackState();
-        boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
-        return NwdMediaDecode.control(nwd.call(), playing, c != null, nwd.radioSource(), nwd.a2dp());
+        return NwdMediaDecode.control(nwd.call(), c != null && isPlaying(), c != null, nwd.radioSource(), nwd.a2dp());
     }
 
     public void playPause() {
-        NwdMediaDecode.Control c = control();
+        NwdMediaDecode.Control c = route();
         if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.SESSION && controller != null) {
-            PlaybackState st = controller.getPlaybackState();
-            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) controller.getTransportControls().pause();
+        if (c == NwdMediaDecode.Control.OPEN_RADIO) {
+            Apps.launch(app, Apps.NWD_RADIO);          // sem play/pausa direto de rádio no ADR-008
+        } else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) {
+            control.btPlayPause(nwd.a2dp() == NwdMediaDecode.A2dp.PLAYING);
+        } else if (c == NwdMediaDecode.Control.SESSION && controller != null) {
+            if (isPlaying()) controller.getTransportControls().pause();
             else controller.getTransportControls().play();
         } else {
             sendKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
@@ -226,16 +412,20 @@ public final class MediaHub {
     }
 
     public void next() {
-        NwdMediaDecode.Control c = control();
+        NwdMediaDecode.Control c = route();
         if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToNext();
+        if (c == NwdMediaDecode.Control.OPEN_RADIO) control.radioSeek(true);
+        else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) control.btNext();
+        else if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToNext();
         else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
     }
 
     public void previous() {
-        NwdMediaDecode.Control c = control();
+        NwdMediaDecode.Control c = route();
         if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToPrevious();
+        if (c == NwdMediaDecode.Control.OPEN_RADIO) control.radioSeek(false);
+        else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) control.btPrevious();
+        else if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToPrevious();
         else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
     }
 

@@ -15,8 +15,8 @@ import android.provider.Settings;
  * Leitura passiva do estado Bluetooth/rádio da NWD (fonte "somente exibição"). Só escuta:
  *  - dois broadcasts sem permissão: ID3 (título/artista) e frequência do rádio;
  *  - três chaves de Settings.System (key_bt_state, key_bt_a2dp_state, mcu_current_source).
- * Não envia broadcast (nem ACTION_QUERY_A2DP_ID3), não faz bind em serviço NWD, não lê provider, não lê
- * número/nome de contato. O ID3 e a frequência não são sticky: sem pedido de reenvio, ficam indisponíveis
+ * Esta classe só LÊ: não envia broadcast, não faz bind, não lê provider, não lê número/nome de contato (os comandos do
+ * ADR-008 ficam em NwdMediaControl/NwdMediaBinderLink/NwdRadioCommands, sempre atrás do NwdMediaGuard). O ID3 e a frequência não são sticky: sem pedido de reenvio, ficam indisponíveis
  * até a próxima mudança. Registrar em {@link #start} e desregistrar em {@link #stop} (limpa o cache).
  */
 final class NwdMediaMonitor {
@@ -29,6 +29,8 @@ final class NwdMediaMonitor {
     private NwdMediaDecode.A2dp a2dp = NwdMediaDecode.A2dp.UNKNOWN;
     private boolean radioSource;
     private String title, artist, freqLabel;
+    /** Última banda vista (0..2 FM, 3..5 AM); lida pela thread de comandos. */
+    private volatile Integer radioBand;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -47,7 +49,10 @@ final class NwdMediaMonitor {
                     artist = NwdMediaDecode.id3Text(b.get(NwdMediaDecode.EXTRA_ID3_ARTIST));
                     changed = true;
                 } else if (NwdMediaDecode.ACTION_RADIO_FREQ.equals(i.getAction())) {
-                    freqLabel = NwdMediaDecode.frequencyLabel(b.get(NwdMediaDecode.EXTRA_BAND), b.get(NwdMediaDecode.EXTRA_FREQ));
+                    Object band = b.get(NwdMediaDecode.EXTRA_BAND);
+                    Object freq = b.get(NwdMediaDecode.EXTRA_FREQ);
+                    freqLabel = NwdMediaDecode.frequencyLabel(band, freq);
+                    radioBand = freqLabel != null && band instanceof Byte ? Integer.valueOf(((Byte) band).intValue()) : null;
                     changed = true;
                 }
             } catch (RuntimeException e) {
@@ -96,6 +101,7 @@ final class NwdMediaMonitor {
         title = null;
         artist = null;
         freqLabel = null;
+        radioBand = null;
         call = NwdMediaDecode.Call.NONE;
         a2dp = NwdMediaDecode.A2dp.UNKNOWN;
         radioSource = false;
@@ -114,7 +120,10 @@ final class NwdMediaMonitor {
         a2dp = NwdMediaDecode.a2dp(setting(NwdMediaDecode.KEY_BT_A2DP_STATE));
         boolean wasRadio = radioSource;
         radioSource = NwdMediaDecode.radioSource(setting(NwdMediaDecode.KEY_CURRENT_SOURCE));
-        if (wasRadio && !radioSource) freqLabel = null;   // o serviço não emite nada ao sair do rádio
+        if (wasRadio && !radioSource) {   // o serviço não emite nada ao sair do rádio
+            freqLabel = null;
+            radioBand = null;
+        }
         if (a2dp != NwdMediaDecode.A2dp.CONNECTED && a2dp != NwdMediaDecode.A2dp.PLAYING) {
             title = null;
             artist = null;
@@ -127,4 +136,5 @@ final class NwdMediaMonitor {
     String title() { return title; }
     String artist() { return artist; }
     String freqLabel() { return freqLabel; }
+    Integer radioBand() { return radioBand; }
 }

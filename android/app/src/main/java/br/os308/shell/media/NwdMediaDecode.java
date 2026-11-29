@@ -150,7 +150,8 @@ public final class NwdMediaDecode {
     /**
      * Decisão dos botões de mídia. Regra de segurança: {@link Control#SEND_KEY} (tecla de mídia ao SISTEMA, que a NWD pode
      * tratar como troca de fonte no MCU) só quando NÃO há chamada, nem rádio (fonte 4), nem A2DP conectado/tocando, nem
-     * sessão a controlar. Nesses casos abre-se o app NWD correspondente (nada é enviado à central).
+     * sessão a controlar. OPEN_* é só a CLASSIFICAÇÃO: o MediaHub abre o app NWD apenas para chamada; para rádio e BT usa os
+     * comandos diretos do ADR-008 (sempre atrás do NwdMediaGuard).
      * Ordem (igual à de {@link #pick} para o que está EXIBIDO; sessão pausada continua a ser controlada diretamente, via
      * TransportControls da própria sessão, que não é tecla de sistema): chamada &gt; sessão tocando &gt; rádio &gt;
      * sessão presente (pausada) &gt; A2DP CONNECTED/PLAYING &gt; tecla. Decisão: a sessão exibida pausada tem precedência

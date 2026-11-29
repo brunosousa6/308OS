@@ -370,14 +370,14 @@ public final class NwdCanBinderLink implements NwdCanLink {
                 if (code == CB_CAN_DATA) {
                     byte[] b = data.createByteArray();
                     int len = b == null ? 0 : b.length;
-                    Log.d(TAG, "bytes legados len=" + len + (len > 0 ? " b0=" + (b[0] & 255) : "") + " (não decodificado)");
+                    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "bytes legados len=" + len + (len > 0 ? " b0=" + (b[0] & 255) : "") + " (não decodificado)");
                     sink.onLegacyBytes(len, now);
                 } else if (data.readInt() == 0) {
-                    Log.d(TAG, "carinfo nulo");
+                    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo nulo");
                 } else {
                     try {
                         NwdCarInfo c = NwdCarInfoParser.parse(new ParcelReader(data), now);
-                        Log.d(TAG, "carinfo " + c.summary());
+                        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo " + c.summary());
                         sink.onCarInfo(c);
                     } catch (RuntimeException e) {          // inclui NwdParseException
                         Log.w(TAG, "carinfo rejeitado: " + e.getMessage());

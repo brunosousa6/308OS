@@ -12,32 +12,51 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Varredura estática (JVM) dos .java de vehicle/ e media/ para a regra SOMENTE LEITURA (ADR-004/ADR-006/ADR-007):
- * nenhum envio de broadcast, nenhuma escrita em Settings, nenhuma menção aos providers/serviços proibidos da NWD,
- * e bindService/transact só em NwdCanBinderLink (o ponto único, com NwdTxGuard). Os padrões são textuais: também pegam
- * o termo em comentário, então comentários desses pacotes não devem citar estas palavras (a lista fica na ADR-007).
+ * Varredura estática (JVM) dos .java de vehicle/ e media/ (ADR-004/ADR-006/ADR-007 e ADR-008):
+ *  - envio de broadcast SÓ em media/NwdRadioCommands.java (uma única chamada sendBroadcast; os dois broadcasts de rádio do ADR-008);
+ *    variantes ordenadas/sticky/AsUser proibidas em todo lugar;
+ *  - bindService/transact SÓ nos dois pontos únicos: vehicle/NwdCanBinderLink.java e media/NwdMediaBinderLink.java
+ *    (exatamente um .transact( em cada);
+ *  - nenhuma escrita em Settings, nenhum startService, nenhuma menção a providers/serviços/ações proibidos da NWD
+ *    (troca de fonte, A2DP_CONTROL_COMMAND, teclas, EMU).
+ * Os padrões são textuais: também pegam o termo em comentário, então comentários desses pacotes não devem citar estas palavras.
  */
 public class NwdReadOnlySweepTest {
-    private static final String LINK = "NwdCanBinderLink.java";
+    private static final String CAN_LINK = "NwdCanBinderLink.java";
+    private static final String MEDIA_LINK = "NwdMediaBinderLink.java";
+    private static final String RADIO_SENDER = "NwdRadioCommands.java";
 
-    /** Proibidos em qualquer arquivo de vehicle/ e media/ (inclusive NwdCanBinderLink). */
+    private static final Pattern SEND_BROADCAST = Pattern.compile("\\bsendBroadcast\\s*\\(");
+    private static final Pattern TRANSACT = Pattern.compile("\\.transact\\s*\\(");
+
+    /** Proibidos em qualquer arquivo de vehicle/ e media/ (inclusive os pontos únicos). */
     private static final Pattern[] FORBIDDEN = {
-            Pattern.compile("\\bsend\\w*Broadcast\\w*\\s*\\("),
+            // qualquer variante de envio EXCETO a forma simples sendBroadcast( (tratada à parte, só em RADIO_SENDER)
+            Pattern.compile("\\bsend(?:\\w+Broadcast\\w*|Broadcast\\w+)\\s*\\("),
+            Pattern.compile("\\bstartService\\s*\\("),
+            Pattern.compile("\\bstartForegroundService\\s*\\("),
             Pattern.compile("Settings\\s*\\.\\s*(System|Global|Secure)\\s*\\.\\s*put\\w*\\s*\\("),
             Pattern.compile(Pattern.quote("com.nwd.bt.provider")),
             Pattern.compile(Pattern.quote("visualframe")),
             Pattern.compile(Pattern.quote("BTService")),
             Pattern.compile(Pattern.quote("RadioService")),
+            Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),
+            Pattern.compile("ACTION_APP_IN_OUT"),
+            Pattern.compile("ACTION_A2DP_CONTROL_COMMAND"),
+            Pattern.compile("ACTION_KEY_VALUE"),
+            Pattern.compile("ACTION_TEST_KEY"),
+            Pattern.compile("EMU_SEND_DATA_TO_MCU"),
+            Pattern.compile("ACTION_CHANGE_SOURCE"),
     };
-    /** Permitidos somente em NwdCanBinderLink.java. */
-    private static final Pattern[] LINK_ONLY = {
-            Pattern.compile("\\bbindService\\w*\\s*\\("),
-            Pattern.compile("\\.transact\\s*\\("),
-    };
+    /** bindService só nos pontos únicos. */
+    private static final Pattern BIND = Pattern.compile("\\bbindService\\w*\\s*\\(");
+
+    private static boolean isLink(String name) { return name.equals(CAN_LINK) || name.equals(MEDIA_LINK); }
 
     private static File pkg(String name) {
         File f = new File("src/main/java/br/os308/shell/" + name);
@@ -54,11 +73,24 @@ public class NwdReadOnlySweepTest {
         return out;
     }
 
-    /** Violações em um texto-fonte; {@code isLink} = o arquivo é o ponto único NwdCanBinderLink.java. */
-    static List<String> violations(String name, String src, boolean isLink) {
+    private static int count(Pattern p, String src) {
+        Matcher m = p.matcher(src);
+        int n = 0;
+        while (m.find()) n++;
+        return n;
+    }
+
+    /** Violações em um texto-fonte; {@code simpleName} decide as exceções (pontos únicos). */
+    static List<String> violations(String name, String simpleName, String src) {
         List<String> v = new ArrayList<>();
         for (Pattern p : FORBIDDEN) if (p.matcher(src).find()) v.add(name + " contém " + p.pattern());
-        if (!isLink) for (Pattern p : LINK_ONLY) if (p.matcher(src).find()) v.add(name + " contém " + p.pattern() + " fora de " + LINK);
+        if (!isLink(simpleName)) {
+            if (BIND.matcher(src).find()) v.add(name + " contém bindService fora dos pontos únicos");
+            if (TRANSACT.matcher(src).find()) v.add(name + " contém .transact( fora dos pontos únicos");
+        }
+        if (!simpleName.equals(RADIO_SENDER) && SEND_BROADCAST.matcher(src).find()) {
+            v.add(name + " contém sendBroadcast( fora de " + RADIO_SENDER);
+        }
         return v;
     }
 
@@ -67,7 +99,7 @@ public class NwdReadOnlySweepTest {
     }
 
     @Test
-    public void vehicleEMediaNaoEnviamBroadcastNemEscrevemSettingsNemCitamProvidersProibidos() throws IOException {
+    public void vehicleEMediaSoEnviamOsDoisBroadcastsDeRadioNemEscrevemSettingsNemCitamProibidos() throws IOException {
         List<String> all = new ArrayList<>();
         int scanned = 0;
         for (String pk : new String[] {"vehicle", "media"}) {
@@ -75,7 +107,7 @@ public class NwdReadOnlySweepTest {
             assertTrue(pk + " sem arquivos .java (caminho errado?)", !files.isEmpty());
             for (File f : files) {
                 scanned++;
-                all.addAll(violations(pk + "/" + f.getName(), read(f), f.getName().equals(LINK)));
+                all.addAll(violations(pk + "/" + f.getName(), f.getName(), read(f)));
             }
         }
         assertTrue("arquivos varridos: " + scanned, scanned > 10);
@@ -83,29 +115,59 @@ public class NwdReadOnlySweepTest {
     }
 
     @Test
-    public void ligacaoEEnvioBinderSoExistemNoPontoUnico() throws IOException {
-        File link = new File(pkg("vehicle"), LINK);
-        String src = read(link);
-        assertTrue(LINK_ONLY[0].matcher(src).find());          // o ponto único liga...
-        assertTrue(LINK_ONLY[1].matcher(src).find());          // ...e transmite (sempre após NwdTxGuard.require)
+    public void ligacaoEEnvioBinderSoExistemNosPontosUnicosComUmTransactCada() throws IOException {
+        for (File link : new File[] {new File(pkg("vehicle"), CAN_LINK), new File(pkg("media"), MEDIA_LINK)}) {
+            String src = read(link);
+            assertTrue(link.getName() + " deve ligar", BIND.matcher(src).find());
+            assertEquals(link.getName() + " deve ter exatamente um .transact(", 1, count(TRANSACT, src));
+        }
+    }
+
+    @Test
+    public void umUnicoSendBroadcastEmNwdRadioCommandsEUsaOGuarda() throws IOException {
+        String src = read(new File(pkg("media"), RADIO_SENDER));
+        assertEquals("exatamente um sendBroadcast(", 1, count(SEND_BROADCAST, src));
+        assertTrue("o envio exige veredito do NwdMediaGuard", src.contains("NwdMediaGuard.Verdict") && src.contains("v.allowed"));
+        // nenhum literal de ação "com.nwd..." fora do guarda: as ações vêm das constantes aprovadas
+        assertFalse(Pattern.compile("\"com\\.nwd").matcher(src).find());
+        int all = 0;
+        for (String pk : new String[] {"vehicle", "media"}) {
+            for (File f : javaFiles(pkg(pk))) all += count(SEND_BROADCAST, read(f));
+        }
+        assertEquals("sendBroadcast( em todo vehicle/ e media/", 1, all);
+    }
+
+    @Test
+    public void oLinkDeMidiaSoAceitaVereditoAprovadoESemAutoCreate() throws IOException {
+        String src = read(new File(pkg("media"), MEDIA_LINK));
+        assertTrue(src.contains("v.allowed") && src.contains("NwdMediaGuard.Verdict"));
+        assertTrue("bindService com flags 0", Pattern.compile("bindService\\([^;]*,\\s*0\\)").matcher(src).find());
     }
 
     @Test
     public void oDetectorPegaOsPadroesProibidos() {
-        assertFalse(violations("x", "ctx.sendBroadcast(i);", false).isEmpty());
-        assertFalse(violations("x", "ctx.sendOrderedBroadcast(i, null);", false).isEmpty());
-        assertFalse(violations("x", "ctx.sendStickyBroadcast(i);", false).isEmpty());
-        assertFalse(violations("x", "Settings.System.putInt(r, k, 1);", true).isEmpty());
-        assertFalse(violations("x", "Settings . Global . putString(r, k, v);", true).isEmpty());
-        assertFalse(violations("x", "Settings.Secure.putInt(r, k, 1)", true).isEmpty());
-        assertFalse(violations("x", "\"content://com.nwd.bt.provider/x\"", true).isEmpty());
-        assertFalse(violations("x", "pkg = \"com.visualframe.btphone\";", true).isEmpty());
-        assertFalse(violations("x", "intent.setClassName(p, \"com.nwd.bt.BTService\");", true).isEmpty());
-        assertFalse(violations("x", "new ComponentName(p, \"com.nwd.radio.RadioService\")", true).isEmpty());
-        assertFalse(violations("x", "app.bindService(i, c, 0);", false).isEmpty());
-        assertFalse(violations("x", "binder.transact(1, a, b, 0);", false).isEmpty());
-        // leitura passiva e o ponto único não são violação
-        assertTrue(violations("x", "Settings.System.getString(r, k); ctx.registerReceiver(r, f);", false).isEmpty());
-        assertTrue(violations("x", "app.bindService(i, c, 0); remote.transact(1, a, b, 0);", true).isEmpty());
+        assertFalse(violations("x", "x.java", "ctx.sendBroadcast(i);").isEmpty());
+        assertTrue(violations("x", RADIO_SENDER, "app.sendBroadcast(i);").isEmpty());
+        assertFalse(violations("x", RADIO_SENDER, "ctx.sendOrderedBroadcast(i, null);").isEmpty());
+        assertFalse(violations("x", RADIO_SENDER, "ctx.sendStickyBroadcast(i);").isEmpty());
+        assertFalse(violations("x", RADIO_SENDER, "ctx.sendBroadcastAsUser(i, u);").isEmpty());
+        assertFalse(violations("x", "x.java", "Settings.System.putInt(r, k, 1);").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "Settings . Global . putString(r, k, v);").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "Settings.Secure.putInt(r, k, 1)").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "\"content://com.nwd.bt.provider/x\"").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "pkg = \"com.visualframe.btphone\";").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "intent.setClassName(p, \"com.nwd.bt.BTService\");").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "new ComponentName(p, \"com.nwd.radio.RadioService\")").isEmpty());
+        assertFalse(violations("x", MEDIA_LINK, "ctx.startService(i);").isEmpty());
+        assertFalse(violations("x", "x.java", "app.bindService(i, c, 0);").isEmpty());
+        assertFalse(violations("x", "x.java", "binder.transact(1, a, b, 0);").isEmpty());
+        for (String a : new String[] {"ACTION_REQUEST_CHANGE_SOURCE", "ACTION_APP_IN_OUT", "ACTION_A2DP_CONTROL_COMMAND", "ACTION_KEY_VALUE",
+                "ACTION_TEST_KEY", "EMU_SEND_DATA_TO_MCU", "ACTION_CHANGE_SOURCE"}) {
+            assertFalse(a, violations("x", RADIO_SENDER, "new Intent(KernelConstant." + a + ");").isEmpty());
+        }
+        // leitura passiva e os pontos únicos não são violação
+        assertTrue(violations("x", "x.java", "Settings.System.getString(r, k); ctx.registerReceiver(r, f);").isEmpty());
+        assertTrue(violations("x", MEDIA_LINK, "app.bindService(i, c, 0); remote.transact(1, a, b, 0);").isEmpty());
+        assertTrue(violations("x", CAN_LINK, "app.bindService(i, c, 0); remote.transact(1, a, b, 0);").isEmpty());
     }
 }

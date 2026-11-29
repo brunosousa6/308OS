@@ -1,0 +1,438 @@
+package br.os308.shell;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import br.os308.shell.media.NwdMediaGuard;
+import br.os308.shell.media.NwdMediaGuard.Code;
+import br.os308.shell.media.NwdMediaGuard.Command;
+import br.os308.shell.media.NwdMediaGuard.Snapshot;
+import br.os308.shell.media.NwdMediaGuard.Verdict;
+
+import org.junit.Test;
+
+/** ADR-008: lista de permissões por descritor + tx + argumentos, precondições e testes NEGATIVOS. */
+public class NwdMediaGuardTest {
+    private static final long T0 = 1_000_000L;
+
+    private static Snapshot bt() {
+        Snapshot s = new Snapshot();
+        s.currentSource = 0;
+        s.mcuState = 1;
+        s.backcarState = 0;
+        s.keyBtState = 0;
+        s.keyBtA2dpState = 3;
+        s.armCtrlIc = 1;
+        s.maxTrebleTenorBass = 14;
+        s.maxBalanceFader = 14;
+        s.dspMaxEq = 6;
+        return s;
+    }
+
+    private static Snapshot radio() {
+        Snapshot s = bt();
+        s.currentSource = 4;
+        s.radioBand = 0;
+        return s;
+    }
+
+    private static void refused(Verdict v, Code c) {
+        assertFalse("deveria recusar: " + v.command, v.allowed);
+        assertEquals(c, v.code);
+        assertNotNull(v.reason);
+        assertTrue(v.reason.length() > 3);
+    }
+
+    // ---- BT
+
+    @Test public void btArgs0a3Aprovados() {
+        for (int a = 0; a <= 3; a++) {
+            NwdMediaGuard g = new NwdMediaGuard();
+            Verdict v = g.check(Command.btPlayControl(a), bt(), T0);
+            assertTrue("arg " + a, v.allowed);
+            assertEquals("I", v.layout);
+            assertEquals(23, v.command.tx);
+            assertEquals(a, v.command.arg(0));
+        }
+    }
+
+    @Test public void btArgsForaDe0a3Recusados() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        for (int a : new int[] {-1, 4, 5, 99, Integer.MAX_VALUE, Integer.MIN_VALUE}) {
+            refused(g.check(Command.btPlayControl(a), bt(), T0), Code.BAD_ARGS);
+        }
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, 23), bt(), T0), Code.BAD_ARGS);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, 23, 0, 1), bt(), T0), Code.BAD_ARGS);
+    }
+
+    @Test public void btOutrasTxRecusadas() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        // 13 discar, 14 atender, 15 desligar, 22/33 registrar callback, 0, 25, 1000
+        for (int tx : new int[] {0, 1, 13, 14, 15, 22, 25, 33, 1000, -1}) {
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, tx, 0), bt(), T0), Code.NOT_ALLOWED);
+        }
+    }
+
+    @Test public void btTx24SoLeituraSemArgumentos() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Verdict v = g.check(Command.btIsMusicPlaying(), new Snapshot(), T0);
+        assertTrue(v.allowed);
+        assertEquals("", v.layout);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, 24, 1), new Snapshot(), T0 + 1000), Code.BAD_ARGS);
+    }
+
+    @Test public void btPrecondicoes() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = bt();
+        s.currentSource = 4;
+        refused(g.check(Command.btPlayControl(0), s, T0), Code.SOURCE_NOT_BT);
+        s = bt();
+        s.currentSource = 1;
+        refused(g.check(Command.btPlayControl(0), s, T0), Code.SOURCE_NOT_BT);
+        s = bt();
+        s.mcuState = 0;
+        refused(g.check(Command.btPlayControl(0), s, T0), Code.MCU_OFF);
+        s = bt();
+        s.backcarState = 1;
+        refused(g.check(Command.btPlayControl(0), s, T0), Code.REVERSING);
+        s = bt();
+        s.keyBtState = 5;
+        refused(g.check(Command.btPlayControl(0), s, T0), Code.IN_CALL);
+        for (int a2dp : new int[] {0, 1, -1}) {
+            s = bt();
+            s.keyBtA2dpState = a2dp;
+            refused(g.check(Command.btPlayControl(0), s, T0), Code.A2DP_NOT_READY);
+        }
+        // a2dp 2 (pausado) e 3 (tocando) valem; chamada entrando (3) ou saindo (4) não bloqueia (ADR: só key_bt_state==5)
+        s = bt();
+        s.keyBtA2dpState = 2;
+        s.keyBtState = 3;
+        assertTrue(g.check(Command.btPlayControl(0), s, T0).allowed);
+    }
+
+    @Test public void chaveAusenteRecusaInclusiveNasCondicoesDeDiferente() {
+        String[] campos = {"currentSource", "mcuState", "backcarState", "keyBtState", "keyBtA2dpState"};
+        for (String campo : campos) {
+            NwdMediaGuard g = new NwdMediaGuard();
+            Snapshot s = bt();
+            switch (campo) {
+                case "currentSource": s.currentSource = null; break;
+                case "mcuState": s.mcuState = null; break;
+                case "backcarState": s.backcarState = null; break;
+                case "keyBtState": s.keyBtState = null; break;
+                default: s.keyBtA2dpState = null;
+            }
+            refused(g.check(Command.btPlayControl(0), s, T0), Code.STATE_UNKNOWN);
+        }
+    }
+
+    @Test public void btIntervaloMinimo300ms() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.btPlayControl(2), bt(), T0).allowed);
+        refused(g.check(Command.btPlayControl(2), bt(), T0 + 299), Code.TOO_FAST);
+        assertTrue(g.check(Command.btPlayControl(2), bt(), T0 + 300).allowed);
+        // a recusa não renova o relógio
+        refused(g.check(Command.btPlayControl(2), bt(), T0 + 599), Code.TOO_FAST);
+        assertTrue(g.check(Command.btPlayControl(2), bt(), T0 + 600).allowed);
+    }
+
+    @Test public void descritoresNaoSeMisturam() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        // tx 6 do SettingFeature com descritor do BT: recusado (no BT, tx 6 não está na lista)
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, 6, 0, 5), bt(), T0), Code.NOT_ALLOWED);
+        // tx 23 com descritor de ajustes/rádio: recusado
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 23, 0), bt(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, 23, 0), radio(), T0), Code.NOT_ALLOWED);
+        // tx 24: BT = isBTMusicPlaying (leitura), mas no RadioFeature é registCallback e no SettingFeature é callback
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, 24), radio(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 24), bt(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 22), bt(), T0), Code.NOT_ALLOWED);
+        // descritores desconhecidos / parecidos
+        for (String d : new String[] {"", "com.bt.BTFeature ", "com.nwd.kernel.aidl.IKernelFeature", "com.nwd.can.sdk.outer.adil.ICanRemote4OuterFeature",
+                "com.bt.btfeature", "com.nwd.radio.service.RadioCallback", "com.nwd.setting.service.SettingCallback"}) {
+            refused(g.check(Command.binder(d, 23, 0), bt(), T0), Code.NOT_ALLOWED);
+        }
+        refused(g.check(Command.binder(null, 23, 0), bt(), T0), Code.NOT_ALLOWED);
+    }
+
+    // ---- EQ
+
+    @Test public void eqTiposPermitidosEValoresNaFaixa() {
+        int[] tipos = {0, 1, 2, 5, 7, 12, 13, 17};
+        for (int t : tipos) {
+            NwdMediaGuard g = new NwdMediaGuard();
+            Verdict v = g.check(Command.eqSetAudioParam(t, 0), bt(), T0);
+            assertTrue("tipo " + t, v.allowed);
+            assertEquals("II", v.layout);
+            assertEquals(6, v.command.tx);
+        }
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.eqSetAudioParam(0, 14), bt(), T0).allowed);
+        refused(g.check(Command.eqSetAudioParam(0, 15), bt(), T0 + 1000), Code.OUT_OF_RANGE);
+        refused(g.check(Command.eqSetAudioParam(0, -1), bt(), T0 + 2000), Code.OUT_OF_RANGE);
+        refused(g.check(Command.eqSetAudioParam(13, 15), bt(), T0 + 3000), Code.OUT_OF_RANGE);
+        refused(g.check(Command.eqSetAudioParam(5, 6), bt(), T0 + 4000), Code.OUT_OF_RANGE);
+        assertTrue(g.check(Command.eqSetAudioParam(5, 5), bt(), T0 + 5000).allowed);
+        refused(g.check(Command.eqSetAudioParam(17, 2), bt(), T0 + 6000), Code.OUT_OF_RANGE);
+        assertTrue(g.check(Command.eqSetAudioParam(17, 1), bt(), T0 + 7000).allowed);
+    }
+
+    @Test public void eqTiposProibidos() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        // 14 volume do sistema, 16 volume BT, 3/4/6/8/9/10/11/15/18..: fora da lista
+        for (int tipo : new int[] {3, 4, 6, 8, 9, 10, 11, 14, 15, 16, 18, 19, 20, 100, -1, Integer.MAX_VALUE}) {
+            refused(g.check(Command.eqSetAudioParam(tipo, 1), bt(), t += 1000), Code.NOT_ALLOWED);
+        }
+    }
+
+    @Test public void eqComTxProibidasDoSettingFeature() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        // 8 setGainParam, 10 setMute, 11 setSystemFeature, 28 requestOSFactoryReset, 33 amplificador, 39 shortMute,
+        // 22/24 registCallback, 7/32 getters (a UI lê Settings), 20/21 vídeo, 1/2 watchdog
+        for (int tx : new int[] {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40}) {
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, tx, 0, 1), bt(), t += 1000), Code.NOT_ALLOWED);
+        }
+    }
+
+    @Test public void eqExigeArmCtrlIcIgualA1() {
+        long t = T0;
+        for (Integer ic : new Integer[] {null, 0, 2, -1, 11}) {
+            NwdMediaGuard g = new NwdMediaGuard();
+            Snapshot s = bt();
+            s.armCtrlIc = ic;
+            refused(g.check(Command.eqSetAudioParam(0, 1), s, t += 1000), Code.ARM_IC);
+            refused(g.check(Command.eqSetDsp(11, 1), s, t += 1000), Code.ARM_IC);
+        }
+    }
+
+    @Test public void eqFaixaNaoLidaRecusa() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = bt();
+        s.maxTrebleTenorBass = null;
+        refused(g.check(Command.eqSetAudioParam(0, 1), s, T0), Code.RANGE_UNKNOWN);
+        refused(g.check(Command.eqSetAudioParam(7, 1), s, T0 + 1000), Code.RANGE_UNKNOWN);
+        assertTrue(g.check(Command.eqSetAudioParam(13, 1), s, T0 + 2000).allowed);   // balanço usa outra chave
+        s = bt();
+        s.maxBalanceFader = 0;
+        refused(g.check(Command.eqSetAudioParam(12, 1), s, T0 + 3000), Code.RANGE_UNKNOWN);
+        s = bt();
+        s.maxTrebleTenorBass = 1000;   // absurdo
+        refused(g.check(Command.eqSetAudioParam(0, 1), s, T0 + 4000), Code.RANGE_UNKNOWN);
+        // presets e loudness têm faixa própria, independente de mcu_max_*
+        s = bt();
+        s.maxTrebleTenorBass = null;
+        s.maxBalanceFader = null;
+        assertTrue(g.check(Command.eqSetAudioParam(5, 3), s, T0 + 5000).allowed);
+        assertTrue(g.check(Command.eqSetAudioParam(17, 1), s, T0 + 6000).allowed);
+    }
+
+    @Test public void eqDspSoBandas11a20ComBytesNaFaixa() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        for (int b = 11; b <= 20; b++) {
+            Verdict v = g.check(Command.eqSetDsp(b, 6), bt(), t += 1000);
+            assertTrue("banda " + b, v.allowed);
+            assertEquals("BB", v.layout);
+            assertEquals(31, v.command.tx);
+        }
+        // setDspAudio(4, 1) é o reset da própria NWD (CommonAudioEffectFragment.java:382), mas fora de 11..20
+        refused(g.check(Command.eqSetDsp(4, 1), bt(), t += 1000), Code.NOT_ALLOWED);
+        for (int b : new int[] {0, 10, 21, 255, 256, 267, -1}) refused(g.check(Command.eqSetDsp(b, 1), bt(), t += 1000), Code.NOT_ALLOWED);
+        refused(g.check(Command.eqSetDsp(11, 7), bt(), t += 1000), Code.OUT_OF_RANGE);
+        // 300 vira 44 se fosse cast direto para byte: precisa ser checado como int
+        refused(g.check(Command.eqSetDsp(11, 300), bt(), t += 1000), Code.OUT_OF_RANGE);
+        refused(g.check(Command.eqSetDsp(11, 256), bt(), t += 1000), Code.OUT_OF_RANGE);
+        refused(g.check(Command.eqSetDsp(11, -1), bt(), t += 1000), Code.OUT_OF_RANGE);
+        Snapshot s = bt();
+        s.dspMaxEq = null;   // "null" na central (audio_probe.json): sem faixa lida, recusa
+        refused(g.check(Command.eqSetDsp(11, 1), s, t += 1000), Code.RANGE_UNKNOWN);
+    }
+
+    @Test public void eqArgumentosComTamanhoErrado() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 6, 0), bt(), t += 1000), Code.BAD_ARGS);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 6, 0, 1, 2), bt(), t += 1000), Code.BAD_ARGS);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 31), bt(), t += 1000), Code.BAD_ARGS);
+    }
+
+    @Test public void eqIntervaloMinimo() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.eqSetAudioParam(0, 1), bt(), T0).allowed);
+        refused(g.check(Command.eqSetAudioParam(0, 2), bt(), T0 + 50), Code.TOO_FAST);
+        assertTrue(g.check(Command.eqSetAudioParam(0, 2), bt(), T0 + NwdMediaGuard.EQ_MIN_INTERVAL_MS).allowed);
+    }
+
+    // ---- Rádio
+
+    @Test public void radioBinderSoComFonte4() {
+        long t = T0;
+        for (int src : new int[] {0, 1, 2, 3, 5, 8}) {
+            NwdMediaGuard g = new NwdMediaGuard();
+            Snapshot s = radio();
+            s.currentSource = src;
+            refused(g.check(Command.radioSeek(true), s, t += 1000), Code.SOURCE_NOT_RADIO);
+            refused(g.check(Command.radioChangeBand(), s, t += 1000), Code.SOURCE_NOT_RADIO);
+        }
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = radio();
+        s.currentSource = null;
+        refused(g.check(Command.radioSeek(true), s, t += 1000), Code.STATE_UNKNOWN);
+    }
+
+    @Test public void radioTxPermitidasELayout() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        for (boolean up : new boolean[] {true, false}) {
+            Verdict a = g.check(Command.radioSeek(up), radio(), t += 1000);
+            assertTrue(a.allowed);
+            assertEquals("I", a.layout);
+            assertEquals(3, a.command.tx);
+            assertEquals(up ? 1 : 0, a.command.arg(0));
+            assertEquals(4, g.check(Command.radioSearch(up), radio(), t += 1000).command.tx);
+            assertEquals(26, g.check(Command.radioPrefab(up), radio(), t += 1000).command.tx);
+        }
+        Verdict b = g.check(Command.radioChangeBand(), radio(), t += 1000);
+        assertTrue(b.allowed);
+        assertEquals("", b.layout);
+        assertEquals(5, b.command.tx);
+    }
+
+    @Test public void radioTxProibidas() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        // 1 setCurrentFrequency, 2 getCurrentFrequency, 6 AMS, 7 INTRO, 20 saveCurrentFrequency, 21 getPrefabFrequency,
+        // 24 registCallback (dispara InitFM -> quadro MCU), 25 unRegistCallback, 27 sendRadioCommand
+        for (int tx : new int[] {0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 99}) {
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx, 1), radio(), t += 1000), Code.NOT_ALLOWED);
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx), radio(), t += 1000), Code.NOT_ALLOWED);
+        }
+    }
+
+    @Test public void radioArgumentosInvalidos() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        for (int tx : new int[] {3, 4, 26}) {
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx), radio(), t += 1000), Code.BAD_ARGS);
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx, 2), radio(), t += 1000), Code.BAD_ARGS);
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx, -1), radio(), t += 1000), Code.BAD_ARGS);
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, tx, 1, 1), radio(), t += 1000), Code.BAD_ARGS);
+        }
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, 5, 1), radio(), t += 1000), Code.BAD_ARGS);
+    }
+
+    @Test public void radioIntervalo400ms() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.radioSeek(true), radio(), T0).allowed);
+        refused(g.check(Command.radioSeek(true), radio(), T0 + 399), Code.TOO_FAST);
+        assertTrue(g.check(Command.radioSeek(true), radio(), T0 + 400).allowed);
+    }
+
+    @Test public void broadcastPedidoDeFrequenciaSemExtras() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Verdict v = g.check(Command.radioRequestFrequency(), radio(), T0);
+        assertTrue(v.allowed);
+        assertEquals(NwdMediaGuard.Kind.BROADCAST, v.command.kind);
+        assertEquals("com.nwd.action.radiowidget_request_frequence", v.command.target);
+        assertEquals(0, v.command.argCount());
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_RADIO_REQUEST_FREQ, 1), radio(), T0 + 1000), Code.BAD_ARGS);
+        Snapshot s = radio();
+        s.currentSource = 0;
+        refused(g.check(Command.radioRequestFrequency(), s, T0 + 2000), Code.SOURCE_NOT_RADIO);
+    }
+
+    @Test public void broadcastSintoniaFaixaFmEBanda() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        for (int f : new int[] {8750, 9810, 10230, 10800}) {
+            Verdict v = g.check(Command.radioSetFrequency(f), radio(), t += 1000);
+            assertTrue("f=" + f, v.allowed);
+            assertEquals("com.nwd.action.ACTION_SET_RADIO_FREQUENCE", v.command.target);
+            assertEquals(f, v.command.arg(0));
+        }
+        for (int f : new int[] {0, 8749, 10801, 87500, -1, 531, 1710, Integer.MAX_VALUE}) {
+            refused(g.check(Command.radioSetFrequency(f), radio(), t += 1000), Code.OUT_OF_RANGE);
+        }
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_RADIO, 1, 9810, 0, 0), radio(), t += 1000), Code.NOT_ALLOWED);
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_RADIO_SET_FREQ), radio(), t += 1000), Code.BAD_ARGS);
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_RADIO_SET_FREQ, 9810, 1), radio(), t += 1000), Code.BAD_ARGS);
+        // banda: AM (3..5) ou desconhecida recusa; fora da fonte 4 recusa
+        for (Integer band : new Integer[] {null, 3, 4, 5, -1, 9}) {
+            Snapshot s = radio();
+            s.radioBand = band;
+            refused(g.check(Command.radioSetFrequency(9810), s, t += 1000), Code.BAND_NOT_FM);
+        }
+        for (int band = 0; band <= 2; band++) {
+            Snapshot s = radio();
+            s.radioBand = band;
+            assertTrue(g.check(Command.radioSetFrequency(9810), s, t += 1000).allowed);
+        }
+        Snapshot s = radio();
+        s.currentSource = 0;
+        refused(g.check(Command.radioSetFrequency(9810), s, t += 1000), Code.SOURCE_NOT_RADIO);
+    }
+
+    @Test public void broadcastsProibidosDeTrocaDeFonteTeclasEVolume() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        long t = T0;
+        String[] acoes = {
+                "com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE", "com.nwd.action.ACTION_APP_IN_OUT", "com.nwd.ACTION_A2DP_CONTROL_COMMAND",
+                "com.nwd.action.ACTION_KEY_VALUE", "com.nwd.action.ACTION_TEST_KEY", "com.nwd.action.EMU_SEND_DATA_TO_MCU",
+                "com.nwd.action.ACTION_CHANGE_SOURCE", "com.nwd.ACTION_REQUEST_SHORT_MUTE", "com.nwd.bluetooth.hfp.operation",
+                "com.nwd.ACTION_PLAY_BTMUSIC_CMD", "com.nwd.action.ACTION_SEND_RADIO_FREQUENCE_NEW", "android.intent.action.MEDIA_BUTTON",
+                "com.nwd.action.ACTION_SET_RADIO_FREQUENCE ", "", "com.nwd.action.radiowidget_request_frequence2"};
+        for (String a : acoes) {
+            refused(g.check(Command.broadcast(a, 1), radio(), t += 1000), Code.NOT_ALLOWED);
+            refused(g.check(Command.broadcast(a), radio(), t += 1000), Code.NOT_ALLOWED);
+        }
+        refused(g.check(Command.broadcast(null), radio(), t += 1000), Code.NOT_ALLOWED);
+    }
+
+    // ---- gerais
+
+    @Test public void padraoERecusar() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        refused(g.check(null, bt(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.btPlayControl(0), null, T0), Code.NOT_ALLOWED);
+    }
+
+    @Test public void recusaNaoConsomeIntervalo() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot ruim = bt();
+        ruim.currentSource = 4;
+        refused(g.check(Command.btPlayControl(0), ruim, T0), Code.SOURCE_NOT_BT);
+        assertTrue(g.check(Command.btPlayControl(0), bt(), T0 + 1).allowed);
+    }
+
+    @Test public void familiasTemRelogiosIndependentes() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = bt();
+        s.currentSource = 0;
+        assertTrue(g.check(Command.btPlayControl(0), s, T0).allowed);
+        assertTrue(g.check(Command.eqSetAudioParam(0, 1), s, T0 + 1).allowed);
+        s.currentSource = 4;
+        s.radioBand = 1;
+        assertTrue(g.check(Command.radioSeek(true), s, T0 + 2).allowed);
+        assertTrue(g.check(Command.radioRequestFrequency(), s, T0 + 3).allowed);
+    }
+
+    @Test public void comandoEImutavelECopiaArgumentos() {
+        int[] a = {2};
+        Command c = Command.binder(NwdMediaGuard.DESC_BT, 23, a);
+        a[0] = 99;
+        assertEquals(2, c.arg(0));
+        c.args()[0] = 77;
+        assertEquals(2, c.arg(0));
+    }
+
+    @Test public void descritoresEConstantesConfirmadosNoJadx() {
+        assertEquals("com.bt.BTFeature", NwdMediaGuard.DESC_BT);                                   // BTFeature.java:16
+        assertEquals("com.nwd.setting.service.SettingFeature", NwdMediaGuard.DESC_SETTING);        // SettingFeature.java:90
+        assertEquals("com.nwd.radio.service.RadioFeature", NwdMediaGuard.DESC_RADIO);              // RadioFeature.java:74
+        assertEquals("extra_radio_frequence", NwdMediaGuard.EXTRA_RADIO_FREQ);                     // RadioConstant.java:16
+    }
+}

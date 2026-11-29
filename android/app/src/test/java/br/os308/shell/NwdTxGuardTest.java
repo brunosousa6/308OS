@@ -140,8 +140,9 @@ public class NwdTxGuardTest {
             assertFalse(f.getName() + " menciona método de escrita da NWD", src.contains("doCheckSumAndWriteData2Uart4CanBox"));
             assertFalse(f.getName() + " usa escrita na UART", src.contains("writeData2Uart"));
         }
-        assertEquals("transact() deve existir uma única vez: " + where, 1, total);
-        assertEquals("NwdCanBinderLink.java;", where);
+        // ADR-008: um segundo ponto único (mídia), cada um com exatamente um transact (ordem de varredura não garantida)
+        assertEquals("transact() deve existir uma vez em cada ponto único: " + where, 2, total);
+        assertTrue(where, where.contains("NwdCanBinderLink.java;") && where.contains("NwdMediaBinderLink.java;"));
     }
 
     @Test

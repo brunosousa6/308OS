@@ -2,17 +2,29 @@ package br.os308.shell.screens;
 
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.MediaSourceSelect;
 import br.os308.shell.widget.MusicCard;
 
-/** 308 Media — player atual (qualquer app com MediaSession) e fontes. */
-public final class MusicScreen extends Screen {
+/** 308 Media — player atual (qualquer app com MediaSession) e fontes; a fonte ativa fica destacada. */
+public final class MusicScreen extends Screen implements MediaHub.Listener {
+    private static final String[][] SOURCES = {{"Spotify", Apps.SPOTIFY}, {"YouTube Music", Apps.YT_MUSIC}, {"Rádio FM", Apps.NWD_RADIO},
+            {"Bluetooth", Apps.NWD_BT_MUSIC}};
+    private static final String[] PACKAGES = new String[SOURCES.length];
+
+    static {
+        for (int i = 0; i < SOURCES.length; i++) PACKAGES[i] = SOURCES[i][1];
+    }
+
     private MusicCard card;
+    private final TextView[] buttons = new TextView[SOURCES.length];
+    private int active = -1;
 
     public MusicScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -20,15 +32,18 @@ public final class MusicScreen extends Screen {
 
     @Override
     protected View build() {
+        active = -1;   // botões novos (a tela pode ser recriada ao trocar dia/noite)
         LinearLayout root = ui.row();
         card = new MusicCard(ui, true);
         root.addView(card.view, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
         LinearLayout src = ui.card();
         src.addView(ui.title("Fontes"));
-        String[][] list = {{"Spotify", Apps.SPOTIFY}, {"YouTube Music", Apps.YT_MUSIC}, {"Rádio FM", Apps.NWD_RADIO},
-                {"Bluetooth", Apps.NWD_BT_MUSIC}};
-        for (String[] a : list) src.addView(ui.button(a[0], false, v -> Apps.launch(host, a[1])), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        src.addView(ui.button("Equalizador", true, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 10, 0, 0));
+        for (int i = 0; i < SOURCES.length; i++) {
+            final String pkg = SOURCES[i][1];
+            buttons[i] = ui.button(SOURCES[i][0], false, v -> Apps.launch(host, pkg));
+            src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
+        }
+        src.addView(ui.button("Equalizador", false, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (!MediaHub.get(host).hasNotificationAccess()) {
             src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,
                     new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))), ui.margins(ui.matchW(), 0, 10, 0, 0));
@@ -39,6 +54,22 @@ public final class MusicScreen extends Screen {
         return root;
     }
 
-    @Override public void onShow() { card.attach(); }
-    @Override public void onHide() { card.detach(); }
+    /** Destaca o botão da fonte ativa; só toca nas Views quando o índice muda. */
+    @Override public void onMedia(MediaHub.NowPlaying np) {
+        int idx = MediaSourceSelect.choose(np.pick, np.nwdPackage, np.sessionPackage, PACKAGES);
+        if (idx == active) return;
+        if (active >= 0 && buttons[active] != null) ui.setPrimary(buttons[active], false);
+        if (idx >= 0 && buttons[idx] != null) ui.setPrimary(buttons[idx], true);
+        active = idx;
+    }
+
+    @Override public void onShow() {
+        card.attach();
+        MediaHub.get(host).addListener(this);   // entrega o estado atual (destaque correto ao reabrir a tela)
+    }
+
+    @Override public void onHide() {
+        card.detach();
+        MediaHub.get(host).removeListener(this);
+    }
 }

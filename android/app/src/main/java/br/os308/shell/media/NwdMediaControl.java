@@ -1,0 +1,291 @@
+package br.os308.shell.media;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.provider.Settings;
+
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Comandos de mídia/áudio da NWD (ADR-008) para a UI. Toda chamada: (1) é enfileirada numa thread de fundo única (nunca
+ * transact na main); (2) lê um snapshot FRESCO de Settings.System nessa thread; (3) passa por {@link NwdMediaGuard};
+ * (4) só então vai ao {@link NwdMediaBinderLink} (Binder) ou ao {@link NwdRadioCommands} (os dois broadcasts de rádio).
+ * O resultado vira um {@link NwdMediaOutcome} honesto ("enviado, aguardando NWD" / recusado com motivo / falhou).
+ * Não troca fonte, não mexe em volume/mudo, nunca registCallback. O Shell só escreve em hardware por serviço da NWD.
+ */
+public final class NwdMediaControl {
+    public interface Listener { void onOutcome(NwdMediaOutcome o); }
+
+    private static final long STUCK_MS = 6000;
+    private static final long RESTORE_GAP_MS = 150;
+
+    private final Context app;
+    private final Handler main;
+    private final NwdMediaMonitor monitor;
+    private final NwdMediaGuard guard = new NwdMediaGuard();
+    private final NwdMediaBinderLink link;
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final AtomicInteger pending = new AtomicInteger();
+    private volatile long busySince;
+    private volatile NwdMediaOutcome last;
+    private volatile char lastFamily = ' ';
+    private volatile NwdEqBaseline baseline;
+    /** Assinatura do que a NWD publica (BT/rádio) no instante do último envio, e o rótulo esperado (sintonia direta). */
+    private volatile String lastSig, lastExpect;
+    private final ExecutorService exec = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        @Override public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "nwdmedia-cmd");
+            t.setDaemon(true);
+            return t;
+        }
+    });
+
+    NwdMediaControl(Context app, Handler main, NwdMediaMonitor monitor) {
+        this.app = app;
+        this.main = main;
+        this.monitor = monitor;
+        this.link = new NwdMediaBinderLink(app);
+    }
+
+    public void addListener(Listener l) { listeners.addIfAbsent(l); }
+
+    public void removeListener(Listener l) { listeners.remove(l); }
+
+    /** Último resultado (null = nenhum). */
+    public NwdMediaOutcome last() { return last; }
+
+    public boolean hasEqBaseline() { return baseline != null; }
+
+    // ---- API da UI (qualquer thread; o trabalho roda em fundo)
+
+    public void btPlayPause(boolean playingNow) { submit(NwdMediaGuard.Command.btPlayControl(playingNow ? 1 : 0)); }
+
+    public void btNext() { submit(NwdMediaGuard.Command.btPlayControl(2)); }
+
+    public void btPrevious() { submit(NwdMediaGuard.Command.btPlayControl(3)); }
+
+    public void radioSeek(boolean up) { submit(NwdMediaGuard.Command.radioSeek(up)); }
+
+    public void radioSearch(boolean up) { submit(NwdMediaGuard.Command.radioSearch(up)); }
+
+    public void radioPrefab(boolean next) { submit(NwdMediaGuard.Command.radioPrefab(next)); }
+
+    public void radioChangeBand() { submit(NwdMediaGuard.Command.radioChangeBand()); }
+
+    public void radioTune(int freq10khz) { submit(NwdMediaGuard.Command.radioSetFrequency(freq10khz)); }
+
+    /** Pedido de leitura da frequência (a NWD reemite o broadcast). Silencioso: não mostra recusa. */
+    public void radioRequestFrequency() { submit(NwdMediaGuard.Command.radioRequestFrequency(), true); }
+
+    public void eqSet(int type, int value) { submit(NwdMediaGuard.Command.eqSetAudioParam(type, value)); }
+
+    /** Reaplica o estado salvo antes do primeiro ajuste (ordem em {@link NwdEqBaseline#restorePlan}); limpa-o depois. */
+    public void eqRestore() {
+        final NwdEqBaseline b = baseline;
+        if (b == null) {
+            deliver(NwdMediaOutcome.refused("nada a restaurar (nenhum ajuste feito neste uso)", SystemClock.elapsedRealtime()), 'E');
+            return;
+        }
+        if (!claim()) return;
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    NwdMediaOutcome first = null;
+                    boolean allOk = true;
+                    for (NwdMediaGuard.Command c : b.restorePlan()) {
+                        NwdMediaOutcome o = runOne(c, false, null, null);
+                        if (o.state != NwdMediaOutcome.State.SENT) { allOk = false; first = o; break; }
+                        try { Thread.sleep(RESTORE_GAP_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    }
+                    if (allOk) {
+                        baseline = null;
+                        deliver(NwdMediaOutcome.sent("restaurar EQ", SystemClock.elapsedRealtime()), 'E');
+                    } else {
+                        deliver(first, 'E');
+                    }
+                } finally {
+                    pending.decrementAndGet();
+                }
+            }
+        });
+    }
+
+    /**
+     * A NWD publicou algo (ID3, frequência, estado BT/fonte; main thread). Só marca o último envio BT/rádio como refletido se
+     * o que a NWD publica MUDOU em relação ao instante do envio (na sintonia direta: se chegou à frequência pedida). O
+     * reemitir da frequência que nós mesmos pedimos não conta.
+     */
+    public void onNwdEvent() {
+        NwdMediaOutcome o = last;
+        String sg = lastSig;
+        if (o == null || sg == null || o.state != NwdMediaOutcome.State.SENT || o.isReflected()
+                || (lastFamily != 'B' && lastFamily != 'R') || SystemClock.elapsedRealtime() - o.at >= NwdMediaOutcome.SHOW_MS) {
+            return;
+        }
+        String ex = lastExpect;
+        boolean reflected = ex != null ? ex.equals(monitor.freqLabel()) : !sg.equals(sig());
+        if (reflected) o.markReflected(false);
+    }
+
+    private String sig() {
+        return monitor.a2dp() + "|" + monitor.title() + "|" + monitor.artist() + "|" + monitor.freqLabel() + "|" + monitor.radioBand();
+    }
+
+    /** Libera os binds (o Shell não mantém ligação com serviços da NWD além do uso). */
+    public void release() { link.release(); }
+
+    // ---- núcleo
+
+    private boolean claim() {
+        long now = SystemClock.elapsedRealtime();
+        int p = pending.get();
+        if (p >= 1 && now - busySince > STUCK_MS) {
+            deliver(NwdMediaOutcome.failed("a NWD não respondeu ao comando anterior", now), ' ');
+            return false;
+        }
+        if (p >= 3) {
+            deliver(NwdMediaOutcome.refused("ocupado (aguarde o comando anterior)", now), ' ');
+            return false;
+        }
+        pending.incrementAndGet();
+        return true;
+    }
+
+    private void submit(NwdMediaGuard.Command c) { submit(c, false); }
+
+    private void submit(final NwdMediaGuard.Command c, final boolean quiet) {
+        if (!claim()) return;
+        final String sig = quiet ? null : sig();    // main thread: o que a NWD publica ANTES do envio
+        final String expect = c.kind == NwdMediaGuard.Kind.BROADCAST && NwdMediaGuard.ACTION_RADIO_SET_FREQ.equals(c.target) && c.argCount() == 1
+                ? NwdMediaDecode.frequencyLabel(Byte.valueOf((byte) 0), Integer.valueOf(c.arg(0))) : null;
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    NwdMediaOutcome o = runOne(c, true, sig, expect);
+                    if (!(quiet && o.state != NwdMediaOutcome.State.FAILED)) deliver(o, familyOf(c));
+                } finally {
+                    pending.decrementAndGet();
+                }
+            }
+        });
+    }
+
+    private static char familyOf(NwdMediaGuard.Command c) {
+        if (c.kind == NwdMediaGuard.Kind.BROADCAST) return 'R';
+        if (NwdMediaGuard.DESC_BT.equals(c.target)) return 'B';
+        if (NwdMediaGuard.DESC_RADIO.equals(c.target)) return 'R';
+        if (NwdMediaGuard.DESC_SETTING.equals(c.target)) return 'E';
+        return ' ';
+    }
+
+    /** Thread de fundo. Snapshot fresco -> guarda -> envio. Nunca lança. */
+    private NwdMediaOutcome runOne(NwdMediaGuard.Command c, boolean captureBaseline, String sig, String expect) {
+        busySince = SystemClock.elapsedRealtime();
+        long now = busySince;
+        try {
+            NwdMediaGuard.Verdict v = guard.check(c, readSnapshot(), now);
+            if (!v.allowed) return NwdMediaOutcome.refused(v.reason, now);
+            if (v.family == 'E' && captureBaseline && baseline == null) {
+                NwdEqBaseline b = readBaseline();   // antes do 1º ajuste: o "como estava"
+                if (!b.isEmpty()) baseline = b;
+            }
+            if (c.kind == NwdMediaGuard.Kind.BROADCAST) {
+                NwdRadioCommands.send(app, v);
+                if (sig != null) { lastSig = sig; lastExpect = expect; }
+                return NwdMediaOutcome.sent(v.reason, now);
+            }
+            NwdMediaBinderLink.Result r = link.call(v);
+            if (!r.ok) return NwdMediaOutcome.failed(r.error, now);
+            if (NwdMediaGuard.DESC_BT.equals(c.target) && c.tx == 23 && !r.value) {
+                return NwdMediaOutcome.failed("a NWD devolveu false para " + v.reason + " (esperado true: BTManager.java:1495-1498)", now);
+            }
+            NwdMediaOutcome ok = NwdMediaOutcome.sent(v.reason, now);
+            if (sig != null) { lastSig = sig; lastExpect = expect; }
+            afterSent(c, ok);
+            return ok;
+        } catch (RuntimeException e) {
+            return NwdMediaOutcome.failed(e.getClass().getSimpleName(), now);
+        }
+    }
+
+    private void afterSent(final NwdMediaGuard.Command c, final NwdMediaOutcome ok) {
+        if (NwdMediaGuard.DESC_RADIO.equals(c.target)) {
+            main.postDelayed(new Runnable() {
+                @Override public void run() { radioRequestFrequency(); }
+            }, 700);
+        } else if (NwdMediaGuard.DESC_SETTING.equals(c.target) && c.tx == 6) {
+            final String key = NwdEqBaseline.keyOfType(c.arg(0));
+            final Integer want = Integer.valueOf(c.arg(1));
+            if (key == null) return;
+            main.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (want.equals(NwdMediaDecode.parseInt(setting(key)))) {
+                        ok.markReflected(true);
+                        fire(ok);
+                    }
+                }
+            }, 800);
+        }
+    }
+
+    private void deliver(NwdMediaOutcome o, char family) {
+        last = o;
+        lastFamily = family;
+        fire(o);
+    }
+
+    private void fire(final NwdMediaOutcome o) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                for (Listener l : listeners) l.onOutcome(o);
+            }
+        });
+    }
+
+    // ---- leitura de Settings.System (somente leitura)
+
+    private String setting(String key) {
+        try {
+            return Settings.System.getString(app.getContentResolver(), key);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private Integer num(String key) { return NwdMediaDecode.parseInt(setting(key)); }
+
+    /** Estado fresco das precondições e faixas (pode ser chamado na main: são leituras rápidas). */
+    public NwdMediaGuard.Snapshot readSnapshot() {
+        NwdMediaGuard.Snapshot s = new NwdMediaGuard.Snapshot();
+        s.currentSource = num("mcu_current_source");
+        s.mcuState = num("mcu_state");
+        s.backcarState = num("mcu_backcar_state");
+        s.keyBtState = num(NwdMediaDecode.KEY_BT_STATE);
+        s.keyBtA2dpState = num(NwdMediaDecode.KEY_BT_A2DP_STATE);
+        s.armCtrlIc = num(NwdEqBaseline.K_ARM_IC);
+        s.maxTrebleTenorBass = num(NwdEqBaseline.K_MAX_TTB);
+        s.maxBalanceFader = num(NwdEqBaseline.K_MAX_BF);
+        s.dspMaxEq = num(NwdEqBaseline.K_DSP_MAX_EQ);
+        s.radioBand = monitor.radioBand();
+        return s;
+    }
+
+    /** Valores atuais do EQ em Settings.System (para a UI mostrar e para o estado "como estava"). */
+    public NwdEqBaseline readBaseline() {
+        NwdEqBaseline b = new NwdEqBaseline();
+        b.eq = num(NwdEqBaseline.K_EQ);
+        b.treble = num(NwdEqBaseline.K_TREBLE);
+        b.tenor = num(NwdEqBaseline.K_TENOR);
+        b.bass = num(NwdEqBaseline.K_BASS);
+        b.heavy = num(NwdEqBaseline.K_HEAVY);
+        b.fader = num(NwdEqBaseline.K_FADER);
+        b.balance = num(NwdEqBaseline.K_BALANCE);
+        b.loudness = num(NwdEqBaseline.K_LOUDNESS);
+        return b;
+    }
+}
