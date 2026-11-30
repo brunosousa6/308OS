@@ -73,12 +73,14 @@ Segunda compilação do zero (mesmo caminho `/root/k2001n/out/build`, mesma máq
 
 ## 4. DTS da placa (rascunho)
 
-`rom/a10/kernel/sun8i-t3-k2001n.dts` — **RASCUNHO NÃO BOOTADO**. Compila com o `dtc` (`sun8i-t3-k2001n.dtb`, 20 437 bytes).
+`rom/a10/kernel/sun8i-t3-k2001n.dts` — **NÃO BOOTADO**. Compila com o `dtc`. **Reescrito em 2026-11-30** com o DTB real lido do eMMC e a coleta ao vivo (ver `K2001N_HARDWARE_MATRIX.md` §0.1/§0.2); cada pino/valor no DTS traz a linha do DTB e a classe (conf/prov/nv).
 
-- Confirmado: console `ttyS0` a 115200 (env da central), 2 GB de RAM, SoC T3/R40.
-- Provável: eMMC no `mmc2`, 8 bits, não removível; UART0 em PB22/PB23 (único mux de UART0 no `sun8i-r40.dtsi`).
-- TODO / não verificado: PMIC e reguladores (`vmmc/vqmmc` do eMMC), LCD 1024×600, backlight, toque, Wi-Fi/Bluetooth, USB host/OTG (VBUS), áudio, GPS, MCU, câmera, ACC. A pinagem deve vir da matriz de hardware (decodificação do `script.bin/fex` por outro agente; este rascunho não depende dela).
-- O `compatible` `"nwd,k2001n"` é um **nome provisório inventado para o rascunho**, não um identificador oficial.
+- Inclui: memória 2 GiB, console UART0, UART1–4 (BT/GNSS/MCU/CAN), I2C0–3, AXP221 (`x-powers,axp221`, variante "s" não existe no mainline) com reguladores nas tensões lidas ao vivo, Goodix em I2C-2 (`goodix,gt911`, variante não verificada), eMMC em `&mmc2`, SD em `&mmc0`, SDIO do Wi-Fi em `&mmc3` (sem driver XR829), EHCI/OHCI 1 e 2.
+- Numeração MMC: o BSP chama o eMMC de `mmc0` e o SDIO de `mmc2`; no mainline são `&mmc2` e `&mmc3` (por endereço). Os `aliases` mantêm a ordem do BSP.
+- **Painel LVDS** (timings reais) e **backlight** ficam desabilitados/comentados: o TCON-LCD e o PWM do R40 não existem no 6.12.120 (depende da série v2 do TCON-LCD do R40 a aplicar).
+- Ausentes por falta de nó no mainline: USB0/EHCI0/OTG, CSI1/TVD/PR2000, codec interno, LRADC/GPADC.
+- O `compatible` `"nwd,k2001n"` é um **nome provisório do projeto**, não um identificador oficial (não consta de `vendor-prefixes.yaml`).
+- Compilação do DTB (sem tocar a árvore): `cpp -nostdinc -I include -I arch/arm/boot/dts -I arch/arm/boot/dts/allwinner -I scripts/dtc/include-prefixes -undef -D__DTS__ -x assembler-with-cpp <dts> | dtc -I dts -O dtb` e `make O=... allwinner/sun8i-t3-k2001n.dtb W=1`: sem avisos, SHA-256 do DTB `35a2f4b2cdc27e2f31753b24b46dff315c93afbe04f8ba28609866d256295daa` (26 375 bytes). O hash `853943e1…` acima é da corrida do rascunho antigo e muda a cada versão do DTS.
 
 ## 5. Como reproduzir
 
