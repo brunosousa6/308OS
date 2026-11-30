@@ -18,7 +18,7 @@
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
-| Backup e recuperação | ███░░░░░░░ 30% | 🟡 | Mapa real validado (16 partições eMMC, MapHash 43360f21a22b85cf); central sem sha256sum (só sha1) → decidir a regra antes do backup |
+| Backup e recuperação | █████░░░░░ 50% | 🟡 | Backup ÍNTEGRO + cópia verificada no mesmo SSD (falta meio externo); recovery/fastboot por tecla ADC achados no env; ensaio sem gravar e leitura de boot0/boot1 na próxima visita |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 

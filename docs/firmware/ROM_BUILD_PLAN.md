@@ -11,7 +11,7 @@ Estratégia escolhida: **D agora → A após recuperação comprovada → C em p
 | 4 | Receita JSON (apps, bootanimation, props, branding) | `toolkit rom validate/plan/apply` | ✅ implementado |
 | 5 | Debloat apenas de apps **comprovadamente** dispensáveis (exige `evidence`); NWD protegidos | rombuilder `PROTECTED` | ✅ regras |
 | 6 | 308 Shell como `priv-app` HOME (7.1 não tem whitelist XML de privapp: toda priv-app recebe as permissões privilegiadas) | `rom/308os-7.1-alpha.json` | ✅ receita validada e aplicada na cópia de trabalho (diff: 1 arquivo + 2 linhas) |
-| 7 | Imagem candidata por **injeção** `debugfs -w` numa cópia do `system.img` original, não por reconstrução (ADR-010) | `rom/inject_alpha.sh` (WSL/Linux) | ⏳ script pronto; falta Linux com e2fsprogs (WSL sem distro: instalar exige autorização) |
+| 7 | Imagem candidata por **injeção** `debugfs -w` numa cópia do `system.img` original, não por reconstrução (ADR-010) | `rom/inject_alpha.sh` (WSL/Linux) | ⏳ script escrito, **não executado**; falta Linux com e2fsprogs (WSL sem distro: instalar exige autorização) |
 | 8 | Reempacotar IMAGEWTY ou pacote de atualização | OpenixCard / formato NWD | ⛔ bloqueado (IMAGEWTY: inspeção apenas) |
 | 9 | Assinatura: build test-keys (o dispositivo aceita test-keys; manter coerência) | apksigner/signapk | planejado |
 | 10 | Validação: `fw compare`, `recovery.check_compat`, boot em bancada | toolkit | planejado |
