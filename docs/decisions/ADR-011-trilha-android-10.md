@@ -21,10 +21,22 @@
 ## Bloqueios declarados (a primeira dependência real de cada frente)
 | Frente | Bloqueio | Tipo |
 |---|---|---|
-| AOSP 10 (sync e build) | Espaço: precisa de SSD externo ≥ 500 GB, ou liberar cerca de 250 GB no C: | material do usuário |
+| AOSP 10 (sync e build) | Espaço: ≥ 400 GB (250 de checkout + 150 de build) e RAM recomendada de 64 GB pela página oficial genérica "9.0 or later" (a específica do 10: não verificada). O PC tem 47 GB livres e 16 GB de RAM (WSL com ~7 GB). Precisa de SSD externo ≥ 500 GB; com 16 GB de RAM o build é provável só com swap e muito lento | material do usuário |
 | Boot de bancada | Cartão microSD dedicado + acesso físico à placa; UART0 (console 115200) desejável | acesso físico + autorização |
 | Leitura de `boot0`/`boot1` do eMMC | ADB root na central, só leitura | autorização na próxima conexão |
 | Validação por periférico | Placa em bancada (idealmente uma 2ª K2001N) | material |
+
+## Atualização 2026-11-30 (primeiro alvo compilado)
+- Kernel **mainline v6.12.120** (commit `fa3ff5a9`) para o R40 compilado no WSL. Duas compilações do zero deram hashes idênticos (zImage `d1ab734e…28f9`, dtb rascunho `853943e1…2488`). **Nunca bootado na K2001N.** Detalhes em `docs/firmware/A10_BUILD.md`.
+- **Tensão de base (decisão pendente, provável):**
+  - o mainline 6.12 tem `lima` (GPU) e o display do R40, mas **não tem `ashmem` nem `ION`**: o ashmem saiu do staging no 5.18;
+  - o `android-4.19-q` tem ashmem e ION, mas **não tem driver livre para a Mali-400**.
+- O userspace do Android 10 depende de ashmem e de um gralloc (ION ou equivalente): provável. Projetos como o GloDroid rodam versões **mais novas** do Android sobre mainline com DRM/gbm, sem ION, e o ashmem pode ser emulado por memfd nas versões mais novas do Android (não verificado).
+- Isso **pode inverter a escolha do alvo**: Android 12+ sobre mainline talvez seja mais viável que o Android 10. Antes de fixar a API, verificar nas fontes primárias:
+  - (a) a partir de qual versão o `libcutils` usa memfd no lugar do ashmem;
+  - (b) quais versões o GloDroid suporta e com qual gralloc/HWC para a lima.
+
+  Até lá, o 10 continua sendo o alvo declarado nas instruções.
 
 ## Fora de escopo desta decisão
 Gravar no eMMC, mexer no bootloader, no recovery ou no MCU, e alterar a configuração CAN. Tudo isso continua proibido (regra 2, ADR-010), cada item com liberação específica.
