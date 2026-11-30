@@ -1,7 +1,8 @@
 # CLAUDE.md — 308 OS
 
 Instruções completas: `308OS_INSTRUCOES_CLAUDE_CODE.md` (metodologia multiagente) e `docs/Insst_inicial.md` (requisitos técnicos).
-**Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`. Backlog: `TASKS.md`. Decisões: `docs/decisions/`.
+**Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`.
+**Quando o usuário disser "central ligada" (com ou sem IP):** seguir `docs/RUNBOOK_CENTRAL.md` do início ao fim, sem pedir instruções. Backlog: `TASKS.md`. Decisões: `docs/decisions/`.
 **Ao concluir cada etapa relevante:** atualizar `STATUS.md` (visão geral, indicadores e nova entrada no topo do Diário) antes do commit.
 
 ## Contexto

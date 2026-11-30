@@ -1,3 +1,5 @@
+> **Roteiro executável da próxima visita: [`docs/RUNBOOK_CENTRAL.md`](docs/RUNBOOK_CENTRAL.md)** (gatilho: "central ligada em <IP>"). Este arquivo guarda o histórico e os detalhes de cada item.
+
 # NEXT_CONNECTION — roteiro da próxima conexão com a central
 
 > **Shell-first (2026-11-27):** cada etapa física é um gate autorizado separadamente: **H1** ler (§1–2, §4, §4b) · **H2** backup (§3) ·

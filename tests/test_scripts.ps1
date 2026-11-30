@@ -464,6 +464,17 @@ if ($py -and (Test-Path $fakeCmd)) {
     Remove-Item Env:\FAKE_ADB_SCENARIO, Env:\ADB308_ADB_PATH -ErrorAction SilentlyContinue
 }
 
+Write-Host "`n11_read_boot_regions (só leitura, ADR-011)"
+$r = Invoke-308Test '11_read_boot_regions.ps1' @('-Simulate')
+Assert ($r.Code -ne 0 -and $r.Out -match 'requer -Authorize') '11: sem -Authorize => recusa'
+$br = Join-Path $tmp 'boot_regions'
+$r = Invoke-308Test '11_read_boot_regions.ps1' @('-DryRun', '-Authorize', '-OutRoot', $br)
+$bm = Get-ChildItem $br -Directory | Select-Object -First 1
+$bj = Get-Content (Join-Path $bm.FullName 'manifest.json') -Raw | ConvertFrom-Json
+Assert ($r.Code -eq 0 -and $bj.read_only -and @($bj.items | Where-Object { $_.status -eq 'dry-run' }).Count -eq 5) '11 -DryRun: 5 itens dry-run, read_only'
+$r = Invoke-308Test '11_read_boot_regions.ps1' @('-Simulate', '-Authorize', '-HeadMiB', '1', '-OutRoot', $br)
+Assert ($r.Code -eq 0 -and $r.Out -match 'SIMULA') '11 -Simulate: roda e se declara simulado'
+
 Remove-Item -Recurse -Force $tmp
 Write-Host ("`n{0} passaram, {1} falharam" -f $script:pass, $script:fail)
 if ($script:fail) { exit 1 } else { exit 0 }

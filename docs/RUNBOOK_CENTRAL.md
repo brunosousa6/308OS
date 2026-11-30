@@ -1,0 +1,82 @@
+# RUNBOOK — próxima vez que a central estiver ligada
+
+**Gatilho:** o usuário escreve algo como **"central ligada em 192.168.1.127"** (ou só "central ligada": usar o último IP, 192.168.1.127).
+O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
+Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.
+
+## Regras que não mudam
+- Nunca: flash, erase, format, `dd of=`, remount rw, setprop, atualização de MCU, gravar partição. **Nada deste roteiro grava no eMMC.**
+- Todo comando passa pelo guard `scripts/lib/Adb308.psm1`. Se o guard ou o classificador negar algo: **não contornar**; avisar o usuário.
+- Resposta em pt-BR; não expor GPS, títulos de música nem e-mail; `STATUS.md` atualizado no fim.
+- Se o ADB cair: tentar `01_connect` de novo 1×; se falhar, pedir ao usuário que reabra o ADB (Ajustes de fábrica da NWD → depuração/ADB Wi-Fi, como em 2026-11-29) e esperar "tente agora".
+
+## Passo 0 — no PC, antes de tocar na central (≈3 min, sem perguntar)
+1. `python .claude/skills/308os-session-recovery/state.py`; ler `SESSION_HANDOFF.md` (só se houver mudança desde este runbook).
+2. Build do APK atual:
+   `cd android && gradlew assembleLauncherDebug` (com `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`).
+   Saída: `android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk`. Registrar o SHA-256.
+3. Conferir que o backup existe: `backups/session_20261127_175531/manifest.json` (e a cópia em `D:\308OS_BACKUP` se o pendrive estiver ligado).
+
+## Passo 1 — conectar e fotografar o estado (≈2 min, sem perguntar)
+1. `pwsh scripts/01_connect.ps1 -Ip <IP>`. Se a porta 5555 estiver fechada, ver "Se o ADB cair".
+2. Pré-voo: `getprop ro.product.device` deve ser `t3-k2001-nwd`; registrar `ro.build.display.id`.
+3. `pwsh scripts/10_observe_nwd.ps1 -Snapshot inicio` (fonte atual, BT, rádio, `mcu_*`).
+4. Conferir se o 308 OS é o HOME (`dumpsys activity activities | grep mResumedActivity` depois de HOME).
+
+## Passo 2 — **[PERGUNTAR] uma única vez**, com AskUserQuestion (multiSelect), o que vale hoje
+- (a) Instalar o APK novo (atualização em `/data`, reversível) — *recomendado*.
+- (b) **Ler as regiões de boot do eMMC** (só leitura; `scripts/11_read_boot_regions.ps1`) — *recomendado; 1º bloqueio da trilha Android 10*.
+- (c) Testes com o carro **parado** e o usuário no banco (portas, capô, ré, música/rádio/BT, Localização desligada).
+- (d) **Dirigir** 5–10 min com o log do computador de bordo.
+- (e) **Ensaio de recovery** (reinicia a central; precisa do usuário vendo a tela e, se possível, cabo USB/notebook no carro).
+- (f) `canapp_debug` + reboot para quadros crus da caixa CAN (opcional).
+Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e (o ensaio de recovery fica por último porque reinicia a central).
+
+## Passo 3 — (a) instalar o APK (≈2 min)
+- `adb -s <IP>:5555 install -r android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk` (mesma chave debug; atualização sobre a instalação existente).
+- Verificar `dumpsys package br.os308.shell | grep versionName` e abrir o HOME.
+- Pedir ao usuário para conferir: Início, **Carro** (computador de bordo por métrica, origem em cada cartão), **Navegar** (sem mapa instalado mostra instruções).
+- Mapa: se o usuário quiser o mapa na central, `adb push firmware/downloaded/maps/sul.map /sdcard/308os/maps/sul.map` (387 MB; medir tempo). Depois medir: 1º fix do GPS, fluidez, `dumpsys meminfo br.os308.shell`.
+- Se o ADR-009 estiver ativado até lá (depende do ajuste do teste de varredura pelo usuário), incluir o teste rádio → BT → rádio.
+
+## Passo 4 — (b) ler as regiões de boot (≈5–15 min pelo Wi-Fi)
+- `pwsh scripts/11_read_boot_regions.ps1 -Ip <IP> -Authorize`
+  - lê `mmcblk0boot0`, `mmcblk0boot1` (sha1 na origem), os primeiros 64 MiB do `mmcblk0` (duas leituras comparadas), `/sys/firmware/fdt` e `/sensors_cache/device.info` se existirem;
+  - saída em `backups/boot_regions_<data>/manifest.json` (fora do Git). Status esperado: `ok` em boot0/boot1 e no head; `absent` aceitável nos dois arquivos.
+- Se o head der `failed` (leituras diferentes): repetir 1× com `-HeadMiB 32`.
+- **Copiar a pasta para `D:\308OS_BACKUP\`** se o pendrive estiver ligado (`python tools/copy_backup.py` não serve: usar cópia simples + conferir SHA-256 do manifest).
+- Análise offline imediata (sem central): procurar `FDT`/`sunxi-package` nos offsets do resumo; extrair o DTB e decodificar com `dtc -I dtb -O dts` no WSL; atualizar `docs/firmware/K2001N_HARDWARE_MATRIX.md` (painel/timings, pinagem, DRAM) e `rom/a10/kernel/sun8i-t3-k2001n.dts`.
+
+## Passo 5 — (c) testes com o carro parado (≈10 min; usuário no carro)
+1. **Capô:** abrir e fechar; ver o bit 2 do DoorCallBack no Diagnóstico.
+2. **Portas traseiras e porta-malas, uma por vez:** confirmar no aviso (hoje só FL/FR estão confirmadas).
+3. **Ré:** engatar e soltar; conferir câmera NWD por cima e retorno ao 308 OS.
+4. **Lentidão/GPS:** `dumpsys cpuinfo | head -15` → pedir para **desligar a Localização** 2 min → medir de novo → religar. Se o `system_server` cair dos ~200%, o laço é do GPS da NWD (registrar em ROM_BUILD_PLAN "Achados").
+5. **Android Auto:** com o celular no USB, conferir o texto "Celular conectado (USB)" no atalho e se o HUR abre.
+
+## Passo 6 — (d) dirigir (5–10 min; usuário dirige, Claude só observa)
+- Antes de sair: Diagnóstico → ligar o log do CarInfo (`308os.carinfo`).
+- Durante: nada de comandos interativos; só coleta passiva em segundo plano (`logcat` filtrado), se o ADB Wi-Fi aguentar.
+- Depois: `pwsh scripts/10_observe_nwd.ps1 -Snapshot dirigindo` + dump do CarInfo (botão no Diagnóstico).
+  Comparar com o painel do carro: rpm, temperatura do motor, consumo, Trip A/B, autonomia, velocidade. Atualizar `vehicle-api/vehicle_api.json` (provável → confirmado onde bater).
+
+## Passo 7 — (f) quadros crus da caixa CAN (opcional; autorizado pelo usuário em 2026-11-29, reconfirmar)
+- `settings put system canapp_debug 1` → **reiniciar a central** → dirigir/observar → capturar `logcat` → **`settings delete system canapp_debug`** (obrigatório; com a chave ligada a NWD grava log no armazenamento).
+
+## Passo 8 — (e) ensaio de recovery (portão 2 do ADR-010; SEM gravar nada)
+1. `ls -la /cache`: **cancelar** se existir `update.zip`, `onlywipedata`, `otaupdateandwipedata` ou qualquer `*wipe*`. Nenhum pendrive ligado na central.
+2. `adb reboot recovery` → usuário confirma se o recovery aparece na tela.
+3. Se houver notebook + cabo USB no carro: achar a porta OTG; `adb devices` deve mostrar `recovery` (não `unauthorized`). Registrar VID:PID.
+4. Pedir ao usuário para testar, ao ligar, qual botão do painel leva ao recovery ou ao fastboot (`env`: recovery 0x10–0x13, fastboot 0x2–0x8 no ADC).
+5. Sair com `reboot` (ou desligar/ligar a ignição). Confirmar que o 308 OS volta como HOME.
+6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
+
+## Passo 9 — fechar (sempre)
+- `pwsh scripts/10_observe_nwd.ps1 -Snapshot fim`; conferir que nenhuma chave de teste ficou ligada (`canapp_debug` = null).
+- Atualizar `STATUS.md` (diário com classificação **[K2001N] / [teste] / [candidato] / [bloqueado]**), `SESSION_HANDOFF.md`, `NEXT_CONNECTION.md` (riscar o que foi feito) e este runbook se algo mudou. Commit local.
+- Resumo ao usuário: o que foi validado, o que falhou, o que ficou para a próxima e o próximo passo offline.
+
+## Depois desta visita (offline, sem a central)
+- Com o DTB: completar o DTS da K2001N e recompilar o kernel 6.12 (`rom/a10/kernel/build_kernel.sh`).
+- Aplicar a série TCON-LCD R40 v2 (Ryan Walklin, jul/2025) sobre o 6.12; avaliar `xradio` (Tina `r40-v1.y`) e `Sakura-Pi/Xradio-XR829`.
+- Primeiro boot de bancada por **cartão SD** (ADR-011): exige microSD dedicado, acesso físico e autorização própria.

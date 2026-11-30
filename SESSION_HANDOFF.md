@@ -1,5 +1,7 @@
 # SESSION_HANDOFF
 
+> **Próxima vez com a central ligada:** o usuário diz "central ligada em <IP>" → executar `docs/RUNBOOK_CENTRAL.md` (passos 0–9; perguntas só no passo 2 e nos portões).
+
 **Sessão:** 2026-11-29 (Opus 5.5, arquiteto) · o usuário saiu com o carro; o trabalho segue offline.
 
 ## Estado da central (instalado 2026-11-29, `fd7f10b`)
