@@ -4,7 +4,7 @@
 
 **Lições da visita de 2026-11-30:**
 - O logcat da central tem só **1 MB por buffer** e a NWD escreve muito: uma volta não fica no buffer. Para dirigir, **gravar no PC** (`adb logcat ... > arquivo`, em segundo plano) e conferir **antes** que a chave `debug_carinfo_log` está `true` nas prefs do app (o usuário liga em Diagnóstico → "Log 308os.carinfo"; sem isso não sai nenhuma linha `308os.carinfo`).
-- `/cache/update.zip` (768 MB, 2021) existe nesta central → o Passo 8 está **bloqueado** até analisar esse arquivo offline.
+- `/cache/update.zip` (768 MB, 2021) existe nesta central. **Analisado offline em 2026-11-30** (`docs/recovery/CACHE_UPDATE_ZIP_RE.md`): o recovery da NWD só instala com argumento (`--update_package`/`--update_usb`) vindo de `/usbhost/nwd_update_param.xml` (pendrive), do BCB (misc) ou de `/cache/recovery/command`; sem argumento ele espera 5 s e volta ao Android. O zip sozinho **não** dispara instalação. Passo 8 passa a ser **seguro condicionado** às leituras abaixo — e de **baixo valor por Wi-Fi** (no recovery não há Wi-Fi; o adbd do recovery provavelmente fica `unauthorized` e só por cabo USB). Só fazer com notebook + cabo no carro.
 - Passo 4 já feito (`backups/boot_regions_20261130_175057`, ÍNTEGRO); não repetir.
 - **Desvio registrado:** em 2026-11-30 a coleta de hardware e os toques na tela (`uiautomator`, `input tap`, `am start` da tela da NWD, autorizados pelo usuário) foram feitos com `adb` direto, fora da guarda. Tudo foi leitura ou navegação, mas **daqui em diante a coleta de hardware é só pelo `scripts/12_collect_hw_a10.ps1`** (cat/ls/readlink pela guarda). Navegação de tela continua exigindo pedido explícito do usuário.
 - Coleta de hardware para o A10: `pwsh scripts/12_collect_hw_a10.ps1 -Ip <IP>` (só leitura; ~1 min). Repetir só se mudar algo (ex.: depois de plugar USB para mapear portas).
@@ -72,7 +72,7 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 - `settings put system canapp_debug 1` → **reiniciar a central** → dirigir/observar → capturar `logcat` → **`settings delete system canapp_debug`** (obrigatório; com a chave ligada a NWD grava log no armazenamento).
 
 ## Passo 8 — (e) ensaio de recovery (portão 2 do ADR-010; SEM gravar nada)
-1. `ls -la /cache`: **cancelar** se existir `update.zip`, `onlywipedata`, `otaupdateandwipedata` ou qualquer `*wipe*`. Nenhum pendrive ligado na central.
+1. Pré-condições SÓ-LEITURA (**cancelar** se qualquer uma falhar): `ls -la /cache/recovery/` e `cat /cache/recovery/command` → não pode existir `command` com `--update_package`/`--update_usb`/`--wipe_data`; `dd if=/dev/block/by-name/misc bs=2048 count=1` → tudo zero (sem BCB armado); `cat /proc/cmdline` → sem `boot_mode=`; `cat /sys/kernel/nwd_config/nwd_boot_mode` (registrar); **nenhum pendrive nem cartão** na central. O `/cache/update.zip` sozinho não é motivo para cancelar (ver nota no topo). Se houver `command` armado: **parar** — desarmar exige escrita no `/cache` e um ADR antes.
 2. `adb reboot recovery` → usuário confirma se o recovery aparece na tela.
 3. Se houver notebook + cabo USB no carro: achar a porta OTG; `adb devices` deve mostrar `recovery` (não `unauthorized`). Registrar VID:PID.
 4. Pedir ao usuário para testar, ao ligar, qual botão do painel leva ao recovery ou ao fastboot (`env`: recovery 0x10–0x13, fastboot 0x2–0x8 no ADC).
