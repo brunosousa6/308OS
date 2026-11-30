@@ -89,7 +89,8 @@ public class NwdCanProviderTest {
         assertTrue(s.alerts.isEmpty());      // sem alertas derivados enquanto as escalas não forem validadas
         // ré/faróis dependem dos broadcasts: sem canal de broadcast neste teste => indisponíveis (nunca inventados)
         // capô indisponível (a caixa não o fornece) e as cinco aberturas sem quadro DoorInfo ainda
-        assertEquals("INDISPONÍVEL na fonte: combustível, portas, ré, luzes\nSEM DADOS: portas", DataHealth.describe(s));
+        // odômetro: este quadro não traz mDrivingMile válido => indisponível (desde 2026-11-30 é decodificado em km)
+        assertEquals("INDISPONÍVEL na fonte: combustível, portas, ré, luzes, hodômetro\nSEM DADOS: portas", DataHealth.describe(s));
     }
 
     @Test

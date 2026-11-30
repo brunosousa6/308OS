@@ -343,11 +343,24 @@ public class NwdCarMergerTest {
         assertNull(s.avgConsumptionL100);
         assertNull(s.rangeKm);
         assertNull(s.tripKm);
-        assertNull(s.odometerKm);
+        // exceção com evidência: mDrivingMile = km CONFIRMADO em campo (2026-11-30: 127192 no CarInfo = 127192 km no painel)
+        assertEquals(123456f, s.odometerKm, 0f);
+        assertFalse(s.unavailable.contains("odometer_km"));
         assertNull(s.fuelLevelPct);
         assertTrue(s.unavailable.contains("fuel_level_pct"));
         // os ids de bordo NÃO poluem os conjuntos globais de honestidade
         for (String id : s.unavailable) assertFalse(id, id.startsWith("board."));
+    }
+
+    @Test
+    public void odometroZeroOuAusenteNaoViraKm() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = new NwdCanProvider(l);
+        p.activate();
+        l.sink.onCarInfo(carcase(1000, "18℃"));                     // objeto A sem odômetro válido
+        VehicleSnapshot s = p.read(1500);
+        assertNull(s.odometerKm);
+        assertTrue(s.unavailable.contains("odometer_km") || s.stale.contains("odometer_km"));
     }
 
     @Test

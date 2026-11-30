@@ -34,7 +34,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     public static final long STALE_MS = 30_000;
 
     static final String[] DECODED = {"speed_kmh", "rpm", "coolant_temp_c", "outside_temp_c", "battery_v", "parking_brake",
-            "lights.turn_left", "lights.turn_right", "acc_on"};
+            "lights.turn_left", "lights.turn_right", "acc_on", "odometer_km"};
     /**
      * Existem no CarInfo mas NÃO são decodificados (codificação por fornecedor / sem posição): sempre indisponíveis.
      * Ré, faróis e aviso de portas vêm dos broadcasts (ver {@link #applyBroadcastSignals}), não do CarInfo.
@@ -247,12 +247,18 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "lights.turn_right", NwdCarMerger.TURN_R, s.lights.turnRight != null);
         mark(s, "acc_on", NwdCarMerger.ACC, s.accOn != null);
         applyBoard(s, nowMs);
+        // Única promoção de campo de bordo para unidade física: mDrivingMile = km CONFIRMADO em campo
+        // (2026-11-30: 127192 no CarInfo = 127192 km no painel do 308). 0/-1 = sem dado.
+        Float odo = s.board.odometerRaw;
+        if (odo != null && odo > 0f) s.odometerKm = odo;
+        mark(s, "odometer_km", NwdCarMerger.ODO, s.odometerKm != null);
         return s;
     }
 
     /**
      * Computador de bordo bruto (Board): só valores atuais; com valor guardado porém antigo o id vai para
-     * {@code board.stale}. Sem unidade declarada: nada daqui alimenta consumo/autonomia/odômetro em unidade física.
+     * {@code board.stale}. Sem unidade declarada: nada daqui alimenta consumo/autonomia em unidade física
+     * (o odômetro é a exceção, promovido em read() por evidência de campo).
      */
     private void applyBoard(VehicleSnapshot s, long nowMs) {
         final NwdCarMerger m = merger;
