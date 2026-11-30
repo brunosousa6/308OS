@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0+ OR X11
 /*
  * RASCUNHO NAO BOOTADO; pinagem a confirmar pela matriz de hardware
- * (outro agente decodifica o script.bin/fex em paralelo; este arquivo NAO
+ * (o sys_config/DTB da placa NAO esta no backup: fica na area bruta do eMMC, a ler na proxima conexao;
+ * ver docs/firmware/K2001N_HARDWARE_MATRIX.md §0. Este arquivo NAO
  * depende dele).
  *
  * Central Peugeot 308 "K2001N" (Allwinner T3 = R40, sun8i-r40 no mainline).

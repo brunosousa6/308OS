@@ -11,7 +11,7 @@
 - Disco: o C: tem **47 GB livres** (medido em 2026-11-30). O WSL Ubuntu usa um disco virtual sobre o C:. Sincronizar e compilar o AOSP 10 exige cerca de 250 GB (requisito oficial em `source.android.com/docs/setup/start/requirements`; o valor exato fica em `A10_BUILD.md`).
 
 ## Decisão
-1. **Estratégia:** sem BSP exato, a trilha é um **port AOSP 10 próprio**. A base de hardware é o kernel **mainline do R40** (`sun8i-r40.dtsi`, lima para a Mali-400). A descrição da placa vem do `script.bin`/fex do próprio backup. O firmware OEM da K2001Q fica só como pista: nenhum pacote dela entra sem inventário completo e identidade de placa conferida (instruções §2.1).
+1. **Estratégia:** sem BSP exato, a trilha é um **port AOSP 10 próprio**. A base de hardware é o kernel **mainline do R40** (`sun8i-r40.dtsi`, lima para a Mali-400). A descrição da placa deveria vir do sys_config/DTB da própria central. **Ela não está no backup** (2026-11-30): fica na área bruta do eMMC (boot_package antes da 1ª partição, `mmcblk0boot0/1`), a ler na próxima conexão (`NEXT_CONNECTION` §6b item 8). O firmware OEM da K2001Q fica só como pista: nenhum pacote dela entra sem inventário completo e identidade de placa conferida (instruções §2.1).
 2. **Ordem de validação** (instruções §2.5): boot e console → armazenamento → tela e toque → vídeo → USB → Wi-Fi → GPS → áudio/microfone/FM/BT → ACC/MCU/Raise → câmera.
 3. **Primeiro alvo compilável:** kernel mainline LTS para R40 + rascunho de DTS `sun8i-t3-k2001n.dts`, compilados no WSL (`rom/a10/kernel/`). Rótulo obrigatório: **"compilado, nunca bootado na K2001N"**.
 4. **Primeiro boot de bancada planejado:** kernel novo por **cartão SD**, sem tocar no eMMC. A ordem SD antes de eMMC na BootROM do R40 é provável, não verificada. Depende de acesso físico e de autorização (portão).
@@ -23,7 +23,7 @@
 |---|---|---|
 | AOSP 10 (sync e build) | Espaço: ≥ 400 GB (250 de checkout + 150 de build) e RAM recomendada de 64 GB pela página oficial genérica "9.0 or later" (a específica do 10: não verificada). O PC tem 47 GB livres e 16 GB de RAM (WSL com ~7 GB). Precisa de SSD externo ≥ 500 GB; com 16 GB de RAM o build é provável só com swap e muito lento | material do usuário |
 | Boot de bancada | Cartão microSD dedicado + acesso físico à placa; UART0 (console 115200) desejável | acesso físico + autorização |
-| Leitura de `boot0`/`boot1` do eMMC | ADB root na central, só leitura | autorização na próxima conexão |
+| Descrição da placa (DTB/sys_config: painel, pinagem, DRAM) — **1º bloqueio do boot** | Leitura só-leitura de `boot0`/`boot1` e dos primeiros MiB do eMMC por ADB root | autorização na próxima conexão |
 | Validação por periférico | Placa em bancada (idealmente uma 2ª K2001N) | material |
 
 ## Atualização 2026-11-30 (primeiro alvo compilado)
@@ -37,6 +37,20 @@
   - (b) quais versões o GloDroid suporta e com qual gralloc/HWC para a lima.
 
   Até lá, o 10 continua sendo o alvo declarado nas instruções.
+
+## Matriz de hardware (2026-11-30)
+`docs/firmware/K2001N_HARDWARE_MATRIX.md` e `A10_REUSE_MATRIX.md` (gerada por `python -m toolkit.fwlib.reuse`).
+- **Confirmado:** T3/R40 4×A7 com 2 GB, Wi-Fi **XR829** (SDIO, SDC3), toque Goodix GT9xx, PMIC AXP22x, câmera **PR2000** (AHD), GNSS AT6558R em ttyS2, MCU em ttyS3, caixa CAN em ttyS4.
+- **Provável:** Bluetooth no próprio XR829, por UART (ttyS1, 1,5 Mbaud). Isso corrige o "BC03 dedicado" de `HARDWARE.md`.
+- **Não verificado:** rádio FM, amplificador, painel e GPIOs de ACC/ré/ILL/mute.
+- **Riscos do port:**
+  1. falta o DTB (bloqueia o 1º boot);
+  2. o TCON-LCD do R40 não tem suporte no mainline 6.12;
+  3. a câmera de ré (PR2000/TVD) não tem driver upstream nem fonte;
+  4. o driver do XR829 é GPL e fica fora da árvore, sem fonte em mãos;
+  5. o kernel 6.12 não tem ashmem/ION.
+- 49 dos 66 APKs usam o certificado da plataforma NWD (`715eb4d7…`). Hoje nenhum item é "reaproveitar" direto no Android 10.
+- Ação sugerida: pedir formalmente as fontes GPL (kernel 3.10, drivers) à NWD/Allwinner.
 
 ## Fora de escopo desta decisão
 Gravar no eMMC, mexer no bootloader, no recovery ou no MCU, e alterar a configuração CAN. Tudo isso continua proibido (regra 2, ADR-010), cada item com liberação específica.

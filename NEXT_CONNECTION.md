@@ -151,6 +151,18 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 3. **Lentidão:** desligar a Localização do Android por 2 min e medir `dumpsys cpuinfo`. Se o `system_server` cair dos ~200%, o laço é do GPS. Religar.
 4. **ADR-009** (se ativado): rádio → BT → rádio pela tela Música, ouvindo. Conferir se o BT volta sem ficar mudo.
 5. **Capô:** abrir e ver o bit 2 do DoorCallBack (Diagnóstico).
+6. **Instalar o APK atual** (atalho Android Auto + selo SIMULAÇÃO só em emulador). Depois, validar o texto do Android Auto com o celular no USB.
+7. **Ensaio de recuperação, SEM gravar nada (ADR-010, portão 2):**
+   - `ls -la /cache`: nenhum `update.zip`/`*wipe*`; nenhum pendrive ligado;
+   - `adb reboot recovery` → ver o recovery na tela;
+   - achar a porta USB OTG → `adb devices` deve mostrar `recovery` (não `unauthorized`);
+   - testar qual botão do painel leva ao recovery ou ao fastboot ao ligar;
+   - `reboot`.
+8. **Leitura SÓ-LEITURA para a trilha Android 10** (ADR-011; pede autorização na hora, mesmo método do backup 07, com sha1 na origem e SHA-256 local):
+   - `mmcblk0boot0`, `mmcblk0boot1` e os primeiros 64 MiB do `mmcblk0`: área bruta antes da 1ª partição, onde ficam o boot_package e o DTB/sys_config da placa, que **não estão no backup** (`docs/firmware/K2001N_HARDWARE_MATRIX.md` §0);
+   - `/sys/firmware/devicetree` (copiar a árvore) e `/sensors_cache/device.info`, se existirem.
+
+   Sem isso, painel/timings, pinagem e DRAM ficam "não verificado" e o primeiro boot do kernel novo não tem descrição da placa.
 
 ## 7. Validação ADR-007 com o APK novo (carro parado; só leitura)
 Fonte `nwd_can` selecionada em Ajustes. Conferir na tela Diagnóstico e no popup de aberturas; anotar o que aparece.
