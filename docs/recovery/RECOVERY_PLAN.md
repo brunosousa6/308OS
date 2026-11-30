@@ -41,3 +41,20 @@ nenhuma chave substituída. Uma imagem de recuperação real continua exigindo A
 - `python -m toolkit recovery`: catálogo de backups, verificação e tabela de procedimentos.
 - `recovery.check_compat()`: compara build.prop de um firmware com o hardware (device/hardware/plataforma/ABI/coerência da versão).
 - **Sem** função de flash no toolkit nem nos scripts (decisão de projeto desta fase).
+
+## Fatos do backup S212101 (análise offline, 2026-11-30)
+Fonte: `backups/session_20261127_175531` (env, boot, recovery), extraídos em `firmware/extracted/S212101/` (fora do Git).
+| Fato | Classe | Evidência |
+|---|---|---|
+| u-boot tem `boot_recovery` (lê a partição `recovery`) e `boot_fastboot=fastboot` | confirmado (no env) | `env.img`: `boot_recovery=sunxi_flash read 40007800 recovery;boota 40007800` |
+| Entrada por tecla ADC ao ligar: recovery 0x10–0x13, fastboot 0x2–0x8 | provável (env padrão sunxi; qual botão físico gera esses valores: **não verificado**) | `env.img`: `recovery_key_value_min/max`, `fastboot_key_value_min/max`; `bootdelay=0` |
+| Recovery da NWD sobe `adbd` como root (`ro.debuggable=1`, `ro.adb.secure=0`) e um console busybox | confirmado (no ramdisk) | `recovery/rd/init.recovery.sun8iw11p1.rc`, `default.prop` |
+| O adb do recovery é só por USB (sem Wi-Fi no ramdisk do recovery) | provável | nenhum `wpa_supplicant`/módulo Wi-Fi no ramdisk |
+| O recovery procura um pendrive em `/usbhost`: `update.zip`, `recovery_wait_to_debug`, `recovery_log_to_console`, `recovery.nwd`, `nwd_update_param.xml` | confirmado (strings do `sbin/recovery`); comportamento **não verificado** | strings de `recovery/rd/sbin/recovery` |
+| O recovery tem `make_ext4fs` e `busybox` (dá para regravar uma partição com `dd` a partir do backup) | confirmado (binários presentes) | `recovery/rd/sbin/` |
+| `system` sem dm-verity (o `fstab` não tem `verify`); SELinux desativado no kernel | confirmado | `boot/rd/fstab.sun8iw11p1` |
+| Boot normal e recovery são partições separadas: uma ROM que só mexe em `system` não toca no recovery | confirmado (layout) | `env.img`, by-name |
+
+**Rollback previsto para a ROM alfa (ADR-010):** entrar no recovery (tecla ADC ou `adb reboot recovery`) → `adb` por USB → regravar `system` com o `system.img` do backup e conferir o sha1. Alternativa: `fastboot flash system`. **Nada disso foi testado ainda.**
+**Ensaio na próxima visita (sem gravar nada):** (1) `adb reboot recovery` com o sistema funcionando e ver se o recovery aparece na tela; (2) achar a porta USB OTG e confirmar `adb devices` no recovery; (3) testar qual botão do painel ao ligar leva ao recovery ou ao fastboot; (4) sair com `reboot`.
+**Cuidado no ensaio:** o recovery reage a `/cache/update.zip`, `/cache/onlywipedata`, `/cache/otaupdateandwipedata` e a `/usbhost/update.zip`. Antes do passo 1, `ls -la /cache` deve mostrar que nenhum deles existe, e nenhum pendrive deve estar ligado. Se algum existir, o ensaio é cancelado.

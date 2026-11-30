@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-27 20:00 · **Fase:** sessão encerrada; backup ÍNTEGRO, APK eval instalado na central (H4), ADB desconectado · **Commits locais:** 33
+**Última atualização:** 2026-11-30 · **Fase:** ROM própria em preparação offline (ADR-010); nenhuma gravação na central
 
 ---
 
@@ -92,6 +92,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-30 — ROM própria: preparação offline (ADR-010), cópia do backup, caminho de recuperação
+- **Backup:** cópia 1 verificada, ÍNTEGRO 12/12 pelo SHA-256 do manifesto, em `C:\308OS_BACKUP_COPIA1` (`tools/copy_backup.py`). Fica no mesmo SSD; **falta um meio externo** (pendrive/HD ≥ 4 GB).
+- **Firmware de terceiros:** nenhum confiável (FIRMWARE_CATALOG). A chave da plataforma é da fabricante, não a de teste do AOSP (impressões diferentes). A ROM parte do backup próprio.
+- **Extração offline** (`firmware/extracted/S212101/{system,boot,recovery}`, fora do Git): `system` 1,3 GB/2.537 arquivos; ramdisks do boot e do recovery abertos.
+- **ROM alfa (ADR-010):** receita `rom/308os-7.1-alpha.json` (308 OS como priv-app + `persist.nwd.launcher.default` + `ro.308os.rom`), validada e aplicada na cópia de trabalho (diff = 1 arquivo + 2 linhas). A imagem candidata sai por injeção `debugfs` numa cópia do `system.img` (`rom/inject_alpha.sh`); falta Linux/WSL com e2fsprogs (WSL sem distro).
+- **Recuperação (confirmado no backup):** o u-boot tem `boot_recovery` e `fastboot` por tecla ADC; o recovery da NWD sobe `adbd` root por USB, tem busybox e lê arquivos de um pendrive em `/usbhost`. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
+- **GPS:** a `libhardware` escolhe o driver pela propriedade `persist.sys.nwd.gps-hw.version` (`zkwAT6558R`); o driver roda a "GPS NATIVE THREAD" em `/dev/ttyS2` (provável causa dos ~200% de CPU).
+- **Gravar na central continua proibido** (regra 2) até os 4 portões do ADR-010.
 
 ### 2026-11-29 (tarde) — ADR-008 validado de ouvido; caixa CAN Raise confirmada; lentidão = GPS da NWD
 - **ADR-008 na central** (`dae6147`): os comandos BT e de rádio **dentro do 308 OS funcionam** (relato do usuário). Ao selecionar a fonte, porém, ainda abre o app da NWD.

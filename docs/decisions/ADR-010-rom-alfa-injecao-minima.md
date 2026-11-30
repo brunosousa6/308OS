@@ -1,0 +1,39 @@
+# ADR-010 — ROM alfa 308 OS 7.1: injeção mínima numa cópia da imagem original
+
+**Status:** aceito pelo arquiteto em 2026-11-30, a pedido do usuário ("vamos trabalhar nessa rom", "siga com toda a preparação offline"). Vale só para a **preparação offline**. Gravar qualquer partição na central continua proibido pela regra 2 do CLAUDE.md, até cumprir os portões abaixo e haver decisão explícita do usuário.
+
+## Contexto
+- Como app comum, o 308 OS bate num teto: não troca fonte sem o kernel NWD, não desativa componentes NWD, não força parada de processos e não corrige o GPS (ver `SESSION_HANDOFF`).
+- Não existe firmware de terceiros confiável para a K2001N (`FIRMWARE_CATALOG`). A base só pode ser o backup próprio `session_20261127_175531`, ÍNTEGRO 12/12, com uma cópia verificada em `C:\308OS_BACKUP_COPIA1`.
+- O `system.img` é ext4 cru de 2 GiB, montado `ro`. O `fstab` não tem `verify`, então não há dm-verity (confirmado em `boot/rd/fstab.sun8iw11p1`). O SELinux está desativado no kernel.
+- A extração pelo 7-Zip no Windows **não preserva** dono, grupo, modo, symlinks nem xattrs (capabilities). Uma imagem reconstruída a partir dessa árvore teria o `/system` quebrado.
+
+## Decisão
+1. **Mudança mínima (alfa):**
+   - acrescentar `system/priv-app/Os308Shell/Os308Shell.apk`, assinado com a **mesma** chave do APK já instalado em `/data` (a atualização em `/data` continua válida);
+   - definir `persist.nwd.launcher.default=br.os308.shell` e `ro.308os.rom=7.1-alpha` no `build.prop`.
+
+   Nada da NWD é removido ou substituído. Receita: `rom/308os-7.1-alpha.json`.
+2. **Revisão na árvore extraída:** a árvore do Windows (`firmware/extracted/S212101`) e a cópia de trabalho (`firmware/modified/…`) servem **só para revisar e conferir o diff**. Nunca geram imagem.
+3. **Imagem candidata:** cópia do `system.img` original, com **injeção pontual** via `debugfs -w` (e2fsprogs, em Linux/WSL):
+   - criar o diretório e gravar o APK (0644 root:root);
+   - regravar o `build.prop` preservando modo e dono.
+
+   Todo o resto fica **byte a byte** igual ao original. Verificação obrigatória:
+   - `e2fsck -fn` limpo;
+   - lista de arquivos e metadados (`debugfs stat`) igual ao original, exceto os 2 caminhos alterados;
+   - SHA-256 registrado.
+4. **O que a priv-app ganha no 7.1:** permissões `signature|privileged`, sem a assinatura da plataforma. Exemplos: `WRITE_SECURE_SETTINGS`, `CHANGE_COMPONENT_ENABLED_STATE`, `FORCE_STOP_PACKAGES`, `MANAGE_USB`, `MODIFY_AUDIO_ROUTING`, `REAL_GET_TASKS`, além de `android:persistent`. Não ganha o que é só `signature` (por exemplo, `INJECT_EVENTS`, uid system). Cada uso entra num ADR próprio.
+
+## Portões antes de qualquer gravação (todos obrigatórios)
+1. Backup em 2 meios fisicamente distintos. Hoje: o original e uma cópia no mesmo SSD; **falta o meio externo**.
+2. Caminho de volta **testado na central, sem gravar nada**:
+   - (a) `adb reboot recovery` a partir do sistema funcionando, confirmando que o recovery da NWD sobe com `adbd` root e é alcançável pelo PC (porta USB OTG a identificar);
+   - (b) achar a tecla do recovery/fastboot (`env`: `recovery_key_value` 0x10–0x13, `fastboot_key_value` 0x2–0x8; ver `RECOVERY_PLAN`).
+3. Imagem candidata verificada (item 3 da decisão) e revisada.
+4. Decisão explícita do usuário, registrada, liberando a regra 2 **só para gravar a partição `system`**. `boot`, `bootloader`, `env` e MCU continuam proibidos.
+
+## Consequências
+- O risco fica concentrado em uma partição, com rollback = regravar o `system.img` do backup pelo recovery ou fastboot.
+- Depende de WSL ou outro Linux com e2fsprogs. Instalar uma distro WSL é mudança global (regra 6) e exige autorização do usuário.
+- Fora do alfa e em ADRs futuros: correção do GPS (driver `gps.zkwAT6558R.so` em `/dev/ttyS2`), debloat (Chrome, YouTube) e desativar o launcher NWD.

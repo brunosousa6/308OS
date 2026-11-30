@@ -1,0 +1,11 @@
+{
+  "name": "308os-7.1-alpha",
+  "base": "firmware/extracted/S212101",
+  "_comment": "ROM alfa (ADR-010): mudança MÍNIMA sobre o system do backup session_20261127_175531 (S212101). Só acrescenta o 308 OS como priv-app e duas propriedades. Nada da NWD é removido ou substituído. Gera cópia de trabalho em firmware/modified/; NÃO gera imagem nem grava na central.",
+  "operations": [
+    {"op": "add_app", "name": "Os308Shell", "priv": true, "src": "android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk",
+     "meta": {"mode": "0644", "uid": 0, "gid": 0}},
+    {"op": "set_prop", "key": "persist.nwd.launcher.default", "value": "br.os308.shell"},
+    {"op": "set_prop", "key": "ro.308os.rom", "value": "7.1-alpha"}
+  ]
+}
