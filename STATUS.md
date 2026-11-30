@@ -18,7 +18,7 @@
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
-| Backup e recuperação | █████░░░░░ 50% | 🟡 | Backup ÍNTEGRO + cópia verificada no mesmo SSD (falta meio externo); recovery/fastboot por tecla ADC achados no env; ensaio sem gravar e leitura de boot0/boot1 na próxima visita |
+| Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; ensaio sem gravar e leitura de boot0/boot1 na próxima visita |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -100,7 +100,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **ROM alfa (ADR-010):** receita `rom/308os-7.1-alpha.json` (308 OS como priv-app + `persist.nwd.launcher.default` + `ro.308os.rom`), validada e aplicada na cópia de trabalho (diff = 1 arquivo + 2 linhas). A imagem candidata sai por injeção `debugfs` numa cópia do `system.img` (`rom/inject_alpha.sh`); falta Linux/WSL com e2fsprogs (WSL sem distro).
 - **Recuperação (confirmado no backup):** o u-boot tem `boot_recovery` e `fastboot` por tecla ADC; o recovery da NWD sobe `adbd` root por USB, tem busybox e lê arquivos de um pendrive em `/usbhost`. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
 - **GPS:** a `libhardware` escolhe o driver pela propriedade `persist.sys.nwd.gps-hw.version` (`zkwAT6558R`); o driver roda a "GPS NATIVE THREAD" em `/dev/ttyS2` (provável causa dos ~200% de CPU).
-- **Gravar na central continua proibido** (regra 2) até os 4 portões do ADR-010.
+- **Depois (mesmo dia):** cópia 2 do backup no pendrive `D:` ÍNTEGRA 12/12 (portão 1 cumprido); Ubuntu instalado no WSL com autorização; **imagem candidata gerada** (`firmware/builds/system_308os-7.1-alpha.img`, SHA-256 `7293c38a…`): e2fsck limpo, metadados e conteúdo conferidos (portão 3). A 1ª execução foi interrompida por falta de memória (`cmp -l` em 2 GiB); a contagem virou comparação em blocos, rodando no disco nativo do WSL.
+- **Gravar na central continua proibido** (regra 2) até os portões 2 (ensaio de recuperação na central) e 4 (sua decisão) do ADR-010.
 
 ### 2026-11-29 (tarde) — ADR-008 validado de ouvido; caixa CAN Raise confirmada; lentidão = GPS da NWD
 - **ADR-008 na central** (`dae6147`): os comandos BT e de rádio **dentro do 308 OS funcionam** (relato do usuário). Ao selecionar a fonte, porém, ainda abre o app da NWD.

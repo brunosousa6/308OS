@@ -23,9 +23,16 @@ expect_meta() {  # <imagem> <caminho> <esperado "MODO UID GID">
   [ "$got" = "$3" ] || { echo "metadado errado em $2: '$got' (esperado '$3')" >&2; exit 4; }
 }
 
+# Problemas que o e2fsck aponta (sem corrigir). Só "Padding at end of inode bitmap is not set" é tolerado:
+# artefato conhecido das imagens do make_ext4fs do Android, já presente no original (2026-11-30).
+fsck_issues() { e2fsck -fn "$1" 2>&1 | grep -E '\? no$' | sort -u || true; }
+TOLERATED='Padding at end of inode bitmap is not set. Fix? no'
+
 echo "[1] conferindo o original pelo manifesto"
 [ "$(sha256sum "$ORIG" | cut -d' ' -f1)" = "$EXPECTED_SHA256" ] || { echo "SHA-256 do original não confere" >&2; exit 3; }
-e2fsck -fn "$ORIG" >/dev/null
+ORIG_ISSUES="$(fsck_issues "$ORIG")"
+if [ -n "$ORIG_ISSUES" ] && [ "$ORIG_ISSUES" != "$TOLERATED" ]; then echo "original com problemas inesperados: $ORIG_ISSUES" >&2; exit 3; fi
+echo "e2fsck do original: ${ORIG_ISSUES:-limpo}"
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cp --sparse=always "$ORIG" "$OUT.part"
@@ -66,7 +73,12 @@ if grep -Eiq 'error|invalid|not found|couldn|cannot|unknown|usage' "$WORK/debugf
 fi
 
 echo "[5] verificação"
-e2fsck -fn "$OUT.part"
+OUT_ISSUES="$(fsck_issues "$OUT.part")"
+# Pode ter os mesmos avisos do original ou menos (o debugfs regrava os bitmaps e acerta o padding), nunca um novo.
+if [ -n "$OUT_ISSUES" ] && [ "$OUT_ISSUES" != "$ORIG_ISSUES" ]; then
+  echo "e2fsck da candidata com problema novo: '$OUT_ISSUES'" >&2; rm -f "$OUT.part"; exit 4
+fi
+echo "e2fsck da candidata: ${OUT_ISSUES:-limpo} (original: ${ORIG_ISSUES:-limpo})"
 expect_meta "$OUT.part" /build.prop "$PROP_META"
 expect_meta "$OUT.part" /priv-app/Os308Shell "$PRIV_META"
 expect_meta "$OUT.part" /priv-app/Os308Shell/Os308Shell.apk "0644 0 0"
@@ -77,7 +89,19 @@ for p in /bin/sh /bin/toolbox /bin/didisrv /priv-app/Settings /framework/framewo
   b="$(debugfs -R "stat $p" "$OUT.part" 2>/dev/null | grep -E 'Mode|User|Size' || true)"
   [ "$a" = "$b" ] || { echo "metadado mudou em $p" >&2; exit 4; }
 done
-echo "bytes diferentes do original: $(cmp -l "$ORIG" "$OUT.part" | wc -l) (esperado: metadados do ext4 + 2 arquivos)"
+# Contagem leve de blocos de 4 KiB diferentes (cmp -l sobre 2 GiB esgotou a memória em 2026-11-30).
+python3 - "$ORIG" "$OUT.part" <<'PY'
+import sys
+B = 4096; n = 0; total = 0
+with open(sys.argv[1], "rb") as a, open(sys.argv[2], "rb") as b:
+    while True:
+        x = a.read(B * 256); y = b.read(B * 256)
+        if not x and not y: break
+        for i in range(0, max(len(x), len(y)), B):
+            total += 1
+            if x[i:i+B] != y[i:i+B]: n += 1
+print(f"blocos de 4 KiB diferentes do original: {n} de {total} (esperado: metadados do ext4 + 2 arquivos)")
+PY
 mv "$OUT.part" "$OUT"
 sha256sum "$ORIG" "$APK" "$OUT" | tee "$OUT.sha256"
 echo "OK: imagem candidata (NÃO gravada em lugar nenhum)."
