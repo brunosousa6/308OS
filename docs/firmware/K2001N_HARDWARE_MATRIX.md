@@ -68,6 +68,24 @@ Leitura só-leitura com `scripts/11_read_boot_regions.ps1 -Authorize` (central a
 | PMU | `pmu_id=2`, reguladores `axp221s_*` (AXP221s); `wlan_power_ext` em `axp221s_dldo3` | confirmado (DT) |
 | Wi-Fi/BT | `allwinner,sunxi-wlan` em `wlan_busnum=3` (SDIO 3), `wlan_power="vcc-wifi"`; nó `allwinner,sunxi-bt` presente | confirmado (DT) |
 
+**Coleta ao vivo só-leitura (2026-11-30 18:5x; `diagnostics/session_20261130_174049/hw_a10_readonly*.txt`):**
+
+| Item | Valor | Classe |
+|---|---|---|
+| DT exposto pelo kernel | **não**: sem `/proc/device-tree` e sem `/sys/firmware/devicetree` (BSP 3.10) → qual dos 2 DTBs é o ativo continua provável (o 1º) | confirmado (ausência) |
+| Tela em uso | `fb0` modo `U:1024x600p-60`, virtual 1024×1200 (duplo buffer); `disp`: saída LCD, **61,7 fps** medidos (DT calcula 60,9), backlight 193 | confirmado |
+| Toque | **Goodix `gt9xx_ts` em I2C-2 0x5d, driver ligado** (variante exata do chip ainda não lida) | confirmado |
+| PMU | `axp221s` em I2C-0 0x34, driver `axp22` ligado | confirmado |
+| Rádio FM | **QN8035** em I2C-1 0x10 (driver ligado). `rda5807m`, `si4754`, `tef6851` registrados **sem driver ligado** (chips ausentes) | confirmado |
+| Áudio | **PT2313** (processador de áudio) em I2C-1 0x44, ligado. `tda7703` (0x61) e `ak7604` (0x1c) **sem driver** (ausentes). Placas ALSA: `audiocodec` (codec interno sun8iw11) e `snddaudio0` (TDM0/I2S) | confirmado |
+| Câmera/vídeo | `pr2000` em I2C-3 0x5c (ligado); `bt656_sensor1` em I2C-1 0x3c (ligado) | confirmado |
+| Wi-Fi SDIO | `mmc2` (`1c12000.sdmmc`), SDIO ID **0x0a9e:0x2282** | confirmado (ID) |
+| MMC | `mmc0`=`1c11000` (eMMC), `mmc1`=`1c0f000`, `mmc2`=`1c12000` (SDIO) | confirmado |
+| USB do celular | Android Auto em modo acessório (`18d1:2d00`) na **EHCI2 `1c1c000`** (usb2) | confirmado |
+| Revisão de placa | `sw-board-ctrl/hw_ver` = `0x40` | confirmado |
+| Temperatura do SoC | 74 °C com o carro rodando | confirmado (amostra) |
+| debugfs | montado: `gpio` (45 linhas) e `pinctrl/pinmux-pins` (185) salvos para cruzar offline com o DTB; `clk_summary` inexistente | confirmado |
+
 Consequência para a trilha Android 10 (ADR-011): os timings para o painel `panel-lvds`/`simple-panel` do mainline e os parâmetros de DRAM do U-Boot passam a ser **confirmados pelo DT da própria central**. Próximo passo: levar esses valores para `rom/a10/kernel/sun8i-t3-k2001n.dts`.
 
 ## 1. SoC, CPU, memória, armazenamento e cadeia de boot
