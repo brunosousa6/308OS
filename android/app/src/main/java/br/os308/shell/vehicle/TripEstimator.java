@@ -22,8 +22,11 @@ public final class TripEstimator {
     public static final long MAX_GAP_MS = 5000;
     /** Distância mínima da viagem local para ser exibida. */
     public static final double MIN_TRIP_KM = 0.05;
+    /** Tempo mínimo de dado válido para exibir a velocidade média. */
+    public static final long MIN_AVG_SPEED_MS = 60_000;
 
     private long lastMs = -1;
+    private long timeMs;
     private long lastSpeedMs = -1;
     private double distKm;
     private double fuelL;
@@ -58,6 +61,7 @@ public final class TripEstimator {
         lastSpeedMs = nowMs;
         double km = speedKmh * dt / 3_600_000.0;
         distKm += km;
+        timeMs += dt;
         Double lh = litersPerHour(mafGs);
         if (lh != null) {
             fuelL += lh * dt / 3_600_000.0;
@@ -71,6 +75,15 @@ public final class TripEstimator {
 
     /** Distância local integrada (km); null abaixo de {@link #MIN_TRIP_KM}. */
     public Double tripKm() { return distKm >= MIN_TRIP_KM ? Double.valueOf(distKm) : null; }
+
+    /**
+     * Velocidade média da viagem local (km/h) = distância / tempo com velocidade válida, CONTANDO as paradas (como a
+     * média do painel do 308). null antes de {@link #MIN_AVG_SPEED_MS} de dado ou abaixo de {@link #MIN_TRIP_KM}.
+     */
+    public Double avgSpeedKmh() {
+        if (timeMs < MIN_AVG_SPEED_MS || distKm < MIN_TRIP_KM) return null;
+        return distKm / (timeMs / 3_600_000.0);
+    }
 
     /** Base (km) com velocidade e vazão válidas; a média só vale quando &gt;= {@link #MIN_BASE_KM}. */
     public double baseKm() { return fuelBaseKm; }
@@ -88,6 +101,7 @@ public final class TripEstimator {
         lastMs = -1;
         lastSpeedMs = -1;
         distKm = 0;
+        timeMs = 0;
         fuelL = 0;
         fuelBaseKm = 0;
         simulated = false;

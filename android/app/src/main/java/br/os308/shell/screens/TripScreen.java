@@ -37,7 +37,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
  * estado desconhecido nunca vira "fechado". Estacionamento é subfluxo aberto daqui.
  */
 public final class TripScreen extends Screen {
-    private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, gear, odo, source, health, events;
+    private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, avgSpeed, odo, source, health, events;
     private TextView openings, lights, engine, simChip, alertsNow, alertsHist;
     private VehicleInteractiveView car;
     private ProgressBar fuelBar;
@@ -196,7 +196,7 @@ public final class TripScreen extends Screen {
         hline(data);
         LinearLayout r3 = ui.row();
         coolant = cell(r3, "Motor", "°C", 1, false);
-        gear = cell(r3, "Marcha", "", 1, true);
+        avgSpeed = cell(r3, "Vel. média (estimada)", "km/h", 1, true);   // viagem local; "Marcha" não tinha fonte
         odo = cell(r3, "Hodômetro", "km", 1, true);
         data.addView(r3, ui.matchW());
         hline(data);
@@ -316,7 +316,8 @@ public final class TripScreen extends Screen {
             trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
             coolant.setText(Ui.fmt(s.coolantTempC, 0));
             battery.setText(Ui.fmt(s.batteryV, 1));
-            gear.setText("?".equals(s.gear) ? "—" : s.gear);
+            Double vm = bm.localTrip().avgSpeedKmh();                  // ESTIMADO: viagem local, paradas contam (como o painel)
+            avgSpeed.setText(Ui.fmt(vm == null ? null : vm.floatValue(), 0));
             odo.setText(Ui.fmt(s.odometerKm, 0));
             fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
             fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");

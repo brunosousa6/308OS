@@ -351,6 +351,20 @@ public class BoardModelTest {
         assertNull(e.tripKm());
     }
 
+    @Test public void avgSpeedCountsStopsLikeThePanelAndNeedsAMinute() {
+        TripEstimator e = new TripEstimator();
+        e.feed(T0, 40.0, null, false);
+        long t = T0;
+        for (int i = 0; i < 30; i++) { t += 1000; e.feed(t, 40.0, null, false); }   // 30 s a 40 km/h
+        assertNull(e.avgSpeedKmh());                                              // menos de 1 min: "—"
+        for (int i = 0; i < 30; i++) { t += 1000; e.feed(t, 0.0, null, false); }    // 30 s parado (semáforo)
+        assertEquals(20.0, e.avgSpeedKmh(), 1e-6);                                // parada conta, como no painel
+        e.feed(t + TripEstimator.MAX_GAP_MS + 1, 40.0, null, false);              // buraco: nem tempo nem distância
+        assertEquals(20.0, e.avgSpeedKmh(), 1e-6);
+        e.reset();
+        assertNull(e.avgSpeedKmh());
+    }
+
     @Test public void rangeHasNoEstimateWithoutValidatedBase() {
         VehicleSnapshot o = obd(T0);
         o.fuelLevelPct = 60f;
