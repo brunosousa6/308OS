@@ -52,6 +52,30 @@
 - 49 dos 66 APKs usam o certificado da plataforma NWD (`715eb4d7…`). Hoje nenhum item é "reaproveitar" direto no Android 10.
 - Ação sugerida: pedir formalmente as fontes GPL (kernel 3.10, drivers) à NWD/Allwinner.
 
+## Pesquisa na internet (2026-11-30): `docs/research/A10_SOURCES_BSP.md` e `A10_MAINLINE_ANDROID.md`
+Verificado pelo arquiteto (comandos no WSL e consulta a fontes primárias):
+- **Fonte oficial do kernel 3.10 do sun8iw11p1 é pública** (confirmado): `github.com/tinalinux/linux-3.10`, ramo `r40-v1.y`, commit `46f73ef` ("r40 tina linux v1.0 release"), 47.829 arquivos. Contém:
+  - `sun8iw11p1.dtsi`, `-pinctrl`, `-clk` e `sun8iw11p1smp_defconfig`;
+  - o display `disp2` com `lowlevel_sun8iw11` (referência para o TCON-LCD);
+  - o Wi-Fi `xradio` em compat-wireless (o suporte específico ao **XR829** ainda não foi conferido no código);
+  - entrada de vídeo `sunxi-tvd`/`sunxi-4in1tvd` e `sunxi-vfe` (o chip de câmera mais parecido no código da Allwinner é o TW2866);
+  - toque `gt911`/`gt82x`; G2D do sun8iw11.
+
+  Não é o 3.10.65 exato da NWD, mas é a mesma família, com licença GPL.
+- **PR2000:** sem driver público encontrado (nem no Tina). Base candidata: o driver do TW2866 + o datasheet.
+- **TCON-LCD do R40 no mainline:** a série de Ryan Walklin (fev/2025 "PATCH 4/8 drm/sun4i: tcon: Add support for R40 LCD"; jul/2025 v2 07/12) **não foi mesclada**. `r40-tcon-lcd` não aparece em `sun4i_tcon.c` nem na v6.18 nem no master (confirmado em 2026-11-30). Caminho: aplicar a série v2 sobre o 6.12, com o disp2 do Tina como referência.
+- **ashmem resolvido para o Android 10** (confirmado): `libcutils/ashmem-dev.cpp` do `android10-release` usa memfd quando `sys.use_memfd=true` (linhas 174–183; o padrão é `false`), então o kernel sem ashmem atende o libcutils. O ION pode ser evitado com gralloc por DRM/gbm (minigbm/gbm_gralloc), o que é provável.
+- **GloDroid:** README atual baseado em android-13.0.0_r11; sunxi suportados: H6 e A64 (64 bits). H3 está "temporariamente sem suporte". **Não há Android oficial em mainline para ARMv7 + R40:** o port é inteiro nosso.
+- **XR829 em kernel novo:** `Sakura-Pi/Xradio-XR829` (GPL-2.0, "5.15 mainline", testado no H3; WLAN ok, BT não).
+
+**Revisão da recomendação:**
+- O **Android 10 continua viável** sobre o kernel 6.12 (memfd + gralloc DRM) e segue como alvo. O Android 13 é a alternativa se aparecer bloqueio de VINTF ou do HWC.
+- Ordem do kernel:
+  1. série TCON-LCD do R40 sobre o 6.12;
+  2. XR829 (Sakura-Pi) com o fonte do Tina como referência;
+  3. câmera (TVD/CSI + PR2000) por último, porque não tem driver.
+- O nak1li/t3-headunit-root contém exploit: **não usar** (registrado, não reproduzido).
+
 ## Fora de escopo desta decisão
 Gravar no eMMC, mexer no bootloader, no recovery ou no MCU, e alterar a configuração CAN. Tudo isso continua proibido (regra 2, ADR-010), cada item com liberação específica.
 
