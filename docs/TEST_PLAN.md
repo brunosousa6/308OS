@@ -8,6 +8,12 @@
 | App Android (JVM) | `cd android; gradlew testEvalDebugUnitTest` | modelo simulado × contrato, paridade com Python, alertas, OBD, provider NWD bloqueado, presets de EQ, balance/fader | 7/7 ✅ |
 
 ## Emulador (interface)
+### AVD da ROM: `os308_t3_71` (Android 7.1.1 / API 25 x86_64, 1024×600, 160 dpi, 2 GB), criado em 2026-11-30
+Simula o que a ROM muda: `pwsh scripts/avd_rom_sim.ps1 -Create | -Start | -Apply | -Check` aplica a **mesma receita** (`rom/*.json`) no `/system` do emulador.
+- Resultado em 2026-11-30: Shell em `/system/priv-app/Os308Shell`, `pkgFlags=[SYSTEM]`, `privateFlags=[PRIVILEGED]`, `ro.308os.rom=7.1-alpha`; HOME = `br.os308.shell/.MainActivity` (no emulador o launcher do Google foi desativado com `pm disable-user`, porque o 7.1 não tem `set-home-activity`). 1º início em 13,8 s (dex2oat). Captura: `diagnostics/avd71_home.png`.
+- **Porta 5676** (adb `127.0.0.1:5677`): depois da instalação do WSL, o Windows reserva 5476–5675 (`netsh interface ipv4 show excludedportrange protocol=tcp`), o que dava "too many emulator instances". **Sem janela** (`-no-window`, GPU `swiftshader_indirect`): a sessão do agente não tem área de trabalho. Para ver a tela: captura por `adb exec-out screencap -p` ou rodar o emulador à mão sem `-no-window`.
+- Não simula: MCU/CAN reais, áudio do rádio/BT, a lentidão do GPS da NWD, a Mali-400, nem o boot da ROM real (o kernel 3.10 do T3 não roda em emulador). Os serviços NWD ficam a cargo do simulador NWD (`docs/testing/NWD_SIMULATOR.md`).
+
 AVD `os308_t3`: API 36 x86_64, **1024×600, 160 dpi, 2 GB** (a única imagem disponível; API 25 x86 é opt-in no setup, ~1 GB).
 Executado em 2026-11-27: instalação, abertura como launcher, todas as telas do trilho, EQ, Diagnóstico, painéis e modo noite,
 sem crashes (`logcat -b crash` vazio); PSS 53 MB. Capturas em `docs/architecture/screenshots/`.

@@ -101,6 +101,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Recuperação (confirmado no backup):** o u-boot tem `boot_recovery` e `fastboot` por tecla ADC; o recovery da NWD sobe `adbd` root por USB, tem busybox e lê arquivos de um pendrive em `/usbhost`. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
 - **GPS:** a `libhardware` escolhe o driver pela propriedade `persist.sys.nwd.gps-hw.version` (`zkwAT6558R`); o driver roda a "GPS NATIVE THREAD" em `/dev/ttyS2` (provável causa dos ~200% de CPU).
 - **Depois (mesmo dia):** cópia 2 do backup no pendrive `D:` ÍNTEGRA 12/12 (portão 1 cumprido); Ubuntu instalado no WSL com autorização; **imagem candidata gerada** (`firmware/builds/system_308os-7.1-alpha.img`, SHA-256 `7293c38a…`): e2fsck limpo, metadados e conteúdo conferidos (portão 3). A 1ª execução foi interrompida por falta de memória (`cmp -l` em 2 GiB); a contagem virou comparação em blocos, rodando no disco nativo do WSL.
+- **Simulação no PC:** AVD Android 7.1.1 (`os308_t3_71`, 1024×600@160) com a mesma receita da ROM (`scripts/avd_rom_sim.ps1`): o Shell roda como app de sistema privilegiado e HOME. A porta padrão do emulador ficou presa nas faixas reservadas pelo WSL; ele usa a 5676.
 - **Gravar na central continua proibido** (regra 2) até os portões 2 (ensaio de recuperação na central) e 4 (sua decisão) do ADR-010.
 
 ### 2026-11-29 (tarde) — ADR-008 validado de ouvido; caixa CAN Raise confirmada; lentidão = GPS da NWD

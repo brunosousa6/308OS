@@ -13,12 +13,13 @@
 - **Lentidão:** duas threads `GPS NATIVE THREAD` no `system_server`, ~200% de CPU (HAL de GPS da NWD). O 308 OS usa ~2%.
 
 ## ROM própria (2026-11-30, offline; ADR-010)
-- Backup: cópia 1 ÍNTEGRA em `C:\308OS_BACKUP_COPIA1` (tools/copy_backup.py). Falta meio externo (usuário liga pendrive/HD e informa a letra).
+- Backup: ÍNTEGRO em 3 lugares: original, `C:\308OS_BACKUP_COPIA1` e pendrive `D:\308OS_BACKUP` (tools/copy_backup.py).
 - Extração: `firmware/extracted/S212101/{system,boot,recovery}` (fora do Git; 7-Zip perde dono/modo, só para revisão).
-- Receita `rom/308os-7.1-alpha.json` validada/aplicada (firmware/modified/...). Imagem: `rom/inject_alpha.sh` (debugfs numa cópia), **precisa de WSL/Linux** (WSL sem distro; instalar = autorização do usuário).
+- Receita `rom/308os-7.1-alpha.json` validada/aplicada (firmware/modified/...). Imagem: `rom/inject_alpha.sh` (debugfs numa cópia, roda no WSL Ubuntu).
 - Recuperação: env com boot_recovery/fastboot por tecla ADC; recovery NWD com adbd root por USB. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
 - Pesquisa FEL delegada (research-assistant) → docs/recovery/FEL_RESEARCH.md.
-- 2ª cópia no pendrive D:8OS_BACKUP ÍNTEGRA; Ubuntu no WSL (e2fsprogs 1.47.2); imagem candidata `firmware/builds/system_308os-7.1-alpha.img` (SHA-256 7293c38a…) gerada e verificada. Portões 1 e 3 ✅; faltam 2 (ensaio de recovery na central, sem gravar) e 4 (decisão do usuário).
+- Ubuntu no WSL (e2fsprogs 1.47.2); imagem candidata `firmware/builds/system_308os-7.1-alpha.img` (SHA-256 7293c38a…) gerada e verificada. Portões 1 e 3 ✅; faltam 2 (ensaio de recovery na central, sem gravar) e 4 (decisão do usuário).
+- **Simulação:** AVD `os308_t3_71` (7.1.1) com a receita aplicada por `scripts/avd_rom_sim.ps1` (porta 5676, sem janela; ver TEST_PLAN). Simulador NWD em construção por agente (worktree) → `android/nwdsim`, `docs/testing/NWD_SIMULATOR.md`.
 
 ## Pendente
 1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
