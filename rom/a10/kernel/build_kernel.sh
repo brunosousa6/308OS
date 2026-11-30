@@ -43,14 +43,28 @@ if [ "$HEAD_SHA" != "$KERNEL_COMMIT" ]; then
 fi
 
 DTS_DIR=arch/arm/boot/dts/allwinner
+APPLIED=()   # patches aplicados POR ESTE script (so estes sao revertidos ao sair)
 cleanup() {
   git checkout -q -- "$DTS_DIR/Makefile" 2>/dev/null || true
-  rm -f "$DTS_DIR/sun8i-t3-k2001n.dts"
+  rm -f "$DTS_DIR/sun8i-t3-k2001n.dts" "$DTS_DIR/sun8i-r40-tcon-lcd.dtsi"
+  local i
+  for ((i=${#APPLIED[@]}-1; i>=0; i--)); do git apply -R "${APPLIED[$i]}" 2>/dev/null || true; done
+  APPLIED=()
 }
 trap cleanup EXIT
 cleanup
-# Instala o DTS da placa na arvore (revertido ao sair) e o registra no Makefile.
-cp "$HERE/sun8i-t3-k2001n.dts" "$DTS_DIR/"
+# Patches do 308 OS (rom/a10/kernel/patches/*.patch), idempotente: ja aplicado (reverso
+# confere) = pula; aplicavel = aplica no working tree (revertido ao sair); senao erro.
+PATCH_LOG=""
+for p in "$HERE"/patches/*.patch; do
+  [ -e "$p" ] || continue
+  if git apply --check -R "$p" 2>/dev/null; then st="ja-aplicado"
+  elif git apply --check "$p" 2>/dev/null; then git apply "$p"; APPLIED+=("$p"); st="aplicado-pelo-script"
+  else echo "ERRO: patch nao aplica nem esta aplicado: $p" >&2; exit 6; fi
+  PATCH_LOG="$PATCH_LOG$(basename "$p")=$(sha256sum "$p" | cut -d' ' -f1)($st);"
+done
+# Instala o DTS da placa e o dtsi do TCON-LCD na arvore (revertidos ao sair) e registra o dtb no Makefile.
+cp "$HERE/sun8i-t3-k2001n.dts" "$HERE/sun8i-r40-tcon-lcd.dtsi" "$DTS_DIR/"
 awk '{print} /sun8i-t3-cqa3t-bv3\.dtb/ {print "	sun8i-t3-k2001n.dtb \\"}' "$DTS_DIR/Makefile" > "$DTS_DIR/Makefile.new" && mv "$DTS_DIR/Makefile.new" "$DTS_DIR/Makefile"
 grep -q 'sun8i-t3-k2001n.dtb' "$DTS_DIR/Makefile" || { echo "ERRO: nao registrou o dtb no Makefile" >&2; exit 4; }
 
@@ -84,6 +98,8 @@ cp "$B/.config" "$A/config-6.12.120-k2001n"
   echo "kernel_commit=$HEAD_SHA"
   echo "fragment_sha256=$(sha256sum "$HERE/k2001n.config" | cut -d' ' -f1)"
   echo "dts_sha256=$(sha256sum "$HERE/sun8i-t3-k2001n.dts" | cut -d' ' -f1)"
+  echo "tcon_lcd_dtsi_sha256=$(sha256sum "$HERE/sun8i-r40-tcon-lcd.dtsi" | cut -d' ' -f1)"
+  echo "patches=$PATCH_LOG"
   echo "toolchain=$(dpkg-query -W gcc-arm-linux-gnueabihf 2>/dev/null | tr '\t' ' ') / $(${CROSS_COMPILE}gcc --version | head -1)"
   echo "dtc=$(dtc --version)"
   echo "jobs=$JOBS"

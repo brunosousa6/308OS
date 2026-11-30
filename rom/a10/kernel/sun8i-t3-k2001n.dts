@@ -28,15 +28,17 @@
  * (root=/dev/mmcblk0pN do BSP = eMMC continua sendo mmcblk0).
  *
  * LACUNAS do mainline 6.12.120 (matriz K2001N_HARDWARE_MATRIX.md §13), por isso NAO
- * ha nos ativos para elas aqui: TCON-LCD do R40 (painel LVDS), PWM do R40
- * (backlight), USB0 (EHCI0/OHCI0/OTG), driver Wi-Fi XR829, CSI1/TVD/PR2000,
- * codec interno, LRADC/GPADC, G2D.
+ * ha nos ativos para elas aqui: PWM do R40 (backlight), USB0 (EHCI0/OHCI0/OTG),
+ * driver Wi-Fi XR829, CSI1/TVD/PR2000, codec interno, LRADC/GPADC, G2D.
+ * TCON-LCD do R40 (painel LVDS): descrito em sun8i-r40-tcon-lcd.dtsi (fontes la) e
+ * habilitado abaixo; EXIGE o patch rom/a10/kernel/patches/0001-*.patch no sun4i_tcon.c.
  */
 
 /dts-v1/;
 
 #include "sun8i-r40.dtsi"
 #include "sun8i-r40-cpu-opp.dtsi"
+#include "sun8i-r40-tcon-lcd.dtsi"	/* tcon_lcd0 (nao existe no dtsi upstream 6.12) */
 
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
@@ -132,18 +134,18 @@
 	 * PAINEL LVDS 1024x600 (DTB:3049-3095, bloco lcd0@01c0c000, painel 0:
 	 * cmdline "panel_id=0" [conf]).
 	 *
-	 * DESABILITADO: no 6.12.120 o TCON-LCD do R40 nao existe (so tcon-top e 2x
-	 * tcon-tv; sun4i_tcon.c sem "sun8i-r40-tcon-lcd"). Depende da serie v2 de
-	 * Ryan Walklin (TCON-LCD do R40 + LVDS), ainda a aplicar; sem ela nao ha
-	 * endpoint para ligar no "port". Quando aplicada: ligar o endpoint ao
-	 * tcon_lcd0, habilitar &de e este no, e definir o backlight (abaixo).
+	 * HABILITADO so no DT (nunca bootado): o TCON-LCD0 vem de
+	 * sun8i-r40-tcon-lcd.dtsi + patch 0001 (sun4i_tcon.c; 07/12 de Ryan Walklin /
+	 * Jernej Skrabec). Cadeia: mixer0/1 -> tcon-top -> tcon_lcd0 (port@1/endpoint@0)
+	 * -> este painel. O driver so escolhe LVDS se o remoto for "panel-lvds".
+	 * Sem backlight no DT (sem driver PWM do R40 no 6.12): painel ligado, luz [nv].
 	 *
 	 * "panel-lvds" sozinho compila mas nao passa no dtbs_check: sem modelo
 	 * conhecido do painel, o compatible especifico fica [nv].
 	 */
 	panel: panel {
 		compatible = "panel-lvds";
-		status = "disabled";
+		status = "okay";
 
 		/* lcd_width=0x96=150 mm, lcd_height=0x5e=94 mm (DTB:3061-3062) [conf] */
 		width-mm = <150>;
@@ -192,7 +194,7 @@
 
 		port {
 			panel_in: endpoint {
-				/* remote-endpoint = <&tcon_lcd0_out_lvds>;  PENDENTE: TCON-LCD do R40 */
+				remote-endpoint = <&tcon_lcd0_out_lvds>;
 			};
 		};
 	};
@@ -233,9 +235,22 @@
 };
 
 /*
- * Display Engine / TCON-TV / HDMI: deixados como no dtsi (desabilitados). O
- * LVDS depende do TCON-LCD ausente; o HDMI nao tem conector na central.
+ * Display: DE + TCON-LCD0 (LVDS0) habilitados; TCON-TV/HDMI ficam como no dtsi
+ * (desabilitados; o HDMI nao tem conector na central).
  */
+&de {
+	status = "okay";
+};
+
+&tcon_lcd0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lvds0_pins>;
+	status = "okay";
+};
+
+&tcon_lcd0_out_lvds {
+	remote-endpoint = <&panel_in>;
+};
 
 /*
  * USB. Existem no dtsi so EHCI/OHCI1 (1c19000) e EHCI/OHCI2 (1c1c000).
@@ -518,7 +533,7 @@
 	 * [conf: DTB:2071; pinmux vivo pins 260-265 "1c12000.sdmmc function sdc3"]. */
 
 	/* LVDS0 do painel: PD0-PD9 mux 3 [conf: DTB:1903; pinmux vivo pins 96-105 "lvds0"].
-	 * Sem consumidor ate existir o TCON-LCD. */
+	 * Consumidor: &tcon_lcd0. */
 	lvds0_pins: lvds0-pins {
 		pins = "PD0", "PD1", "PD2", "PD3", "PD4",
 		       "PD5", "PD6", "PD7", "PD8", "PD9";

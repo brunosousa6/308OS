@@ -328,7 +328,7 @@ Fonte: `DTB:N` = linha N de `backups/boot_regions_20261130_175057/dtb/fdt_135936
 ## 15. Lacunas ordenadas por impacto no primeiro boot de bancada
 
 1. DTB/boot_package (pinagem, DRAM, painel, TCON): **bloqueia** console→tela→toque. **[resolvido em 2026-11-30, §0.1/§0.2]**
-2. TCON-LCD do R40 ausente no mainline (trabalho de kernel, não de dados). **[segue aberto]** Também ausentes: PWM do R40 (backlight), USB0/OTG, driver XR829.
+2. TCON-LCD do R40 ausente no mainline. **[parcial, 2026-11-30: patch 07/12 + nó `tcon_lcd0` em `rom/a10/kernel/sun8i-r40-tcon-lcd.dtsi` compilam (DTB/zImage, A10_BUILD.md §4.1); NUNCA bootado, painel não testado]** Seguem ausentes: PWM do R40 (backlight; sem driver no 6.12), USB0/OTG, driver XR829.
 3. Painel exato e timings. **[timings resolvidos, §0.1; modelo exato do painel segue não verificado]**
 4. Pinos de UART1/2/3/4 (a pinagem do BSP pode diferir do mux padrão do mainline). **[resolvido, §0.2: PA10-13, PA0-3, PH0/1, PH4/5, todos mux 4, confirmados ao vivo]**
 5. Chip de rádio, amplificador, GPIOs de ré/mute/ACC/ILL. **[parcial: chips I2C identificados em §0.1; GPIOs de ré/estacionamento/ILL prováveis em §0.2; ACC segue sem GPIO]**

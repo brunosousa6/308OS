@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * TCON-LCD0 do Allwinner R40 / T3 (saida LVDS0) para o kernel mainline 6.12.120.
+ * O sun8i-r40.dtsi upstream NAO tem este no (so tcon-top e 2x tcon-tv); este arquivo
+ * e incluido pelo DTS da placa DEPOIS do sun8i-r40.dtsi, sem editar o dtsi upstream.
+ *
+ * RESULTADO: so compila (dtc). NUNCA bootado na central. Nao grava nada.
+ * Depende do patch rom/a10/kernel/patches/0001-drm-sun4i-tcon-add-support-for-R40.patch
+ * (compatible "allwinner,sun8i-r40-tcon-lcd" no sun4i_tcon.c).
+ *
+ * Fontes de cada valor (classe: [conf] = 2+ fontes independentes concordam;
+ * [prov] = 1 fonte ou analogia; [nv] = nao verificado):
+ *   reg <0x01c71000 0x1000>  [conf]
+ *     (a) Jagan Teki, "[PATCH v3 8/9] ARM: dts: sun8i: r40: Add MIPI DSI pipeline",
+ *         Message-ID 20191231130528.20669-9-jagan@amarulasolutions.com (nome do no
+ *         lcd-controller@1c71000; ele usa o tcon_lcd0 para o DSI do R40);
+ *     (b) DTB do BSP (backups/boot_regions_20261130_175057/dtb/fdt_13593600.dts:2991):
+ *         "disp@01000000" lista os blocos 1c70000 (tcon-top), 1c71000, 1c72000,
+ *         1c73000 (= tcon-tv0 do mainline), 1c74000 (= tcon-tv1), 1ca0000 (dsi); a
+ *         posicao 1c71000 = lcd0 segue a ordem do mainline (lcd0, lcd1, tv0, tv1).
+ *   interrupts GIC_SPI 44  [conf]
+ *     (a) Jagan v3 8/9 (mesma mensagem);
+ *     (b) DTB do BSP, disp@01000000 (:2992): interrupts SPI 0x2c=44, 0x2d=45, 0x33=51,
+ *         0x34=52, 0x39=57. 51 e 52 sao os tcon-tv0/tcon-tv1 do mainline
+ *         (sun8i-r40.dtsi), logo a ordem e lcd0=44, lcd1=45 (lcd1 NAO usado aqui).
+ *   clocks CLK_BUS_TCON_LCD0 (ahb) e CLK_TCON_LCD0 (tcon-ch0)  [conf]
+ *     Jagan v3 8/9 + include/dt-bindings/clock/sun8i-r40-ccu.h (71 e 142) +
+ *     drivers/clk/sunxi-ng/ccu-sun8i-r40.c (bus_tcon_lcd0_clk, tcon_lcd0_clk).
+ *   resets RST_BUS_TCON_LCD0 ("lcd") e RST_BUS_LVDS ("lvds")  [conf]
+ *     Jagan v3 8/9 + sun8i-r40-ccu.h dt-bindings/reset (47 e 53). Sem o reset "lvds" o
+ *     sun4i_tcon.c desliga o LVDS (nao ha saida LVDS) -- por isso e obrigatorio.
+ *   clock-output-names / #clock-cells  [prov]
+ *     "R40 TCON LCD is similar to the A83T one: it has a TCON clock, which it also
+ *     provides as pixel clock, and separate LCD and LVDS resets" (Jernej Skrabec,
+ *     "[PATCH 01/11] dt-bindings: display: sun4i-tcon: Add R40 TCON LCD",
+ *     Message-ID 20261126214433.3562326-2-jernej.skrabec@gmail.com). O binding exige
+ *     "#clock-cells" + "clock-output-names" para esta classe (yaml:287-288); o no do
+ *     Jagan omite #clock-cells (erro dele); aqui segue o sun8i-a83t.dtsi (tcon0).
+ *   ports: in = port@0 (endpoints 0/1 = tcon-top mixer0/mixer1), out = port@1 endpoint@0
+ *     [prov] O driver (sun4i_tcon.c:1257) olha of_graph_get_remote_node(dev, 1, 0) e
+ *     so escolhe LVDS se o remoto for "panel-lvds": a saida TEM de ser port@1/endpoint 0.
+ *     Ligacao nos dois mixers por analogia com tcon_tv0_in do proprio dtsi upstream;
+ *     o id do TCON vem do "reg" do endpoint remoto do tcon-top (lcd0 = 0).
+ *     (Jagan liga so o mixer0 e usa endpoint@1 para o DSI; nao se aplica ao LVDS.)
+ *   pinos LVDS0 = PD0-PD9 mux 3, funcao "lvds0": no DTS da placa (lvds0_pins), conferido
+ *     em drivers/pinctrl/sunxi/pinctrl-sun4i-a10.c (SUNXI_FUNCTION(0x3, "lvds0")).
+ *   Manual do R40 (User Manual): NAO consultado (linux-sunxi.org devolve HTTP 403/521
+ *     nesta sessao); os valores acima nao dependem dele, mas nao foram conferidos com ele.
+ *   Nao verificado em hardware: [nv] tudo, ate o primeiro boot.
+ */
+
+#include <dt-bindings/clock/sun8i-r40-ccu.h>
+#include <dt-bindings/reset/sun8i-r40-ccu.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+&{/soc} {
+	tcon_lcd0: lcd-controller@1c71000 {
+		compatible = "allwinner,sun8i-r40-tcon-lcd";
+		reg = <0x01c71000 0x1000>;
+		interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&ccu CLK_BUS_TCON_LCD0>, <&ccu CLK_TCON_LCD0>;
+		clock-names = "ahb", "tcon-ch0";
+		clock-output-names = "tcon-pixel-clock";
+		#clock-cells = <0>;
+		resets = <&ccu RST_BUS_TCON_LCD0>, <&ccu RST_BUS_LVDS>;
+		reset-names = "lcd", "lvds";
+		status = "disabled";
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			tcon_lcd0_in: port@0 {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				reg = <0>;
+
+				tcon_lcd0_in_tcon_top_mixer0: endpoint@0 {
+					reg = <0>;
+					remote-endpoint = <&tcon_top_mixer0_out_tcon_lcd0>;
+				};
+
+				tcon_lcd0_in_tcon_top_mixer1: endpoint@1 {
+					reg = <1>;
+					remote-endpoint = <&tcon_top_mixer1_out_tcon_lcd0>;
+				};
+			};
+
+			tcon_lcd0_out: port@1 {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				reg = <1>;
+
+				/* remote-endpoint = painel LVDS, definido no DTS da placa */
+				tcon_lcd0_out_lvds: endpoint@0 {
+					reg = <0>;
+				};
+			};
+		};
+	};
+};
+
+/* Lado tcon-top: os endpoints *_out_tcon_lcd0 ja existem no dtsi upstream, sem remoto. */
+&tcon_top_mixer0_out_tcon_lcd0 {
+	remote-endpoint = <&tcon_lcd0_in_tcon_top_mixer0>;
+};
+
+&tcon_top_mixer1_out_tcon_lcd0 {
+	remote-endpoint = <&tcon_lcd0_in_tcon_top_mixer1>;
+};
