@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- hub: escreve Settings.System (mcu_*, key_bt_* ...) do emulador para o Shell ler -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+
+    <application android:label="NWD Sim: CAN + painel">
+        <!-- Mesmo componente que o Shell liga (NwdCanBinderLink: PKG/CLS/ACTION). exported: o Shell é outro app. -->
+        <service
+            android:name="com.nwd.can.service.CanService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.nwd.can.service.ACTION_CAN_SERVICE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name="br.os308.nwdsim.can.PanelActivity"
+            android:exported="true"
+            android:label="NWD Sim: painel"
+            android:theme="@android:style/Theme.Holo.NoActionBar"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

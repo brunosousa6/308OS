@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="NWD Sim: ajustes de áudio">
+        <!-- Shell: bindService(Intent("com.nwd.setting.service.ACTION_SETTING_SERVICE").setPackage(...), flags 0) -->
+        <service
+            android:name="br.os308.nwdsim.setting.SettingSimService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.nwd.setting.service.ACTION_SETTING_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

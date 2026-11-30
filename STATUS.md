@@ -20,6 +20,7 @@
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; ensaio sem gravar e leitura de boot0/boot1 na próxima visita |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
+| Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
 Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decisão
@@ -30,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 70/70 ✅ |
 | Testes PowerShell (scripts) | 111/111 ✅ (157 vetores da guarda + vetores de redação compartilhados) |
-| Testes Android JVM | 240/240 ✅ (lint sem NewApi/DrawAllocation; varredura somente-leitura em vehicle/ e media/) |
+| Testes Android JVM | 300/300 ✅ no Shell (lint sem NewApi/DrawAllocation; varredura somente-leitura em vehicle/ e media/) · simulador NWD: 37 (can) + 33 (bt, setting, radio) ✅ |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-11-30 (noite) — Simulador NWD para o emulador (`android/nwdsim`)
+- **Novo módulo** `android/nwdsim` com 4 flavors cujo `applicationId` é o pacote NWD que o Shell liga por bind: `can` (`com.nwd.can.setting`, `CanService` + painel de controle), `bt` (`com.bt.bc03`), `setting` (`com.nwd.setting.service`), `radio` (`com.nwd.radio.service`). Binder cru (`onTransact` manual) só com as transações que o Shell chama; qualquer outra vira VIOLAÇÃO no log. Dados 100% sintéticos; o Shell não foi alterado. Guia: `docs/testing/NWD_SIMULATOR.md`.
+- **Verificado no AVD API 25 (1024x600@160), só com serial `emulator-*`:** o Shell eval liga ao `CanService` simulado, inscreve 17+27+portas 11 e recebe CarInfo (dois objetos A/B) e quadro de portas; Carro/Início mostram portas, faróis, ré, rpm/temperatura; a recusa por ré engatada do guarda do Shell aparece; BT tx23 troca a faixa; rádio tx3 + pedido de frequência mostram "FM 97,8 MHz"; EQ tx6 reflete em `mcu_treble`; replay de 80 s roda. AVD limpo depois (pacotes removidos, 19 chaves de Settings.System apagadas; sem snapshot prévio dos valores). Usado o emulador que já estava em execução (`emulator-5676`); o Shell mostra "NWD CAN" sem faixa SIMULADO, então nada desta bancada é evidência da central.
+- **Testes JVM** (`:nwdsim:test{Can,Bt,Setting,Radio}DebugUnitTest`): compilam as classes puras do Shell sem alterá-las e conferem tabela de 142 campos, round-trip do Parcel, portas, EQ, descritores/ações/extras e comandos aprovados pelo `NwdMediaGuard`.
+- **Trava de segurança** (k2001/t3/sun8i e exigência positiva de emulador) e assinatura diferente dos pacotes NWD impedem uso na central. `Adb308.psm1` não tem lista de instalação; nada foi alterado. Nenhuma conexão à central.
+
 ### 2026-11-30 — ROM própria: preparação offline (ADR-010), cópia do backup, caminho de recuperação
 - **Backup:** cópia 1 verificada, ÍNTEGRO 12/12 pelo SHA-256 do manifesto, em `C:\308OS_BACKUP_COPIA1` (`tools/copy_backup.py`). Fica no mesmo SSD; **falta um meio externo** (pendrive/HD ≥ 4 GB).
 - **Firmware de terceiros:** nenhum confiável (FIRMWARE_CATALOG). A chave da plataforma é da fabricante, não a de teste do AOSP (impressões diferentes). A ROM parte do backup próprio.
@@ -101,7 +108,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Recuperação (confirmado no backup):** o u-boot tem `boot_recovery` e `fastboot` por tecla ADC; o recovery da NWD sobe `adbd` root por USB, tem busybox e lê arquivos de um pendrive em `/usbhost`. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
 - **GPS:** a `libhardware` escolhe o driver pela propriedade `persist.sys.nwd.gps-hw.version` (`zkwAT6558R`); o driver roda a "GPS NATIVE THREAD" em `/dev/ttyS2` (provável causa dos ~200% de CPU).
 - **Depois (mesmo dia):** cópia 2 do backup no pendrive `D:` ÍNTEGRA 12/12 (portão 1 cumprido); Ubuntu instalado no WSL com autorização; **imagem candidata gerada** (`firmware/builds/system_308os-7.1-alpha.img`, SHA-256 `7293c38a…`): e2fsck limpo, metadados e conteúdo conferidos (portão 3). A 1ª execução foi interrompida por falta de memória (`cmp -l` em 2 GiB); a contagem virou comparação em blocos, rodando no disco nativo do WSL.
-- **Simulação no PC:** AVD Android 7.1.1 (`os308_t3_71`, 1024×600@160) com a mesma receita da ROM (`scripts/avd_rom_sim.ps1`): o Shell roda como app de sistema privilegiado e HOME. A porta padrão do emulador ficou presa nas faixas reservadas pelo WSL; ele usa a 5676.
+- **Simulação no PC:** AVD Android 7.1.1 (`os308_t3_71`, 1024×600@160) com a mesma receita da ROM (`scripts/avd_rom_sim.ps1`): o Shell roda como app de sistema privilegiado e HOME. A porta padrão do emulador ficou presa nas faixas reservadas pelo WSL; ele usa a 5676. **Simulador NWD** (`android/nwdsim`, 4 pacotes) integrado: teste de ponta a ponta no AVD com o selo SIMULAÇÃO (regra 3, `core/Emulator`). Testes: Shell 303/303, nwdsim 136/136, lint OK.
 - **Gravar na central continua proibido** (regra 2) até os portões 2 (ensaio de recuperação na central) e 4 (sua decisão) do ADR-010.
 
 ### 2026-11-29 (tarde) — ADR-008 validado de ouvido; caixa CAN Raise confirmada; lentidão = GPS da NWD

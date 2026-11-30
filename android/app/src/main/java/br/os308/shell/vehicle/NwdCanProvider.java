@@ -329,7 +329,8 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         VehicleSnapshot s = new VehicleSnapshot();
         s.timestampMs = nowMs;
         s.source = SOURCE;
-        s.simulated = false;
+        // Regra 3: no emulador o "NWD" só pode ser o simulador android/nwdsim → selo SIMULADO. Na central: sempre false.
+        s.simulated = br.os308.shell.core.Emulator.is();
         return s;
     }
 

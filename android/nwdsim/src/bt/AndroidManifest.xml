@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="NWD Sim: BT">
+        <!-- Shell: bindService(Intent("com.bt.ACTION_START_SERVICE").setPackage("com.bt.bc03"), flags 0) -->
+        <service
+            android:name="br.os308.nwdsim.bt.BtSimService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bt.ACTION_START_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -19,7 +19,7 @@
 - Recuperação: env com boot_recovery/fastboot por tecla ADC; recovery NWD com adbd root por USB. Ensaio sem gravar na próxima visita (RECOVERY_PLAN).
 - Pesquisa FEL delegada (research-assistant) → docs/recovery/FEL_RESEARCH.md.
 - Ubuntu no WSL (e2fsprogs 1.47.2); imagem candidata `firmware/builds/system_308os-7.1-alpha.img` (SHA-256 7293c38a…) gerada e verificada. Portões 1 e 3 ✅; faltam 2 (ensaio de recovery na central, sem gravar) e 4 (decisão do usuário).
-- **Simulação:** AVD `os308_t3_71` (7.1.1) com a receita aplicada por `scripts/avd_rom_sim.ps1` (porta 5676, sem janela; ver TEST_PLAN). Simulador NWD em construção por agente (worktree) → `android/nwdsim`, `docs/testing/NWD_SIMULATOR.md`.
+- **Simulação:** AVD `os308_t3_71` (7.1.1) com a receita aplicada por `scripts/avd_rom_sim.ps1` (porta 5676, sem janela; ver TEST_PLAN). Simulador NWD integrado (`android/nwdsim`, flavors can/bt/setting/radio com os pacotes NWD; só emulador) e validado de ponta a ponta com selo SIMULAÇÃO.
 
 ## Pendente
 1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
@@ -28,4 +28,4 @@
 4. Backlog: modo aprender do volante, player local, consolidar as telas "trip" e "bordo", `didisrv` (root, `/data/local/tmp`, papel não verificado).
 
 ## Testes
-JVM 300/300 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
+JVM Shell 303/303 · nwdsim 136/136 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.

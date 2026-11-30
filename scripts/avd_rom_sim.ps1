@@ -32,8 +32,8 @@ $AvdMgr = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
 $Image = 'system-images;android-25;google_apis;x86_64'
 
 if ($Port % 2 -ne 0 -or $Port -lt 5554 -or $Port -gt 5682) { throw "porta $Port inválida (par, 5554-5682)" }
-$Serial = "127.0.0.1:$($Port + 1)"   # só loopback: nunca o IP da central
-function Connect-Emu { if (-not $DryRun) { & $Adb connect $Serial 2>&1 | Out-Null } }
+$Serial = "emulator-$Port"   # o emulador se registra sozinho no adb local; nunca adb connect, nunca o IP da central
+function Connect-Emu { }   # mantido por compatibilidade; nada a fazer com serial emulator-*
 
 function Invoke-Emu([string[]]$a) {
   if ($DryRun) { Write-Host "[dry-run] adb -s $Serial $($a -join ' ')"; return '' }

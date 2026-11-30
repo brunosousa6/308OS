@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Simulador NWD (SOMENTE emulador API 25). Quatro apps (flavors), cada um com o applicationId do pacote NWD que o
+// Shell liga por bind. Não é instalável na central (assinatura diferente dos pacotes NWD) e tem trava de runtime.
+android {
+    namespace 'br.os308.nwdsim'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 22
+        // targetSdk 22 (modelo de permissões antigo): WRITE_SETTINGS é concedida na instalação e o SettingsProvider do
+        // Android 7.1 aceita as chaves "mcu_*"/"key_bt_*" da NWD, que o simulador escreve em Settings.System para o Shell ler.
+        // Consequência: só instala em Android <= 13 (emulador API 25). Ver docs/testing/NWD_SIMULATOR.md.
+        targetSdk 22
+        versionCode 1
+        versionName '0.1.0-sim'
+    }
+    flavorDimensions = ['svc']
+    productFlavors {
+        can     { dimension 'svc'; applicationId 'com.nwd.can.setting' }          // CanService + painel de controle
+        bt      { dimension 'svc'; applicationId 'com.bt.bc03' }                  // BTFeature
+        setting { dimension 'svc'; applicationId 'com.nwd.setting.service' }      // SettingFeature (EQ)
+        radio   { dimension 'svc'; applicationId 'com.nwd.radio.service' }        // RadioFeature
+    }
+    buildFeatures { buildConfig false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+    testOptions { unitTests.returnDefaultValues = true }
+}
+
+// Conformidade: compila (sem alterar) as classes PURAS do Shell que decodificam o que o simulador produz e as usa SÓ nos
+// testes JVM. Se o Shell mudar um layout, os testes do simulador falham.
+def shellPure = tasks.register('compileShellPure', JavaCompile) {
+    source = fileTree('../app/src/main/java') {
+        include 'br/os308/shell/vehicle/NwdCarInfo.java'
+        include 'br/os308/shell/vehicle/NwdCarInfoParser.java'
+        include 'br/os308/shell/vehicle/NwdParcelReader.java'
+        include 'br/os308/shell/vehicle/NwdParseException.java'
+        include 'br/os308/shell/vehicle/NwdDoorDecode.java'
+        include 'br/os308/shell/vehicle/VehicleBodyState.java'
+        include 'br/os308/shell/vehicle/VehicleSnapshot.java'
+        include 'br/os308/shell/vehicle/Consumption.java'
+        include 'br/os308/shell/vehicle/NwdCanDecode.java'
+        include 'br/os308/shell/vehicle/NwdTxGuard.java'
+        include 'br/os308/shell/vehicle/NwdBroadcastDecode.java'
+        include 'br/os308/shell/media/NwdMediaGuard.java'
+        include 'br/os308/shell/media/NwdMediaDecode.java'
+        include 'br/os308/shell/media/NwdEqBaseline.java'
+    }
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('shellpure/classes')
+    options.release = 8
+}
+
+def shellPureJar = tasks.register('shellPureJar', Jar) {
+    from shellPure.map { it.destinationDirectory }
+    archiveFileName = 'shellpure.jar'
+    destinationDirectory = layout.buildDirectory.dir('shellpure-jar')
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation files(shellPureJar)
+}

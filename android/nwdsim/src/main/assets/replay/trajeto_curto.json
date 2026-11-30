@@ -1,0 +1,26 @@
+{
+  "name": "Trajeto curto SINTETICO (80 s)",
+  "synthetic": true,
+  "loop": false,
+  "keyframes": [
+    {"t": 0,  "set": {"acc": true, "handbrake": true, "door_fl": true, "ill": false, "reverse": false, "speed": 0, "rpm": 0, "coolant": 40, "water": 40, "outside": 22, "battery": 12, "source": 0, "a2dp": 2, "trip_a": 0, "odo": 12345, "range": 410}},
+    {"t": 4,  "set": {"door_fl": false}},
+    {"t": 6,  "set": {"belt_d": true, "rpm": 850}},
+    {"t": 8,  "set": {"ill": true}},
+    {"t": 10, "set": {"handbrake": false, "reverse": true, "speed": 0, "rpm": 850}},
+    {"t": 12, "set": {"speed": 4, "rpm": 1100}},
+    {"t": 16, "set": {"reverse": false, "speed": 0, "rpm": 800}},
+    {"t": 20, "set": {"speed": 25, "rpm": 2200, "coolant": 55, "water": 55, "source": 4, "radio_band": 0, "radio_freq": 9770, "trip_a": 0.2}},
+    {"t": 28, "set": {"speed": 50, "rpm": 2600, "coolant": 70, "water": 70, "trip_a": 0.6}},
+    {"t": 34, "set": {"turn_l": true, "speed": 38, "rpm": 2100, "trip_a": 0.9}},
+    {"t": 38, "set": {"turn_l": false, "speed": 48, "rpm": 2500, "trip_a": 1.2}},
+    {"t": 44, "set": {"speed": 55, "rpm": 2800, "coolant": 82, "water": 82, "trip_a": 1.6, "source": 0}},
+    {"t": 50, "set": {"turn_r": true, "speed": 35, "rpm": 1900, "trip_a": 1.9}},
+    {"t": 54, "set": {"turn_r": false, "speed": 20, "rpm": 1500, "trip_a": 2.1}},
+    {"t": 60, "set": {"speed": 0, "rpm": 800, "trip_a": 2.2, "handbrake": true}},
+    {"t": 64, "set": {"ill": false, "belt_d": false}},
+    {"t": 68, "set": {"door_fl": true, "door_br": true, "rpm": 0, "acc": false}},
+    {"t": 74, "set": {"door_fl": false, "door_br": false}},
+    {"t": 80, "set": {"trunk": false}}
+  ]
+}
