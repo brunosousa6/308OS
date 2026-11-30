@@ -79,6 +79,15 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 5. Sair com `reboot` (ou desligar/ligar a ignição). Confirmar que o 308 OS volta como HOME.
 6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
 
+## Passo 8b — teste do adaptador OBD-II do usuário (ELM327; preparado em 2026-11-30 para 2026-12-01)
+Objetivo: trazer rotação, temperatura do motor, carga/MAF e consumo instantâneo (OBD-II, só leitura) para o 308 OS — dados que a caixa CAN Raise não entrega a apps externos (`docs/research/NWD_TRIPINFO_RE.md`).
+1. Instalar o APK com o transporte Bluetooth (`adb install -r`, autorizado). Perguntar ao usuário o tipo do adaptador (Bluetooth ou Wi-Fi) e se ele já está **pareado** com a central (o app TouchScan está instalado: provavelmente sim).
+2. **Fechar o TouchScan** antes (o ELM327 aceita uma conexão RFCOMM por vez). Não parear, não ligar/desligar o Bluetooth do sistema pelo ADB.
+3. Motor ligado, carro parado: 308 OS → Ajustes → OBD-II → escolher o adaptador pareado → fonte OBD-II. Conferir no Diagnóstico: rotação (marcha lenta ~800), temperatura do motor (ponteiro ~90 °C), velocidade 0, protocolo detectado (`ATDP`; esperado ISO 15765-4 CAN).
+4. Rodando (usuário dirige; Claude só observa): comparar velocidade OBD × CAN (NWD) × GPS; rotação × conta-giros; consumo instantâneo estimado (MAF) × painel acima de 30 km/h.
+5. **Combustível:** o 308 é flex no Brasil. A estimativa por MAF assume gasolina pura (AFR 14,7); com gasolina E27 ou etanol o número erra. Perguntar o combustível no tanque e registrar o erro observado antes de mudar a premissa.
+6. Desconectar no fim (fonte de volta para NWD CAN, se o usuário preferir) e registrar tudo em `vehicle-api/vehicle_api.json` (provável → confirmado onde bater).
+
 ## Passo 9 — fechar (sempre)
 - `pwsh scripts/10_observe_nwd.ps1 -Snapshot fim`; conferir que nenhuma chave de teste ficou ligada (`canapp_debug` = null).
 - Atualizar `STATUS.md` (diário com classificação **[K2001N] / [teste] / [candidato] / [bloqueado]**), `SESSION_HANDOFF.md`, `NEXT_CONNECTION.md` (riscar o que foi feito) e este runbook se algo mudou. Commit local.
