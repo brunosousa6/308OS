@@ -10,7 +10,8 @@
 - CarInfo em campo: velocidade (km/h, = GPS), odômetro (km, = painel), temperatura externa (= painel), piscas — confirmados. Sem rpm/temperatura do motor/consumo.
 - **`/cache/update.zip` (768 MB) existe** → ensaio de recovery bloqueado até analisar o arquivo.
 - Depois do fechamento: Hodômetro real e velocidade média estimada no Shell (APK `0119636c…9a68` instalado); TripInfo da NWD (autonomia, Trip A/B) **não é exposto** a apps externos (2 análises do agente, `docs/research/NWD_TRIPINFO_RE.md`); coleta só-leitura de hardware para o A10 (matriz §0.1). Saída final: `canapp_debug` null, 308 OS HOME, sem arquivos temporários na central, ADB desconectado.
-- **Próximo offline:** cruzar `hw_a10_readonly.txt` (gpio/pinmux) com o DTB e escrever `rom/a10/kernel/sun8i-t3-k2001n.dts` (painel LVDS, GT9xx I2C-2 0x5d, AXP221s, SDIO mmc2, PT2313/QN8035); analisar `/cache/update.zip` antes do ensaio de recovery; decidir sobre OBD-II (ELM327) para rpm/temp. do motor/consumo.
+- **Feito offline depois (2026-11-30 noite):** script 12 (coleta HW pela guarda); `update.zip` analisado (recovery seguro condicionado; runbook passo 8); DTS real + TCON-LCD do R40 + pipeline LVDS, kernel 6.12 compila (nunca bootado); OBD-II por Bluetooth no Shell (APK `86eb4ad2…`, não instalado). **Amanhã (2026-12-01): teste do OBD-II do usuário — runbook passo 8b.** Usuário autorizou downloads/instalações (memória `autorizacao-downloads`).
+- **Próximo offline (antigo):** cruzar `hw_a10_readonly.txt` (gpio/pinmux) com o DTB e escrever `rom/a10/kernel/sun8i-t3-k2001n.dts` (painel LVDS, GT9xx I2C-2 0x5d, AXP221s, SDIO mmc2, PT2313/QN8035); analisar `/cache/update.zip` antes do ensaio de recovery; decidir sobre OBD-II (ELM327) para rpm/temp. do motor/consumo.
 - Logs: `diagnostics/session_20261130_174049/` (`logcat_conducao_live.txt`, `carinfo_live.txt`, snapshots).
 
 ## Estado da central (instalado 2026-11-29, `fd7f10b`)
