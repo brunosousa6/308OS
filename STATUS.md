@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-30 tarde · **Fase:** trilha Android 10 aberta (ADR-011) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação na central
+**Última atualização:** 2026-11-30 fim de tarde · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
 
 ---
 
@@ -18,7 +18,7 @@
 | App Android (308 OS Shell) | ███████░░░ 75% | 🟢 | 12 telas, dia/noite, flavors eval/launcher, bootanimation gerada; falta validar na central |
 | 308 Vehicle API | ████████░░ 75% | 🟡 | Simulado + OBD ELM327 em Python e Java (só leitura, replay, paridade testada); NWD bloqueado |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
-| Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; ensaio sem gravar e leitura de boot0/boot1 na próxima visita |
+| Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
 | Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
@@ -29,8 +29,8 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 70/70 ✅ |
-| Testes PowerShell (scripts) | 111/111 ✅ (157 vetores da guarda + vetores de redação compartilhados) |
+| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
+| Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
 | Testes Android JVM | 300/300 ✅ no Shell (lint sem NewApi/DrawAllocation; varredura somente-leitura em vehicle/ e media/) · simulador NWD: 37 (can) + 33 (bt, setting, radio) ✅ |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
@@ -93,6 +93,18 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-30 (fim de tarde) — Central ao vivo (10.170.112.34): APK novo, DTB lido do eMMC, velocidade confirmada em campo
+- **[K2001N]** Conexão ADB Wi-Fi pelo hotspot (10.170.112.34), root, `K2001N_LTDZ_S212101.20230220.092923`. Snapshots `inicio` e `dirigindo` em `diagnostics/session_20261130_174049/`.
+- **[teste]** APK launcher instalado (`-r`, em `/data`; SHA-256 `6b62bd04…f1ce`); 308 OS voltou como HOME.
+- **[K2001N] DTB lido (só leitura, script 11):** boot0/boot1 = só zeros; boot real em `mmcblk0` (eGON em 8 KiB/128 KiB, 2× `boot_package` em 12 e ~16 MiB, 2 DTBs v17). **Painel LVDS 1024×600, 52 MHz, ht 1344/vt 635 (~60,9 Hz), PWM 50 kHz; DRAM 648 MHz tipo 7; PMU AXP221s; Wi-Fi SDIO 3.** Backup `backups/boot_regions_20261130_175057` ÍNTEGRO. Matriz atualizada (§0.1). Fecha o 1º bloqueio da trilha Android 10.
+- **[K2001N] Volta 1 (17:43–17:50, sem log 308os):** logcat completo gravado no PC (~50 mil linhas); GPS até 50 km/h; o 308 OS se inscreveu no CarInfo/CanCarInfo/Door às 17:43:14. O buffer da central é de só 1 MB: da volta da manhã (07:53–08:27) sobrou o fim.
+- **[K2001N] Volta 2 (17:53–, log `308os.carinfo` ligado):** `mInstantanSpeed` = **velocidade em km/h CONFIRMADA** (92 amostras vs GPS, diferença média 0,1 km/h; origem CAN×GPS não verificada); `mDrivingMile` = **odômetro em km CONFIRMADO** (127192 = painel); piscas esquerdo/direito confirmados; `mstrOuttemp` = temperatura externa **confirmada de novo** (23 °C = painel); `mSpeedUnit` oscila −126…125 a cada segundo (**não verificado**, parece ruído). Sem rotação/temperatura/consumo no CarInfo nesta volta.
+- **[bloqueado]** Ensaio de recovery **cancelado**: existe `/cache/update.zip` (768 MB, 2021). Investigar offline o que é antes de qualquer `reboot recovery`.
+- Correções: script 11 marca arquivos opcionais ausentes como `absent`; `toolkit/backup.py` (`catalog`/`verify`) aceita manifesto em lista (o novo backup quebrava 2 testes) + teste de regressão. Testes: Python 207 OK · PowerShell 174 OK.
+- Fechamento: snapshot `fim`; `canapp_debug` = null; 308 OS como HOME; a chave `debug_carinfo_log` ficou **ligada** (só logcat, sem gravar em disco).
+- Próximo offline: analisar `/cache/update.zip` (puxar só leitura na próxima visita ou identificar pelo nome/tamanho); levar painel/DRAM ao `rom/a10/kernel/sun8i-t3-k2001n.dts`; Bordo: velocidade e odômetro podem virar origem "CAN" confirmada no Shell.
+- Pedido do usuário: liberou escrita na central; mantidas as proibições (flash, erase, `dd of=`, remount, setprop, MCU) e o portão 4 do ADR-010.
 
 ### 2026-11-30 (tarde) — Trilha Android 10 aberta (ADR-011), fontes na internet, Bordo por métrica e mapa offline (ADR-012)
 Classificação: **[K2001N]** validado na central · **[teste]** validado em ambiente de teste · **[candidato]** · **[bloqueado]**.

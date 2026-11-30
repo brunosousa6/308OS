@@ -105,6 +105,8 @@ foreach ($p in @(@{ r = '/sys/firmware/fdt'; l = 'sys_firmware_fdt.dtb' }, @{ r 
   try {
     $pr = Invoke-308Pull -Remote $p.r -Local (Join-Path $out $p.l) -TimeoutSec 120
     $rec.status = $pr.status; $rec.sha256 = $pr.sha256; $rec.size = $pr.size; $rec.reason = $pr.reason
+    # Opcional: na K2001N os dois arquivos não existem (2026-11-30, pull-exit-1 "does not exist"); isso não é falha da coleta.
+    if ($rec.status -eq 'failed') { $rec.status = 'absent' }
   } catch { $rec.status = 'absent'; $rec.reason = $_.Exception.Message }
   $items.Add($rec)
 }

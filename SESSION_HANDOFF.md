@@ -2,7 +2,14 @@
 
 > **Próxima vez com a central ligada:** o usuário diz "central ligada em <IP>" → executar `docs/RUNBOOK_CENTRAL.md` (passos 0–9; perguntas só no passo 2 e nos portões).
 
-**Sessão:** 2026-11-29 (Opus 5.5, arquiteto) · o usuário saiu com o carro; o trabalho segue offline.
+**Sessão:** 2026-11-30 fim de tarde (Opus 5.5) · visita ao vivo pelo hotspot (10.170.112.34) concluída; o trabalho segue offline.
+
+## Visita 2026-11-30 (resumo; detalhe no STATUS.md)
+- APK launcher novo instalado (`/data`), 308 OS = HOME. `debug_carinfo_log` ligado; `canapp_debug` = null.
+- **DTB lido** (`backups/boot_regions_20261130_175057`, ÍNTEGRO; DTS em `dtb/`): painel LVDS 1024×600 @52 MHz, DRAM 648 MHz tipo 7, AXP221s, Wi-Fi SDIO 3 → `docs/firmware/K2001N_HARDWARE_MATRIX.md` §0.1. Bloqueio "DTB da placa" da trilha A10 **resolvido**.
+- CarInfo em campo: velocidade (km/h, = GPS), odômetro (km, = painel), temperatura externa (= painel), piscas — confirmados. Sem rpm/temperatura do motor/consumo.
+- **`/cache/update.zip` (768 MB) existe** → ensaio de recovery bloqueado até analisar o arquivo.
+- Logs: `diagnostics/session_20261130_174049/` (`logcat_conducao_live.txt`, `carinfo_live.txt`, snapshots).
 
 ## Estado da central (instalado 2026-11-29, `fd7f10b`)
 - 308 OS = tela inicial (launcher `br.os308.shell`, único app nosso). HOME pela opção "launcher padrão" da NWD.
@@ -26,7 +33,7 @@
 ## Trilha Android 10 (2026-11-30 tarde; ADR-011)
 - Instruções do usuário: `docs/308OS_FIRMWARE_ANDROID_RECENTE_CLAUDE_CODE.md`; proposta visual: `docs/308_OS_Proposta_de_Firmware.pdf` (fora do Git).
 - Kernel 6.12.120 R40 compilado (`rom/a10/kernel/`, `docs/firmware/A10_BUILD.md`), nunca bootado. Matrizes em `docs/firmware/`. Pesquisa em `docs/research/A10_*.md`.
-- Bloqueios: DTB da placa (leitura do eMMC na próxima conexão), disco/RAM para o AOSP (SSD externo), TCON-LCD R40 (série v2 a aplicar), XR829, PR2000 (sem driver).
+- Bloqueios: ~~DTB da placa~~ (lido em 2026-11-30), disco/RAM para o AOSP (SSD externo), TCON-LCD R40 (série v2 a aplicar), XR829, PR2000 (sem driver).
 - Shell: Bordo por métrica + Navegar com mapa offline (ADR-012). Mapa em `firmware/downloaded/maps/sul.map`; para o AVD, `adb push` em `/sdcard/308os/maps/`.
 - Emulador: `scripts/avd_up.cmd` (com janela) ou `scripts/avd_rom_sim.ps1`; atenção à RAM (o sistema já matou o emulador por falta de memória).
 

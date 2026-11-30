@@ -157,13 +157,16 @@ def verify(path: Path, accept_hash_policy: bool = False) -> dict:
     simulated = bool(m.get("simulated"))
     want_algo = "simulated" if simulated else "sha256sum"
     results = []
-    for key, it in m.get("items", {}).items():
+    items = m.get("items", {})
+    if isinstance(items, list):   # boot_regions (scripts/11): lista; 'absent' = arquivo opcional que não existe na central
+        items = {i["name"]: i for i in items if isinstance(i, dict) and i.get("name") and i.get("status") != "absent"}
+    for key, it in items.items():
         if "local" in it:
             f = path / it["local"]
             expected = it.get("size")
-        else:   # manifesto de partição (scripts/07)
+        else:   # manifesto de partição (scripts/07) ou boot_regions (scripts/11: <nome>.img, campo size)
             f = path / f"{key}.img"
-            expected = it.get("expected_size")
+            expected = it.get("expected_size", it.get("size"))
         status = str(it.get("status", ""))
         is_pol = it.get("hash_policy") == HASH_POLICY
         r = {"item": key, "status": it.get("status"), "remote_algo": it.get("remote_algo"), "hash_policy": it.get("hash_policy", "default"),
@@ -252,7 +255,9 @@ def catalog(base: Path = BACKUPS) -> list[dict]:
             continue
         m = json.loads(mf.read_text(encoding="utf-8"))
         items = m.get("items", {})
-        size = sum(int(i.get("size") or 0) for i in items.values())
+        # partições: dict nome -> item; boot_regions (script 11): lista de itens
+        values = items.values() if isinstance(items, dict) else items
+        size = sum(int(i.get("size") or 0) for i in values if isinstance(i, dict))
         out.append({"name": d.name, "path": str(d), "kind": "partitions" if "map_hash" in m else m.get("kind", "files"),
                     "simulated": m.get("simulated"), "items": len(items), "bytes": size,
                     "created": m.get("created"), "map_hash": m.get("map_hash")})

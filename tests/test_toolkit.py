@@ -204,6 +204,15 @@ class TestBackup(TmpCase):
         self.assertFalse(backup.verify(self.tmp / "t")["all_ok"])
         self.assertEqual(len(backup.catalog(self.tmp)), 1)
 
+    def test_catalog_accepts_list_items_from_boot_regions(self):
+        d = self.tmp / "boot_regions_x"
+        d.mkdir()
+        (d / "manifest.json").write_text(json.dumps({"simulated": True, "items": [
+            {"name": "mmcblk0boot0", "size": 4194304}, {"name": "fdt", "size": None}]}), encoding="utf-8")
+        c = {x["name"]: x for x in backup.catalog(self.tmp)}["boot_regions_x"]
+        self.assertEqual(c["items"], 2)
+        self.assertEqual(c["bytes"], 4194304)
+
 
 class TestFirmwareExplorer(TmpCase):
     def test_zip_and_compare(self):

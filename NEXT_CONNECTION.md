@@ -144,6 +144,9 @@ O eval instalado em 2026-11-27 usa o id antigo `br.os308.shell`; instalar o laun
 - [ ] Registrar no STATUS: escolha do HOME aceita? persiste após reiniciar? ré volta? algum processo encerrado?
 
 ## 6b. Próxima visita (depois de 2026-11-29) — dirigir e fechar o computador de bordo
+
+> **Visita 2026-11-30 (10.170.112.34):** feitos o item 1 (parcial: velocidade/odômetro/temp. externa/piscas confirmados; rpm/temp. do motor/consumo não vieram no CarInfo; a tela Carro não foi comparada), o 6 (APK instalado; Android Auto não testado) e o 8 (`backups/boot_regions_20261130_175057`; `/sys/firmware/fdt` e `device.info` não existem). O item 7 está **bloqueado**: existe `/cache/update.zip` (768 MB). Pendentes: 2, 3, 4, 5, comparação da tela Carro e análise do `update.zip`.
+
 1. **Computador de bordo:** abrir Diagnóstico → ligar o log do CarInfo (`308os.carinfo`). Dirigir 5–10 min.
    - Comparar a tela "Bordo (CAN)" com o painel: rpm, temperatura do motor, consumo, Trip A/B e autonomia.
    - Depois, `10_observe_nwd.ps1 -Snapshot dirigindo` e o dump do CarInfo (botão no Diagnóstico).

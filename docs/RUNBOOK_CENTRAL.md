@@ -1,6 +1,12 @@
 # RUNBOOK — próxima vez que a central estiver ligada
 
-**Gatilho:** o usuário escreve algo como **"central ligada em 192.168.1.127"** (ou só "central ligada": usar o último IP, 192.168.1.127).
+**Gatilho:** o usuário escreve algo como **"central ligada/conectada em <IP>"** (ou só "central ligada": usar o último IP, **10.170.112.34** — hotspot do celular, 2026-11-30; antes 192.168.1.127).
+
+**Lições da visita de 2026-11-30:**
+- O logcat da central tem só **1 MB por buffer** e a NWD escreve muito: uma volta não fica no buffer. Para dirigir, **gravar no PC** (`adb logcat ... > arquivo`, em segundo plano) e conferir **antes** que a chave `debug_carinfo_log` está `true` nas prefs do app (o usuário liga em Diagnóstico → "Log 308os.carinfo"; sem isso não sai nenhuma linha `308os.carinfo`).
+- `/cache/update.zip` (768 MB, 2021) existe nesta central → o Passo 8 está **bloqueado** até analisar esse arquivo offline.
+- Passo 4 já feito (`backups/boot_regions_20261130_175057`, ÍNTEGRO); não repetir.
+- O usuário autorizou o Claude a agir enquanto dirige (coleta passiva e trabalho offline); as proibições abaixo continuam.
 O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
 Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.
 

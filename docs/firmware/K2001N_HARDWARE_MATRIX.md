@@ -47,6 +47,29 @@ O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.
 **Coleta mínima somente-leitura para a próxima conexão (ADR-011 já prevê a leitura de `boot0/boot1`):**
 `cat /sys/firmware/devicetree/base` (ou `/proc/device-tree`) com `find` + `hexdump`/`cat` por nó; `cat /sensors_cache/device.info` (escrito por `sw-device.ko`: chip e endereço do toque detectado); `ls /sys/bus/i2c/devices/*/name`; `cat /sys/class/graphics/fb0/modes`; `/sys/class/disp` (timings); `/proc/asound/cards`, `/proc/asound/pcm`; `/proc/bus/input/devices`; `/sys/devices/platform/sw-board-ctrl/hw_ver`; `cat /proc/iomem`, `/proc/interrupts`; `dd if=/dev/block/mmcblk0boot0` e `boot1` e os primeiros 32 MiB de `/dev/block/mmcblk0` **apenas leitura** (`if=`, nunca `of=` em dispositivo).
 
+## 0.1 Lacuna fechada em 2026-11-30: DTB lido do eMMC
+
+Leitura só-leitura com `scripts/11_read_boot_regions.ps1 -Authorize` (central ao vivo, 10.170.112.34). Saída em `backups/boot_regions_20261130_175057/` (fora do Git); DTS gerados com `dtc -I dtb -O dts` em `dtb/`.
+
+| Achado | Valor | Classe |
+|---|---|---|
+| `mmcblk0boot0` / `boot1` | 4 MiB cada, **só zeros** (SHA-256 `bb9f8df6…3af8`, iguais; sha1 na origem = local) | confirmado |
+| Boot0 (eGON.BT0) | `mmcblk0` offsets 8 196 e 131 076 (8 KiB e 128 KiB) | confirmado |
+| `boot_package` (sunxi-package) | 2 cópias: 12 582 912 (12 MiB) e 16 793 600 (~16 MiB); dupla leitura dos 64 MiB idêntica (SHA-256 `ffbebbb8…7d54`) | confirmado |
+| DTB completo (v17) | `fdt_13593600.dtb` (179 194 B, no 1º pacote) e `fdt_17804288.dtb` (180 673 B, no 2º; difere só por nós `nand0@0/1` extras e phandles). Qual o U-Boot usa: provavelmente o 1º | confirmado (existência) / provável (qual é o ativo) |
+| `fdt_13003816` / `fdt_17214504` (20 707 B, `version` inválida) | não é DTB de kernel (provável estrutura auxiliar do pacote) | provável |
+| `/sys/firmware/fdt`, `/sensors_cache/device.info` | não existem nesta central | confirmado |
+| `model` / `compatible` | `sun8iw11p1` / `arm,sun8iw11p1` | confirmado |
+| **Painel (`lcd0@01c0c000`)** | `lcd_if=3` (**LVDS**), single link (`lcd_lvds_if=0`), `lcd_lvds_mode=0` (NS), `lcd_lvds_colordepth=0` (8 bit/24 bpp, convenção sunxi), `lcd_frm=0`; **1024×600**, 150×94 mm; `dclk=52 MHz`; `ht=1344 hbp=20 hspw=10`; `vt=635 vbp=20 vspw=10` → **≈60,9 Hz**; sync/clk phase 0; `lcd_info="L_000_0000_2_000_01_N000_1_20210720"` | confirmado (valores do DT) |
+| Backlight | PWM canal 0, 50 kHz, polaridade 1, `lcd_backlight=197`, máx. 255; `lcd_bl_en` = banco 7 pino 27 (PH27, provável) | confirmado (PWM) / provável (pino) |
+| Pinos do painel (codificação `<pio banco pino mux pull drive data>`) | `lcd_rst_pin` PA8, `lcd_1v8_pwr_pin` PI17, `arm5v_ctrl` PE7, `lcd_fwit_pin` PC23; `lcd_power="vcc-lcd"` | provável (decodificação dos bancos) |
+| Painel alternativo `1_lcd_*` | 1024×768 LVDS, 57 MHz, `vt=806`, 6 bit + FRM (outra variante de placa) | confirmado (existe no DT); não usado aqui |
+| DRAM | `dram_clk=648` MHz, `dram_type=7` (LPDDR3 na convenção Allwinner, provável), `dram_zq=0x3b3bfb`, `dram_odt_en=0x31`, `dram_para1=0x10e410e4`, `dram_para2=0x1000`, `dram_tpr13=0x040989d0` | confirmado (valores) / provável (tipo) |
+| PMU | `pmu_id=2`, reguladores `axp221s_*` (AXP221s); `wlan_power_ext` em `axp221s_dldo3` | confirmado (DT) |
+| Wi-Fi/BT | `allwinner,sunxi-wlan` em `wlan_busnum=3` (SDIO 3), `wlan_power="vcc-wifi"`; nó `allwinner,sunxi-bt` presente | confirmado (DT) |
+
+Consequência para a trilha Android 10 (ADR-011): os timings para o painel `panel-lvds`/`simple-panel` do mainline e os parâmetros de DRAM do U-Boot passam a ser **confirmados pelo DT da própria central**. Próximo passo: levar esses valores para `rom/a10/kernel/sun8i-t3-k2001n.dts`.
+
 ## 1. SoC, CPU, memória, armazenamento e cadeia de boot
 
 | Item | Valor | Fonte | Classe |
@@ -56,7 +79,7 @@ O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.
 | ABI | `armeabi-v7a`, só 32 bits (`abilist64` vazio); `HIGHMEM`, `VMSPLIT_3G` | `getprop.txt:240`; `cfg:432,411` | confirmado |
 | Governor | `performance` como padrão do kernel | `cfg:493` | confirmado |
 | RAM | 2 GiB (`MemTotal` 2 097 152 kB) | `S/hardware/meminfo.txt:1`; `getprop.txt:258` (`ro.ramsize=2048M`) | confirmado |
-| DRAM tipo/clock/ZQ | desconhecidos; o kernel lê `dram_clk`, `dram_type`, `dram_zq` do nó `allwinner,dram` e há devfreq de DRAM; `androidboot.dram_750m=0` na cmdline | `K@9278078`; `cfg:3029`; `S/kernel/cmdline.txt` | não verificado (valores) |
+| DRAM tipo/clock/ZQ | **648 MHz, tipo 7, ZQ 0x3b3bfb (ver §0.1, DT lido em 2026-11-30)**; o kernel lê `dram_clk`, `dram_type`, `dram_zq` do nó `allwinner,dram` e há devfreq de DRAM; `androidboot.dram_750m=0` na cmdline | `K@9278078`; `cfg:3029`; `S/kernel/cmdline.txt`; `backups/boot_regions_20261130_175057/dtb/` | confirmado (valores) |
 | eMMC | `mmcblk0` 30 539 776 KiB (~29 GiB) + `mmcblk0boot0/1` 4096 KiB cada; 16 partições nomeadas (mapa em `partitions=` da cmdline) | `S/partitions/proc_partitions.txt:3,21,22`; `S/kernel/cmdline.txt` | confirmado |
 | Controlador do eMMC | SDC2 (`1c11000`), **por eliminação**: SDC0 `1c0f000` e SDC1 `1c10000` são cartões removíveis (fstab) e SDC3 `1c12000` é o SDIO do Wi-Fi (dmesg) | `R/fstab.sun8iw11p1:7,19`; `S/kernel/dmesg.txt:1893,1903` | provável |
 | Cadeia de boot | boot0 → U-Boot Allwinner; `bootcmd=run setargs_nand boot_normal`; `boot_normal=sunxi_flash read 40007800 boot;boota 40007800`; `bootdelay=0`; `boot_recovery=sunxi_flash read 40007800 recovery;boota 40007800`. Teclas ADC: recovery para valor `0x10–0x13`, fastboot `0x02–0x08` (semântica pelo nome das variáveis) | `backups/session_20261127_175531/env.img` (var. `bootcmd`, `boot_normal`, `recovery_key_value_*`, `fastboot_key_value_*`) | confirmado (variáveis) / provável (semântica das teclas) |
