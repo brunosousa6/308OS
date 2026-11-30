@@ -1,0 +1,35 @@
+# ADR-011 — Trilha Android 10 (API 29) para a K2001N: port próprio, com a 7.1 como referência
+
+**Status:** aceito pelo arquiteto em 2026-11-30, seguindo `docs/308OS_FIRMWARE_ANDROID_RECENTE_CLAUDE_CODE.md` (instruções do usuário) e a proposta `docs/308_OS_Proposta_de_Firmware.pdf`.
+
+## Contexto
+- A central roda Android 7.1.1/API 25 com kernel BSP 3.10.65 da Allwinner/NWD (`sun8iw11p1` = T3/R40), Mali-400 e 2 GB.
+- Não há **BSP Android 10 verificável** para esta placa:
+  - o relato de API 29 é para a K2001Q `S212701` (outra variante, "chips diferentes"; página 4PDA/XDA com 403);
+  - nenhum código-fonte ou pacote OEM K2001N com Android ≥ 8 foi encontrado (`FIRMWARE_CATALOG`, `FEL_RESEARCH`).
+- O Android 10 exige um kernel bem mais novo que 3.10 (linhas `android10-4.9/4.14/4.19`). O kernel atual não serve: o port precisa de kernel novo, com drivers para esta placa.
+- Disco: o C: tem **47 GB livres** (medido em 2026-11-30). O WSL Ubuntu usa um disco virtual sobre o C:. Sincronizar e compilar o AOSP 10 exige cerca de 250 GB (requisito oficial em `source.android.com/docs/setup/start/requirements`; o valor exato fica em `A10_BUILD.md`).
+
+## Decisão
+1. **Estratégia:** sem BSP exato, a trilha é um **port AOSP 10 próprio**. A base de hardware é o kernel **mainline do R40** (`sun8i-r40.dtsi`, lima para a Mali-400). A descrição da placa vem do `script.bin`/fex do próprio backup. O firmware OEM da K2001Q fica só como pista: nenhum pacote dela entra sem inventário completo e identidade de placa conferida (instruções §2.1).
+2. **Ordem de validação** (instruções §2.5): boot e console → armazenamento → tela e toque → vídeo → USB → Wi-Fi → GPS → áudio/microfone/FM/BT → ACC/MCU/Raise → câmera.
+3. **Primeiro alvo compilável:** kernel mainline LTS para R40 + rascunho de DTS `sun8i-t3-k2001n.dts`, compilados no WSL (`rom/a10/kernel/`). Rótulo obrigatório: **"compilado, nunca bootado na K2001N"**.
+4. **Primeiro boot de bancada planejado:** kernel novo por **cartão SD**, sem tocar no eMMC. A ordem SD antes de eMMC na BootROM do R40 é provável, não verificada. Depende de acesso físico e de autorização (portão).
+5. **A 7.1.1 original continua** como referência de regressão e caminho de recuperação. A ROM 7.1 alfa (ADR-010) segue para amadurecer a interface.
+6. **Classificação de cada item** em STATUS: **validado na K2001N**, **validado em ambiente de teste**, **candidato** ou **bloqueado**.
+
+## Bloqueios declarados (a primeira dependência real de cada frente)
+| Frente | Bloqueio | Tipo |
+|---|---|---|
+| AOSP 10 (sync e build) | Espaço: precisa de SSD externo ≥ 500 GB, ou liberar cerca de 250 GB no C: | material do usuário |
+| Boot de bancada | Cartão microSD dedicado + acesso físico à placa; UART0 (console 115200) desejável | acesso físico + autorização |
+| Leitura de `boot0`/`boot1` do eMMC | ADB root na central, só leitura | autorização na próxima conexão |
+| Validação por periférico | Placa em bancada (idealmente uma 2ª K2001N) | material |
+
+## Fora de escopo desta decisão
+Gravar no eMMC, mexer no bootloader, no recovery ou no MCU, e alterar a configuração CAN. Tudo isso continua proibido (regra 2, ADR-010), cada item com liberação específica.
+
+## Insumos (SHA-256, 2026-11-30)
+Backup `session_20261127_175531` (12 imagens, ÍNTEGRO em 3 lugares):
+`boot` 38a566e6…adbe · `bootloader` d4dbd9d0…56f1 · `env` e807d20c…0e93 · `recovery` a1488f44…256d · `system` ed8562d8…da49 · `carconfig` b6dedd5f…a011 · `nwdconfig` 62ee8dcd…d9d4 · `nwdprivate` 92146d78…9527 · `persistent` 2daeb1f3…3e74 · `alog` 2c660d72…4b · `misc` = `Reserve0` 080acf35…643e (mesmo conteúdo).
+Hashes completos em `backups/session_20261127_175531/manifest.json`. Outros: ROM alfa 7293c38a…328b; proposta PDF 3a0a0def…f1f5; instruções 483bf487…1f52; `config.gz` do kernel da central e218ae18…8a8c.
