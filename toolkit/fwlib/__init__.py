@@ -6,4 +6,7 @@
 - awimage: Allwinner IMAGEWTY (PhoenixSuit/PhoenixCard) — leitura de cabeçalho e extração
 - ext4:    leitura de superblock ext4
 - props:   parser de build.prop
+- elfinfo:  leitor ELF somente leitura (DT_NEEDED, SONAME, .modinfo de .ko, .comment)
+- apkcert:  SHA-256 do certificado de assinatura v1 de um APK (PKCS#7 em Python puro)
+- reuse:    gerador das tabelas de docs/firmware/A10_REUSE_MATRIX.md
 """

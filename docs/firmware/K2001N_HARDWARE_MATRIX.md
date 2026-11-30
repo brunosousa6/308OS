@@ -1,0 +1,230 @@
+# K2001N — matriz de hardware (base do port Android 10)
+
+Escopo: Allwinner T3 (`sun8iw11p1`), firmware `K2001N_LTDZ_S212101.20230220.092923`. Trabalho 100% offline sobre
+arquivos já coletados. Complementa `docs/hardware/HARDWARE.md` (que continua válido; as correções estão em §14).
+
+**Legenda de classe:** **confirmado** = rastro direto (input device, dmesg, serviço em execução, processo/fd, SDIO ID, sysfs);
+**provável** = configuração, script, string de driver ou analogia com o BSP, sem rastro de probe; **não verificado** = sem evidência.
+"Live" no `lsmod` **não** prova que o chip existe: o init carrega vários módulos incondicionalmente.
+
+**Abreviações de fonte** (todas fora do Git exceto este documento):
+`S/` = `diagnostics/session_20261127_121524_full/` · `R/` = `firmware/extracted/S212101/boot/rd/` (ramdisk do `boot.img`) ·
+`K@off` = offset de arquivo em `firmware/extracted/S212101/boot/kernel` (kernel 3.10.65 sem compressão; `recovery/kernel` é idêntico, SHA-256 `140cdeca71abe9745c8f8b6d011192c297cf94a1ebe6f2692f003adb3ebbbca5`) ·
+`C/` = `firmware/extracted/S212101/carconfig/app/` (extraído de `backups/session_20261127_175531/carconfig.img`) ·
+`cfg:N` = linha N de `S/kernel/config.gz` descompactado (`python -c "import gzip;print(gzip.open('S/kernel/config.gz').read().decode())"`) ·
+`mainline:` = árvore local `/root/k2001n/linux-6.12.120` (WSL), tag `v6.12.120`, commit `fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7`.
+Dado pessoal omitido de propósito: CID do eMMC (contém o número de série), `Serial` do dmesg e MAC de BT.
+
+## 0. Lacuna crítica: a descrição da placa (sys_config / DT) não está no backup
+
+O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.bin`/fex no backup. **Ele não existe nos insumos.** Verificado:
+
+| Verificação | Resultado | Fonte |
+|---|---|---|
+| `bootloader.img` (16 MiB, FAT16, rótulo `Volumn`, SHA-256 `d4dbd9d0…56f1`) | só `bootlogo.bmp`, `font24.sft`, `font32.sft`, `magic.bin` (512 B), `bat/*.bmp` (12) e `Android/data/com.spotify.music` (vazio). **Sem** `script.bin`, `sys_config.*`, `*.fex`, `*.dtb`. `7z l` aponta fim prematuro: o FS declara 128 MiB e a partição tem 16 MiB; os 17 arquivos listados estão intactos | `7z l backups/session_20261127_175531/bootloader.img` |
+| FDT em `boot.img`/`recovery.img` (1 ocorrência de `d00dfeed` em cada) | **falso positivo**: está em `K@436`, dentro do cabeçalho do zImage; `totalsize`=16 793 940 (maior que o próprio kernel), `off_dt_struct`=0, `off_dt_strings`=0, `version`=0. Não há DTB anexado; `second_size`=0; o `tail` de 1 173 504 B é só zeros | `boot/bootimg.json`, `boot/tail` |
+| `dram_clk` (×3), `lcd_x`/`lcd_dclk` (×3) em `boot.img` | **nomes de chave** dentro de strings de driver (`"%d_lcd_x"`, `"%d_lcd_dclk_freq"` em `K@9305393`; `dram_clk`/`dram_type`/`dram_zq` em `K@9278078` com o aviso `get [allwinner, dram] device node error`). Nenhum valor | `K@9278078`, `K@9305393` |
+| `env.img` (SHA-256 `e807d20c…0e93`, CRC32 + variáveis U-Boot) | só argumentos de boot (§1); sem timings | `python` sobre `backups/.../env.img` |
+| `S/kernel/devicetree.txt` | 2 bytes: **a coleta falhou** (arquivo vazio) | `S/kernel/devicetree.txt` |
+
+**Conclusão (confirmado):** o kernel BSP é baseado em **device tree** (nós `allwinner,dram`, `allwinner,sun50i-ctp-para`/`-list` em `R/sw-device.ko`; nomes de dispositivos de plataforma por endereço: `soc.0/1c21800.ir`, `soc.0/1c2ac00.twi/i2c-0/0-0034`, `car_reverse.19`, `wlan.26`). O DTB (e a árvore de pinagem/painel/DRAM) é entregue pelo **U-Boot a partir do `boot_package`/`toc1` na área bruta do eMMC antes da partição 1**, região que o backup **não copiou** (`manifest.json: regions_outside_by_name` → `mmcblk0p3` 1 KiB, `mmcblk0boot0` 4 MiB, `mmcblk0boot1` 4 MiB, todos "NÃO incluída; aguarda decisão do arquiteto"; `S/partitions/proc_partitions.txt:21-22`). A localização exata do DTB nessa região é **provável**, não verificada.
+
+**Por isso não foi escrito `toolkit/fwlib/fex.py`** (decodificador de `script.bin`): o formato não está presente nos insumos, e a decisão do arquiteto é não construir decodificador para formato ausente. Se a leitura de `boot0/boot1`/área bruta revelar um `script.bin` binário, o decodificador (formato público do `bin2fex`) é trabalho de ~1 h; se revelar um DTB, `dtc -I dtb -O dts` basta.
+
+**Coleta mínima somente-leitura para a próxima conexão (ADR-011 já prevê a leitura de `boot0/boot1`):**
+`cat /sys/firmware/devicetree/base` (ou `/proc/device-tree`) com `find` + `hexdump`/`cat` por nó; `cat /sensors_cache/device.info` (escrito por `sw-device.ko`: chip e endereço do toque detectado); `ls /sys/bus/i2c/devices/*/name`; `cat /sys/class/graphics/fb0/modes`; `/sys/class/disp` (timings); `/proc/asound/cards`, `/proc/asound/pcm`; `/proc/bus/input/devices`; `/sys/devices/platform/sw-board-ctrl/hw_ver`; `cat /proc/iomem`, `/proc/interrupts`; `dd if=/dev/block/mmcblk0boot0` e `boot1` e os primeiros 32 MiB de `/dev/block/mmcblk0` **apenas leitura** (`if=`, nunca `of=` em dispositivo).
+
+## 1. SoC, CPU, memória, armazenamento e cadeia de boot
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| SoC | Allwinner **T3**, plataforma `sun8iw11p1`; no mainline o T3 usa a cadeia `qihua,t3-cqa3t-bv3` → `allwinner,sun8i-t3` → `allwinner,sun8i-r40` | `S/hardware/getprop.txt:220` (`ro.hardware`), `cfg` `CONFIG_ARCH_SUN8IW11P1`; `mainline:Documentation/devicetree/bindings/arm/sunxi.yaml:833-836` | confirmado (SoC) / confirmado (compat mainline) |
+| CPU | 4× Cortex-A7 (`CPU part 0xc07`, rev 5), ARMv7, Features `vfpv4 neon idiva idivt` (corrige o "VFPv3" de HARDWARE.md); `NR_CPUS=4` | `S/hardware/cpuinfo.txt:4,8`; `cfg:415` | confirmado |
+| ABI | `armeabi-v7a`, só 32 bits (`abilist64` vazio); `HIGHMEM`, `VMSPLIT_3G` | `getprop.txt:240`; `cfg:432,411` | confirmado |
+| Governor | `performance` como padrão do kernel | `cfg:493` | confirmado |
+| RAM | 2 GiB (`MemTotal` 2 097 152 kB) | `S/hardware/meminfo.txt:1`; `getprop.txt:258` (`ro.ramsize=2048M`) | confirmado |
+| DRAM tipo/clock/ZQ | desconhecidos; o kernel lê `dram_clk`, `dram_type`, `dram_zq` do nó `allwinner,dram` e há devfreq de DRAM; `androidboot.dram_750m=0` na cmdline | `K@9278078`; `cfg:3029`; `S/kernel/cmdline.txt` | não verificado (valores) |
+| eMMC | `mmcblk0` 30 539 776 KiB (~29 GiB) + `mmcblk0boot0/1` 4096 KiB cada; 16 partições nomeadas (mapa em `partitions=` da cmdline) | `S/partitions/proc_partitions.txt:3,21,22`; `S/kernel/cmdline.txt` | confirmado |
+| Controlador do eMMC | SDC2 (`1c11000`), **por eliminação**: SDC0 `1c0f000` e SDC1 `1c10000` são cartões removíveis (fstab) e SDC3 `1c12000` é o SDIO do Wi-Fi (dmesg) | `R/fstab.sun8iw11p1:7,19`; `S/kernel/dmesg.txt:1893,1903` | provável |
+| Cadeia de boot | boot0 → U-Boot Allwinner; `bootcmd=run setargs_nand boot_normal`; `boot_normal=sunxi_flash read 40007800 boot;boota 40007800`; `bootdelay=0`; `boot_recovery=sunxi_flash read 40007800 recovery;boota 40007800`. Teclas ADC: recovery para valor `0x10–0x13`, fastboot `0x02–0x08` (semântica pelo nome das variáveis) | `backups/session_20261127_175531/env.img` (var. `bootcmd`, `boot_normal`, `recovery_key_value_*`, `fastboot_key_value_*`) | confirmado (variáveis) / provável (semântica das teclas) |
+| Endereços do `boot.img` | kernel `0x40008000`, ramdisk `0x41000000`, page 2048, cabeçalho v0, Android 7.1.1, patch 2017-03 | `firmware/extracted/S212101/boot/bootimg.json` | confirmado |
+| Cmdline completa | `console=ttyS0,115200 earlyprintk=sunxi-uart,0x01c28000 root=/dev/mmcblk0p7 … cma=300M vmalloc=384MB panel_id=0 androidboot.lcd_type=0 androidboot.hardware=sun8iw11p1 csi_config=0x05 camera_signal_fmt=0x03 pwm1_duty=212,50,50,50,50,0 csi1_mclk_flag=open uart0_rx_open=1 en_360view=0x00 dvd_config=0x00 usb_type=0x00 avdd_val_config=315 boot_type=2` (CID e serial omitidos). Nota: `root=/dev/mmcblk0p7` na cmdline é o `nwdprivate` pelo mapa, mas o rootfs real é o ramdisk do `boot.img`; semântica de `root=` aqui: não verificada | `S/kernel/cmdline.txt` | confirmado (texto) |
+| SELinux | **desabilitado no kernel** (`# CONFIG_SECURITY is not set`) apesar de `enforcing=1`/`androidboot.selinux=disabled`; `S/kernel/selinux.txt` = `Disabled` | `cfg:3368`; `S/kernel/selinux.txt` | confirmado |
+| Console | UART0 a 115200 (pinos PB22/PB23 no mainline; no BSP: não verificado) | `S/kernel/cmdline.txt`; `mainline:sun8i-r40.dtsi:696` (`uart0_pb_pins`) | confirmado (porta) / provável (pinos) |
+
+## 2. Display (LCD, backlight, saída de TV)
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| Resolução/densidade | 1024×600, 160 dpi, `ro.sf.lcd_density=160` | `S/hardware/wm_size.txt`; `getprop.txt:266` | confirmado |
+| Subsistema | BSP `disp2` (`CONFIG_DISP2_SUNXI`, `HDMI_DISP2`, `TV_DISP2`), G2D, DI; **sem `CONFIG_DRM`** | `cfg:2330-2332,1666,1658`; `cfg:2299` (`# CONFIG_DRM is not set`) | confirmado |
+| Interface do painel | **LVDS provável** (o kernel tem `lcd_lvds_colordepth`, `lcd_lvds_io_polarity`, clocks `lvds0/lvds1`); RGB/CPU também suportados pelo driver (`lcd_hv_*`, `lcd_cpu_*`) — qual é usada aqui: não verificado | `K@9305998` | provável |
+| Painel específico | **não identificado**. O kernel embute uma tabela de drivers de painel selecionada por `nwd_lcd_type` (`androidboot.lcd_type=0`, `panel_id=0`): `yt101ibnk12001`, `and101ta40`, `m101005bc40a1`, `m080011bc40a1`, `yt090ibnk12009`, `wd101hbm30ae_s1_20`, `wd101hhm30ar_a0`, `yt097ibexl001_c/002_a`, `yt101ibnk12007`, `wd090hbm30tf_a0`, `sat101bo30i30r13`, `tcd0686tm1206_1`, `wd101hbm30ar_a3`, … (todos 9–10″, também há `mipicommon`/`xhs_mipi_panel`, irrelevantes: o R40 não tem DSI) | `K@9310702`; `getprop.txt:230` (`ro.nwd.set.lcdtype.eanble=true`) | confirmado (tabela) / **não verificado** (qual) |
+| Timings (clock de pixel, porches, sync) | desconhecidos (vivem no DT/`sys_config`) | §0 | não verificado |
+| LCD_EN / LCD_RST | PH25 / PH26 (mapa de teste de fábrica, pinos 3 e 5 do conector) | `C/gpio_test.ini:2` | provável |
+| Backlight | PWM, provavelmente **PWM1** em PB3 (`VCOM_PWM1`); `pwm1_duty=212,50,50,50,50,0` na cmdline; HAL `lights.t3.so`; `CONFIG_PWM_SUNXI_NEW` | `C/gpio_test.ini:15`; `cmdline`; `cfg:3036`; `system/lib/hw/lights.t3.so` | provável |
+| Atraso de init do LCD | `key_delay_init_lcd=900` ms, `ips_delay_time=2300` ms (config de fábrica NWD) | `C/FactoryConfig.ini` (chaves `key_delay_init_lcd`, `ips_delay_time`) | confirmado (valor do arquivo) |
+| Saída CVBS/TV | habilitada (`cvbs_out_enble=1`), padrão PAL; serviço `tve_control` | `C/FactoryConfig.ini`; `getprop.txt:135`; `R/init.sun8iw11p1.rc` (`tvout_*`) | confirmado (config) |
+| HDMI | driver compilado; uso na central: não verificado | `cfg:2331` | não verificado |
+| GPU | Mali-400 (`mali.ko`, `ro.opengles.version=131072` = GLES 2.0, `libGLES_mali.so`); número de pipes (MP2) não verificado | `S/kernel/modules.txt:15`; `getprop.txt` | confirmado (família) |
+
+## 3. Toque e I2C
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| Controlador ativo | **Goodix GT9xx** (input `gt9xx_ts`, `Phys=input/goodix-ts`, 1 único dispositivo de toque, `PROP=2`) | `S/kernel/input_devs.txt:84-95` | confirmado |
+| Variante exata (GT911/927/9271…) | desconhecida | — | não verificado |
+| Seleção de driver | `persist.nwd.touch_chip_type=0` ⇒ `touch_driver_insmod.sh` carrega `gt9xx_ts`, `hyn_cst3xx_ts` e `semi_touch_driver` juntos; só o Goodix criou input | `getprop.txt:103,313`; `R/init.rc:613,674`; `system/bin/touch_driver_insmod.sh` | confirmado |
+| Barramento/endereço | **TWI2 (`1c2b400`, `i2c-2`), endereço `0x5d`** (caminho de sysfs usado pelo script de ESD) | `system/bin/touch_driver_insmod.sh` (`/sys/devices/soc.0/1c2b400.twi/i2c-2/2-005d/cts`) | provável (caminho vem do script, não de sysfs observado) |
+| Rotação do toque | `ro.sf.nwdrotation=0`; chave `%d_tp_rotation` no DT | `getprop.txt`; `K@9305393` | provável |
+| Outros I2C | **TWI0 `1c2ac00`** = PMIC AXP22x em `0x34` (confirmado); **TWI3** em PI0/PI1 (`TWI3-SCK/SDA`, pinos 1–2): ocupante não identificado; TWI1/TWI4: sem evidência | `S/kernel/input_devs.txt:63` (`0-0034`); `C/gpio_test.ini:1` | confirmado (TWI0) / não verificado (resto) |
+
+## 4. UARTs (`ttyS0–ttyS7`, 8 portas SUNXI)
+
+`S/kernel/tty_drivers.txt:8` (`uart /dev/ttyS 250 0-7`); `R/ueventd.sun8iw11p1.rc` dá `0777 system` a `ttyS1–S7`.
+
+| Porta | Uso | Fonte | Classe |
+|---|---|---|---|
+| ttyS0 | console do kernel 115200 8N1 (PB22/PB23 no mainline) | `S/kernel/cmdline.txt`; `mainline:sun8i-r40.dtsi:696` | confirmado |
+| ttyS1 | **Bluetooth do XR829** (`gocsdk_xr829 /dev/ttyS1 1500000`, serviço `running`) | `R/init.sun8iw11p1.rc:221`; `getprop.txt:49` | confirmado (uso) / provável (HCI do combo XR829) |
+| ttyS2 | **GNSS ZKW AT6558R** (`ComDeviceName=/dev/ttyS2` em `zsgps.conf`; `chmod 0777 /dev/ttyS2` no init) | `system/etc/zsgps.conf:2`; `R/init.sun8iw11p1.rc:79`; `getprop.txt:126` | confirmado |
+| ttyS3 | **MCU NWD**: `com.nwd.kernel.setting` mantém `/dev/ttyS3` aberto (`ro.recovery.mode=mcu`, `sys.nwd.mcu.state=1`). Protocolo não documentado | `S/nwd/fd_com.nwd.kernel.setting_7268.txt:31`; `getprop.txt:259,316` | confirmado (porta aberta) / provável (função MCU) |
+| ttyS4 | **caixa CAN Raise**: `com.nwd.can.setting` mantém `/dev/ttyS4` aberto; no teste de fábrica UART4 = PH4/PH5 | `S/nwd/fd_com.nwd.can.setting_7771.txt:38`; `C/gpio_test.ini:6` | confirmado (porta) / provável (função) |
+| ttyS5 | sem evidência | — | não verificado |
+| ttyS6 / ttyS7 | UART6 = PA12/PA13 e UART7 = PA14/PA15 no teste de fábrica; `uart_fun_mode=2` (modo de UART auxiliar, ex.: TPMS/OBD — significado do 2 não verificado); nenhum processo as abre na coleta | `C/gpio_test.ini:4,5`; `C/FactoryConfig.ini` (`uart_fun_mode`) | não verificado |
+| CAN nativo | **não existe**: `# CONFIG_CAN is not set`; o R40 tem controlador CAN (nó `sun8i-r40-can` no mainline) mas a central só lê CAN pela caixa serial | `cfg:961`; `mainline:sun8i-r40.dtsi:980` | confirmado |
+
+## 5. USB
+
+| Controlador | Papel observado | Fonte | Classe |
+|---|---|---|---|
+| `1c13000.udc-controller` (UDC0/OTG) | dispositivo/OTG; volume `usbhost`; `otg_role` em `usbc0.2` | `R/fstab.sun8iw11p1:21`; `R/init.sun8iw11p1.rc` (`otg_role` em `usbc0.2`); `cfg:2712` | confirmado (existe) / não verificado (conector físico e VBUS) |
+| `1c14000` EHCI0/OHCI0 | host, volume `udisk` (`/mnt/media_rw/udisk`) | `fstab:22-23`; `getprop.txt` (`ro.nwd.usb1.path`) | confirmado |
+| `1c19000` EHCI1/OHCI1 | host, volume `udiskh` (`usb2.path`); `HOST1_PWREN` = PI15 | `fstab:24-25`; `C/gpio_test.ini:9` | confirmado (host) / provável (PI15) |
+| `1c1c000` EHCI2/OHCI2 | host, volume `udisk3` (`usb3.path`) | `fstab:26-27` | confirmado |
+| Gadget | `g_android`/ADB/MTP, VID `1f3a`; `ttyGS0-3` | `S/kernel/tty_drivers.txt:5`; `init.sun8iw11p1.usb.rc` | confirmado |
+| Mapa porta física ↔ controlador | desconhecido | — | não verificado |
+
+## 6. Wi-Fi e Bluetooth
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| **Wi-Fi: XRadio XR829** (SDIO) | `SDIO_ID=0A9E:2282`; `nwd set wifi module : xr829`; `wlan.hardware.info=xradio:xr829`; `XRADIO_HW_REV 1.0`; driver `XR_V02.16.77_HT40_01.31` (2022-12-28); firmware `XR_C09.08.52.75_DBG_02.135 2GHZ HT40`; **somente 2,4 GHz**; SDC3 (`1c12000`), 4 bits, 50 MHz, `wlan.26`; módulos `xr829_core/mac/wlan` | `S/kernel/dmesg.txt:1894,1895,1900,1903,1909-1923`; `getprop.txt:343`; `S/kernel/modules.txt:1,6,7` | **confirmado** |
+| Wi-Fi: Realtek/Broadcom | **não presentes**: `8189es/fs`, `8723bs/bu`, `bcmdhd.ko`, `init.wireless.realtek.rc` e firmwares `rtl8*` são suporte multi-SKU do mesmo ROM; nenhum rastro de probe | `system/vendor/modules`; `system/etc/firmware/` | confirmado (ausência de rastro) |
+| Reset/enable do Wi-Fi | `sunxi-wlan` (rfkill do BSP); GPIO não identificado | `dmesg.txt:1887-1888` | não verificado (GPIO) |
+| Firmware XR829 | `boot_xr829.bin`, `fw_xr829.bin`, `etf_xr829.bin`, `sdd_xr829.bin`, `fw_xr829_bt.bin`, `fw_xr829_bt_sco_hci_uart.bin` (também XR819) | `system/etc/firmware/` | confirmado (arquivos) |
+| **Bluetooth** | do **combo XR829** por UART: serviço `gocsdk_xr829 /dev/ttyS1 1500000`, módulos XR829 carregados com `persist.sys.bluetooth_goc=1`, firmware `fw_xr829_bt_sco_hci_uart.bin`, `persist.bt.sco.uart=true`, `libbt-vendor_uart.so`; kernel **sem** `BT_HCIUART` ⇒ a pilha BT não é o HCI do kernel, é `gocsdk` em userspace. O app `com.bt.bc03` é só a UI/serviço (corrige a leitura "módulo BC03 dedicado" de HARDWARE.md) | `R/init.sun8iw11p1.rc:221,232-235`; `getprop.txt:49,95,107`; `cfg:973` | confirmado (serviço/UART) / provável (BT do próprio XR829, sem dmesg de boot) |
+| SCO/áudio BT | via tinyalsa no próprio `gocsdk_xr829` (`DT_NEEDED libtinyalsa.so`) | `system/bin/gocsdk_xr829` | confirmado |
+
+## 7. Áudio
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| Saída/entrada ativas | `audio.output.active=AUDIO_CODEC,AUDIO_I2S`; `audio.input.active=AUDIO_CODEC` | `getprop.txt:1,2` | confirmado |
+| Codec interno Allwinner | `SND_SUNXI_SOC_INTERNAL_SUN8IW11_AUDIOCODEC` + máquina `SUN8IW11_AUDIO_CODEC`; HAL `audio.primary.t3.so` (tinyalsa) | `cfg:2403`; `system/lib/hw/audio.primary.t3.so` | confirmado (driver) / provável (rota analógica real) |
+| I2S (DAUDIO0) | pinos PB5 MCLK, PB6 BCLK, PB7 LRCK, PB8 DO, PB12 DI; `cfg` `SND_SUNXI_SOC_DAUDIO0_MACHINE`; `persist.sys.i2s=0`, `i2s_config=` vazio na cmdline (chave de fábrica "I2S" = 0 por padrão) ⇒ **I2S externo desligado nesta unidade** (provável) | `C/gpio_test.ini:11-13`; `cfg:2408`; `getprop.txt:115` | provável |
+| DSP AK7604 | driver compilado (`SND_SOC_AK7604`) e nós sysfs previstos (`ak7604-dsp`), mas `sys.nwd.hw.has.dsp=0` ⇒ **ausente** | `cfg:2415`; `R/init.sun8iw11p1.rc:148-154`; `getprop.txt:312` | confirmado (ausente por flag) |
+| Processadores TDA7703 / PT2313 | módulos carregados incondicionalmente (`R/init.sun8iw11p1.rc:196,198`); sem rastro de probe | `modules.txt:8,10` | não verificado (presença) |
+| Amplificador | desconhecido; o kernel tem driver `nwdpower` com `arm_mute` (pino de mute) e `beep` (bip de 30 ms observado no dmesg); GPIO não identificado | `dmesg.txt:184-185` | confirmado (driver e atividade) / não verificado (GPIO) |
+| Microfone | duplo (`persist.sys.nwd.double.mic=1`), `MIC-SW` em PH13 (teste de fábrica), `key_mic_gain=4` | `getprop.txt:125`; `C/gpio_test.ini:3`; `C/FactoryConfig.ini` | provável |
+| Alto-falante dual | `ro.spk_dul.used=false` | `getprop.txt:269` | confirmado |
+
+## 8. Rádio FM/AM
+
+**Chip real: não verificado.** O init carrega `si4754`, `tef6851`, `tda7703`, `rda5807m` e `pt2313` sem condição (`R/init.sun8iw11p1.rc:193-198`), todos aparecem "Live" (`modules.txt:8-12`) e nenhum deixou rastro de probe. O serviço `com.nwd.radio.service` não mantém nenhum `/dev/*` aberto (`S/nwd/fd_com.nwd.radio.service_24430.txt`), o que sugere comando por outra via (MCU/ttyS3 ou módulo). `FactoryConfig.ini`: `key_radio_type=0`, `rds_open=1`. Suporte upstream não cobre nenhum dos chips (§13). O candidato mais provável para a K2001N, a confirmar pelo DT/`/sys/bus/i2c/devices/*/name`, é um dos sintonizadores I2C acima; **não decidir pelo nome do módulo.**
+
+## 9. Câmera de ré e vídeo de entrada
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| Decodificador AHD/CVBS | **PR2000** (decodificador AHD/CVBS): `persist.sys.nwd.hd_camera.ic=pr2000`, `persist.sys.nwd.hacamera.ctrl=pr2000`; serviço `hd_camera_d` disparado por essa propriedade; driver NWD **embutido** no kernel (`pr2000_i2c_txdata`, `pr2000_reg_store`, `pr2000_color_control_store`) | `getprop.txt:127,128`; `R/init.sun8iw11p1.rc:598-605`; `K@7739012` | **confirmado** |
+| Alternativas aceitas pelo firmware | `tp9950`, `xs9950`, `pr1000`, `nvp6114`, `nvp6124`, `nvp-two` (`camera_standard.ini`, strings do kernel) | `C/camera_standard.ini:1-3`; `K@9335629` | confirmado (suportadas) / descartadas para esta unidade |
+| Formatos | `AHD720P-25/30Hz, AHD1080P-25/30Hz, TVI720P-30Hz, CVBS NTSC/PAL`; `key_hd_backcar_standard=1` (AHD), `camera_signal_fmt=0x03`, `csi_config=0x05` | `C/camera_standard.ini:3`; `C/FactoryConfig.ini`; `cmdline` | confirmado (config) |
+| Caminho no SoC | **CSI1** provável (`csi1_mclk_flag=open`; `force_csi1_mclk_*` no driver); TVD (CVBS analógico) também compilado (`CONFIG_VIDEO_SUNXI_TVD`); qual alimenta `car_reverse` nesta unidade: não verificado | `cmdline`; `K@7739039`; `cfg:2228` | provável |
+| Evento de ré | input `car_reverse.19` (`Phys=input/backcar`, `KEY=3`) + `CONFIG_VIDEO_SUNXI_CAR_REVERSE`; GPIO de ré: não identificado | `S/kernel/input_devs.txt:12-21`; `cfg:2231` | confirmado (driver/evento) / não verificado (GPIO) |
+| Sensores CMOS (`ar0330`, `gt2005`, `hi253`, `imx214`, `t8et5`) | módulos de outras SKUs; `hi253.ko` é carregado incondicionalmente em `init.device.rc` | `R/init.device.rc`; `vendor/modules` | confirmado (carga) / sem uso real (provável) |
+| 360°/DVR | `en_360view=0x00` (desligado), `com.nwd.preview360` instalado | `cmdline`; APK | confirmado (desligado) |
+
+## 10. Teclas, IR e botões
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| Volante / painel (ADC) | `nwd_ad_key` (módulo `nwd_ad_key`, "sunxi-gpadc driver", input `nwd_ad_key`, `KEY=80000000`); tabelas de teclas AD em `C/panel/*.txt` (ex.: `A20_64PIN_GB_New.txt`: POWER, HOME, BACK, VOL±, SEEK±, MUTE, EQ…, canais AD `0x0e`/`0x0f` para os encoders) — **não são o LCD** | `S/kernel/input_devs.txt:74-82`; `C/panel/A20_64PIN_GB_New.txt`; `C/FactoryConfig.ini` (`panel=…`) | confirmado |
+| LRADC do SoC | `sunxi-keyboard` (input), usado por U-Boot para recovery/fastboot | `input_devs.txt:42-51`; `env.img` | confirmado |
+| Receptor IR | `sunxi_ir_recv` em `1c21800.ir` (IR0) | `input_devs.txt:52-61` | confirmado |
+| Botão de energia do PMIC | `axp22-powerkey` | `input_devs.txt:63-72` | confirmado |
+| `ipod_detect`, `arm_mute_fun` | inputs virtuais NWD (MFi / mute do ARM) | `input_devs.txt:22-41` | confirmado |
+
+## 11. GPIOs e sinais do carro
+
+| Sinal | O que se sabe | Fonte | Classe |
+|---|---|---|---|
+| ACC / ignição | a central **não** lê ACC por GPIO identificado no ARM: o ciclo de energia passa pelo MCU (`ro.recovery.mode=mcu`, `sys.nwd.mcu.state=1`, `sys.nwd.power.on`); GPIO: nenhum | `getprop.txt:259,316` | provável (via MCU) / não verificado (GPIO) |
+| Ré | input `car_reverse.19`; GPIO desconhecido; no dtsi do BSP o nó existe | `input_devs.txt:12` | confirmado (evento) / não verificado (GPIO) |
+| ILL (iluminação) | **sem evidência** nos insumos (nenhum `illum`/`ill` em getprop, rc ou teste de fábrica) | — | não verificado |
+| Mute do ARM / bip | `nwdpower` (`arm_mute_store`, `beep_work_*`), input `arm_mute_fun` | `dmesg.txt:184-185`; `input_devs.txt:32` | confirmado (driver) / não verificado (GPIO) |
+| Mapa de teste de fábrica (pino do conector ↔ GPIO) | TWI3 PI0/PI1; LCD_EN/RST PH25/PH26; MIC-SW PH13; EINT29 PH11; UART6 PA12/13; UART7 PA14/15; UART4 PH4/5; EINT12/14/15/16/17/19/20 = PH12/14/15/16/17/19/20; HOST1_PWREN PI15; I2S PB5-8,PB12; INT1/INT2 PH9/PH10; PWM1 PB3; PWM2 PH6 | `C/gpio_test.ini:1-15` (e `gpio_test_T3L.ini`) | confirmado (conteúdo do arquivo) / provável (significado dos nomes) |
+
+## 12. Energia, térmico e demais blocos
+
+| Item | Valor | Fonte | Classe |
+|---|---|---|---|
+| PMIC | **AXP22x** em TWI0, endereço `0x34` (input `axp22-powerkey` em `0-0034`); `CONFIG_AW_AXP22`; variante (AXP221/221s/227): não verificado. `nwdpower` ajusta DCDC1 (`nwd_set_dcdc1_vol`) | `input_devs.txt:63`; `cfg:1853`; string `nwd_set_dcdc1_vol` no kernel (grep em `boot/kernel`) | confirmado (existe) / não verificado (variante) |
+| Térmico | `sunxi-ths` (input0), `SUN8IW11P1_THERMAL`, gerência step-wise | `input_devs.txt:2`; `cfg:1994` | confirmado |
+| RTC | `RTC_DRV_SUNXI`; wakealarm via MCU | `cfg`; `R/init.common.rc` | provável |
+| Ethernet | `SUNXI_GMAC` compilado; sem uso observado | `cfg:1272` | não verificado |
+| Versão de hardware da placa | `sys.nwd.gps-hw.version=0x40` (lido de `/sys/devices/platform/sw-board-ctrl/hw_ver`) ⇒ placa "hw 0x40" | `getprop.txt:311`; `system/bin/check_and_start_gps.sh` | confirmado (valor) |
+| GNSS | **ZKW AT6558R** em ttyS2, `gps.zkwAT6558R.so`; (laço de CPU do serviço já observado em outro relatório) | `getprop.txt:126`; `system/etc/zsgps.conf` | confirmado |
+| Modem 3G/4G | suporte a vários modems USB (`WM_3G` configurado; `rild` desabilitado) — sem modem ligado | `getprop.txt:131`; `R/init.sun8iw11p1.rc` | confirmado (configuração) |
+| iPod/MFi | `ipod`, `mfi_det` (desabilitados) | `R/init.sun8iw11p1.rc` | confirmado |
+
+## 13. Correlação com o suporte upstream do R40 (`mainline:` v6.12.120, árvore local)
+
+Árvore pinada em `rom/a10/kernel/build_kernel.sh` (tag `v6.12.120`, commit `fa3ff5a9…`). Fonte: `arch/arm/boot/dts/allwinner/sun8i-r40.dtsi` (1328 linhas) e drivers citados. **Nada abaixo foi buscado na web**; o link oficial do dtsi está em `docs/308OS_FIRMWARE_ANDROID_RECENTE_CLAUDE_CODE.md` §Referências.
+
+| Bloco da K2001N | Mainline v6.12.120 | Situação para a K2001N |
+|---|---|---|
+| CPU/GIC/timers/PMU | `cpu0-3`, `gic-400`, `armv7-timer`, `cortex-a7-pmu` no dtsi | pronto |
+| Clock/reset (CCU), pinctrl, DMA, RTC, WDT | `sun8i-r40-ccu`, `-pinctrl`, `-dma`, `-rtc` | pronto |
+| UARTs 0–7, I2C 0–4, SPI 0–3 | 8× `snps,dw-apb-uart`, 5× `sun6i-a31-i2c`, 4× `sun8i-r40-spi` | pronto (pinmux de UART1/6 e I2C: conferir) |
+| eMMC / SD / SDIO | `sun8i-r40-mmc` (SDC0/1/3) e **`sun8i-r40-emmc`** (SDC2 `1c11000`) | pronto; reguladores do PMIC por definir |
+| PMIC AXP22x | `axp20x.c` (AXP221/223), regulator `axp20x-regulator.c`; precedente: `sun8i-t3-cqa3t-bv3.dts` usa `x-powers,axp221` | pronto (variante a confirmar) |
+| USB host EHCI/OHCI | só **`ehci1/ohci1` (`1c19000`) e `ehci2/ohci2` (`1c1c000`)** | **falta** o host 0 (`1c14000`) e o **OTG/UDC0 (`1c13000`)**: nenhum nó `musb`/`usb_otg` no dtsi (o driver `musb/sunxi.c` não tem entrada `r40`); precisa de nós novos |
+| USB PHY | `sun8i-r40-usb-phy` (`1c13400`, 3 PHYs) | pronto |
+| Display Engine 2 (mixer0/1, DI) | `sun8i-r40-display-engine`, `de2-mixer-0/1`, `deinterlace`; driver `sun8i_mixer.c` | pronto; **G2D**: sem nó no dtsi |
+| **TCON-LCD (LVDS/RGB do painel)** | **ausente**: o dtsi só tem `tcon-top` e **2× `tcon-tv`**; `sun4i_tcon.c` não tem entrada `sun8i-r40-tcon-lcd` (só `a83t-tcon-lcd`, `d1-tcon-lcd`…) | **falta o bloco mais importante**: precisa nó `tcon-lcd` do R40 + quirk no driver `sun4i_tcon.c` + painel LVDS no DT (o driver `sun4i_lvds.c` existe) |
+| HDMI | `sun8i-r40-dw-hdmi` + `hdmi-phy` | pronto (não usado) |
+| GPU Mali-400 | nó `sun8i-r40-mali` (`arm,mali-400`) + `drivers/gpu/drm/lima` (`lima_drv.c:478`) | pronto em kernel; userspace Mesa `lima` ([docs.mesa3d.org/drivers/lima.html]) — desempenho/estabilidade no Android: não verificado |
+| Decodificação de vídeo | `sun8i-r40-video-engine` + `staging/media/sunxi/cedrus` (`variant sun8i_r40`) | pronto em kernel (staging); codecs úteis (H.264/MPEG-2/H.265?): não verificado |
+| Rede cabeada | `sun8i-r40-gmac` + `dwmac-sun8i.c` | pronto (não usado) |
+| Térmico | `sun8i-r40-ths` + `sun8i_thermal.c` | pronto |
+| IR | `sun8i-r40-ir` (×2) + `sunxi-cir.c` | pronto |
+| I2S | 3× `sun8i-r40-i2s` (fallback `sun8i-h3-i2s`) + `sun4i-i2s.c` | pronto |
+| **Codec de áudio interno** | **ausente**: `sun4i-codec.c` lista A10/A31/A20/A23/H3/V3s, **não o R40**; sem nó no dtsi | **falta** (ou usar só I2S + amplificador externo, caso a placa tenha) |
+| **LRADC/KEYADC (teclas do volante via `nwd_ad_key`/`sunxi-keyboard`)** | **ausente**: nenhum nó; `sun4i-lradc-keys.c` não lista o R40 | **falta** nó + compat |
+| **GPADC** | **ausente** (só THS) | **falta** |
+| PWM (backlight) | sem nó PWM no dtsi do R40; `pwm-sun4i.c` sem compat `r40` | **falta** |
+| **CSI/TVD (câmera de ré)** | `csi0` (`sun8i-r40-csi0` → `sun7i-a20-csi0`, driver `sun4i-csi`, só 1 canal parallel); **sem CSI1 e sem TVD** | **falta**: CSI1 e o TVD (CVBS) não existem upstream; o decodificador **PR2000** não tem driver no mainline (`drivers/media/i2c` só tem `tvp*`, `adv*`, `tw99*`, `saa71*`, `isl7998x`…). Maior bloco novo |
+| Toque Goodix GT9xx | `drivers/input/touchscreen/goodix.c` (GT911/927/9271…) | pronto (endereço/IRQ/reset via DT) |
+| Wi-Fi XR829 | **nenhum** driver `xradio`/`xr829` na árvore (verificado por busca) | **falta**: portar o driver GPL do BSP (fonte não obtida) |
+| Bluetooth do XR829 | `gocsdk_xr829` userspace; kernel sem HCI UART | **falta** pilha (HCI UART + `fw_xr829_bt*.bin`) |
+| Rádio FM/áudio externo | `radio-si476x`, `si4713`, `tef6862`, `tea5764`, `tda7419` — **nenhum** dos chips do BSP (`si4754`, `tef6851`, `tda7703`, `rda5807m`, `pt2313`, `qn8035`) | **falta** (e a presença real ainda é desconhecida) |
+| MCU NWD (ttyS3) / CAN (ttyS4) | só UART genérica: o protocolo é userspace | sem driver de kernel |
+| Placas T3 de referência | `sun8i-t3-cqa3t-bv3.dts` (T3 + AXP221, eMMC 8 bits em mmc2, HDMI) | boa base do DTS; **sem painel LCD** |
+
+## 14. Correções às tabelas anteriores
+
+1. `HARDWARE.md` "VFPv3 + NEON": o `cpuinfo` mostra **VFPv4**, `idiva/idivt`.
+2. `HARDWARE.md` "Bluetooth: com.bt.bc03 módulo serial": o BT é o **combo XR829** em `ttyS1` (§6); `BC03` é nome de app.
+3. ADR-011 / rascunho DTS: "descrição da placa vem do script.bin do backup" — **não procede** (§0); a placa só se descreve com a leitura da área bruta/DT.
+4. `rom/a10/kernel/sun8i-t3-k2001n.dts`: o eMMC em `mmc2` (SDC2) fica como **provável** (§1); o rascunho está coerente com isso.
+5. A cmdline mostra `selinux=permissive` no `env.img` e `androidboot.selinux=disabled` na cmdline real; o kernel nem tem SELinux (`cfg:3368`).
+
+## 15. Lacunas ordenadas por impacto no primeiro boot de bancada
+
+1. DTB/boot_package (pinagem, DRAM, painel, TCON): **bloqueia** console→tela→toque.
+2. TCON-LCD do R40 ausente no mainline (trabalho de kernel, não de dados).
+3. Painel exato e timings.
+4. Pinos de UART1/2/3/4 (a pinagem do BSP pode diferir do mux padrão do mainline).
+5. Chip de rádio, amplificador, GPIOs de ré/mute/ACC/ILL.
+6. Origem do reset/enable do XR829 e do 5 V dos hosts USB.
