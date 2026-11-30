@@ -1,0 +1,119 @@
+# A10 — Trilha Android 10: primeiro alvo compilável (kernel mainline para o R40)
+
+Estado em 2026-11-30. Escopo: `rom/a10/`. Fase OFFLINE: nada aqui foi executado na central nem gravado em dispositivo.
+
+> **Rótulo do resultado: kernel mainline compilado, NUNCA bootado na K2001N.**
+> Os `.dtb` e o `zImage` são artefatos de build. Não há evidência de que bootem na placa.
+
+## 1. Estratégia
+
+- Não existe BSP Android 10 verificável para a K2001N (ver `docs/308OS_FIRMWARE_ANDROID_RECENTE_CLAUDE_CODE.md` §2). A trilha é, portanto, um **port**: kernel + definição de hardware (DTS) + (futuro) device tree do AOSP.
+- Primeiro alvo reproduzível e barato: **kernel Linux mainline para o R40** (o Allwinner T3 usa o mesmo SoC; o mainline já traz `sun8i-r40.dtsi` e uma placa T3 de referência, `sun8i-t3-cqa3t-bv3.dts`).
+- AOSP completo **não foi sincronizado** (ver §6, bloqueio de disco).
+
+## 2. Escolha da versão e da base (decisão pendente do arquiteto)
+
+**Versão escolhida para o primeiro alvo: `v6.12.120`** (série LTS 6.12). Tag anotada `365082d7753d7bc2c5abe62252acfc50e1aaf8d7`, **commit `fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7`** (`git rev-parse HEAD` e `v6.12.120^{}` conferidos iguais; o script aborta se divergir). Fonte: `git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git`. Também existe a série 6.18 (última tag vista: `v6.18.66`); não foi avaliada além da existência. Datas de fim de suporte não foram verificadas e não são citadas.
+
+Justificativa de 6.12: LTS recente, compila limpo com o GCC 15.2 do Ubuntu 26.04 (0 avisos no log), e traz na árvore `sunxi_defconfig`, `sun8i-r40.dtsi`, `DRM_LIMA`, `DRM_SUN4I/SUN8I_MIXER/TCON_TOP`, `ANDROID_BINDER_IPC/BINDERFS` e `DMABUF_HEAPS` (verificados nos Kconfig e no `.config`).
+
+### Comparação medida das duas bases
+
+Árvore Android inspecionada: `android.googlesource.com/kernel/common`, branch `deprecated/android-4.19-q-release`, HEAD `39793952000376f86462e9cfc33766da2aa57084` (Makefile: 4.19.71; só a lista de arquivos foi obtida, sem checkout completo).
+
+| Item | mainline 6.12.120 | android-common 4.19-q |
+| --- | --- | --- |
+| `sun8i-r40.dtsi`, CCU R40, `sun8i_tcon_top`, `sun8i_mixer` | sim (confirmado) | sim (confirmado) |
+| `drivers/gpu/drm/lima` (Mali-400 open source) | **sim** (confirmado) | **não** (0 arquivos lima/panfrost) |
+| `drivers/staging/android/ashmem.c` | **não** | **sim** |
+| ION (`staging/android/ion`) | **não** | **sim** |
+| Binder / binderfs | sim | binder sim (binderfs: não verificado) |
+| Placa T3 de referência (`sun8i-t3-cqa3t-bv3`) | sim | não verificado |
+
+Consequência (provável: o userspace do Android 10 usa `/dev/ashmem` e ION; **não verificado nas fontes do AOSP 10**, que não foram baixadas):
+
+- Mainline = base de **hardware** (GPU via Lima, display do R40) que **perde a ABI de kernel do Android 10** (ashmem, ION). Seria preciso portar ashmem para fora da árvore e substituir/ajustar ION (DMABUF heaps) — trabalho não estimado.
+- android-common 4.19 = base **Android** (ashmem/ION nativos) que **não tem driver livre para a Mali-400**: o caminho seria o driver Mali proprietário do BSP 3.10 (não disponível/verificado) — não viável hoje.
+- O kernel GKI do Android 10 não existe para 32 bits (GKI é arm64/x86_64; provável, não verificado nesta sessão). O R40 (ARMv7) usa kernel "legado" de qualquer forma.
+
+**Recomendação (provável, para o arquiteto confirmar):** começar pelo **mainline 6.12 como base de hardware** para o bring-up (boot, console, eMMC, USB, tela via Lima), tratando a camada Android (ashmem/ION ou gralloc com DMABUF heaps) como um segundo passo separado. Se o AOSP 10 exigir ashmem/ION de forma inegociável, reavaliar a trilha com Android 11+ (userspace com memfd/DMABUF heaps — não verificado).
+
+## 3. O que foi compilado
+
+| Item | Valor |
+| --- | --- |
+| Alvo | ARM 32 bits, `sunxi_defconfig` + `rom/a10/kernel/k2001n.config` (`ARM_LPAE` desligado; 2 GB usam HIGHMEM) |
+| Toolchain | `gcc-arm-linux-gnueabihf 4:15.2.0-5ubuntu1` (`arm-linux-gnueabihf-gcc 15.2.0`, Ubuntu 26.04.1), `dtc 1.7.2` |
+| Tempo | build do zero: **366 s** (`make -j8`, 16 CPUs / ~7 GB RAM; só `zImage` + `dtbs`, sem módulos) |
+| Espaço (disco do WSL) | árvore `/root/k2001n/linux-6.12.120` 1,9 GB; saída de build 339 MB; artefatos ≈ 6,7 MB |
+| Reprodutibilidade | `KBUILD_BUILD_TIMESTAMP/USER/HOST` fixos; tag + commit fixos; checagem dos símbolos do fragmento no `.config` final |
+
+SHA-256 (corrida 1; `SHA256SUMS` completo em `firmware/builds/a10-kernel/`, ignorado pelo Git):
+
+```
+d1ab734ed9315459272459952e26c55b08060c5dfaf9a2796a9529d9c32f28f9  zImage
+f3dda6e1a31fbe5a0d365ebeec23d6006ab170a1f20d99c76f7878b3bb2bd19a  sun8i-r40-bananapi-m2-ultra.dtb
+1e18e39196d7f1df9ef397329ee4e842dc50d806bba66a314d0f799eb8788548  sun8i-r40-oka40i-c.dtb
+3d3355a15793605f742c6a74d964db21569e4875676e0ec49d017c6827f9232b  sun8i-t3-cqa3t-bv3.dtb
+853943e12f0428d307712cfacd8378f1aa393cb08d6917466cb31d0422852488  sun8i-t3-k2001n.dtb
+bdd1bad4038a2f5f6882d55dbcbf008375272c64beb82cba16eef2db83f3e86c  config-6.12.120-k2001n
+```
+
+`BUILD_INFO.txt` contém o tempo de build e muda a cada execução; fica fora da comparação de reprodutibilidade.
+
+### 3.1 Reprodutibilidade
+
+Segunda compilação do zero (mesmo caminho `/root/k2001n/out/build`, mesma máquina, 375 s) gerou **SHA-256 idênticos** para `zImage`, todos os `.dtb` e o `config`. A reprodutibilidade foi comprovada só nesse cenário (mesmo caminho/toolchain); em outra máquina ou caminho não foi testada.
+
+### 3.2 Notas sobre o fragmento de config
+
+- ashmem e `CONFIG_ANDROID` **não existem** no 6.12; o fragmento usa `ANDROID_BINDER_IPC`, `ANDROID_BINDERFS`, `ANDROID_BINDER_DEVICES`, `MEMFD_CREATE`, `DMABUF_HEAPS*`, `CMA`, cgroups, `PSI`, `SECURITY_SELINUX` etc.
+- `CFG80211`/`MAC80211` só entram com `WIRELESS`/`WLAN` ligados: a primeira execução do script falhou por isso (o merge descartou os símbolos em silêncio), o que mostrou a utilidade da checagem. O chip Wi-Fi da K2001N **não é verificado**.
+- Só o suporte de kernel ao SELinux foi ativado; nada de enforcing validado.
+
+## 4. DTS da placa (rascunho)
+
+`rom/a10/kernel/sun8i-t3-k2001n.dts` — **RASCUNHO NÃO BOOTADO**. Compila com o `dtc` (`sun8i-t3-k2001n.dtb`, 20 437 bytes).
+
+- Confirmado: console `ttyS0` a 115200 (env da central), 2 GB de RAM, SoC T3/R40.
+- Provável: eMMC no `mmc2`, 8 bits, não removível; UART0 em PB22/PB23 (único mux de UART0 no `sun8i-r40.dtsi`).
+- TODO / não verificado: PMIC e reguladores (`vmmc/vqmmc` do eMMC), LCD 1024×600, backlight, toque, Wi-Fi/Bluetooth, USB host/OTG (VBUS), áudio, GPS, MCU, câmera, ACC. A pinagem deve vir da matriz de hardware (decodificação do `script.bin/fex` por outro agente; este rascunho não depende dela).
+- O `compatible` `"nwd,k2001n"` é um **nome provisório inventado para o rascunho**, não um identificador oficial.
+
+## 5. Como reproduzir
+
+Dentro do WSL (Ubuntu), como root; sempre no disco do WSL, nunca em `/mnt/c`:
+
+```
+apt-get install -y build-essential gcc-arm-linux-gnueabihf bc bison flex libssl-dev libelf-dev u-boot-tools device-tree-compiler git lz4
+bash /mnt/c/308OS/rom/a10/kernel/build_kernel.sh
+```
+
+O script clona raso a tag fixa em `/root/k2001n/`, valida o commit, instala o DTS temporariamente na árvore (revertido ao sair), faz `sunxi_defconfig` + merge do fragmento + `olddefconfig`, aborta se algum símbolo do fragmento não estiver no `.config`, compila (`JOBS`, padrão 8) e copia os artefatos para `firmware/builds/a10-kernel/` (variável `DEST`; vazio desativa a cópia).
+
+## 6. Estimativa para AOSP 10 e bloqueio de disco
+
+Fonte: `source.android.com/docs/setup/start/requirements` (página "Set up for AOSP development (9.0 or later)", obtida em 2026-11-30). **A página atual não é específica do Android 10**; valores de versões antigas podem diferir (não verificado).
+
+| Recurso | Requisito oficial | Esta máquina |
+| --- | --- | --- |
+| Disco | ≥ 400 GB (250 GB checkout + 150 GB build); mirror exige mais | C: com **47 GB livres**; o disco virtual do WSL (1 TB aparente) fica sobre o C:, então os "955 GB livres" vistos no WSL são enganosos |
+| RAM | ≥ 64 GB (Google usa 72 núcleos/64 GB) | ~7 GB no WSL |
+| Tempo | ~40 min full build (72 núcleos/64 GB); ~6 h (6 núcleos/64 GB) | 16 CPUs, RAM muito abaixo do mínimo: swap pesado ou falha; tempo não estimado |
+| SO | Linux 64 bits, glibc ≥ 2.17 | WSL2 (suporte oficial: não verificado) |
+
+**Bloqueio declarado:** AOSP 10 completo **não cabe** (47 GB livres vs. 400 GB) e a RAM é insuficiente. Para continuar: SSD externo ≥ 500 GB (preferir 1 TB; ligado ao WSL ou a uma máquina Linux dedicada) ou liberação de espaço no C:, e idealmente 32–64 GB de RAM. Checkout parcial/raso não foi avaliado e não resolve RAM nem o espaço do build.
+
+## 7. Próximo alvo proposto (NÃO executar sem acesso físico e autorização)
+
+**Boot do kernel por cartão SD, sem tocar no eMMC**, como teste reversível de bancada:
+
+- Premissa **provável (não verificada)**: o BROM do R40 tenta o cartão SD (MMC0) antes do eMMC. Se a K2001N expõe um slot SD, um cartão com bootloader + `zImage` + DTB poderia iniciar sem alterar o eMMC.
+- Dependências não resolvidas: (1) o U-Boot do R40 exige parâmetros de DRAM da K2001N (desconhecidos); (2) slot SD físico acessível e pinagem do UART de depuração; (3) pinagem real no DTS (matriz de hardware); (4) autorização expressa do dono e do arquiteto, e ADR cobrindo qualquer escrita (apenas no cartão SD, nunca no eMMC).
+- Alternativa a avaliar: boot via FEL (USB), já em pesquisa no projeto; também exige acesso físico.
+- Critério de sucesso mínimo: mensagens do kernel pelo UART0 (115200) e `mmc2` enumerando o eMMC **somente leitura**. Nada de Android, nada de escrita no eMMC.
+
+## 8. Observações
+
+- O Makefile da árvore do kernel é alterado só durante o build e revertido (`trap`).
+- Os `.dtb` de outras placas (`bananapi-m2-ultra`, `oka40i-c`, `cqa3t-bv3`) saem junto apenas como referência de comparação e **não representam a K2001N**.

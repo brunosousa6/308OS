@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * RASCUNHO NAO BOOTADO; pinagem a confirmar pela matriz de hardware
+ * (outro agente decodifica o script.bin/fex em paralelo; este arquivo NAO
+ * depende dele).
+ *
+ * Central Peugeot 308 "K2001N" (Allwinner T3 = R40, sun8i-r40 no mainline).
+ * Alvo: kernel mainline v6.12.x (ver docs/firmware/A10_BUILD.md).
+ *
+ * Classificacao dos fatos usados aqui:
+ *  - confirmado (docs/diagnostico_inicial.md): console ttyS0 a 115200
+ *    ("console=ttyS0,115200" no env); 2 GB de RAM; SoC T3/R40 (sun8i-r40).
+ *  - provavel: eMMC no controlador mmc2 com barramento de 8 bits (e o
+ *    controlador eMMC padrao do R40); UART0 nos pinos PB22/PB23 (unico
+ *    mux de UART0 definido no sun8i-r40.dtsi).
+ *  - NAO VERIFICADO / TODO: PMIC e reguladores (vmmc/vqmmc do eMMC), LCD
+ *    1024x600 (TCON/LVDS/RGB, backlight), toque (controlador, I2C, IRQ),
+ *    Wi-Fi/Bluetooth (modulo, SDIO ou USB), USB host/OTG (VBUS), audio,
+ *    GPS, MCU, camera, GPIOs de ACC.
+ *
+ * Este .dts so e valido sintaticamente (dtc). Nenhum teste em hardware.
+ */
+
+/dts-v1/;
+
+#include "sun8i-r40.dtsi"
+
+/ {
+	model = "Peugeot 308 K2001N (NWD) - rascunho 308 OS";
+	/* Mesmo padrao de sun8i-t3-cqa3t-bv3.dts: T3 e compativel com o R40. */
+	compatible = "nwd,k2001n", "allwinner,sun8i-t3",
+		     "allwinner,sun8i-r40";
+
+	aliases {
+		serial0 = &uart0;
+		/* TODO: aliases de mmc/ethernet/i2c conforme a matriz de hardware. */
+	};
+
+	chosen {
+		/* Confirmado: console=ttyS0,115200 no env da central. */
+		stdout-path = "serial0:115200n8";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		/* Confirmado: 2 GB. O U-Boot normalmente sobrescreve este no. */
+		reg = <0x40000000 0x80000000>;
+	};
+};
+
+&uart0 {
+	/* Provavel: PB22/PB23 (unico mux de UART0 no R40). */
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pb_pins>;
+	status = "okay";
+};
+
+&mmc2 {
+	/* Provavel: eMMC no mmc2, 8 bits, nao removivel. */
+	bus-width = <8>;
+	non-removable;
+	/*
+	 * TODO: vmmc-supply/vqmmc-supply = reguladores do PMIC da K2001N
+	 * (nao identificados). Sem eles o kernel nao controla a tensao do eMMC;
+	 * depende do estado deixado pelo bootloader.
+	 */
+	status = "okay";
+};
+
+/* TODO (nao verificado): LCD 1024x600 - &de, &tcon_lcd0, painel/LVDS, backlight. */
+/* TODO (nao verificado): toque capacitivo - &i2cN, IRQ/reset GPIOs. */
+/* TODO (nao verificado): Wi-Fi/BT - &mmc1 (SDIO) ou &ehciN/&ohciN (USB), pwrseq. */
+/* TODO (nao verificado): USB - &usbphy, &ehci1/&ehci2/&ohci1/&ohci2, &usb_otg, VBUS. */
+/* TODO (nao verificado): PMIC (AXP?) e reguladores. */
