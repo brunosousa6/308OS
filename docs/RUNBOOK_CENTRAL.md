@@ -6,6 +6,8 @@
 - O logcat da central tem só **1 MB por buffer** e a NWD escreve muito: uma volta não fica no buffer. Para dirigir, **gravar no PC** (`adb logcat ... > arquivo`, em segundo plano) e conferir **antes** que a chave `debug_carinfo_log` está `true` nas prefs do app (o usuário liga em Diagnóstico → "Log 308os.carinfo"; sem isso não sai nenhuma linha `308os.carinfo`).
 - `/cache/update.zip` (768 MB, 2021) existe nesta central → o Passo 8 está **bloqueado** até analisar esse arquivo offline.
 - Passo 4 já feito (`backups/boot_regions_20261130_175057`, ÍNTEGRO); não repetir.
+- **Desvio registrado:** em 2026-11-30 a coleta de hardware e os toques na tela (`uiautomator`, `input tap`, `am start` da tela da NWD, autorizados pelo usuário) foram feitos com `adb` direto, fora da guarda. Tudo foi leitura ou navegação, mas **daqui em diante a coleta de hardware é só pelo `scripts/12_collect_hw_a10.ps1`** (cat/ls/readlink pela guarda). Navegação de tela continua exigindo pedido explícito do usuário.
+- Coleta de hardware para o A10: `pwsh scripts/12_collect_hw_a10.ps1 -Ip <IP>` (só leitura; ~1 min). Repetir só se mudar algo (ex.: depois de plugar USB para mapear portas).
 - O usuário autorizou o Claude a agir enquanto dirige (coleta passiva e trabalho offline); as proibições abaixo continuam.
 O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
 Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.

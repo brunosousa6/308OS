@@ -475,6 +475,21 @@ Assert ($r.Code -eq 0 -and $bj.read_only -and @($bj.items | Where-Object { $_.st
 $r = Invoke-308Test '11_read_boot_regions.ps1' @('-Simulate', '-Authorize', '-HeadMiB', '1', '-OutRoot', $br)
 Assert ($r.Code -eq 0 -and $r.Out -match 'SIMULA') '11 -Simulate: roda e se declara simulado'
 
+Write-Host "`n12_collect_hw_a10 (só leitura, ADR-011)"
+$hs = Join-Path $tmp 'hw12_dry'
+$r = Invoke-308Test '12_collect_hw_a10.ps1' @('-DryRun', '-SessionDir', $hs)
+$hj = Get-Content (Join-Path $hs 'hw_a10\manifest.json') -Raw | ConvertFrom-Json
+Assert ($r.Code -eq 0 -and $hj.read_only -and @($hj.items).Count -ge 20 -and -not @($hj.items | Where-Object { $_.status -ne 'dry-run' }).Count) '12 -DryRun: todos os itens dry-run, read_only'
+Assert (-not ($r.Out -match 'BLOQUEADO|bloqueado pela prote')) '12 -DryRun: a guarda aceita todos os comandos'
+$src12 = Get-Content (Join-Path $PSScriptRoot '..\scripts\12_collect_hw_a10.ps1') -Raw
+$cmds12 = [regex]::Matches($src12, "^\s*'[a-z0-9_]+'\s*=\s*'([^']+)'", 'Multiline') | ForEach-Object { $_.Groups[1].Value }
+Assert ($cmds12.Count -ge 20 -and -not ($cmds12 | Where-Object { $_ -notmatch '^(cat|ls|readlink) ' })) '12: só cat/ls/readlink'
+Assert (-not ($cmds12 | Where-Object { -not (Test-308SafeCommand "$_ 2>&1").Safe })) '12: todos os comandos passam por Test-308SafeCommand'
+$hs2 = Join-Path $tmp 'hw12_sim'
+$r = Invoke-308Test '12_collect_hw_a10.ps1' @('-Simulate', '-SessionDir', $hs2)
+$hj2 = Get-Content (Join-Path $hs2 'hw_a10\manifest.json') -Raw | ConvertFrom-Json
+Assert ($r.Code -eq 0 -and $hj2.simulated -and -not @($hj2.items | Where-Object { $_.status -ne 'simulated' }).Count) '12 -Simulate: tudo marcado simulated'
+
 Remove-Item -Recurse -Force $tmp
 Write-Host ("`n{0} passaram, {1} falharam" -f $script:pass, $script:fail)
 if ($script:fail) { exit 1 } else { exit 0 }
