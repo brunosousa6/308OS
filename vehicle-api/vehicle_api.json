@@ -51,6 +51,36 @@
       { "id": "board.belt_passenger", "carinfo": "mFrontRightSafetyBelt", "parcel_index": 37, "scale": "bit4 de d1 (sub 6)", "unit": "0/1 bruto; sentido do bit não verificado", "sentinel": "-1" }
     ]
   },
+  "metric_selection": {
+    "_comment": "Seleção de fonte POR MÉTRICA do computador de bordo (CAN primeiro). Aditivo: não altera 'signals' nem 'nwd_board'. Implementação Java: br.os308.shell.vehicle.BoardModel/TripEstimator (testes BoardModelTest). Os limiares abaixo são do PROJETO (plausibilidade/premissa), não medidos no carro: NÃO VERIFICADO em hardware.",
+    "priority": ["can", "obd2", "estimated", "none"],
+    "origin_labels": { "can": "CAN", "obd2": "OBD-II", "estimated": "Estimado", "simulated": "SIMULADO", "none": "—" },
+    "rules": [
+      "por métrica: CAN (nwd_can) se válido e atual; senão OBD-II (snapshot do provider OBD); senão Estimado (só onde permitido abaixo); senão '—'",
+      "fonte simulada (simulated=true) SEMPRE é rotulada SIMULADO, mesmo com transporte CAN/OBD ou estimada; dado simulado nunca aparece como real",
+      "fonte real sem id conhecido (nwd_can, obd2_*) é ignorada",
+      "valor fora da faixa [min,max] do sinal é inválido; snapshot mais velho que snapshot_max_age_ms não vale; o CAN já entrega null + id em stale após nwd_board.stale_ms",
+      "perdendo todas as fontes, o último valor válido fica visível por hold_ms, marcado 'vencido há N s' (exceto consumo instantâneo: '—')",
+      "consumo SEMPRE em km/L; L/100 km só converte se positivo, finito e >= min_l100; velocidade <= stopped_kmh, leitura vencida ou cálculo inválido => '—'",
+      "valores board.* da NWD têm unidade NÃO declarada: nunca viram km/L, km ou autonomia; só aparecem como nota 'bruto N (unidade n/d)' quando a métrica fica sem valor",
+      "estimativa por OBD-II exige velocidade E MAF válidas e atuais (mesmo snapshot); sai rotulada Estimado",
+      "média e distância estimadas vêm da viagem local do Shell (identidade própria, independe do Trip A/B do painel e só acumula com o Shell aberto); média só após estimation.min_base_km com velocidade e MAF válidas",
+      "autonomia não tem estimativa: sem base validada (capacidade do tanque e nível de combustível não verificados) fica '—'"
+    ],
+    "freshness": { "snapshot_max_age_ms": 3000, "hold_ms": 30000, "can_stale_ms": 30000 },
+    "consumption": { "unit": "km/L", "min_l100": 0.5, "stopped_kmh": 3.0 },
+    "estimation": { "afr": 14.7, "fuel_density_g_per_l": 740, "maf_max_gs": 300, "min_base_km": 2.0, "max_gap_ms": 5000, "fuel_assumption": "gasolina (premissa de projeto, igual a SimulatedVehicleProvider e toolkit/vehicle.py); etanol/E27 não verificado" },
+    "metrics": [
+      { "id": "avg_consumption_kmpl",     "signal": "avg_consumption_l100",     "can": true,  "obd2": false, "estimate": "viagem local (MAF+velocidade, base >= min_base_km)", "hold": true },
+      { "id": "instant_consumption_kmpl", "signal": "instant_consumption_l100", "can": true,  "obd2": false, "estimate": "OBD-II: MAF + velocidade", "hold": false },
+      { "id": "range_km",                 "signal": "range_km",                 "can": true,  "obd2": false, "estimate": null, "hold": true },
+      { "id": "trip_km",                  "signal": "trip_km",                  "can": true,  "obd2": false, "estimate": "viagem local (integração da velocidade)", "hold": true },
+      { "id": "speed_kmh",                "signal": "speed_kmh",                "can": true,  "obd2": true,  "estimate": null, "hold": true },
+      { "id": "rpm",                      "signal": "rpm",                      "can": true,  "obd2": true,  "estimate": null, "hold": true },
+      { "id": "coolant_temp_c",           "signal": "coolant_temp_c",           "can": true,  "obd2": true,  "estimate": null, "hold": true },
+      { "id": "outside_temp_c",           "signal": "outside_temp_c",           "can": true,  "obd2": true,  "estimate": null, "hold": true }
+    ]
+  },
   "events": [
     { "id": "steering_key", "payload": ["key"], "values": ["VOL_UP", "VOL_DOWN", "NEXT", "PREV", "MUTE", "MODE", "PHONE", "VOICE"], "sources": { "nwd": "? (KeyEvent/broadcast NWD)" } },
     { "id": "reverse_changed", "payload": ["reverse"] },

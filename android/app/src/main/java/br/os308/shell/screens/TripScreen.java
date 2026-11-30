@@ -18,6 +18,8 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.AlertHistory;
+import br.os308.shell.vehicle.BoardFeed;
+import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.Consumption;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.TwinReplayProvider;
@@ -140,31 +142,38 @@ public final class TripScreen extends Screen {
 
     private View vehiclePanel() {
         LinearLayout p = ui.col();
-        p.addView(ui.title("Aberturas"));
+        // texto rolável acima; os atalhos (Estacionamento/Diagnóstico/Bordo) ficam sempre visíveis embaixo
+        LinearLayout body = ui.col();
+        body.addView(ui.title("Aberturas"));
         openings = ui.text("—", 18, ui.p.text, false);
-        p.addView(openings, ui.margins(ui.matchW(), 0, 4, 0, 8));
-        p.addView(ui.title("Luzes e ré"));
+        body.addView(openings, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        body.addView(ui.title("Luzes e ré"));
         lights = ui.text("—", 18, ui.p.text, false);
-        p.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
-        p.addView(ui.title("Motor"));
+        body.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        body.addView(ui.title("Motor"));
         engine = ui.text("—", 16, ui.p.text, false);
-        p.addView(engine, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        body.addView(engine, ui.margins(ui.matchW(), 0, 4, 0, 8));
         health = ui.text("", 14, ui.p.warn, true);
         health.setVisibility(View.GONE);
-        p.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        body.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
         events = ui.label("");
         events.setTextSize(12);
         events.setVisibility(View.GONE);
-        p.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        View fill = new View(ui.ctx());
-        p.addView(fill, Ui.vweight(1));
+        body.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(body);
+        p.addView(sv, ui.margins(Ui.vweight(1), 0, 0, 0, 6));
         LinearLayout actions = ui.row();
         TextView b1 = ui.button("Estacionamento", false, v -> host.show("parking"));
         TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
-        TextView b3 = ui.button("Bordo (CAN)", false, v -> host.show("bordo"));   // dados brutos da caixa CAN, não validado
+        TextView b3 = ui.button("Bordo", false, v -> host.show("bordo"));   // cartões com origem por leitura (CAN/OBD-II/Estimado)
         b1.setMinHeight(ui.dp(52));
         b2.setMinHeight(ui.dp(52));
         b3.setMinHeight(ui.dp(52));
+        for (TextView b : new TextView[] {b1, b2, b3}) {
+            b.setTextSize(15);
+            b.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
+        }
         actions.addView(b1, Ui.weight(1));
         actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         actions.addView(b3, ui.margins(Ui.weight(1), 10, 0, 0, 0));
@@ -202,7 +211,10 @@ public final class TripScreen extends Screen {
         data.addView(fuelRow, ui.margins(ui.matchW(), 0, 4, 0, 8));
         View fill = new View(ui.ctx());
         data.addView(fill, Ui.vweight(1));
-        TextView b1 = ui.button("Zerar viagem", false, v -> VehicleApi.get().resetTrip());
+        TextView b1 = ui.button("Zerar viagem", false, v -> {
+            VehicleApi.get().resetTrip();                          // provider simulado
+            BoardFeed.get().model().resetLocalTrip();              // viagem local (estimada), exibida nesta aba
+        });
         b1.setMinHeight(ui.dp(52));
         data.addView(b1, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
         return data;
@@ -296,10 +308,12 @@ public final class TripScreen extends Screen {
             events.setText(twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
             events.setVisibility(twin ? View.VISIBLE : View.GONE);
         } else if (tab == 1) {
-            inst.setText(Consumption.format(s.instantKmPerL()));
-            avg.setText(Consumption.format(s.avgKmPerL()));
-            range.setText(Ui.fmt(s.rangeKm, 0));
-            trip.setText(Ui.fmt(s.tripKm, 1));
+            // seleção de fonte por métrica (CAN > OBD-II > Estimado > "—"); a origem de cada leitura está em "Bordo"
+            BoardModel bm = BoardFeed.get().model();
+            inst.setText(bm.reading(BoardModel.Metric.INST).display());
+            avg.setText(bm.reading(BoardModel.Metric.AVG).display());
+            range.setText(bm.reading(BoardModel.Metric.RANGE).display());
+            trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
             coolant.setText(Ui.fmt(s.coolantTempC, 0));
             battery.setText(Ui.fmt(s.batteryV, 1));
             gear.setText("?".equals(s.gear) ? "—" : s.gear);

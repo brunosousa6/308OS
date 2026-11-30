@@ -1,0 +1,95 @@
+package br.os308.shell.vehicle;
+
+/**
+ * Viagem LOCAL do Shell (identidade própria: independe do reset do Trip A/B do painel original e do provider ativo):
+ * integra distância (velocidade) e combustível (vazão MAF) SÓ nos intervalos em que o dado estava válido e atual.
+ * Lógica pura (sem Android). Tudo que sai daqui é ESTIMADO (rótulo "Estimado"):
+ * <ul>
+ *   <li>Combustível = MAF / AFR / densidade (premissa de PROJETO: gasolina, AFR 14,7, 740 g/L; a mesma de
+ *       SimulatedVehicleProvider e toolkit/vehicle.py). Etanol/E27 ou MAF sem calibração fazem o número errar: NÃO
+ *       VERIFICADO no carro.</li>
+ *   <li>Intervalo maior que {@link #MAX_GAP_MS} (perda de dado, tela sem atualizar) NÃO é integrado: nada é inventado
+ *       para cobrir o buraco.</li>
+ *   <li>A média só existe depois de {@link #MIN_BASE_KM} km com velocidade E vazão válidas ao mesmo tempo (base
+ *       validada); antes disso é null ("—").</li>
+ * </ul>
+ */
+public final class TripEstimator {
+    /** Premissas de projeto (vehicle-api/vehicle_api.json, metric_selection.estimation). */
+    public static final double AFR = 14.7;
+    public static final double FUEL_DENSITY_G_PER_L = 740.0;
+    public static final double MIN_BASE_KM = 2.0;
+    public static final long MAX_GAP_MS = 5000;
+    /** Distância mínima da viagem local para ser exibida. */
+    public static final double MIN_TRIP_KM = 0.05;
+
+    private long lastMs = -1;
+    private long lastSpeedMs = -1;
+    private double distKm;
+    private double fuelL;
+    private double fuelBaseKm;
+    private boolean simulated;
+
+    /** Vazão MAF (g/s) -> litros por hora; null se inválida (null/NaN/&lt;=0/acima de 300 g/s). */
+    public static Double litersPerHour(Double mafGs) {
+        if (mafGs == null || mafGs.isNaN() || mafGs.isInfinite() || mafGs <= 0 || mafGs > 300) return null;
+        return mafGs / AFR / FUEL_DENSITY_G_PER_L * 3600.0;
+    }
+
+    /** L/100 km estimado por MAF e velocidade; null se algum for inválido ou o carro estiver parado. */
+    public static Double estimateL100(Double mafGs, Double speedKmh) {
+        Double lh = litersPerHour(mafGs);
+        if (lh == null || speedKmh == null || speedKmh.isNaN() || speedKmh.isInfinite()
+                || speedKmh <= Consumption.STOPPED_KMH) return null;
+        return lh / speedKmh * 100.0;
+    }
+
+    /**
+     * Acumula o intervalo desde a última chamada. {@code speedKmh}: velocidade válida e atual ou null;
+     * {@code mafGs}: vazão válida e atual ou null; {@code simulated}: algum dos dados vem de fonte simulada.
+     */
+    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim) {
+        long prev = lastMs;
+        lastMs = nowMs;
+        if (prev < 0) return;
+        long dt = nowMs - prev;
+        if (dt <= 0 || dt > MAX_GAP_MS) return;
+        if (speedKmh == null || speedKmh.isNaN() || speedKmh.isInfinite() || speedKmh < 0) return;
+        lastSpeedMs = nowMs;
+        double km = speedKmh * dt / 3_600_000.0;
+        distKm += km;
+        Double lh = litersPerHour(mafGs);
+        if (lh != null) {
+            fuelL += lh * dt / 3_600_000.0;
+            fuelBaseKm += km;
+        }
+        if (sim) simulated = true;
+    }
+
+    /** Instante da última velocidade válida integrada (-1 = nunca): sem ela a viagem local deixa de ser "ao vivo". */
+    public long lastSpeedMs() { return lastSpeedMs; }
+
+    /** Distância local integrada (km); null abaixo de {@link #MIN_TRIP_KM}. */
+    public Double tripKm() { return distKm >= MIN_TRIP_KM ? Double.valueOf(distKm) : null; }
+
+    /** Base (km) com velocidade e vazão válidas; a média só vale quando &gt;= {@link #MIN_BASE_KM}. */
+    public double baseKm() { return fuelBaseKm; }
+
+    /** Média em km/L ou null sem base validada. */
+    public Double avgKmPerL() {
+        if (fuelBaseKm < MIN_BASE_KM || fuelL <= 0) return null;
+        return Consumption.kmPerL(100.0 * fuelL / fuelBaseKm);
+    }
+
+    /** Algum intervalo integrado veio de fonte simulada (o rótulo deve ser SIMULADO). */
+    public boolean isSimulated() { return simulated; }
+
+    public void reset() {
+        lastMs = -1;
+        lastSpeedMs = -1;
+        distKm = 0;
+        fuelL = 0;
+        fuelBaseKm = 0;
+        simulated = false;
+    }
+}

@@ -82,5 +82,8 @@ androidComponents {
 }
 
 dependencies {
+    // Mapa offline (ADR-012): Mapsforge 0.25.0 FIXADA (LGPL-3.0; Java 8, sem AndroidX, sem código nativo) + tema de render.
+    implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
+    implementation 'org.mapsforge:mapsforge-themes:0.25.0'
     testImplementation 'junit:junit:4.13.2'
 }

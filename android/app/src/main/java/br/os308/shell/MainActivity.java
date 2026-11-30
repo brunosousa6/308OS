@@ -35,10 +35,12 @@ import br.os308.shell.screens.AlertOverlay;
 import br.os308.shell.screens.AppsScreen;
 import br.os308.shell.screens.AutoScreen;
 import br.os308.shell.screens.BoardScreen;
+import br.os308.shell.screens.BordoScreen;
 import br.os308.shell.screens.BootOverlay;
 import br.os308.shell.screens.DiagScreen;
 import br.os308.shell.screens.EqScreen;
 import br.os308.shell.screens.HomeScreen;
+import br.os308.shell.screens.MapScreen;
 import br.os308.shell.screens.MusicScreen;
 import br.os308.shell.screens.NavScreen;
 import br.os308.shell.screens.NotificationsPanel;
@@ -69,6 +71,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private FrameLayout content, overlay;
     private AlertOverlay alerts;
     private Screen current, panel;
+    private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
     private String currentKey = "home";
     private TextView clock, outside, simBadge, notifCount, brand;
     private ImageView logo;
@@ -105,11 +108,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         FrameLayout root = new FrameLayout(this);
         root.setBackground(new BgDrawable(pal));
         LinearLayout main = ui.col();
-        main.addView(buildTopBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
+        topBarView = buildTopBar();
+        main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
         content = new FrameLayout(this);
         content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
         main.addView(content, Ui.vweight(1));
-        main.addView(buildBottomBar(), ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(62)), 10, 0, 10, 6));
+        bottomBarView = buildBottomBar();
+        main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(62)), 10, 0, 10, 6));
         root.addView(main, Ui.fill());
         overlay = new FrameLayout(this);
         overlay.setBackgroundColor(0x99000000);
@@ -130,7 +135,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private void registerScreens() {
         screens.put("home", new HomeScreen(this, ui));
         screens.put("trip", new TripScreen(this, ui));
-        screens.put("nav", new SplitScreen(this, ui));
+        screens.put("nav", new MapScreen(this, ui));            // Navegar: mapa offline (Mapsforge) + coluna Carro
+        screens.put("splitmedia", new SplitScreen(this, ui));   // tela dividida anterior (mapa ilustrativo + mídia + carro)
         screens.put("navapps", new NavScreen(this, ui));
         screens.put("music", new MusicScreen(this, ui));
         screens.put("apps", new AppsScreen(this, ui));
@@ -140,7 +146,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("diag", new DiagScreen(this, ui));
         screens.put("theme", new ThemeEditorScreen(this, ui));
         screens.put("parking", new ParkingScreen(this, ui));
-        screens.put("bordo", new BoardScreen(this, ui));   // computador de bordo bruto da caixa CAN (NWD), somente leitura
+        screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
+        screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
 
@@ -195,7 +202,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         switch (id) {
             case "home": return "Início";
             case "trip": return "Carro";
-            case "nav": return "Mapa";
+            case "nav": return "Navegar";
             case "music": return "Música";
             case "apps": return "Apps";
             case "auto": return "Auto";
@@ -264,7 +271,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
-        String parent = "eq".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) ? "home" : "navapps".equals(key) ? "nav" : "parking".equals(key) ? "trip" : null;
+        String parent = "eq".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+                : "bordo".equals(key) || "bordoraw".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 
@@ -304,6 +312,22 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         overlay.setVisibility(View.GONE);
     }
 
+    /** Tela cheia do mapa: esconde a barra superior e a inferior do Shell (e a margem do conteúdo). */
+    public void setChromeVisible(boolean visible) {
+        if (topBarView != null) topBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (bottomBarView != null) bottomBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == MapScreen.REQ_PERMS) {
+            Screen s = screens.get("nav");
+            if (s instanceof MapScreen) ((MapScreen) s).onPermissionsResult();
+        }
+    }
+
     public Prefs prefs() { return prefs; }
 
     public ThemeSpec theme() { return theme; }
@@ -319,6 +343,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
+        br.os308.shell.vehicle.BoardFeed.get().onVehicle(s);   // antes das telas: seleção de fonte por métrica atualizada
         outside.setText(tempText(s.outsideTempC));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         if (current != null) current.onVehicle(s);

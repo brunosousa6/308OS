@@ -69,7 +69,7 @@ public final class DiagScreen extends Screen {
         });
         dacts.addView(defaultsBtn, Ui.weight(1));
         dacts.addView(logBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        dacts.addView(ui.button("Bordo (CAN)", false, v -> host.show("bordo")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        dacts.addView(ui.button("Bordo (CAN)", false, v -> host.show("bordoraw")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         info.addView(dacts, ui.margins(ui.matchW(), 0, 6, 0, 0));
         dump = ui.label("");
         dump.setTextSize(11);

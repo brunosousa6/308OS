@@ -35,7 +35,7 @@ public final class BoardScreen extends Screen {
 
     public BoardScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Computador de bordo (CAN)"; }
+    @Override public String title() { return "Dados brutos da caixa CAN"; }
 
     @Override
     protected View build() {

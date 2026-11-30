@@ -48,7 +48,8 @@ public final class NavScreen extends Screen {
         dest.addView(ui.button("Casa", true, v -> Apps.navigate(host, host.prefs().homeAddress())), ui.margins(ui.matchW(), 0, 0, 0, 10));
         dest.addView(ui.button("Trabalho", false, v -> Apps.navigate(host, host.prefs().workAddress())), ui.margins(ui.matchW(), 0, 0, 0, 10));
         dest.addView(ui.button("Posto de combustível próximo", false, v -> Apps.navigate(host, "posto de combustível")), ui.margins(ui.matchW(), 0, 0, 0, 10));
-        dest.addView(ui.button("Tela dividida com mapa", false, v -> host.show("split")), ui.matchW());
+        dest.addView(ui.button("Mapa offline + Carro", false, v -> host.show("nav")), ui.margins(ui.matchW(), 0, 0, 0, 10));
+        dest.addView(ui.button("Mapa + mídia (ilustrativo)", false, v -> host.show("splitmedia")), ui.matchW());
         root.addView(dest, Ui.weight(1));
         return root;
     }
