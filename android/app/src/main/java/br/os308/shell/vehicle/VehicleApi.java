@@ -30,6 +30,7 @@ public final class VehicleApi {
     private final NwdCanProvider nwdCan = new NwdCanProvider();
     private boolean attached;
     private Prefs prefs;
+    private final VehicleProvider none = new NoSourceProvider();
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -47,7 +48,6 @@ public final class VehicleApi {
     };
 
     private VehicleApi() {
-        VehicleProvider none = new NoSourceProvider();
         VehicleProvider sim = new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000);
         providers.add(sim);
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
@@ -91,6 +91,29 @@ public final class VehicleApi {
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
         prefs = new Prefs(ctx);
         applyCarInfoLog();
+        reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2
+    }
+
+    /**
+     * Reconstrói o provedor OBD-II a partir das prefs (obd_transport/obd_bt_addr/...) e o coloca no mesmo lugar da lista.
+     * O antigo é fechado em thread de fundo (fechar socket pode bloquear). Se era o ativo, o novo assume; se o novo
+     * estiver indisponível, cai para "nenhuma fonte". Não conecta nada: a conexão ocorre na 1ª coleta, em fundo.
+     * Chamar somente na UI thread (a lista de provedores não é sincronizada).
+     */
+    public synchronized void reloadObd() {
+        if (prefs == null) return;
+        int idx = -1;
+        for (int i = 0; i < providers.size(); i++) if (providers.get(i) instanceof Obd2VehicleProvider) { idx = i; break; }
+        if (idx < 0) return;
+        final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
+        Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
+        providers.set(idx, fresh);
+        if (active == old) active = fresh.status() == VehicleProvider.Status.AVAILABLE ? fresh : none;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() { old.close(); }
+        }, "obd-close");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Provider NWD CAN (computador de bordo bruto, dump do CarInfo): sempre o mesmo objeto, ativo ou não. */

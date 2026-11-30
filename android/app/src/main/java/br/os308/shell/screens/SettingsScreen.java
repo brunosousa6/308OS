@@ -16,6 +16,9 @@ import br.os308.shell.core.Apps;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.BluetoothTransport;
+import br.os308.shell.vehicle.BtBonded;
+import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -24,6 +27,8 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 public final class SettingsScreen extends Screen {
     private EditText home, work;
     private TextView moving;
+    private LinearLayout sourceBox, btBox;
+    private TextView obdStatus;
     private final java.util.Map<VehicleProvider, TextView> sourceButtons = new java.util.LinkedHashMap<>();
 
     public SettingsScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -61,18 +66,17 @@ public final class SettingsScreen extends Screen {
         }
 
         left.addView(ui.title("Fonte de dados do veículo"));
-        sourceButtons.clear();
-        for (VehicleProvider p : VehicleApi.get().providers()) {
-            boolean active = VehicleApi.get().active() == p;
-            TextView b = ui.button(p.description(), active, v -> {
-                if (!VehicleApi.get().select(p.id())) Toast.makeText(host, "Indisponível: " + p.description(), Toast.LENGTH_LONG).show();
-                else host.prefs().setVehicleSource(p.id());
-                refreshSourceButtons();   // a view fica em cache: o destaque precisa ser reaplicado
-            });
-            sourceButtons.put(p, b);
-            b.setAlpha(p.status() == VehicleProvider.Status.AVAILABLE ? 1f : 0.55f);
-            left.addView(b, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        }
+        sourceBox = ui.col();
+        left.addView(sourceBox, ui.matchW());
+        buildSourceButtons();
+        // Adaptador OBD-II (ELM327) por Bluetooth: só dispositivos JÁ pareados; nunca pareia nem mexe no Bluetooth do sistema
+        left.addView(ui.title("Adaptador OBD-II (ELM327)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        obdStatus = ui.label("");
+        left.addView(obdStatus, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        left.addView(ui.button("Escolher adaptador Bluetooth (pareados)", false, v -> showBondedList()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        btBox = ui.col();
+        left.addView(btBox, ui.matchW());
+        refreshObdStatus();
         if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
             left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
@@ -116,8 +120,70 @@ public final class SettingsScreen extends Screen {
         return e;
     }
 
+    /** (Re)cria os botões de fonte: a view fica em cache e o provedor OBD-II é trocado ao escolher o adaptador. */
+    private void buildSourceButtons() {
+        sourceBox.removeAllViews();
+        sourceButtons.clear();
+        for (VehicleProvider p : VehicleApi.get().providers()) {
+            boolean active = VehicleApi.get().active() == p;
+            TextView b = ui.button(p.description(), active, v -> {
+                if (!VehicleApi.get().select(p.id())) Toast.makeText(host, "Indisponível: " + p.description(), Toast.LENGTH_LONG).show();
+                else host.prefs().setVehicleSource(p.id());
+                refreshSourceButtons();   // o destaque precisa ser reaplicado
+            });
+            sourceButtons.put(p, b);
+            b.setAlpha(p.status() == VehicleProvider.Status.AVAILABLE ? 1f : 0.55f);
+            sourceBox.addView(b, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        }
+    }
+
+    private void refreshObdStatus() {
+        Prefs pr = host.prefs();
+        String kind = pr.getString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP);
+        String addr = pr.getString(Obd2VehicleProvider.KEY_BT_ADDR, "");
+        if (Obd2VehicleProvider.TRANSPORT_BT.equals(kind) && BluetoothTransport.isValidAddress(addr))
+            obdStatus.setText("Escolhido: Bluetooth " + BluetoothTransport.maskAddress(addr)
+                    + ". Depois, toque em OBD-II acima para usar. Feche outros apps OBD (ex.: TouchScan) antes.");
+        else obdStatus.setText("Nenhum adaptador Bluetooth escolhido.");
+    }
+
+    private void showBondedList() {
+        btBox.removeAllViews();
+        BtBonded.Result r = BtBonded.list();
+        if (r.error != null) {   // sem Bluetooth / desligado / nada pareado: só informa, não altera nada
+            Toast.makeText(host, r.error, Toast.LENGTH_LONG).show();
+            btBox.addView(ui.label(r.error), ui.margins(ui.matchW(), 0, 6, 0, 0));
+            return;
+        }
+        for (BtBonded.Entry e : r.devices) {
+            btBox.addView(ui.button(e.label(), false, v -> chooseAdapter(e)), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        }
+        btBox.addView(ui.button("Desativar adaptador Bluetooth", false, v -> clearAdapter()), ui.margins(ui.matchW(), 0, 6, 0, 0));
+    }
+
+    private void chooseAdapter(BtBonded.Entry e) {
+        host.prefs().putString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_BT);
+        host.prefs().putString(Obd2VehicleProvider.KEY_BT_ADDR, e.address);
+        applyObdChange("Adaptador selecionado: " + e.label());
+    }
+
+    private void clearAdapter() {
+        host.prefs().putString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP);
+        host.prefs().putString(Obd2VehicleProvider.KEY_BT_ADDR, "");
+        applyObdChange("Adaptador Bluetooth desativado");
+    }
+
+    private void applyObdChange(String msg) {
+        VehicleApi.get().reloadObd();
+        btBox.removeAllViews();
+        buildSourceButtons();
+        refreshSourceButtons();
+        refreshObdStatus();
+        Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+    }
+
     @Override
-    public void onShow() { refreshSourceButtons(); }
+    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {

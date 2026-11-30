@@ -1,0 +1,221 @@
+package br.os308.shell.vehicle;
+
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.annotation.SuppressLint;
+import android.bluetooth.BluetoothSocket;
+import android.os.Looper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
+
+/**
+ * Transporte ELM327 por Bluetooth clássico (SPP/RFCOMM, UUID 00001101-...). NÃO VERIFICADO em hardware.
+ * Usa SOMENTE dispositivos JÁ PAREADOS: não pareia, não faz discovery (cancela se houver), não liga/desliga o
+ * Bluetooth do sistema. NUNCA na UI thread. O MAC completo não aparece em describe() nem em mensagens de erro.
+ * Toda escrita continua passando por {@link ElmTransport#sendLine} / {@link ObdGuard} (somente leitura, ADR-004).
+ */
+public final class BluetoothTransport extends ElmTransport {
+    public static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+    public static final int DEFAULT_CONNECT_TIMEOUT_MS = 10000;
+    private static final Pattern MAC = Pattern.compile("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$");
+    private static final long POLL_MS = 15;
+
+    /** Uma conexão aberta (socket RFCOMM ou fake de teste). */
+    public interface Link {
+        InputStream in() throws IOException;
+
+        OutputStream out() throws IOException;
+
+        void close();
+    }
+
+    /** Abre uma conexão; secure=false usa o registro de serviço "inseguro" (fallback). */
+    public interface Connector {
+        Link open(String address, boolean secure, int timeoutMs) throws IOException;
+    }
+
+    private final String address;
+    private final Connector connector;
+    private final int connectTimeoutMs;
+    private volatile Link link;
+
+    /** Conector do sistema (BluetoothAdapter). Nada conecta na construção. */
+    public BluetoothTransport(String address) { this(address, new SystemConnector(), DEFAULT_CONNECT_TIMEOUT_MS); }
+
+    public BluetoothTransport(String address, Connector connector, int connectTimeoutMs) {
+        if (!isValidAddress(address)) throw new IllegalArgumentException("endereco Bluetooth invalido");
+        this.address = address.toUpperCase(Locale.ROOT);
+        this.connector = connector;
+        this.connectTimeoutMs = connectTimeoutMs;
+    }
+
+    /** Validação própria (BluetoothAdapter.checkBluetoothAddress devolve false na JVM de teste). */
+    public static boolean isValidAddress(String a) { return a != null && MAC.matcher(a).matches(); }
+
+    /** "AA:BB:CC:DD:EE:FF" -> "**:**:**:**:EE:FF" (só os 2 últimos octetos). */
+    public static String maskAddress(String a) {
+        if (!isValidAddress(a)) return "**:**:**:**:**:**";
+        String u = a.toUpperCase(Locale.ROOT);
+        return "**:**:**:**:" + u.substring(12);
+    }
+
+    @Override public boolean isSimulated() { return false; }
+    @Override public String kind() { return "bt"; }
+    @Override public String describe() { return "bt:" + maskAddress(address); }
+    public boolean isConnected() { return link != null; }
+
+    private String clean(Throwable t) {
+        String m = String.valueOf(t);
+        return m.replace(address, maskAddress(address)).replace(address.toLowerCase(Locale.ROOT), maskAddress(address));
+    }
+
+    private static void assertBackground() {
+        Looper main = Looper.getMainLooper();
+        if (main != null && Looper.myLooper() == main)
+            throw new ObdException.Transport("BluetoothTransport nao pode ser usado na UI thread");
+    }
+
+    @Override public void open() {
+        assertBackground();
+        if (link != null) return;
+        Link l;
+        try {
+            l = connector.open(address, true, connectTimeoutMs);
+        } catch (ObdException.Transport ex) {
+            throw ex; // Bluetooth desligado/ausente/nao pareado: nao adianta tentar o registro inseguro
+        } catch (IOException | RuntimeException ex1) {
+            try {
+                l = connector.open(address, false, connectTimeoutMs);
+            } catch (IOException | RuntimeException ex2) {
+                throw new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
+                        + " (seguro: " + clean(ex1) + "; inseguro: " + clean(ex2) + ")", ex2);
+            }
+        }
+        link = l;
+    }
+
+    @Override public void close() {
+        Link l = link;
+        link = null;
+        if (l != null) l.close();
+    }
+
+    private Link need() {
+        Link l = link;
+        if (l == null) throw new ObdException.Transport("transporte Bluetooth fechado");
+        return l;
+    }
+
+    private void fail(String what, IOException ex) {
+        close(); // força nova conexão na próxima coleta
+        throw new ObdException.Transport(what + ": " + clean(ex), ex);
+    }
+
+    @Override protected void writeRaw(byte[] data) {
+        assertBackground();
+        Link l = need();
+        try {
+            OutputStream o = l.out();
+            o.write(data);
+            o.flush();
+        } catch (IOException ex) {
+            fail("falha de escrita", ex);
+        }
+    }
+
+    /** O stream do BluetoothSocket não tem timeout: sondagem por available() até o prazo. */
+    @Override protected byte[] readRaw(long timeoutMs) {
+        assertBackground();
+        Link l = need();
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+        try {
+            InputStream in = l.in();
+            while (true) {
+                int av = in.available();
+                if (av > 0) {
+                    byte[] buf = new byte[Math.min(av, 512)];
+                    int n = in.read(buf);
+                    if (n < 0) throw new ObdException.Transport("conexao encerrada pelo adaptador");
+                    return n == buf.length ? buf : Arrays.copyOf(buf, n);
+                }
+                long remMs = (deadline - System.nanoTime()) / 1_000_000L;
+                if (remMs <= 0) return new byte[0];
+                try {
+                    Thread.sleep(Math.min(POLL_MS, Math.max(remMs, 1L)));
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new ObdException.Transport("leitura interrompida");
+                }
+            }
+        } catch (IOException ex) {
+            fail("falha de leitura", ex);
+            return new byte[0]; // inalcançável: fail() lança
+        }
+    }
+
+    @Override protected void drain() {
+        Link l = link;
+        if (l == null) return;
+        try {
+            InputStream in = l.in();
+            byte[] buf = new byte[512];
+            while (in.available() > 0 && in.read(buf) > 0) { /* descarta */ }
+        } catch (IOException ignored) { /* nada */ }
+    }
+
+    /** Conector real: BluetoothAdapter do sistema. Nunca liga o Bluetooth nem pareia. */
+    static final class SystemConnector implements Connector {
+        // API 25: BLUETOOTH/BLUETOOTH_ADMIN bastam; BLUETOOTH_CONNECT/SCAN só existem no 12+ (SecurityException é tratada)
+        @SuppressLint("MissingPermission")
+        @Override public Link open(String address, boolean secure, int timeoutMs) throws IOException {
+            BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
+            if (ad == null) throw new ObdException.Transport("este aparelho nao tem Bluetooth");
+            BluetoothSocket s;
+            try {
+                if (!ad.isEnabled())
+                    throw new ObdException.Transport("Bluetooth do sistema desligado (o 308 OS nao o altera)");
+                BluetoothDevice dev = ad.getRemoteDevice(address);
+                if (dev.getBondState() != BluetoothDevice.BOND_BONDED)
+                    throw new ObdException.Transport("adaptador " + maskAddress(address) + " nao esta pareado");
+                if (ad.isDiscovering()) ad.cancelDiscovery(); // discovery atrapalha o connect()
+                s = secure ? dev.createRfcommSocketToServiceRecord(SPP_UUID)
+                        : dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
+            } catch (SecurityException ex) {
+                throw new ObdException.Transport("sem permissao Bluetooth", ex);
+            }
+            final BluetoothSocket sock = s;
+            final AtomicBoolean done = new AtomicBoolean(false);
+            Thread wd = new Thread(new Runnable() {
+                @Override public void run() { // connect() não tem timeout: fechar o socket o aborta
+                    try { Thread.sleep(Math.max(timeoutMsSafe(timeoutMs), 1L)); } catch (InterruptedException e) { return; }
+                    if (!done.get()) try { sock.close(); } catch (IOException ignored) { /* nada */ }
+                }
+            }, "obd-bt-watchdog");
+            wd.setDaemon(true);
+            wd.start();
+            try {
+                sock.connect();
+            } catch (IOException | RuntimeException ex) {
+                try { sock.close(); } catch (IOException ignored) { /* nada */ }
+                throw ex instanceof IOException ? (IOException) ex : new IOException(ex);
+            } finally {
+                done.set(true);
+                wd.interrupt();
+            }
+            return new Link() {
+                @Override public InputStream in() throws IOException { return sock.getInputStream(); }
+                @Override public OutputStream out() throws IOException { return sock.getOutputStream(); }
+                @Override public void close() { try { sock.close(); } catch (IOException ignored) { /* nada */ } }
+            };
+        }
+
+        private static long timeoutMsSafe(int t) { return t > 0 ? t : DEFAULT_CONNECT_TIMEOUT_MS; }
+    }
+}

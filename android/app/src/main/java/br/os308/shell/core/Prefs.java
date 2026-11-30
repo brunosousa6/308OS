@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 import java.util.Calendar;
 
-public final class Prefs {
+public final class Prefs implements KeyValueStore {
     public static final String THEME_DAY = "day", THEME_NIGHT = "night", THEME_AUTO = "auto";
     /** Chave de debug: log compacto de mudanças do CarInfo da NWD (tag 308os.carinfo); sempre ligado no flavor eval. */
     public static final String KEY_CARINFO_LOG = "debug_carinfo_log";
@@ -32,10 +32,10 @@ public final class Prefs {
     public String workAddress() { return sp.getString("addr_work", ""); }
     public void setAddresses(String home, String work) { sp.edit().putString("addr_home", home).putString("addr_work", work).apply(); }
 
-    public String getString(String k, String d) { return sp.getString(k, d); }
+    @Override public String getString(String k, String d) { return sp.getString(k, d); }
     public void putString(String k, String v) { sp.edit().putString(k, v).apply(); }
-    public int getInt(String k, int d) { return sp.getInt(k, d); }
+    @Override public int getInt(String k, int d) { return sp.getInt(k, d); }
     public void putInt(String k, int v) { sp.edit().putInt(k, v).apply(); }
-    public boolean getBool(String k, boolean d) { return sp.getBoolean(k, d); }
+    @Override public boolean getBool(String k, boolean d) { return sp.getBoolean(k, d); }
     public void putBool(String k, boolean v) { sp.edit().putBoolean(k, v).apply(); }
 }

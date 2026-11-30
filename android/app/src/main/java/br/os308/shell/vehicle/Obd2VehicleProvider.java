@@ -10,7 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import br.os308.shell.core.Prefs;
+import br.os308.shell.core.KeyValueStore;
 
 /**
  * Provedor OBD-II (ELM327), SOMENTE LEITURA (ADR-004), paridade com toolkit/obd_elm.py (ElmObdProvider).
@@ -40,7 +40,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    /** Chaves de prefs: tipo de transporte ("tcp" padrão | "bt") e endereço do adaptador Bluetooth já pareado. */
+    public static final String KEY_TRANSPORT = "obd_transport";
+    public static final String KEY_BT_ADDR = "obd_bt_addr";
+    public static final String TRANSPORT_TCP = "tcp";
+    public static final String TRANSPORT_BT = "bt";
+
     private final ElmTransport transport;
+    private final String unavailableReason;
     private final ElmSession session;
     private final Object lock = new Object();
     private final AtomicBoolean polling = new AtomicBoolean(false);
@@ -55,9 +62,21 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public Obd2VehicleProvider(ElmTransport transport) { this(transport, 2000, 2); }
 
     public Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries) {
+        this(transport, timeoutMs, retries, null);
+    }
+
+    private Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries, String reason) {
         this.transport = transport;
+        this.unavailableReason = reason;
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);
     }
+
+    /** Sem transporte, com o motivo exibido na descrição (ex.: nenhum adaptador Bluetooth escolhido). Nenhuma E/S. */
+    public static Obd2VehicleProvider unavailable(String reason) {
+        return new Obd2VehicleProvider(null, 2000, 2, reason);
+    }
+
+    public String unavailableReason() { return unavailableReason; }
 
     /**
      * Cria o provedor com TCP SOMENTE se a preferência explícita estiver ligada e houver host; caso contrário
@@ -69,16 +88,34 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         return new Obd2VehicleProvider(new TcpTransport(host.trim(), p));
     }
 
-    /** Chaves: obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. Sem UI nesta fase. */
-    public static Obd2VehicleProvider fromPrefs(Prefs prefs) {
-        return fromConfig(prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
+    /**
+     * Fábrica por tipo de transporte. "bt": usa o adaptador JÁ PAREADO de btAddr (sem endereço/ inválido => UNAVAILABLE
+     * com motivo); qualquer outro valor segue a regra do TCP. Não conecta nada (a conexão ocorre na 1ª coleta, em
+     * thread de fundo).
+     */
+    public static Obd2VehicleProvider fromConfig(String kind, String btAddr, boolean tcpEnabled, String host, int port) {
+        if (TRANSPORT_BT.equals(kind)) {
+            if (btAddr == null || btAddr.trim().isEmpty())
+                return unavailable("Bluetooth: nenhum adaptador escolhido (Ajustes)");
+            if (!BluetoothTransport.isValidAddress(btAddr.trim()))
+                return unavailable("Bluetooth: endereço do adaptador inválido (escolha de novo em Ajustes)");
+            return new Obd2VehicleProvider(new BluetoothTransport(btAddr.trim()));
+        }
+        return fromConfig(tcpEnabled, host, port);
+    }
+
+    /** Chaves: obd_transport (tcp|bt), obd_bt_addr, obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. */
+    public static Obd2VehicleProvider fromPrefs(KeyValueStore prefs) {
+        return fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
+                prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
                 prefs.getInt("obd_tcp_port", TcpTransport.DEFAULT_PORT));
     }
 
     @Override public String id() { return "obd2"; }
 
     @Override public String description() {
-        if (transport == null) return "OBD-II (ELM327) — sem adaptador configurado";
+        if (transport == null)
+            return "OBD-II (ELM327) — " + (unavailableReason != null ? unavailableReason : "sem adaptador configurado");
         ObdInfo i = lastInfo;
         return "OBD-II (ELM327) — " + transport.describe() + (transport.isSimulated() ? " [SIMULADO]" : "")
                 + (i == null ? "" : " — " + i.status);
