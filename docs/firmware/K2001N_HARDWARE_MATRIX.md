@@ -29,7 +29,20 @@ O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.
 
 **Conclusão (confirmado):** o kernel BSP é baseado em **device tree** (nós `allwinner,dram`, `allwinner,sun50i-ctp-para`/`-list` em `R/sw-device.ko`; nomes de dispositivos de plataforma por endereço: `soc.0/1c21800.ir`, `soc.0/1c2ac00.twi/i2c-0/0-0034`, `car_reverse.19`, `wlan.26`). O DTB (e a árvore de pinagem/painel/DRAM) é entregue pelo **U-Boot a partir do `boot_package`/`toc1` na área bruta do eMMC antes da partição 1**, região que o backup **não copiou** (`manifest.json: regions_outside_by_name` → `mmcblk0p3` 1 KiB, `mmcblk0boot0` 4 MiB, `mmcblk0boot1` 4 MiB, todos "NÃO incluída; aguarda decisão do arquiteto"; `S/partitions/proc_partitions.txt:21-22`). A localização exata do DTB nessa região é **provável**, não verificada.
 
-**Por isso não foi escrito `toolkit/fwlib/fex.py`** (decodificador de `script.bin`): o formato não está presente nos insumos, e a decisão do arquiteto é não construir decodificador para formato ausente. Se a leitura de `boot0/boot1`/área bruta revelar um `script.bin` binário, o decodificador (formato público do `bin2fex`) é trabalho de ~1 h; se revelar um DTB, `dtc -I dtb -O dts` basta.
+**Por isso não foi escrito `toolkit/fwlib/fex.py`** (decodificador de `script.bin`): o formato não está presente nos insumos, então esta sessão optou por não construir decodificador para formato ausente (escolha do agente, **a validar pelo arquiteto**). Se a leitura de `boot0/boot1`/área bruta revelar um `script.bin` binário, o decodificador (formato público do `bin2fex`) é trabalho de ~1 h; se revelar um DTB, `dtc -I dtb -O dts` basta.
+
+**SHA-256 completos dos insumos** (`backups/session_20261127_175531/*.img`, conferidos de novo nesta sessão e iguais aos do ADR-011):
+
+| Insumo | SHA-256 |
+|---|---|
+| `bootloader.img` | `d4dbd9d09b09c53fa2f9abf9de217f796d3271a3ab9fab710b7b46101db956f1` |
+| `env.img` | `e807d20c0b01eb801eeae0274e887fe2a4f1b4b3d6766e5b45241fd7c3360e93` |
+| `boot.img` | `38a566e6cce5d63f7e2f4da8d3bdc956314fb6ee2ddef34f88788fecdf14adbe` |
+| `recovery.img` | `a1488f447ac3ae67ecc69afdccd9aa12c6b52ea1b806f3128676ede0c377256d` |
+| `carconfig.img` | `b6dedd5f8bcf4a98e37756d86e50268f5a5ad4bc063312930444b64866a63011` |
+| `nwdprivate.img` | `92146d78d567aff3374e2c589faf8475ae96094fca77c9ea248d0592c5709527` |
+| `S/kernel/config.gz` | `e218ae182df5d7db2997f26f9b3bac6ebff82c8f6266d99b4cb2970cd7330a8c` |
+| `boot/kernel` extraído (= `recovery/kernel`) | `140cdeca71abe9745c8f8b6d011192c297cf94a1ebe6f2692f003adb3ebbbca5` |
 
 **Coleta mínima somente-leitura para a próxima conexão (ADR-011 já prevê a leitura de `boot0/boot1`):**
 `cat /sys/firmware/devicetree/base` (ou `/proc/device-tree`) com `find` + `hexdump`/`cat` por nó; `cat /sensors_cache/device.info` (escrito por `sw-device.ko`: chip e endereço do toque detectado); `ls /sys/bus/i2c/devices/*/name`; `cat /sys/class/graphics/fb0/modes`; `/sys/class/disp` (timings); `/proc/asound/cards`, `/proc/asound/pcm`; `/proc/bus/input/devices`; `/sys/devices/platform/sw-board-ctrl/hw_ver`; `cat /proc/iomem`, `/proc/interrupts`; `dd if=/dev/block/mmcblk0boot0` e `boot1` e os primeiros 32 MiB de `/dev/block/mmcblk0` **apenas leitura** (`if=`, nunca `of=` em dispositivo).
@@ -200,10 +213,10 @@ O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.
 | Térmico | `sun8i-r40-ths` + `sun8i_thermal.c` | pronto |
 | IR | `sun8i-r40-ir` (×2) + `sunxi-cir.c` | pronto |
 | I2S | 3× `sun8i-r40-i2s` (fallback `sun8i-h3-i2s`) + `sun4i-i2s.c` | pronto |
-| **Codec de áudio interno** | **ausente**: `sun4i-codec.c` lista A10/A31/A20/A23/H3/V3s, **não o R40**; sem nó no dtsi | **falta** (ou usar só I2S + amplificador externo, caso a placa tenha) |
-| **LRADC/KEYADC (teclas do volante via `nwd_ad_key`/`sunxi-keyboard`)** | **ausente**: nenhum nó; `sun4i-lradc-keys.c` não lista o R40 | **falta** nó + compat |
-| **GPADC** | **ausente** (só THS) | **falta** |
-| PWM (backlight) | sem nó PWM no dtsi do R40; `pwm-sun4i.c` sem compat `r40` | **falta** |
+| **Codec de áudio interno** | sem nó no dtsi e sem compat `r40` em `sun4i-codec.c` (lista A10/A31/A20/A23/H3/V3s); se o codec do R40 é compatível com o do A20 por fallback: **não verificado** | **provável falta** (ou usar só I2S + amplificador externo, caso a placa tenha) |
+| **LRADC/KEYADC (teclas do volante via `nwd_ad_key`/`sunxi-keyboard`)** | sem nó no dtsi; `sun4i-lradc-keys.c` lista A10, A83T-R e R329, sem `r40`; reutilizar o compat `sun4i-a10-lradc-keys` por fallback: **não verificado** | **provável falta** (nó novo, compat a validar no hardware) |
+| **GPADC** | sem nó no dtsi (só THS); `sun4i-gpadc-iio.c` lista só `a33-ths` | **provável falta** |
+| PWM (backlight) | sem nó PWM no dtsi do R40; `pwm-sun4i.c` lista A10/A10s/A13/A20/H3/A64/H6, sem `r40`; fallback A20: **não verificado** | **provável falta** (nó novo) |
 | **CSI/TVD (câmera de ré)** | `csi0` (`sun8i-r40-csi0` → `sun7i-a20-csi0`, driver `sun4i-csi`, só 1 canal parallel); **sem CSI1 e sem TVD** | **falta**: CSI1 e o TVD (CVBS) não existem upstream; o decodificador **PR2000** não tem driver no mainline (`drivers/media/i2c` só tem `tvp*`, `adv*`, `tw99*`, `saa71*`, `isl7998x`…). Maior bloco novo |
 | Toque Goodix GT9xx | `drivers/input/touchscreen/goodix.c` (GT911/927/9271…) | pronto (endereço/IRQ/reset via DT) |
 | Wi-Fi XR829 | **nenhum** driver `xradio`/`xr829` na árvore (verificado por busca) | **falta**: portar o driver GPL do BSP (fonte não obtida) |

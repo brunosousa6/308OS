@@ -20,6 +20,7 @@ Nada foi executado, carregado nem gravado.
 | Sem BPF de sistema (`CONFIG_BPF_SYSCALL`/`CGROUP_BPF` ausentes; só `BPF_JIT`), sem `MEMCG`, sem F2FS; o contador de tráfego é `xt_qtaguid` (`NETFILTER_XT_MATCH_QTAGUID`) | `cfg:952,114,3158,792` | confirmado (config); impacto no A10: não verificado (depende do requisito do AOSP 10 por linha de kernel) |
 | Binder 32 bits (`ANDROID_BINDER_IPC_32BIT`), `ION` do BSP, `SW_SYNC` | `cfg:2950,2964,2959` | confirmado |
 | `VMSPLIT_3G` + `HIGHMEM` com 2 GiB; CMA de 300 MiB na cmdline | `cfg:411,432`; cmdline | confirmado |
+| **Risco inverso: kernel novo × userspace do Android 10.** A árvore pinada `v6.12.120` (`rom/a10/kernel/build_kernel.sh`) **não tem `drivers/staging/android`**: sem **ashmem** e sem **ION** (o `k2001n.config` já registra isso, linhas 6-9); só `drivers/android` (binder + binderfs) e `drivers/dma-buf/heaps` (`cma_heap.c`, `system_heap.c`). O userspace do AOSP 10 (libcutils, gralloc/ION do BSP) esperava `/dev/ashmem` e `/dev/ion` | `mainline:drivers/` (listagem local); `rom/a10/kernel/k2001n.config:6-9` | confirmado (ausência no kernel); **provável** (que o AOSP 10 ainda dependa de ashmem/ION — não verificado em fonte oficial) |
 | Userspace 7.1: **todo HAL é legado** (`hw_module_t` via `libhardware`, tabela §4), nenhum `*@x.y-impl`/HIDL; não há `vendor/` Treble (só `/system/vendor/{lib,modules,media}`) | listagem de `system/lib/hw`, `system/vendor` | confirmado |
 | HALs 32-bit ligados à API 25: para o A10 exigem wrapper/passthrough HIDL ou reescrita; classes `reaproveitar` são **raras** | tabela §4 | provável (comportamento do passthrough do A10: não verificado) |
 | Chave de plataforma: 49 dos 66 APKs usam o certificado `715eb4d7…` (CN=Android/O=Android, autoassinado, SHA-1 `b6a1684c74d7899da8954db8957821f920c66a46`), o mesmo do `Settings` e do `SystemUI` (`framework-res.apk` não conferido). Se é a chave pública de teste do AOSP: **não verificado** (comparar com `platform.x509.pem` do tree AOSP quando existir; ADR-010 já o trata como possível). Reaproveitar APK que usa `sharedUserId=android.uid.system` exige **reassinar** com a chave do nosso build (APK modificado: licença não verificada) | §7 | confirmado (fingerprint) |
@@ -104,7 +105,7 @@ Todos têm vermagic **3.10.65** ⇒ **nenhum é carregável em kernel novo**; a 
 | ALSA SoC: codec interno `sun8iw11`, `DAUDIO0`, SPDIF | Allwinner | GPL | ALSA `/dev/snd` | codec interno do R40 **sem driver mainline**; I2S sim (`sun4i-i2s` via fallback H3) | adaptar |
 | USB: `sunxi-hci` (EHCI/OHCI 0–2), `udc0`, `usb_manager`, `otg_role` | Allwinner | GPL | sysfs `usbc0.2/otg_role` | `ehci-platform`/`ohci-platform` (hosts 1 e 2 no dtsi) + MUSB OTG (nó ausente) | adaptar |
 | `mmc-sunxi`, `axp22`, `ths`, `ir-sunxi`, `keyboard-sunxi`, `gmac`, `pwm-sunxi`, `dramfreq`, `cpufreq` | Allwinner | GPL | — | drivers mainline (`sunxi-mmc`, `axp20x`, `sun8i-ths`, `sunxi-cir`, `dwmac-sun8i`, …); LRADC/PWM/codec: **ausentes** no dtsi do R40 | substituir |
-| `ion` (`ION_SUNXI`), `CMA`, `SW_SYNC`, binder 32-bit | Android/Allwinner | GPL | `/dev/ion`, `/dev/sw_sync` | `dma-buf heaps` + `sync_file` + binder do kernel novo | substituir |
+| `ion` (`ION_SUNXI`), `CMA`, `SW_SYNC`, binder 32-bit | Android/Allwinner | GPL | `/dev/ion`, `/dev/sw_sync` | **sem ION nem ashmem no 6.12** (§1): gralloc sobre DRM/GEM + `sync_file` + binder/binderfs do kernel novo; compat com o userspace do A10: não verificado | substituir (com risco) |
 | `rfkill` (`sunxi-wlan`, `gps-ctrl`) | Allwinner | GPL | `/proc/driver/wifi-pm/power`, `/sys/.../rf-ctrl/power_state` | `mmc-pwrseq-simple`, `regulator-fixed`/GPIO no DT | substituir |
 
 ## 4. HALs legados (`system/lib/hw`, 32 bits ARM)
@@ -130,7 +131,7 @@ Nenhum é HIDL; todos são `hw_module_t` carregados por `libhardware`. DT_NEEDED
 | `gps.zkwAT6558R.so` | 29 KiB | 32-bit arm | 585677b758a0 | libhardware.so | GNSS ZKW AT6558R (UART `ttyS2`) — o chip desta placa | `android.hardware.gnss@1.x` (impl. NMEA) sobre `ttyS2` | **adaptar** | a função é só abrir a UART e ler NMEA: reescrever é barato; a HAL legada não carrega no A10 sem passthrough |
 | `gps.zs1011.so` | 1483 KiB | 32-bit arm | 97ac90923ac6 | (só core) | GNSS (outra SKU) | n/a | **descartar** |  |
 | `gralloc.default.so` | 21 KiB | 32-bit arm | 3fe9ada60ac0 | (só core) | gralloc AOSP | AOSP | **substituir** |  |
-| `gralloc.sun8iw11p1.so` | 13 KiB | 32-bit arm | 1c6e77edfe4d | libGLESv1_CM.so, libion.so, libhardware.so | gralloc Allwinner (ION) | gralloc do Mesa/`minigbm` sobre DRM | **substituir** |  |
+| `gralloc.sun8iw11p1.so` | 13 KiB | 32-bit arm | 1c6e77edfe4d | libGLESv1_CM.so, libion.so, libhardware.so | gralloc Allwinner (ION) | gralloc do Mesa/`minigbm` sobre DRM/GEM (o ION do BSP não existe no kernel novo) | **substituir** |  |
 | `hwcomposer.t3.so` | 70 KiB | 32-bit arm | d26361a0f2d0 | libEGL.so, libGLESv1_CM.so, libsync.so, libion.so | HWC Allwinner (disp2/ION/sync) | `drm_hwcomposer` ou `hwcomposer.drm` | **substituir** | depende de `/dev/disp` e do blob Mali |
 | `keystore.default.so` | 13 KiB | 32-bit arm | e1c401b33c20 | libcrypto.so, libkeystore_binder.so, libsoftkeymaster.so | keymaster soft AOSP | AOSP 10 keymaster | **substituir** |  |
 | `keystore.exdroid.so` | 17 KiB | 32-bit arm | 1faf43256fff | libkeystore_binder.so, libsunxi_crypto.so | keystore com crypto Allwinner (`libsunxi_crypto`) | keymaster software do AOSP 10 | **substituir** | sem TEE no R40 (não verificado) |
@@ -206,7 +207,7 @@ Provenance por `.comment` do ELF **não** separa AOSP de BSP (ambos aparecem com
 | terceiros embutidos (Kuwo, iFlytek, Baidu, DiDi, proxy/túnel) | terceiros | 15 | 5189 KiB | `libDnsProxy.so`, `libkwaac.so`, `libkwaacV7.so`, `libkwape.so` | n/a | **descartar** |
 | NWD/serial | NWD (proprietário) | 4 | 128 KiB | `libEcarDTMF.1.1001.1.so`, `libserial_port.so`, `libserial_port_nwd.so`, `libvehicle.so` | reaproveitar só como referência de protocolo; reescrever sobre a Vehicle API (ADR-004/006) | **adaptar** |
 | iPod/USB-áudio NWD | NWD/terceiros | 5 | 954 KiB | `libhidcommand_jni.so`, `libipod-hid.so`, `libiPodHW.so`, `libusbaudio.so` | n/a | **descartar** |
-| crypto/ION Allwinner | BSP Allwinner | 2 | 539 KiB | `libion.so`, `libsunxi_crypto.so` | ION do kernel novo (`dma-buf heaps`) | **substituir** |
+| crypto/ION Allwinner | BSP Allwinner | 2 | 539 KiB | `libion.so`, `libsunxi_crypto.so` | alocação via gralloc sobre DRM/GEM (minigbm/Mesa); o ION do BSP não existe no kernel 6.12 (ver A10_REUSE_MATRIX §1) | **substituir** |
 | RIL de modem | BSP/terceiros | 5 | 623 KiB | `libr2_t3-ril.so`, `libreference-ril.so`, `libreference-ril_fibcom_mc919.so`, `libreference-ril_sim.so` | n/a | **descartar** |
 | restante de `lib/` (AOSP 7.1, GMS/WebView e JNI de apps) | AOSP/Google/apps | 275 | — | — | substituído pelo AOSP 10 / pelos apps escolhidos | **substituir** |
 <!-- END GENERATED:libs -->
@@ -218,74 +219,74 @@ Cadeia de dependências mais relevante (lida via DT_NEEDED): `audio.primary.t3.s
 Assinatura = certificado v1 (`META-INF/*.RSA`, SHA-256 do cert; equivale a `keytool -printcert -jarfile`, conferido em 1 APK). Todos os APKs têm assinatura v1; v2/v3: não verificado.
 
 <!-- BEGIN GENERATED:apks -->
-| pacote | tam. | versionCode | sharedUserId | min/target SDK | ABIs nativas | cert | origem | classe | justificativa |
-|---|---|---|---|---|---|---|---|---|---|
-| `com.nwd.kernel` | 466 KiB | 184 | com.nwd.kernel.setting | 19/- | armeabi | C1 | NWD | **adaptar** | ponte MCU (ttyS3) e configurações; ver ADR-006..009 (leitura por callback) |
-| `com.nwd.radio.service` | 476 KiB | 201 | - | 19/- | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.nwd.setting.service` | 711 KiB | 338 | com.nwd.kernel.setting | 19/- | - | C1 | NWD | **adaptar** | ponte MCU (ttyS3) e configurações; ver ADR-006..009 (leitura por callback) |
-| `com.nwd.backcar` | 4143 KiB | 169 | android.uid.system | 19/19 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.bt.bc03` | 559 KiB | 207 | - | 17/- | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.android.bluetooth` | 773 KiB | 25 | android.uid.bluetooth | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.bluetoothmidiservice` | 5 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.nwd.can.setting` | 16162 KiB | 221229 | - | 19/19 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.nwd.can.help` | 1956 KiB | 221020 | android.uid.system | 19/21 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.android.captiveportallogin` | 60 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.nwd.carad.service` | 2058 KiB | 201014 | - | 8/17 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.media.scanner` | 594 KiB | 107 | - | 19/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.voice.analyze` | 1368 KiB | 125 | - | 19/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.carstore.service` | 1366 KiB | 220416 | - | 8/17 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.android.certinstaller` | 340 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.chrome` | 65750 KiB | 394509305 | - | 19/29 | armeabi-v7a | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.android.car.setting` | 1543 KiB | 1013 | com.android.settings | 17/19 | - | C1 | NWD (launcher/ajustes) | **substituir** | Shell do 308 OS é o HOME |
-| `com.android.launcher` | 7133 KiB | 1115 | - | 17/19 | - | C1 | NWD (launcher/ajustes) | **substituir** | Shell do 308 OS é o HOME |
-| `com.nwd.hdback.catchpic` | 490 KiB | 200731 | - | 8/21 | armeabi | C3 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.preview360` | 287 KiB | 180530 | - | 8/19 | - | C3 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.android.music.ui` | 6297 KiB | 1000 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.android.video.ui` | 12817 KiB | 1001 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.auxin` | 1039 KiB | 1000 | android.uid.systemui | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.auxin.rear` | 355 KiB | 1 | - | 19/19 | - | C3 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.bt.music` | 1151 KiB | 1102 | - | 17/19 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.nwd.dvd` | 1545 KiB | 1003 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.guidebookskin` | 5225 KiB | 1102 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.radio` | 1266 KiB | 1103 | - | 17/19 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.nwd.tv` | 1411 KiB | 1020 | android.uid.systemui | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.audioset` | 5103 KiB | 20230131 | - | 18/25 | - | C1 | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
-| `com.nwd.filemanager` | 1274 KiB | 220518 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.dvr.front` | 557 KiB | 102 | - | 15/19 | - | C3 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.android.setting.gps.monitor` | 467 KiB | 298 | - | 19/- | - | C1 | NWD (monitor GPS) | **descartar** | utilitário de fábrica |
-| `com.android.keychain` | 91 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.nwd.mycar` | 5744 KiB | 230202 | - | 19/21 | arm64-v8a,armeabi,armeabi-v7a,x86_64 | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.factory.setting` | 2028 KiB | 296 | - | 15/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.nwd.whole.machine` | 8733 KiB | 20220924 | android.uid.system | 19/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.android.webview` | 44370 KiB | 275610000 | - | 21/25 | armeabi-v7a | C4 | AOSP/Chromium | **substituir** | WebView do AOSP 10 |
-| `com.google.android.youtube` | 98468 KiB | 1520164288 | - | 21/30 | arm64-v8a,armeabi-v7a,x86,x86_64 | C5 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.nwd.android.phone` | 2231 KiB | 1104 | - | 17/19 | - | C1 | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
-| `com.android.providers.contacts` | 137 KiB | 25 | android.uid.shared | 25/25 | - | C6 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.defcontainer` | 16 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.providers.downloads` | 399 KiB | 25 | android.media | 25/25 | - | C7 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.externalstorage` | 22 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.location.fused` | 15 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.google.android.gsf.login` | 8227 KiB | 24 | com.google.uid.shared | 23/23 | - | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.google.android.gsf` | 3993 KiB | 24 | com.google.uid.shared | 24/24 | - | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.android.inputdevices` | 213 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.google.android.inputmethod.latin` | 22549 KiB | 24511808 | - | 17/24 | armeabi-v7a | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.android.managedprovisioning` | 744 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.providers.media` | 96 KiB | 800 | android.media | 25/25 | - | C7 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.packageinstaller` | 4184 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.vending` | 57671 KiB | 82522210 | - | 21/30 | arm64-v8a,armeabi-v7a,x86,x86_64 | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.google.android.gms` | 83789 KiB | 211515015 | com.google.uid.shared | 23/30 | armeabi-v7a | C2 | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
-| `com.android.provision` | 4 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.proxyhandler` | 5 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.settings` | 25454 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.providers.settings` | 110 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.shell` | 165 KiB | 25 | android.uid.shell | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.statementservice` | 6 KiB | 1 | - | 25/25 | - | C4 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.storagemanager` | 3041 KiB | 25 | - | 24/25 | - | C4 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.systemui` | 9382 KiB | 25 | android.uid.systemui | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.server.telecom` | 2602 KiB | 25 | android.uid.system | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.providers.telephony` | 133 KiB | 25 | android.uid.phone | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.phone` | 5890 KiB | 25 | android.uid.phone | 23/23 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
-| `com.android.vpndialogs` | 74 KiB | 25 | - | 25/25 | - | C1 | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| pacote | tam. | versionCode | sharedUserId | min/target SDK | ABIs nativas | cert | priv-app? | cert de plataforma (via sharedUserId) | origem | classe | justificativa |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `com.nwd.kernel` | 466 KiB | 184 | com.nwd.kernel.setting | 19/- | armeabi | C1 | não | só entre apps NWD | NWD | **adaptar** | ponte MCU (ttyS3) e configurações; ver ADR-006..009 (leitura por callback) |
+| `com.nwd.radio.service` | 476 KiB | 201 | - | 19/- | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.nwd.setting.service` | 711 KiB | 338 | com.nwd.kernel.setting | 19/- | - | C1 | não | só entre apps NWD | NWD | **adaptar** | ponte MCU (ttyS3) e configurações; ver ADR-006..009 (leitura por callback) |
+| `com.nwd.backcar` | 4143 KiB | 169 | android.uid.system | 19/19 | - | C1 | não | sim (android.uid.system) | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.bt.bc03` | 559 KiB | 207 | - | 17/- | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.android.bluetooth` | 773 KiB | 25 | android.uid.bluetooth | 25/25 | - | C1 | não | sim (android.uid.bluetooth) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.bluetoothmidiservice` | 5 KiB | 25 | - | 25/25 | - | C1 | não | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.nwd.can.setting` | 16162 KiB | 221229 | - | 19/19 | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.nwd.can.help` | 1956 KiB | 221020 | android.uid.system | 19/21 | - | C1 | não | sim (android.uid.system) | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.android.captiveportallogin` | 60 KiB | 25 | - | 25/25 | - | C1 | não | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.nwd.carad.service` | 2058 KiB | 201014 | - | 8/17 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.media.scanner` | 594 KiB | 107 | - | 19/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.voice.analyze` | 1368 KiB | 125 | - | 19/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.carstore.service` | 1366 KiB | 220416 | - | 8/17 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.android.certinstaller` | 340 KiB | 25 | - | 25/25 | - | C1 | não | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.chrome` | 65750 KiB | 394509305 | - | 19/29 | armeabi-v7a | C2 | não | não | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.android.car.setting` | 1543 KiB | 1013 | com.android.settings | 17/19 | - | C1 | não | só entre apps NWD | NWD (launcher/ajustes) | **substituir** | Shell do 308 OS é o HOME |
+| `com.android.launcher` | 7133 KiB | 1115 | - | 17/19 | - | C1 | não | não | NWD (launcher/ajustes) | **substituir** | Shell do 308 OS é o HOME |
+| `com.nwd.hdback.catchpic` | 490 KiB | 200731 | - | 8/21 | armeabi | C3 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.preview360` | 287 KiB | 180530 | - | 8/19 | - | C3 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.android.music.ui` | 6297 KiB | 1000 | - | 17/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.android.video.ui` | 12817 KiB | 1001 | - | 17/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.auxin` | 1039 KiB | 1000 | android.uid.systemui | 17/19 | - | C1 | não | sim (android.uid.systemui) | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.auxin.rear` | 355 KiB | 1 | - | 19/19 | - | C3 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.bt.music` | 1151 KiB | 1102 | - | 17/19 | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.nwd.dvd` | 1545 KiB | 1003 | - | 17/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.guidebookskin` | 5225 KiB | 1102 | - | 17/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.radio` | 1266 KiB | 1103 | - | 17/19 | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.nwd.tv` | 1411 KiB | 1020 | android.uid.systemui | 17/19 | - | C1 | não | sim (android.uid.systemui) | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.audioset` | 5103 KiB | 20230131 | - | 18/25 | - | C1 | não | não | NWD | **adaptar** | fonte de rádio/CAN/ré/áudio/BT; só rodam com a camada NWD e permissões de plataforma |
+| `com.nwd.filemanager` | 1274 KiB | 220518 | - | 17/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.dvr.front` | 557 KiB | 102 | - | 15/19 | - | C3 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.android.setting.gps.monitor` | 467 KiB | 298 | - | 19/- | - | C1 | não | não | NWD (monitor GPS) | **descartar** | utilitário de fábrica |
+| `com.android.keychain` | 91 KiB | 25 | android.uid.system | 25/25 | - | C1 | não | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.nwd.mycar` | 5744 KiB | 230202 | - | 19/21 | arm64-v8a,armeabi,armeabi-v7a,x86_64 | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.factory.setting` | 2028 KiB | 296 | - | 15/19 | - | C1 | não | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.nwd.whole.machine` | 8733 KiB | 20220924 | android.uid.system | 19/19 | - | C1 | não | sim (android.uid.system) | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.android.webview` | 44370 KiB | 275610000 | - | 21/25 | armeabi-v7a | C4 | não | não | AOSP/Chromium | **substituir** | WebView do AOSP 10 |
+| `com.google.android.youtube` | 98468 KiB | 1520164288 | - | 21/30 | arm64-v8a,armeabi-v7a,x86,x86_64 | C5 | não | não | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.nwd.android.phone` | 2231 KiB | 1104 | - | 17/19 | - | C1 | sim | não | NWD | **substituir** | UI/atalho que o Shell do 308 OS substitui, ou utilitário de fábrica |
+| `com.android.providers.contacts` | 137 KiB | 25 | android.uid.shared | 25/25 | - | C6 | sim | sim (android.uid.shared) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.defcontainer` | 16 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.providers.downloads` | 399 KiB | 25 | android.media | 25/25 | - | C7 | sim | só entre apps NWD | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.externalstorage` | 22 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.location.fused` | 15 KiB | 25 | android.uid.system | 25/25 | - | C1 | sim | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.google.android.gsf.login` | 8227 KiB | 24 | com.google.uid.shared | 23/23 | - | C2 | sim | só entre apps NWD | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.google.android.gsf` | 3993 KiB | 24 | com.google.uid.shared | 24/24 | - | C2 | sim | só entre apps NWD | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.android.inputdevices` | 213 KiB | 25 | android.uid.system | 25/25 | - | C1 | sim | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.google.android.inputmethod.latin` | 22549 KiB | 24511808 | - | 17/24 | armeabi-v7a | C2 | sim | não | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.android.managedprovisioning` | 744 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.providers.media` | 96 KiB | 800 | android.media | 25/25 | - | C7 | sim | só entre apps NWD | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.packageinstaller` | 4184 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.vending` | 57671 KiB | 82522210 | - | 21/30 | arm64-v8a,armeabi-v7a,x86,x86_64 | C2 | sim | não | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.google.android.gms` | 83789 KiB | 211515015 | com.google.uid.shared | 23/30 | armeabi-v7a | C2 | sim | só entre apps NWD | Google (GMS/Play/Chrome/YouTube) | **descartar** | não redistribuível; instalação pelo proprietário (GApps) fica fora da imagem |
+| `com.android.provision` | 4 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.proxyhandler` | 5 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.settings` | 25454 KiB | 25 | android.uid.system | 25/25 | - | C1 | sim | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.providers.settings` | 110 KiB | 25 | android.uid.system | 25/25 | - | C1 | sim | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.shell` | 165 KiB | 25 | android.uid.shell | 25/25 | - | C1 | sim | sim (android.uid.shell) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.statementservice` | 6 KiB | 1 | - | 25/25 | - | C4 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.storagemanager` | 3041 KiB | 25 | - | 24/25 | - | C4 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.systemui` | 9382 KiB | 25 | android.uid.systemui | 25/25 | - | C1 | sim | sim (android.uid.systemui) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.server.telecom` | 2602 KiB | 25 | android.uid.system | 25/25 | - | C1 | sim | sim (android.uid.system) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.providers.telephony` | 133 KiB | 25 | android.uid.phone | 25/25 | - | C1 | sim | sim (android.uid.phone) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.phone` | 5890 KiB | 25 | android.uid.phone | 23/23 | - | C1 | sim | sim (android.uid.phone) | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
+| `com.android.vpndialogs` | 74 KiB | 25 | - | 25/25 | - | C1 | sim | não | AOSP 7.1 | **substituir** | equivalente no AOSP 10 |
 
 Certificados (SHA-256 do certificado de assinatura v1, `META-INF/*.RSA`):
 
@@ -297,6 +298,8 @@ Certificados (SHA-256 do certificado de assinatura v1, `META-INF/*.RSA`):
 - **C6** `28bbfe4a7b97e74681dc55c2fbb6ccb8d6c74963733f6af6ae74d8c3a6e879fd` — CN=Android, O=Android; 1 APK(s)
 - **C7** `465983f7791f2abeb43ea2cbdc7f21a8260b72bc08a55c839fc1a43bc741a81e` — CN=Android, O=Android; 2 APK(s)
 <!-- END GENERATED:apks -->
+
+Colunas de privilégio: "priv-app?" = está em `system/priv-app`; "cert de plataforma" só reflete `sharedUserId=android.uid.*` (exige o mesmo certificado da plataforma). Permissões `signature` pedidas por apps **sem** `sharedUserId` não foram resolvidas (dependem do mapa de permissões do `framework-res`/`etc/permissions`; não verificado). App privilegiado e permissão de assinatura são requisitos distintos: vários apps NWD estão em `system/app` (não priv-app) e dependem da assinatura, não do privilégio.
 
 Leitura dos grupos: **C1** é a chave de plataforma da build (usada por Settings, SystemUI **e pela maioria dos apps NWD**, 49 APKs); **C4/C6/C7** são outras chaves "Android" (provedores com `android.media`/`android.uid.shared`, WebView, StatementService; papel exato não verificado); **C3** (`CN=nwd`, 4 APKs: DVR, preview 360, auxin traseiro, hdback) é chave própria da NWD; **C2/C5** são do Google (GMS/Play/Chrome/YouTube).
 
@@ -317,5 +320,6 @@ Leitura dos grupos: **C1** é a chave de plataforma da build (usada por Settings
 2. **TCON-LCD do R40 inexistente no mainline**: ou se escreve o suporte (kernel), ou a trilha usa o `disp2` do BSP com um kernel 4.9 (vendor) — decisão de compatibilidade de kernel.
 3. **PR2000/CSI1/TVD** sem suporte upstream e sem fonte: risco para a câmera de ré (função de segurança).
 4. **Wi-Fi XR829 e Bluetooth** exigem porte de driver GPL fora da árvore (fonte não obtida) + pilha HCI/UART: sem rede nem BT no primeiro boot.
-5. **Camada NWD (MCU/CAN)**: protocolo e apps dependem de assinatura de plataforma e de `ttyS3/ttyS4`; reaproveitar significa reassinar APKs ou reescrever sobre a Vehicle API (ADR-004/006).
-6. Pedido formal do fonte GPL (NWD/Allwinner) é o caminho legal para `adaptar` os drivers; não há evidência de que seja atendido.
+5. **Kernel base (decisão de compatibilidade):** (a) kernel mainline 6.12 + ajustes (ganha DRM/lima/SELinux, mas perde ashmem/ION: exige porte/shim ou userspace ajustado, e o A10 foi feito para ACK 4.9–4.19), (b) kernel Android Common 4.x com ashmem/ION e portar o R40 (TCON-LCD/CSI/TVD ainda faltam), ou (c) manter o BSP 3.10 e aceitar Android ≤ 8.x. Nada disto foi decidido nem testado.
+6. **Camada NWD (MCU/CAN)**: protocolo e apps dependem de assinatura de plataforma e de `ttyS3/ttyS4`; reaproveitar significa reassinar APKs ou reescrever sobre a Vehicle API (ADR-004/006).
+7. Pedido formal do fonte GPL (NWD/Allwinner) é o caminho legal para `adaptar` os drivers; não há evidência de que seja atendido.

@@ -96,7 +96,7 @@ HAL_META: dict[str, tuple[str, str, str, str]] = {
                      "a ré é PR2000/AHD comandada pela NWD; HAL de sensor CMOS não se aplica"),
     "display.t3.so": ("display HAL BSP (disp2)", "DRM/KMS + `drm_hwcomposer`", "substituir", ""),
     "hwcomposer.t3.so": ("HWC Allwinner (disp2/ION/sync)", "`drm_hwcomposer` ou `hwcomposer.drm`", "substituir", "depende de `/dev/disp` e do blob Mali"),
-    "gralloc.sun8iw11p1.so": ("gralloc Allwinner (ION)", "gralloc do Mesa/`minigbm` sobre DRM", "substituir", ""),
+    "gralloc.sun8iw11p1.so": ("gralloc Allwinner (ION)", "gralloc do Mesa/`minigbm` sobre DRM/GEM (o ION do BSP não existe no kernel novo)", "substituir", ""),
     "gralloc.default.so": ("gralloc AOSP", "AOSP", "substituir", ""),
     "lights.t3.so": ("backlight (PWM1, provável)", "`backlight`/`pwm-backlight` + HAL lights AOSP", "adaptar", "mapeamento do PWM: não verificado"),
     "power.default.so": ("power HAL AOSP", "AOSP", "substituir", ""),
@@ -154,7 +154,7 @@ LIB_FAMILIES: list[tuple[str, str, str, str, str]] = [
     (r"^lib(ipod|iPod|usbaudio|hidcommand|usbconfig)", "iPod/USB-áudio NWD", "NWD/terceiros", "n/a", "descartar"),
     (r"^lib(kw|msc|locSDK|didi|Didi|DnsProxy|tun2socks|ping|leveldb|qpic)", "terceiros embutidos (Kuwo, iFlytek, Baidu, DiDi, proxy/túnel)", "terceiros", "n/a", "descartar"),
     (r"^(libr2_t3-ril|libsoftwinner-ril|libreference-ril)", "RIL de modem", "BSP/terceiros", "n/a", "descartar"),
-    (r"^lib(sunxi_crypto|ion)\.so$", "crypto/ION Allwinner", "BSP Allwinner", "ION do kernel novo (`dma-buf heaps`)", "substituir"),
+    (r"^lib(sunxi_crypto|ion)\.so$", "crypto/ION Allwinner", "BSP Allwinner", "alocação via gralloc sobre DRM/GEM (minigbm/Mesa); o ION do BSP não existe no kernel 6.12 (ver A10_REUSE_MATRIX §1)", "substituir"),
     (r"^lib(_aec|AwDenoise|wapm|vadLib|VoiceChange|Whisper|sonic)", "DSP de voz/AEC", "terceiros/BSP", "referência; avaliar `webrtc`/AEC do AOSP 10", "adaptar"),
     (r"^lib(Qt5|stlport|apperceivepeople|facedetection|SmileEye|hdr|bitmaps|checkfile|water_mark|proc|fftEm|FFTEm|calsig|cshell|binary_parse)", "ISP/visão/Qt/diversos BSP", "BSP/terceiros", "n/a", "descartar"),
 ]
@@ -294,9 +294,13 @@ def block_apks(root: Path) -> str:
         pkg = m.get("package") or "?"
         origem, cls, why = _apk_class(pkg, str(p), c.get("sha256"), nwd_cert or "")
         sha = c.get("sha256")
-        rows.append([f"`{pkg}`", r["size"] // 1024 and f"{r['size'] // 1024} KiB", m.get("versionCode"), m.get("sharedUserId") or "-",
+        sui = m.get("sharedUserId") or ""
+        priv = "sim" if "/priv-app/" in str(p).replace("\\", "/") else "não"
+        # sharedUserId `android.uid.*` só é concedido se o cert bater com o da plataforma
+        plat = f"sim ({sui})" if sui.startswith("android.uid.") else ("só entre apps NWD" if sui else "não")
+        rows.append([f"`{pkg}`", r["size"] // 1024 and f"{r['size'] // 1024} KiB", m.get("versionCode"), sui or "-",
                      f"{m.get('minSdk') or '-'}/{m.get('targetSdk') or '-'}", ",".join(r["abis"]) or "-",
-                     groups.get(sha, "sem v1") if sha else "sem v1", origem, f"**{cls}**", why])
+                     groups.get(sha, "sem v1") if sha else "sem v1", priv, plat, origem, f"**{cls}**", why])
     legend = ["", "Certificados (SHA-256 do certificado de assinatura v1, `META-INF/*.RSA`):", ""]
     cnt = {}
     for _p, _r, _m, c in items:
@@ -305,7 +309,7 @@ def block_apks(root: Path) -> str:
     subj = {c["sha256"]: f"CN={c.get('subject_cn')}, O={c.get('subject_o')}" for _p, _r, _m, c in items if c.get("sha256")}
     for sha, g in groups.items():
         legend.append(f"- **{g}** `{sha}` — {subj[sha]}; {cnt[sha]} APK(s)")
-    return _table(["pacote", "tam.", "versionCode", "sharedUserId", "min/target SDK", "ABIs nativas", "cert", "origem", "classe", "justificativa"], rows) + "\n" + "\n".join(legend)
+    return _table(["pacote", "tam.", "versionCode", "sharedUserId", "min/target SDK", "ABIs nativas", "cert", "priv-app?", "cert de plataforma (via sharedUserId)", "origem", "classe", "justificativa"], rows) + "\n" + "\n".join(legend)
 
 
 # --------------------------------------------------------------------------------------------
