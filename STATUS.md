@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-30 · **Fase:** ROM própria em preparação offline (ADR-010); nenhuma gravação na central
+**Última atualização:** 2026-11-30 tarde · **Fase:** trilha Android 10 aberta (ADR-011) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação na central
 
 ---
 
@@ -93,6 +93,29 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-11-30 (tarde) — Trilha Android 10 aberta (ADR-011), fontes na internet, Bordo por métrica e mapa offline (ADR-012)
+Classificação: **[K2001N]** validado na central · **[teste]** validado em ambiente de teste · **[candidato]** · **[bloqueado]**.
+- **[teste] Kernel mainline v6.12.120 para o R40:** compilado no WSL de forma reproduzível (`rom/a10/kernel/`, zImage `d1ab734e…`). **Nunca bootado na K2001N.** O DTS da placa é rascunho.
+- **[candidato] Matrizes:** `docs/firmware/K2001N_HARDWARE_MATRIX.md` e `A10_REUSE_MATRIX.md`.
+  - Confirmado: XR829, GT9xx, AXP22x, PR2000, GNSS em ttyS2, MCU em ttyS3, CAN em ttyS4.
+  - Provável: BT no XR829 por UART.
+- **[bloqueado] Descrição da placa (DTB/sys_config):** fora do backup, na área bruta do eMMC. Leitura só-leitura prevista na próxima conexão (`NEXT_CONNECTION` §6b item 8).
+- **Internet** (`docs/research/A10_SOURCES_BSP.md`, `A10_MAINLINE_ANDROID.md`):
+  - kernel 3.10 oficial do sun8iw11p1 é público (Tina `r40-v1.y`, commit `46f73ef`);
+  - TCON-LCD do R40 não está no mainline (série de 2025 não mesclada);
+  - Android 10 usa memfd no lugar do ashmem (`sys.use_memfd`): o 10 segue viável sobre o 6.12;
+  - sem driver público do PR2000.
+- **[bloqueado] AOSP 10:** pede ≥ 400 GB de disco e recomenda 64 GB de RAM. O PC tem 47 GB livres e 16 GB de RAM: precisa de SSD externo.
+- **[teste] Shell:**
+  - computador de bordo por métrica (CAN > OBD-II > Estimado > "—", origem por cartão, km/L só com base válida);
+  - aba Navegar com mapa offline Mapsforge 0.25.0 + coluna Carro (ADR-012; APK release de 148 KB para 496 KB).
+
+  Galeria em `diagnostics/gallery_20261130_a10/`. Mapa `sul.map` (387 MB) em `firmware/downloaded/maps/`, fora do Git.
+- **Testes:** Shell 334/334, nwdsim 136/136, Python 200 OK (2 pulados), PowerShell 171/171, lint OK.
+- **Próximo passo executável:**
+  - **(sem a central)** aplicar a série TCON-LCD R40 v2 sobre o 6.12 e compilar; avaliar o `xradio` do Tina e o Sakura-Pi para o XR829;
+  - **(na central)** §6b: ensaio de recovery e leitura do DTB.
 
 ### 2026-11-30 (noite) — Simulador NWD para o emulador (`android/nwdsim`)
 - **Novo módulo** `android/nwdsim` com 4 flavors cujo `applicationId` é o pacote NWD que o Shell liga por bind: `can` (`com.nwd.can.setting`, `CanService` + painel de controle), `bt` (`com.bt.bc03`), `setting` (`com.nwd.setting.service`), `radio` (`com.nwd.radio.service`). Binder cru (`onTransact` manual) só com as transações que o Shell chama; qualquer outra vira VIOLAÇÃO no log. Dados 100% sintéticos; o Shell não foi alterado. Guia: `docs/testing/NWD_SIMULATOR.md`.

@@ -21,11 +21,17 @@
 - Ubuntu no WSL (e2fsprogs 1.47.2); imagem candidata `firmware/builds/system_308os-7.1-alpha.img` (SHA-256 7293c38a…) gerada e verificada. Portões 1 e 3 ✅; faltam 2 (ensaio de recovery na central, sem gravar) e 4 (decisão do usuário).
 - **Simulação:** AVD `os308_t3_71` (7.1.1) com a receita aplicada por `scripts/avd_rom_sim.ps1` (porta 5676, sem janela; ver TEST_PLAN). Simulador NWD integrado (`android/nwdsim`, flavors can/bt/setting/radio com os pacotes NWD; só emulador) e validado de ponta a ponta com selo SIMULAÇÃO.
 
-## Pendente
+## Trilha Android 10 (2026-11-30 tarde; ADR-011)
+- Instruções do usuário: `docs/308OS_FIRMWARE_ANDROID_RECENTE_CLAUDE_CODE.md`; proposta visual: `docs/308_OS_Proposta_de_Firmware.pdf` (fora do Git).
+- Kernel 6.12.120 R40 compilado (`rom/a10/kernel/`, `docs/firmware/A10_BUILD.md`), nunca bootado. Matrizes em `docs/firmware/`. Pesquisa em `docs/research/A10_*.md`.
+- Bloqueios: DTB da placa (leitura do eMMC na próxima conexão), disco/RAM para o AOSP (SSD externo), TCON-LCD R40 (série v2 a aplicar), XR829, PR2000 (sem driver).
+- Shell: Bordo por métrica + Navegar com mapa offline (ADR-012). Mapa em `firmware/downloaded/maps/sul.map`; para o AVD, `adb push` em `/sdcard/308os/maps/`.
+- Emulador: `scripts/avd_up.cmd` (com janela) ou `scripts/avd_rom_sim.ps1`; atenção à RAM (o sistema já matou o emulador por falta de memória).
+
 1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
 2. **Atalho Android Auto:** feito (Home, Navegação, Apps; estado USB passivo 18d1:4ee1/2d00, sem permissão nova). **Não instalado na central** (o usuário saiu); instalar na próxima visita e validar o texto com o celular conectado.
 3. **Próxima visita:** NEXT_CONNECTION §6b (dirigir com o log do CarInfo, `canapp_debug` + reboot, teste da Localização, ADR-009, capô).
 4. Backlog: modo aprender do volante, player local, consolidar as telas "trip" e "bordo", `didisrv` (root, `/data/local/tmp`, papel não verificado).
 
 ## Testes
-JVM Shell 303/303 · nwdsim 136/136 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
+JVM Shell 334/334 · nwdsim 136/136 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
