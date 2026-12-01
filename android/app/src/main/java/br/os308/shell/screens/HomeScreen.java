@@ -222,7 +222,9 @@ public final class HomeScreen extends Screen {
         String who = host.prefs().profiles().active().name;
         greet.setText(br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
         subtitle.setText(s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
-        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s));
+        VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s, obd, now));
         VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
         miniCar.setBodyState(body);
         hero.setBodyState(body);

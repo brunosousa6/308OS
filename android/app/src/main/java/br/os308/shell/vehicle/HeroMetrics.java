@@ -62,6 +62,23 @@ public final class HeroMetrics {
         }
     }
 
+    /** OBD só vale como segunda fonte se for recente e do mesmo "mundo" (real com real, simulado com simulado). */
+    public static final long OBD_MAX_AGE_MS = 15_000;
+
+    /**
+     * Mix CAN + OBD (decisão do usuário 2026-12-01): o valor da fonte ativa primeiro; se ela não tiver, o do OBD lido
+     * em paralelo. Autonomia, aberturas etc. só vêm do CAN; rpm/temperatura do motor podem vir do OBD.
+     */
+    public static String value(String id, VehicleSnapshot s, VehicleSnapshot obd, long nowMs) {
+        Double f = s == null ? null : raw(id, s);
+        if (usable(f) || obd == null || obd == s) return value(id, s);
+        if (s != null && s.simulated != obd.simulated) return value(id, s);
+        if (nowMs - obd.timestampMs > OBD_MAX_AGE_MS || obd.timestampMs - nowMs > OBD_MAX_AGE_MS) return value(id, s);
+        return usable(raw(id, obd)) ? value(id, obd) : value(id, s);
+    }
+
+    private static boolean usable(Double f) { return f != null && !f.isNaN() && !f.isInfinite(); }
+
     /** Valor formatado em pt-BR ("1,5"), ou "—". */
     public static String value(String id, VehicleSnapshot s) {
         Double f = s == null ? null : raw(id, s);
