@@ -40,8 +40,8 @@ public final class NwdMediaGuard {
      */
     public static final String ACTION_SOURCE = "com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE";
     public static final String EXTRA_SOURCE_ID = "extra_source_id";
-    /** Pacote do receptor dinâmico do kernel (SourceMgr), processo com.nwd.kernel.setting. */
-    public static final String KERNEL_PACKAGE = "com.nwd.kernel.setting";
+    /** Pacote (não o processo "com.nwd.kernel.setting"): com o nome do processo o broadcast não chegava a ninguém (campo 2026-12-01). */
+    public static final String KERNEL_PACKAGE = "com.nwd.kernel";
     public static final int SOURCE_ANDROID = 0, SOURCE_RADIO = 4;
     public static final long SOURCE_MIN_INTERVAL_MS = 2000;
 

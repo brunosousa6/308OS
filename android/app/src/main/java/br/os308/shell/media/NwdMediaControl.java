@@ -216,6 +216,7 @@ public final class NwdMediaControl {
     private void submit(NwdMediaGuard.Command c) { submit(c, false); }
 
     private void submit(final NwdMediaGuard.Command c, final boolean quiet) {
+        android.util.Log.i("308os.nwdmedia", "submit " + c.kind + " " + c.target + " pending=" + pending.get());
         if (!claim()) return;
         final String sig = quiet ? null : sig();    // main thread: o que a NWD publica ANTES do envio
         final String expect = c.kind == NwdMediaGuard.Kind.BROADCAST && NwdMediaGuard.ACTION_RADIO_SET_FREQ.equals(c.target) && c.argCount() == 1
@@ -291,6 +292,8 @@ public final class NwdMediaControl {
     }
 
     private void deliver(NwdMediaOutcome o, char family) {
+        // Campo 2026-12-01: "Ligar rádio" não fazia nada e a tela não mostrava o motivo; todo resultado vai ao logcat.
+        android.util.Log.i("308os.nwdmedia", "cmd[" + family + "] " + o.state + " " + o.label + " " + o.detail);
         last = o;
         lastFamily = family;
         fire(o);

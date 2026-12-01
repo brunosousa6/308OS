@@ -144,7 +144,8 @@ public class NwdReadOnlySweepTest {
     public void trocaDeFonteSoNoGuardaUmaVezEComPacoteDoKernel() throws IOException {
         String src = read(new File(pkg("media"), GUARD));
         assertEquals("ADR-009: uma única menção à ação de troca de fonte", 1, count(SOURCE_CHANGE, src));
-        assertTrue("ADR-009: destino fixo com.nwd.kernel.setting", src.contains("com.nwd.kernel.setting"));
+        // Pacote real (pm list packages); "com.nwd.kernel.setting" é só o nome do processo e não recebe nada (campo 2026-12-01).
+        assertTrue("ADR-009: destino fixo no pacote com.nwd.kernel", src.contains("KERNEL_PACKAGE = \"com.nwd.kernel\";"));
     }
 
     @Test
