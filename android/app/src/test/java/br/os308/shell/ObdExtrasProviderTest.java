@@ -73,7 +73,35 @@ public class ObdExtrasProviderTest {
         assertTrue(f.sent.contains("0100"));
         assertEquals(1, java.util.Collections.frequency(f.sent, "0100"));   // descoberta uma vez por conexão
         for (String c : f.sent) assertFalse("nunca apagar DTC: " + c, c.equals("04"));
-        assertEquals("partial", p.lastInfo().status);   // o falso não responde a todo o conjunto básico; extras não mudam o status
+        // o falso não responde a 0104/010F/0110/0111: depois de 3 ciclos saem da consulta; 012F/0142/0146 não são
+        // declarados em 0100/0120/0140. Sobra só o que responde: status ok (extras não mudam o status)
+        assertEquals("ok", p.lastInfo().status);
+    }
+
+    @Test public void liberadoNaoReconectaAteRetomar() throws Exception {
+        FakeElm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        p.release();
+        assertTrue(p.isReleased());
+        assertNull(p.read(0));
+        Thread.sleep(100);
+        assertTrue("liberado não pode falar com o adaptador", f.sent.isEmpty());
+        p.resume();
+        p.read(1000);
+        for (int i = 0; i < 50 && f.sent.isEmpty(); i++) Thread.sleep(20);
+        assertFalse(f.sent.isEmpty());
+        p.close();
+    }
+
+    @Test public void basicosNaoDeclaradosOuMudosSaemDaConsulta() {
+        FakeElm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        for (int i = 0; i < 5; i++) p.snapshot(i * 1000L);
+        f.sent.clear();
+        p.snapshot(6000);
+        for (String c : new String[]{"012F", "0142", "0146"}) assertFalse("não declarado: " + c, f.sent.contains(c));
+        for (String c : new String[]{"0104", "0110"}) assertFalse("nunca respondeu: " + c, f.sent.contains(c));
+        for (String c : new String[]{"010C", "010D", "0105"}) assertTrue(c, f.sent.contains(c));
     }
 
     @Test public void semSuporteDeclaradoNaoPedeExtras() {

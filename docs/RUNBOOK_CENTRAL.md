@@ -41,6 +41,7 @@ Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b
 Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e (o ensaio de recovery fica por último porque reinicia a central).
 
 ## Passo 3 — (a) instalar o APK (≈2 min)
+- **Antes de instalar (desde o APK `8A825484…`):** liberar o socket OBD para não prender a vaga SPP da GOC (`all clients are connected`, 2026-12-01 18:25): `adb -s <IP>:5555 shell am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.OBD_RELEASE` e conferir `308os.obd … liberado` no logcat. Checar o primeiro plano e só depois instalar, em comandos separados (lição de 17:50). Se o APK instalado for anterior, o broadcast não acha o receiver: sem efeito.
 - `adb -s <IP>:5555 install -r android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk` (mesma chave debug; atualização sobre a instalação existente).
 - Verificar `dumpsys package br.os308.shell | grep versionName` e abrir o HOME.
 - Pedir ao usuário para conferir: Início, **Carro** (computador de bordo por métrica, origem em cada cartão), **Navegar** (sem mapa instalado mostra instruções).
@@ -87,6 +88,14 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 4. **Computador de bordo:** Carro → Computador de bordo. Mostrador com velocidade e rotação; consumo médio/instantâneo com a barra. **Motor (OBD-II):** com o OBDII pareado de novo (8b-bis), conferir os 18 cartões, a luz de injeção e os códigos (o app lê o OBD em paralelo mesmo com a fonte NWD CAN ativa).
 5. **Carro na Home:** foto real sempre fechada; abrir portas/capô/porta-malas mostra só o aviso sobre a foto; farol, setas e ré acendem por cima da foto.
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
+
+## Passo 3c — APK de 2026-12-01 noite (offline; SHA-256 `8A82548455C7…2C12`; motor ligado, ~5 min)
+Mudanças: (1) PIDs básicos do OBD que nunca respondem saem da consulta após 3 ciclos com a ECU viva (reteste a cada 30 ciclos); os não declarados em 0100/0120/0140 também. (2) Freio de mão do CAN não é mais publicado (0 com o freio puxado em campo). (3) Receiver `ObdReleaseReceiver` (passo 3).
+1. Antes de instalar: broadcast `OBD_RELEASE` (passo 3) **somente se** o APK instalado já tiver o receiver; senão, instalar com o OBD como está e, se aparecer `all clients are connected`, pedir ao usuário para desligar/ligar o Bluetooth no menu da NWD.
+2. Com o motor ligado e o OBD em paralelo: no logcat, `308os.obd PIDs básicos fora da consulta … [16, 47, 66, 70]` (decimal de 0x10/0x2F/0x42/0x46) em ~3 ciclos. Medir o tempo do ciclo pelo `308os.obdraw` antes/depois (esperado: menor, sem as esperas desses PIDs).
+3. Conferir que rotação, temperatura do motor e velocidade continuam atualizando (nenhum PID que já respondeu pode sumir).
+4. Carro → Dados brutos da caixa CAN: freio de mão mostra "bit N (não confiável)"; Diagnóstico: freio de mão "—".
+5. Testar a liberação: broadcast `OBD_RELEASE` → `liberado` no log e o OBD para; `OBD_RESUME` → volta. Anotar se, depois do `release`, o TouchScan ou o 308 OS conseguem uma vaga SPP nova (confirma ou derruba a hipótese de que o fechamento limpo devolve a vaga).
 
 ## Passo 8b-bis — OBD-II, 2ª tentativa (preparado em 2026-12-01; carro parado, ~5 min)
 Contexto: em 2026-12-01 o TouchScan conectou o SPP pela pilha GOC (o RFCOMM do Android é encaminhado ao `gocsdk_xr829`), mas caiu com `HCI_ERROR_AUTH_FAIL`. O 308 OS falhou antes do socket. Ver `docs/research/NWD_BT_SPP_OBD.md`.

@@ -36,7 +36,7 @@ public final class NwdCarInfo {
     public float waterTemp;                // mWaterTemp: byte-40, padrão 0 (não inicializado)
     public byte safetyBelt = -1;           // mSafetyBelt: bit 5 de d1 do sub-tipo 6 (sentido do bit não verificado)
     public byte frontRightSafetyBelt = -1; // mFrontRightSafetyBelt: bit 4
-    public byte bigLamps = -1;             // mBigLamps: bit 2 (farol alto?, não verificado)
+    public byte bigLamps = -1;             // mBigLamps: bit 2; 0 com o farol baixo aceso (campo 2026-12-01): provável farol alto, não verificado
     public byte oilConsumptionUnit;        // mOilConsumptionUnit: código bruto (d5 do sub-tipo 7), sem mapeamento conhecido
 
     /**

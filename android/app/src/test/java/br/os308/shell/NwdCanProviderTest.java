@@ -78,7 +78,8 @@ public class NwdCanProviderTest {
         assertEquals(88f, s.coolantTempC, 0f);
         assertEquals(13.9f, s.batteryV, 0f);
         assertEquals(21f, s.outsideTempC, 0.001f);
-        assertEquals(Boolean.FALSE, s.parkingBrake);
+        assertNull(s.parkingBrake);                 // não publicado: 0 com o freio puxado em campo (2026-12-01)
+        assertTrue(s.unavailable.contains("parking_brake"));
         assertEquals(Boolean.TRUE, s.lights.turnLeft);
         assertEquals(Boolean.FALSE, s.lights.turnRight);
         assertEquals(Boolean.TRUE, s.accOn);
@@ -90,7 +91,9 @@ public class NwdCanProviderTest {
         // ré/faróis dependem dos broadcasts: sem canal de broadcast neste teste => indisponíveis (nunca inventados)
         // capô indisponível (a caixa não o fornece) e as cinco aberturas sem quadro DoorInfo ainda
         // odômetro: este quadro não traz mDrivingMile válido => indisponível (desde 2026-11-30 é decodificado em km)
-        assertEquals("INDISPONÍVEL na fonte: combustível, portas, ré, luzes, hodômetro\nSEM DADOS: portas", DataHealth.describe(s));
+        // freio de mão: não publicado (0 com o freio puxado em campo, 2026-12-01)
+        assertEquals("INDISPONÍVEL na fonte: combustível, portas, ré, luzes, freio de mão +1\nSEM DADOS: portas",
+                DataHealth.describe(s));
     }
 
     @Test

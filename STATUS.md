@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-01 fim de tarde (308 vetorizado animado, OBD-II completo; APK pronto para a central)
+**Última atualização:** 2026-12-01 noite (offline: OBD sem PIDs mudos, freio de mão do CAN despublicado, liberação do socket OBD; APK `8A825484…` não instalado)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 391/391 ✅ (eval e launcher) · 2026-12-01 · + OBD completo, DTC, plano de consulta, métricas OBD |
+| Testes Android JVM | 416/416 ✅ (eval e launcher) · 2026-12-01 noite · + silêncio de PIDs mudos, liberação do OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-01 (noite, offline) — correções a partir do painel × CAN e do OBD em campo
+- **OBD:** o conjunto básico consultava a cada ciclo 0110/012F/0142/0146, que nunca respondem neste carro (cada um custava uma espera). Agora o `ObdPollPlan` tira os PIDs básicos não declarados em 0100/0120/0140 e silencia os que **nunca** responderam após 3 ciclos com a ECU viva (reteste a cada 30 ciclos). Um PID que já respondeu nunca sai (o NO DATA intermitente de ~35% não o derruba); com a ECU dormindo nada é aprendido. Log `308os.obd PIDs básicos fora da consulta …`. **[teste]** só JVM; ganho de tempo de ciclo não medido em campo.
+- **CAN:** freio de mão não é mais publicado pela fonte NWD CAN (0 com o freio puxado); a tela de dados brutos mostra "bit N (não confiável)". `mSpeedUnit` renomeado ("não é unidade", oscila −120..125). Temp. do motor −40/0 já era "sem dado" (o OBD preenche pelo mix).
+- **GOC/SPP:** `ObdReleaseReceiver` (não exportado; root/system pelo `am broadcast`) fecha o socket OBD de forma limpa e não reconecta até `OBD_RESUME`, para usar antes de reinstalar. **[não verificado]** se o fechamento limpo devolve a vaga da GOC: teste no runbook passo 3c.
+- JVM 416/416 (eval e launcher), lint ok. APK launcher `8A82548455C7…2C12`, **não instalado** → runbook passo 3/3c.
 
 ### 2026-12-01 18:32 — painel × CAN (carro parado, motor ligado; números do usuário)
 - **[K2001N] confirmado:** hodômetro 127 226 = `mDrivingMile` 127226; temp. externa 26 °C ≈ `mstrOuttemp` 26→27 °C; velocidade 0 = `mInstantanSpeed` 0.

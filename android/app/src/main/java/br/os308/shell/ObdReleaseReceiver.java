@@ -1,0 +1,43 @@
+package br.os308.shell;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+
+import br.os308.shell.vehicle.Obd2VehicleProvider;
+import br.os308.shell.vehicle.VehicleApi;
+
+/**
+ * Libera/retoma o adaptador OBD-II por comando do PC, ANTES de reinstalar o APK (runbook):
+ * <pre>
+ *   am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.OBD_RELEASE
+ *   am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.OBD_RESUME
+ * </pre>
+ * Não exportado: só o próprio app e uid root/system o alcançam (o ADB desta central é root). Não cria a VehicleApi:
+ * com o processo frio não há socket a fechar e nada é ligado.
+ */
+public final class ObdReleaseReceiver extends BroadcastReceiver {
+    public static final String ACTION_RELEASE = "br.os308.shell.action.OBD_RELEASE";
+    public static final String ACTION_RESUME = "br.os308.shell.action.OBD_RESUME";
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        final String action = intent == null ? null : intent.getAction();
+        final boolean release = ACTION_RELEASE.equals(action);
+        if (!release && !ACTION_RESUME.equals(action)) return;
+        final VehicleApi api = VehicleApi.peek();
+        if (api == null) {
+            Log.i(Obd2VehicleProvider.LOG_TAG, "liberação ignorada: VehicleApi não iniciada (sem socket aberto)");
+            return;
+        }
+        final PendingResult pending = goAsync();
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try { api.setObdReleased(release); } finally { pending.finish(); }
+            }
+        }, "obd-release");
+        t.setDaemon(true);
+        t.start();
+    }
+}

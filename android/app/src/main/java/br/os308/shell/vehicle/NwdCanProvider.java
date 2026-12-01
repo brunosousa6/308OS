@@ -233,7 +233,9 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         s.coolantTempC = m.freshFloat(NwdCarMerger.COOLANT, nowMs);
         s.outsideTempC = m.freshFloat(NwdCarMerger.OUTSIDE, nowMs);
         s.batteryV = m.freshFloat(NwdCarMerger.BATTERY, nowMs);
-        s.parkingBrake = m.freshBool(NwdCarMerger.HANDBRAKE, nowMs);
+        // Freio de mão NÃO é publicado: em campo (2026-12-01 18:32) mHandbrake = 0 com o freio puxado. O bit bruto
+        // continua só na tela de dados brutos (BoardScreen), marcado "não confiável".
+        s.parkingBrake = null;
         s.lights.turnLeft = m.freshBool(NwdCarMerger.TURN_L, nowMs);
         s.lights.turnRight = m.freshBool(NwdCarMerger.TURN_R, nowMs);
         s.accOn = m.freshBool(NwdCarMerger.ACC, nowMs);
@@ -242,7 +244,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "coolant_temp_c", NwdCarMerger.COOLANT, s.coolantTempC != null);
         mark(s, "outside_temp_c", NwdCarMerger.OUTSIDE, s.outsideTempC != null);
         mark(s, "battery_v", NwdCarMerger.BATTERY, s.batteryV != null);
-        mark(s, "parking_brake", NwdCarMerger.HANDBRAKE, s.parkingBrake != null);
+        s.unavailable.add("parking_brake");
         mark(s, "lights.turn_left", NwdCarMerger.TURN_L, s.lights.turnLeft != null);
         mark(s, "lights.turn_right", NwdCarMerger.TURN_R, s.lights.turnRight != null);
         mark(s, "acc_on", NwdCarMerger.ACC, s.accOn != null);

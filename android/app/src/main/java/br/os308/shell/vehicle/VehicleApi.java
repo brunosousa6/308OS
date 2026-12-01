@@ -74,6 +74,16 @@ public final class VehicleApi {
         return instance;
     }
 
+    /** Instância já criada, sem criar uma (o receiver de liberação do OBD não deve ligar nada). */
+    public static synchronized VehicleApi peek() { return instance; }
+
+    /** Libera (true) ou retoma (false) o adaptador OBD-II. Bloqueia ao liberar: chamar em fundo. */
+    public void setObdReleased(boolean release) {
+        Obd2VehicleProvider p = obdProvider();
+        if (p == null) return;
+        if (release) p.release(); else p.resume();
+    }
+
     public List<VehicleProvider> providers() { return providers; }
     public VehicleProvider active() { return active; }
     public VehicleSnapshot last() { return last; }

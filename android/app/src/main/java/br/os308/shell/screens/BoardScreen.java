@@ -93,7 +93,7 @@ public final class BoardScreen extends Screen {
     private static String text(NwdCarMerger.Def d, int id, Object v) {
         if (v instanceof Boolean) {
             boolean b = (Boolean) v;
-            if (id == NwdCarMerger.HANDBRAKE) return b ? "acionado (provável)" : "livre (provável)";
+            if (id == NwdCarMerger.HANDBRAKE) return (b ? "bit 1" : "bit 0") + " (não confiável)";
             if (id == NwdCarMerger.ACC) return b ? "ligado" : "desligado";
             return b ? "ligada" : "apagada";
         }

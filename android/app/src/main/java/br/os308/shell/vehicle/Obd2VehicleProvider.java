@@ -57,7 +57,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private volatile ObdInfo lastInfo;
     /** Extras (só adaptador real): PIDs suportados descobertos, plano de rodízio, últimos valores e DTC. */
     private boolean discoveryDone;
-    private ObdPollPlan plan = new ObdPollPlan(null);
+    private final ObdPollPlan plan = new ObdPollPlan(null);
+    private java.util.Set<Integer> lastMuted = java.util.Collections.emptySet();
     private final Map<String, Float> extra = new LinkedHashMap<>();
     private List<String> dtcCodes;
     private long lastDtcMs = Long.MIN_VALUE / 2;
@@ -183,6 +184,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Não bloqueia: dispara coleta em thread de fundo (se não houver uma em curso) e devolve o último snapshot. */
     @Override public VehicleSnapshot read(final long nowMs) {
         if (transport == null) return null;
+        if (released) return last;               // liberado (antes de reinstalar): não reconecta até resume()
         if (polling.compareAndSet(false, true)) {
             try {
                 executor().execute(new Runnable() {
@@ -209,6 +211,23 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         return executor;
     }
+
+    private volatile boolean released;
+
+    /**
+     * Fecha o socket de forma limpa e NÃO reconecta até {@link #resume()} (ou o processo reiniciar). Para usar antes de
+     * reinstalar o APK: em campo (2026-12-01) o processo morto na reinstalação deixou a vaga SPP da GOC presa
+     * ("all clients are connected"). Hipótese (não verificada): o fechamento limpo devolve a vaga. Bloqueia: fundo.
+     */
+    public void release() {
+        released = true;
+        close();
+        android.util.Log.i(LOG_TAG, transport == null ? "liberado (sem transporte)" : transport.describe() + " liberado");
+    }
+
+    public void resume() { released = false; }
+
+    public boolean isReleased() { return released; }
 
     public void close() {
         ExecutorService ex;
@@ -237,15 +256,17 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             List<String> okPids = new ArrayList<>();
             Map<String, String> failed = new LinkedHashMap<>();
             String status = "ok", detail = null;
+            java.util.Set<Integer> answered = new java.util.HashSet<>(), missed = new java.util.HashSet<>();
             try {
                 ensureReady();
-                for (int pid : ObdPollPlan.CORE) {
+                for (int pid : plan.coreForCycle()) {
                     String key = ObdGuard.cmdFor(pid);
                     ElmSession.Reply reply;
                     try {
                         reply = session.send(key);
                     } catch (ObdException.Timeout ex) {
                         failed.put(key, "TIMEOUT");
+                        missed.add(pid);
                         status = "no_response";
                         detail = ex.getMessage();
                         onTimeoutCycle(); // reinicializa só depois de N ciclos seguidos
@@ -255,13 +276,22 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     if (v != null) {
                         values.put(v.signal, v.value);
                         okPids.add(key);
+                        answered.add(pid);
                         continue;
                     }
                     failed.put(key, reply.status);
+                    missed.add(pid);
                     if (reply.status.equals("UNABLE TO CONNECT")) {
                         status = "no_ecu";
                         break; // barramento sem ECU: não insistir
                     }
+                }
+                plan.recordCore(answered, missed);
+                java.util.Set<Integer> muted = plan.muted();
+                if (!muted.equals(lastMuted)) {
+                    lastMuted = muted;
+                    android.util.Log.i(LOG_TAG, "PIDs básicos fora da consulta (nunca responderam; novo teste a cada "
+                            + ObdPollPlan.REPROBE_CYCLES + " ciclos): " + muted);
                 }
             } catch (ObdException.Timeout ex) { // init sem resposta
                 status = "no_response";
@@ -340,7 +370,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 sup.addAll(got);
                 if (!got.contains(base + 0x20)) break;    // sem o próximo bloco
             }
-            plan = new ObdPollPlan(sup.isEmpty() ? null : sup);
+            plan.setSupported(sup);                       // vazio = desconhecido; mantém o aprendizado de silêncio
         }
         for (int pid : plan.extrasForCycle()) {
             ElmSession.Reply r = session.send(ObdGuard.cmdFor(pid));

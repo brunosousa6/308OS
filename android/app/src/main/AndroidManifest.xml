@@ -46,6 +46,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Libera o socket OBD antes de reinstalar (runbook). Não exportado: só root/system pelo am broadcast. -->
+        <receiver
+            android:name=".ObdReleaseReceiver"
+            android:exported="false" />
+
         <service
             android:name=".media.NotificationService"
             android:exported="true"
