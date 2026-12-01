@@ -1,5 +1,8 @@
 # SESSION_HANDOFF
 
+> **2026-12-01 08:47 — leia primeiro:** visita ao vivo. OBD-II BT: o TouchScan conecta via SPP da NWD (framework encaminha RFCOMM ao `gocsdk_xr829`), mas caiu por `HCI_ERROR_AUTH_FAIL` → parear o OBDII de novo. O `BluetoothTransport` do 308 OS falhou antes do socket: ler o `detail` no Diagnóstico com OBD ativo e corrigir. Detalhes: `docs/research/NWD_BT_SPP_OBD.md`. Viagem de 40 min registrada em `diagnostics/session_20261201_obd/` (fora do Git). Pendentes da visita: recovery (passo 8) e canapp_debug.
+
+
 > **Próxima vez com a central ligada:** o usuário diz "central ligada em <IP>" → executar `docs/RUNBOOK_CENTRAL.md` (passos 0–9; perguntas só no passo 2 e nos portões).
 
 **Sessão:** 2026-11-30 fim de tarde (Opus 5.5) · visita ao vivo pelo hotspot (10.170.112.34) concluída; o trabalho segue offline.

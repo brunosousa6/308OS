@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 (08:46) — Teste parado: TouchScan conecta pelo SPP da NWD; falha é de autenticação; viagem de 40 min registrada
+- **[K2001N]** O framework encaminha o RFCOMM do Android para o `gocsdk_xr829` (`spp Connected` no `nwdbt`). A queda veio de `HCI_ERROR_AUTH_FAIL`: provavelmente o pareamento de hoje está inválido, e a correção provável é parear de novo. **A hipótese de "pilha GOC bloqueia o RFCOMM" (entrada abaixo) caiu.** O 308 OS falhou antes de chegar ao socket (causa no `detail`, ainda não lido).
+- **[K2001N]** Viagem 08:03–08:43: 835 linhas `308os.carinfo`, velocidade máx. 76 km/h; hodômetro `mDrivingMile` = 127 212 e temperatura externa 24 °C **confirmados pelo usuário no painel**. Snapshot `dirigindo` salvo.
+- Recovery e quadros CAN crus ficaram para outra visita (o usuário precisou sair).
+
 ### 2026-12-01 (manhã) — Central ao vivo (10.170.112.34): OBD-II por Bluetooth esbarra na pilha GOC; viagem registrada pela NWD CAN
 - **[K2001N]** APK launcher atualizado (SHA-256 `86EB4AD2…F22C`, 08:14). Usuário dirigindo com o Android Auto (HUR) e autorizou mexer na central; navegação de tela feita por `uiautomator`/`input tap`, sempre devolvendo a tela anterior.
 - **[teste]** OBD-II: adaptador pareado `OBDII (**:8D:C5)` escolhido em Ajustes → fonte OBD-II → **`transport_error`**. O `detail` ainda não foi lido.
