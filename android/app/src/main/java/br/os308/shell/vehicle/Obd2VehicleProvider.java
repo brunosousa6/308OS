@@ -232,10 +232,28 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             Collections.sort(okPids);
             lastInfo = new ObdInfo(transport.describe(), status, detail, session.adapterId(), okPids, failed,
                     new ArrayList<>(session.initWarnings()));
+            logTransition(status, detail);
             last = s;
             return s;
         }
     }
+
+    private String loggedKey;
+
+    /**
+     * Uma linha no logcat (tag 308os.obd) só quando status/motivo mudam: em campo o motivo de falha só aparecia na tela
+     * de Diagnóstico (2026-12-01). O detail já vem com o MAC mascarado pelo transporte.
+     */
+    private void logTransition(String status, String detail) {
+        String key = status + "|" + detail;
+        if (key.equals(loggedKey)) return;
+        loggedKey = key;
+        String msg = transport.describe() + " status=" + status + (detail == null ? "" : " detail=" + detail);
+        if ("ok".equals(status) || "partial".equals(status)) android.util.Log.i(LOG_TAG, msg);
+        else android.util.Log.w(LOG_TAG, msg);
+    }
+
+    public static final String LOG_TAG = "308os.obd";
 
     private static void apply(VehicleSnapshot s, Map<String, Float> v) {
         s.engineLoadPct = v.get("engine_load_pct");

@@ -79,7 +79,16 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 5. Sair com `reboot` (ou desligar/ligar a ignição). Confirmar que o 308 OS volta como HOME.
 6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
 
-## Passo 8b — teste do adaptador OBD-II do usuário (ELM327; preparado em 2026-11-30 para 2026-12-01)
+## Passo 8b-bis — OBD-II, 2ª tentativa (preparado em 2026-12-01; carro parado, ~5 min)
+Contexto: em 2026-12-01 o TouchScan conectou o SPP pela pilha GOC (o RFCOMM do Android é encaminhado ao `gocsdk_xr829`), mas caiu com `HCI_ERROR_AUTH_FAIL`. O 308 OS falhou antes do socket. Ver `docs/research/NWD_BT_SPP_OBD.md`.
+1. Instalar o APK com preflight não bloqueante + log `308os.obd` (SHA-256 `DFC5A291…5DFB`, 2026-12-01). Gravar logcat no PC: `adb logcat -v time 308os.obd:V nwdbt:V *:S > diagnostics/<sessão>/obd.txt` (em segundo plano).
+2. **Usuário** apaga o OBDII no menu Bluetooth da NWD e pareia de novo (PIN 1234 ou 0000). O Claude não pareia.
+3. TouchScan: abrir (`monkey -p OCTech.Mobile.Applications.TouchScan`), deixar conectar sozinho e confirmar a rotação (~800). No log: `spp Connected` sem `AUTH_FAIL`.
+4. Fechar o TouchScan (HOME + aguardar `on_spp_disconnected`). 308 OS → Ajustes → fonte OBD-II. Ler a linha `308os.obd ... status=` no log. `ok`/`partial` = sucesso. Se for `transport_error`, o `detail` diz o motivo (avisos do preflight entre colchetes).
+5. Fonte de volta para NWD CAN no fim, se o usuário preferir. O etanol só afeta o consumo estimado (MAF); rotação, temperatura e velocidade não são afetadas.
+6. Durante tudo: se o HUR estiver com navegação, não trocar a tela sem o usuário pedir; cada leitura de tela (`uiautomator dump`) leva ~3–5 s.
+
+## Passo 8b — teste do adaptador OBD-II do usuário (ELM327; preparado em 2026-11-30 para 2026-12-01) — FEITO em 2026-12-01, ver 8b-bis
 Objetivo: trazer rotação, temperatura do motor, carga/MAF e consumo instantâneo (OBD-II, só leitura) para o 308 OS — dados que a caixa CAN Raise não entrega a apps externos (`docs/research/NWD_TRIPINFO_RE.md`).
 1. Instalar o APK com o transporte Bluetooth (`adb install -r`, autorizado). Perguntar ao usuário o tipo do adaptador (Bluetooth ou Wi-Fi) e se ele já está **pareado** com a central (o app TouchScan está instalado: provavelmente sim).
 2. **Fechar o TouchScan** antes (o ELM327 aceita uma conexão RFCOMM por vez). Não parear, não ligar/desligar o Bluetooth do sistema pelo ADB.

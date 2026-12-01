@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-01 manhã (OBD BT bloqueado pela pilha GOC; viagem registrada) · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
+**Última atualização:** 2026-12-01 fim da manhã (OBD: correção offline pronta, aguarda novo pareamento) · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 300/300 ✅ no Shell (lint sem NewApi/DrawAllocation; varredura somente-leitura em vehicle/ e media/) · simulador NWD: 37 (can) + 33 (bt, setting, radio) ✅ |
+| Testes Android JVM | 354/354 ✅ no Shell (eval e launcher) · 2026-12-01 · inclui BtPreflight (preflight Bluetooth não bloqueante) |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-01 (fim da manhã, offline) — Correção do OBD Bluetooth pronta para a próxima visita
+- **[candidato]** `BtPreflight` (puro, 6 testes): as checagens antes do RFCOMM deixam de bloquear, exceto "sem adaptador". Na K2001N, `isEnabled()`/`getBondState()` podem discordar da pilha GOC, que de fato conecta. Os avisos entram na mensagem de erro, e a falha ao criar o socket passa a ter mensagem própria.
+- **[candidato]** `Obd2VehicleProvider` registra `308os.obd status=… detail=…` no logcat a cada mudança, para que o motivo apareça em campo sem abrir a tela.
+- Testes Android 354/354 (eval e launcher). APK launcher `DFC5A291…5DFB`, **não instalado**. Runbook: novo passo 8b-bis (pareia de novo → TouchScan → 308 OS).
 
 ### 2026-12-01 (08:46) — Teste parado: TouchScan conecta pelo SPP da NWD; falha é de autenticação; viagem de 40 min registrada
 - **[K2001N]** O framework encaminha o RFCOMM do Android para o `gocsdk_xr829` (`spp Connected` no `nwdbt`). A queda veio de `HCI_ERROR_AUTH_FAIL`: provavelmente o pareamento de hoje está inválido, e a correção provável é parear de novo. **A hipótese de "pilha GOC bloqueia o RFCOMM" (entrada abaixo) caiu.** O 308 OS falhou antes de chegar ao socket (causa no `detail`, ainda não lido).

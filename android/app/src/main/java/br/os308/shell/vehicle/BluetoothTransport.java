@@ -176,20 +176,25 @@ public final class BluetoothTransport extends ElmTransport {
         @SuppressLint("MissingPermission")
         @Override public Link open(String address, boolean secure, int timeoutMs) throws IOException {
             BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
-            if (ad == null) throw new ObdException.Transport("este aparelho nao tem Bluetooth");
+            BtPreflight.Result pre;
             BluetoothSocket s;
             try {
-                if (!ad.isEnabled())
-                    throw new ObdException.Transport("Bluetooth do sistema desligado (o 308 OS nao o altera)");
-                BluetoothDevice dev = ad.getRemoteDevice(address);
-                if (dev.getBondState() != BluetoothDevice.BOND_BONDED)
-                    throw new ObdException.Transport("adaptador " + maskAddress(address) + " nao esta pareado");
+                // K2001N: o RFCOMM é encaminhado à pilha GOC; isEnabled()/getBondState() podem discordar dela.
+                // Só "sem adaptador" bloqueia; o resto vira aviso na mensagem se o connect() falhar.
+                BluetoothDevice dev = ad == null ? null : ad.getRemoteDevice(address);
+                pre = BtPreflight.evaluate(ad != null, ad != null && ad.isEnabled(),
+                        dev != null && dev.getBondState() == BluetoothDevice.BOND_BONDED, ad != null && listed(ad, address));
+                if (pre.fatal != null) throw new ObdException.Transport(pre.fatal);
                 if (ad.isDiscovering()) ad.cancelDiscovery(); // discovery atrapalha o connect()
                 s = secure ? dev.createRfcommSocketToServiceRecord(SPP_UUID)
                         : dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
             } catch (SecurityException ex) {
                 throw new ObdException.Transport("sem permissao Bluetooth", ex);
+            } catch (IOException | RuntimeException ex) {
+                if (ex instanceof ObdException.Transport) throw (ObdException.Transport) ex;
+                throw new IOException("falha ao criar socket RFCOMM: " + ex, ex);
             }
+            final String warn = pre.summary();
             final BluetoothSocket sock = s;
             final AtomicBoolean done = new AtomicBoolean(false);
             Thread wd = new Thread(new Runnable() {
@@ -204,7 +209,8 @@ public final class BluetoothTransport extends ElmTransport {
                 sock.connect();
             } catch (IOException | RuntimeException ex) {
                 try { sock.close(); } catch (IOException ignored) { /* nada */ }
-                throw ex instanceof IOException ? (IOException) ex : new IOException(ex);
+                if (warn.isEmpty()) throw ex instanceof IOException ? (IOException) ex : new IOException(ex);
+                throw new IOException(ex + " [" + warn + "]", ex);
             } finally {
                 done.set(true);
                 wd.interrupt();
@@ -214,6 +220,16 @@ public final class BluetoothTransport extends ElmTransport {
                 @Override public OutputStream out() throws IOException { return sock.getOutputStream(); }
                 @Override public void close() { try { sock.close(); } catch (IOException ignored) { /* nada */ } }
             };
+        }
+
+        @SuppressLint("MissingPermission")
+        private static boolean listed(BluetoothAdapter ad, String address) {
+            try {
+                java.util.Set<BluetoothDevice> set = ad.getBondedDevices();
+                if (set == null) return false;
+                for (BluetoothDevice d : set) if (address.equalsIgnoreCase(d.getAddress())) return true;
+            } catch (RuntimeException ignored) { /* camada GOC: tratar como não listado */ }
+            return false;
         }
 
         private static long timeoutMsSafe(int t) { return t > 0 ? t : DEFAULT_CONNECT_TIMEOUT_MS; }
