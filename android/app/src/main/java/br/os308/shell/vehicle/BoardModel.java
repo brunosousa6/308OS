@@ -234,6 +234,7 @@ public final class BoardModel {
             if (s.kind == Kind.OBD && s.fresh && TripEstimator.litersPerHour(Consumption.d(s.s.mafGs)) != null) {
                 maf = Consumption.d(s.s.mafGs);
                 mafSim = s.simulated;
+                trip.setEthanolPct(Consumption.d(s.s.ethanolPct));   // flex: mistura real (PID 52) quando lida
                 break;
             }
         }
@@ -340,7 +341,7 @@ public final class BoardModel {
             Double sp = Consumption.d(s.s.speedKmh);
             Double maf = Consumption.d(s.s.mafGs);
             if (!inRange(Metric.SPEED, sp) || maf == null) continue;
-            Double l100 = TripEstimator.estimateL100(maf, sp);
+            Double l100 = TripEstimator.estimateL100(maf, sp, Consumption.d(s.s.ethanolPct));
             Double kmpl = l100 == null ? null : Consumption.kmPerL(l100, sp);
             if (kmpl != null && inRange(Metric.INST, kmpl)) return live(Metric.INST, s, kmpl, true, nowMs);
         }

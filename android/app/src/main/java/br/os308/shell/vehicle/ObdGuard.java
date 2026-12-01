@@ -6,9 +6,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Lista fechada de comandos permitidos ao adaptador ELM327 (ADR-004, somente leitura). Mesma lista de
- * toolkit/obd_elm.py: AT de inicialização + modo 01 dos PIDs que o {@link Obd2Decoder} conhece.
- * Todo o resto (04 apagar DTC, 08, 2F, 3B, 22, 10, qualquer escrita, PIDs proprietários) é recusado.
+ * Lista fechada de comandos permitidos ao adaptador ELM327 (ADR-004, somente leitura): AT de inicialização,
+ * modo 01 dos PIDs que o {@link Obd2Decoder} conhece, os mapas de PIDs suportados (0100/0120/0140) e o modo 03
+ * (LER códigos de falha). Todo o resto (04 APAGAR DTC, 08, 2F, 3B, 22, 10, 09, qualquer escrita, PIDs
+ * proprietários) é recusado.
  * Fórmulas SAE J1979: confirmado. Comportamento em hardware: NÃO VERIFICADO.
  */
 public final class ObdGuard {
@@ -17,6 +18,8 @@ public final class ObdGuard {
     public static final String[] INIT_SEQUENCE = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0"};
     /** PIDs do modo 01 consultados, em ordem crescente (os mesmos do decodificador). */
     public static final int[] POLL_PIDS = pollPids();
+    /** Modo 03: leitura dos códigos de falha armazenados (somente leitura; o 04, que apaga, fica fora). */
+    public static final String READ_DTC = "03";
     public static final Set<String> ALLOWED = allowed();
 
     private static int[] pollPids() {
@@ -32,6 +35,8 @@ public final class ObdGuard {
         Set<String> s = new HashSet<>();
         Collections.addAll(s, INIT_SEQUENCE);
         for (int p : POLL_PIDS) s.add(cmdFor(p));
+        for (int p : Obd2Decoder.SUPPORT_PIDS) s.add(cmdFor(p));
+        s.add(READ_DTC);
         return Collections.unmodifiableSet(s);
     }
 

@@ -109,9 +109,10 @@ public class ObdProviderTest {
 
     @Test
     public void guardBlocked() {
-        // mesma tabela de TestGuard.test_blocked; "0104" é PID 04 do modo 01 (permitido), "04" é apagar DTC (bloqueado)
-        for (String c : new String[] {"04", "0400", "04 00", "03", "07", "08", "0800", "09 02", "2F", "2F 00 00", "3B", "3B 00",
-                "10 03", "22 F1 90", "0100", "0101", "01FF", "ATSP6", "ATRV", "ATPC", "ATD", "ATWS", "ATE1", "AT", "", "   ",
+        // tabela de TestGuard.test_blocked menos o que o app passou a LER (2026-12-01): "03" (ler DTC), "0100"
+        // (PIDs suportados) e "0101" (status/MIL). "04" (APAGAR DTC) continua bloqueado.
+        for (String c : new String[] {"04", "0400", "04 00", "07", "08", "0800", "09 02", "2F", "2F 00 00", "3B", "3B 00",
+                "10 03", "22 F1 90", "0160", "01FF", "ATSP6", "ATRV", "ATPC", "ATD", "ATWS", "ATE1", "AT", "", "   ",
                 "010D\r04", "010D\n0400", "010D\u0000", "atz;04", "AT\tZ", "ATZ\r", null})
             blocked(c);
         ObdGuard.check("0104");
@@ -120,11 +121,13 @@ public class ObdProviderTest {
 
     @Test
     public void guardPidListEqualsDecoderAndPython() {
-        assertTrue(Arrays.equals(new int[] {0x04, 0x05, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x46}, ObdGuard.POLL_PIDS));
-        assertEquals(6 + ObdGuard.POLL_PIDS.length, ObdGuard.ALLOWED.size());
-        for (String c : ObdGuard.ALLOWED) assertTrue(c, c.startsWith("AT") || c.startsWith("01"));
+        assertTrue(Arrays.equals(new int[] {0x01, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21,
+                0x2F, 0x31, 0x33, 0x42, 0x46, 0x52, 0x5C}, ObdGuard.POLL_PIDS));
+        // AT + PIDs de sinal + 3 mapas de suportados + modo 03 (ler DTC)
+        assertEquals(6 + ObdGuard.POLL_PIDS.length + 3 + 1, ObdGuard.ALLOWED.size());
+        for (String c : ObdGuard.ALLOWED) assertTrue(c, c.startsWith("AT") || c.startsWith("01") || c.equals("03"));
         for (int p = 0; p < 256; p++) {
-            boolean inList = false;
+            boolean inList = p == 0x00 || p == 0x20 || p == 0x40;
             for (int q : ObdGuard.POLL_PIDS) inList |= q == p;
             assertEquals(inList, ObdGuard.ALLOWED.contains(ObdGuard.cmdFor(p)));
         }
@@ -241,7 +244,7 @@ public class ObdProviderTest {
         assertTrue(rt(p).unmatched().isEmpty());
         assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), rt(p).sent().subList(0, 6));
         for (String c : rt(p).sent()) assertTrue(c, ObdGuard.ALLOWED.contains(c));
-        assertEquals(ObdGuard.POLL_PIDS.length, i.pidsOk.size());
+        assertEquals(br.os308.shell.vehicle.ObdPollPlan.CORE.length, i.pidsOk.size());
         assertTrue(i.pidsFailed.isEmpty());
         // não lidos: null / "?" (não verificado)
         assertNull(s.dtcCount);
@@ -312,7 +315,7 @@ public class ObdProviderTest {
         p.snapshot(0);
         int n = rt(p).sent().size();
         p.snapshot(0);
-        assertEquals(n + ObdGuard.POLL_PIDS.length, rt(p).sent().size());
+        assertEquals(n + br.os308.shell.vehicle.ObdPollPlan.CORE.length, rt(p).sent().size());
     }
 
     // ------------------------------------------------------------------ provider / configuração

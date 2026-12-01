@@ -29,7 +29,7 @@ class TestGuard(unittest.TestCase):
     def test_allowed(self):
         for c in ("ATZ", "ate0", "AT L0", "ATS0", "ATH0", "ATSP0", "010D", "01 0C", "01 2f"):
             check_obd_command(c)
-        for pid in Obd2Provider.PIDS:
+        for pid in obd_elm.POLL_PIDS:
             check_obd_command(f"01{pid:02X}")
 
     def test_blocked(self):
@@ -67,7 +67,9 @@ class TestGuard(unittest.TestCase):
                 ReplayTransport(f"# SIMULADO\n@ {cmd}\nOK\n")
 
     def test_polled_pids_are_exactly_the_decoder_pids(self):
-        self.assertEqual(set(obd_elm.POLL_PIDS), set(Obd2Provider.PIDS))
+        # o toolkit consulta o conjunto básico; o decodificador conhece todos os PIDs do app Java (paridade de fórmulas)
+        self.assertTrue(set(obd_elm.POLL_PIDS) <= set(Obd2Provider.PIDS))
+        self.assertEqual(set(Obd2Provider.PIDS), set(Obd2Provider.PID_LEN))
         for c in obd_elm.ALLOWED_COMMANDS:
             self.assertTrue(c.startswith("AT") or c.startswith("01"))
 

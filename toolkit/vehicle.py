@@ -89,7 +89,8 @@ class Obd2Provider:
     """Decodificador de respostas ELM327 (modo 01). Fórmulas SAE J1979 — públicas."""
     source = "obd2_elm327"
     # bytes de dados por PID (SAE J1979); usado para rejeitar respostas truncadas
-    PID_LEN = {0x04: 1, 0x05: 1, 0x0C: 2, 0x0D: 1, 0x0F: 1, 0x10: 2, 0x11: 1, 0x2F: 1, 0x42: 2, 0x46: 1}
+    PID_LEN = {0x01: 4, 0x04: 1, 0x05: 1, 0x06: 1, 0x07: 1, 0x0B: 1, 0x0C: 2, 0x0D: 1, 0x0E: 1, 0x0F: 1, 0x10: 2,
+               0x11: 1, 0x1F: 2, 0x21: 2, 0x2F: 1, 0x31: 2, 0x33: 1, 0x42: 2, 0x46: 1, 0x52: 1, 0x5C: 1}
     PIDS = {
         0x04: ("engine_load_pct", lambda b: b[0] * 100 / 255),
         0x05: ("coolant_temp_c", lambda b: b[0] - 40),
@@ -101,6 +102,18 @@ class Obd2Provider:
         0x2F: ("fuel_level_pct", lambda b: b[0] * 100 / 255),
         0x42: ("battery_v", lambda b: (256 * b[0] + b[1]) / 1000),
         0x46: ("outside_temp_c", lambda b: b[0] - 40),
+        # 2026-12-01: OBD-II completo (mesma lista do Obd2Decoder Java)
+        0x01: ("monitor_status", lambda b: b[0]),
+        0x06: ("fuel_trim_short_pct", lambda b: (b[0] - 128) * 100 / 128),
+        0x07: ("fuel_trim_long_pct", lambda b: (b[0] - 128) * 100 / 128),
+        0x0B: ("map_kpa", lambda b: b[0]),
+        0x0E: ("timing_advance_deg", lambda b: b[0] / 2 - 64),
+        0x1F: ("engine_runtime_s", lambda b: 256 * b[0] + b[1]),
+        0x21: ("mil_distance_km", lambda b: 256 * b[0] + b[1]),
+        0x31: ("clear_distance_km", lambda b: 256 * b[0] + b[1]),
+        0x33: ("baro_kpa", lambda b: b[0]),
+        0x52: ("ethanol_pct", lambda b: b[0] * 100 / 255),
+        0x5C: ("oil_temp_c", lambda b: b[0] - 40),
     }
 
     @classmethod

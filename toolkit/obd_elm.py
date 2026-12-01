@@ -26,9 +26,12 @@ DEFAULT_HOST = "192.168.0.10"   # padrão típico de adaptadores ELM327 Wi-Fi �
 DEFAULT_PORT = 35000
 INIT_SEQUENCE = ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
 ALLOWED_AT = frozenset(INIT_SEQUENCE)
-POLL_PIDS = tuple(sorted(Obd2Provider.PIDS))
+# PIDs consultados pelo toolkit (transcritos de simulação gravados com este conjunto). O decodificador conhece
+# mais PIDs (paridade de fórmulas com o Obd2Decoder Java, 2026-12-01); a descoberta 0100/0120/0140, a rotação
+# rápida/lenta e o modo 03 existem só no app (ObdGuard/Obd2VehicleProvider Java).
+POLL_PIDS = (0x04, 0x05, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x46)
 ALLOWED_COMMANDS = frozenset(ALLOWED_AT | {f"01{p:02X}" for p in POLL_PIDS})
-PID_LEN = {0x0C: 2, 0x10: 2, 0x42: 2}   # bytes de dados; demais PIDs suportados = 1
+PID_LEN = dict(Obd2Provider.PID_LEN)   # bytes de dados por PID (mesmo mapa do Obd2Decoder Java)
 SIMULATION_DIR = Path(__file__).resolve().parent.parent / "simulation" / "obd"
 
 

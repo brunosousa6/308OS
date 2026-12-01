@@ -32,6 +32,10 @@ public final class TripEstimator {
     private double fuelL;
     private double fuelBaseKm;
     private boolean simulated;
+    /** % de etanol lido pelo OBD (PID 52); null = premissa de gasolina. */
+    private Double ethanolPct;
+
+    public void setEthanolPct(Double pct) { ethanolPct = pct; }
 
     /** Vazão MAF (g/s) -> litros por hora; null se inválida (null/NaN/&lt;=0/acima de 300 g/s). */
     public static Double litersPerHour(Double mafGs) {
@@ -39,9 +43,29 @@ public final class TripEstimator {
         return mafGs / AFR / FUEL_DENSITY_G_PER_L * 3600.0;
     }
 
+    /** AFR estequiométrico do etanol hidratado e densidade (premissas de projeto; mistura linear por volume). */
+    public static final double AFR_ETHANOL = 9.0;
+    public static final double ETHANOL_DENSITY_G_PER_L = 789.0;
+
+    /**
+     * Flex: L/h com a mistura real medida pelo PID 52 (% de etanol, 0–100; acima de 100 é limitado). null = sem leitura,
+     * cai na premissa de gasolina. AFR e densidade interpolados linearmente entre gasolina e etanol.
+     */
+    public static Double litersPerHour(Double mafGs, Double ethanolPct) {
+        if (ethanolPct == null || ethanolPct.isNaN() || ethanolPct < 0) return litersPerHour(mafGs);
+        if (mafGs == null || mafGs.isNaN() || mafGs.isInfinite() || mafGs <= 0 || mafGs > 300) return null;
+        double e = Math.min(100.0, ethanolPct) / 100.0;
+        double afr = AFR * (1 - e) + AFR_ETHANOL * e;
+        double dens = FUEL_DENSITY_G_PER_L * (1 - e) + ETHANOL_DENSITY_G_PER_L * e;
+        return mafGs / afr / dens * 3600.0;
+    }
+
     /** L/100 km estimado por MAF e velocidade; null se algum for inválido ou o carro estiver parado. */
-    public static Double estimateL100(Double mafGs, Double speedKmh) {
-        Double lh = litersPerHour(mafGs);
+    public static Double estimateL100(Double mafGs, Double speedKmh) { return estimateL100(mafGs, speedKmh, null); }
+
+    /** Flex: com o % de etanol do PID 52 (null = gasolina). */
+    public static Double estimateL100(Double mafGs, Double speedKmh, Double ethanolPct) {
+        Double lh = litersPerHour(mafGs, ethanolPct);
         if (lh == null || speedKmh == null || speedKmh.isNaN() || speedKmh.isInfinite()
                 || speedKmh <= Consumption.STOPPED_KMH) return null;
         return lh / speedKmh * 100.0;
@@ -62,7 +86,7 @@ public final class TripEstimator {
         double km = speedKmh * dt / 3_600_000.0;
         distKm += km;
         timeMs += dt;
-        Double lh = litersPerHour(mafGs);
+        Double lh = litersPerHour(mafGs, ethanolPct);
         if (lh != null) {
             fuelL += lh * dt / 3_600_000.0;
             fuelBaseKm += km;

@@ -23,6 +23,13 @@ public final class VehicleSnapshot {
     /** Ignição/ACC; só preenchido por provedores que o conhecem (Digital Twin). */
     public Boolean accOn;
     public Integer dtcCount;
+    /** OBD-II completo (2026-12-01; só provedor OBD com adaptador real; null = não lido/não suportado). */
+    public Float mapKpa, timingAdvanceDeg, fuelTrimShortPct, fuelTrimLongPct, engineRuntimeS, milDistanceKm,
+            clearDistanceKm, baroKpa, ethanolPct, oilTempC;
+    /** Luz de injeção (MIL) acesa, pelo PID 01; null = não lido. */
+    public Boolean milOn;
+    /** Códigos de falha armazenados (modo 03); null = não lido; vazio = nenhum. */
+    public List<String> dtcCodes;
     public final Doors doors = new Doors();
     public final Lights lights = new Lights();
     public final Parking parking = new Parking();

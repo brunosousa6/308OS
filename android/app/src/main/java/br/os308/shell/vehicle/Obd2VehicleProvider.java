@@ -55,6 +55,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private boolean ready;
     private volatile VehicleSnapshot last;
     private volatile ObdInfo lastInfo;
+    /** Extras (só adaptador real): PIDs suportados descobertos, plano de rodízio, últimos valores e DTC. */
+    private boolean discoveryDone;
+    private ObdPollPlan plan = new ObdPollPlan(null);
+    private final Map<String, Float> extra = new LinkedHashMap<>();
+    private List<String> dtcCodes;
+    private long lastDtcMs = Long.MIN_VALUE / 2;
+    static final long DTC_EVERY_MS = 60_000;
 
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
     public Obd2VehicleProvider() { this(null); }
@@ -169,6 +176,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     private void ensureReady() {
         if (ready) return;
+        discoveryDone = false;                 // nova conexão: redescobre os PIDs suportados
         transport.open();
         session.init();
         ready = true;
@@ -187,7 +195,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             String status = "ok", detail = null;
             try {
                 ensureReady();
-                for (int pid : ObdGuard.POLL_PIDS) {
+                for (int pid : ObdPollPlan.CORE) {
                     String key = ObdGuard.cmdFor(pid);
                     ElmSession.Reply reply;
                     try {
@@ -222,12 +230,26 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 transport.close();
             }
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
+            if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {
+                try {
+                    pollExtras(nowMs);
+                } catch (ObdException.Timeout ex) {
+                    ready = false;                       // extras nunca derrubam o status do conjunto básico
+                } catch (ObdException.Transport ex) {
+                    status = "transport_error";
+                    detail = ex.getMessage();
+                    ready = false;
+                    transport.close();
+                }
+            }
+            values.putAll(extra);
 
             VehicleSnapshot s = new VehicleSnapshot();
             s.timestampMs = nowMs;
             s.simulated = transport.isSimulated();
             s.source = s.simulated ? SOURCE_REPLAY : SOURCE_REAL;
             apply(s, values);
+            if (dtcCodes != null) s.dtcCodes = new ArrayList<>(dtcCodes);
             Alerts.evaluate(s);
             Collections.sort(okPids);
             lastInfo = new ObdInfo(transport.describe(), status, detail, session.adapterId(), okPids, failed,
@@ -255,6 +277,40 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public static final String LOG_TAG = "308os.obd";
 
+    /**
+     * Só adaptador real: descobre os PIDs suportados (uma vez por conexão), lê os extras do ciclo e, se o status do
+     * monitor indicar códigos, lê o modo 03 a cada {@link #DTC_EVERY_MS}. Tudo pela {@link ObdGuard} (somente leitura).
+     */
+    private void pollExtras(long nowMs) {
+        if (!discoveryDone) {
+            discoveryDone = true;
+            java.util.Set<Integer> sup = new java.util.LinkedHashSet<>();
+            for (int base : Obd2Decoder.SUPPORT_PIDS) {
+                ElmSession.Reply r = session.send(ObdGuard.cmdFor(base));
+                if (!"DATA".equals(r.status)) break;
+                StringBuilder all = new StringBuilder();
+                for (String ln : r.lines) all.append(' ').append(ln);
+                java.util.Set<Integer> got = Obd2Decoder.supported(base, all.toString());
+                sup.addAll(got);
+                if (!got.contains(base + 0x20)) break;    // sem o próximo bloco
+            }
+            plan = new ObdPollPlan(sup.isEmpty() ? null : sup);
+        }
+        for (int pid : plan.extrasForCycle()) {
+            ElmSession.Reply r = session.send(ObdGuard.cmdFor(pid));
+            Obd2Decoder.Value v = ElmSession.decodeReply(r);
+            if (v != null) extra.put(v.signal, v.value);
+        }
+        Float mon = extra.get("monitor_status");
+        boolean hasCodes = mon != null && Obd2Decoder.dtcCount(mon.intValue()) > 0;
+        if (mon != null && !hasCodes) dtcCodes = new ArrayList<>();
+        if (hasCodes && nowMs - lastDtcMs >= DTC_EVERY_MS) {
+            lastDtcMs = nowMs;
+            ElmSession.Reply r = session.send(ObdGuard.READ_DTC);
+            dtcCodes = Obd2Decoder.parseDtcs(r.lines);
+        }
+    }
+
     private static void apply(VehicleSnapshot s, Map<String, Float> v) {
         s.engineLoadPct = v.get("engine_load_pct");
         s.coolantTempC = v.get("coolant_temp_c");
@@ -266,5 +322,20 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         s.fuelLevelPct = v.get("fuel_level_pct");
         s.batteryV = v.get("battery_v");
         s.outsideTempC = v.get("outside_temp_c");
+        s.mapKpa = v.get("map_kpa");
+        s.timingAdvanceDeg = v.get("timing_advance_deg");
+        s.fuelTrimShortPct = v.get("fuel_trim_short_pct");
+        s.fuelTrimLongPct = v.get("fuel_trim_long_pct");
+        s.engineRuntimeS = v.get("engine_runtime_s");
+        s.milDistanceKm = v.get("mil_distance_km");
+        s.clearDistanceKm = v.get("clear_distance_km");
+        s.baroKpa = v.get("baro_kpa");
+        s.ethanolPct = v.get("ethanol_pct");
+        s.oilTempC = v.get("oil_temp_c");
+        Float mon = v.get("monitor_status");
+        if (mon != null) {
+            s.milOn = Obd2Decoder.milOn(mon.intValue());
+            s.dtcCount = Obd2Decoder.dtcCount(mon.intValue());
+        }
     }
 }
