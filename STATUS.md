@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 18:32 — painel × CAN (carro parado, motor ligado; números do usuário)
+- **[K2001N] confirmado:** hodômetro 127 226 = `mDrivingMile` 127226; temp. externa 26 °C ≈ `mstrOuttemp` 26→27 °C; velocidade 0 = `mInstantanSpeed` 0.
+- **[K2001N] não entregue pela caixa a apps externos:** temp. do motor (`mCoolantTemp`/`mWaterTemp` = −40, ou seja, 0 cru; painel 90 °C), autonomia (280 km), Trip 1/2 (27 km 4,5 km/l 13 km/h; 1346 km 6,1 km/l 21 km/h) e km/l. A temp. do motor vem do OBD. Autonomia e trips só na tela da NWD (`NWD_TRIPINFO_RE.md`).
+- **[K2001N] errado/ausente:** `mHandbrake` = 0 com o freio de mão puxado; `mBigLamps` = 0 com o farol baixo aceso (provável farol alto). `mSpeedUnit` oscila de −120 a 125 em movimento: não é unidade (significado desconhecido).
+- Painel do usuário (referência para o OBD): marcha lenta ±700 rpm, motor 90 °C, combustível ±77%, ponto morto.
+- OBD sem vaga na GOC (`all clients are connected`): a central não reinicia no liga/desliga (uptime 17 min). Pedido ao usuário: desligar/ligar o Bluetooth no menu da NWD.
+
 ### 2026-12-01 18:25 — Home com mix CAN+OBD instalada; fonte NWD CAN; escrita BT com prazo
 - Instalado o APK da Home com mix (`4b0d3db`). **Ajustes → fonte: NWD CAN** (`vehicle_source=nwd_can`), com o adaptador OBD mantido. Na Home, a velocidade (14 km/h, rodando) veio do CAN. A autonomia continua "—": o CAN não a entrega a apps externos (`NWD_TRIPINFO_RE.md`).
 - **[K2001N] Bug encontrado:** depois de um connect que o adaptador não confirma, `write()` no socket da GOC trava (~23 s; uma vez travou de vez, a thread do OBD parou). **Corrigido:** a escrita tem prazo de 3 s (`TimedConnect`); esgotado, fecha o socket e reconecta. Confirmado na central: `tempo esgotado ao escrever` às 18:22:55.
