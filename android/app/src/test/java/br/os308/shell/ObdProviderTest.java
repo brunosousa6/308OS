@@ -363,6 +363,8 @@ public class ObdProviderTest {
         final List<String> received = Collections.synchronizedList(new ArrayList<String>());
         /** Comandos que o falso ELM recebe e nunca responde (provoca timeout). */
         final java.util.Set<String> silent = Collections.synchronizedSet(new java.util.HashSet<String>());
+        /** Comandos que respondem SEARCHING... e só entregam o dado 1,5 s depois. */
+        final java.util.Set<String> slowSearch = Collections.synchronizedSet(new java.util.HashSet<String>());
 
         FakeElm() throws IOException {
             srv = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
@@ -393,6 +395,10 @@ public class ObdProviderTest {
                     buf.setLength(0);
                     received.add(cmd);
                     if (silent.contains(cmd)) continue;
+                    if (slowSearch.contains(cmd)) {          // busca de protocolo lenta, como em campo
+                        out.write("SEARCHING...\r".getBytes(StandardCharsets.US_ASCII)); out.flush();
+                        try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+                    }
                     byte[] o = (reply(cmd) + "\r\r>").getBytes(StandardCharsets.US_ASCII);
                     out.write(o, 0, 3); out.flush();   // fragmenta de propósito
                     out.write(o, 3, o.length - 3); out.flush();
@@ -420,6 +426,26 @@ public class ObdProviderTest {
             assertEquals(2, Collections.frequency(srv.received, "ATZ"));
         } finally {
             p.close();
+            srv.srv.close();
+        }
+    }
+
+    /** Campo 2026-12-01: SEARCHING... estende o prazo; o comando não é reenviado no meio da busca. */
+    @Test
+    public void searchingExtendsDeadlineWithoutResend() throws Exception {
+        FakeElm srv = new FakeElm();
+        srv.slowSearch.add("010D");
+        srv.start();
+        TcpTransport t = new TcpTransport("127.0.0.1", srv.port(), 1000);
+        try {
+            t.open();
+            ElmSession s = new ElmSession(t, 500, 2, 1000);
+            s.setSearchTimeoutMs(5000);
+            ElmSession.Reply r = s.send("010D");
+            assertEquals("DATA", r.status);
+            assertEquals(1, Collections.frequency(srv.received, "010D"));
+        } finally {
+            t.close();
             srv.srv.close();
         }
     }

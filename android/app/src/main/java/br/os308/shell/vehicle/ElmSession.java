@@ -34,6 +34,9 @@ public final class ElmSession {
     private final long timeoutMs;
     private final int retries;
     private final long initTimeoutMs;
+    /** Prazo total de um comando quando o ELM responde SEARCHING... (busca de protocolo). */
+    private long searchTimeoutMs = 15_000;
+    public void setSearchTimeoutMs(long ms) { searchTimeoutMs = ms; }
     private String adapterId;
     private List<String> initWarnings = new ArrayList<>();
 
@@ -125,13 +128,19 @@ public final class ElmSession {
             transport.sendLine(norm);
             StringBuilder buf = new StringBuilder();
             long deadline = System.nanoTime() + tmoMs * 1_000_000L;
-            boolean complete = false;
+            boolean complete = false, searching = false;
             while (true) {
                 long remMs = (deadline - System.nanoTime()) / 1_000_000L;
                 if (remMs <= 0) break;
                 byte[] chunk = transport.read(remMs);
                 if (chunk.length == 0) break; // leitura expirou
                 buf.append(new String(chunk, StandardCharsets.US_ASCII));
+                if (!searching && buf.indexOf("SEARCHING") >= 0) {
+                    // Busca automática de protocolo (ATSP0) leva vários segundos; reenviar no meio a interrompe
+                    // (campo 2026-12-01: 2 s de timeout -> reenvio -> UNABLE TO CONNECT em laço).
+                    searching = true;
+                    deadline = Math.max(deadline, t0 + searchTimeoutMs * 1_000_000L);
+                }
                 if (endsWithPrompt(buf)) { complete = true; break; }
             }
             if (!complete) {
