@@ -76,6 +76,29 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         this.transport = transport;
         this.unavailableReason = reason;
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);
+        if (session != null && !transport.isSimulated()) {
+            session.setTracer(new ElmSession.Tracer() {
+                @Override public void trace(String cmd, String st, long ms, String raw) {
+                    android.util.Log.d(RAW_TAG, cmd + " " + st + " " + ms + "ms '" + raw + "'");
+                }
+            });
+        }
+    }
+
+    public static final String RAW_TAG = "308os.obdraw";
+    /**
+     * Ciclos seguidos com timeout antes de reinicializar o ELM (ATZ). Em campo (2026-12-01), reinicializar a cada
+     * timeout coincidia com a queda do link SPP ~4 s depois; um PID lento isolado não justifica reset.
+     */
+    public static final int TIMEOUT_CYCLES_BEFORE_REINIT = 3;
+    private int timeoutCycles;
+
+    /** Conta um ciclo com timeout; só pede reinicialização (ready=false) depois de N seguidos. */
+    private void onTimeoutCycle() {
+        if (++timeoutCycles >= TIMEOUT_CYCLES_BEFORE_REINIT) {
+            timeoutCycles = 0;
+            ready = false;
+        }
     }
 
     /** Sem transporte, com o motivo exibido na descrição (ex.: nenhum adaptador Bluetooth escolhido). Nenhuma E/S. */
@@ -204,7 +227,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         failed.put(key, "TIMEOUT");
                         status = "no_response";
                         detail = ex.getMessage();
-                        ready = false; // reinicializa no próximo ciclo
+                        onTimeoutCycle(); // reinicializa só depois de N ciclos seguidos
                         break;
                     }
                     Obd2Decoder.Value v = ElmSession.decodeReply(reply);
@@ -229,12 +252,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 ready = false;
                 transport.close();
             }
+            if (!values.isEmpty()) timeoutCycles = 0;
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
             if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {
                 try {
                     pollExtras(nowMs);
                 } catch (ObdException.Timeout ex) {
-                    ready = false;                       // extras nunca derrubam o status do conjunto básico
+                    onTimeoutCycle();                    // extras nunca derrubam o status do conjunto básico
                 } catch (ObdException.Transport ex) {
                     status = "transport_error";
                     detail = ex.getMessage();

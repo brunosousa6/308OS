@@ -361,6 +361,8 @@ public class ObdProviderTest {
     private static final class FakeElm extends Thread {
         final ServerSocket srv;
         final List<String> received = Collections.synchronizedList(new ArrayList<String>());
+        /** Comandos que o falso ELM recebe e nunca responde (provoca timeout). */
+        final java.util.Set<String> silent = Collections.synchronizedSet(new java.util.HashSet<String>());
 
         FakeElm() throws IOException {
             srv = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
@@ -390,11 +392,35 @@ public class ObdProviderTest {
                     String cmd = buf.toString();
                     buf.setLength(0);
                     received.add(cmd);
+                    if (silent.contains(cmd)) continue;
                     byte[] o = (reply(cmd) + "\r\r>").getBytes(StandardCharsets.US_ASCII);
                     out.write(o, 0, 3); out.flush();   // fragmenta de propósito
                     out.write(o, 3, o.length - 3); out.flush();
                 }
             } catch (IOException ignored) { /* encerrado */ }
+        }
+    }
+
+    /** Campo 2026-12-01: um PID sem resposta não pode reinicializar o ELM (ATZ) a cada ciclo; só após N seguidos. */
+    @Test
+    public void pidTimeoutReinitOnlyAfterConsecutiveCycles() throws Exception {
+        FakeElm srv = new FakeElm();
+        srv.silent.add("010C");
+        srv.start();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 150, 0);
+        try {
+            for (int i = 1; i < Obd2VehicleProvider.TIMEOUT_CYCLES_BEFORE_REINIT; i++) {
+                p.snapshot(i);
+                assertEquals("no_response", p.lastInfo().status);
+            }
+            assertEquals(1, Collections.frequency(srv.received, "ATZ"));
+            p.snapshot(10L);                       // N-ésimo ciclo com timeout: pede reinicialização
+            assertEquals(1, Collections.frequency(srv.received, "ATZ"));
+            p.snapshot(11L);                       // reinicializa agora
+            assertEquals(2, Collections.frequency(srv.received, "ATZ"));
+        } finally {
+            p.close();
+            srv.srv.close();
         }
     }
 

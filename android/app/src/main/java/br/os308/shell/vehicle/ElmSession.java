@@ -46,6 +46,19 @@ public final class ElmSession {
 
     public ElmSession(ElmTransport transport) { this(transport, 2000, 2, 5000); }
 
+    /** Observador de cada comando (diagnóstico em campo): status DATA/OK/.../TIMEOUT, latência e resposta crua. */
+    public interface Tracer { void trace(String cmd, String status, long ms, String raw); }
+    private volatile Tracer tracer;
+    public void setTracer(Tracer t) { tracer = t; }
+
+    private void emit(String cmd, String status, long t0, CharSequence raw) {
+        Tracer t = tracer;
+        if (t == null) return;
+        String r = raw.toString().replace("\r", "\\r").replace("\n", "\\n");
+        if (r.length() > 80) r = r.substring(0, 80) + "…";
+        t.trace(cmd, status, (System.nanoTime() - t0) / 1_000_000L, r);
+    }
+
     public String adapterId() { return adapterId; }
     public List<String> initWarnings() { return initWarnings; }
 
@@ -108,6 +121,7 @@ public final class ElmSession {
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
+            long t0 = System.nanoTime();
             transport.sendLine(norm);
             StringBuilder buf = new StringBuilder();
             long deadline = System.nanoTime() + tmoMs * 1_000_000L;
@@ -122,9 +136,11 @@ public final class ElmSession {
             }
             if (!complete) {
                 last = buf.length() > 0 ? "prompt '>' nao recebido" : "sem resposta";
+                emit(norm, "TIMEOUT", t0, buf);
                 continue;
             }
             Reply reply = parseReply(buf.toString(), norm);
+            emit(norm, reply.status, t0, buf);
             if ("STOPPED".equals(reply.status) && n < attempts - 1) continue;
             return reply;
         }
