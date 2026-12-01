@@ -95,10 +95,13 @@ public final class ProfilesScreen extends Screen {
         right.addView(fill, Ui.vweight(1));
         msg = ui.text("", 14, ui.p.accent, true);
         right.addView(msg, ui.matchW());
-        right.addView(ui.button("Apagar este perfil", false, v -> {
+        TextView del = ui.button("Apagar este perfil (segure)", false, v -> say("Segure o botão para apagar o perfil."));
+        del.setOnLongClickListener(v -> {
             if (profiles().delete(profiles().active().id)) { say("Perfil apagado."); afterSwitch(); }
             else say("O último perfil não pode ser apagado.");
-        }), ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 8, 0, 0));
+            return true;
+        });
+        right.addView(del, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 8, 0, 0));
         root.addView(right, ui.margins(Ui.weight(1), 6, 0, 0, 0));
         return root;
     }

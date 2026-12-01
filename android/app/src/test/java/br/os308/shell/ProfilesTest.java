@@ -58,6 +58,8 @@ public class ProfilesTest {
         Profiles.Profile b = p.create("Bruno");
         p.linkPhone(b.id, "aa:bb:cc:dd:ee:ff", "S23");
         assertEquals(b.id, p.findByPhone("AA:BB:CC:DD:EE:FF").id);
+        assertEquals(b.id, p.findByPhone("AABBCCDDEEFF").id);           // forma da NWD (sem separador)
+        assertEquals("AABBCCDDEEFF", p.get(b.id).phone);
         assertEquals("S23", p.get(b.id).phoneName);
         assertNull(p.findByPhone("11:22:33:44:55:66"));
         assertNull(p.findByPhone(null));
@@ -72,6 +74,29 @@ public class ProfilesTest {
         p.linkPhone(b.id, "AA:BB:CC:DD:EE:FF", "X");
         assertEquals(b.id, p.findByPhone("AA:BB:CC:DD:EE:FF").id);
         assertNull(p.get(a.id).phone);
+    }
+
+    @Test public void idDePerfilApagadoNuncaEhReutilizado() {
+        MapStore st = new MapStore();
+        Profiles p = new Profiles(st);
+        Profiles.Profile l = p.create("Loana");
+        st.putString(Profiles.scoped("addr_home", l.id), "Rua X");
+        assertTrue(p.delete(l.id));
+        Profiles.Profile v = p.create("Visitante");
+        assertFalse(v.id.equals(l.id));
+        assertNull(st.getString(Profiles.scoped("addr_home", v.id), null));   // não herda dados da Loana
+        assertFalse(new Profiles(st).create("Outro").id.equals(l.id));       // nem depois de recarregar
+    }
+
+    @Test public void enderecoBluetoothCanonico() {
+        assertEquals("1CA135698DC5", br.os308.shell.core.BtAddr.canonical("1c:a1:35:69:8d:c5"));
+        assertEquals("1CA135698DC5", br.os308.shell.core.BtAddr.canonical("1CA135698DC5"));
+        assertEquals("1C:A1:35:69:8D:C5", br.os308.shell.core.BtAddr.colon("1CA135698DC5"));
+        assertTrue(br.os308.shell.core.BtAddr.same("1C:A1:35:69:8D:C5", "1ca135698dc5"));
+        assertNull(br.os308.shell.core.BtAddr.canonical("1CA135698DC"));
+        assertNull(br.os308.shell.core.BtAddr.canonical("ZZA135698DC5"));
+        assertNull(br.os308.shell.core.BtAddr.canonical(null));
+        assertFalse(br.os308.shell.core.BtAddr.same(null, null));
     }
 
     @Test public void chavesPessoaisGanhamPrefixoDoPerfil() {

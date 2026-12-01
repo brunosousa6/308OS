@@ -2,7 +2,6 @@ package br.os308.shell.core;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Perfis de usuário (puro, sem android.*): nome, celular vinculado (MAC + nome) e perfil ativo.
@@ -88,11 +87,20 @@ public final class Profiles {
 
     public void setActive(String id) { if (get(id) != null) st.putString("profile_active", id); }
 
+    /**
+     * IDs nunca são reutilizados (contador "profile_next"): as chaves pessoais "u.<id>.*" de um perfil apagado não
+     * podem vazar para um perfil novo (endereços, favoritas de outra pessoa).
+     */
     public Profile create(String name) {
         List<String> ids = ids();
         int n = 1;
-        while (ids.contains("p" + n)) n++;
+        try { n = Integer.parseInt(st.getString("profile_next", "0")); } catch (NumberFormatException ignored) { n = 0; }
+        for (String i : ids) {
+            try { n = Math.max(n, Integer.parseInt(i.substring(1)) + 1); } catch (RuntimeException ignored) { /* id estranho */ }
+        }
+        if (n < 1) n = 1;
         String id = "p" + n;
+        st.putString("profile_next", String.valueOf(n + 1));
         String nm = name == null || name.trim().isEmpty() ? "Perfil " + (ids.size() + 1) : name.trim();
         Profile p = new Profile(id, nm, null, null);
         write(p);
@@ -111,14 +119,14 @@ public final class Profiles {
     public void linkPhone(String id, String mac, String phoneName) {
         Profile p = get(id);
         if (p == null) return;
-        String m = mac == null || mac.trim().isEmpty() ? null : mac.trim().toUpperCase(Locale.ROOT);
+        String m = BtAddr.canonical(mac);
         if (m != null) for (Profile o : all()) if (!o.id.equals(id) && m.equals(o.phone)) write(new Profile(o.id, o.name, null, null));
         write(new Profile(id, p.name, m, m == null ? null : phoneName));
     }
 
     public Profile findByPhone(String mac) {
-        if (mac == null) return null;
-        String m = mac.trim().toUpperCase(Locale.ROOT);
+        String m = BtAddr.canonical(mac);
+        if (m == null) return null;
         for (Profile p : all()) if (m.equals(p.phone)) return p;
         return null;
     }

@@ -191,7 +191,7 @@ public final class NwdMediaGuard {
 
     private static boolean eq(Integer v, int x) { return v != null && v.intValue() == x; }
 
-    private static final java.util.regex.Pattern MAC = java.util.regex.Pattern.compile("^([0-9A-F]{2}:){5}[0-9A-F]{2}$");
+    private static final java.util.regex.Pattern MAC = java.util.regex.Pattern.compile("^[0-9A-F]{12}$");   // forma da NWD (BtAddr.canonical)
     private static final java.util.regex.Pattern DIAL = java.util.regex.Pattern.compile("^[0-9+*#]{1,20}$");
 
     /** Mostra só os 2 últimos octetos / 4 últimos dígitos (log e toString). */

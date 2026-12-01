@@ -11,7 +11,7 @@ public final class BtPresence {
     private BtPresence() { }
 
     public static void set(String m, String n) {
-        mac = m == null || m.trim().isEmpty() ? null : m.trim().toUpperCase(java.util.Locale.ROOT);
+        mac = br.os308.shell.core.BtAddr.canonical(m);
         name = mac == null ? null : n;
     }
 

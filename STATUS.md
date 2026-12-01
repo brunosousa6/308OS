@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 378/378 ✅ (eval e launcher) · 2026-12-01 · guarda BT/rádio/fonte, perfis, rádio, widgets do bordo |
+| Testes Android JVM | 380/380 ✅ (eval e launcher) · 2026-12-01 · guarda BT/rádio/fonte, perfis, rádio, widgets do bordo |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -99,7 +99,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **[candidato]** Perfis: saudação "Bom dia/Boa tarde/Boa noite, <nome>" na Home; tela Perfis (criar/renomear/apagar/trocar); configurações pessoais por perfil (tema, endereços, EQ, favoritas do rádio) com herança das antigas; celular vinculado → troca automática de perfil quando ele conecta.
 - **[candidato]** Rádio próprio (RadioScreen): frequência grande, dial FM tocável, busca, ±0,1 MHz, 6 favoritas por perfil, FM/AM; a troca de fonte (ADR-009, destravado) evita abrir o app da NWD.
 - **[candidato]** Bluetooth/telefone próprio: aparelho conectado, pareados (toque = conectar), desconectar, teclado, discar/atender/desligar pelo serviço BT da NWD. Guarda com 4 testes novos (MAC, número, chamada, intervalo, lista fechada).
-- Testes Android 378/378. APK launcher `0146F1D8…6B3B`, **não instalado**; roteiro no runbook, passo 3b.
+- Revisão: endereço BT canônico (12 hex, forma da NWD; o Android usa dois-pontos) em perfis/conectar/tela; IDs de perfil nunca reutilizados (sem vazar dados de perfil apagado); apagar perfil exige segurar.
+- Testes Android 380/380. APK launcher `E0F0AA74…E6A4`, **não instalado**; roteiro no runbook, passo 3b.
 - **[bloqueado]** Android 10 "pronto para trocar": falta compilar o AOSP 10 (≈ 400 GB de disco; o PC tem ~77 GB). Kernel 6.12 + DTS da K2001N já compilam (nunca bootados).
 
 ### 2026-12-01 (fim da manhã, offline) — Correção do OBD Bluetooth pronta para a próxima visita

@@ -144,7 +144,8 @@ public final class NwdMediaControl {
     /** Estado do Bluetooth da NWD. mac/nome null = nenhum aparelho; error != null = leitura falhou. */
     public interface BtStatusListener { void onBtStatus(String mac, String name, boolean hfp, int callState, String error); }
 
-    public void btConnect(String mac) { submit(NwdMediaGuard.Command.btConnect(mac == null ? null : mac.trim().toUpperCase(java.util.Locale.ROOT))); }
+    /** Aceita "1C:A1:..." (Android) ou "1CA1..." e envia na forma da NWD (12 hex, sem separador). */
+    public void btConnect(String mac) { submit(NwdMediaGuard.Command.btConnect(br.os308.shell.core.BtAddr.canonical(mac))); }
 
     public void btDisconnect() { submit(NwdMediaGuard.Command.btDisconnect()); }
 

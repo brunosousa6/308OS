@@ -35,6 +35,8 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private LinearLayout list;
     private final StringBuilder dial = new StringBuilder();
     private boolean shown;
+    /** Aparelho conectado da última montagem da lista (só remonta quando muda: não engolir toques). */
+    private String listFor = "?";
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!shown) return;
@@ -123,7 +125,9 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     @Override public void onShow() {
         shown = true;
         ctl().addListener(this);
+        listFor = "?";
         fillPaired(null);
+        listFor = "?";                 // a 1ª leitura de estado remonta com o aparelho conectado
         h.removeCallbacks(poll);
         h.post(poll);
     }
@@ -156,17 +160,19 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
                     + (inCall ? " · EM CHAMADA" : ""));
             callBtn.setText(inCall ? "Atender" : "Ligar");
             hangBtn.setText(inCall ? "Desligar / recusar" : "Desligar");
-            fillPaired(mac);
+            String key = mac == null ? "" : mac;
+            if (!key.equals(listFor)) fillPaired(mac);
         });
     }
 
     private void fillPaired(String connected) {
+        listFor = connected == null ? "" : connected;
         list.removeAllViews();
         BtBonded.Result r = BtBonded.list();
         if (r.error != null) { list.addView(ui.label(r.error)); return; }
         List<BtBonded.Entry> es = r.devices;
         for (BtBonded.Entry e : es) {
-            boolean on = connected != null && connected.equalsIgnoreCase(e.address);
+            boolean on = br.os308.shell.core.BtAddr.same(connected, e.address);
             Profiles.Profile owner = host.prefs().profiles().findByPhone(e.address);
             TextView b = ui.button((on ? "● " : "") + e.name + (owner != null ? "  ·  " + owner.name : ""), on, v -> {
                 if (on) msg.setText("Já conectado.");

@@ -389,15 +389,15 @@ public class NwdMediaGuardTest {
 
     @Test public void btConectarExigeMacValidoEForaDeChamada() {
         NwdMediaGuard g = new NwdMediaGuard();
-        Verdict v = g.check(Command.btConnect("1C:A1:35:69:8D:C5"), bt(), T0);
+        Verdict v = g.check(Command.btConnect("1CA135698DC5"), bt(), T0);   // forma da NWD (BtAddr.canonical)
         assertTrue(v.allowed);
         assertEquals("D", v.layout);
-        assertFalse(v.reason.contains("1C:A1"));                        // MAC mascarado no rótulo
-        refused(g.check(Command.btConnect("1c:a1:35:69:8d:c5"), bt(), T0 + 1000), Code.BAD_ARGS);   // controle passa em maiúsculas
+        assertFalse(v.reason.contains("1CA1"));                          // MAC mascarado no rótulo
+        refused(g.check(Command.btConnect("1C:A1:35:69:8D:C5"), bt(), T0 + 1000), Code.BAD_ARGS);   // o controle canoniza antes
         refused(g.check(Command.btConnect("xx"), bt(), T0 + 2000), Code.BAD_ARGS);
         refused(g.check(Command.btConnect(null), bt(), T0 + 3000), Code.BAD_ARGS);
         Snapshot call = bt(); call.keyBtState = 5;
-        refused(g.check(Command.btConnect("1C:A1:35:69:8D:C5"), call, T0 + 4000), Code.IN_CALL);
+        refused(g.check(Command.btConnect("1CA135698DC5"), call, T0 + 4000), Code.IN_CALL);
         refused(g.check(Command.btDisconnect(), call, T0 + 5000), Code.IN_CALL);
         assertTrue(g.check(Command.btDisconnect(), bt(), T0 + 6000).allowed);
     }
