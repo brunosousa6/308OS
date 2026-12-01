@@ -146,6 +146,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("diag", new DiagScreen(this, ui));
         screens.put("theme", new ThemeEditorScreen(this, ui));
         screens.put("parking", new ParkingScreen(this, ui));
+        screens.put("obd", new br.os308.shell.screens.ObdScreen(this, ui));              // Motor (OBD-II) completo
         screens.put("bluetooth", new br.os308.shell.screens.BluetoothScreen(this, ui));  // Bluetooth/telefone próprio (ADR-013)
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
@@ -275,7 +276,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
         String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
-                : "bordo".equals(key) || "bordoraw".equals(key) ? "trip" : null;
+                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 

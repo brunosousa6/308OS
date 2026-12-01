@@ -23,8 +23,11 @@ public final class BoardFeed {
     public BoardModel model() { return model; }
 
     /** Chamado na thread principal. */
-    public void onVehicle(VehicleSnapshot s) { model.update(System.currentTimeMillis(), s); }
+    public void onVehicle(VehicleSnapshot s) {
+        VehicleSnapshot obd = VehicleApi.get().lastObd();
+        model.update(System.currentTimeMillis(), s, obd == s ? null : obd);   // OBD em paralelo como fonte secundária
+    }
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */
-    public void refresh() { model.update(System.currentTimeMillis(), VehicleApi.get().last()); }
+    public void refresh() { onVehicle(VehicleApi.get().last()); }
 }

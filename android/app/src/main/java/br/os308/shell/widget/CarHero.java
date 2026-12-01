@@ -22,7 +22,11 @@ import br.os308.shell.core.ThemeSpec;
  */
 public final class CarHero extends FrameLayout {
     private final Palette p;
-    private final CarView fallback;
+    private final CarSideView fallback;
+    /** Algo aberto/aceso: mostra o 308 vetorizado animado por cima da foto; volta à foto 4 s depois de tudo normal. */
+    private boolean eventActive;
+    private long calmSince;
+    private static final long BACK_TO_PHOTO_MS = 4000;
     private final Photo photo;
     private final boolean compact;
 
@@ -33,8 +37,7 @@ public final class CarHero extends FrameLayout {
         super(c);
         this.p = p;
         this.compact = compact;
-        fallback = new CarView(c, p);
-        fallback.setMode(CarView.Mode.SIDE);
+        fallback = new CarSideView(c, p);
         addView(fallback, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         photo = new Photo(c);
         addView(photo, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -45,12 +48,37 @@ public final class CarHero extends FrameLayout {
     public void refreshBrand() {
         Bitmap b = compact ? BrandPack.get().card() : BrandPack.get().home();
         photo.setBitmap(b);
-        photo.setVisibility(b != null ? VISIBLE : GONE);
-        fallback.setVisibility(b != null ? GONE : VISIBLE);
+        applyVisibility(b != null);
+    }
+
+    private void applyVisibility(boolean hasPhoto) {
+        boolean vector = !hasPhoto || eventActive;
+        photo.setVisibility(vector ? GONE : VISIBLE);
+        fallback.setVisibility(vector ? VISIBLE : GONE);
+    }
+
+    /**
+     * Estado da carroceria (aberturas e luzes). Qualquer abertura aberta ou seta/freio/ré acesos põe o 308 vetorizado
+     * animado em cena; com tudo fechado por {@link #BACK_TO_PHOTO_MS} volta a foto real.
+     */
+    public void setBodyState(br.os308.shell.vehicle.VehicleBodyState s) {
+        fallback.setBodyState(s);
+        boolean event = s != null && (s.openMask() != 0
+                || s.light(br.os308.shell.vehicle.VehicleBodyState.Light.TURN_LEFT) == br.os308.shell.vehicle.VehicleBodyState.OnOff.ON
+                || s.light(br.os308.shell.vehicle.VehicleBodyState.Light.TURN_RIGHT) == br.os308.shell.vehicle.VehicleBodyState.OnOff.ON
+                || s.light(br.os308.shell.vehicle.VehicleBodyState.Light.REVERSE) == br.os308.shell.vehicle.VehicleBodyState.OnOff.ON);
+        long now = android.os.SystemClock.uptimeMillis();
+        if (event) { eventActive = true; calmSince = 0; }
+        else if (eventActive) {
+            if (calmSince == 0) calmSince = now;
+            if (now - calmSince >= BACK_TO_PHOTO_MS) eventActive = false;
+        }
+        Bitmap b = compact ? BrandPack.get().card() : BrandPack.get().home();
+        applyVisibility(b != null);
     }
 
     /** Margem superior reservada (px) para o título sobreposto; o segundo valor é ignorado (compatibilidade). */
-    public void setInsets(int reservePx, int unused) { photo.setReserve(reservePx); }
+    public void setInsets(int reservePx, int unused) { photo.setReserve(reservePx); fallback.setReserve(reservePx); }
 
     public void onShow() {}
 

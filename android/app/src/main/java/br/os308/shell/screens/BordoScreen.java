@@ -87,7 +87,8 @@ public final class BordoScreen extends Screen {
                 + "A viagem local só acumula com o Shell aberto.");
         note.setTextSize(11);
         foot.addView(note, Ui.weight(1));
-        foot.addView(footButton("Dados brutos (CAN)", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(44)), 12, 0, 0, 0));
+        foot.addView(footButton("Motor (OBD-II)", v -> host.show("obd")), ui.margins(new LinearLayout.LayoutParams(ui.dp(170), ui.dp(44)), 12, 0, 0, 0));
+        foot.addView(footButton("Dados brutos (CAN)", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(44)), 8, 0, 0, 0));
         foot.addView(footButton("Zerar viagem", v -> {
             BoardFeed.get().model().resetLocalTrip();
             refresh();

@@ -37,6 +37,11 @@ public final class VehicleApi {
             if (!running) return;
             long now = System.currentTimeMillis();
             VehicleSnapshot s = active != null ? active.read(now) : null;
+            // OBD-II em paralelo (2026-12-01): com adaptador configurado e outra fonte ativa (ex.: NWD CAN), o OBD é lido
+            // também, para o computador de bordo combinar (CAN primeiro; OBD onde a caixa não entrega) e a tela Motor.
+            Obd2VehicleProvider obd = obdProvider();
+            if (obd != null && obd != active && obd.status() == VehicleProvider.Status.AVAILABLE) lastObd = obd.read(now);
+            else if (obd != active) lastObd = null;
             // fonte sem resposta: notifica "sem dados" em vez de deixar a UI congelada no último valor (honestidade)
             if (s == null && active != null) s = VehicleSnapshot.noData(active.id(), active.isSimulated(), now);
             if (s != null) {
@@ -165,6 +170,16 @@ public final class VehicleApi {
     }
 
     public void removeListener(Listener l) { listeners.remove(l); }
+
+    private volatile VehicleSnapshot lastObd;
+
+    private Obd2VehicleProvider obdProvider() {
+        for (VehicleProvider p : providers) if (p instanceof Obd2VehicleProvider) return (Obd2VehicleProvider) p;
+        return null;
+    }
+
+    /** Último snapshot do OBD-II: o da fonte ativa se ela for o OBD; senão o da leitura em paralelo (ou null). */
+    public VehicleSnapshot lastObd() { return active instanceof Obd2VehicleProvider ? last : lastObd; }
 
     public void start() {
         if (running) return;

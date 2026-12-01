@@ -225,6 +225,7 @@ public final class HomeScreen extends Screen {
         for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s));
         VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
         miniCar.setBodyState(body);
+        hero.setBodyState(body);
         String health = DataHealth.describe(s);
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
         String h1 = cut < 0 ? health : health.substring(0, cut);

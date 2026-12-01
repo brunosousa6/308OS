@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-01 tarde (ADR-013: bordo v2, perfis, rádio e BT próprios; APK pronto para a central)
+**Última atualização:** 2026-12-01 fim de tarde (308 vetorizado animado, OBD-II completo; APK pronto para a central)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 380/380 ✅ (eval e launcher) · 2026-12-01 · guarda BT/rádio/fonte, perfis, rádio, widgets do bordo |
+| Testes Android JVM | 391/391 ✅ (eval e launcher) · 2026-12-01 · + OBD completo, DTC, plano de consulta, métricas OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -94,13 +94,19 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 (fim de tarde, offline) — 308 vetorizado animado e OBD-II completo
+- **[candidato]** `CarSideView`: o 308 hatch T7 (lado do motorista) vetorizado a partir da foto e das medidas reais, em peças animadas (portas, capô, tampa traseira, farol/DRL, setas no farol e no retrovisor, freio, ré, rodas de 7 raios). Substitui o desenho lateral antigo; na Home entra quando algo abre ou acende e volta à foto real 4 s depois. Galeria: `diagnostics/gallery_20261201_v3/`.
+- **[candidato]** OBD-II completo, só leitura: MAP, avanço, correções de combustível, % de etanol, óleo, pressão atmosférica, tempo de motor, km com MIL e desde a limpeza, luz de injeção + nº de códigos e **leitura de DTC (modo 03)**; apagar (04) continua bloqueado. PIDs suportados descobertos (0100/0120/0140); conjunto básico a cada ciclo e extras em rodízio. Consumo flex pela % de etanol (AFR/densidade).
+- **[candidato]** OBD lido em paralelo com a NWD CAN (o computador de bordo combina as fontes) e a tela "Motor (OBD-II)" com 18 cartões, luz de injeção e códigos.
+- Testes Android 391/391; Python 207 ✅ (toolkit: fórmulas dos PIDs novos, consulta do conjunto básico). APK launcher `DF213914…2EC0`, não instalado.
+
 ### 2026-12-01 (tarde, offline) — ADR-013 (autonomia): computador de bordo v2, perfis, rádio e Bluetooth próprios
 - **[candidato]** Computador de bordo v2: mostrador grande (velocidade + anel de rotação com faixa vermelha), painel de consumo com barra do instantâneo e marca da média, 4 cartões com origem. Visto no emulador 1024×600 (`diagnostics/gallery_20261201_v2/`).
 - **[candidato]** Perfis: saudação "Bom dia/Boa tarde/Boa noite, <nome>" na Home; tela Perfis (criar/renomear/apagar/trocar); configurações pessoais por perfil (tema, endereços, EQ, favoritas do rádio) com herança das antigas; celular vinculado → troca automática de perfil quando ele conecta.
 - **[candidato]** Rádio próprio (RadioScreen): frequência grande, dial FM tocável, busca, ±0,1 MHz, 6 favoritas por perfil, FM/AM; a troca de fonte (ADR-009, destravado) evita abrir o app da NWD.
 - **[candidato]** Bluetooth/telefone próprio: aparelho conectado, pareados (toque = conectar), desconectar, teclado, discar/atender/desligar pelo serviço BT da NWD. Guarda com 4 testes novos (MAC, número, chamada, intervalo, lista fechada).
 - Revisão: endereço BT canônico (12 hex, forma da NWD; o Android usa dois-pontos) em perfis/conectar/tela; IDs de perfil nunca reutilizados (sem vazar dados de perfil apagado); apagar perfil exige segurar.
-- Testes Android 380/380. APK launcher `E0F0AA74…E6A4`, **não instalado**; roteiro no runbook, passo 3b.
+- Testes Android 380/380. APK launcher `DF213914…2EC0`, **não instalado**; roteiro no runbook, passo 3b.
 - **[bloqueado]** Android 10 "pronto para trocar": falta compilar o AOSP 10 (≈ 400 GB de disco; o PC tem ~77 GB). Kernel 6.12 + DTS da K2001N já compilam (nunca bootados).
 
 ### 2026-12-01 (fim da manhã, offline) — Correção do OBD Bluetooth pronta para a próxima visita
