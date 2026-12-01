@@ -15,8 +15,8 @@ import java.util.Set;
  *   <li>os que o carro declara NÃO suportados (0100/0120/0140), quando a declaração é conhecida;</li>
  *   <li>os que NUNCA responderam nesta conexão depois de {@link #NEVER_MISSES} ciclos com a ECU viva (algum outro PID
  *   respondeu no mesmo ciclo). Ficam fora e são testados de novo a cada {@link #REPROBE_CYCLES} ciclos. Em campo
- *   (2026-12-01, 308) 0110/012F/0142/0146 nunca responderam e cada um custava uma espera por ciclo. Um PID que já
- *   respondeu alguma vez nunca é silenciado: o NO DATA intermitente (~35% em campo) não o tira da consulta.</li>
+ *   (2026-12-01, 308) 0110/012F/0142/0146 nunca responderam e 012F/0142/0146 custavam ~2 s de TIMEOUT cada. Um PID
+ *   que já respondeu alguma vez nunca é silenciado, nem os {@link #PROTECTED}.</li>
  * </ul>
  *
  * <p>Extras só entram se o carro os declarar suportados: os "rápidos" (MAP, avanço, correções de combustível) a cada
@@ -27,8 +27,14 @@ public final class ObdPollPlan {
     public static final int[] CORE = {0x04, 0x05, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x46};
     public static final int[] FAST = {0x06, 0x07, 0x0B, 0x0E};
     public static final int[] SLOW = {0x01, 0x52, 0x5C, 0x1F, 0x33, 0x21, 0x31};
-    /** Ciclos com a ECU viva e sem resposta até silenciar um PID básico que nunca respondeu. */
-    public static final int NEVER_MISSES = 3;
+    /**
+     * Ciclos com a ECU viva e sem resposta até silenciar um PID básico que nunca respondeu. Logs de campo (2026-12-01):
+     * PIDs bons erraram até 3 vezes antes da 1ª resposta (010F: 3, 010C: 2); 10 deixa folga para o NO DATA/TIMEOUT
+     * intermitente (~35%: 0,35^10 ≈ 3e-5).
+     */
+    public static final int NEVER_MISSES = 10;
+    /** Nunca silenciados: temp. do motor (só o OBD a entrega), rotação e velocidade. */
+    public static final int[] PROTECTED = {0x05, 0x0C, 0x0D};
     /** Um PID silenciado volta a ser testado a cada N ciclos. */
     public static final int REPROBE_CYCLES = 30;
 
@@ -55,7 +61,10 @@ public final class ObdPollPlan {
         if (!slow.isEmpty()) next %= slow.size();
     }
 
-    /** Nova conexão (outro carro/ECU possível): esquece suporte e silêncios. */
+    /**
+     * Esquece suporte e silêncios. O provider NÃO chama isto nas quedas do SPP (em campo o link cai a cada ~30 s e o
+     * carro é o mesmo): o aprendizado vive enquanto o provider existir (trocar o adaptador em Ajustes cria outro).
+     */
     public void resetConnection() {
         setSupported(null);
         everAnswered.clear();
@@ -92,7 +101,7 @@ public final class ObdPollPlan {
         }
         if (missed == null) return;
         for (int p : missed) {
-            if (everAnswered.contains(p) || mutedUntil.containsKey(p)) continue;
+            if (everAnswered.contains(p) || mutedUntil.containsKey(p) || isProtected(p)) continue;
             int n = (misses.containsKey(p) ? misses.get(p) : 0) + 1;
             if (n >= NEVER_MISSES) {
                 misses.remove(p);
@@ -114,6 +123,11 @@ public final class ObdPollPlan {
             next = (next + 1) % slow.size();
         }
         return out;
+    }
+
+    public static boolean isProtected(int pid) {
+        for (int p : PROTECTED) if (p == pid) return true;
+        return false;
     }
 
     public static boolean isCore(int pid) {

@@ -25,6 +25,8 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 public class ObdExtrasProviderTest {
     /** ELM falso: responde por comando; desconhecido = NO DATA. Registra o que foi enviado. */
     static final class FakeElm extends ElmTransport {
+        /** Resposta especial: nada chega (sem prompt) = TIMEOUT na sessão. */
+        static final String TIMEOUT = "__TIMEOUT__";
         final Map<String, String> answers = new HashMap<>();
         final List<String> sent = new ArrayList<>();
         private final Deque<byte[]> out = new ArrayDeque<>();
@@ -37,7 +39,7 @@ public class ObdExtrasProviderTest {
             String cmd = new String(data, StandardCharsets.US_ASCII).trim();
             sent.add(cmd);
             String a = cmd.startsWith("AT") ? (cmd.equals("ATZ") ? "ELM327 v1.5" : "OK") : answers.getOrDefault(cmd, "NO DATA");
-            out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
+            if (!TIMEOUT.equals(a)) out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
         }
         @Override protected byte[] readRaw(long timeoutMs) { return out.isEmpty() ? new byte[0] : out.poll(); }
     }
@@ -73,9 +75,28 @@ public class ObdExtrasProviderTest {
         assertTrue(f.sent.contains("0100"));
         assertEquals(1, java.util.Collections.frequency(f.sent, "0100"));   // descoberta uma vez por conexão
         for (String c : f.sent) assertFalse("nunca apagar DTC: " + c, c.equals("04"));
-        // o falso não responde a 0104/010F/0110/0111: depois de 3 ciclos saem da consulta; 012F/0142/0146 não são
-        // declarados em 0100/0120/0140. Sobra só o que responde: status ok (extras não mudam o status)
-        assertEquals("ok", p.lastInfo().status);
+        assertEquals("partial", p.lastInfo().status);   // o falso não responde a todo o conjunto básico; extras não mudam o status
+    }
+
+    @Test public void timeoutIsoladoNaoAbortaOCiclo() {
+        FakeElm f = car();
+        f.answers.put("0104", FakeElm.TIMEOUT);              // campo: 0104 (1º do ciclo) dava TIMEOUT e abortava tudo
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        VehicleSnapshot s = p.snapshot(0);
+        assertEquals(800f, s.rpm, 0.01f);
+        assertEquals(90f, s.coolantTempC, 0.01f);
+        assertEquals("partial", p.lastInfo().status);
+        assertEquals("TIMEOUT", p.lastInfo().pidsFailed.get("0104"));
+    }
+
+    @Test public void doisTimeoutsSeguidosEncerramOCiclo() {
+        FakeElm f = car();
+        f.answers.put("0104", FakeElm.TIMEOUT);
+        f.answers.put("0105", FakeElm.TIMEOUT);
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        p.snapshot(0);
+        assertFalse(f.sent.contains("010C"));
+        assertEquals("no_response", p.lastInfo().status);
     }
 
     @Test public void liberadoNaoReconectaAteRetomar() throws Exception {
@@ -96,9 +117,9 @@ public class ObdExtrasProviderTest {
     @Test public void basicosNaoDeclaradosOuMudosSaemDaConsulta() {
         FakeElm f = car();
         Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        for (int i = 0; i < 5; i++) p.snapshot(i * 1000L);
+        for (int i = 0; i < ObdPollPlan.NEVER_MISSES + 2; i++) p.snapshot(i * 1000L);
         f.sent.clear();
-        p.snapshot(6000);
+        p.snapshot(100_000);
         for (String c : new String[]{"012F", "0142", "0146"}) assertFalse("não declarado: " + c, f.sent.contains(c));
         for (String c : new String[]{"0104", "0110"}) assertFalse("nunca respondeu: " + c, f.sent.contains(c));
         for (String c : new String[]{"010C", "010D", "0105"}) assertTrue(c, f.sent.contains(c));

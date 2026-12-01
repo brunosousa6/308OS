@@ -259,6 +259,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             java.util.Set<Integer> answered = new java.util.HashSet<>(), missed = new java.util.HashSet<>();
             try {
                 ensureReady();
+                int timeoutsInRow = 0;
                 for (int pid : plan.coreForCycle()) {
                     String key = ObdGuard.cmdFor(pid);
                     ElmSession.Reply reply;
@@ -267,11 +268,15 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     } catch (ObdException.Timeout ex) {
                         failed.put(key, "TIMEOUT");
                         missed.add(pid);
-                        status = "no_response";
                         detail = ex.getMessage();
+                        // Um PID lento isolado não derruba o ciclo (campo 2026-12-01: 0104, o 1º do ciclo, deu TIMEOUT
+                        // 84 vezes e abortava a leitura de todos os outros). Dois seguidos = link/ECU sem resposta.
+                        if (++timeoutsInRow < 2) continue;
+                        status = "no_response";
                         onTimeoutCycle(); // reinicializa só depois de N ciclos seguidos
                         break;
                     }
+                    timeoutsInRow = 0;
                     Obd2Decoder.Value v = ElmSession.decodeReply(reply);
                     if (v != null) {
                         values.put(v.signal, v.value);

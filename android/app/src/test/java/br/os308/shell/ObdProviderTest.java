@@ -416,8 +416,25 @@ public class ObdProviderTest {
     /** Campo 2026-12-01: um PID sem resposta não pode reinicializar o ELM (ATZ) a cada ciclo; só após N seguidos. */
     @Test
     public void pidTimeoutReinitOnlyAfterConsecutiveCycles() throws Exception {
+        // um PID mudo isolado: o ciclo segue (partial) e o ELM nunca é reinicializado por ele
+        FakeElm one = new FakeElm();
+        one.silent.add("010C");
+        one.start();
+        Obd2VehicleProvider p1 = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", one.port(), 1000), 150, 0);
+        try {
+            for (int i = 1; i <= Obd2VehicleProvider.TIMEOUT_CYCLES_BEFORE_REINIT + 2; i++) {
+                p1.snapshot(i);
+                assertEquals("partial", p1.lastInfo().status);
+            }
+            assertEquals(1, Collections.frequency(one.received, "ATZ"));
+        } finally {
+            p1.close();
+            one.srv.close();
+        }
+        // dois seguidos sem resposta = ECU/link mudo: no_response e reinicialização só depois de N ciclos
         FakeElm srv = new FakeElm();
-        srv.silent.add("010C");
+        srv.silent.add("0104");
+        srv.silent.add("0105");
         srv.start();
         Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 150, 0);
         try {

@@ -60,6 +60,26 @@ public class ObdPollPlanTest {
         assertTrue(plan.muted().isEmpty());
     }
 
+    @Test public void intermitenteAntesDaPrimeiraRespostaNaoESilenciado() {
+        // campo 2026-12-01: 010F errou 3 vezes antes da 1ª resposta, 010C 2 vezes
+        ObdPollPlan plan = new ObdPollPlan(null);
+        for (int i = 0; i < ObdPollPlan.NEVER_MISSES - 1; i++) assertTrue(cycle(plan, set(0x0F)).contains(0x0F));
+        assertTrue(plan.muted().isEmpty());
+        cycle(plan, set());                                   // respondeu: nunca mais é silenciado
+        for (int i = 0; i < 3 * ObdPollPlan.NEVER_MISSES; i++) assertTrue(cycle(plan, set(0x0F)).contains(0x0F));
+        assertTrue(plan.muted().isEmpty());
+    }
+
+    @Test public void temperaturaRotacaoEVelocidadeNuncaSaoSilenciadas() {
+        ObdPollPlan plan = new ObdPollPlan(null);
+        Set<Integer> dead = set(0x05, 0x0C, 0x0D);
+        for (int i = 0; i < 3 * ObdPollPlan.NEVER_MISSES; i++) {
+            List<Integer> asked = cycle(plan, dead);
+            for (int p : dead) assertTrue(asked.contains(p));
+        }
+        assertTrue(plan.muted().isEmpty());
+    }
+
     @Test public void ecuDormindoNaoEnsinaNada() {
         ObdPollPlan plan = new ObdPollPlan(null);
         Set<Integer> all = new HashSet<>();
