@@ -94,6 +94,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 13:25 — OBD-II: causa encontrada (central 192.168.1.127)
+- **[K2001N] confirmado:** o adaptador e a ponte Bluetooth funcionam. O Torque conectou o SPP em `**:36:03` (`JL_SPP`, canal 1, `SPP_CONNECT_IND 0x0`) às 13:00 e às 13:09 e leu dados.
+- **[teste] causa 1:** o 308 OS estava gravado com `**:8D:C5`, um segundo "OBDII" despareado às 13:00 (`AUTH_FAIL`). Reescolhido em Ajustes → `**:36:03`.
+- **[teste] causa 2:** a GOC tem poucas vagas de cliente SPP e não libera a vaga quando o app morre ou o socket é fechado: `spp_socket error:all clients are connected` (13:17–13:21). Matar o Torque, ou um connect() preso do 308 OS, deixa a vaga ocupada. O `close()` não aborta um connect() preso (76 s parado com watchdog de 10 s).
+- **Correção (código):** `TimedConnect` (prazo real; se o connect chegar tarde, fecha o socket na hora) + teste `TimedConnectTest`. APK launcher `3759EEE1…5D75` instalado às 13:22.
+- **Pendente:** liberar as vagas da GOC sem mexer no sistema. Hipótese: um ciclo de ignição completo (desligar até a central apagar). Depois, abrir **só** o 308 OS (sem Torque/TouchScan) e ler `308os.obd`. Também falta um intervalo maior entre tentativas, para o app não gastar vagas.
+
+
 ### 2026-12-01 (noite, offline) — Home com a FOTO real do 308; aberturas só como aviso
 - **[candidato]** O vetor lateral foi rejeitado pelo usuário ("ficou horrível"); a abertura animada de portas/capô sobre a foto também ("feio demais"). Ficou: `PhotoCarView` com a foto real 3/4 (teto preto, rodas escuras; recorte com fundo transparente em `assets_local/marca/derivados/carro_3q.png`, fora do Git) **sempre fechada**; aberturas viram selo com ícone animado próprio (carro de cima, abas das aberturas balançando) + texto; faróis, setas e lanterna acendem por cima da foto.
 - Testes Android ✅ (launcher). APK launcher `91CA04AF…612E`, não instalado.

@@ -12,7 +12,6 @@ import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -196,24 +195,15 @@ public final class BluetoothTransport extends ElmTransport {
             }
             final String warn = pre.summary();
             final BluetoothSocket sock = s;
-            final AtomicBoolean done = new AtomicBoolean(false);
-            Thread wd = new Thread(new Runnable() {
-                @Override public void run() { // connect() não tem timeout: fechar o socket o aborta
-                    try { Thread.sleep(Math.max(timeoutMsSafe(timeoutMs), 1L)); } catch (InterruptedException e) { return; }
-                    if (!done.get()) try { sock.close(); } catch (IOException ignored) { /* nada */ }
-                }
-            }, "obd-bt-watchdog");
-            wd.setDaemon(true);
-            wd.start();
             try {
-                sock.connect();
-            } catch (IOException | RuntimeException ex) {
-                try { sock.close(); } catch (IOException ignored) { /* nada */ }
-                if (warn.isEmpty()) throw ex instanceof IOException ? (IOException) ex : new IOException(ex);
+                // close() não aborta um connect() preso na GOC: prazo real com thread própria (TimedConnect)
+                TimedConnect.run(new TimedConnect.Action() {
+                    @Override public void run() throws IOException { sock.connect(); }
+                }, sock, timeoutMsSafe(timeoutMs));
+            } catch (IOException ex) {
+                TimedConnect.quietClose(sock);
+                if (warn.isEmpty()) throw ex;
                 throw new IOException(ex + " [" + warn + "]", ex);
-            } finally {
-                done.set(true);
-                wd.interrupt();
             }
             return new Link() {
                 @Override public InputStream in() throws IOException { return sock.getInputStream(); }
