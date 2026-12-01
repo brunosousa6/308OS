@@ -434,4 +434,14 @@ public final class MediaHub {
         audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
         audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
     }
+
+    // ---- rádio próprio (ADR-013): leitura do estado do rádio da NWD para a RadioScreen
+    /** O rádio é a fonte de áudio atual (mcu_current_source == 4). */
+    public boolean radioIsSource() { return nwd.radioSource(); }
+
+    /** Frequência atual (FM em 10 kHz) ou null (só leitura; o pedido de reenvio é feito pela tela ao abrir). */
+    public Integer radioFrequency() { return nwd.radioFreq(); }
+
+    /** Banda atual (0..2 FM, 3..5 AM) ou null. */
+    public Integer radioBand() { return nwd.radioBand(); }
 }

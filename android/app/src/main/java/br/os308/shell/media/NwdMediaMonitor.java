@@ -31,6 +31,8 @@ final class NwdMediaMonitor {
     private String title, artist, freqLabel;
     /** Última banda vista (0..2 FM, 3..5 AM); lida pela thread de comandos. */
     private volatile Integer radioBand;
+    /** Última frequência vista (FM em 10 kHz, AM em kHz); null = desconhecida. */
+    private volatile Integer radioFreq;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -53,6 +55,7 @@ final class NwdMediaMonitor {
                     Object freq = b.get(NwdMediaDecode.EXTRA_FREQ);
                     freqLabel = NwdMediaDecode.frequencyLabel(band, freq);
                     radioBand = freqLabel != null && band instanceof Byte ? Integer.valueOf(((Byte) band).intValue()) : null;
+                    radioFreq = freqLabel != null ? (Integer) freq : null;
                     changed = true;
                 }
             } catch (RuntimeException e) {
@@ -101,6 +104,7 @@ final class NwdMediaMonitor {
         title = null;
         artist = null;
         freqLabel = null;
+        radioFreq = null;
         radioBand = null;
         call = NwdMediaDecode.Call.NONE;
         a2dp = NwdMediaDecode.A2dp.UNKNOWN;
@@ -122,6 +126,7 @@ final class NwdMediaMonitor {
         radioSource = NwdMediaDecode.radioSource(setting(NwdMediaDecode.KEY_CURRENT_SOURCE));
         if (wasRadio && !radioSource) {   // o serviço não emite nada ao sair do rádio
             freqLabel = null;
+            radioFreq = null;
             radioBand = null;
         }
         if (a2dp != NwdMediaDecode.A2dp.CONNECTED && a2dp != NwdMediaDecode.A2dp.PLAYING) {
@@ -137,4 +142,7 @@ final class NwdMediaMonitor {
     String artist() { return artist; }
     String freqLabel() { return freqLabel; }
     Integer radioBand() { return radioBand; }
+
+    /** Frequência numérica da última leitura (FM em 10 kHz); null = desconhecida. */
+    public Integer radioFreq() { return radioFreq; }
 }

@@ -67,7 +67,10 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
 
     /** Rádio e Bluetooth: troca de fonte pedida ao kernel NWD (ADR-009), sem abrir o app NWD. Demais: abre o app. */
     private void selectSource(String pkg) {
-        if (Apps.NWD_RADIO.equals(pkg)) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_RADIO);
+        if (Apps.NWD_RADIO.equals(pkg)) {   // rádio próprio (ADR-013): liga a fonte e abre a nossa tela
+            if (!MediaHub.get(host).radioIsSource()) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_RADIO);
+            host.show("radio");
+        }
         else if (Apps.NWD_BT_MUSIC.equals(pkg)) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_ANDROID);
         else Apps.launch(host, pkg);
     }
