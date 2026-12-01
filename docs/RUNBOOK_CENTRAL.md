@@ -79,6 +79,14 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 5. Sair com `reboot` (ou desligar/ligar a ignição). Confirmar que o 308 OS volta como HOME.
 6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
 
+## Passo 3b — app v2 (preparado em 2026-12-01; carro parado; ~10 min com o usuário)
+APK launcher SHA-256 `0146F1D8…6B3B`: computador de bordo v2, perfis, rádio próprio, Bluetooth/telefone próprio, troca de fonte (ADR-009) e OBD com preflight não bloqueante. Instalar com `adb install -r` e conferir, com o usuário:
+1. **Rádio:** Música → Rádio FM. A fonte muda sem abrir o app da NWD; aparece a frequência; ◀◀/▶▶ busca; +/− ajusta 0,1; tocar no dial sintoniza; segurar uma favorita grava; FM/AM. Ouvir o resultado.
+2. **Bluetooth:** Música → Telefone e Bluetooth. Aparelho conectado e lista de pareados; conectar/desconectar o celular; discar um número de teste combinado com o usuário (não ligar para emergência); atender/desligar uma chamada recebida.
+3. **Perfis:** tocar na saudação da Home → criar o perfil do usuário → "Vincular celular conectado" → desligar e religar a central (ou desconectar/reconectar o celular) e conferir se o perfil volta sozinho.
+4. **Computador de bordo:** Carro → Computador de bordo. Mostrador com velocidade e rotação; consumo médio/instantâneo com a barra.
+Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
+
 ## Passo 8b-bis — OBD-II, 2ª tentativa (preparado em 2026-12-01; carro parado, ~5 min)
 Contexto: em 2026-12-01 o TouchScan conectou o SPP pela pilha GOC (o RFCOMM do Android é encaminhado ao `gocsdk_xr829`), mas caiu com `HCI_ERROR_AUTH_FAIL`. O 308 OS falhou antes do socket. Ver `docs/research/NWD_BT_SPP_OBD.md`.
 1. Instalar o APK com preflight não bloqueante + log `308os.obd` (SHA-256 `DFC5A291…5DFB`, 2026-12-01). Gravar logcat no PC: `adb logcat -v time 308os.obd:V nwdbt:V *:S > diagnostics/<sessão>/obd.txt` (em segundo plano).

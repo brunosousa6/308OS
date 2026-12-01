@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-01 fim da manhã (OBD: correção offline pronta, aguarda novo pareamento) · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
+**Última atualização:** 2026-12-01 tarde (ADR-013: bordo v2, perfis, rádio e BT próprios; APK pronto para a central)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 354/354 ✅ no Shell (eval e launcher) · 2026-12-01 · inclui BtPreflight (preflight Bluetooth não bloqueante) |
+| Testes Android JVM | 378/378 ✅ (eval e launcher) · 2026-12-01 · guarda BT/rádio/fonte, perfis, rádio, widgets do bordo |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-01 (tarde, offline) — ADR-013 (autonomia): computador de bordo v2, perfis, rádio e Bluetooth próprios
+- **[candidato]** Computador de bordo v2: mostrador grande (velocidade + anel de rotação com faixa vermelha), painel de consumo com barra do instantâneo e marca da média, 4 cartões com origem. Visto no emulador 1024×600 (`diagnostics/gallery_20261201_v2/`).
+- **[candidato]** Perfis: saudação "Bom dia/Boa tarde/Boa noite, <nome>" na Home; tela Perfis (criar/renomear/apagar/trocar); configurações pessoais por perfil (tema, endereços, EQ, favoritas do rádio) com herança das antigas; celular vinculado → troca automática de perfil quando ele conecta.
+- **[candidato]** Rádio próprio (RadioScreen): frequência grande, dial FM tocável, busca, ±0,1 MHz, 6 favoritas por perfil, FM/AM; a troca de fonte (ADR-009, destravado) evita abrir o app da NWD.
+- **[candidato]** Bluetooth/telefone próprio: aparelho conectado, pareados (toque = conectar), desconectar, teclado, discar/atender/desligar pelo serviço BT da NWD. Guarda com 4 testes novos (MAC, número, chamada, intervalo, lista fechada).
+- Testes Android 378/378. APK launcher `0146F1D8…6B3B`, **não instalado**; roteiro no runbook, passo 3b.
+- **[bloqueado]** Android 10 "pronto para trocar": falta compilar o AOSP 10 (≈ 400 GB de disco; o PC tem ~77 GB). Kernel 6.12 + DTS da K2001N já compilam (nunca bootados).
 
 ### 2026-12-01 (fim da manhã, offline) — Correção do OBD Bluetooth pronta para a próxima visita
 - **[candidato]** `BtPreflight` (puro, 6 testes): as checagens antes do RFCOMM deixam de bloquear, exceto "sem adaptador". Na K2001N, `isEnabled()`/`getBondState()` podem discordar da pilha GOC, que de fato conecta. Os avisos entram na mensagem de erro, e a falha ao criar o socket passa a ter mensagem própria.
