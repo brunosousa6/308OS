@@ -30,6 +30,6 @@ Classificação: **confirmado** (observado na central ou lido no código decompi
 
 ## Próximos passos
 1. Com o carro **parado**: abrir a tela OBD de fábrica da NWD (`ObdMainActivity`), com o usuário olhando. É um teste sem código: mostra se a GOC alcança o OBDII e se o celular cai.
-2. Perguntar ao usuário se o TouchScan já funcionou nesta central com este adaptador.
+2. O adaptador foi comprado e pareado em 2026-12-01, e **nenhum app conectou a ele ainda** (resposta do usuário). Teste parado: abrir o TouchScan e conectar. Se ele ler rotação, o RFCOMM do framework funciona e a hipótese GOC cai; se falhar, ela se reforça.
 3. Ler o `detail` do `transport_error` no Diagnóstico (OBD como fonte, carro parado).
 4. Se o caminho GOC for o único: ADR "OBD via pilha BT da NWD" (troca do aparelho conectado, transações 40/41/48/50/51 e `connectDevice_BC`), com o usuário decidindo se aceita perder o celular no Bluetooth enquanto o OBD estiver ativo. Alternativa sem conflito: um adaptador ELM327 **Wi-Fi** (`TcpTransport` já existe).
