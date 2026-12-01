@@ -69,8 +69,8 @@ public class NwdMediaGuardTest {
 
     @Test public void btOutrasTxRecusadas() {
         NwdMediaGuard g = new NwdMediaGuard();
-        // 13 discar, 14 atender, 15 desligar, 22/33 registrar callback, 0, 25, 1000
-        for (int tx : new int[] {0, 1, 13, 14, 15, 22, 25, 33, 1000, -1}) {
+        // 22/33 registrar callback, 0, 25, 1000 (13/14/15 discar/atender/desligar passaram a ser do ADR-013: testes abaixo)
+        for (int tx : new int[] {0, 1, 22, 25, 33, 1000, -1}) {
             refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, tx, 0), bt(), T0), Code.NOT_ALLOWED);
         }
     }
@@ -374,6 +374,61 @@ public class NwdMediaGuardTest {
         Snapshot s = radio();
         s.currentSource = 0;
         refused(g.check(Command.radioSetFrequency(9810), s, t += 1000), Code.SOURCE_NOT_RADIO);
+    }
+
+    // ---- ADR-013: Bluetooth próprio
+
+    @Test public void btLeiturasDeEstadoSaoLivres() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.btConnectedDevice(), new Snapshot(), T0).allowed);
+        assertTrue(g.check(Command.btIsHfpConnected(), new Snapshot(), T0).allowed);
+        assertTrue(g.check(Command.btCallState(), new Snapshot(), T0).allowed);
+        assertEquals("", g.check(Command.btConnectedDevice(), new Snapshot(), T0).layout);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, 38, 1), new Snapshot(), T0), Code.BAD_ARGS);
+    }
+
+    @Test public void btConectarExigeMacValidoEForaDeChamada() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Verdict v = g.check(Command.btConnect("1C:A1:35:69:8D:C5"), bt(), T0);
+        assertTrue(v.allowed);
+        assertEquals("D", v.layout);
+        assertFalse(v.reason.contains("1C:A1"));                        // MAC mascarado no rótulo
+        refused(g.check(Command.btConnect("1c:a1:35:69:8d:c5"), bt(), T0 + 1000), Code.BAD_ARGS);   // controle passa em maiúsculas
+        refused(g.check(Command.btConnect("xx"), bt(), T0 + 2000), Code.BAD_ARGS);
+        refused(g.check(Command.btConnect(null), bt(), T0 + 3000), Code.BAD_ARGS);
+        Snapshot call = bt(); call.keyBtState = 5;
+        refused(g.check(Command.btConnect("1C:A1:35:69:8D:C5"), call, T0 + 4000), Code.IN_CALL);
+        refused(g.check(Command.btDisconnect(), call, T0 + 5000), Code.IN_CALL);
+        assertTrue(g.check(Command.btDisconnect(), bt(), T0 + 6000).allowed);
+    }
+
+    @Test public void btDiscarSoNumeroValidoEAtenderDesligarSoEmChamada() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Verdict v = g.check(Command.btDial("+5511999998888"), bt(), T0);
+        assertTrue(v.allowed);
+        assertEquals("S", v.layout);
+        refused(g.check(Command.btDial("11 9999"), bt(), T0 + 1000), Code.BAD_ARGS);
+        refused(g.check(Command.btDial("abc"), bt(), T0 + 2000), Code.BAD_ARGS);
+        refused(g.check(Command.btDial("123456789012345678901"), bt(), T0 + 3000), Code.BAD_ARGS);
+        refused(g.check(Command.btAnswer(), bt(), T0 + 4000), Code.BAD_ARGS);
+        refused(g.check(Command.btHangup(), bt(), T0 + 5000), Code.BAD_ARGS);
+        Snapshot call = bt(); call.keyBtState = 4;
+        assertTrue(g.check(Command.btAnswer(), call, T0 + 6000).allowed);
+        assertTrue(g.check(Command.btHangup(), call, T0 + 7000).allowed);
+        refused(g.check(Command.btDial("190"), call, T0 + 8000), Code.IN_CALL);
+    }
+
+    @Test public void btAcoesRespeitamEsperaIntervaloEListaFechada() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot off = bt(); off.mcuState = 0;
+        refused(g.check(Command.btDisconnect(), off, T0), Code.MCU_OFF);
+        refused(g.check(Command.btDisconnect(), new Snapshot(), T0 + 1000), Code.STATE_UNKNOWN);
+        assertTrue(g.check(Command.btDisconnect(), bt(), T0 + 2000).allowed);
+        refused(g.check(Command.btDisconnect(), bt(), T0 + 2100), Code.TOO_FAST);
+        for (int tx : new int[] {7, 10, 26, 31, 32, 33, 40, 47, 51}) {   // busca, PBAP, pareamento, SPP: fora
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_BT, tx), bt(), T0 + 10000 + tx * 1000), Code.NOT_ALLOWED);
+        }
+        refused(g.check(Command.binderStr(NwdMediaGuard.DESC_BT, 23, "x"), bt(), T0 + 90000), Code.BAD_ARGS);
     }
 
     // ---- ADR-009: troca de fonte (só 0 Android/BT e 4 rádio)

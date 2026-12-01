@@ -146,6 +146,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("diag", new DiagScreen(this, ui));
         screens.put("theme", new ThemeEditorScreen(this, ui));
         screens.put("parking", new ParkingScreen(this, ui));
+        screens.put("bluetooth", new br.os308.shell.screens.BluetoothScreen(this, ui));  // Bluetooth/telefone próprio (ADR-013)
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
         screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
@@ -273,7 +274,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
-        String parent = "eq".equals(key) || "radio".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
@@ -337,6 +338,24 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Reaplica tema (dia/noite ou edição) reconstruindo as telas. */
     public void applyTheme() { recreate(); }
 
+    /**
+     * ADR-013: quando o celular vinculado a um perfil está conectado no Bluetooth da central, esse perfil vira o ativo
+     * (tema/configurações dele). Lê o aparelho conectado em fundo; troca só se for outro perfil (sem laço no recreate).
+     */
+    private void checkPhoneProfile() {
+        br.os308.shell.screens.ProfilesScreen.setPhoneSource(br.os308.shell.media.BtPresence::phone);
+        br.os308.shell.media.MediaHub.get(this).control().btStatus((mac, name, hfp, call, err) -> {
+            if (err != null || isFinishing()) return;
+            br.os308.shell.media.BtPresence.set(mac, name);
+            br.os308.shell.core.Profiles ps = prefs.profiles();
+            br.os308.shell.core.Profiles.Profile p = ps.findByPhone(mac);
+            if (p != null && !p.id.equals(ps.active().id)) {
+                ps.setActive(p.id);
+                applyTheme();
+            }
+        });
+    }
+
     /** "24,5 °C" / "25 °C"; "— °C" quando a temperatura não está disponível. */
     static String tempText(Float t) {
         if (t == null) return "— °C";
@@ -392,6 +411,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         alerts.onResume();
         VehicleApi.get().addListener(this);
         VehicleApi.get().start();
+        checkPhoneProfile();
         VehicleApi.get().refreshNow();   // snapshot atual já (retomada reavalia o estado, não só bordas)
         MediaHub.get(this).start();
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido

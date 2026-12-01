@@ -45,6 +45,7 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
             buttons[i].setOnLongClickListener(v -> { Apps.launch(host, pkg); return true; });
             src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
         }
+        src.addView(ui.button("Telefone e Bluetooth", false, v -> host.show("bluetooth")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         src.addView(ui.button("Equalizador", false, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (!MediaHub.get(host).hasNotificationAccess()) {
             src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,

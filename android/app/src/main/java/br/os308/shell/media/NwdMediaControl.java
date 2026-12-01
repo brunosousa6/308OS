@@ -139,6 +139,59 @@ public final class NwdMediaControl {
         return monitor.a2dp() + "|" + monitor.title() + "|" + monitor.artist() + "|" + monitor.freqLabel() + "|" + monitor.radioBand();
     }
 
+    // ---- Bluetooth próprio (ADR-013)
+
+    /** Estado do Bluetooth da NWD. mac/nome null = nenhum aparelho; error != null = leitura falhou. */
+    public interface BtStatusListener { void onBtStatus(String mac, String name, boolean hfp, int callState, String error); }
+
+    public void btConnect(String mac) { submit(NwdMediaGuard.Command.btConnect(mac == null ? null : mac.trim().toUpperCase(java.util.Locale.ROOT))); }
+
+    public void btDisconnect() { submit(NwdMediaGuard.Command.btDisconnect()); }
+
+    public void btDial(String number) { submit(NwdMediaGuard.Command.btDial(number == null ? null : number.replaceAll("[ ().-]", ""))); }
+
+    public void btAnswer() { submit(NwdMediaGuard.Command.btAnswer()); }
+
+    public void btHangup() { submit(NwdMediaGuard.Command.btHangup()); }
+
+    /** Lê aparelho conectado, HFP e estado da chamada em fundo; responde na main. */
+    public void btStatus(final BtStatusListener l) {
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                String mac = null, name = null, err = null;
+                boolean hfp = false;
+                int call = 0;
+                try {
+                    NwdMediaGuard.Snapshot snap = readSnapshot();
+                    long now = SystemClock.elapsedRealtime();
+                    NwdMediaBinderLink.Result d = link.call(guard.check(NwdMediaGuard.Command.btConnectedDevice(), snap, now));
+                    if (!d.ok) err = d.error;
+                    else if (d.device != null) { mac = d.device[0]; name = d.device[1]; }
+                    if (err == null) {
+                        NwdMediaBinderLink.Result h = link.call(guard.check(NwdMediaGuard.Command.btIsHfpConnected(), snap, now));
+                        hfp = h.ok && h.value;
+                        NwdMediaBinderLink.Result c = link.call(guard.check(NwdMediaGuard.Command.btCallState(), snap, now));
+                        if (c.ok) call = c.number;
+                    }
+                } catch (RuntimeException e) {
+                    err = e.getClass().getSimpleName();
+                }
+                final String fm = mac, fn = name, fe = err;
+                final boolean fh = hfp;
+                final int fc = call;
+                main.post(new Runnable() {
+                    @Override public void run() { l.onBtStatus(fm, fn, fh, fc, fe); }
+                });
+            }
+        });
+    }
+
+    /** Estado da chamada pelas chaves da NWD (key_bt_state 3/4/5 = em chamada/tocando). */
+    public boolean btInCall() {
+        Integer k = readSnapshot().keyBtState;
+        return k != null && (k == 3 || k == 4 || k == 5);
+    }
+
     /** Libera os binds (o Shell não mantém ligação com serviços da NWD além do uso). */
     public void release() { link.release(); }
 

@@ -37,12 +37,20 @@ final class NwdMediaBinderLink {
         final boolean ok;
         final boolean value;
         final String error;
+        /** BT tx 38: {MAC, nome} do aparelho conectado (null = nenhum). */
+        final String[] device;
+        /** BT tx 52: estado da chamada (int cru da NWD). */
+        final int number;
 
-        private Result(boolean ok, boolean value, String error) {
+        private Result(boolean ok, boolean value, String error, String[] device, int number) {
             this.ok = ok;
             this.value = value;
             this.error = error;
+            this.device = device;
+            this.number = number;
         }
+
+        private Result(boolean ok, boolean value, String error) { this(ok, value, error, null, 0); }
 
         static Result fail(String why) { return new Result(false, false, why); }
     }
@@ -134,14 +142,25 @@ final class NwdMediaBinderLink {
         Parcel reply = Parcel.obtain();
         try {
             data.writeInterfaceToken(cmd.target);
+            int ai = 0;
             for (int i = 0; i < v.layout.length(); i++) {
-                if (v.layout.charAt(i) == 'B') data.writeByte((byte) cmd.arg(i));
-                else data.writeInt(cmd.arg(i));
+                char k = v.layout.charAt(i);
+                if (k == 'S') data.writeString(cmd.str);
+                else if (k == 'D') writeBtDevice(data, cmd.str);
+                else if (k == 'B') data.writeByte((byte) cmd.arg(ai++));
+                else data.writeInt(cmd.arg(ai++));
             }
             b.transact(cmd.tx, data, reply, 0);
             reply.readException();
+            boolean bt = NwdMediaGuard.DESC_BT.equals(cmd.target);
+            if (bt && cmd.tx == 38) {        // BTDevice: int presente, MAC, nome, (classe, serviço, pareado, índice, senha OBD)
+                String[] dev = null;
+                if (reply.readInt() != 0) dev = new String[] {reply.readString(), reply.readString()};
+                return new Result(true, dev != null, null, dev, 0);
+            }
+            if (bt && cmd.tx == 52) return new Result(true, true, null, null, reply.readInt());
             boolean val = false;
-            if (NwdMediaGuard.DESC_BT.equals(cmd.target)) val = reply.readInt() != 0;
+            if (bt) val = reply.readInt() != 0;
             return new Result(true, val, null);
         } catch (RemoteException | RuntimeException e) {
             return Result.fail("falha no serviço da NWD: " + e.getClass().getSimpleName());
@@ -149,6 +168,21 @@ final class NwdMediaBinderLink {
             reply.recycle();
             data.recycle();
         }
+    }
+
+    /**
+     * BTDevice.writeToParcel (com.bt.bc03, jadx): marcador 1, endereço, nome, classe, serviço, pareado, índice, senha OBD.
+     * Índice -1 e classe 0 fazem o connectDevice_BC conectar pelo endereço (BTManager.connectDevice_BC).
+     */
+    private static void writeBtDevice(Parcel p, String mac) {
+        p.writeInt(1);
+        p.writeString(mac);
+        p.writeString("");
+        p.writeInt(0);
+        p.writeInt(0);
+        p.writeInt(1);
+        p.writeInt(-1);
+        p.writeString("");
     }
 
     /** Solta os binds (idempotente). */

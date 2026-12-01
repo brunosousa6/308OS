@@ -72,13 +72,30 @@ public final class NwdMediaGuard {
         public final String target;
         public final int tx;
         private final int[] args;
+        /** Argumento de texto (ADR-013: número para discar, MAC para conectar); null = nenhum. */
+        public final String str;
 
-        private Command(Kind kind, String target, int tx, int[] args) {
+        private Command(Kind kind, String target, int tx, int[] args) { this(kind, target, tx, args, null); }
+
+        private Command(Kind kind, String target, int tx, int[] args, String str) {
             this.kind = kind;
             this.target = target;
             this.tx = tx;
             this.args = args.clone();
+            this.str = str;
         }
+
+        public static Command binderStr(String descriptor, int tx, String str) { return new Command(Kind.BINDER, descriptor, tx, new int[0], str); }
+
+        // ---- Bluetooth próprio (ADR-013; assinaturas confirmadas no proxy com.bt.BTFeature do jadx)
+        public static Command btConnect(String mac) { return binderStr(DESC_BT, 4, mac); }
+        public static Command btDisconnect() { return binder(DESC_BT, 5); }
+        public static Command btDial(String number) { return binderStr(DESC_BT, 13, number); }
+        public static Command btAnswer() { return binder(DESC_BT, 14); }
+        public static Command btHangup() { return binder(DESC_BT, 15); }
+        public static Command btIsHfpConnected() { return binder(DESC_BT, 35); }
+        public static Command btConnectedDevice() { return binder(DESC_BT, 38); }
+        public static Command btCallState() { return binder(DESC_BT, 52); }
 
         public static Command binder(String descriptor, int tx, int... args) { return new Command(Kind.BINDER, descriptor, tx, args); }
 
@@ -104,7 +121,7 @@ public final class NwdMediaGuard {
         public int[] args() { return args.clone(); }
 
         @Override public String toString() {
-            return kind + " " + target + (kind == Kind.BINDER ? " tx" + tx : "") + Arrays.toString(args);
+            return kind + " " + target + (kind == Kind.BINDER ? " tx" + tx : "") + Arrays.toString(args) + (str == null ? "" : " \"" + mask(str) + "\"");
         }
     }
 
@@ -115,7 +132,7 @@ public final class NwdMediaGuard {
         /** Motivo em pt-BR, mostrável ao usuário (recusa) ou rótulo do comando (aprovado). */
         public final String reason;
         public final Command command;
-        /** Layout do Parcel (BINDER): 'I' = writeInt, 'B' = writeByte, na ordem; "" = sem argumentos. */
+        /** Layout do Parcel (BINDER): 'I' = writeInt, 'B' = writeByte, 'S' = writeString(str), 'D' = BTDevice(str = MAC); "" = sem argumentos. */
         public final String layout;
         /** Família: 'B' BT, 'R' rádio, 'E' EQ; ' ' = nenhuma. */
         public final char family;
@@ -174,7 +191,57 @@ public final class NwdMediaGuard {
 
     private static boolean eq(Integer v, int x) { return v != null && v.intValue() == x; }
 
+    private static final java.util.regex.Pattern MAC = java.util.regex.Pattern.compile("^([0-9A-F]{2}:){5}[0-9A-F]{2}$");
+    private static final java.util.regex.Pattern DIAL = java.util.regex.Pattern.compile("^[0-9+*#]{1,20}$");
+
+    /** Mostra só os 2 últimos octetos / 4 últimos dígitos (log e toString). */
+    static String mask(String v) {
+        if (v == null) return "";
+        return v.length() <= 5 ? "…" : "…" + v.substring(v.length() - 5);
+    }
+
+    private static boolean inCall(Snapshot s) { return eq(s.keyBtState, 3) || eq(s.keyBtState, 4) || eq(s.keyBtState, 5); }
+
+    /** ADR-013: tela de Bluetooth própria. Leituras livres; ações com precondições e intervalo mínimo. */
+    private Verdict checkBtOwn(Command c, Snapshot s, long now) {
+        boolean read = c.tx == 35 || c.tx == 38 || c.tx == 52;
+        if (read) {
+            return c.argCount() == 0 && c.str == null ? Verdict.ok(c, "", 'B', "estado do Bluetooth")
+                    : Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
+        }
+        if (c.argCount() != 0) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
+        if (s.mcuState == null || s.keyBtState == null) return Verdict.no(Code.STATE_UNKNOWN, "estado da central indisponível (Settings)", c);
+        if (!eq(s.mcuState, 1)) return Verdict.no(Code.MCU_OFF, "central em espera", c);
+        String layout, label;
+        switch (c.tx) {
+            case 4:
+                if (c.str == null || !MAC.matcher(c.str).matches()) return Verdict.no(Code.BAD_ARGS, "endereço Bluetooth inválido", c);
+                if (inCall(s)) return Verdict.no(Code.IN_CALL, "em chamada", c);
+                layout = "D"; label = "conectar " + mask(c.str); break;
+            case 5:
+                if (c.str != null) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
+                if (inCall(s)) return Verdict.no(Code.IN_CALL, "em chamada", c);
+                layout = ""; label = "desconectar"; break;
+            case 13:
+                if (c.str == null || !DIAL.matcher(c.str).matches()) return Verdict.no(Code.BAD_ARGS, "número inválido", c);
+                if (inCall(s)) return Verdict.no(Code.IN_CALL, "já em chamada", c);
+                layout = "S"; label = "ligar para " + mask(c.str); break;
+            case 14:
+            case 15:
+                if (c.str != null) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
+                if (!inCall(s)) return Verdict.no(Code.BAD_ARGS, "nenhuma chamada", c);
+                layout = ""; label = c.tx == 14 ? "atender" : "desligar"; break;
+            default:
+                return Verdict.no(Code.NOT_ALLOWED, "chamada BT fora da lista (tx " + c.tx + ")", c);
+        }
+        if (now - lastBt < BT_MIN_INTERVAL_MS) return Verdict.no(Code.TOO_FAST, "aguarde (comandos muito rápidos)", c);
+        lastBt = now;
+        return Verdict.ok(c, layout, 'B', label);
+    }
+
     private Verdict checkBt(Command c, Snapshot s, long now) {
+        if (c.tx == 4 || c.tx == 5 || c.tx == 13 || c.tx == 14 || c.tx == 15 || c.tx == 35 || c.tx == 38 || c.tx == 52) return checkBtOwn(c, s, now);
+        if (c.str != null) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
         if (c.tx == 24) {
             return c.argCount() == 0 ? Verdict.ok(c, "", 'B', "estado do player BT")
                     : Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
