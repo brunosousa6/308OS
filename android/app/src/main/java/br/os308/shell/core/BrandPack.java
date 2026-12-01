@@ -33,7 +33,7 @@ public final class BrandPack {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Listener> listeners = new ArrayList<>();
-    private volatile Bitmap home, card, lion, logoLight, logoDark, logoLegacy;
+    private volatile Bitmap home, card, threeQ, lion, logoLight, logoDark, logoLegacy;
     private volatile boolean loaded;
     private volatile String source = "nenhuma";
     private String signature = "";
@@ -83,15 +83,17 @@ public final class BrandPack {
             boolean[] fromFile = new boolean[1];
             Bitmap h = find(am, dirs, "carro_home.png", PHOTO_W, PHOTO_H, fromAsset, fromFile);
             Bitmap cd = find(am, dirs, "carro_card.png", PHOTO_W, PHOTO_H, fromAsset, fromFile);
+            Bitmap tq = find(am, dirs, "carro_3q.png", PHOTO_W, PHOTO_H, fromAsset, fromFile);   // foto animada (PhotoCarView)
             if (h == null) h = find(am, dirs, "carro_fechado.png", PHOTO_W, PHOTO_H, fromAsset, fromFile);   // legado
             Bitmap ln = find(am, dirs, "logo_leao.png", LOGO_MAX, LOGO_MAX, fromAsset, fromFile);
             Bitmap lc = find(am, dirs, "logo_claro.png", LOGO_MAX, LOGO_MAX, fromAsset, fromFile);
             Bitmap le = find(am, dirs, "logo_escuro.png", LOGO_MAX, LOGO_MAX, fromAsset, fromFile);
             Bitmap lg = find(am, dirs, "logo.png", LOGO_MAX, LOGO_MAX, fromAsset, fromFile);
-            long total = size(h) + size(cd) + size(ln) + size(lc) + size(le) + size(lg);
+            long total = size(h) + size(cd) + size(tq) + size(ln) + size(lc) + size(le) + size(lg);
             synchronized (BrandPack.this) {
                 home = h;
                 card = cd;
+                threeQ = tq;
                 lion = ln;
                 logoLight = lc;
                 logoDark = le;
@@ -158,6 +160,9 @@ public final class BrandPack {
 
     /** Foto decorativa da Home (nunca animada, nunca dado). */
     public Bitmap home() { return home; }
+
+    /** Foto 3/4 real recortada (fundo transparente) usada pela PhotoCarView; null se ausente. */
+    public Bitmap threeQuarter() { return threeQ; }
 
     /** Foto para cartões pequenos (cai na foto da Home). */
     public Bitmap card() { return card != null ? card : home; }

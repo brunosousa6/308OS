@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 (noite, offline) — Home com a FOTO real do 308; aberturas só como aviso
+- **[candidato]** O vetor lateral foi rejeitado pelo usuário ("ficou horrível"); a abertura animada de portas/capô sobre a foto também ("feio demais"). Ficou: `PhotoCarView` com a foto real 3/4 (teto preto, rodas escuras; recorte com fundo transparente em `assets_local/marca/derivados/carro_3q.png`, fora do Git) **sempre fechada**; aberturas viram selo ("Porta do motorista aberta" / "N aberturas abertas"); faróis, setas e lanterna acendem por cima da foto.
+- Testes Android ✅ (launcher). APK launcher `50877C72…86E8`, não instalado.
+
 ### 2026-12-01 (fim de tarde, offline) — 308 vetorizado animado e OBD-II completo
 - **[candidato]** `CarSideView`: o 308 hatch T7 (lado do motorista) vetorizado a partir da foto e das medidas reais, em peças animadas (portas, capô, tampa traseira, farol/DRL, setas no farol e no retrovisor, freio, ré, rodas de 7 raios). Substitui o desenho lateral antigo; na Home entra quando algo abre ou acende e volta à foto real 4 s depois. Galeria: `diagnostics/gallery_20261201_v3/`.
 - **[candidato]** OBD-II completo, só leitura: MAP, avanço, correções de combustível, % de etanol, óleo, pressão atmosférica, tempo de motor, km com MIL e desde a limpeza, luz de injeção + nº de códigos e **leitura de DTC (modo 03)**; apagar (04) continua bloqueado. PIDs suportados descobertos (0100/0120/0140); conjunto básico a cada ciclo e extras em rodízio. Consumo flex pela % de etanol (AFR/densidade).

@@ -80,12 +80,12 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
 
 ## Passo 3b — app v2 (preparado em 2026-12-01; carro parado; ~10 min com o usuário)
-APK launcher SHA-256 `DF213914…2EC0`: computador de bordo v2, perfis, rádio próprio, Bluetooth/telefone próprio, troca de fonte (ADR-009) e OBD com preflight não bloqueante. Instalar com `adb install -r` e conferir, com o usuário:
+APK launcher SHA-256 `50877C72…86E8`: computador de bordo v2, perfis, rádio próprio, Bluetooth/telefone próprio, troca de fonte (ADR-009) e OBD com preflight não bloqueante. Instalar com `adb install -r` e conferir, com o usuário:
 1. **Rádio:** Música → Rádio FM. A fonte muda sem abrir o app da NWD; aparece a frequência; ◀◀/▶▶ busca; +/− ajusta 0,1; tocar no dial sintoniza; segurar uma favorita grava; FM/AM. Ouvir o resultado.
 2. **Bluetooth:** Música → Telefone e Bluetooth. Aparelho conectado e lista de pareados; conectar/desconectar o celular; discar um número de teste combinado com o usuário (não ligar para emergência); atender/desligar uma chamada recebida.
 3. **Perfis:** tocar na saudação da Home → criar o perfil do usuário → "Vincular celular conectado" → desligar e religar a central (ou desconectar/reconectar o celular) e conferir se o perfil volta sozinho.
 4. **Computador de bordo:** Carro → Computador de bordo. Mostrador com velocidade e rotação; consumo médio/instantâneo com a barra. **Motor (OBD-II):** com o OBDII pareado de novo (8b-bis), conferir os 18 cartões, a luz de injeção e os códigos (o app lê o OBD em paralelo mesmo com a fonte NWD CAN ativa).
-5. **Carro animado na Home:** abrir/fechar a porta do motorista, a traseira esquerda, o porta-malas e o capô; ligar a seta esquerda e a ré. O 308 vetorizado entra animado e volta à foto 4 s depois de tudo fechado.
+5. **Carro na Home:** foto real sempre fechada; abrir portas/capô/porta-malas mostra só o aviso sobre a foto; farol, setas e ré acendem por cima da foto.
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
 ## Passo 8b-bis — OBD-II, 2ª tentativa (preparado em 2026-12-01; carro parado, ~5 min)

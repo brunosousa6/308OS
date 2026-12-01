@@ -23,6 +23,8 @@ import br.os308.shell.core.ThemeSpec;
 public final class CarHero extends FrameLayout {
     private final Palette p;
     private final CarSideView fallback;
+    /** Foto real animada (preferida quando carro_3q.png existe; não usada no modo compacto). */
+    private final PhotoCarView live;
     /** Algo aberto/aceso: mostra o 308 vetorizado animado por cima da foto; volta à foto 4 s depois de tudo normal. */
     private boolean eventActive;
     private long calmSince;
@@ -41,6 +43,8 @@ public final class CarHero extends FrameLayout {
         addView(fallback, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         photo = new Photo(c);
         addView(photo, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        live = new PhotoCarView(c, p);
+        addView(live, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         refreshBrand();
     }
 
@@ -52,6 +56,15 @@ public final class CarHero extends FrameLayout {
     }
 
     private void applyVisibility(boolean hasPhoto) {
+        Bitmap tq = compact ? null : BrandPack.get().threeQuarter();
+        if (tq != live.getTag()) { live.setBitmap(tq); live.setTag(tq); }
+        if (tq != null) {                    // a própria foto anima: sempre ela
+            live.setVisibility(VISIBLE);
+            photo.setVisibility(GONE);
+            fallback.setVisibility(GONE);
+            return;
+        }
+        live.setVisibility(GONE);
         boolean vector = !hasPhoto || eventActive;
         photo.setVisibility(vector ? GONE : VISIBLE);
         fallback.setVisibility(vector ? VISIBLE : GONE);
@@ -63,6 +76,7 @@ public final class CarHero extends FrameLayout {
      */
     public void setBodyState(br.os308.shell.vehicle.VehicleBodyState s) {
         fallback.setBodyState(s);
+        live.setBodyState(s);
         boolean event = s != null && (s.openMask() != 0
                 || s.light(br.os308.shell.vehicle.VehicleBodyState.Light.TURN_LEFT) == br.os308.shell.vehicle.VehicleBodyState.OnOff.ON
                 || s.light(br.os308.shell.vehicle.VehicleBodyState.Light.TURN_RIGHT) == br.os308.shell.vehicle.VehicleBodyState.OnOff.ON
@@ -78,7 +92,7 @@ public final class CarHero extends FrameLayout {
     }
 
     /** Margem superior reservada (px) para o título sobreposto; o segundo valor é ignorado (compatibilidade). */
-    public void setInsets(int reservePx, int unused) { photo.setReserve(reservePx); fallback.setReserve(reservePx); }
+    public void setInsets(int reservePx, int unused) { photo.setReserve(reservePx); fallback.setReserve(reservePx); live.setReserve(reservePx); }
 
     public void onShow() {}
 
