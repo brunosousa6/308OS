@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 18:05 — rádio próprio e música BT corrigidos em campo; OBD com retenção de valor
+- **[K2001N] Rádio próprio (ADR-009) validado:** o broadcast de troca de fonte ia para `com.nwd.kernel.setting`, que é o nome do **processo**; o pacote é `com.nwd.kernel` (`pm list packages`). Corrigido (`2008dd7`): `changeSource#type = 3` → fonte 4 → `InitFM` → 103,9 MHz na tela, e o usuário confirmou de ouvido.
+- **[K2001N] Música BT (ADR-014):** só a fonte 0 deixava o A2DP mudo (a NWD muda ao sair do app BT). O caminho da NWD `com.nwd.ACTION_A2DP_CONTROL_COMMAND` (`com.bt.bc03`, `extra_command=0`) faz fonte 0 + tira o mudo + toca, confirmado por `am broadcast`. Os botões "Bluetooth" e "Música BT" passam a usá-lo. APK instalado; **o botão não foi testado** (a central caiu da rede logo depois).
+- **[teste] OBD:** o valor lido há até 10 s continua valendo, para a Home/Motor não piscar "—" com o `NO DATA` intermitente. O link SPP também caiu **sem** `ATZ` (17:59:33): a queda não vem só do reset. Provável carga no XR829 (hotspot + A2DP + SPP), não verificado.
+- **[decisão do usuário]** O sistema será sempre um **mix OBD + CAN** (ex.: autonomia só pelo CAN). O código já suporta: com a fonte **NWD CAN** ativa, o OBD é lido em paralelo e o `BoardModel` escolhe por métrica. Na central a fonte ativa está em `obd2`, por isso a Home perdeu aberturas e autonomia. **Próximo:** a Home usar o `BoardModel` (como o computador de bordo) e voltar a fonte para NWD CAN.
+- Comandos de mídia agora vão ao logcat (`308os.nwdmedia`: submit + resultado). Antes, "Ligar rádio" falhava em silêncio.
+
 ### 2026-12-01 17:50 — OBD-II funcionando no carro (hotspot 10.170.112.34, motor ligado, usuário dirigindo)
 - **[K2001N] confirmado:** o 308 OS lê o OBD-II real pelo `ELM327 v2.1` (`…36:03`) pela ponte SPP da GOC. Marcha lenta 783 rpm (`410C0C1F`), líquido 80 °C, admissão 50 °C, borboleta 12%, 0 km/h. Respostas em ~290 ms e o link ficou estável.
 - **Causa 1 (`5ee35cc`):** cada timeout de PID reinicializava o ELM (`ATZ`) no ciclo seguinte. Agora só reinicializa após 3 ciclos seguidos. Também entrou o log por comando `308os.obdraw` (cmd/status/ms/resposta crua).

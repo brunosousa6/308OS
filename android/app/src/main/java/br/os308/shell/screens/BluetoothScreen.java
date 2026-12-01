@@ -65,7 +65,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         LinearLayout nowBtns = ui.row();
         nowBtns.addView(ui.button("Desconectar", false, v -> ctl().btDisconnect()), ui.margins(Ui.weight(1), 0, 0, 4, 0));
         nowBtns.addView(ui.button("Música BT", false, v -> {
-            if (MediaHub.get(host).radioIsSource()) ctl().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_ANDROID);
+            ctl().btMusicPlay();   // fonte 0 + tirar mudo do A2DP + tocar (campo 2026-12-01)
             host.show("music");
         }), ui.margins(Ui.weight(1), 4, 0, 0, 0));
         left.addView(nowBtns, ui.margins(ui.matchW(), 0, 8, 0, 0));

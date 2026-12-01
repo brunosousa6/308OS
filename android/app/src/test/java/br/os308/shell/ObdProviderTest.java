@@ -365,6 +365,8 @@ public class ObdProviderTest {
         final java.util.Set<String> silent = Collections.synchronizedSet(new java.util.HashSet<String>());
         /** Comandos que respondem SEARCHING... e só entregam o dado 1,5 s depois. */
         final java.util.Set<String> slowSearch = Collections.synchronizedSet(new java.util.HashSet<String>());
+        /** Comandos que passam a responder NO DATA (ECU intermitente). */
+        final java.util.Set<String> noData = Collections.synchronizedSet(new java.util.HashSet<String>());
 
         FakeElm() throws IOException {
             srv = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
@@ -395,6 +397,10 @@ public class ObdProviderTest {
                     buf.setLength(0);
                     received.add(cmd);
                     if (silent.contains(cmd)) continue;
+                    if (noData.contains(cmd)) {
+                        out.write("NO DATA\r\r>".getBytes(StandardCharsets.US_ASCII)); out.flush();
+                        continue;
+                    }
                     if (slowSearch.contains(cmd)) {          // busca de protocolo lenta, como em campo
                         out.write("SEARCHING...\r".getBytes(StandardCharsets.US_ASCII)); out.flush();
                         try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
@@ -424,6 +430,25 @@ public class ObdProviderTest {
             assertEquals(1, Collections.frequency(srv.received, "ATZ"));
             p.snapshot(11L);                       // reinicializa agora
             assertEquals(2, Collections.frequency(srv.received, "ATZ"));
+        } finally {
+            p.close();
+            srv.srv.close();
+        }
+    }
+
+    /** Campo 2026-12-01: NO DATA intermitente não apaga o valor por até HOLD_MS; depois disso some. */
+    @Test
+    public void intermittentNoDataHoldsLastValueBriefly() throws Exception {
+        FakeElm srv = new FakeElm();
+        srv.start();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 1000, 0);
+        try {
+            assertNotNull(p.snapshot(1_000L).rpm);
+            srv.noData.add("010C");
+            VehicleSnapshot held = p.snapshot(1_000L + Obd2VehicleProvider.HOLD_MS);
+            assertNotNull("valor recente mantido", held.rpm);
+            VehicleSnapshot gone = p.snapshot(1_000L + Obd2VehicleProvider.HOLD_MS + 1);
+            assertNull("valor velho não congela", gone.rpm);
         } finally {
             p.close();
             srv.srv.close();

@@ -72,7 +72,7 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
             if (!MediaHub.get(host).radioIsSource()) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_RADIO);
             host.show("radio");
         }
-        else if (Apps.NWD_BT_MUSIC.equals(pkg)) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_ANDROID);
+        else if (Apps.NWD_BT_MUSIC.equals(pkg)) MediaHub.get(host).control().btMusicPlay();
         else Apps.launch(host, pkg);
     }
 

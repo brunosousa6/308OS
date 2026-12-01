@@ -85,6 +85,27 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    /**
+     * Em campo (2026-12-01) a ECU alterna DATA/NO DATA no mesmo PID entre ciclos, e a tela piscava "—". Um valor lido
+     * há até HOLD_MS continua valendo; mais velho que isso some (nunca congela um valor antigo).
+     */
+    public static final long HOLD_MS = 10_000;
+    private final Map<String, Float> coreLast = new LinkedHashMap<>();
+    private final Map<String, Long> coreAt = new LinkedHashMap<>();
+
+    private void holdRecent(Map<String, Float> values, long nowMs) {
+        for (Map.Entry<String, Float> e : values.entrySet()) {
+            coreLast.put(e.getKey(), e.getValue());
+            coreAt.put(e.getKey(), nowMs);
+        }
+        for (Map.Entry<String, Float> e : coreLast.entrySet()) {
+            String k = e.getKey();
+            if (values.containsKey(k)) continue;
+            Long at = coreAt.get(k);
+            if (at != null && nowMs - at >= 0 && nowMs - at <= HOLD_MS) values.put(k, e.getValue());
+        }
+    }
+
     public static final String RAW_TAG = "308os.obdraw";
     /**
      * Ciclos seguidos com timeout antes de reinicializar o ELM (ATZ). Em campo (2026-12-01), reinicializar a cada
@@ -254,6 +275,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             }
             if (!values.isEmpty()) timeoutCycles = 0;
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
+            holdRecent(values, nowMs);
             if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {
                 try {
                     pollExtras(nowMs);

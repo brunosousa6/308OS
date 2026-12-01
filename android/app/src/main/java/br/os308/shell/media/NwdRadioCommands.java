@@ -22,6 +22,10 @@ final class NwdRadioCommands {
             // ADR-009: troca de fonte pedida ao kernel (mesmo Intent de KernelUtils.requestChangeSourceDirect), extra byte
             i.setPackage(NwdMediaGuard.KERNEL_PACKAGE);
             i.putExtra(NwdMediaGuard.EXTRA_SOURCE_ID, (byte) c.arg(0));
+        } else if (NwdMediaGuard.ACTION_A2DP_CONTROL.equals(c.target)) {
+            // Música BT pelo BTManager da NWD (com.bt.bc03): fonte 0 + tirar mudo do A2DP + tocar; extra int
+            i.setPackage(NwdMediaGuard.BT_PACKAGE);
+            i.putExtra(NwdMediaGuard.EXTRA_A2DP_COMMAND, c.arg(0));
         } else {
             i.setPackage(NwdMediaGuard.RADIO_PACKAGE);
             if (c.argCount() == 1) i.putExtra(NwdMediaGuard.EXTRA_RADIO_FREQ, c.arg(0));

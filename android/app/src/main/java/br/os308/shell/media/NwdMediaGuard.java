@@ -43,6 +43,16 @@ public final class NwdMediaGuard {
     /** Pacote (não o processo "com.nwd.kernel.setting"): com o nome do processo o broadcast não chegava a ninguém (campo 2026-12-01). */
     public static final String KERNEL_PACKAGE = "com.nwd.kernel";
     public static final int SOURCE_ANDROID = 0, SOURCE_RADIO = 4;
+
+    /**
+     * Música Bluetooth pelo caminho da própria NWD (BTManager.java:295-308 em com.bt.bc03): fonte 0 + tira o mudo do A2DP
+     * + playControl. Só a fonte 0 deixava o A2DP mudo (a NWD muda ao sair do app BT). Só o comando 0 (tocar).
+     * Validado em campo 2026-12-01 (changeSource type 3 + a2dp_setBtMusicMute false).
+     */
+    public static final String ACTION_A2DP_CONTROL = "com.nwd.ACTION_A2DP_CONTROL_COMMAND";
+    public static final String EXTRA_A2DP_COMMAND = "extra_command";
+    public static final String BT_PACKAGE = "com.bt.bc03";
+    public static final int A2DP_PLAY = 0;
     public static final long SOURCE_MIN_INTERVAL_MS = 2000;
 
     public static final int FM_MIN = 8750, FM_MAX = 10800;
@@ -113,6 +123,8 @@ public final class NwdMediaGuard {
         public static Command radioRequestFrequency() { return broadcast(ACTION_RADIO_REQUEST_FREQ); }
         /** ADR-009: 0 = Android/BT, 4 = rádio. */
         public static Command changeSource(int sourceId) { return broadcast(ACTION_SOURCE, sourceId); }
+        /** Fonte Bluetooth + tirar mudo + tocar (caminho da NWD). */
+        public static Command btMusicPlay() { return broadcast(ACTION_A2DP_CONTROL, A2DP_PLAY); }
 
         public int argCount() { return args.length; }
 
@@ -167,7 +179,22 @@ public final class NwdMediaGuard {
         if (ACTION_RADIO_REQUEST_FREQ.equals(c.target)) return checkRadioRequest(c, s, nowMs);
         if (ACTION_RADIO_SET_FREQ.equals(c.target)) return checkRadioTune(c, s, nowMs);
         if (ACTION_SOURCE.equals(c.target)) return checkSource(c, s, nowMs);
+        if (ACTION_A2DP_CONTROL.equals(c.target)) return checkBtMusic(c, s, nowMs);
         return Verdict.no(Code.NOT_ALLOWED, "ação fora da lista", c);
+    }
+
+    /** Mesmas travas da troca de fonte (ligada, sem ré, sem chamada, ≥ 2 s); só "tocar". Pode ser repetido na fonte 0. */
+    private Verdict checkBtMusic(Command c, Snapshot s, long now) {
+        if (c.argCount() != 1 || c.arg(0) != A2DP_PLAY) return Verdict.no(Code.NOT_ALLOWED, "comando A2DP fora da lista (só tocar)", c);
+        if (s.mcuState == null || s.backcarState == null || s.keyBtState == null) {
+            return Verdict.no(Code.STATE_UNKNOWN, "estado da central indisponível (Settings)", c);
+        }
+        if (!eq(s.mcuState, 1)) return Verdict.no(Code.MCU_OFF, "central em espera", c);
+        if (eq(s.backcarState, 1)) return Verdict.no(Code.REVERSING, "marcha à ré engatada", c);
+        if (eq(s.keyBtState, 5) || eq(s.keyBtState, 3) || eq(s.keyBtState, 4)) return Verdict.no(Code.IN_CALL, "em chamada", c);
+        if (now - lastSource < SOURCE_MIN_INTERVAL_MS) return Verdict.no(Code.TOO_FAST, "aguarde (troca de fonte muito rápida)", c);
+        lastSource = now;
+        return Verdict.ok(c, null, 'S', "fonte: música Bluetooth");
     }
 
     private long lastSource = Long.MIN_VALUE / 2;

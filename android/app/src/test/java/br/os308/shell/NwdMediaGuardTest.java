@@ -439,6 +439,21 @@ public class NwdMediaGuardTest {
         assertTrue(g.check(Command.changeSource(0), radio(), T0 + 5000).allowed);
     }
 
+    // ---- Música BT pelo BTManager da NWD (campo 2026-12-01): fonte 0 + tirar mudo + tocar
+
+    @Test public void musicaBtPermitidaDoRadioETambemNaFonteBt() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.btMusicPlay(), radio(), T0).allowed);
+        assertTrue("na fonte 0 o A2DP pode estar mudo: repetir é permitido", g.check(Command.btMusicPlay(), bt(), T0 + 3000).allowed);
+        refused(g.check(Command.btMusicPlay(), bt(), T0 + 3100), Code.TOO_FAST);
+    }
+
+    @Test public void musicaBtSoAceitaTocar() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_A2DP_CONTROL, 1), bt(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_A2DP_CONTROL), bt(), T0), Code.NOT_ALLOWED);
+    }
+
     @Test public void trocaDeFonteRecusaDestinoForaDaListaEFonteAtual() {
         NwdMediaGuard g = new NwdMediaGuard();
         refused(g.check(Command.changeSource(1), bt(), T0), Code.NOT_ALLOWED);

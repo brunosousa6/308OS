@@ -82,6 +82,9 @@ public final class NwdMediaControl {
     /** ADR-009: pede ao kernel NWD a fonte 0 (Android/BT) ou 4 (rádio), sem abrir o app NWD. */
     public void selectSource(int sourceId) { submit(NwdMediaGuard.Command.changeSource(sourceId)); }
 
+    /** Música Bluetooth como o app da NWD: fonte 0 + tirar o mudo do A2DP + tocar (a fonte 0 sozinha fica muda). */
+    public void btMusicPlay() { submit(NwdMediaGuard.Command.btMusicPlay()); }
+
     /** Pedido de leitura da frequência (a NWD reemite o broadcast). Silencioso: não mostra recusa. */
     public void radioRequestFrequency() { submit(NwdMediaGuard.Command.radioRequestFrequency(), true); }
 
@@ -234,7 +237,9 @@ public final class NwdMediaControl {
     }
 
     private static char familyOf(NwdMediaGuard.Command c) {
-        if (c.kind == NwdMediaGuard.Kind.BROADCAST) return NwdMediaGuard.ACTION_SOURCE.equals(c.target) ? 'S' : 'R';
+        if (c.kind == NwdMediaGuard.Kind.BROADCAST) {
+            return NwdMediaGuard.ACTION_SOURCE.equals(c.target) || NwdMediaGuard.ACTION_A2DP_CONTROL.equals(c.target) ? 'S' : 'R';
+        }
         if (NwdMediaGuard.DESC_BT.equals(c.target)) return 'B';
         if (NwdMediaGuard.DESC_RADIO.equals(c.target)) return 'R';
         if (NwdMediaGuard.DESC_SETTING.equals(c.target)) return 'E';

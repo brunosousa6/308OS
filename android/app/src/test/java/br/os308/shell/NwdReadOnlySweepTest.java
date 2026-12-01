@@ -33,6 +33,8 @@ public class NwdReadOnlySweepTest {
     /** ADR-009: a ação de troca de fonte só pode aparecer (uma vez) no guarda. */
     private static final String GUARD = "NwdMediaGuard.java";
     private static final Pattern SOURCE_CHANGE = Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE");
+    /** ADR-014: música BT pelo BTManager da NWD (fonte 0 + tirar mudo + tocar). Só no guarda, como a troca de fonte. */
+    private static final Pattern A2DP_CONTROL = Pattern.compile("ACTION_A2DP_CONTROL_COMMAND");
 
     private static final Pattern SEND_BROADCAST = Pattern.compile("\\bsendBroadcast\\s*\\(");
     private static final Pattern TRANSACT = Pattern.compile("\\.transact\\s*\\(");
@@ -49,7 +51,6 @@ public class NwdReadOnlySweepTest {
             Pattern.compile(Pattern.quote("BTService")),
             Pattern.compile(Pattern.quote("RadioService")),
             Pattern.compile("ACTION_APP_IN_OUT"),
-            Pattern.compile("ACTION_A2DP_CONTROL_COMMAND"),
             Pattern.compile("ACTION_KEY_VALUE"),
             Pattern.compile("ACTION_TEST_KEY"),
             Pattern.compile("EMU_SEND_DATA_TO_MCU"),
@@ -91,6 +92,7 @@ public class NwdReadOnlySweepTest {
             if (TRANSACT.matcher(src).find()) v.add(name + " contém .transact( fora dos pontos únicos");
         }
         if (!simpleName.equals(GUARD) && SOURCE_CHANGE.matcher(src).find()) v.add(name + " contém ACTION_REQUEST_CHANGE_SOURCE fora do guarda");
+        if (!simpleName.equals(GUARD) && A2DP_CONTROL.matcher(src).find()) v.add(name + " contém ACTION_A2DP_CONTROL_COMMAND fora do guarda");
         if (!simpleName.equals(RADIO_SENDER) && SEND_BROADCAST.matcher(src).find()) {
             v.add(name + " contém sendBroadcast( fora de " + RADIO_SENDER);
         }
@@ -146,6 +148,8 @@ public class NwdReadOnlySweepTest {
         assertEquals("ADR-009: uma única menção à ação de troca de fonte", 1, count(SOURCE_CHANGE, src));
         // Pacote real (pm list packages); "com.nwd.kernel.setting" é só o nome do processo e não recebe nada (campo 2026-12-01).
         assertTrue("ADR-009: destino fixo no pacote com.nwd.kernel", src.contains("KERNEL_PACKAGE = \"com.nwd.kernel\";"));
+        assertEquals("ADR-014: uma única menção ao comando A2DP", 1, count(A2DP_CONTROL, src));
+        assertTrue("ADR-014: destino fixo no pacote com.bt.bc03", src.contains("BT_PACKAGE = \"com.bt.bc03\";"));
     }
 
     @Test
@@ -174,7 +178,9 @@ public class NwdReadOnlySweepTest {
         assertFalse(violations("x", "x.java", "binder.transact(1, a, b, 0);").isEmpty());
         assertFalse(violations("x", RADIO_SENDER, "String a = \"com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE\";").isEmpty());
         assertTrue(violations("x", GUARD, "String a = \"com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE\";").isEmpty());
-        for (String a : new String[] {"ACTION_APP_IN_OUT", "ACTION_A2DP_CONTROL_COMMAND", "ACTION_KEY_VALUE",
+        assertFalse(violations("x", RADIO_SENDER, "String a = \"com.nwd.ACTION_A2DP_CONTROL_COMMAND\";").isEmpty());
+        assertTrue(violations("x", GUARD, "String a = \"com.nwd.ACTION_A2DP_CONTROL_COMMAND\";").isEmpty());
+        for (String a : new String[] {"ACTION_APP_IN_OUT", "ACTION_KEY_VALUE",
                 "ACTION_TEST_KEY", "EMU_SEND_DATA_TO_MCU", "ACTION_CHANGE_SOURCE"}) {
             assertFalse(a, violations("x", RADIO_SENDER, "new Intent(KernelConstant." + a + ");").isEmpty());
         }
