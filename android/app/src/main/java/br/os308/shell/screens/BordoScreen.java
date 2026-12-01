@@ -14,17 +14,26 @@ import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.ConsumptionBar;
+import br.os308.shell.widget.DashGauge;
 import br.os308.shell.widget.MetricCard;
 
 /**
- * Computador de bordo (PDF pág. 4): cartões 2x4 com a ORIGEM de cada leitura embaixo. Seleção por métrica (CAN primeiro,
- * OBD-II onde a caixa não entrega, Estimado só com base validada, senão "—") feita por {@link BoardModel}; esta tela só
- * apresenta. Consumo sempre em km/L. Fonte simulada aparece rotulada SIMULADO em cada cartão e no selo do topo.
- * Os valores brutos da NWD (sem unidade) continuam na tela "Dados brutos (CAN)".
+ * Computador de bordo, versão 2 (2026-12-01, pedido do usuário: "mais bonito e funcional").
+ * Esquerda: mostrador grande (velocidade no arco externo, rotação no anel interno) — o que se lê de relance dirigindo.
+ * Direita: painel de consumo (médio grande + barra do instantâneo com marca da média) e 4 cartões compactos
+ * (autonomia, viagem, temp. do motor, temp. externa) com a ORIGEM de cada leitura.
+ * Regras mantidas: seleção por métrica em {@link BoardModel} (CAN → OBD-II → Estimado → "—"); consumo em km/L;
+ * fonte simulada rotulada SIMULADO; nenhum valor inventado.
  */
 public final class BordoScreen extends Screen {
-    private final MetricCard[] cards = new MetricCard[BoardModel.Metric.values().length];
-    private TextView source, simChip;
+    private static final BoardModel.Metric[] TILES = {
+            BoardModel.Metric.RANGE, BoardModel.Metric.TRIP, BoardModel.Metric.COOLANT, BoardModel.Metric.OUTSIDE};
+
+    private final MetricCard[] tiles = new MetricCard[TILES.length];
+    private DashGauge gauge;
+    private ConsumptionBar bar;
+    private TextView source, simChip, avgValue, avgOrigin, instValue, instOrigin;
 
     public BordoScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -33,9 +42,10 @@ public final class BordoScreen extends Screen {
     @Override
     protected View build() {
         LinearLayout root = ui.col();
+
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(ui.text("Computador de bordo", 30, ui.p.text, true));
+        head.addView(ui.text("Computador de bordo", 26, ui.p.text, true));
         simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 12, 0, 0, 0));
@@ -43,39 +53,103 @@ public final class BordoScreen extends Screen {
         source.setTextSize(13);
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)));
+        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(38)));
 
-        BoardModel.Metric[] ms = BoardModel.Metric.values();
+        LinearLayout body = ui.row();
+        body.setGravity(Gravity.NO_GRAVITY);
+
+        // esquerda: mostrador
+        LinearLayout left = ui.card();
+        left.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        gauge = new DashGauge(ui.ctx(), ui.p);
+        left.addView(gauge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        body.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.42f), 0, 0, 6, 0));
+
+        // direita: consumo + cartões
+        LinearLayout right = ui.col();
+        right.addView(buildConsumption(), ui.margins(Ui.vweight(1.5f), 0, 0, 0, 0));
         for (int row = 0; row < 2; row++) {
             LinearLayout line = ui.row();
             line.setGravity(Gravity.NO_GRAVITY);
-            for (int col = 0; col < 4; col++) {
-                BoardModel.Metric m = ms[row * 4 + col];
-                cards[m.ordinal()] = new MetricCard(ui, m.label, false);
-                line.addView(cards[m.ordinal()].view, ui.margins(Ui.weight(1), col == 0 ? 0 : 5, 0, col == 3 ? 0 : 5, 0));
+            for (int col = 0; col < 2; col++) {
+                int i = row * 2 + col;
+                tiles[i] = new MetricCard(ui, TILES[i].label, true);
+                line.addView(tiles[i].view, ui.margins(Ui.weight(1), col == 0 ? 0 : 5, 0, col == 1 ? 0 : 5, 0));
             }
-            root.addView(line, ui.margins(Ui.vweight(1), 0, row == 0 ? 8 : 10, 0, 0));
+            right.addView(line, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
         }
+        body.addView(right, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.58f), 6, 0, 0, 0));
+        root.addView(body, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
 
         LinearLayout foot = ui.row();
-        TextView note = ui.label("Origem por leitura: CAN primeiro; OBD-II onde a caixa não entrega (rotação e temperatura do motor); "
-                + "Estimado só com base validada; \"—\" = sem leitura válida. Valores brutos da NWD (sem unidade) não viram km/L. "
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        TextView note = ui.label("CAN primeiro; OBD-II onde a caixa não entrega; \"—\" = sem leitura válida. "
                 + "A viagem local só acumula com o Shell aberto.");
         note.setTextSize(11);
         foot.addView(note, Ui.weight(1));
-        TextView raw = ui.button("Dados brutos (CAN)", false, v -> host.show("bordoraw"));
-        raw.setMinHeight(ui.dp(44));
-        raw.setTextSize(15);
-        foot.addView(raw, ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)), 12, 0, 0, 0));
-        TextView reset = ui.button("Zerar viagem local", false, v -> {
+        foot.addView(footButton("Dados brutos (CAN)", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(44)), 12, 0, 0, 0));
+        foot.addView(footButton("Zerar viagem", v -> {
             BoardFeed.get().model().resetLocalTrip();
             refresh();
-        });
-        reset.setMinHeight(ui.dp(44));
-        reset.setTextSize(15);
-        foot.addView(reset, ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)), 8, 0, 0, 0));
+        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 8, 0, 0, 0));
         root.addView(foot, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 8, 0, 0));
         return root;
+    }
+
+    private TextView footButton(String label, View.OnClickListener l) {
+        TextView b = ui.button(label, false, l);
+        b.setMinHeight(ui.dp(44));
+        b.setTextSize(15);
+        return b;
+    }
+
+    private View buildConsumption() {
+        LinearLayout card = ui.card();
+        card.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.BOTTOM);
+
+        LinearLayout avg = ui.col();
+        avg.addView(ui.label("Consumo médio"));
+        LinearLayout av = ui.row();
+        av.setGravity(Gravity.BOTTOM);
+        avgValue = ui.text("—", 38, ui.p.text, true);
+        av.addView(avgValue);
+        TextView u = ui.label("km/L");
+        u.setTextSize(18);
+        u.setPadding(ui.dp(6), 0, 0, ui.dp(8));
+        av.addView(u);
+        avg.addView(av);
+        avgOrigin = ui.text("", 12, ui.p.accent, true);
+        avg.addView(avgOrigin);
+        top.addView(avg, Ui.weight(1));
+
+        LinearLayout inst = ui.col();
+        inst.setGravity(Gravity.END);
+        TextView il = ui.label("Instantâneo");
+        il.setGravity(Gravity.END);
+        inst.addView(il, ui.matchW());
+        instValue = ui.text("—", 28, ui.p.text, true);
+        instValue.setGravity(Gravity.END);
+        inst.addView(instValue, ui.matchW());
+        instOrigin = ui.text("", 12, ui.p.accent, true);
+        instOrigin.setGravity(Gravity.END);
+        inst.addView(instOrigin, ui.matchW());
+        top.addView(inst, Ui.weight(1));
+        card.addView(top, ui.matchW());
+
+        bar = new ConsumptionBar(ui.ctx(), ui.p);
+        card.addView(bar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(18)), 0, 2, 0, 0));
+        LinearLayout scale = ui.row();
+        TextView s0 = ui.label("0");
+        s0.setTextSize(11);
+        scale.addView(s0, Ui.weight(1));
+        TextView s1 = ui.label((int) ConsumptionBar.MAX + " km/L  ·  traço = média");
+        s1.setTextSize(11);
+        s1.setGravity(Gravity.END);
+        scale.addView(s1, Ui.weight(1));
+        card.addView(scale, ui.matchW());
+        return card;
     }
 
     @Override public void onShow() {
@@ -85,15 +159,33 @@ public final class BordoScreen extends Screen {
 
     @Override public void onVehicle(VehicleSnapshot s) { refresh(); }
 
+    private static Float f(BoardModel.Reading r) {
+        return r.value == null || r.state != BoardModel.State.LIVE ? null : r.value.floatValue();
+    }
+
+    private void bindText(TextView value, TextView origin, BoardModel.Reading r) {
+        value.setText(r.display());
+        value.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
+        origin.setText(r.label());
+        origin.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
+    }
+
     private void refresh() {
         if (source == null) return;
         BoardModel model = BoardFeed.get().model();
         boolean sim = false;
-        for (BoardModel.Metric m : BoardModel.Metric.values()) {
-            BoardModel.Reading r = model.reading(m);
-            cards[m.ordinal()].bind(r);
-            if (r.isSimulated()) sim = true;
+        for (int i = 0; i < TILES.length; i++) {
+            BoardModel.Reading r = model.reading(TILES[i]);
+            tiles[i].bind(r);
+            sim |= r.isSimulated();
         }
+        BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);
+        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.reading(BoardModel.Metric.INST);
+        sim |= sp.isSimulated() || rpm.isSimulated() || avg.isSimulated() || inst.isSimulated();
+        gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
+        bindText(avgValue, avgOrigin, avg);
+        bindText(instValue, instOrigin, inst);
+        bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
         source.setText("Fonte ativa: " + api.active().description());

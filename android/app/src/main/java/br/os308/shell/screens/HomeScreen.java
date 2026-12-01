@@ -33,7 +33,7 @@ import br.os308.shell.widget.MusicCard;
  * continuam visíveis na linha de aviso.
  */
 public final class HomeScreen extends Screen {
-    private TextView subtitle, alert, alertSub, autoState;
+    private TextView greet, subtitle, alert, alertSub, autoState;
     private VehicleInteractiveView miniCar;
     private ImageView logo;
     private CarHero hero;
@@ -56,9 +56,11 @@ public final class HomeScreen extends Screen {
         FrameLayout stage = new FrameLayout(ui.ctx());     // carro ocupa o palco; título e callout ficam por cima
         LinearLayout head = ui.row();
         LinearLayout titles = ui.col();
-        TextView title = ui.text(th.text("home_title"), 38, ui.p.text, true);
-        title.setSingleLine(true);
-        titles.addView(title, ui.wrap());
+        // saudação do perfil ativo (ADR-013); tocar abre Perfis. O título do tema ("Meu 308") vira a linha de baixo.
+        greet = ui.text(th.text("home_title"), 34, ui.p.text, true);
+        greet.setSingleLine(true);
+        greet.setOnClickListener(v -> host.show("profiles"));
+        titles.addView(greet, ui.wrap());
         subtitle = ui.text("", 17, ui.p.textDim, false);
         titles.addView(subtitle, ui.margins(ui.wrap(), 2, 2, 0, 0));
         head.addView(titles);
@@ -217,7 +219,9 @@ public final class HomeScreen extends Screen {
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        subtitle.setText(s.simulated ? ui.theme.text("sim_label") : "");
+        String who = host.prefs().profiles().active().name;
+        greet.setText(br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
+        subtitle.setText(s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
         for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s));
         VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
         miniCar.setBodyState(body);
