@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 16:16 — central de volta (192.168.1.127, carro desligado), leitura remota
+- **[K2001N] corrigido:** as quedas do ADB não eram espera. O Wi-Fi da central oscila (`CTRL-EVENT-DISCONNECTED reason=6`, roaming entre BSSIDs da rede de casa) e a central fica sem rede por alguns segundos.
+- **[K2001N]** `system_server` a **5,4%** de CPU com o carro desligado (antes ~200% pelo laço do GPS da NWD). Shell 1,3% de CPU, PSS 28 MB, heap 10,9 MB. `canapp_debug` = null; `debug_carinfo_log` = true.
+- **[teste] OBD (APK `de7bd62`):** o socket SPP conecta (o bloqueio da manhã acabou). Com a ECU dormindo, o ciclo se repete a cada ~30 s: `partial` → `no_response` (PIDs 0104/0105/010C/010D/0110…) → o link cai ~4 s depois (`on_spp_disconnected`) → `Broken pipe` → reconecta (contagem: 17 partial, 15 no_response, 19 transport_error, 5 no_data). Falta validar com o motor ligado.
+- **[não verificado]** em toda conexão a pilha da NWD descarta `lost sppdata [0] ATST19` (14/14) ~0,5 s após `SPP_CONNECT_IND`. O 308 OS não envia `ATST` (init `ATZ ATE0 ATL0 ATS0 ATH0 ATSP0`), e nenhum app OBD de terceiros estava rodando. Origem desconhecida.
+- **[K2001N] Pré-condições do recovery: OK.** Não existe `/cache/recovery/command`; o 1º bloco do `misc` é todo zero; `boot_mode=` vazio; sem pendrive/cartão. `last_install`: `/cache/update.zip` instalado com sucesso (status 1, 97 s). O reboot ficou para quando o usuário estiver vendo a tela, porque o ADB Wi-Fi pode não voltar sozinho.
+
 ### 2026-12-01 16:01 — tentativa remota sem acesso (central 192.168.1.127, carro desligado)
 - **[bloqueado]** ping ok e a porta 5555 aceita TCP (MAC `e4-f3-5c-…`), mas o `adb` fica em `offline`: o adbd não responde. Foram feitas 2 rodadas do `01_connect` (com `kill-server` entre elas) e mais 40 s de espera. Hipótese provável: com o ACC desligado, a NWD entra em espera, e o kernel continua respondendo à rede com o userspace parado. Não verificado.
 - **16:06–16:12:** o usuário reativou o ADB e a conexão subiu (`device`, root). Snapshot `inicio` salvo em `diagnostics/session_20261201_160617/`. Conferido que o APK instalado (13:20) é **idêntico** ao atual (MD5 `38267645…5629`, 2 591 357 bytes): nada a reinstalar. O usuário escolheu leitura remota, 3b, 8b-bis e ensaio de recovery, mas a central caiu em ~4 min (`offline`, depois sem ping): provável espera com o carro desligado. Nada foi executado além de leituras.
