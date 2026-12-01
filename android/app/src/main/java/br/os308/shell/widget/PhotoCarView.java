@@ -44,6 +44,9 @@ public final class PhotoCarView extends View {
     static final float[] Q_HOOD = {205, 255, 540, 296, 420, 385, 78, 362};
 
     private Bitmap bmp;
+    private final CarTopIcon icon = new CarTopIcon();
+    private final RectF iconBox = new RectF();
+    private long frameT;
     private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint hole = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint light = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -166,6 +169,7 @@ public final class PhotoCarView extends View {
     protected void onDraw(Canvas c) {
         if (bmp == null) return;
         long t = SystemClock.uptimeMillis();
+        frameT = t;
         long dt = lastFrame == 0 ? 16 : t - lastFrame;
         lastFrame = t;
         boolean moving = false;
@@ -197,7 +201,9 @@ public final class PhotoCarView extends View {
         }
         if (open == 1) drawBadge(c, first.openTitle(), dstRect.top + dstRect.height() * 0.02f);
         else if (open > 1) drawBadge(c, open + " aberturas abertas", dstRect.top + dstRect.height() * 0.02f);
-        if (moving || ((turnL || turnR) && isShown())) postInvalidateOnAnimation();
+        boolean anyOpen = false;
+        for (float v : target) anyOpen |= v > 0;
+        if (moving || ((turnL || turnR || anyOpen) && isShown())) postInvalidateOnAnimation();
     }
 
     private void openPart(Canvas c, Path p, float[] quad, boolean isHood, float t) {
@@ -249,12 +255,18 @@ public final class PhotoCarView extends View {
         c.drawPath(tmp, edge);
     }
 
+    /** Selo do aviso: ícone animado do carro visto de cima (abas = aberturas) + texto. */
     private void drawBadge(Canvas c, String txt, float top) {
-        float tw = badgeText.measureText(txt) + badgeText.getTextSize() * 1.6f;
-        float cx = dstRect.centerX() + dstRect.width() * 0.12f;
-        r.set(cx - tw / 2, top, cx + tw / 2, top + badgeText.getTextSize() * 1.6f);
+        float ts = badgeText.getTextSize(), h = ts * 3.4f, iw = h * 2.1f;
+        float tw = badgeText.measureText(txt) + iw + ts * 1.4f;
+        float cx = dstRect.centerX() + dstRect.width() * 0.08f;
+        r.set(cx - tw / 2, top, cx + tw / 2, top + h);
         badge.setColor(warn);
-        c.drawRoundRect(r, r.height() / 2, r.height() / 2, badge);
-        c.drawText(txt, cx, r.bottom - badgeText.getTextSize() * 0.45f, badgeText);
+        c.drawRoundRect(r, h / 2, h / 2, badge);
+        iconBox.set(r.left + ts * 0.5f, r.top, r.left + ts * 0.5f + iw, r.bottom);
+        icon.draw(c, iconBox, now, frameT, 0xFF13294B, warn);
+        badgeText.setTextAlign(Paint.Align.LEFT);
+        c.drawText(txt, iconBox.right + ts * 0.3f, r.centerY() + ts * 0.36f, badgeText);
+        badgeText.setTextAlign(Paint.Align.CENTER);
     }
 }

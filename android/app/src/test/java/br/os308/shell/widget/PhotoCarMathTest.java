@@ -20,4 +20,12 @@ public class PhotoCarMathTest {
         assertEquals(0.5f, PhotoCarView.step(0.5f, 0.5f, 16), 0f);
         assertEquals(0.5f, PhotoCarView.ease(0.5f), 1e-6f);
     }
+
+    @Test public void iconeAbaFechadaAbreEBalanca() {
+        assertEquals(0f, CarTopIcon.angle(0f, 0), 0f);
+        assertEquals(21f, CarTopIcon.angle(0.5f, 0), 0.01f);                 // no meio da abertura, sem balanço
+        float a = CarTopIcon.angle(1f, 0), b = CarTopIcon.angle(1f, 330);
+        assertEquals(42f, a, 0.01f);
+        assertTrue(Math.abs(b - 42f) <= 6.01f && b != a);                     // aberta: balança ±6°
+    }
 }
