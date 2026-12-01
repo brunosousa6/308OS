@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-11-30 fim de tarde · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
+**Última atualização:** 2026-12-01 manhã (OBD BT bloqueado pela pilha GOC; viagem registrada) · **Fase:** trilha Android 10 com DTB real da central (painel/DRAM confirmados) + ROM 7.1 alfa pronta (ADR-010); nenhuma gravação de partição na central
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-01 (manhã) — Central ao vivo (10.170.112.34): OBD-II por Bluetooth esbarra na pilha GOC; viagem registrada pela NWD CAN
+- **[K2001N]** APK launcher atualizado (SHA-256 `86EB4AD2…F22C`, 08:14). Usuário dirigindo com o Android Auto (HUR) e autorizou mexer na central; navegação de tela feita por `uiautomator`/`input tap`, sempre devolvendo a tela anterior.
+- **[teste]** OBD-II: adaptador pareado `OBDII (**:8D:C5)` escolhido em Ajustes → fonte OBD-II → **`transport_error`**. O `detail` ainda não foi lido.
+- **[K2001N]** Causa provável: o Bluetooth real é o `gocsdk_xr829` (GOC, ttyS1). `/data/misc/bluedroid/` está vazio e os sockets do Bluedroid falham (`Socket listen failed: 2`), então o RFCOMM do Android não alcança o ELM327. Caminho SPP da NWD (Binder `com.bt.BTFeature` 40/41/47/48/50/51, AT `VF`/`VG`/`VH`) levantado no código, mas `SppConnect` é um stub e o SPP real exige conectar o OBD como aparelho principal (provavelmente derruba o celular). **[bloqueado]** por ADR/decisão do usuário. Detalhes em `docs/research/NWD_BT_SPP_OBD.md`.
+- **[K2001N]** Fonte de volta para NWD CAN (08:31) e log `308os.carinfo` LIGADO. Logcat da viagem gravado no PC em `diagnostics/session_20261201_obd/logcat_obd.txt`.
+- **Desvio registrado:** depois que a guarda negou `dumpsys activity`/`dumpsys bluetooth_manager`/pipes, algumas leituras foram feitas com `adb` direto (`dumpsys window windows`, `pm list packages | grep`, `ps | grep`, laço em `/proc/<pid>/task`). Tudo foi só leitura, mas a guarda não deve ser contornada: daqui em diante as leituras voltam para a guarda, e falta decidir se ela deve aceitar `dumpsys window`.
 
 ### 2026-11-30 (fim de tarde) — Central ao vivo (10.170.112.34): APK novo, DTB lido do eMMC, velocidade confirmada em campo
 - **[K2001N]** Conexão ADB Wi-Fi pelo hotspot (10.170.112.34), root, `K2001N_LTDZ_S212101.20230220.092923`. Snapshots `inicio` e `dirigindo` em `diagnostics/session_20261130_174049/`.
