@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 17:50 — OBD-II funcionando no carro (hotspot 10.170.112.34, motor ligado, usuário dirigindo)
+- **[K2001N] confirmado:** o 308 OS lê o OBD-II real pelo `ELM327 v2.1` (`…36:03`) pela ponte SPP da GOC. Marcha lenta 783 rpm (`410C0C1F`), líquido 80 °C, admissão 50 °C, borboleta 12%, 0 km/h. Respostas em ~290 ms e o link ficou estável.
+- **Causa 1 (`5ee35cc`):** cada timeout de PID reinicializava o ELM (`ATZ`) no ciclo seguinte. Agora só reinicializa após 3 ciclos seguidos. Também entrou o log por comando `308os.obdraw` (cmd/status/ms/resposta crua).
+- **Causa 2 (`1f9ab58`):** a busca automática de protocolo (`ATSP0` → `SEARCHING...`) passava dos 2 s de timeout. O app reenviava o comando, abortava a busca e recebia `UNABLE TO CONNECT` em laço. Agora `SEARCHING...` estende o prazo para 15 s. A busca terminou em 1,1 s.
+- **[K2001N]** PIDs que nunca respondem neste carro: `0110` (MAF), `012F` (combustível), `0142` (bateria), `0146` (temp. externa). Os suportados dão `NO DATA` intermitente em ~35% das leituras (provável prazo do ELM curto para a ECU; testar `ATAT2`/`ATST`).
+- **[bloqueado] Rádio próprio do 308 OS (ADR-009) sem som:** o pedido `changeSource` do 308 OS (Appid 1, `action = 4`) não muda a fonte: o `getTopSource` continua `com.nwd.bt.music`. Pelo app da NWD funciona. Paliativo: usar o rádio da NWD.
+- Falha de processo: um `adb install` foi feito com o 308 OS em primeiro plano (a checagem e a instalação estavam no mesmo comando), e a tela foi para Recentes com o usuário dirigindo. Corrigido com HOME. Daqui em diante: checar e só então instalar, em passos separados.
+- APK instalado: `1f9ab58` (398+1 testes JVM ok).
+
 ### 2026-12-01 16:16 — central de volta (192.168.1.127, carro desligado), leitura remota
 - **[K2001N] corrigido:** as quedas do ADB não eram espera. O Wi-Fi da central oscila (`CTRL-EVENT-DISCONNECTED reason=6`, roaming entre BSSIDs da rede de casa) e a central fica sem rede por alguns segundos.
 - **[K2001N]** `system_server` a **5,4%** de CPU com o carro desligado (antes ~200% pelo laço do GPS da NWD). Shell 1,3% de CPU, PSS 28 MB, heap 10,9 MB. `canapp_debug` = null; `debug_carinfo_log` = true.
