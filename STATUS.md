@@ -96,7 +96,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ### 2026-12-01 16:01 — tentativa remota sem acesso (central 192.168.1.127, carro desligado)
 - **[bloqueado]** ping ok e a porta 5555 aceita TCP (MAC `e4-f3-5c-…`), mas o `adb` fica em `offline`: o adbd não responde. Foram feitas 2 rodadas do `01_connect` (com `kill-server` entre elas) e mais 40 s de espera. Hipótese provável: com o ACC desligado, a NWD entra em espera, e o kernel continua respondendo à rede com o userspace parado. Não verificado.
-- Nada foi executado na central. APK launcher compilado (SHA-256 `3759EEE1…5D75`, com o fix do OBD `de7bd62`) e ainda **não instalado**. Próxima visita: ignição ligada → runbook passos 1, 3/3b e 8b-bis.
+- **16:06–16:12:** o usuário reativou o ADB e a conexão subiu (`device`, root). Snapshot `inicio` salvo em `diagnostics/session_20261201_160617/`. Conferido que o APK instalado (13:20) é **idêntico** ao atual (MD5 `38267645…5629`, 2 591 357 bytes): nada a reinstalar. O usuário escolheu leitura remota, 3b, 8b-bis e ensaio de recovery, mas a central caiu em ~4 min (`offline`, depois sem ping): provável espera com o carro desligado. Nada foi executado além de leituras.
+- Antes disso, nada foi executado na central. APK launcher compilado (SHA-256 `3759EEE1…5D75`, com o fix do OBD `de7bd62`) e ainda **não instalado**. Próxima visita: ignição ligada → runbook passos 1, 3/3b e 8b-bis.
 
 ### 2026-12-01 13:25 — OBD-II: causa encontrada (central 192.168.1.127)
 - **[K2001N] confirmado:** o adaptador e a ponte Bluetooth funcionam. O Torque conectou o SPP em `**:36:03` (`JL_SPP`, canal 1, `SPP_CONNECT_IND 0x0`) às 13:00 e às 13:09 e leu dados.
