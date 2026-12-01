@@ -40,7 +40,9 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
         src.addView(ui.title("Fontes"));
         for (int i = 0; i < SOURCES.length; i++) {
             final String pkg = SOURCES[i][1];
-            buttons[i] = ui.button(SOURCES[i][0], false, v -> Apps.launch(host, pkg));
+            buttons[i] = ui.button(SOURCES[i][0], false, v -> selectSource(pkg));
+            // toque longo: abre o app de origem (ex.: app de rádio/BT da NWD), como alternativa
+            buttons[i].setOnLongClickListener(v -> { Apps.launch(host, pkg); return true; });
             src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
         }
         src.addView(ui.button("Equalizador", false, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 10, 0, 0));
@@ -61,6 +63,13 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
         if (active >= 0 && buttons[active] != null) ui.setPrimary(buttons[active], false);
         if (idx >= 0 && buttons[idx] != null) ui.setPrimary(buttons[idx], true);
         active = idx;
+    }
+
+    /** Rádio e Bluetooth: troca de fonte pedida ao kernel NWD (ADR-009), sem abrir o app NWD. Demais: abre o app. */
+    private void selectSource(String pkg) {
+        if (Apps.NWD_RADIO.equals(pkg)) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_RADIO);
+        else if (Apps.NWD_BT_MUSIC.equals(pkg)) MediaHub.get(host).control().selectSource(br.os308.shell.media.NwdMediaGuard.SOURCE_ANDROID);
+        else Apps.launch(host, pkg);
     }
 
     @Override public void onShow() {

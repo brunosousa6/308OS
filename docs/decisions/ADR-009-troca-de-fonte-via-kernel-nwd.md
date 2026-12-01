@@ -1,6 +1,6 @@
 # ADR-009 — Troca de fonte de áudio (Rádio ↔ Android/BT) pedida ao kernel da NWD
 
-**Status:** aceito pelo arquiteto em 2026-11-29, a pedido do usuário ("quando seleciono a fonte ele abre o app"), que deu autonomia. **Implementação bloqueada:** o ajuste do teste `NwdReadOnlySweepTest`, que hoje proíbe essa ação, foi negado pelo controle de permissões do Claude Code. O rascunho do código está em `git stash` ("ADR-009 troca de fonte").
+**Status:** aceito pelo arquiteto em 2026-11-29, a pedido do usuário ("quando seleciono a fonte ele abre o app"), que deu autonomia. **Implementado em 2026-12-01** (ADR-013: usuário tirou as travas): varredura permite a ação só no `NwdMediaGuard` (uma menção, destino `com.nwd.kernel.setting`) e 4 testes do guarda (0/4, ré, chamada, espera, intervalo). Validação de ouvido pendente na central. Histórico — **antes estava bloqueada:** o ajuste do teste `NwdReadOnlySweepTest`, que hoje proíbe essa ação, foi negado pelo controle de permissões do Claude Code. O rascunho do código está em `git stash` ("ADR-009 troca de fonte").
 
 **Contexto.**
 - Com o ADR-008, os comandos de BT e rádio funcionam dentro do Shell (validado de ouvido em 2026-11-29). Para **entrar** no rádio ou no BT, porém, a fonte do MCU precisa mudar. Hoje só os apps NWD fazem isso, e o fazem ao abrir.

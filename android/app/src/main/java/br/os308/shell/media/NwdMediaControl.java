@@ -79,6 +79,9 @@ public final class NwdMediaControl {
 
     public void radioTune(int freq10khz) { submit(NwdMediaGuard.Command.radioSetFrequency(freq10khz)); }
 
+    /** ADR-009: pede ao kernel NWD a fonte 0 (Android/BT) ou 4 (rádio), sem abrir o app NWD. */
+    public void selectSource(int sourceId) { submit(NwdMediaGuard.Command.changeSource(sourceId)); }
+
     /** Pedido de leitura da frequência (a NWD reemite o broadcast). Silencioso: não mostra recusa. */
     public void radioRequestFrequency() { submit(NwdMediaGuard.Command.radioRequestFrequency(), true); }
 
@@ -176,7 +179,7 @@ public final class NwdMediaControl {
     }
 
     private static char familyOf(NwdMediaGuard.Command c) {
-        if (c.kind == NwdMediaGuard.Kind.BROADCAST) return 'R';
+        if (c.kind == NwdMediaGuard.Kind.BROADCAST) return NwdMediaGuard.ACTION_SOURCE.equals(c.target) ? 'S' : 'R';
         if (NwdMediaGuard.DESC_BT.equals(c.target)) return 'B';
         if (NwdMediaGuard.DESC_RADIO.equals(c.target)) return 'R';
         if (NwdMediaGuard.DESC_SETTING.equals(c.target)) return 'E';

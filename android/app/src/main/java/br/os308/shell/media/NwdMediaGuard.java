@@ -33,6 +33,18 @@ public final class NwdMediaGuard {
     /** Pacote do receptor dinâmico dos dois broadcasts (serviço de rádio (com.nwd.radio.service):175-179). */
     public static final String RADIO_PACKAGE = "com.nwd.radio.service";
 
+    /**
+     * ADR-009: pedido de troca de fonte ao kernel da NWD, o mesmo que os apps NWD enviam
+     * (KernelUtils.requestChangeSourceDirect: KernelConstant.java:73,142; SourceMgr.java:534-538). Extra byte.
+     * Só 0 (Android/BT) e 4 (rádio). O kernel envia o quadro MCU 1/3 (efeito que a NWD já produz ao abrir rádio/BT).
+     */
+    public static final String ACTION_SOURCE = "com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE";
+    public static final String EXTRA_SOURCE_ID = "extra_source_id";
+    /** Pacote do receptor dinâmico do kernel (SourceMgr), processo com.nwd.kernel.setting. */
+    public static final String KERNEL_PACKAGE = "com.nwd.kernel.setting";
+    public static final int SOURCE_ANDROID = 0, SOURCE_RADIO = 4;
+    public static final long SOURCE_MIN_INTERVAL_MS = 2000;
+
     public static final int FM_MIN = 8750, FM_MAX = 10800;
     public static final long BT_MIN_INTERVAL_MS = 300;
     public static final long RADIO_MIN_INTERVAL_MS = 400;
@@ -82,6 +94,8 @@ public final class NwdMediaGuard {
         public static Command radioPrefab(boolean next) { return binder(DESC_RADIO, 26, next ? 1 : 0); }
         public static Command radioSetFrequency(int freq10khz) { return broadcast(ACTION_RADIO_SET_FREQ, freq10khz); }
         public static Command radioRequestFrequency() { return broadcast(ACTION_RADIO_REQUEST_FREQ); }
+        /** ADR-009: 0 = Android/BT, 4 = rádio. */
+        public static Command changeSource(int sourceId) { return broadcast(ACTION_SOURCE, sourceId); }
 
         public int argCount() { return args.length; }
 
@@ -135,7 +149,27 @@ public final class NwdMediaGuard {
         }
         if (ACTION_RADIO_REQUEST_FREQ.equals(c.target)) return checkRadioRequest(c, s, nowMs);
         if (ACTION_RADIO_SET_FREQ.equals(c.target)) return checkRadioTune(c, s, nowMs);
+        if (ACTION_SOURCE.equals(c.target)) return checkSource(c, s, nowMs);
         return Verdict.no(Code.NOT_ALLOWED, "ação fora da lista", c);
+    }
+
+    private long lastSource = Long.MIN_VALUE / 2;
+
+    /** ADR-009: troca de fonte só para 0/4, central ligada, sem ré, sem chamada; ≥ 2 s entre pedidos. */
+    private Verdict checkSource(Command c, Snapshot s, long now) {
+        if (c.argCount() != 1) return Verdict.no(Code.BAD_ARGS, "troca de fonte exige um destino", c);
+        int to = c.arg(0);
+        if (to != SOURCE_ANDROID && to != SOURCE_RADIO) return Verdict.no(Code.NOT_ALLOWED, "fonte " + to + " fora da lista (só 0 e 4)", c);
+        if (s.currentSource == null || s.mcuState == null || s.backcarState == null || s.keyBtState == null) {
+            return Verdict.no(Code.STATE_UNKNOWN, "estado da central indisponível (Settings)", c);
+        }
+        if (eq(s.currentSource, to)) return Verdict.no(Code.BAD_ARGS, "já é a fonte atual", c);
+        if (!eq(s.mcuState, 1)) return Verdict.no(Code.MCU_OFF, "central em espera", c);
+        if (eq(s.backcarState, 1)) return Verdict.no(Code.REVERSING, "marcha à ré engatada", c);
+        if (eq(s.keyBtState, 5) || eq(s.keyBtState, 3) || eq(s.keyBtState, 4)) return Verdict.no(Code.IN_CALL, "em chamada", c);
+        if (now - lastSource < SOURCE_MIN_INTERVAL_MS) return Verdict.no(Code.TOO_FAST, "aguarde (troca de fonte muito rápida)", c);
+        lastSource = now;
+        return Verdict.ok(c, null, 'S', to == SOURCE_RADIO ? "fonte: rádio" : "fonte: Android/Bluetooth");
     }
 
     private static boolean eq(Integer v, int x) { return v != null && v.intValue() == x; }

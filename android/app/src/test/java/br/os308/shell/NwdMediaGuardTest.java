@@ -376,11 +376,43 @@ public class NwdMediaGuardTest {
         refused(g.check(Command.radioSetFrequency(9810), s, t += 1000), Code.SOURCE_NOT_RADIO);
     }
 
+    // ---- ADR-009: troca de fonte (só 0 Android/BT e 4 rádio)
+
+    @Test public void trocaDeFonteParaRadioEDeVoltaSaoPermitidas() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.changeSource(4), bt(), T0).allowed);
+        assertTrue(g.check(Command.changeSource(0), radio(), T0 + 5000).allowed);
+    }
+
+    @Test public void trocaDeFonteRecusaDestinoForaDaListaEFonteAtual() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        refused(g.check(Command.changeSource(1), bt(), T0), Code.NOT_ALLOWED);
+        refused(g.check(Command.changeSource(0), bt(), T0 + 3000), Code.BAD_ARGS);
+        refused(g.check(Command.broadcast(NwdMediaGuard.ACTION_SOURCE), bt(), T0 + 6000), Code.BAD_ARGS);
+    }
+
+    @Test public void trocaDeFonteRecusaReChamadaEsperaEEstadoDesconhecido() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot re = bt(); re.backcarState = 1;
+        refused(g.check(Command.changeSource(4), re, T0), Code.REVERSING);
+        Snapshot call = bt(); call.keyBtState = 5;
+        refused(g.check(Command.changeSource(4), call, T0 + 3000), Code.IN_CALL);
+        Snapshot off = bt(); off.mcuState = 0;
+        refused(g.check(Command.changeSource(4), off, T0 + 6000), Code.MCU_OFF);
+        refused(g.check(Command.changeSource(4), new Snapshot(), T0 + 9000), Code.STATE_UNKNOWN);
+    }
+
+    @Test public void trocaDeFonteTemIntervaloMinimo() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        assertTrue(g.check(Command.changeSource(4), bt(), T0).allowed);
+        refused(g.check(Command.changeSource(0), radio(), T0 + 500), Code.TOO_FAST);
+    }
+
     @Test public void broadcastsProibidosDeTrocaDeFonteTeclasEVolume() {
         NwdMediaGuard g = new NwdMediaGuard();
         long t = T0;
         String[] acoes = {
-                "com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE", "com.nwd.action.ACTION_APP_IN_OUT", "com.nwd.ACTION_A2DP_CONTROL_COMMAND",
+                "com.nwd.action.ACTION_APP_IN_OUT", "com.nwd.ACTION_A2DP_CONTROL_COMMAND",
                 "com.nwd.action.ACTION_KEY_VALUE", "com.nwd.action.ACTION_TEST_KEY", "com.nwd.action.EMU_SEND_DATA_TO_MCU",
                 "com.nwd.action.ACTION_CHANGE_SOURCE", "com.nwd.ACTION_REQUEST_SHORT_MUTE", "com.nwd.bluetooth.hfp.operation",
                 "com.nwd.ACTION_PLAY_BTMUSIC_CMD", "com.nwd.action.ACTION_SEND_RADIO_FREQUENCE_NEW", "android.intent.action.MEDIA_BUTTON",

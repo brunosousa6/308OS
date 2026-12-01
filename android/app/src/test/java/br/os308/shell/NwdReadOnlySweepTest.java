@@ -30,6 +30,9 @@ public class NwdReadOnlySweepTest {
     private static final String CAN_LINK = "NwdCanBinderLink.java";
     private static final String MEDIA_LINK = "NwdMediaBinderLink.java";
     private static final String RADIO_SENDER = "NwdRadioCommands.java";
+    /** ADR-009: a ação de troca de fonte só pode aparecer (uma vez) no guarda. */
+    private static final String GUARD = "NwdMediaGuard.java";
+    private static final Pattern SOURCE_CHANGE = Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE");
 
     private static final Pattern SEND_BROADCAST = Pattern.compile("\\bsendBroadcast\\s*\\(");
     private static final Pattern TRANSACT = Pattern.compile("\\.transact\\s*\\(");
@@ -45,7 +48,6 @@ public class NwdReadOnlySweepTest {
             Pattern.compile(Pattern.quote("visualframe")),
             Pattern.compile(Pattern.quote("BTService")),
             Pattern.compile(Pattern.quote("RadioService")),
-            Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),
             Pattern.compile("ACTION_APP_IN_OUT"),
             Pattern.compile("ACTION_A2DP_CONTROL_COMMAND"),
             Pattern.compile("ACTION_KEY_VALUE"),
@@ -88,6 +90,7 @@ public class NwdReadOnlySweepTest {
             if (BIND.matcher(src).find()) v.add(name + " contém bindService fora dos pontos únicos");
             if (TRANSACT.matcher(src).find()) v.add(name + " contém .transact( fora dos pontos únicos");
         }
+        if (!simpleName.equals(GUARD) && SOURCE_CHANGE.matcher(src).find()) v.add(name + " contém ACTION_REQUEST_CHANGE_SOURCE fora do guarda");
         if (!simpleName.equals(RADIO_SENDER) && SEND_BROADCAST.matcher(src).find()) {
             v.add(name + " contém sendBroadcast( fora de " + RADIO_SENDER);
         }
@@ -138,6 +141,13 @@ public class NwdReadOnlySweepTest {
     }
 
     @Test
+    public void trocaDeFonteSoNoGuardaUmaVezEComPacoteDoKernel() throws IOException {
+        String src = read(new File(pkg("media"), GUARD));
+        assertEquals("ADR-009: uma única menção à ação de troca de fonte", 1, count(SOURCE_CHANGE, src));
+        assertTrue("ADR-009: destino fixo com.nwd.kernel.setting", src.contains("com.nwd.kernel.setting"));
+    }
+
+    @Test
     public void oLinkDeMidiaSoAceitaVereditoAprovadoESemAutoCreate() throws IOException {
         String src = read(new File(pkg("media"), MEDIA_LINK));
         assertTrue(src.contains("v.allowed") && src.contains("NwdMediaGuard.Verdict"));
@@ -161,7 +171,9 @@ public class NwdReadOnlySweepTest {
         assertFalse(violations("x", MEDIA_LINK, "ctx.startService(i);").isEmpty());
         assertFalse(violations("x", "x.java", "app.bindService(i, c, 0);").isEmpty());
         assertFalse(violations("x", "x.java", "binder.transact(1, a, b, 0);").isEmpty());
-        for (String a : new String[] {"ACTION_REQUEST_CHANGE_SOURCE", "ACTION_APP_IN_OUT", "ACTION_A2DP_CONTROL_COMMAND", "ACTION_KEY_VALUE",
+        assertFalse(violations("x", RADIO_SENDER, "String a = \"com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE\";").isEmpty());
+        assertTrue(violations("x", GUARD, "String a = \"com.nwd.action.ACTION_REQUEST_CHANGE_SOURCE\";").isEmpty());
+        for (String a : new String[] {"ACTION_APP_IN_OUT", "ACTION_A2DP_CONTROL_COMMAND", "ACTION_KEY_VALUE",
                 "ACTION_TEST_KEY", "EMU_SEND_DATA_TO_MCU", "ACTION_CHANGE_SOURCE"}) {
             assertFalse(a, violations("x", RADIO_SENDER, "new Intent(KernelConstant." + a + ");").isEmpty());
         }

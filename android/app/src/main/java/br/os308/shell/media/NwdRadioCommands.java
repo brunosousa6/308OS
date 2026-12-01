@@ -18,8 +18,14 @@ final class NwdRadioCommands {
         }
         NwdMediaGuard.Command c = v.command;
         Intent i = new Intent(c.target);
-        i.setPackage(NwdMediaGuard.RADIO_PACKAGE);
-        if (c.argCount() == 1) i.putExtra(NwdMediaGuard.EXTRA_RADIO_FREQ, c.arg(0));
+        if (NwdMediaGuard.ACTION_SOURCE.equals(c.target)) {
+            // ADR-009: troca de fonte pedida ao kernel (mesmo Intent de KernelUtils.requestChangeSourceDirect), extra byte
+            i.setPackage(NwdMediaGuard.KERNEL_PACKAGE);
+            i.putExtra(NwdMediaGuard.EXTRA_SOURCE_ID, (byte) c.arg(0));
+        } else {
+            i.setPackage(NwdMediaGuard.RADIO_PACKAGE);
+            if (c.argCount() == 1) i.putExtra(NwdMediaGuard.EXTRA_RADIO_FREQ, c.arg(0));
+        }
         app.sendBroadcast(i);
     }
 }
