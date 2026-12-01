@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-01 18:25 — Home com mix CAN+OBD instalada; fonte NWD CAN; escrita BT com prazo
+- Instalado o APK da Home com mix (`4b0d3db`). **Ajustes → fonte: NWD CAN** (`vehicle_source=nwd_can`), com o adaptador OBD mantido. Na Home, a velocidade (14 km/h, rodando) veio do CAN. A autonomia continua "—": o CAN não a entrega a apps externos (`NWD_TRIPINFO_RE.md`).
+- **[K2001N] Bug encontrado:** depois de um connect que o adaptador não confirma, `write()` no socket da GOC trava (~23 s; uma vez travou de vez, a thread do OBD parou). **Corrigido:** a escrita tem prazo de 3 s (`TimedConnect`); esgotado, fecha o socket e reconecta. Confirmado na central: `tempo esgotado ao escrever` às 18:22:55.
+- **[K2001N] Repetiu:** `spp_socket error:all clients are connected`. As vagas SPP da GOC ficaram presas pelos sockets do processo morto na reinstalação e do write travado. Volta no próximo liga/desliga. Reiniciar a `gocsdk` derrubaria o BT do celular com o usuário dirigindo, então não foi feito. **Próximo:** evitar reinstalar com o OBD conectado (fechar o transporte antes, por exemplo com `am force-stop` só depois de desligar a fonte OBD) e estudar se a GOC libera a vaga por tempo.
+- **Pendente:** testar de ouvido o botão Música → Bluetooth (ADR-014).
+
 ### 2026-12-01 18:05 — rádio próprio e música BT corrigidos em campo; OBD com retenção de valor
 - **[K2001N] Rádio próprio (ADR-009) validado:** o broadcast de troca de fonte ia para `com.nwd.kernel.setting`, que é o nome do **processo**; o pacote é `com.nwd.kernel` (`pm list packages`). Corrigido (`2008dd7`): `changeSource#type = 3` → fonte 4 → `InitFM` → 103,9 MHz na tela, e o usuário confirmou de ouvido.
 - **[K2001N] Música BT (ADR-014):** só a fonte 0 deixava o A2DP mudo (a NWD muda ao sair do app BT). O caminho da NWD `com.nwd.ACTION_A2DP_CONTROL_COMMAND` (`com.bt.bc03`, `extra_command=0`) faz fonte 0 + tira o mudo + toca, confirmado por `am broadcast`. Os botões "Bluetooth" e "Música BT" passam a usá-lo. APK instalado; **o botão não foi testado** (a central caiu da rede logo depois).

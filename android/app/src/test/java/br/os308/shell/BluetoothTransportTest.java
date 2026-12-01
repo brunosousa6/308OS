@@ -35,7 +35,9 @@ public class BluetoothTransportTest {
         final ByteArrayOutputStream wrote = new ByteArrayOutputStream();
         final StringBuilder pending = new StringBuilder();
         String autoReply; // resposta devolvida a cada escrita (simula o ELM327)
-        boolean closed;
+        volatile boolean closed;
+        /** Simula o write() preso da GOC (campo 2026-12-01): trava até o socket ser fechado. */
+        volatile boolean hangWrite;
 
         @Override public InputStream in() {
             return new InputStream() {
@@ -59,7 +61,12 @@ public class BluetoothTransportTest {
         @Override public OutputStream out() {
             return new OutputStream() {
                 @Override public void write(int b) { wrote.write(b); }
-                @Override public void write(byte[] b, int off, int len) {
+                @Override public void write(byte[] b, int off, int len) throws IOException {
+                    long until = System.currentTimeMillis() + 20_000;
+                    while (hangWrite && !closed && System.currentTimeMillis() < until) {
+                        try { Thread.sleep(10); } catch (InterruptedException e) { throw new IOException(e); }
+                    }
+                    if (hangWrite) throw new IOException("socket fechado");
                     wrote.write(b, off, len);
                     if (autoReply != null) synchronized (pending) { pending.append(autoReply); }
                 }
@@ -147,6 +154,26 @@ public class BluetoothTransportTest {
         assertFalse(BluetoothTransport.isValidAddress("00:1D:A5:68:98"));
         assertFalse(BluetoothTransport.isValidAddress(null));
         try { new BluetoothTransport("xx", new FakeConnector(), 1000); fail(); } catch (IllegalArgumentException expected) { /* ok */ }
+    }
+
+    /** Campo 2026-12-01: write() preso na GOC (23 s) agora respeita WRITE_TIMEOUT_MS, fecha o socket e falha. */
+    @Test
+    public void escritaPresaTemPrazoEFechaOSocket() {
+        FakeConnector c = new FakeConnector();
+        BluetoothTransport t = new BluetoothTransport(MAC, c, 1000);
+        t.open();
+        c.link.hangWrite = true;
+        long t0 = System.currentTimeMillis();
+        try {
+            t.sendLine("ATZ");
+            fail();
+        } catch (ObdException.Transport expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains("tempo esgotado ao escrever"));
+        }
+        long took = System.currentTimeMillis() - t0;
+        assertTrue("levou " + took + " ms", took < 6000);
+        assertTrue(c.link.closed);
+        assertFalse(t.isConnected());
     }
 
     // ------------------------------------------------------------------ guarda no transporte BT

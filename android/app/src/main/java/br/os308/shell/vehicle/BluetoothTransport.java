@@ -119,15 +119,25 @@ public final class BluetoothTransport extends ElmTransport {
 
     @Override protected void writeRaw(byte[] data) {
         assertBackground();
-        Link l = need();
+        final Link l = need();
         try {
-            OutputStream o = l.out();
-            o.write(data);
-            o.flush();
+            final OutputStream o = l.out();
+            // K2001N: depois de um connect que o adaptador não confirma, write() na GOC trava ~23 s (campo 2026-12-01).
+            // Prazo real: esgotado, o socket é fechado e a próxima coleta reconecta.
+            TimedConnect.run(new TimedConnect.Action() {
+                @Override public void run() throws IOException {
+                    o.write(data);
+                    o.flush();
+                }
+            }, new java.io.Closeable() {
+                @Override public void close() { l.close(); }
+            }, WRITE_TIMEOUT_MS, "escrever");
         } catch (IOException ex) {
             fail("falha de escrita", ex);
         }
     }
+
+    static final long WRITE_TIMEOUT_MS = 3000;
 
     /** O stream do BluetoothSocket não tem timeout: sondagem por available() até o prazo. */
     @Override protected byte[] readRaw(long timeoutMs) {

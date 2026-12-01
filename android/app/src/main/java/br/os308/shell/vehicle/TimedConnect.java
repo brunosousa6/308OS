@@ -17,6 +17,11 @@ public final class TimedConnect {
     public interface Action { void run() throws IOException; }
 
     public static void run(final Action connect, final Closeable socket, long timeoutMs) throws IOException {
+        run(connect, socket, timeoutMs, "conectar");
+    }
+
+    /** {@code what}: o que estava sendo feito (mensagem do timeout). Também usado na escrita (campo 2026-12-01: write preso 23 s). */
+    public static void run(final Action connect, final Closeable socket, long timeoutMs, String what) throws IOException {
         final CountDownLatch done = new CountDownLatch(1);
         final IOException[] err = new IOException[1];
         final boolean[] abandoned = new boolean[1], finished = new boolean[1];
@@ -50,7 +55,7 @@ public final class TimedConnect {
             if (!finished[0]) {
                 abandoned[0] = true;
                 quietClose(socket);
-                throw new IOException("tempo esgotado ao conectar (" + timeoutMs + " ms)");
+                throw new IOException("tempo esgotado ao " + what + " (" + timeoutMs + " ms)");
             }
         }
         if (err[0] != null) throw err[0];
