@@ -4,6 +4,17 @@ Escopo: `diagnostics/nwd_re/session_20261127_121524_full/jadx/com.nwd.can.settin
 Caminhos abaixo relativos a `.../jadx/com.nwd.can.setting/sources/com/nwd/can/` (abrev. `S/`), exceto o manifest (`.../jadx/com.nwd.can.setting/resources/AndroidManifest.xml`, abrev. `M`).
 Classificação: **C** = confirmado (código mostra), **P** = provável, **N** = não verificado.
 
+## Revisão de 2026-12-02: existe um caminho pelo log (a validar em campo)
+A conclusão abaixo vale para AIDL/broadcast/Settings, mas não cobria o log nem a ROM própria.
+- **C (código):** quadro `2E tipo 06 d0..d5 chk`, big-endian; `chk = soma(tipo..dados) ^ FF` (`RaiseCanProtocal2E`). 0x33 = instantâneo/10, autonomia, distância; 0x34/0x35 = Trip A/B: consumo/10, velocidade média, distância.
+- **C:** `DataHandler.distribution` chama `CanLog.print(bArr)` para todo quadro (`DataHandler.java:266`). Só emite com `canapp_debug=1` lido no `init` do processo. A captura de 2026-11-29 ligou a chave com o processo já iniciado: não tem os quadros.
+- **C:** a tela pede 51/52/53 por `queryInfo(5)` → `requestHostSetting` (0x8F, escrita na caixa). **N:** se a caixa também envia os quadros sem pedido.
+- **C:** o APK em uso é `/nwdappconfig/app/.app/CanAllInOne.apk` (partição `carconfig`); assinatura é a da plataforma NWD (a mesma do `framework-res`), cuja chave privada não temos; `ro.debuggable=1`.
+- **Atenção:** `LogConfig.isAutoUpload` é true por padrão: ao ligar `canapp_debug` a NWD grava log e pode tentar enviá-lo. Testar com a central sem internet e desligar depois.
+- Unidade do consumo: **N** (o quadro não a traz).
+
+Caminhos, em ordem: (1) confirmar no log; (2) Shell lê o logcat com `READ_LOGS` (permissão development, `pm grant`, ou priv-app), com o custo de log/gravação a medir; (3) na ROM, um leitor próprio na camada NWD (depende de alterar o APK sem a chave da plataforma ou de um proxy da serial): pesquisa, não prometido.
+
 ## Conclusão
 
 **Não existe caminho só-leitura para um app externo receber TripInfo / autonomia / consumo médio Trip A/B / velocidade média / distância de viagem do serviço da NWD.** (C, dentro deste APK com.nwd.can.setting.)

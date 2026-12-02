@@ -70,6 +70,7 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
   Comparar com o painel do carro: rpm, temperatura do motor, consumo, Trip A/B, autonomia, velocidade. Atualizar `vehicle-api/vehicle_api.json` (provável → confirmado onde bater).
 
 ## Passo 7 — (f) quadros crus da caixa CAN (opcional; autorizado pelo usuário em 2026-11-29, reconfirmar)
+- **Objetivo 2026-12-02 (prioridade do usuário):** capturar os quadros `2E33`/`2E34`/`2E35` e comparar com o painel (`docs/research/NWD_TRIPINFO_RE.md`). Duas rodadas: (1) **sem** abrir a tela de viagem da NWD; (2) com ela aberta. Se só a 2 trouxer quadros, a caixa responde a pedido. Anotar painel e tela da NWD no mesmo minuto (unidade). Central **sem internet** (o log da NWD tem envio automático); medir o tamanho de `nwdLog`.
 - `settings put system canapp_debug 1` → **reiniciar a central** → dirigir/observar → capturar `logcat` → **`settings delete system canapp_debug`** (obrigatório; com a chave ligada a NWD grava log no armazenamento).
 
 ## Passo 8 — (e) ensaio de recovery (portão 2 do ADR-010; SEM gravar nada)

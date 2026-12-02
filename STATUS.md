@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: plano aprovado; consumo estimado sem MAF; APK `56EA1B6F…` não instalado)
+**Última atualização:** 2026-12-02 (offline: quadros de viagem da NWD decodificados, captura em campo pendente; APK `56EA1B6F…` não instalado)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 425/425 ✅ (eval e launcher) · 2026-12-02 · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
+| Testes Android JVM | 429/429 ✅ (eval e launcher) · 2026-12-02 · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 3ª etapa) — computador de bordo original: formato decodificado no código da NWD
+- **[código]** Autonomia, instantâneo e Trip A/B chegam nos quadros 0x33/0x34/0x35 da caixa Raise, em `ttyS4`; formato e checksum confirmados no código. Com `canapp_debug=1` desde o início do processo, a NWD deve escrever todo quadro no logcat (revê o "não é exposto", que só cobria AIDL/broadcast/Settings).
+- **[não verificado]** se a caixa envia sem a tela da NWD pedir; unidade do consumo; custo do log. Nenhuma captura existente contém esses quadros.
+- **Feito:** `NwdTripFrame` (ainda sem ligação à Vehicle API). **[teste]** JVM 429/429 nas duas variantes, com quadros sintéticos. Nenhum APK novo gerado.
+- **Próximo:** runbook passo 7. Se confirmar, esta é a fonte principal; a estimativa por MAP vira reserva.
 
 ### 2026-12-02 (offline, 2ª etapa) — consumo estimado sem MAF e mostrador fluido
 - **[usuário]** Aprovou o plano; usa só Play Store, Android Auto, música BT e rádio; quer um mapa e foco no bordo/dados do carro.
