@@ -37,7 +37,7 @@ public final class AppsScreen extends Screen {
     protected View build() {
         ScrollView sv = new ScrollView(ui.ctx());
         grid = new GridLayout(ui.ctx());
-        grid.setColumnCount(6);
+        grid.setColumnCount(5);
         sv.addView(grid);
         return sv;
     }
@@ -52,6 +52,8 @@ public final class AppsScreen extends Screen {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             final List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
             Collections.sort(list, new ResolveInfo.DisplayNameComparator(pm));
+            for (int k = 0; k < list.size(); k++)   // Play Store logo após o Android Auto
+                if ("com.android.vending".equals(list.get(k).activityInfo.packageName)) { list.add(0, list.remove(k)); break; }
             final CharSequence[] labels = new CharSequence[list.size()];
             final android.graphics.drawable.Drawable[] icons = new android.graphics.drawable.Drawable[list.size()];
             for (int k = 0; k < list.size(); k++) {
@@ -59,9 +61,11 @@ public final class AppsScreen extends Screen {
                 icons[k] = list.get(k).loadIcon(pm);
             }
             host.runOnUiThread(() -> {
-                int cell = (grid.getWidth() > 0 ? grid.getWidth() : ui.dp(880)) / 6;
+                int cell = (grid.getWidth() > 0 ? grid.getWidth() : ui.dp(960)) / 5;
                 GridLayout.LayoutParams alp = new GridLayout.LayoutParams();
-                alp.width = cell;
+                alp.width = cell - ui.dp(12);
+                alp.setMargins(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+                alp.setGravity(Gravity.FILL_VERTICAL);
                 grid.addView(autoTile(), alp);   // atalho integrado; a entrada crua do HUR abaixo é omitida (mesma ação)
                 for (int k = 0; k < list.size(); k++) {
                     final ResolveInfo ri = list.get(k);
@@ -76,14 +80,18 @@ public final class AppsScreen extends Screen {
                     tv.setGravity(Gravity.CENTER);
                     tv.setMaxLines(2);
                     t.addView(tv, ui.margins(ui.matchW(), 0, 8, 0, 0));
+                    style(t);
                     t.setClickable(true);
                     t.setOnClickListener(v -> Apps.start(host, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                             .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
                             .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)));
                     GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-                    lp.width = cell;
+                    lp.width = cell - ui.dp(12);
+                    lp.setMargins(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+                    lp.setGravity(Gravity.FILL_VERTICAL);
                     grid.addView(t, lp);
                 }
+                br.os308.shell.core.Motion.enter(grid, 0, 0);
             });
         }, "apps-loader").start();
     }
@@ -104,10 +112,16 @@ public final class AppsScreen extends Screen {
         autoSub.setGravity(Gravity.CENTER);
         autoSub.setMaxLines(3);
         t.addView(autoSub, ui.matchW());
+        style(t);
         t.setClickable(true);
         t.setOnClickListener(v -> Apps.launch(host, Apps.HUR));
         updateAuto();
         return t;
+    }
+
+    private void style(LinearLayout t) {
+        t.setBackground(ui.cardBg(ui.p.surface));
+        Ui.press(t);
     }
 
     private void updateAuto() {

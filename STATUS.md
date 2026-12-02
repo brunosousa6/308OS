@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: novo visual e console de som no app; APK `4E923FD7…` não instalado)
+**Última atualização:** 2026-12-02 (offline: pendências concluídas; APK `A67AFB45…DEFF` pronto para a visita, não instalado)
 
 ---
 
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 6ª etapa) — pendências offline antes da visita
+- **Viagem persiste** entre reinícios (`TripEstimator.save/restore`, grava a cada 30 s e na pausa); viagem com dado simulado nunca é gravada.
+- **Viagem da NWD:** `NwdTripLog` lê só a tag CAN do logcat (desligado por padrão; Ajustes > "Viagem original (NWD)"; exige `pm grant READ_LOGS` e `canapp_debug`). Mostra os valores BRUTOS na tela Viagem, com validade de 60 s. Não entra no BoardModel até conferir unidade e envio no carro.
+- **Visual:** Veículo (cartões por abertura), Apps em cartões (Play primeiro), dial do rádio rolante, linha do aviso até a porta/capô (lado visível na foto), toque com resposta, mapa noturno próprio (`assets/map/escuro.xml`).
+- **Script 13:** plano dos 4 lotes com reversão; modo real recusado. **[confirmado, session_20261129]** o HUR abre pelo filtro USB da própria MainActivity; o lote 1 só corta o início no boot.
+- **Testes:** JVM 443/443 (duas variantes), PowerShell 184/184, Python 207 (2 pulados), lint ok; 1500 toques aleatórios no AVD sem crash/ANR (parte dos eventos, de abrir/fechar teclado, é recusada pelo emulador). SIMULADO.
+- **[não verificado]** fluidez na Mali-400, som, quadros da NWD, disco girando, tela Telefone com celular real.
+- **APK launcher** `A67AFB457A85…DEFF`, não instalado (substitui `4E923FD7…`). Roteiro: runbook passo 3d.
 
 ### 2026-12-02 (offline, 5ª etapa) — novo visual portado para o app (1ª leva) e console de som
 - **[usuário]** Gostou do protótipo; pediu equalizador mais profissional, com mais ajustes, bass booster e loudness.

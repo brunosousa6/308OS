@@ -89,7 +89,7 @@ public final class SettingsScreen extends Screen {
             engBtn[i] = ui.button(cc == 1600 ? "1.6" : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, 0) == cc, v -> {
                 host.prefs().putInt(BoardFeed.KEY_ENGINE_CC, cc);
                 BoardFeed.get().applyEngine(host.prefs());
-                BoardFeed.get().model().resetLocalTrip();   // a média antiga usava outra cilindrada
+                BoardFeed.get().resetTrip();   // a média antiga usava outra cilindrada
                 for (int k = 0; k < ccs.length; k++) ui.setPrimary(engBtn[k], ccs[k] == cc);
             });
             eng.addView(engBtn[i], ui.margins(Ui.weight(1), 0, 0, 8, 0));
@@ -103,6 +103,22 @@ public final class SettingsScreen extends Screen {
         btBox = ui.col();
         left.addView(btBox, ui.matchW());
         refreshObdStatus();
+        left.addView(ui.title("Viagem original (NWD)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView tl = ui.button("", host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false), null);
+        Runnable paint = () -> {
+            boolean on = host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false);
+            tl.setText(!on ? "Ler quadros: desligado" : !br.os308.shell.vehicle.NwdTripLog.granted(host) ? "Ler quadros: falta permissão" : "Ler quadros: ligado");
+            ui.setPrimary(tl, on);
+        };
+        tl.setOnClickListener(v -> {
+            boolean on = !host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false);
+            host.prefs().putBool(br.os308.shell.vehicle.NwdTripLog.KEY, on);
+            br.os308.shell.vehicle.NwdTripLog.apply(host.getApplicationContext(), on);
+            paint.run();
+        });
+        paint.run();
+        left.addView(tl, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Só leitura. Exige o log CAN da NWD ligado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
             left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }

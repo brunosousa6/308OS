@@ -121,6 +121,28 @@ public final class TripEstimator {
     /** Algum intervalo integrado veio de fonte simulada (o rótulo deve ser SIMULADO). */
     public boolean isSimulated() { return simulated; }
 
+    /** Estado da viagem para guardar entre reinícios; null se vazio ou com dado simulado (nunca vira viagem real). */
+    public String save() {
+        if (simulated || timeMs <= 0) return null;
+        return "1;" + distKm + ";" + timeMs + ";" + fuelL + ";" + fuelBaseKm;
+    }
+
+    /** Restaura o que {@link #save} gravou. Texto inválido ou incoerente: devolve false e não muda nada. */
+    public boolean restore(String s) {
+        if (s == null || timeMs > 0) return false;
+        String[] p = s.split(";", -1);
+        if (p.length != 5 || !"1".equals(p[0])) return false;
+        try {
+            double d = Double.parseDouble(p[1]), f = Double.parseDouble(p[3]), b = Double.parseDouble(p[4]);
+            long t = Long.parseLong(p[2]);
+            if (!(d >= 0 && d < 100_000) || !(f >= 0 && f < 100_000) || !(b >= 0 && b <= d + 0.001) || t <= 0 || t > 3_600_000L * 24 * 365) return false;
+            distKm = d; timeMs = t; fuelL = f; fuelBaseKm = b;
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     public void reset() {
         lastMs = -1;
         lastSpeedMs = -1;

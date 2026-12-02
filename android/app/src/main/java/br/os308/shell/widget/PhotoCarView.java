@@ -199,6 +199,18 @@ public final class PhotoCarView extends View {
         for (VehicleBodyState.Opening o : VehicleBodyState.Opening.values()) {
             if (target[o.ordinal()] > 0) { open++; if (first == null) first = o; }
         }
+        for (VehicleBodyState.Opening o : VehicleBodyState.Opening.values()) {
+            float k = now[o.ordinal()];
+            float[] at = calloutPoint(o);
+            if (k <= 0f || at == null) continue;
+            float bx = dstRect.centerX() + dstRect.width() * 0.08f, by = dstRect.top + dstRect.height() * 0.1f;
+            float ex = dstRect.left + dstRect.width() * at[0] / RW, ey = dstRect.top + dstRect.height() * at[1] / RH;
+            float e = ease(k), tx = bx + (ex - bx) * e, ty = by + (ey - by) * e;
+            edge.setColor(warn);
+            c.drawLine(bx, by, tx, ty, edge);
+            badge.setColor(warn);
+            c.drawCircle(tx, ty, Math.max(5f, 9f * scale), badge);
+        }
         if (open == 1) drawBadge(c, first.openTitle(), dstRect.top + dstRect.height() * 0.02f);
         else if (open > 1) drawBadge(c, open + " aberturas abertas", dstRect.top + dstRect.height() * 0.02f);
         boolean anyOpen = false;
@@ -247,6 +259,18 @@ public final class PhotoCarView extends View {
         glow.setStrokeWidth(Math.max(8f, 52f * glowR * scale * 2f));
         c.drawPath(tmp, glow);
     }
+
+    /** Ponto da foto (px de referência) para a linha do aviso; null = abertura não visível nesta vista. */
+    static float[] calloutPoint(VehicleBodyState.Opening o) {
+        switch (o) {
+            case FRONT_LEFT: return P_FL;
+            case REAR_LEFT: return P_RL;
+            case HOOD: return P_HOOD;
+            default: return null;
+        }
+    }
+
+    private static final float[] P_FL = {690, 340}, P_RL = {850, 310}, P_HOOD = {330, 330};
 
     private void edgeOf(Canvas c, Path p) {
         tmp.set(p);

@@ -40,4 +40,16 @@ public class VisualLogicTest {
         assertEquals(2, SegmentBar.indexIn(SegmentBar.groupOf("trip"), "trip"));
         assertEquals(3, SegmentBar.indexIn(SegmentBar.groupOf("eq"), "eq"));
     }
+
+    @Test public void dialFrequencyClamps() {
+        assertEquals(10000, RadioDial.freqAt(10000, 0, 1f));
+        assertEquals(8750, RadioDial.freqAt(9000, -9999, 1f));
+        assertEquals(10800, RadioDial.freqAt(10700, 9999, 1f));
+    }
+
+    @Test public void calloutOnlyForVisibleSide() {
+        int n = 0;
+        for (br.os308.shell.vehicle.VehicleBodyState.Opening o : br.os308.shell.vehicle.VehicleBodyState.Opening.values()) if (PhotoCarView.calloutPoint(o) != null) n++;
+        assertEquals(3, n);
+    }
 }

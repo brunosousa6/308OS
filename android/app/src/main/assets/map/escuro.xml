@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tema escuro e enxuto do 308 OS (Mapsforge): só o que ajuda a dirigir. -->
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="5" map-background="#0A1422" map-background-outside="#070E18">
+    <rule e="way" k="natural" v="issea|sea"><area fill="#0B2740" /></rule>
+    <rule e="way" k="natural" v="nosea"><area fill="#0A1422" stroke="#0A1422" stroke-width="1.0" /></rule>
+    <rule e="way" k="leisure|landuse|natural" v="park|forest|wood|grass|recreation_ground" zoom-min="11"><area fill="#0E2420" /></rule>
+    <rule e="way" k="natural|waterway|landuse" v="water|riverbank|reservoir" zoom-min="7"><area fill="#0B2740" /></rule>
+    <rule e="way" k="waterway" v="river|canal" zoom-min="9"><line stroke="#0F3352" stroke-width="0.8" /></rule>
+    <rule e="way" k="building" v="*" zoom-min="17"><area fill="#101C2C" /></rule>
+    <rule e="way" k="railway" v="rail" zoom-min="13"><line stroke="#2A3340" stroke-width="0.4" stroke-dasharray="10,8" /></rule>
+    <rule e="way" k="highway" v="service|pedestrian|track" zoom-min="15"><line stroke="#0D1725" stroke-width="0.81" /></rule>
+    <rule e="way" k="highway" v="residential|unclassified|living_street|road" zoom-min="13"><line stroke="#0E1A2B" stroke-width="1.28" /></rule>
+    <rule e="way" k="highway" v="tertiary|tertiary_link" zoom-min="12"><line stroke="#101F34" stroke-width="1.76" /></rule>
+    <rule e="way" k="highway" v="secondary|secondary_link" zoom-min="10"><line stroke="#12243D" stroke-width="2.29" /></rule>
+    <rule e="way" k="highway" v="primary|primary_link" zoom-min="8"><line stroke="#13294A" stroke-width="2.84" /></rule>
+    <rule e="way" k="highway" v="motorway|trunk|motorway_link|trunk_link" zoom-min="6"><line stroke="#16304F" stroke-width="3.51" /></rule>
+    <rule e="way" k="highway" v="service|pedestrian|track" zoom-min="15"><line stroke="#1A2C42" stroke-width="0.6" /></rule>
+    <rule e="way" k="highway" v="residential|unclassified|living_street|road" zoom-min="13"><line stroke="#1F3650" stroke-width="0.95" /></rule>
+    <rule e="way" k="highway" v="tertiary|tertiary_link" zoom-min="12"><line stroke="#264668" stroke-width="1.3" /></rule>
+    <rule e="way" k="highway" v="secondary|secondary_link" zoom-min="10"><line stroke="#2C5680" stroke-width="1.7" /></rule>
+    <rule e="way" k="highway" v="primary|primary_link" zoom-min="8"><line stroke="#356A9E" stroke-width="2.1" /></rule>
+    <rule e="way" k="highway" v="motorway|trunk|motorway_link|trunk_link" zoom-min="6"><line stroke="#3F7FB8" stroke-width="2.6" /></rule>
+    <rule e="way" k="highway" v="motorway|trunk|primary|secondary" zoom-min="13"><pathText k="name" font-style="bold" font-size="11" fill="#DCE8F5" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="way" k="highway" v="tertiary|residential|unclassified|living_street" zoom-min="16"><pathText k="name" font-size="11" fill="#AFC0D3" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="node" k="place" v="city" zoom-min="6" zoom-max="13"><caption k="name" font-style="bold" font-size="16" fill="#F2F5FA" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="node" k="place" v="town" zoom-min="9" zoom-max="14"><caption k="name" font-style="bold" font-size="13" fill="#DCE8F5" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="node" k="place" v="suburb|village|neighbourhood" zoom-min="13" zoom-max="16"><caption k="name" font-size="12" fill="#8FB7DC" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="any" k="amenity" v="fuel" zoom-min="15"><caption k="name" font-size="10" fill="#FFB84D" stroke="#0A1422" stroke-width="3" /></rule>
+    <rule e="any" k="amenity" v="hospital" zoom-min="16"><caption k="name" font-size="10" fill="#FF8A90" stroke="#0A1422" stroke-width="3" /></rule>
+</rendertheme>

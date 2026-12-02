@@ -55,7 +55,7 @@ public final class BordoScreen extends Screen {
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 12, 0, 0, 0));
         head.addView(footButton("Zerar viagem", v -> {
-            BoardFeed.get().model().resetLocalTrip();
+            BoardFeed.get().resetTrip();
             refresh();
         }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 8, 0, 0, 0));
         root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)));
@@ -183,6 +183,7 @@ public final class BordoScreen extends Screen {
         bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
-        source.setText("Fonte ativa: " + api.active().description());
+        String nwd = br.os308.shell.vehicle.NwdTripStore.get().summary(System.currentTimeMillis());
+        source.setText(nwd != null ? nwd : "Fonte ativa: " + api.active().description());
     }
 }

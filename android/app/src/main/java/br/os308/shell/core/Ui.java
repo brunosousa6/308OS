@@ -107,7 +107,22 @@ public final class Ui {
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(l);
+        press(b);
         return b;
+    }
+
+    /** Afunda de leve ao toque (nada no modo leve). */
+    public static void press(View v) {
+        if (Motion.light()) return;
+        android.animation.StateListAnimator s = new android.animation.StateListAnimator();
+        s.addState(new int[] {android.R.attr.state_pressed}, scale(v, 0.96f));
+        s.addState(new int[0], scale(v, 1f));
+        v.setStateListAnimator(s);
+    }
+
+    private static android.animation.Animator scale(View v, float k) {
+        return android.animation.ObjectAnimator.ofPropertyValuesHolder(v, android.animation.PropertyValuesHolder.ofFloat("scaleX", k),
+                android.animation.PropertyValuesHolder.ofFloat("scaleY", k)).setDuration(110);
     }
 
     /** Reaplica o destaque (ativo/inativo) de um botão já criado por {@link #button}. */

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.AlertHistory;
@@ -38,7 +39,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class TripScreen extends Screen {
     private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, avgSpeed, odo, source, health, events;
-    private TextView openings, lights, engine, simChip, alertsNow, alertsHist;
+    private TextView lights, engine, simChip, alertsNow, alertsHist;
     private VehicleInteractiveView car;
     private ProgressBar fuelBar;
     private TextView fuelTxt;
@@ -90,10 +91,10 @@ public final class TripScreen extends Screen {
         FrameLayout stage = new FrameLayout(ui.ctx());
         car = new VehicleInteractiveView(ui.ctx(), ui.p);   // mesmo renderer do popup, camadas completas
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroupLP.MATCH, ViewGroupLP.MATCH);
-        cl.topMargin = ui.dp(54);   // abaixo do título
+        cl.topMargin = ui.dp(34);   // abaixo do título
         stage.addView(car, cl);
         LinearLayout head = ui.col();
-        head.addView(ui.text(ui.theme.text("car_title"), 30, ui.p.text, true), ui.wrap());
+        head.addView(ui.text(ui.theme.text("car_title"), 22, ui.p.text, true), ui.wrap());
         LinearLayout sub = ui.row();
         subtitle = ui.text("", 15, ui.p.textDim, false);
         sub.addView(subtitle);
@@ -118,7 +119,7 @@ public final class TripScreen extends Screen {
         // ---- direita: abas
         LinearLayout data = ui.card();
         LinearLayout tabRow = ui.row();
-        String[] names = {"Veículo", "Viagem", "Alertas"};
+        String[] names = {"Aberturas", "Detalhes", "Alertas"};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             tabs[i] = ui.button(names[i], false, v -> selectTab(idx));
@@ -144,9 +145,26 @@ public final class TripScreen extends Screen {
         LinearLayout p = ui.col();
         // texto rolável acima; os atalhos (Estacionamento/Diagnóstico/Bordo) ficam sempre visíveis embaixo
         LinearLayout body = ui.col();
-        body.addView(ui.title("Aberturas"));
-        openings = ui.text("—", 18, ui.p.text, false);
-        body.addView(openings, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        LinearLayout line = null;
+        for (Opening o : Opening.values()) {
+            int i = o.ordinal();
+            if (i % 2 == 0) {
+                line = ui.row();
+                body.addView(line, ui.margins(new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(58)), 0, 0, 0, 6));
+            }
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER_VERTICAL);
+            cell.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+            TextView nm = ui.text(o.label, 13, ui.p.textDim, false);
+            nm.setSingleLine(true);
+            cell.addView(nm);
+            openTxt[i] = ui.text("—", 17, ui.p.textDim, true);
+            openTxt[i].setSingleLine(true);
+            cell.addView(openTxt[i]);
+            openBox[i] = cell;
+            cell.setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), 14));
+            line.addView(cell, ui.margins(Ui.weight(1), i % 2 == 0 ? 0 : 6, 0, 0, 0));
+        }
         body.addView(ui.title("Luzes e ré"));
         lights = ui.text("—", 18, ui.p.text, false);
         body.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
@@ -166,17 +184,14 @@ public final class TripScreen extends Screen {
         LinearLayout actions = ui.row();
         TextView b1 = ui.button("Estacionamento", false, v -> host.show("parking"));
         TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
-        TextView b3 = ui.button("Bordo", false, v -> host.show("bordo"));   // cartões com origem por leitura (CAN/OBD-II/Estimado)
         b1.setMinHeight(ui.dp(52));
         b2.setMinHeight(ui.dp(52));
-        b3.setMinHeight(ui.dp(52));
-        for (TextView b : new TextView[] {b1, b2, b3}) {
+        for (TextView b : new TextView[] {b1, b2}) {
             b.setTextSize(15);
             b.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
         }
         actions.addView(b1, Ui.weight(1));
         actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        actions.addView(b3, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         p.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
         return p;
     }
@@ -213,7 +228,7 @@ public final class TripScreen extends Screen {
         data.addView(fill, Ui.vweight(1));
         TextView b1 = ui.button("Zerar viagem", false, v -> {
             VehicleApi.get().resetTrip();                          // provider simulado
-            BoardFeed.get().model().resetLocalTrip();              // viagem local (estimada), exibida nesta aba
+            BoardFeed.get().resetTrip();              // viagem local (estimada), exibida nesta aba
         });
         b1.setMinHeight(ui.dp(52));
         data.addView(b1, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
@@ -243,6 +258,9 @@ public final class TripScreen extends Screen {
         }
         if (lastShown != null) onVehicle(lastShown);
     }
+
+    private final TextView[] openTxt = new TextView[Opening.values().length];
+    private final View[] openBox = new View[Opening.values().length];
 
     private TextView gaugeCell(LinearLayout row, String unit) {
         LinearLayout c = ui.row();
@@ -294,9 +312,13 @@ public final class TripScreen extends Screen {
         rpm.setText(Ui.fmt(s.rpm, 0));
         source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
         if (tab == 0) {
-            StringBuilder sb = new StringBuilder();
-            for (Opening o : Opening.values()) sb.append(o.label).append(": ").append(statusText(b, o)).append('\n');
-            openings.setText(sb.toString().trim());
+            for (Opening o : Opening.values()) {
+                Status st = b.effective(o);
+                int col = st == Status.OPEN ? ui.p.warn : st == Status.CLOSED ? ui.p.ok : ui.p.textDim;
+                openTxt[o.ordinal()].setText(statusText(b, o));
+                openTxt[o.ordinal()].setTextColor(col);
+                ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
+            }
             lights.setText("Faróis: " + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + " · Seta E: " + on(b.light(VehicleBodyState.Light.TURN_LEFT))
                     + " · Seta D: " + on(b.light(VehicleBodyState.Light.TURN_RIGHT)) + "\nRé: " + (s.reverse == null ? "desconhecida" : s.reverse ? "engatada" : "inativa"));
             engine.setText("Rotação: " + engineValue(s, "rpm", s.rpm, 0, "rpm") + "\nLíquido: " + engineValue(s, "coolant_temp_c", s.coolantTempC, 0, "°C")

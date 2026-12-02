@@ -490,6 +490,19 @@ $r = Invoke-308Test '12_collect_hw_a10.ps1' @('-Simulate', '-SessionDir', $hs2)
 $hj2 = Get-Content (Join-Path $hs2 'hw_a10\manifest.json') -Raw | ConvertFrom-Json
 Assert ($r.Code -eq 0 -and $hj2.simulated -and -not @($hj2.items | Where-Object { $_.status -ne 'simulated' }).Count) '12 -Simulate: tudo marcado simulated'
 
+Write-Host "`n13_lotes_enxutos (só plano)"
+$r = Invoke-308Test '13_lotes_enxutos.ps1' @()
+Assert ($r.Code -ne 0) '13 sem -Simulate/-DryRun: recusado'
+$l13 = Join-Path $tmp 'lotes13'
+$r = Invoke-308Test '13_lotes_enxutos.ps1' @('-DryRun', '-OutDir', $l13)
+$j13 = Get-Content (Join-Path $l13 'plano_lotes.json') -Raw | ConvertFrom-Json
+Assert ($r.Code -eq 0 -and $j13.simulated -and -not $j13.executado -and @($j13.lotes).Count -eq 4) '13 -DryRun: plano de 4 lotes, nada executado'
+Assert (-not @($j13.lotes | Where-Object { @($_.desativar).Count -ne @($_.reverter).Count }).Count) '13: todo alvo tem reversão'
+$src13 = Get-Content (Join-Path $PSScriptRoot '..\scripts\13_lotes_enxutos.ps1') -Raw
+Assert ($src13 -notmatch 'Invoke-308|adb(\.exe)?\s|Start-Process') '13: não chama adb'
+$r = Invoke-308Test '13_lotes_enxutos.ps1' @('-DryRun', '-Lote', '9')
+Assert ($r.Code -ne 0) '13: lote inexistente recusado'
+
 Remove-Item -Recurse -Force $tmp
 Write-Host ("`n{0} passaram, {1} falharam" -f $script:pass, $script:fail)
 if ($script:fail) { exit 1 } else { exit 0 }

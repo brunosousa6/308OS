@@ -374,6 +374,16 @@ public final class MapScreen extends Screen implements LocationListener {
         });
     }
 
+    /** Noite: tema escuro próprio; dia (ou falha ao abrir o asset): o padrão do Mapsforge. */
+    private org.mapsforge.map.rendertheme.XmlRenderTheme mapTheme() {
+        if (!ui.p.night) return MapsforgeThemes.DEFAULT;
+        try {
+            return new org.mapsforge.map.android.rendertheme.AssetsRenderTheme(host.getAssets(), "map/", "escuro.xml");
+        } catch (Exception e) {
+            return MapsforgeThemes.DEFAULT;
+        }
+    }
+
     private void loadRegion(MapRegions.Region r) {
         releaseMap();
         loadError = null;
@@ -383,7 +393,7 @@ public final class MapScreen extends Screen implements LocationListener {
             tileCache = AndroidUtil.createTileCache(host, "308os-" + r.name, mapView.getModel().displayModel.getTileSize(), 1f,
                     mapView.getModel().frameBufferModel.getOverdrawFactor(), false);   // memória pequena; não persiste
             tiles = new TileRendererLayer(tileCache, mapFile, mapView.getModel().mapViewPosition, AndroidGraphicFactory.INSTANCE);
-            tiles.setXmlRenderTheme(MapsforgeThemes.DEFAULT);
+            tiles.setXmlRenderTheme(mapTheme());
             mapView.getLayerManager().getLayers().add(0, tiles);
             if (marker == null) {
                 if (markerBitmap == null) markerBitmap = AndroidGraphicFactory.convertToBitmap(dot());

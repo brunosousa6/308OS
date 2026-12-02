@@ -90,6 +90,14 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 5. **Carro na Home:** foto real sempre fechada; abrir portas/capô/porta-malas mostra só o aviso sobre a foto; farol, setas e ré acendem por cima da foto.
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
+## Passo 3d — APK de 2026-12-02 (SHA-256 `A67AFB457A85…DEFF`; substitui 3c como APK a instalar)
+1. Liberar o OBD (3c, broadcast) e instalar. Ajustes: tema **Noite** (a central pode estar em Auto) e motor 1.6/2.0.
+2. **Fluidez:** `dumpsys gfxinfo br.os308.shell` depois de trocar telas e rodar com a pista andando; repetir com "Animações: modo leve". Comparar CPU.
+3. **Som (de ouvido):** Bass Boost, graves, médios, agudos, loudness, cenas; posição do som (se sair trocada, Avançado > Inverter). Terminar em "Restaurar como estava" se não agradar.
+4. **Viagem:** andar, reiniciar o app e ver se a distância continua.
+5. **Viagem da NWD** (junto do passo 7; mostrar ao usuário antes): `pm grant br.os308.shell android.permission.READ_LOGS` e ligar em Ajustes. Conceder a permissão é escrita e a guarda recusa `pm grant`: só com autorização explícita. Ao fim: desligar em Ajustes e `pm revoke`.
+6. **HUR:** ver no próprio app a opção de início automático; `pwsh scripts/13_lotes_enxutos.ps1 -DryRun` mostra o plano dos lotes.
+
 ## Passo 3c — APK de 2026-12-01 noite (offline; SHA-256 `899B1D077A96…63FD`; motor ligado, ~5 min)
 Mudanças: (1) PIDs básicos do OBD que nunca respondem saem da consulta após 10 ciclos com a ECU viva (reteste a cada 30 ciclos; 05/0C/0D nunca saem); os não declarados em 0100/0120/0140 também. (1b) Um TIMEOUT isolado não aborta mais o ciclo (antes, o 0104 lento derrubava a leitura de todos os outros); dois seguidos, sim. (2) Freio de mão do CAN não é mais publicado (0 com o freio puxado em campo). (3) Receiver `ObdReleaseReceiver` (passo 3).
 1. Antes de instalar: broadcast `OBD_RELEASE` (passo 3) **somente se** o APK instalado já tiver o receiver; senão, instalar com o OBD como está e, se aparecer `all clients are connected`, pedir ao usuário para desligar/ligar o Bluetooth no menu da NWD.

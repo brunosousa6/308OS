@@ -32,10 +32,37 @@ public final class BoardFeed {
 
     public void applyEngine(br.os308.shell.core.Prefs p) { model.setDisplacementL(displacementL(p)); }
 
+    private static final String KEY_TRIP = "local_trip";
+    private static final long SAVE_MS = 30_000;
+    private br.os308.shell.core.Prefs store;
+    private long savedAt;
+
+    /** Liga a persistência da viagem local (uma vez por processo); restaura a viagem anterior. */
+    public void persistTo(br.os308.shell.core.Prefs p) {
+        boolean first = store == null;
+        store = p;
+        if (first) model.localTrip().restore(p.getString(KEY_TRIP, null));
+    }
+
+    /** Grava agora (pausa da tela / a cada 30 s). Viagem com dado simulado não é gravada. */
+    public void saveTrip() {
+        if (store == null) return;
+        String s = model.localTrip().save();
+        if (s != null && !s.equals(store.getString(KEY_TRIP, ""))) store.putString(KEY_TRIP, s);
+        savedAt = System.currentTimeMillis();
+    }
+
+    public void resetTrip() {
+        model.resetLocalTrip();
+        if (store != null) store.putString(KEY_TRIP, "");
+    }
+
     /** Chamado na thread principal. */
     public void onVehicle(VehicleSnapshot s) {
         VehicleSnapshot obd = VehicleApi.get().lastObd();
-        model.update(System.currentTimeMillis(), s, obd == s ? null : obd);   // OBD em paralelo como fonte secundária
+        long now = System.currentTimeMillis();
+        if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
+        model.update(now, s, obd == s ? null : obd);   // OBD em paralelo como fonte secundária
     }
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */

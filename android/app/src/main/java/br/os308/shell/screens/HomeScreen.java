@@ -177,6 +177,7 @@ public final class HomeScreen extends Screen {
         ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
         c.addView(ic, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
         LinearLayout t = ui.col();
+        t.setGravity(Gravity.CENTER_VERTICAL);
         t.addView(ui.text("Android Auto", 21, ui.p.text, true));
         autoState = ui.label("");
         autoState.setMaxLines(2);
