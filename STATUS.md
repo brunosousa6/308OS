@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-01 noite (offline: OBD sem PIDs mudos, freio de mão do CAN despublicado, liberação do socket OBD; APK `899B1D07…` não instalado)
+**Última atualização:** 2026-12-02 (offline: opção A escolhida, desenho da ROM enxuta em rascunho; APK `899B1D07…` não instalado segundo o último registro)
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Estratégia definida (ADR-001); reconstrução de imagem bloqueada |
+| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta) escolhida em 2026-12-02; desenho em rascunho; gravação bloqueada (recovery não ensaiado) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline) — feedback de uso e escolha da ROM enxuta 7.1 (opção A)
+- **[usuário]** Uso real insatisfatório: HUR abre sozinho, travamentos, BT/rádio dependentes do app nativo, EQ, bordo e visual ruins. Escolheu a opção A (7.1, NWD só como camada de hardware).
+- **[medido, 2026-11-29]** RSS somado do grupo Google/YouTube/Chrome/teclado ~1135 MB (superestima, páginas compartilhadas). Causa dos travamentos: não verificada.
+- **[código]** O 308 OS não abre o HUR no USB nem no boot (sem receiver no manifesto para isso).
+- Plugin `ui-ux-pro-max` 2.15.0 instalado no escopo do projeto, a pedido do usuário; sem hooks nem MCP.
+- Desenho (rascunho): `docs/superpowers/specs/2026-12-02-rom-enxuta-7.1-design.md`. Nada gravado na central; nenhum teste executado. **Próximo:** aprovação e apps Google a manter.
 
 ### 2026-12-01 (noite, offline) — correções a partir do painel × CAN e do OBD em campo
 - **OBD:** o conjunto básico consultava a cada ciclo 0110/012F/0142/0146, que nunca respondem neste carro (cada um custava uma espera). Agora o `ObdPollPlan` tira os PIDs básicos não declarados em 0100/0120/0140 e silencia os que **nunca** responderam após 10 ciclos com a ECU viva (reteste a cada 30 ciclos). Um PID que já respondeu nunca sai, nem 05/0C/0D (temp. do motor, rpm, velocidade); com a ECU dormindo nada é aprendido. Limite tirado dos logs de campo (`obdraw` 17:35/18:15): PIDs bons erraram até 3 vezes antes da 1ª resposta (010F: 3, 010C: 2), por isso não 3. Log `308os.obd PIDs básicos fora da consulta …`.
