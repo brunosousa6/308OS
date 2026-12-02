@@ -37,7 +37,11 @@ public final class Prefs implements KeyValueStore {
         return s.equals(k) || sp.contains(s) ? s : k;
     }
 
-    public String theme() { return getString("theme", THEME_AUTO); }
+    /** Modo leve: sem transições nem pista animada. */
+    public boolean lightEffects() { return getBool("effects_light", false); }
+    public void setLightEffects(boolean l) { putBool("effects_light", l); }
+
+    public String theme() { return getString("theme", THEME_NIGHT); }
     public void setTheme(String t) { putString("theme", t); }
 
     /** Auto: noite entre 18h e 6h (ou quando o sinal de iluminação do painel estiver ativo — futuro). */

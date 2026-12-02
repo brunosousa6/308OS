@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: protótipo visual aguardando o usuário; quadros de viagem da NWD pendentes de captura; APK `56EA1B6F…` não instalado)
+**Última atualização:** 2026-12-02 (offline: novo visual e console de som no app; APK `4E923FD7…` não instalado)
 
 ---
 
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 5ª etapa) — novo visual portado para o app (1ª leva) e console de som
+- **[usuário]** Gostou do protótipo; pediu equalizador mais profissional, com mais ajustes, bass booster e loudness.
+- **Visual:** tema noite como padrão (quem já escolheu Auto/Dia mantém), halo de fundo, cartões com brilho, destaque deslizante na barra inferior, transições (`core/Motion`), palco do carro com anel e pista que só anda com velocidade válida (`StageView`, ~20 qps), varredura no mostrador, disco girando só com música tocando. Ajustes > "Animações: modo leve".
+- **Abas internas** (`SegmentBar`): Carro = Viagem/Motor/Veículo (abre na Viagem); Música = Música/Rádio/Telefone/Som.
+- **Som:** 4 faders (Bass Boost = tipo 7 "grave pesado", graves, médios, agudos), loudness (17), posição do som (12/13), 6 cenas próprias, Avançado (presets da central, inverter sentido, restaurar, EQ de software experimental). Curva é ilustrativa. Envio em fila (180 ms). O PT2313 só tem 3 faixas + loudness: EQ de 10 bandas real não existe nesse chip.
+- **[AVD 7.1 + simulador NWD, SIMULADO]** cena, fader e loudness chegaram como tx 6 com os valores esperados; sem crash/ANR. O simulador acusa VIOLACAO no tx 38 (leitura de estado BT, ADR-013), chamada que não foi alterada aqui. JVM 437/437 nas duas variantes; lint ok.
+- **[não verificado]** fluidez na Mali-400 (o emulador usa renderização por software: 68% de quadros lentos, não representa a central); efeito sonoro e o sentido de balanço/fader; mapa, rádio ligado e disco girando não foram exercitados.
+- **APK launcher** `4E923FD72AB7…1079`, não instalado. **Falta no visual:** Veículo, Apps, Ajustes, Rádio, callout da porta em linha.
 
 ### 2026-12-02 (offline, 4ª etapa) — protótipo visual animado (aguarda o usuário)
 - **[usuário]** Refazer as telas antes da próxima visita: mais animação, efeitos e modernidade, parecido com os painéis da BYD, com a skill ui-ux-pro-max.

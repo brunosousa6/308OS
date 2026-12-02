@@ -57,6 +57,16 @@ public final class SettingsScreen extends Screen {
             th.addView(ui.button(t[0], on, v -> { host.prefs().setTheme(t[1]); host.applyTheme(); }), ui.margins(Ui.weight(1), 0, 0, 8, 0));
         }
         left.addView(th, ui.margins(ui.matchW(), 0, 10, 0, 8));
+        TextView fx = ui.button("", host.prefs().lightEffects(), null);
+        fx.setText(host.prefs().lightEffects() ? "Animações: modo leve" : "Animações: completas");
+        fx.setOnClickListener(v -> {
+            boolean l = !host.prefs().lightEffects();
+            host.prefs().setLightEffects(l);
+            br.os308.shell.core.Motion.setLight(l);
+            fx.setText(l ? "Animações: modo leve" : "Animações: completas");
+            ui.setPrimary(fx, l);
+        });
+        left.addView(fx, ui.margins(ui.matchW(), 0, 0, 0, 8));
         left.addView(ui.button("Personalizar aparência (tema)", false, v -> host.show("theme")), ui.margins(ui.matchW(), 0, 0, 0, 12));
         android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo(ui.p.night);
         if (ui.theme.logoAbout && logo != null) {   // Sobre: logo do pacote de marca local, quando existir

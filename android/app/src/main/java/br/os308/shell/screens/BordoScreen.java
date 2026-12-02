@@ -46,29 +46,32 @@ public final class BordoScreen extends Screen {
 
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(ui.text("Computador de bordo", 26, ui.p.text, true));
-        simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+                simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 12, 0, 0, 0));
         source = ui.label("");
         source.setTextSize(13);
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(38)));
+        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 12, 0, 0, 0));
+        head.addView(footButton("Zerar viagem", v -> {
+            BoardFeed.get().model().resetLocalTrip();
+            refresh();
+        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 8, 0, 0, 0));
+        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)));
 
         LinearLayout body = ui.row();
         body.setGravity(Gravity.NO_GRAVITY);
 
         // esquerda: mostrador
-        LinearLayout left = ui.card();
-        left.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        LinearLayout left = ui.col();   // mostrador direto sobre o fundo
         gauge = new DashGauge(ui.ctx(), ui.p);
         left.addView(gauge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
         body.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.42f), 0, 0, 6, 0));
 
         // direita: consumo + cartões
         LinearLayout right = ui.col();
-        right.addView(buildConsumption(), ui.margins(Ui.vweight(1.5f), 0, 0, 0, 0));
+        right.addView(buildConsumption(), ui.margins(Ui.vweight(1.3f), 0, 0, 0, 0));
         for (int row = 0; row < 2; row++) {
             LinearLayout line = ui.row();
             line.setGravity(Gravity.NO_GRAVITY);
@@ -77,23 +80,11 @@ public final class BordoScreen extends Screen {
                 tiles[i] = new MetricCard(ui, TILES[i].label, true);
                 line.addView(tiles[i].view, ui.margins(Ui.weight(1), col == 0 ? 0 : 5, 0, col == 1 ? 0 : 5, 0));
             }
-            right.addView(line, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
+            right.addView(line, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
         }
         body.addView(right, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.58f), 6, 0, 0, 0));
         root.addView(body, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
 
-        LinearLayout foot = ui.row();
-        foot.setGravity(Gravity.CENTER_VERTICAL);
-        TextView note = ui.label("Consumo estimado quando o carro não o informa.");
-        note.setTextSize(11);
-        foot.addView(note, Ui.weight(1));
-        foot.addView(footButton("Motor (OBD-II)", v -> host.show("obd")), ui.margins(new LinearLayout.LayoutParams(ui.dp(170), ui.dp(44)), 12, 0, 0, 0));
-        foot.addView(footButton("Dados brutos (CAN)", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(44)), 8, 0, 0, 0));
-        foot.addView(footButton("Zerar viagem", v -> {
-            BoardFeed.get().model().resetLocalTrip();
-            refresh();
-        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 8, 0, 0, 0));
-        root.addView(foot, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 8, 0, 0));
         return root;
     }
 
@@ -156,6 +147,7 @@ public final class BordoScreen extends Screen {
     @Override public void onShow() {
         BoardFeed.get().refresh();
         refresh();
+        gauge.sweep();
     }
 
     @Override public void onVehicle(VehicleSnapshot s) { refresh(); }

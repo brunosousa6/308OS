@@ -76,10 +76,18 @@ public final class Ui {
     /** Cartão do tema: preenchimento translúcido, borda fina clara e raio editáveis. */
     public GradientDrawable cardBg(int fill) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
+        if (p.night) {   // vidro: leve clareada no canto superior esquerdo
+            g.setOrientation(GradientDrawable.Orientation.TL_BR);
+            g.setColors(new int[] {lighten(fill), fill});
+        } else g.setColor(fill);
         g.setCornerRadius(dp(p.radiusDp));
         if (p.borderDp > 0) g.setStroke(Math.max(1, dp(p.borderDp)), p.line);
         return g;
+    }
+
+    private static int lighten(int c) {
+        int r = Math.min(255, (c >> 16 & 0xFF) + 22), g = Math.min(255, (c >> 8 & 0xFF) + 26), b = Math.min(255, (c & 0xFF) + 32);
+        return (c & 0xFF000000) | r << 16 | g << 8 | b;
     }
 
     public LinearLayout card() {

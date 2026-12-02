@@ -25,6 +25,8 @@ public final class MusicCard implements MediaHub.Listener {
     private android.graphics.Bitmap lastArt;
     private boolean musicIconShown;
     private boolean artistWrap;
+    private final boolean large;
+    private android.animation.ObjectAnimator disc;
     private final MediaHub hub;
     private final boolean compact;   // cartão do Início: sem espaço para a fileira de rádio nem o atalho (anterior/próxima viram seek)
     private final LinearLayout radioBox;
@@ -41,11 +43,12 @@ public final class MusicCard implements MediaHub.Listener {
     public MusicCard(Ui ui, boolean large, boolean compact) {
         this.ui = ui;
         this.compact = compact;
+        this.large = large;
         hub = MediaHub.get(ui.ctx());
         view = ui.card();
         LinearLayout top = ui.row();
         art = new ImageView(ui.ctx());
-        art.setBackground(ui.round(ui.p.surface2, 10));
+        art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
         int s = ui.dp(large ? 160 : compact ? 62 : 88);   // 160 dp: sobra altura para a fileira de rádio e a nota a 1024x600
@@ -133,8 +136,28 @@ public final class MusicCard implements MediaHub.Listener {
         return b;
     }
 
-    public void attach() { hub.addListener(this); }
-    public void detach() { hub.removeListener(this); }
+    /** Disco gira só com música tocando, tela visível e fora do modo leve. */
+    private void spin(boolean on) {
+        if (disc == null) return;
+        if (!on || br.os308.shell.core.Motion.light()) { disc.cancel(); art.setRotation(0f); }
+        else if (!disc.isStarted()) disc.start();
+    }
+
+    public void attach() {
+        hub.addListener(this);
+        if (disc == null && large) {
+            disc = android.animation.ObjectAnimator.ofFloat(art, "rotation", 0f, 360f);
+            disc.setDuration(12_000);
+            disc.setInterpolator(new android.view.animation.LinearInterpolator());
+            disc.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        }
+        spin(playStateKnown && lastPlaying);
+    }
+
+    public void detach() {
+        hub.removeListener(this);
+        spin(false);
+    }
 
     @Override
     public void onMedia(MediaHub.NowPlaying np) {
@@ -175,6 +198,7 @@ public final class MusicCard implements MediaHub.Listener {
         if (!playStateKnown || np.playing != lastPlaying) {
             playButton.setImageDrawable(np.playing ? pauseIcon : playIcon);
             lastPlaying = np.playing;
+            spin(np.playing);
             playStateKnown = true;
         }
     }

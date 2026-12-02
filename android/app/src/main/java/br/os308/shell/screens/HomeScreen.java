@@ -11,6 +11,7 @@ import android.widget.TextView;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.BrandPack;
+import br.os308.shell.core.Motion;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
@@ -26,6 +27,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
 import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
+import br.os308.shell.widget.StageView;
 
 /**
  * Início: hero (título do tema, subtítulo "Simulação", foto decorativa, widget de aberturas, 4 métricas) | cartões configuráveis
@@ -37,6 +39,8 @@ public final class HomeScreen extends Screen {
     private VehicleInteractiveView miniCar;
     private ImageView logo;
     private CarHero hero;
+    private StageView floor;
+    private LinearLayout cards;
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
@@ -69,6 +73,8 @@ public final class HomeScreen extends Screen {
         head.addView(logo, ui.margins(new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)), 16, 0, 0, 0));
         hero = new CarHero(ui.ctx(), ui.p, th);
         hero.setInsets(ui.dp(46), ui.dp(100));
+        floor = new StageView(ui.ctx(), ui.p);
+        stage.addView(floor, Ui.fill());
         stage.addView(hero, Ui.fill());
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP);
         hp.leftMargin = ui.dp(10);
@@ -127,6 +133,7 @@ public final class HomeScreen extends Screen {
         // ---- cartões da direita, na ordem do tema
         music = new MusicCard(ui, false, true);
         LinearLayout right = ui.col();
+        cards = right;
         boolean first = true;
         for (String id : th.homeCards) {
             View card = "nav".equals(id) ? navCard() : "media".equals(id) ? music.view : autoCard();
@@ -199,6 +206,8 @@ public final class HomeScreen extends Screen {
     public void onShow() {
         music.attach();
         hero.onShow();
+        Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
+        Motion.cascade(cards, ui.dp(22));
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
@@ -208,6 +217,8 @@ public final class HomeScreen extends Screen {
     public void onHide() {
         music.detach();
         hero.onHide();
+        Motion.reset(hero);
+        floor.setSpeed(null);
         UsbPresence.get(host).detach(usbListener);
     }
 
@@ -225,6 +236,8 @@ public final class HomeScreen extends Screen {
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
         for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s, obd, now));
+        Float v = s.speedKmh;
+        floor.setSpeed("—".equals(HeroMetrics.value("speed", s, obd, now)) ? null : v);
         VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
         miniCar.setBodyState(body);
         hero.setBodyState(body);

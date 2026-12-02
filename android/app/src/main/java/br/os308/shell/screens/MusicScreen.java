@@ -14,8 +14,8 @@ import br.os308.shell.widget.MusicCard;
 
 /** 308 Media — player atual (qualquer app com MediaSession) e fontes; a fonte ativa fica destacada. */
 public final class MusicScreen extends Screen implements MediaHub.Listener {
-    private static final String[][] SOURCES = {{"Spotify", Apps.SPOTIFY}, {"YouTube Music", Apps.YT_MUSIC}, {"Rádio FM", Apps.NWD_RADIO},
-            {"Bluetooth", Apps.NWD_BT_MUSIC}};
+    private static final String[][] SOURCES = {{"Bluetooth", Apps.NWD_BT_MUSIC}, {"Rádio FM", Apps.NWD_RADIO},
+            {"Spotify", Apps.SPOTIFY}, {"YouTube Music", Apps.YT_MUSIC}};
     private static final String[] PACKAGES = new String[SOURCES.length];
 
     static {
@@ -45,8 +45,6 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
             buttons[i].setOnLongClickListener(v -> { Apps.launch(host, pkg); return true; });
             src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
         }
-        src.addView(ui.button("Telefone e Bluetooth", false, v -> host.show("bluetooth")), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        src.addView(ui.button("Equalizador", false, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (!MediaHub.get(host).hasNotificationAccess()) {
             src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,
                     new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))), ui.margins(ui.matchW(), 0, 10, 0, 0));

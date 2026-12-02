@@ -25,6 +25,8 @@ public final class DashGauge extends View {
     private final Paint rpmText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF outer = new RectF(), inner = new RectF();
     private final String[] tickLabels;
+    private final Paint halo = stroke(), tip = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int deep;
     private final int accent, bad, warn, dim;
     private Float speed, rpm;
     private String note = "", speedStr = "—", rpmStr = "— rpm";
@@ -42,7 +44,10 @@ public final class DashGauge extends View {
         bad = p.bad;
         warn = p.warn;
         dim = p.textDim;
-        track.setColor(p.line);
+        deep = 0xFF000000 | (accent >> 17 & 0x7F) << 16 | (accent >> 9 & 0x7F) << 8 | (accent & 0xFF);
+        halo.setColor(Palette.withAlpha(p.glow, (int) (70 * p.glowK)));
+        tip.setColor(0xFFFFFFFF);
+        track.setColor(Palette.withAlpha(p.line, Palette.alpha(p.line) / 2));
         rpmTrack.setColor(p.line);
         redZone.setColor(p.bad);
         redZone.setAlpha(110);
@@ -72,7 +77,26 @@ public final class DashGauge extends View {
     /** Duração da transição entre leituras (~1 Hz): termina sozinha, sem animação contínua. */
     private static final long ANIM_MS = 600;
     private float speedFrom, rpmFrom, speedShown, rpmShown;
-    private long animStart;
+    private long animStart, sweepAt;
+    private static final long SWEEP_MS = 1400;
+
+    /** Varredura de partida dos ponteiros (só os arcos; os números seguem a leitura). Termina sozinha. */
+    public void sweep() {
+        if (br.os308.shell.core.Motion.light()) return;
+        sweepAt = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    /** 0→1→0 ao longo da varredura; 0 fora dela. Pura: usada nos testes. */
+    public static float sweepAt(long elapsedMs) {
+        return elapsedMs < 0 || elapsedMs >= SWEEP_MS ? 0f : (float) Math.sin(Math.PI * elapsedMs / SWEEP_MS);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        arc.setShader(new android.graphics.LinearGradient(0, h, w, 0, deep, accent, android.graphics.Shader.TileMode.CLAMP));
+    }
 
     /** Desaceleração (cúbica) de a até b; t limitado a 0..1. Só o arco anima: os números mostram a leitura exata. */
     public static float ease(float a, float b, float t) {
@@ -112,7 +136,9 @@ public final class DashGauge extends View {
         float t = (android.os.SystemClock.uptimeMillis() - animStart) / (float) ANIM_MS;
         speedShown = speed == null ? 0f : ease(speedFrom, speed, t);
         rpmShown = rpm == null ? 0f : ease(rpmFrom, rpm, t);
-        if (t < 1f) postInvalidateOnAnimation();
+        float sw0 = sweepAt == 0 ? 0f : sweepAt(android.os.SystemClock.uptimeMillis() - sweepAt);
+        if (sw0 == 0f && sweepAt != 0 && android.os.SystemClock.uptimeMillis() - sweepAt >= SWEEP_MS) sweepAt = 0;
+        if (t < 1f || sweepAt != 0) postInvalidateOnAnimation();
         float cx = getWidth() / 2f, cy = getHeight() / 2f + s * 0.04f;
         float sw = s * 0.055f, rOut = s / 2f - sw;
         float rIn = rOut - sw * 2.1f, swIn = sw * 0.45f;
@@ -122,10 +148,13 @@ public final class DashGauge extends View {
         arc.setStrokeWidth(sw);
         outer.set(cx - rOut, cy - rOut, cx + rOut, cy + rOut);
         c.drawArc(outer, START, SWEEP, false, track);
-        float fs = Math.max(0f, Math.min(1f, speedShown / SPEED_MAX));
-        if (speed != null && fs > 0f) {
-            arc.setColor(accent);
+        float fs = Math.max(sw0, Math.max(0f, Math.min(1f, speedShown / SPEED_MAX)));
+        if (fs > 0f) {
+            halo.setStrokeWidth(sw * 1.75f);
+            c.drawArc(outer, START, SWEEP * fs, false, halo);
             c.drawArc(outer, START, SWEEP * fs, false, arc);
+            double e = Math.toRadians(START + SWEEP * fs);
+            c.drawCircle(cx + rOut * (float) Math.cos(e), cy + rOut * (float) Math.sin(e), sw * 0.38f, tip);
         }
 
         // marcações (a cada 20 km/h) e números (a cada 40), por dentro do anel interno
@@ -149,9 +178,9 @@ public final class DashGauge extends View {
         c.drawArc(inner, START, SWEEP, false, rpmTrack);
         float redStart = SWEEP * (RPM_RED / RPM_MAX);
         c.drawArc(inner, START + redStart, SWEEP - redStart, false, redZone);
-        float fr = Math.max(0f, Math.min(1f, rpmShown / RPM_MAX));
-        if (rpm != null && fr > 0f) {
-            rpmArc.setColor(rpm >= RPM_RED ? bad : rpm >= RPM_RED - 1000 ? warn : accent);
+        float fr = Math.max(sw0, Math.max(0f, Math.min(1f, rpmShown / RPM_MAX)));
+        if (fr > 0f) {
+            rpmArc.setColor(rpm == null ? accent : rpm >= RPM_RED ? bad : rpm >= RPM_RED - 1000 ? warn : accent);
             c.drawArc(inner, START, SWEEP * fr, false, rpmArc);
         }
 

@@ -22,6 +22,7 @@ import java.util.Map;
 
 import br.os308.shell.core.BgDrawable;
 import br.os308.shell.core.BrandPack;
+import br.os308.shell.core.Motion;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
@@ -68,6 +69,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private ThemeSpec theme;
     private final Map<String, Screen> screens = new LinkedHashMap<>();
     private final Map<String, LinearLayout> tabItems = new LinkedHashMap<>();
+    private br.os308.shell.widget.SegmentBar segments;   // abas internas de Carro e Música
+    private View pill;   // destaque deslizante da barra inferior
     private FrameLayout content, overlay;
     private AlertOverlay alerts;
     private Screen current, panel;
@@ -100,6 +103,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         nightApplied = prefs.isNight();
         pal = Palette.of(theme, nightApplied);
         ui = new Ui(this, pal, theme);
+        Motion.setLight(prefs.lightEffects());
         BrandPack.get().refresh(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(pal.bgTop);
@@ -111,6 +115,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         LinearLayout main = ui.col();
         topBarView = buildTopBar();
         main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
+        segments = new br.os308.shell.widget.SegmentBar(this, ui);
+        main.addView(segments, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(56)), 14, 0, 14, 4));
         content = new FrameLayout(this);
         content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
         main.addView(content, Ui.vweight(1));
@@ -232,11 +238,18 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     private View buildBottomBar() {
+        FrameLayout dock = new FrameLayout(this);
         LinearLayout bar = ui.row();
         GradientDrawable bg = ui.cardBg(pal.rail);
         bg.setCornerRadius(ui.dp(31));
-        bar.setBackground(bg);
-        bar.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        dock.setBackground(bg);
+        dock.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        pill = new View(this);
+        pill.setBackground(activePill());
+        pill.setVisibility(View.INVISIBLE);
+        dock.addView(pill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
+        dock.addView(bar, Ui.fill());
+        bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol) v.post(this::placePill); });
         for (String key : theme.tabs) {
             LinearLayout b = ui.row();
             b.setGravity(Gravity.CENTER);
@@ -247,11 +260,30 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             t.setPadding(ui.dp(10), 0, 0, 0);
             b.addView(t);
             b.setClickable(true);
-            b.setOnClickListener(v -> show(key));
+            b.setOnClickListener(v -> show("trip".equals(key) ? "bordo" : key));   // Carro abre na Viagem
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             tabItems.put(key, b);
         }
-        return bar;
+        return dock;
+    }
+
+    private void placePill() {
+        LinearLayout b = tabItems.get(tabFor(currentKey) == null ? "" : tabFor(currentKey));
+        boolean on = b != null && b.getWidth() > 0;
+        boolean was = pill.getVisibility() == View.VISIBLE;
+        pill.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        if (!on) return;
+        if (pill.getLayoutParams().width != b.getWidth()) {
+            pill.getLayoutParams().width = b.getWidth();
+            pill.requestLayout();
+        }
+        if (was) Motion.slideTo(pill, b.getLeft());
+        else { pill.animate().cancel(); pill.setTranslationX(b.getLeft()); }
+    }
+
+    private int tabIndex(String key) {
+        String t = key == null ? null : tabFor(key);
+        return t == null ? -1 : theme.tabs.indexOf(t);
     }
 
     /** Pílula ativa com brilho (preenchimento em degradê + borda no destaque; intensidade = theme.glow). */
@@ -285,15 +317,18 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if ("split".equals(key)) key = "nav";   // alias antigo
         Screen next = screens.get(key);
         if (next == null) return;
-        if (current != null) current.onHide();
+        boolean changed = next != current;
+        int dir = current == null ? 0 : Motion.direction(tabIndex(currentKey), tabIndex(key));
+        if (current != null) { current.onHide(); Motion.reset(current.view()); }
         content.removeAllViews();
         View v = next.view();
         if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         content.addView(v, Ui.fill());
         current = next;
         currentKey = key;
-        String active = tabFor(key);
-        for (Map.Entry<String, LinearLayout> e : tabItems.entrySet()) e.getValue().setBackground(e.getKey().equals(active) ? activePill() : null);
+        placePill();
+        segments.bind(key, this::show);
+        if (changed) Motion.enter(v, dir, ui.dp(44));
         next.onShow();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) next.onVehicle(s);
@@ -320,6 +355,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Tela cheia do mapa: esconde a barra superior e a inferior do Shell (e a margem do conteúdo). */
     public void setChromeVisible(boolean visible) {
         if (topBarView != null) topBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) segments.setVisibility(View.GONE);
+        else segments.bind(currentKey, this::show);
         if (bottomBarView != null) bottomBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
     }
