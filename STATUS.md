@@ -94,6 +94,9 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-02 (offline) — autorização para a próxima visita
+- **[usuário]** **Autorizado pelo usuário em 2026-12-02 para a próxima visita** ("autorizo na proxima vez ligar o log e fazer oque for nescessario"): ligar `canapp_debug`, reiniciar, conceder READ_LOGS e o necessário à captura; desfazer tudo no fim. Interpretação: não cobre flash/partições/MCU, escrita na caixa CAN nem desativar pacotes (lotes: aprovar a lista). Se a guarda ou o classificador negar, não contornar: pedir ao usuário.
+
 ### 2026-12-02 (offline, 7ª etapa) — motor e combustível do carro
 - **[usuário]** 308 2015 vendido no Brasil, 1.6 aspirado. Padrão passou a 1600 cm³ (quem já escolheu mantém).
 - **Correção:** sem PID 52 a estimativa assumia gasolina pura. Agora usa o combustível de Ajustes: Gasolina (30% de etanol, padrão), Meio a meio (65%), Etanol (100%). Premissa de projeto; a leitura do carro tem prioridade. VE 0,80 segue sem calibração.

@@ -69,7 +69,7 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 - Depois: `pwsh scripts/10_observe_nwd.ps1 -Snapshot dirigindo` + dump do CarInfo (botão no Diagnóstico).
   Comparar com o painel do carro: rpm, temperatura do motor, consumo, Trip A/B, autonomia, velocidade. Atualizar `vehicle-api/vehicle_api.json` (provável → confirmado onde bater).
 
-## Passo 7 — (f) quadros crus da caixa CAN (opcional; autorizado pelo usuário em 2026-11-29, reconfirmar)
+## Passo 7 — (f) quadros crus da caixa CAN (opcional; autorizado para a próxima visita em 2026-12-02; não reconfirmar, ver 3d)
 - **Objetivo 2026-12-02 (prioridade do usuário):** capturar os quadros `2E33`/`2E34`/`2E35` e comparar com o painel (`docs/research/NWD_TRIPINFO_RE.md`). Duas rodadas: (1) **sem** abrir a tela de viagem da NWD; (2) com ela aberta. Se só a 2 trouxer quadros, a caixa responde a pedido. Anotar painel e tela da NWD no mesmo minuto (unidade). Central **sem internet** (o log da NWD tem envio automático); medir o tamanho de `nwdLog`.
 - `settings put system canapp_debug 1` → **reiniciar a central** → dirigir/observar → capturar `logcat` → **`settings delete system canapp_debug`** (obrigatório; com a chave ligada a NWD grava log no armazenamento).
 
@@ -95,7 +95,7 @@ Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o
 2. **Fluidez:** `dumpsys gfxinfo br.os308.shell` depois de trocar telas e rodar com a pista andando; repetir com "Animações: modo leve". Comparar CPU.
 3. **Som (de ouvido):** Bass Boost, graves, médios, agudos, loudness, cenas; posição do som (se sair trocada, Avançado > Inverter). Terminar em "Restaurar como estava" se não agradar.
 4. **Viagem:** andar, reiniciar o app e ver se a distância continua.
-5. **Viagem da NWD** (junto do passo 7; mostrar ao usuário antes): `pm grant br.os308.shell android.permission.READ_LOGS` e ligar em Ajustes. Conceder a permissão é escrita e a guarda recusa `pm grant`: só com autorização explícita. Ao fim: desligar em Ajustes e `pm revoke`.
+5. **Viagem da NWD** (junto do passo 7; mostrar ao usuário antes): `pm grant br.os308.shell android.permission.READ_LOGS` e ligar em Ajustes. Conceder a permissão é escrita e a guarda recusa `pm grant`. **Autorizado pelo usuário em 2026-12-02 para a próxima visita** ("autorizo na proxima vez ligar o log e fazer oque for nescessario"): ligar `canapp_debug`, reiniciar, conceder READ_LOGS e o necessário à captura; desfazer tudo no fim. Interpretação: não cobre flash/partições/MCU, escrita na caixa CAN nem desativar pacotes (lotes: aprovar a lista). Se a guarda ou o classificador negar, não contornar: pedir ao usuário. Ao fim: desligar em Ajustes e `pm revoke`.
 6. **HUR:** ver no próprio app a opção de início automático; `pwsh scripts/13_lotes_enxutos.ps1 -DryRun` mostra o plano dos lotes.
 
 ## Passo 3c — APK de 2026-12-01 noite (offline; SHA-256 `899B1D077A96…63FD`; motor ligado, ~5 min)
