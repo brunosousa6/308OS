@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: opção A escolhida, desenho da ROM enxuta em rascunho; APK `899B1D07…` não instalado segundo o último registro)
+**Última atualização:** 2026-12-02 (offline: plano aprovado; consumo estimado sem MAF; APK `56EA1B6F…` não instalado)
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta) escolhida em 2026-12-02; desenho em rascunho; gravação bloqueada (recovery não ensaiado) |
+| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta) escolhida em 2026-12-02; desenho aprovado; gravação bloqueada (recovery não ensaiado) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
 | Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
-| Testes Android JVM | 420/420 ✅ (eval e launcher) · 2026-12-01 noite · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
+| Testes Android JVM | 425/425 ✅ (eval e launcher) · 2026-12-02 · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 2ª etapa) — consumo estimado sem MAF e mostrador fluido
+- **[usuário]** Aprovou o plano; usa só Play Store, Android Auto, música BT e rádio; quer um mapa e foco no bordo/dados do carro.
+- **Causa do bordo vazio:** consumo dependia do MAF; nos logs de 2026-12-01 o `0110` teve 0 respostas em 283 tentativas. MAP, rpm e admissão respondem (parcialmente: 32–39 respostas reconhecidas por PID nesses logs).
+- **Feito:** `SpeedDensity` (VE 0,80 é premissa, **não calibrada**), opção Motor 1.6/2.0 em Ajustes, arco animado finito. Média só após 2 km com dado válido. Sem a cilindrada, continua "—".
+- **[teste]** JVM 425/425 (eval e launcher), lint sem erro. APK launcher `56EA1B6FE8A8…8A73`, **não instalado**; sem verificação visual no emulador nem no carro.
+- **Próximo:** tarefas 3–7 de `docs/superpowers/plans/2026-12-02-rom-enxuta-7.1.md`.
 
 ### 2026-12-02 (offline) — feedback de uso e escolha da ROM enxuta 7.1 (opção A)
 - **[usuário]** Uso real insatisfatório: HUR abre sozinho, travamentos, BT/rádio dependentes do app nativo, EQ, bordo e visual ruins. Escolheu a opção A (7.1, NWD só como camada de hardware).

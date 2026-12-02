@@ -31,6 +31,7 @@ public final class BordoScreen extends Screen {
             BoardModel.Metric.RANGE, BoardModel.Metric.TRIP, BoardModel.Metric.COOLANT, BoardModel.Metric.OUTSIDE};
 
     private final MetricCard[] tiles = new MetricCard[TILES.length];
+    private boolean avgHint;
     private DashGauge gauge;
     private ConsumptionBar bar;
     private TextView source, simChip, avgValue, avgOrigin, instValue, instOrigin;
@@ -83,8 +84,7 @@ public final class BordoScreen extends Screen {
 
         LinearLayout foot = ui.row();
         foot.setGravity(Gravity.CENTER_VERTICAL);
-        TextView note = ui.label("CAN primeiro; OBD-II onde a caixa não entrega; \"—\" = sem leitura válida. "
-                + "A viagem local só acumula com o Shell aberto.");
+        TextView note = ui.label("Consumo estimado quando o carro não o informa.");
         note.setTextSize(11);
         foot.addView(note, Ui.weight(1));
         foot.addView(footButton("Motor (OBD-II)", v -> host.show("obd")), ui.margins(new LinearLayout.LayoutParams(ui.dp(170), ui.dp(44)), 12, 0, 0, 0));
@@ -182,9 +182,11 @@ public final class BordoScreen extends Screen {
         }
         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);
         BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.reading(BoardModel.Metric.INST);
+        avgHint = avg.state == BoardModel.State.MISSING && BoardFeed.displacementL(host.prefs()) == null;
         sim |= sp.isSimulated() || rpm.isSimulated() || avg.isSimulated() || inst.isSimulated();
         gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
         bindText(avgValue, avgOrigin, avg);
+        if (avgHint) avgOrigin.setText("Escolha o motor em Ajustes");
         bindText(instValue, instOrigin, inst);
         bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();

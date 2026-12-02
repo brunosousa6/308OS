@@ -19,6 +19,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BluetoothTransport;
 import br.os308.shell.vehicle.BtBonded;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
+import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -69,6 +70,21 @@ public final class SettingsScreen extends Screen {
         sourceBox = ui.col();
         left.addView(sourceBox, ui.matchW());
         buildSourceButtons();
+        left.addView(ui.title("Motor (para estimar o consumo)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        LinearLayout eng = ui.row();
+        int[] ccs = {1600, 2000};
+        TextView[] engBtn = new TextView[ccs.length];
+        for (int i = 0; i < ccs.length; i++) {
+            final int cc = ccs[i];
+            engBtn[i] = ui.button(cc == 1600 ? "1.6" : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, 0) == cc, v -> {
+                host.prefs().putInt(BoardFeed.KEY_ENGINE_CC, cc);
+                BoardFeed.get().applyEngine(host.prefs());
+                BoardFeed.get().model().resetLocalTrip();   // a média antiga usava outra cilindrada
+                for (int k = 0; k < ccs.length; k++) ui.setPrimary(engBtn[k], ccs[k] == cc);
+            });
+            eng.addView(engBtn[i], ui.margins(Ui.weight(1), 0, 0, 8, 0));
+        }
+        left.addView(eng, ui.margins(ui.matchW(), 0, 8, 0, 0));
         // Adaptador OBD-II (ELM327) por Bluetooth: só dispositivos JÁ pareados; nunca pareia nem mexe no Bluetooth do sistema
         left.addView(ui.title("Adaptador OBD-II (ELM327)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         obdStatus = ui.label("");

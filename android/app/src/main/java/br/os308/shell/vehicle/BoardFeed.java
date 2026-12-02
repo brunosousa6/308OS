@@ -22,6 +22,16 @@ public final class BoardFeed {
 
     public BoardModel model() { return model; }
 
+    /** Cilindrada do motor em cm³, informada em Ajustes (0 = não informada). Vale para o carro, não por perfil. */
+    public static final String KEY_ENGINE_CC = "engine_cc";
+
+    public static Double displacementL(br.os308.shell.core.Prefs p) {
+        int cc = p.getInt(KEY_ENGINE_CC, 0);
+        return cc <= 0 ? null : cc / 1000.0;
+    }
+
+    public void applyEngine(br.os308.shell.core.Prefs p) { model.setDisplacementL(displacementL(p)); }
+
     /** Chamado na thread principal. */
     public void onVehicle(VehicleSnapshot s) {
         VehicleSnapshot obd = VehicleApi.get().lastObd();

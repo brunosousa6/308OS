@@ -11,8 +11,8 @@ import br.os308.shell.core.Palette;
 
 /**
  * Mostrador principal do computador de bordo: velocidade no arco externo (marcações a cada 20 km/h, números a cada 40)
- * e rotação num anel interno fino com faixa vermelha. Sem animação contínua: só redesenha quando um valor muda
- * (1 Hz pela VehicleApi). Paints e retângulos alocados uma vez; nada é alocado em onDraw.
+ * e rotação num anel interno fino com faixa vermelha. O arco desliza até a nova leitura e para ({@link #ANIM_MS}):
+ * sem animação contínua, só redesenha quando um valor muda (1 Hz pela VehicleApi). Paints e retângulos alocados uma vez; nada é alocado em onDraw.
  * Valor null = sem leitura válida ("—"), nunca zero inventado.
  */
 public final class DashGauge extends View {
@@ -69,9 +69,25 @@ public final class DashGauge extends View {
         return Math.max(0f, Math.min(1f, v / max));
     }
 
+    /** Duração da transição entre leituras (~1 Hz): termina sozinha, sem animação contínua. */
+    private static final long ANIM_MS = 600;
+    private float speedFrom, rpmFrom, speedShown, rpmShown;
+    private long animStart;
+
+    /** Desaceleração (cúbica) de a até b; t limitado a 0..1. Só o arco anima: os números mostram a leitura exata. */
+    public static float ease(float a, float b, float t) {
+        if (t <= 0f) return a;
+        if (t >= 1f) return b;
+        float u = 1f - t;
+        return a + (b - a) * (1f - u * u * u);
+    }
+
     public void setValues(Float speedKmh, Float rpmValue, String noteText) {
         String n = noteText == null ? "" : noteText;
         if (same(speed, speedKmh, 0.5f) && same(rpm, rpmValue, 10f) && n.equals(note)) return;
+        speedFrom = speed == null ? 0f : speedShown;
+        rpmFrom = rpm == null ? 0f : rpmShown;
+        animStart = android.os.SystemClock.uptimeMillis();
         speed = speedKmh;
         rpm = rpmValue;
         note = n;
@@ -93,6 +109,10 @@ public final class DashGauge extends View {
     protected void onDraw(Canvas c) {
         float s = Math.min(getWidth(), getHeight());
         if (s <= 0) return;
+        float t = (android.os.SystemClock.uptimeMillis() - animStart) / (float) ANIM_MS;
+        speedShown = speed == null ? 0f : ease(speedFrom, speed, t);
+        rpmShown = rpm == null ? 0f : ease(rpmFrom, rpm, t);
+        if (t < 1f) postInvalidateOnAnimation();
         float cx = getWidth() / 2f, cy = getHeight() / 2f + s * 0.04f;
         float sw = s * 0.055f, rOut = s / 2f - sw;
         float rIn = rOut - sw * 2.1f, swIn = sw * 0.45f;
@@ -102,7 +122,7 @@ public final class DashGauge extends View {
         arc.setStrokeWidth(sw);
         outer.set(cx - rOut, cy - rOut, cx + rOut, cy + rOut);
         c.drawArc(outer, START, SWEEP, false, track);
-        float fs = frac(speed, SPEED_MAX);
+        float fs = Math.max(0f, Math.min(1f, speedShown / SPEED_MAX));
         if (speed != null && fs > 0f) {
             arc.setColor(accent);
             c.drawArc(outer, START, SWEEP * fs, false, arc);
@@ -129,7 +149,7 @@ public final class DashGauge extends View {
         c.drawArc(inner, START, SWEEP, false, rpmTrack);
         float redStart = SWEEP * (RPM_RED / RPM_MAX);
         c.drawArc(inner, START + redStart, SWEEP - redStart, false, redZone);
-        float fr = frac(rpm, RPM_MAX);
+        float fr = Math.max(0f, Math.min(1f, rpmShown / RPM_MAX));
         if (rpm != null && fr > 0f) {
             rpmArc.setColor(rpm >= RPM_RED ? bad : rpm >= RPM_RED - 1000 ? warn : accent);
             c.drawArc(inner, START, SWEEP * fr, false, rpmArc);

@@ -133,7 +133,7 @@ public final class BoardModel {
     /** Complemento do rótulo de uma estimativa (o que a sustenta). */
     static String estimateDetail(Metric m) {
         switch (m) {
-            case INST: return "MAF+velocidade";
+            case INST: return "calculado do motor";
             case AVG: return "viagem local";
             case TRIP: return "trip local";
             default: return "calculado";
@@ -231,8 +231,9 @@ public final class BoardModel {
         Double maf = null;
         boolean mafSim = false;
         for (Src s : srcs) {
-            if (s.kind == Kind.OBD && s.fresh && TripEstimator.litersPerHour(Consumption.d(s.s.mafGs)) != null) {
-                maf = Consumption.d(s.s.mafGs);
+            Double air = s.kind == Kind.OBD && s.fresh ? airGs(s.s) : null;
+            if (TripEstimator.litersPerHour(air) != null) {
+                maf = air;
                 mafSim = s.simulated;
                 trip.setEthanolPct(Consumption.d(s.s.ethanolPct));   // flex: mistura real (PID 52) quando lida
                 break;
@@ -260,6 +261,17 @@ public final class BoardModel {
                 out[i] = x;
             }
         }
+    }
+
+    /** Cilindrada (L) informada pelo usuário; null = não informada (sem estimativa por MAP). */
+    private Double displacementL;
+
+    public void setDisplacementL(Double liters) { displacementL = liters; }
+
+    /** MAF lido; só quando o carro não o entrega (null), a estimativa por MAP. MAF inválido não é mascarado. */
+    private Double airGs(VehicleSnapshot v) {
+        if (v.mafGs != null) return Consumption.d(v.mafGs);
+        return SpeedDensity.airGs(Consumption.d(v.mapKpa), Consumption.d(v.rpm), Consumption.d(v.intakeTempC), displacementL);
     }
 
     private static Reading missing(Metric m, String raw, String why) {
@@ -339,7 +351,7 @@ public final class BoardModel {
         for (Src s : srcs) {
             if (s.kind != Kind.OBD || !s.fresh) continue;
             Double sp = Consumption.d(s.s.speedKmh);
-            Double maf = Consumption.d(s.s.mafGs);
+            Double maf = airGs(s.s);
             if (!inRange(Metric.SPEED, sp) || maf == null) continue;
             Double l100 = TripEstimator.estimateL100(maf, sp, Consumption.d(s.s.ethanolPct));
             Double kmpl = l100 == null ? null : Consumption.kmPerL(l100, sp);
