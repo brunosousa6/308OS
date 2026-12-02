@@ -22,15 +22,23 @@ public final class BoardFeed {
 
     public BoardModel model() { return model; }
 
-    /** Cilindrada do motor em cm³, informada em Ajustes (0 = não informada). Vale para o carro, não por perfil. */
+    /** Cilindrada do motor em cm³, informada em Ajustes (0 = não informada; padrão: o 1.6 aspirado do usuário). Vale para o carro, não por perfil. */
     public static final String KEY_ENGINE_CC = "engine_cc";
 
     public static Double displacementL(br.os308.shell.core.Prefs p) {
-        int cc = p.getInt(KEY_ENGINE_CC, 0);
+        int cc = p.getInt(KEY_ENGINE_CC, DEFAULT_CC);
         return cc <= 0 ? null : cc / 1000.0;
     }
 
-    public void applyEngine(br.os308.shell.core.Prefs p) { model.setDisplacementL(displacementL(p)); }
+    public static final int DEFAULT_CC = 1600;
+    /** Etanol (%) do combustível no tanque: gasolina comum brasileira (E30) por padrão. Premissa, não leitura. */
+    public static final String KEY_FUEL = "fuel_ethanol_pct";
+    public static final int FUEL_GASOLINE = 30, FUEL_MIX = 65, FUEL_ETHANOL = 100;
+
+    public void applyEngine(br.os308.shell.core.Prefs p) {
+        model.setDisplacementL(displacementL(p));
+        model.setFuelEthanolPct((double) p.getInt(KEY_FUEL, FUEL_GASOLINE));
+    }
 
     private static final String KEY_TRIP = "local_trip";
     private static final long SAVE_MS = 30_000;

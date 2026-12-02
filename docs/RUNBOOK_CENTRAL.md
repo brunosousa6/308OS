@@ -90,8 +90,8 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 5. **Carro na Home:** foto real sempre fechada; abrir portas/capô/porta-malas mostra só o aviso sobre a foto; farol, setas e ré acendem por cima da foto.
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
-## Passo 3d — APK de 2026-12-02 (SHA-256 `A67AFB457A85…DEFF`; substitui 3c como APK a instalar)
-1. Liberar o OBD (3c, broadcast) e instalar. Ajustes: tema **Noite** (a central pode estar em Auto) e motor 1.6/2.0.
+## Passo 3d — APK de 2026-12-02 (SHA-256 `5A8626E8EBFE…F053`; substitui 3c como APK a instalar)
+1. Liberar o OBD (3c, broadcast) e instalar. Ajustes: tema **Noite** (a central pode estar em Auto) ; motor já é 1.6; perguntar o combustível no tanque.
 2. **Fluidez:** `dumpsys gfxinfo br.os308.shell` depois de trocar telas e rodar com a pista andando; repetir com "Animações: modo leve". Comparar CPU.
 3. **Som (de ouvido):** Bass Boost, graves, médios, agudos, loudness, cenas; posição do som (se sair trocada, Avançado > Inverter). Terminar em "Restaurar como estava" se não agradar.
 4. **Viagem:** andar, reiniciar o app e ver se a distância continua.

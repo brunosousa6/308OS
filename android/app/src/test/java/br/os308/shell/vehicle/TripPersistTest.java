@@ -33,6 +33,26 @@ public class TripPersistTest {
         }
     }
 
+    private static Double inst(Float read, Double tank) {
+        BoardModel m = new BoardModel();
+        m.setFuelEthanolPct(tank);
+        VehicleSnapshot s = new VehicleSnapshot();
+        s.source = "obd2";
+        s.timestampMs = 1000;
+        s.speedKmh = 60f;
+        s.mafGs = 10f;
+        s.ethanolPct = read;
+        m.update(1000, s);
+        return m.reading(BoardModel.Metric.INST).value;
+    }
+
+    @Test public void tankFuelOnlyWhenNotRead() {
+        Double pure = inst(null, null), e30 = inst(null, 30.0), read = inst(0f, 30.0);
+        assertNotNull(pure);
+        assertTrue("E30 gasta mais litros que gasolina pura", e30 < pure * 0.95);
+        assertEquals("a leitura do carro tem prioridade", pure, read, 1e-9);
+    }
+
     @Test public void nwdStoreExpires() {
         NwdTripStore s = new NwdTripStore();
         assertNull(s.summary(0));

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: pendências concluídas; APK `A67AFB45…DEFF` pronto para a visita, não instalado)
+**Última atualização:** 2026-12-02 (offline: 1.6 flex configurado; APK `5A8626E8…F053` pronto para a visita, não instalado)
 
 ---
 
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 7ª etapa) — motor e combustível do carro
+- **[usuário]** 308 2015 vendido no Brasil, 1.6 aspirado. Padrão passou a 1600 cm³ (quem já escolheu mantém).
+- **Correção:** sem PID 52 a estimativa assumia gasolina pura. Agora usa o combustível de Ajustes: Gasolina (30% de etanol, padrão), Meio a meio (65%), Etanol (100%). Premissa de projeto; a leitura do carro tem prioridade. VE 0,80 segue sem calibração.
+- JVM 444/444 (duas variantes), lint ok. Tela de Ajustes não revista no emulador. APK launcher `5A8626E8EBFE…F053`, não instalado (substitui `A67AFB45…`).
 
 ### 2026-12-02 (offline, 6ª etapa) — pendências offline antes da visita
 - **Viagem persiste** entre reinícios (`TripEstimator.save/restore`, grava a cada 30 s e na pausa); viagem com dado simulado nunca é gravada.

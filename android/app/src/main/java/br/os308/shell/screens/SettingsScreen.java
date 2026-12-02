@@ -86,7 +86,7 @@ public final class SettingsScreen extends Screen {
         TextView[] engBtn = new TextView[ccs.length];
         for (int i = 0; i < ccs.length; i++) {
             final int cc = ccs[i];
-            engBtn[i] = ui.button(cc == 1600 ? "1.6" : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, 0) == cc, v -> {
+            engBtn[i] = ui.button(cc == 1600 ? "1.6" : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, BoardFeed.DEFAULT_CC) == cc, v -> {
                 host.prefs().putInt(BoardFeed.KEY_ENGINE_CC, cc);
                 BoardFeed.get().applyEngine(host.prefs());
                 BoardFeed.get().resetTrip();   // a média antiga usava outra cilindrada
@@ -95,6 +95,24 @@ public final class SettingsScreen extends Screen {
             eng.addView(engBtn[i], ui.margins(Ui.weight(1), 0, 0, 8, 0));
         }
         left.addView(eng, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.title("Combustível no tanque"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        LinearLayout fuel = ui.row();
+        int[] pcts = {BoardFeed.FUEL_GASOLINE, BoardFeed.FUEL_MIX, BoardFeed.FUEL_ETHANOL};
+        String[] fuelNames = {"Gasolina", "Meio a meio", "Etanol"};
+        TextView[] fuelBtn = new TextView[pcts.length];
+        for (int i = 0; i < pcts.length; i++) {
+            final int pct = pcts[i];
+            fuelBtn[i] = ui.button(fuelNames[i], host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.FUEL_GASOLINE) == pct, v -> {
+                host.prefs().putInt(BoardFeed.KEY_FUEL, pct);
+                BoardFeed.get().applyEngine(host.prefs());
+                for (int k = 0; k < pcts.length; k++) ui.setPrimary(fuelBtn[k], pcts[k] == pct);
+            });
+            fuelBtn[i].setTextSize(16);
+            fuelBtn[i].setPadding(ui.dp(4), 0, ui.dp(4), 0);
+            fuel.addView(fuelBtn[i], ui.margins(Ui.weight(1), 0, 0, 8, 0));
+        }
+        left.addView(fuel, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Usado só quando o carro não informa a mistura."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         // Adaptador OBD-II (ELM327) por Bluetooth: só dispositivos JÁ pareados; nunca pareia nem mexe no Bluetooth do sistema
         left.addView(ui.title("Adaptador OBD-II (ELM327)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         obdStatus = ui.label("");

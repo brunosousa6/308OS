@@ -235,7 +235,7 @@ public final class BoardModel {
             if (TripEstimator.litersPerHour(air) != null) {
                 maf = air;
                 mafSim = s.simulated;
-                trip.setEthanolPct(Consumption.d(s.s.ethanolPct));   // flex: mistura real (PID 52) quando lida
+                trip.setEthanolPct(ethanol(s.s));   // flex: mistura real (PID 52) quando lida
                 break;
             }
         }
@@ -353,7 +353,7 @@ public final class BoardModel {
             Double sp = Consumption.d(s.s.speedKmh);
             Double maf = airGs(s.s);
             if (!inRange(Metric.SPEED, sp) || maf == null) continue;
-            Double l100 = TripEstimator.estimateL100(maf, sp, Consumption.d(s.s.ethanolPct));
+            Double l100 = TripEstimator.estimateL100(maf, sp, ethanol(s.s));
             Double kmpl = l100 == null ? null : Consumption.kmPerL(l100, sp);
             if (kmpl != null && inRange(Metric.INST, kmpl)) return live(Metric.INST, s, kmpl, true, nowMs);
         }
@@ -424,5 +424,15 @@ public final class BoardModel {
     }
 
     /** Zera a viagem local (identidade própria; não mexe no Trip A/B do painel). */
+    private Double fuelEthanolPct;
+
+    /** Etanol (%) do combustível informado em Ajustes; só vale sem leitura do PID 52. null = premissa de gasolina pura. */
+    public void setFuelEthanolPct(Double pct) { fuelEthanolPct = pct; }
+
+    private Double ethanol(VehicleSnapshot s) {
+        Double read = Consumption.d(s.ethanolPct);
+        return read != null && !read.isNaN() && read >= 0 ? read : fuelEthanolPct;
+    }
+
     public void resetLocalTrip() { trip.reset(); }
 }
