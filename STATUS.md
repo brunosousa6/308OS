@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: quadros de viagem da NWD decodificados, captura em campo pendente; APK `56EA1B6F…` não instalado)
+**Última atualização:** 2026-12-02 (offline: protótipo visual aguardando o usuário; quadros de viagem da NWD pendentes de captura; APK `56EA1B6F…` não instalado)
 
 ---
 
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-02 (offline, 4ª etapa) — protótipo visual animado (aguarda o usuário)
+- **[usuário]** Refazer as telas antes da próxima visita: mais animação, efeitos e modernidade, parecido com os painéis da BYD, com a skill ui-ux-pro-max.
+- **Feito:** protótipo HTML 1024×600 descartável em `assets_local/prototipo/index.html` (fora do Git: usa a foto e a marca). 5 telas: Início, Carro (Viagem/Motor/Veículo), Navegar, Música (Bluetooth/Rádio/EQ), Apps. Dados fictícios com selo SIMULADO.
+- **Skill:** lida do disco (não registrada nesta sessão). Adotado: escuro de alto contraste, transições canceláveis, modo leve. Desvio consciente: ela desaconselha animação decorativa contínua; só a pista (andando) e o disco (tocando) são contínuos.
+- **[não verificado]** desempenho na Mali-400; o efeito do farol ficou fraco no protótipo. **Nada foi portado para o app.** **Próximo:** aprovação/ajustes, desenho escrito e port para Views.
 
 ### 2026-12-02 (offline, 3ª etapa) — computador de bordo original: formato decodificado no código da NWD
 - **[código]** Autonomia, instantâneo e Trip A/B chegam nos quadros 0x33/0x34/0x35 da caixa Raise, em `ttyS4`; formato e checksum confirmados no código. Com `canapp_debug=1` desde o início do processo, a NWD deve escrever todo quadro no logcat (revê o "não é exposto", que só cobria AIDL/broadcast/Settings).
