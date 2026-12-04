@@ -15,7 +15,9 @@ import java.util.Set;
 public final class ObdGuard {
     private ObdGuard() {}
 
-    public static final String[] INIT_SEQUENCE = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0"};
+    public static final String[] INIT_SEQUENCE = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT0", "ATST7D", "ATSP0"};
+    // ATAT0 + ATST7D (campo 2026-12-04): só do adaptador; desliga o tempo adaptativo e espera 500 ms pela ECU (via BSI),
+    // em vez de desistir em ~200 ms com NO DATA
     /** PIDs do modo 01 consultados, em ordem crescente (os mesmos do decodificador). */
     public static final int[] POLL_PIDS = pollPids();
     /** Modo 03: leitura dos códigos de falha armazenados (somente leitura; o 04, que apaga, fica fora). */

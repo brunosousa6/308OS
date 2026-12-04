@@ -13,6 +13,10 @@ OK
 OK
 @ ATH0
 OK
+@ ATAT0
+OK
+@ ATST7D
+OK
 @ ATSP0
 OK
 @ 0104

@@ -124,7 +124,7 @@ class TestTranscripts(unittest.TestCase):
         self.assertEqual(s["obd"]["init_warnings"], [])
         self.assertEqual(s["timestamp_ms"], 1000000)
         self.assertEqual(p.transport.unmatched, [])
-        self.assertEqual(p.transport.sent[:6], list(obd_elm.INIT_SEQUENCE))
+        self.assertEqual(p.transport.sent[:len(obd_elm.INIT_SEQUENCE)], list(obd_elm.INIT_SEQUENCE))
         self.assertTrue(all(c in obd_elm.ALLOWED_COMMANDS for c in p.transport.sent))
         self.assertIsNone(s["dtc_count"])           # não lido: não verificado
         self.assertEqual(s["gear"], "?")
@@ -180,7 +180,7 @@ class TestTranscripts(unittest.TestCase):
 
 class FakeElm(threading.Thread):
     """Servidor ELM327 falso em 127.0.0.1 (loopback) — não é hardware nem rede externa."""
-    REPLIES = {"ATZ": "ELM327 v1.5", "ATE0": "OK", "ATL0": "OK", "ATS0": "OK", "ATH0": "OK", "ATSP0": "OK",
+    REPLIES = {"ATZ": "ELM327 v1.5", "ATE0": "OK", "ATL0": "OK", "ATS0": "OK", "ATH0": "OK", "ATAT0": "OK", "ATST7D": "OK", "ATSP0": "OK",
                "010D": "SEARCHING...\r410D3C", "010C": "410C1AF8"}
 
     def __init__(self):
@@ -236,7 +236,7 @@ class TestTcpLoopback(unittest.TestCase):
         self.assertEqual(s["source"], "obd2_elm327")
         self.assertEqual((s["speed_kmh"], s["rpm"]), (60, 1726.0))
         self.assertEqual(s["obd"]["status"], "partial")
-        self.assertEqual(srv.received[:6], list(obd_elm.INIT_SEQUENCE))
+        self.assertEqual(srv.received[:len(obd_elm.INIT_SEQUENCE)], list(obd_elm.INIT_SEQUENCE))
         self.assertTrue(all(c in obd_elm.ALLOWED_COMMANDS for c in srv.received))
         self.assertEqual(validate_snapshot(s), [])
 

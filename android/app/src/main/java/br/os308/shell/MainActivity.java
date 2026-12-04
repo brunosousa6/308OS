@@ -376,13 +376,27 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
     }
 
-    /** Projeção do AA em tela cheia: sem barras do Shell nem do sistema (modo imersivo, API 19+). */
+    /** Projeção do AA em tela cheia: sem barras do Shell (as do sistema já ficam sempre escondidas). */
     public void setAaFullscreen(boolean on) {
         setChromeVisible(!on);
-        if (android.os.Build.VERSION.SDK_INT >= 19)
-            getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : View.SYSTEM_UI_FLAG_VISIBLE);
+        applyImmersive();
+    }
+
+    /**
+     * Campo 2026-12-04 (pedido do usuário): o Shell ocupa a tela inteira, sem a barra do Android (status + voltar/home/recentes
+     * da NWD, que ficam no topo). Imersivo "sticky": um deslize na borda mostra a barra por instantes e ela some sozinha.
+     */
+    void applyImmersive() {
+        if (android.os.Build.VERSION.SDK_INT < 19) return;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersive();
     }
 
     @Override

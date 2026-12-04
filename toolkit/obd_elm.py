@@ -24,7 +24,7 @@ from .vehicle import SIGNAL_IDS, Obd2Provider, alerts
 
 DEFAULT_HOST = "192.168.0.10"   # padrão típico de adaptadores ELM327 Wi-Fi — não verificado
 DEFAULT_PORT = 35000
-INIT_SEQUENCE = ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
+INIT_SEQUENCE = ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT0", "ATST7D", "ATSP0")
 ALLOWED_AT = frozenset(INIT_SEQUENCE) | {"ATDPN"}  # ATDPN: só lê o protocolo do adaptador (reinit), espelho do ObdGuard.java
 # PIDs consultados pelo toolkit (transcritos de simulação gravados com este conjunto). O decodificador conhece
 # mais PIDs (paridade de fórmulas com o Obd2Decoder Java, 2026-12-01); a descoberta 0100/0120/0140, a rotação

@@ -124,7 +124,7 @@ public class ObdProviderTest {
         assertTrue(Arrays.equals(new int[] {0x01, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21,
                 0x2F, 0x31, 0x33, 0x42, 0x46, 0x52, 0x5C}, ObdGuard.POLL_PIDS));
         // AT + PIDs de sinal + 3 mapas de suportados + modo 03 (ler DTC)
-        assertEquals(6 + 1 + ObdGuard.POLL_PIDS.length + 3 + 1, ObdGuard.ALLOWED.size());
+        assertEquals(ObdGuard.INIT_SEQUENCE.length + 1 + ObdGuard.POLL_PIDS.length + 3 + 1, ObdGuard.ALLOWED.size());
         for (String c : ObdGuard.ALLOWED) assertTrue(c, c.startsWith("AT") || c.startsWith("01") || c.equals("03"));
         for (int p = 0; p < 256; p++) {
             boolean inList = p == 0x00 || p == 0x20 || p == 0x40;
@@ -242,7 +242,7 @@ public class ObdProviderTest {
         assertEquals(1_000_000L, s.timestampMs);
         assertEquals("replay:happy_path.txt", i.transport);
         assertTrue(rt(p).unmatched().isEmpty());
-        assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), rt(p).sent().subList(0, 6));
+        assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), rt(p).sent().subList(0, ObdGuard.INIT_SEQUENCE.length));
         for (String c : rt(p).sent()) assertTrue(c, ObdGuard.ALLOWED.contains(c));
         assertEquals(br.os308.shell.vehicle.ObdPollPlan.CORE.length, i.pidsOk.size());
         assertTrue(i.pidsFailed.isEmpty());
@@ -378,7 +378,7 @@ public class ObdProviderTest {
         static String reply(String cmd) {
             switch (cmd) {
                 case "ATZ": return "ELM327 v1.5";
-                case "ATE0": case "ATL0": case "ATS0": case "ATH0": case "ATSP0": return "OK";
+                case "ATE0": case "ATL0": case "ATS0": case "ATH0": case "ATAT0": case "ATST7D": case "ATSP0": return "OK";
                 case "010D": return "SEARCHING...\r410D3C";
                 case "010C": return "410C1AF8";
                 default: return "NO DATA";
@@ -510,7 +510,7 @@ public class ObdProviderTest {
         assertEquals(1726f, s.rpm, 0.001f);
         assertEquals("partial", p.lastInfo().status);
         List<String> got = new ArrayList<>(srv.received);
-        assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), got.subList(0, 6));
+        assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), got.subList(0, ObdGuard.INIT_SEQUENCE.length));
         for (String c : got) assertTrue(c, ObdGuard.ALLOWED.contains(c));
     }
 

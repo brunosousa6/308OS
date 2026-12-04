@@ -367,8 +367,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             }
             if (!values.isEmpty()) { timeoutCycles = 0; hadData = true; noDataCycles = 0; reinitStreak = 0; }
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
-            if (values.isEmpty() && hadData && ready && !transport.isSimulated()
-                    && (status.equals("no_data") || status.equals("no_response"))) {
+            // campo 2026-12-04: também sem dado algum nesta conexão (o adaptador às vezes nem chega a responder); backoff até 10 s
+            // sem dado prévio, só NO DATA explícito (timeouts seguem a regra própria, TIMEOUT_CYCLES_BEFORE_REINIT)
+            if (values.isEmpty() && ready && !transport.isSimulated()
+                    && (status.equals("no_data") || (hadData && status.equals("no_response")))) {
                 if (++noDataCycles >= NO_DATA_CYCLES_BEFORE_REINIT && nowMs >= nextReinitAtMs) {
                     try {
                         reinitAdapter(nowMs);
