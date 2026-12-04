@@ -280,15 +280,20 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     // ---- USB -------------------------------------------------------------------------------------------------------------
 
     /** Acessório (AOA) com permissão => connect; telefone comum => troca para AOA e espera o ATTACHED; sem aparelho => tenta de novo. */
+    @Volatile private var connectPending = false
+
     private fun scanUsb() {
         if (!desired || destroyed) return
         val st = comm.connectionState.value
         if (st !is CommManager.ConnectionState.Disconnected && st !is CommManager.ConnectionState.Error) return
+        // campo 2026-12-04: onResume + ATTACHED quase juntos abriam dois handshakes no mesmo USB (Invalid cleartext header)
+        if (connectPending) { AppLog.i("AaEngineService: scanUsb ignorado (conexão já em andamento)"); return }
         val um = UsbDeviceCompat.usbManager(this) ?: run { setState(EngineState.ERROR, "USB indisponível"); return }
         val devices = try { um.deviceList.values.toList() } catch (e: Exception) { emptyList() }
         val acc = devices.firstOrNull { UsbDeviceCompat.isInAccessoryMode(it) && UsbDeviceCompat.isConnectable(this, it) }
         if (acc != null) {
-            if (um.hasPermission(acc)) launchIo { comm.connect(acc) } else askPermission(um, acc)
+            if (um.hasPermission(acc)) { connectPending = true; launchIo { try { comm.connect(acc) } finally { connectPending = false } } }
+            else askPermission(um, acc)
             return
         }
         val phone = devices.firstOrNull { UsbDeviceCompat.isConnectable(this, it) }
@@ -299,8 +304,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         }
         if (!um.hasPermission(phone)) { askPermission(um, phone); return }
         setState(EngineState.CONNECTING, "Pedindo modo acessório ao telefone")
+        connectPending = true
         launchIo {
-            val ok = UsbAccessoryMode(um).connectAndSwitch(phone, app.settings.useLibusb)
+            val ok = try { UsbAccessoryMode(um).connectAndSwitch(phone, app.settings.useLibusb) } finally { connectPending = false }
             if (!ok) scope.launch { setState(EngineState.ERROR, "O telefone recusou o modo acessório"); scheduleRetry(comm.connectionState.value) }
             // sucesso: o telefone reenumera e o ATTACHED (onUsbAttach) chama scanUsb() de novo
         }

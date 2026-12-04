@@ -130,10 +130,12 @@ public final class AutoScreen extends Screen {
                     && host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             }
+            if (hub.active() instanceof EmbeddedAaProjection) br.os308.shell.projection.AaAutoConnect.get().onManualConnect();
             hub.active().connect();
             refresh();
         });
         disconnectBtn = ui.button("Desconectar", false, v -> {
+            if (hub.active() instanceof EmbeddedAaProjection) br.os308.shell.projection.AaAutoConnect.get().onManualDisconnect();
             hub.active().disconnect();
             refresh();
         });
@@ -168,7 +170,7 @@ public final class AutoScreen extends Screen {
 
         LinearLayout tips = ui.card();
         tips.addView(ui.title("Conexão"));
-        tips.addView(ui.label("USB com fio é o caminho observado na coleta (hipótese a validar no carro); sem fio é limitado e não verificado."),
+        tips.addView(ui.label("USB com fio: validado no carro em 2026-12-04 (motor embutido: vídeo, áudio, toque); sem fio é limitado e não verificado."),
                 ui.margins(ui.matchW(), 0, 6, 0, 0));
         // Só com o Open Headunit ativo; fica na coluna da direita para o cartão principal caber em 1024x600 sem rolagem
         ohuNote = ui.label("Open Headunit: o Shell o comanda pela API de automação pública; vídeo e áudio ficam no app dele. "
@@ -229,7 +231,7 @@ public final class AutoScreen extends Screen {
         disconnectBtn.setAlpha(canDisc ? 1 : 0.5f);
         dropBtn.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
         closingNote.setText(emb != null
-                ? "Motor Android Auto embutido (EXPERIMENTAL, só USB, ainda sem validação no carro): roda no processo :aa e o vídeo aparece nesta tela."
+                ? "Motor Android Auto embutido, só USB. Validado no carro em 2026-12-04 (vídeo, áudio, toque). Roda no processo :aa e o vídeo aparece nesta tela."
                 : CLOSING_NOTE);
         // projeção embutida: só existe Surface quando o motor a quer; ré ativa (ou suspensão do motor) esconde sem derrubar a sessão
         boolean showAa = emb != null && shown && emb.wantsSurface() && !emb.isSuspended();

@@ -195,7 +195,10 @@ public final class HomeScreen extends Screen {
     }
 
     private void updateAutoState() {
-        if (autoState != null) autoState.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+        if (autoState == null) return;
+        br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
+        autoState.setText(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), UsbPresence.get(host).mode())
+                : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
     }
 
     private void applyLogo() {

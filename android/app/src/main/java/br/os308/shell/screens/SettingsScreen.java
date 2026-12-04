@@ -159,6 +159,20 @@ public final class SettingsScreen extends Screen {
         paint.run();
         left.addView(tl, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Só leitura. Exige o log CAN da NWD ligado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
+        Runnable aacPaint = () -> {
+            boolean on = host.prefs().aaAutoConnect();
+            aac.setText("Conectar sozinho (motor embutido): " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(aac, on);
+        };
+        aac.setOnClickListener(v -> {
+            host.prefs().putBool(br.os308.shell.projection.AaAutoConnect.KEY, !host.prefs().aaAutoConnect());
+            aacPaint.run();
+        });
+        aacPaint.run();
+        left.addView(aac, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Ao abrir o Shell e ao plugar o telefone por USB. Desconectar manualmente pausa até replugar."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
             left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }

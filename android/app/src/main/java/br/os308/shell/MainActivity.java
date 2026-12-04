@@ -31,6 +31,8 @@ import br.os308.shell.core.ThemeStore;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
+import br.os308.shell.projection.AaAutoConnect;
+import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.projection.AaSignals;
 import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.ProjectionHub;
@@ -78,7 +80,10 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private Screen current, panel;
     /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
     private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
-        @Override public void raiseProjection() { if (!"auto".equals(currentKey)) show("auto"); }
+        @Override public void raiseProjection() {
+            // não rouba a tela de quem usa outra: só da Home (ou já na Auto); nas demais a projeção aparece ao abrir Auto
+            if (br.os308.shell.projection.AaAutoConnect.shouldRaise(currentKey) && !"auto".equals(currentKey)) show("auto");
+        }
         @Override public void goHome() { if ("auto".equals(currentKey)) show("home"); }
     };
     private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
@@ -487,6 +492,19 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (scr != null && screens.containsKey(scr)) show(scr);
     }
 
+    private final UsbPresence.Listener aaUsb = m -> {
+        if (br.os308.shell.projection.AaAutoConnect.get().onUsb(m)) autoConnectEmbedded(true);
+    };
+
+    /** Autoconexão do motor embutido (regra pura em AaAutoConnect). Chamado ao abrir/retomar o Shell e no plug USB. */
+    private void autoConnectEmbedded(boolean usbEvent) {
+        ProjectionHub hub = ProjectionHub.get(this, prefs);
+        EmbeddedAaProjection e = hub.activeEmbedded();
+        if (e == null) return;
+        AaAutoConnect ac = AaAutoConnect.get();
+        if (AaAutoConnect.shouldConnect(true, prefs.aaAutoConnect(), ac.manualOff(), e.state(), usbEvent)) e.connect();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -499,6 +517,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.media.BtAutoReconnect.get().start(MediaHub.get(this).control(), new br.os308.shell.media.BtDevicePrefs(prefs));   // idempotente
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         if (aa != null) aa.setEvents(aaEvents);
+        UsbPresence.get(this).attach(aaUsb);   // entrega já o modo atual; só reage a plug novo
+        autoConnectEmbedded(false);
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
         NotificationService.addListener(this);
         BrandPack.get().addListener(this);
@@ -516,6 +536,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         alerts.onPause();
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         if (aa != null) aa.setEvents(null);
+        UsbPresence.get(this).detach(aaUsb);
         // MediaHub NÃO é parado aqui: como HOME, o 308 OS pausa sempre que um app NWD abre; o título BT (ID3) não é
         // sticky e pedir reenvio é proibido (ADR-007), então o receiver fica vivo enquanto o processo existir.
         VehicleApi.get().removeListener(this);

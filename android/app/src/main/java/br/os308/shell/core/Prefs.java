@@ -38,6 +38,8 @@ public final class Prefs implements KeyValueStore.Writable {
     }
 
     /** Modo leve: sem transições nem pista animada. */
+    public boolean aaAutoConnect() { return getBool(br.os308.shell.projection.AaAutoConnect.KEY, true); }
+
     public boolean lightEffects() { return getBool("effects_light", false); }
     public void setLightEffects(boolean l) { putBool("effects_light", l); }
 

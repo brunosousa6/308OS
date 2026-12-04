@@ -74,7 +74,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
             return false;
         }
         if (state() == State.UNAVAILABLE) {
-            set(State.IDLE, "Motor embutido pronto (EXPERIMENTAL, sem validação no carro). Roda no processo :aa; só USB.");
+            set(State.IDLE, "Motor embutido pronto. Só USB.");
         }
         return true;
     }

@@ -51,6 +51,16 @@ public final class UsbPhone {
         return connected(m) ? TXT_CONNECTED + "\n" + TXT_TAP : TXT_TAP;
     }
 
+    /** Cartão da Home com o motor embutido ativo: estado do motor (+ telefone USB quando ainda não há sessão). */
+    public static String embeddedSubtitle(ProjectionBackend.State s, Mode m) {
+        switch (s) {
+            case CONNECTED: return "Projetando";
+            case CONNECTING: return "Conectando" + (connected(m) ? "" : " · " + TXT_NO_PHONE.toLowerCase());
+            case UNAVAILABLE: return "Motor embutido indisponível";
+            default: return connected(m) ? "Pronto · " + TXT_CONNECTED : "Pronto · " + TXT_NO_PHONE;
+        }
+    }
+
     /** Linha curta para telas de detalhe (sem o convite ao toque). */
     public static String status(Mode m) {
         if (m == Mode.ACCESSORY) return TXT_CONNECTED + " · modo acessório (provável Android Auto ativo)";
