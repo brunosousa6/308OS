@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 (offline) — repositório remoto no GitHub
+- **[usuário]** Pediu criar repositório e publicar na conta `brunosousa6`. Criado `brunosousa6/308OS` (**privado**), branch `main`. A regra "commits apenas locais" foi dispensada pelo usuário para este remoto.
+- Publicado só o que o `.gitignore` permite: sem backups, firmwares, APKs, `diagnostics/`, chaves nem `graphify-out/`. Varredura de segredos nos arquivos rastreados: nada encontrado.
+- Incluídos os planos `308OS_SHELL_PRIMEIRO_MODO_ESTEIRA.md`, `308_OS_FASE_1B_MODO_ESTEIRA.md` e `docs/308_OS_Proposta_de_Firmware.pdf`.
+
 ### 2026-12-02 (offline) — autorização para a próxima visita
 - **[usuário]** **Autorizado pelo usuário em 2026-12-02 para a próxima visita** ("autorizo na proxima vez ligar o log e fazer oque for nescessario"): ligar `canapp_debug`, reiniciar, conceder READ_LOGS e o necessário à captura; desfazer tudo no fim. Interpretação: não cobre flash/partições/MCU, escrita na caixa CAN nem desativar pacotes (lotes: aprovar a lista). Se a guarda ou o classificador negar, não contornar: pedir ao usuário.
 
