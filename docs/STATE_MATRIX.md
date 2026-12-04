@@ -6,7 +6,7 @@
 
 **Estados:** ⚪ Não iniciado · 🔵 Em desenvolvimento · 🟣 Implementado · 🟡 Testado em simulação · 🟢 Validado em hardware · 🔴 Bloqueado
 
-**Versão na central:** launcher `0119636c…9a68` (2026-11-30) + OBD/rádio validados em 2026-12-01. **APK pronto, não instalado:** launcher `5A8626E8EBFE…F053` (2026-12-02) — substitui todos os intermediários.
+**Versão na central:** launcher `0119636c…9a68` (2026-11-30) + OBD/rádio validados em 2026-12-01. **APK pronto, não instalado:** launcher 0.2.0 `10def7a411ae…02ba` (2026-12-04; mesmo código do `5A8626E8…F053`) — substitui todos os intermediários.
 
 ## A · Estabilidade e desempenho
 | Item | Estado | Evidência | Próximo passo |
@@ -80,6 +80,6 @@
 |---|---|---|---|
 | Testes Python / PowerShell / JVM | 🟡 | 207 (Linux e Windows) · 184 · 444 | CI |
 | GitHub Actions (Python, pwsh, JVM, lint, APK) | 🟣 | `.github/workflows/ci.yml` (2026-12-04) | Primeiro run verde no GitHub |
-| Lint como portão (baseline) | 🔵 | 2026-12-04 | — |
-| Versionamento, assinatura, changelog, reversão | 🔵 | `docs/RELEASE.md` | Decisão sobre chave de release |
+| Lint como portão (baseline) | 🟣 | baselines 87+13, `abortOnError true` | Provar com um problema novo |
+| Versionamento, assinatura, changelog, reversão | 🟣 | `docs/RELEASE.md` | Decisão sobre chave de release |
 | Procedimento de recuperação real | 🔴 hardware | RECOVERY_PLAN, FEL_RESEARCH | Ensaio na visita |

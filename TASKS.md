@@ -5,7 +5,7 @@
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.
 
 ## Na próxima visita à central (`docs/RUNBOOK_CENTRAL.md`)
-- [ ] Instalar o launcher `5A8626E8EBFE…F053` (passo 3d); conferir fluidez (`gfxinfo`), Bass Boost/loudness, sentido balanço/fader.
+- [ ] Instalar o launcher 0.2.0 `10def7a411ae…02ba` (passo 3d); conferir fluidez (`gfxinfo`), Bass Boost/loudness, sentido balanço/fader.
 - [ ] **Passo 7 (prioridade do usuário):** captura autorizada dos quadros Raise 0x33/0x34/0x35 com `canapp_debug`; desfazer no fim.
 - [ ] Passo 8: ensaio de recovery sem gravar. · Bits por porta/capô. · Botão Música → BT (ADR-014). · Telefone com celular real.
 - [ ] Medições da frente A: PSS em repouso, CPU, temperatura, inicialização, Wi-Fi × BT música × SPP OBD.

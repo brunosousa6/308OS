@@ -2,7 +2,9 @@
 
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
-## [Não lançado] — 0.2.0 (versionCode 2)
+## [Não lançado]
+
+## [0.2.0] — 2026-12-04 (versionCode 2) · launcher `10def7a411ae2762a5ee7ce5f9eed09f84f331a81d93bcca8d051c47d59c02ba` · eval `6fff5aae21b843b3a7bb3fd4c9070ae228445a43b9f5100ddb5c3702c5e2ec66`
 ### Adicionado
 - `docs/DIRETRIZES_ESTEIRA.md` (diretriz vigente), `docs/STATE_MATRIX.md` (estado único, frentes A–G), `docs/RELEASE.md`.
 - GitHub Actions (`.github/workflows/ci.yml`): Python, PowerShell, JVM, lint e APKs debug.

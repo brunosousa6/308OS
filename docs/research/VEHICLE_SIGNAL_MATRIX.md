@@ -9,7 +9,7 @@
 
 - **Arquitetura PSA-RE (confirmado na fonte):** T7 = 308 I, arquitetura `AEE2004.ev`; T9 = 308 II, arquitetura `AEE2010` (`AEE2010.ev` a partir de 2017).
 - **308 do carro do usuário:** T7 é **provável**. T9 não foi descartado com evidência de campo. Não verificado.
-- **Premissa "fabricado no Brasil": não confirmada e com indícios contrários.** Ver seção 2.
+- **Origem do carro:** o usuário informou *308 2015 vendido no Brasil, 1.6 aspirado*. A premissa "fabricado no Brasil" veio do pedido do arquiteto, não do usuário, e tem indícios contrários (seção 2). Conferir a etiqueta/VIN para T7 × T9.
 - **Sinais confirmados em campo:** 9 (4 via NWD/Raise e 5 via OBD-II). Os demais estão em "provável" ou "não verificado".
 - **Compatibilidade com 308 BR:** nenhuma declarada. Os "confirmados" valem para o carro em que foram medidos.
 
@@ -95,8 +95,8 @@ Relação entre fontes. Não é um formato novo.
 - **Tipos decodificados pelo parser da NWD (C):** 0x02 (tecla SWC), 0x08 (radar), 0x21 (A/C), 0x27 (idioma), 0x29 (ângulo), 0x38 (portas), 0x33/0x34/0x35 (viagem), 0x36 (temperatura externa). Origem: NWD_TRIPINFO_RE.md:7.
 - **Pedido da NWD (C):** para abrir a aba de viagem, a NWD envia à caixa `requestHostSetting` (0x8F) com dado 51/52/53 (`CanProtocalUtil.java:560-567`). Os quadros 0x33–0x35 chegam depois. Origem: NWD_TRIPINFO_RE.md:8.
 - **Recepção passiva (N):** não está provado que a caixa envie 0x33–0x35 sem pedido.
-- **Caminho pelo log (revisão de 2026-12-02, NWD_TRIPINFO_RE.md:1–3):** `DataHandler.distribution` chama `CanLog.print(bArr)` para todo quadro, mas só emite com `canapp_debug=1`, lido no `init` do processo. A captura de 2026-11-29 ligou a chave com o processo já iniciado e não tem os quadros. Ligar `canapp_debug` provavelmente exige setprop, o que é proibido pela regra de fase offline. Este caminho fica como **decisão para o arquiteto**, não como recomendação de execução.
-- **Decisão para o arquiteto:** o fluxo atual exige enviar 0x8F à caixa. Isso é escrita e viola a regra somente leitura (ADR-004). Os sinais de viagem só seriam obtidos por recepção passiva (não comprovada) ou pelo log de depuração (exige setprop, proibido nesta fase).
+- **Caminho pelo log (revisão de 2026-12-02, NWD_TRIPINFO_RE.md:1–3):** `DataHandler.distribution` chama `CanLog.print(bArr)` para todo quadro, mas só emite com `canapp_debug=1`, lido no `init` do processo. A captura de 2026-11-29 ligou a chave com o processo já iniciado e não tem os quadros. **[correção do arquiteto, 2026-12-04]** `canapp_debug` é uma chave de `settings` (`settings put system canapp_debug 1`), não setprop; ligá-la + reiniciar está **autorizado pelo usuário para a próxima visita** (runbook passo 7, desfazer no fim).
+- **Decisão do arquiteto (2026-12-04):** o 308 OS **nunca** envia 0x8F (escrita; ADR-004). Quem envia é o app da própria NWD, no uso normal da tela de viagem dela; o 308 OS só observa passivamente (log com `canapp_debug`, runbook passo 7). Recepção sem pedido segue não comprovada.
 - **Relação CAN PSA → Raise:** nenhum ID PSA foi relacionado a um quadro Raise. Não verificado. A caixa traduz o CAN, mas o mapeamento publicado não foi encontrado.
 - **Formato 0xFD (JunsunPSARemote):** variante de protocolo diferente do cabeçalho 2E (docs/research/FIRMWARE_RESEARCH.md:59). Não relacionar com esta caixa sem nova evidência.
 
