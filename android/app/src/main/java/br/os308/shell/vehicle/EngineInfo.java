@@ -19,6 +19,11 @@ public final class EngineInfo {
     static final String[] PIDS = {"0x0C", "0x04", "0x05", "0x5C", "0x0F", "0x0B", "0x10", "0x11", "0x0E", "0x06", "0x07",
             "0x52", "0x42", "0x2F", "0x33", "0x1F", "0x21", "0x31"};
 
+    /** Id de sinal (chave do VehicleSnapshot.stale) de cada linha de {@link ObdMetrics#rows}, na mesma ordem. */
+    static final String[] KEYS = {"rpm", "engine_load_pct", "coolant_temp_c", "oil_temp_c", "intake_temp_c", "map_kpa", "maf_gs",
+            "throttle_pct", "timing_advance_deg", "fuel_trim_short_pct", "fuel_trim_long_pct", "ethanol_pct", "battery_v",
+            "fuel_level_pct", "baro_kpa", "engine_runtime_s", "mil_distance_km", "clear_distance_km"};
+
     public static final class Row {
         public final String label, value, unit, origin, status;
         public final State state;
@@ -54,9 +59,13 @@ public final class EngineInfo {
                 if (s == null) continue;
                 ObdMetrics.Row r = per.get(k).get(i);
                 if (r.tone == ObdMetrics.Tone.NONE || "—".equals(r.value)) continue;
-                long age = nowMs - s.timestampMs;
+                String key = i < KEYS.length ? KEYS[i] : null;
+                boolean held = key != null && s.stale.contains(key);        // valor segurado pelo provedor (OBD)
+                Long readAt = held ? s.readAtMs.get(key) : null;
+                long age = nowMs - (readAt != null ? readAt : s.timestampMs);
                 String origin = originText(s);
-                if (s.timestampMs > 0 && age >= 0 && age <= BoardModel.SNAPSHOT_MAX_AGE_MS) {
+                if (held && readAt == null) continue;                        // vencido sem instante de leitura: não afirmar idade
+                if (!held && s.timestampMs > 0 && age >= 0 && age <= BoardModel.SNAPSHOT_MAX_AGE_MS) {
                     best = new Row(r.label, r.value, r.unit, origin, origin + " • ao vivo", State.LIVE, r.tone);
                 } else if (s.timestampMs > 0 && age > BoardModel.SNAPSHOT_MAX_AGE_MS && age <= BoardModel.HOLD_MS) {
                     best = new Row(r.label, r.value, r.unit, origin, origin + " • vencido há " + BoardModel.ageText(age), State.STALE,

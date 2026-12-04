@@ -221,7 +221,7 @@ public class ObdExtendedDiagTest {
         assertTrue(r07.text, r07.text.contains("serviço não suportado"));
         assertTrue(r0a.isPending());
         d.poll(s, 1_000_000L + ExtendedDiag.CYCLE_MS, false);
-        assertEquals(1, d.sentLastRun());                 // só o 0A (pendente tenta de novo no ciclo; o 07 não)
+        assertEquals(2, d.sentLastRun());                 // só o 0A (pendente tenta de novo no ciclo; 0x78 é relido 1x; o 07 não)
         assertTrue(DtcHistory.load(st).isEmpty());        // NRC nunca vira "DTC"
     }
 
@@ -477,5 +477,102 @@ public class ObdExtendedDiagTest {
         assertEquals(0x22, p.readDtcs(0xFF, 0xFF, 1_030_000L).nrc);
         l.timeout = true;
         assertEquals(DiagResult.Status.TIMEOUT, p.safeReadDtcs(0xFF, 0xFF, 1_040_000L).status);
+    }
+
+    // ------------------------------------------------------------------ onda 2c: corrida da chave, orçamento, NRC 0x78
+    /** Chave que alterna a cada leitura: a leitura do provedor e a do ExtendedDiag nunca concordam. */
+    static final class FlipStore implements KeyValueStore {
+        int calls;
+        @Override public String getString(String k, String d) { return d; }
+        @Override public int getInt(String k, int d) { return d; }
+        @Override public boolean getBool(String k, boolean d) { return k.equals(ExtendedDiag.KEY) ? (calls++ % 2 == 1) : d; }
+    }
+
+    @Test public void alternarAChaveDuranteOPollNaoLancaBlocked() {
+        Elm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        p.attachExtendedDiag(new ExtendedDiag(new FlipStore(), null, NOPAUSE));
+        for (int i = 0; i < 30; i++) {
+            p.snapshot(1_000_000L + i * 1_000L);                  // não pode lançar ObdException.Blocked nem derrubar o polling
+            assertFalse(String.valueOf(p.lastInfo().status), "transport_error".equals(p.lastInfo().status));
+        }
+    }
+
+    @Test public void pollComChaveLidaDesligadaNaoEnviaMesmoSeAChaveLigou() {
+        MapStore st = new MapStore();
+        st.putBool(ExtendedDiag.KEY, true);                       // enabled() = true, mas o chamador leu "desligada"
+        Elm f = car();                                            // transporte com a guarda de 09/07/0A FECHADA
+        ExtendedDiag d = new ExtendedDiag(st, st, NOPAUSE);
+        d.poll(session(f), 1_000_000L, false, false, 1);
+        assertEquals(0, d.sentLastRun());
+        assertTrue(f.sent.isEmpty());
+    }
+
+    @Test public void orcamentoLimitaOCicloAmpliadoPorPassoDoNucleo() {
+        MapStore st = new MapStore();
+        st.putBool(ExtendedDiag.KEY, true);
+        Elm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        ExtendedDiag d = new ExtendedDiag(st, st, NOPAUSE);
+        p.attachExtendedDiag(d);
+        java.util.Set<String> sentExt = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < 12; i++) {
+            int before = f.sent.size();
+            p.snapshot(1_000_000L + i * 1_000L);
+            int ext = 0;
+            for (String c : f.sent.subList(before, f.sent.size())) if (Arrays.asList(ObdGuard.EXTENDED_LIST).contains(c)) { ext++; sentExt.add(c); }
+            assertTrue("passo " + i + ": " + ext + " comandos ampliados", ext <= ExtendedDiag.MAX_CMDS_PER_STEP);
+        }
+        assertEquals(6, sentExt.size());                          // o ciclo completo foi retomado ao longo dos passos
+        assertEquals(1, Collections_count(f.sent, "ATDPN"));
+        assertTrue(ExtendedDiag.latestSummary().contains("P0300"));
+    }
+
+    @Test public void pollPorPassoEnviaUmComandoERetomaOCiclo() {
+        MapStore st = new MapStore();
+        st.putBool(ExtendedDiag.KEY, true);
+        Elm f = car();
+        f.setExtendedDiag(true);
+        ExtendedDiag.clearLatest();
+        ExtendedDiag d = new ExtendedDiag(st, st, NOPAUSE);
+        ElmSession s = session(f);
+        for (int i = 0; i < 6; i++) {
+            assertEquals("", ExtendedDiag.latestSummary());       // resumo só no fim do ciclo
+            d.poll(s, 1_000_000L + i * 1_000L, false, true, 1);
+            assertEquals(1, d.sentLastRun());
+        }
+        assertEquals(Arrays.asList("ATDPN", "0900", "0904", "090A", "07", "0A"), f.sent);
+        assertTrue(d.results().get("0A").isOk());
+        assertFalse(ExtendedDiag.latestSummary().isEmpty());
+        d.poll(s, 1_000_000L + 7_000L, false, true, 1);           // ciclo seguinte só após CYCLE_MS
+        assertEquals(0, d.sentLastRun());
+    }
+
+    @Test public void nrc78EhRelidoUmaVezRespeitandoOOrcamento() {
+        MapStore st = new MapStore();
+        st.putBool(ExtendedDiag.KEY, true);
+        Elm f = car();
+        f.answers.put("0A", "7F 0A 78");
+        f.setExtendedDiag(true);
+        ExtendedDiag d = new ExtendedDiag(st, st, NOPAUSE);
+        ElmSession s = session(f);
+        for (int i = 0; i < 6; i++) d.poll(s, 1_000_000L + i * 1_000L, false, true, 1);   // ... 07, 0A (pendente)
+        assertTrue(d.results().get("0A").isPending());
+        assertEquals(1, Collections_count(f.sent, "0A"));
+        f.answers.put("0A", "4A 01 04 20");                       // a ECU respondeu depois
+        d.poll(s, 1_007_000L, false, true, 1);
+        assertEquals(1, d.sentLastRun());                         // 1 comando por passo, mesmo na releitura
+        assertTrue(d.results().get("0A").isOk());
+        assertEquals(2, Collections_count(f.sent, "0A"));
+        d.poll(s, 1_008_000L, false, true, 1);
+        assertEquals(0, d.sentLastRun());                         // nenhum 3o envio
+        // pendente de novo na releitura: vale como final (sem laço)
+        Elm g = car();
+        g.answers.put("0A", "7F 0A 78");
+        g.setExtendedDiag(true);
+        ExtendedDiag e = new ExtendedDiag(st, st, NOPAUSE);
+        e.poll(session(g), 2_000_000L, false, true, Integer.MAX_VALUE);
+        assertEquals(2, Collections_count(g.sent, "0A"));
+        assertTrue(e.results().get("0A").isPending());
     }
 }

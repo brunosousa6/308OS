@@ -65,7 +65,7 @@ public class ObdExtrasProviderTest {
         FakeElm f = car();
         Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
         VehicleSnapshot s = null;
-        for (int i = 0; i < 8; i++) s = p.snapshot(i * 70_000L);   // ciclos suficientes para o rodízio lento
+        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);   // ciclos de 1 s (realista; extras vencem em EXTRA_HOLD_MS), suficientes para o rodízio lento
         assertEquals(800f, s.rpm, 0.01f);
         assertEquals(35f, s.mapKpa, 0f);
         assertEquals(100f, s.ethanolPct, 0.5f);
@@ -146,5 +146,68 @@ public class ObdExtrasProviderTest {
         assertTrue(plan.extrasForCycle().contains(0x5C));
         assertTrue(plan.extrasForCycle().contains(0x01));
         assertFalse(new ObdPollPlan(null).hasExtras());
+    }
+
+    // ------------------------------------------------------------------ onda 2c: extras/holdRecent expiram e marcam stale
+    private static VehicleSnapshot warm(FakeElm f, Obd2VehicleProvider p, int cycles) {
+        VehicleSnapshot s = null;
+        for (int i = 0; i < cycles; i++) s = p.snapshot(i * 1_000L);
+        return s;
+    }
+
+    @Test public void extraQuePararDeResponderExpiraEFicaStaleAntes() {
+        FakeElm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        VehicleSnapshot s = warm(f, p, 12);
+        assertEquals(35f, s.mapKpa, 0f);
+        assertFalse(s.stale.contains("map_kpa"));                 // lido neste ciclo (fast): atual
+        f.answers.remove("010B");
+        f.answers.remove("0152");
+        VehicleSnapshot a = p.snapshot(15_000L);                  // 4+ s depois da última leitura: segurado, NÃO atual
+        assertEquals(35f, a.mapKpa, 0f);
+        assertTrue(a.stale.contains("map_kpa"));
+        assertTrue(a.readAtMs.get("map_kpa") <= 11_000L);
+        VehicleSnapshot b = p.snapshot(11_000L + Obd2VehicleProvider.EXTRA_HOLD_MS + 1);
+        assertNull(b.mapKpa);                                     // expirou: não volta com timestamp novo
+        assertFalse(b.stale.contains("map_kpa"));
+        assertNull(b.ethanolPct);
+    }
+
+    @Test public void holdRecentDoNucleoMarcaStaleEExpiraEmHoldMs() {
+        FakeElm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        VehicleSnapshot s = warm(f, p, 6);                        // última leitura em t = 5000
+        assertEquals(800f, s.rpm, 0.01f);
+        assertFalse(s.stale.contains("rpm"));
+        f.answers.remove("010C");
+        VehicleSnapshot a = p.snapshot(9_000L);                   // 4 s: segurado
+        assertEquals(800f, a.rpm, 0.01f);
+        assertTrue(a.stale.contains("rpm"));
+        assertEquals(5_000L, (long) a.readAtMs.get("rpm"));
+        // EngineInfo e BoardModel respeitam: "vencido", nunca "ao vivo"
+        java.util.List<VehicleSnapshot> src = new java.util.ArrayList<>();
+        src.add(a);
+        br.os308.shell.vehicle.EngineInfo.Row row = br.os308.shell.vehicle.EngineInfo.rows(src, 9_000L, null).get(0);
+        assertEquals(br.os308.shell.vehicle.EngineInfo.State.STALE, row.state);
+        assertTrue(row.status, row.status.contains("vencido") && !row.status.contains("ao vivo"));
+        br.os308.shell.vehicle.BoardModel m = new br.os308.shell.vehicle.BoardModel();
+        m.update(9_000L, a);
+        br.os308.shell.vehicle.SensorCharts c = new br.os308.shell.vehicle.SensorCharts();
+        c.feed(9_000L, m, a);
+        assertTrue(Float.isNaN(c.series(br.os308.shell.vehicle.SensorCharts.Kind.RPM).latest(9_000L, 3)));   // não vira amostra atual
+        assertTrue(Float.isNaN(c.series(br.os308.shell.vehicle.SensorCharts.Kind.MAP).latest(9_000L, 3)) == !f.answers.containsKey("010B"));
+        VehicleSnapshot b = p.snapshot(5_000L + Obd2VehicleProvider.HOLD_MS + 1);
+        assertNull(b.rpm);
+        assertFalse(b.stale.contains("rpm"));
+    }
+
+    @Test public void extrasSaoLimposNaReconexao() {
+        FakeElm f = car();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        warm(f, p, 12);
+        f.answers.remove("010B");
+        p.close();                                                // força nova conexão (ready=false)
+        VehicleSnapshot s = p.snapshot(13_000L);
+        assertNull(s.mapKpa);                                     // extra da conexão anterior não sobrevive
     }
 }

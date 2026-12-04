@@ -60,6 +60,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private final ObdPollPlan plan = new ObdPollPlan(null);
     private java.util.Set<Integer> lastMuted = java.util.Collections.emptySet();
     private final Map<String, Float> extra = new LinkedHashMap<>();
+    private final Map<String, Long> extraAt = new LinkedHashMap<>();
+    /**
+     * Validade de um extra (PID do rodízio lento é lido a cada N ciclos, então é maior que {@link #HOLD_MS}); acima disso
+     * o valor some em vez de voltar em todo snapshot com timestamp novo.
+     */
+    public static final long EXTRA_HOLD_MS = 30_000;
     private List<String> dtcCodes;
     private long lastDtcMs = Long.MIN_VALUE / 2;
     static final long DTC_EVERY_MS = 60_000;
@@ -97,7 +103,19 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private final Map<String, Float> coreLast = new LinkedHashMap<>();
     private final Map<String, Long> coreAt = new LinkedHashMap<>();
 
-    private void holdRecent(Map<String, Float> values, long nowMs) {
+    /** Remove extras vencidos (ou "do futuro" se o relógio voltou) e limpa tudo numa reconexão/queda do enlace. */
+    private void expireExtra(long nowMs) {
+        java.util.Iterator<Map.Entry<String, Long>> it = extraAt.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Long> e = it.next();
+            long age = nowMs - e.getValue();
+            if (age < 0 || age > EXTRA_HOLD_MS) { extra.remove(e.getKey()); it.remove(); }
+        }
+    }
+
+    private void clearExtras() { extra.clear(); extraAt.clear(); }
+
+    private void holdRecent(Map<String, Float> values, long nowMs, Map<String, Long> staleAt) {
         for (Map.Entry<String, Float> e : values.entrySet()) {
             coreLast.put(e.getKey(), e.getValue());
             coreAt.put(e.getKey(), nowMs);
@@ -106,7 +124,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             String k = e.getKey();
             if (values.containsKey(k)) continue;
             Long at = coreAt.get(k);
-            if (at != null && nowMs - at >= 0 && nowMs - at <= HOLD_MS) values.put(k, e.getValue());
+            if (at != null && nowMs - at >= 0 && nowMs - at <= HOLD_MS) {
+                values.put(k, e.getValue());
+                if (nowMs - at > BoardModel.SNAPSHOT_MAX_AGE_MS) staleAt.put(k, at);   // segurado: não é leitura atual
+            }
         }
     }
 
@@ -245,6 +266,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private void ensureReady() {
         if (ready) return;
         discoveryDone = false;                 // nova conexão: redescobre os PIDs suportados
+        clearExtras();                         // extras da conexão anterior não valem na nova
         if (ext != null) ext.newConnection();
         transport.open();
         session.init();
@@ -263,6 +285,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             Map<String, String> failed = new LinkedHashMap<>();
             String status = "ok", detail = null;
             java.util.Set<Integer> answered = new java.util.HashSet<>(), missed = new java.util.HashSet<>();
+            Map<String, Long> staleAt = new LinkedHashMap<>();
             try {
                 ensureReady();
                 int timeoutsInRow = 0;
@@ -312,30 +335,44 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 status = "transport_error";
                 detail = ex.getMessage();
                 ready = false;
+                clearExtras();
                 transport.close();
             }
             if (!values.isEmpty()) timeoutCycles = 0;
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
-            holdRecent(values, nowMs);
+            holdRecent(values, nowMs, staleAt);
+            expireExtra(nowMs);
             if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {
                 try {
                     pollExtras(nowMs);
                 } catch (ObdException.Timeout ex) {
                     onTimeoutCycle();                    // extras nunca derrubam o status do conjunto básico
+                } catch (ObdException.Blocked ex) {      // defesa em profundidade: a guarda recusou; nunca derruba o polling
+                    transport.setExtendedDiag(false);
+                    ExtendedDiag.clearLatest();
                 } catch (ObdException.Transport ex) {
                     status = "transport_error";
                     detail = ex.getMessage();
                     ready = false;
+                    clearExtras();
                     transport.close();
                 }
             }
-            values.putAll(extra);
+            for (Map.Entry<String, Float> e : extra.entrySet()) {
+                values.put(e.getKey(), e.getValue());
+                Long at = extraAt.get(e.getKey());
+                if (at != null && nowMs - at > BoardModel.SNAPSHOT_MAX_AGE_MS) staleAt.put(e.getKey(), at);
+            }
 
             VehicleSnapshot s = new VehicleSnapshot();
             s.timestampMs = nowMs;
             s.simulated = transport.isSimulated();
             s.source = s.simulated ? SOURCE_REPLAY : SOURCE_REAL;
             apply(s, values);
+            for (Map.Entry<String, Long> e : staleAt.entrySet()) {   // valores segurados: não "ao vivo" (HOLD_MS > 3 s)
+                s.stale.add(e.getKey());
+                s.readAtMs.put(e.getKey(), e.getValue());
+            }
             if (dtcCodes != null) s.dtcCodes = new ArrayList<>(dtcCodes);
             Alerts.evaluate(s);
             Collections.sort(okPids);
@@ -386,7 +423,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         for (int pid : plan.extrasForCycle()) {
             ElmSession.Reply r = session.send(ObdGuard.cmdFor(pid));
             Obd2Decoder.Value v = ElmSession.decodeReply(r);
-            if (v != null) extra.put(v.signal, v.value);
+            if (v != null) { extra.put(v.signal, v.value); extraAt.put(v.signal, nowMs); }
         }
         Float mon = extra.get("monitor_status");
         boolean hasCodes = mon != null && Obd2Decoder.dtcCount(mon.intValue()) > 0;
@@ -400,7 +437,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (ext != null) {
             boolean on = ext.enabled();
             transport.setExtendedDiag(on);          // a guarda só aceita 09/07/0A/ATDPN com a chave ligada
-            if (on) ext.poll(session, nowMs, transport.isSimulated());
+            if (on) ext.poll(session, nowMs, transport.isSimulated(), true, ExtendedDiag.MAX_CMDS_PER_STEP);
             else ExtendedDiag.clearLatest();
         }
     }

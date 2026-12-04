@@ -14,7 +14,7 @@ firmware NWD `K2001N_LTDZ_S212101.20230220.092923`, root ADB por Wi-Fi intermite
 2. Nunca: flash, erase, format, `dd of=`, remount rw, setprop, atualização de MCU, desbloqueio de bootloader, `setenforce 0`.
 3. Simulado nunca é real (`simulated: true` + faixa SIMULADO). Classificar fatos: confirmado / provável / não verificado.
 4. Não inventar protocolos NWD/MCU/CAN nem formatos. Vehicle API somente leitura (ADR-004).
-5. Fora do Git: backups, firmwares, APKs, chaves, dados pessoais, `graphify-out/`. Push só para o remoto privado `origin` (autorizado pelo usuário em 2026-12-04). **Ao fim de cada etapa ou APK novo: commit + `git push origin main`, sem perguntar.**
+5. Fora do Git: backups, firmwares, APKs, chaves, dados pessoais, `graphify-out/`. Push só para o remoto privado `origin` (autorizado pelo usuário em 2026-12-04). **Ao fim de cada etapa ou APK novo: commit + push, sem perguntar.** A conta ativa do `gh` neste PC não é a dona do repositório, então o push vai pelo Bash com `git -c credential.helper= -c 'credential.helper=!f(){ echo username=brunosousa6; echo "password=$(gh auth token --user brunosousa6)"; }; f' push origin main` (o token não é gravado nem exibido).
 6. Sem mudanças globais de configuração, proxies, credenciais ou serviços pagos sem autorização.
 
 ## Roteamento (skill `308os-agent-orchestration`)

@@ -41,6 +41,8 @@ public final class VehicleSnapshot {
      * declarados indisponíveis pela fonte ou nunca recebidos (no_data). Vazios para provedores que não os distinguem.
      */
     public final Set<String> stale = new LinkedHashSet<>();
+    /** Instante real da leitura (ms) dos ids em {@link #stale} cujo valor foi SEGURADO no campo (só OBD-II); ausente = n/d. */
+    public final java.util.Map<String, Long> readAtMs = new java.util.LinkedHashMap<>();
     public final Set<String> unavailable = new LinkedHashSet<>();
     public final Set<String> noData = new LinkedHashSet<>();
 

@@ -406,6 +406,7 @@ public final class BoardModel {
     /** Valor direto do snapshot (já em km/L quando consumo). null = sem valor válido. */
     private static Double directValue(Metric m, Src s, Double speedLive) {
         VehicleSnapshot v = s.s;
+        if (v.stale.contains(m.signalId)) return null;   // valor segurado pelo provedor (OBD): não é leitura atual
         Double x;
         switch (m) {
             case SPEED: x = Consumption.d(v.speedKmh); break;

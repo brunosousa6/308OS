@@ -82,4 +82,17 @@ public class SeriesBufferTest {
         b.push(T0, 1f);
         assertEquals(1, b.window(T0, 5000, out));   // limitada a out.length, sem exceção
     }
+
+    @Test public void relogioParaTrasDescartaAmostrasFuturas() {
+        SeriesBuffer b = new SeriesBuffer();
+        for (int i = 0; i < 20; i++) b.push(T0 + i * 1000L, 10f + i);
+        b.push(T0 - 600_000L, 99f);                               // relógio voltou 10 min
+        float[] out = new float[10];
+        assertEquals(1, b.window(T0 - 600_000L, 10, out));        // só a amostra nova
+        assertEquals(99f, b.latest(T0 - 600_000L, 3), 0f);
+        assertEquals(0, b.window(T0 + 19_000L, 10, out));         // nada "do futuro" na janela antiga
+        b.push(T0 - 600_000L + 1000L, 100f);                      // jitter pequeno para trás (<= 2 s) não limpa
+        b.push(T0 - 600_000L + 500L, 101f);
+        assertEquals(100f, b.latest(T0 - 600_000L + 1000L, 0), 0f);
+    }
 }

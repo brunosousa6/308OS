@@ -63,6 +63,7 @@ public final class ExtendedDiag {
         lastCycleMs = Long.MIN_VALUE / 2;
         unsupported.clear();
         results.clear();
+        queue.clear();
     }
 
     public synchronized Map<String, DiagResult> results() { return new LinkedHashMap<>(results); }
@@ -75,59 +76,79 @@ public final class ExtendedDiag {
         if (store != null && enabled()) DtcHistory.record(store, DtcHistory.Kind.STORED, codes, nowMs, DtcHistory.ORIGIN_ELM, simulated);
     }
 
-    /**
-     * Um passo do diagnóstico ampliado. Não faz nada com a chave desligada nem antes de {@link #CYCLE_MS} desde o ciclo
-     * anterior. Lança só {@link ObdException.Transport} (queda do link); timeouts viram resultado TIMEOUT.
-     */
+    /** Comandos por passo quando chamado pelo provedor: o núcleo (velocidade/RPM) nunca espera mais que 1 comando ampliado. */
+    public static final int MAX_CMDS_PER_STEP = 1;
+
+    /** Comandos do ciclo ainda por enviar (o ciclo é retomado no passo seguinte) e 0x78 já relidos neste ciclo. */
+    private final java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    private final Set<String> retried = new LinkedHashSet<>();
+    private int cycleTimeouts;
+
+    /** Ciclo completo de uma vez (sem orçamento): usado por testes e leitores avulsos. */
     public synchronized void poll(ElmSession s, long nowMs, boolean simulated) {
+        poll(s, nowMs, simulated, enabled(), Integer.MAX_VALUE);
+    }
+
+    /**
+     * Um passo do diagnóstico ampliado. {@code on} é a chave lida UMA vez pelo chamador (a mesma que liberou a guarda do
+     * transporte; evita corrida com {@link #enabled()}). Envia no máximo {@code maxCmds} comandos e retoma o ciclo na
+     * chamada seguinte. Só inicia ciclo novo {@link #CYCLE_MS} após o anterior. Lança só {@link ObdException.Transport};
+     * timeouts viram resultado TIMEOUT. NRC 0x78 (resposta pendente) é relido UMA vez no ciclo, respeitando o orçamento.
+     */
+    public synchronized void poll(ElmSession s, long nowMs, boolean simulated, boolean on, int maxCmds) {
         sentLastRun = 0;
-        if (!enabled()) return;
-        if (nowMs - lastCycleMs < CYCLE_MS) return;
-        lastCycleMs = nowMs;
-        int[] timeouts = {0};
-        if (!oneShotDone) {
-            oneShotDone = true;
-            results.put("ATDPN", run(s, "ATDPN", timeouts));
-            DiagResult sup = run(s, "0900", timeouts);
-            results.put("0900", sup);
-            if (sup.isOk()) {
-                Set<Integer> pids = supportedMode09(sup);
+        if (!on) { queue.clear(); return; }
+        if (queue.isEmpty()) {
+            if (nowMs < lastCycleMs) lastCycleMs = Long.MIN_VALUE / 2;   // relógio voltou (sem RTC): não travar o ciclo
+            if (nowMs - lastCycleMs < CYCLE_MS) return;
+            lastCycleMs = nowMs;
+            cycleTimeouts = 0;
+            retried.clear();
+            if (!oneShotDone) { oneShotDone = true; queue.add("ATDPN"); queue.add("0900"); }
+            for (String cmd : new String[] {"07", "0A"}) if (!unsupported.contains(cmd)) queue.add(cmd);
+        }
+        while (!queue.isEmpty() && sentLastRun < maxCmds) step(s, queue.poll(), nowMs, simulated);
+        if (queue.isEmpty()) latest = summaryText(simulated);
+    }
+
+    private void step(ElmSession s, String cmd, long nowMs, boolean simulated) {
+        DiagResult r = run(s, cmd);
+        results.put(cmd, r);
+        if (r.isPending() && retried.add(cmd)) { queue.addFirst(cmd); return; }
+        if (cmd.equals("0900")) {
+            if (r.isOk()) {
+                Set<Integer> pids = supportedMode09(r);
+                java.util.ArrayList<String> go = new java.util.ArrayList<>();
                 for (int pid : new int[] {0x04, 0x0A}) {
-                    String cmd = String.format(Locale.ROOT, "09%02X", pid);
-                    if (!pids.contains(pid)) { results.put(cmd, DiagResult.of(DiagResult.Status.UNSUPPORTED, "PID não anunciado em 09 00")); continue; }
-                    results.put(cmd, run(s, cmd, timeouts));
+                    String c = String.format(Locale.ROOT, "09%02X", pid);
+                    if (pids.contains(pid)) go.add(c);
+                    else results.put(c, DiagResult.of(DiagResult.Status.UNSUPPORTED, "PID não anunciado em 09 00"));
                 }
+                for (int i = go.size() - 1; i >= 0; i--) queue.addFirst(go.get(i));
             } else {
-                String why = "modo 09 indisponível (" + sup.status + ")";
+                String why = "modo 09 indisponível (" + r.status + ")";
                 results.put("0904", DiagResult.of(DiagResult.Status.UNSUPPORTED, why));
                 results.put("090A", DiagResult.of(DiagResult.Status.UNSUPPORTED, why));
             }
+        } else if ((cmd.equals("07") || cmd.equals("0A")) && r.isOk() && store != null) {
+            DtcHistory.record(store, cmd.equals("07") ? DtcHistory.Kind.PENDING : DtcHistory.Kind.PERMANENT, r.codes, nowMs,
+                    DtcHistory.ORIGIN_ELM, simulated);
         }
-        for (String cmd : new String[] {"07", "0A"}) {
-            if (unsupported.contains(cmd)) continue;
-            DiagResult r = run(s, cmd, timeouts);
-            results.put(cmd, r);
-            if (r.isOk() && store != null) {
-                DtcHistory.record(store, cmd.equals("07") ? DtcHistory.Kind.PENDING : DtcHistory.Kind.PERMANENT, r.codes, nowMs,
-                        DtcHistory.ORIGIN_ELM, simulated);
-            }
-        }
-        latest = summaryText(simulated);
     }
 
     /** Envia um comando (com pausa, timeout curto, SEM reenvio) e classifica a resposta. */
-    private DiagResult run(ElmSession s, String cmd, int[] timeouts) {
-        if (timeouts[0] >= 2) return DiagResult.of(DiagResult.Status.TIMEOUT, "ciclo abortado após 2 timeouts seguidos");
+    private DiagResult run(ElmSession s, String cmd) {
+        if (cycleTimeouts >= 2) return DiagResult.of(DiagResult.Status.TIMEOUT, "ciclo abortado após 2 timeouts seguidos");
         if (sentLastRun > 0) pause.pause(GAP_MS);
         sentLastRun++;
         ElmSession.Reply r;
         try {
             r = s.send(cmd, CMD_TIMEOUT_MS, 0);
         } catch (ObdException.Timeout ex) {
-            timeouts[0]++;
+            cycleTimeouts++;
             return DiagResult.of(DiagResult.Status.TIMEOUT, ex.getMessage());
         }
-        timeouts[0] = 0;
+        cycleTimeouts = 0;
         DiagResult d = classify(cmd, r);
         if (d.isNotSupported() || (d.status == DiagResult.Status.NO_DATA && cmd.startsWith("09"))) unsupported.add(cmd);
         return d;

@@ -11,18 +11,24 @@ public final class SeriesBuffer {
 
     private final float[] val = new float[CAPACITY];
     private final long[] sec = new long[CAPACITY];
+    private long lastSec = Long.MIN_VALUE;
+    /** Relógio que volta mais que isto (central sem RTC) descarta a linha do tempo anterior. */
+    static final long BACKWARD_TOLERANCE_S = 2;
 
     public SeriesBuffer() { clear(); }
 
     public synchronized void clear() {
         java.util.Arrays.fill(sec, Long.MIN_VALUE);
         java.util.Arrays.fill(val, Float.NaN);
+        lastSec = Long.MIN_VALUE;
     }
 
     /** Guarda a amostra no segundo de {@code nowMs}. NaN/infinito é ignorado (a casa fica lacuna). Sem alocação. */
     public synchronized void push(long nowMs, float v) {
         if (Float.isNaN(v) || Float.isInfinite(v) || nowMs < 0) return;
         long s = nowMs / 1000;
+        if (lastSec != Long.MIN_VALUE && lastSec - s > BACKWARD_TOLERANCE_S) clear();   // relógio voltou: nada "do futuro"
+        if (s > lastSec) lastSec = s;
         int i = (int) (s % CAPACITY);
         val[i] = v;
         sec[i] = s;

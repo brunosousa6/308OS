@@ -99,15 +99,28 @@ public final class ObdScreen extends Screen {
     }
 
     /** Diagnóstico ampliado (experimental): resumo do último ciclo + últimos DTC do histórico persistido. Oculto com a chave desligada. */
+    private long extAtMs = Long.MIN_VALUE / 2;
+    private String extRaw = null, extSummary = null, extHistText = "";
+
     private void showExtended() {
-        if (!ExtendedDiag.enabled(host.prefs())) { ext.setVisibility(View.GONE); return; }
-        StringBuilder sb = new StringBuilder();
+        if (!ExtendedDiag.enabled(host.prefs())) { ext.setVisibility(View.GONE); extSummary = null; return; }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - extAtMs < 1000 && ext.getVisibility() == View.VISIBLE) return;   // no máx. 1x/s (nada de String por snapshot)
+        extAtMs = now;
+        String raw = host.prefs().getString(DtcHistory.KEY, "");
+        if (!raw.equals(extRaw)) {           // histórico só é relido/parseado quando o texto persistido muda
+            extRaw = raw;
+            List<DtcHistory.Entry> h = DtcHistory.load(host.prefs());
+            StringBuilder hb = new StringBuilder("\nHistórico de DTC: ").append(h.isEmpty() ? "vazio" : h.size() + " registro(s)");
+            for (int i = 0; i < h.size() && i < 2; i++) hb.append("\n  ").append(DtcHistory.describe(h.get(i)));
+            extHistText = hb.toString();
+            extSummary = null;
+        }
         String sum = ExtendedDiag.latestSummary();
-        sb.append(sum.isEmpty() ? "Diagnóstico ampliado (experimental): aguardando leitura do adaptador" : sum);
-        List<DtcHistory.Entry> h = DtcHistory.load(host.prefs());
-        sb.append("\nHistórico de DTC: ").append(h.isEmpty() ? "vazio" : h.size() + " registro(s)");
-        for (int i = 0; i < h.size() && i < 2; i++) sb.append("\n  ").append(DtcHistory.describe(h.get(i)));
-        ext.setText(sb.toString());
+        if (!sum.equals(extSummary)) {
+            extSummary = sum;
+            ext.setText((sum.isEmpty() ? "Diagnóstico ampliado (experimental): aguardando leitura do adaptador" : sum) + extHistText);
+        }
         ext.setVisibility(View.VISIBLE);
     }
 

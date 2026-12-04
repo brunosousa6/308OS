@@ -198,8 +198,8 @@ public final class MaintenanceScreen extends Screen {
         }
         long now = System.currentTimeMillis();
         Double odo = BoardFeed.get().model().odometerKm(now);   // só hodômetro REAL e atual; senão o km fica em branco
-        plan.update(cur.withLast(odo == null ? null : Double.valueOf(Math.round(odo)), now));
-        toast(odo == null ? "Data registrada; sem hodômetro real agora: informe o km no campo e salve" : "Registrado com o hodômetro atual");
+        plan.update(MaintenancePlan.markDone(cur, odo, now));   // sem odômetro real mantém o km anterior
+        toast(odo == null ? "Data registrada; sem hodômetro real agora (km anterior mantido): informe o km no campo e salve" : "Registrado com o hodômetro atual");
         select(cur.id);
     }
 

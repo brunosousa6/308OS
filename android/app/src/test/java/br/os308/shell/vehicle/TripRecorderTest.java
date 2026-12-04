@@ -161,4 +161,42 @@ public class TripRecorderTest {
             assertFalse(r.active());
         }
     }
+
+    @Test public void viagemRestauradaSobreviveAoPrimeiroFeedSimulado() {
+        TripRecorder a = rec(new ArrayList<>());
+        long t = drive(a, T0, 60, 50.0, false);
+        String saved = a.save();
+        assertNotNull(saved);
+        List<TripHistory.Entry> out = new ArrayList<>();
+        TripRecorder r = rec(out);
+        assertTrue(r.restore(saved));
+        r.feed(t + 1000, 40.0, 8.0, 30.0, true, false, TripHistory.SRC_CAN, null);   // flavor eval: feed simulado primeiro
+        assertTrue(r.active());                                                    // não descartada
+        assertEquals(saved, r.save());                                             // e intacta (simulado não a toca)
+        r.feed(t + 2000, 50.0, 8.0, 30.0, false, false, TripHistory.SRC_CAN, null);   // dado real: segue
+        assertTrue(r.active());
+        // viagem NÃO restaurada continua sendo descartada por dado simulado
+        TripRecorder n = rec(new ArrayList<>());
+        drive(n, T0, 30, 50.0, false);
+        n.feed(T0 + 40_000, 40.0, 8.0, 30.0, true, false, null, null);
+        assertFalse(n.active());
+        // e depois de receber dado real, uma restaurada passa a ser descartada como qualquer outra
+        r.feed(t + 3000, 40.0, 8.0, 30.0, true, false, null, null);
+        assertFalse(r.active());
+        assertTrue(out.isEmpty());
+    }
+
+    @Test public void relogioParaTrasFechaAViagemSemTravar() {
+        List<TripHistory.Entry> out = new ArrayList<>();
+        TripRecorder r = rec(out);
+        long t = drive(r, T0, 60, 50.0, false);
+        assertTrue(r.active());
+        r.feed(T0 - 3_600_000L, 0.0, 8.0, 30.0, false, false, TripHistory.SRC_CAN, null);   // RTC zerou: relógio uma hora atrás
+        assertFalse(r.active());
+        assertEquals(1, out.size());
+        assertTrue(out.get(0).endMs >= out.get(0).startMs);
+        // e uma viagem nova no relógio novo funciona normalmente
+        drive(r, T0 - 3_000_000L, 30, 50.0, false);
+        assertTrue(r.active());
+    }
 }

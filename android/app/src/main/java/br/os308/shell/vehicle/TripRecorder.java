@@ -19,6 +19,8 @@ public final class TripRecorder {
     private final TripEstimator est = new TripEstimator();
     private Sink sink;
     private boolean active;
+    /** Viagem aberta restaurada de uma sessão anterior que ainda não recebeu dado real nesta sessão. */
+    private boolean restored;
     private long startMs, lastMovingMs;
     private String src = TripHistory.SRC_OTHER;
     private Boolean prevAcc;
@@ -42,6 +44,7 @@ public final class TripRecorder {
      */
     public void feed(long nowMs, Double speed, Double maf, Double ethanol, boolean sim, boolean cutoff, String speedSrc, Boolean acc) {
         if (sim) {
+            if (active && restored) return;   // restaurada: dado simulado nunca a toca nem a descarta (separado do real)
             drop();
             prevAcc = null;
             return;
@@ -49,7 +52,9 @@ public final class TripRecorder {
         boolean accOff = Boolean.FALSE.equals(acc) && Boolean.TRUE.equals(prevAcc);
         if (acc != null) prevAcc = acc;
         if (active) {
-            if (nowMs - lastMovingMs > END_IDLE_MS) finishAtLastMoving();
+            restored = false;                 // primeiro dado real: segue o fluxo normal
+            if (nowMs < lastMovingMs) finishAtLastMoving();   // relógio voltou (sem RTC): fecha no último movimento, sem travar
+            else if (nowMs - lastMovingMs > END_IDLE_MS) finishAtLastMoving();
             else if (accOff && (speed == null || speed <= MOVING_KMH)) finish(nowMs);
         }
         if (!active) {
@@ -97,6 +102,7 @@ public final class TripRecorder {
 
     private void drop() {
         active = false;
+        restored = false;
         est.reset();
         startMs = lastMovingMs = 0;
         snapKm = snapFuel = snapBase = 0;
@@ -126,6 +132,7 @@ public final class TripRecorder {
             est.reset();
             if (!est.restore(p[8] + ";" + p[9] + ";" + p[10] + ";" + p[11] + ";" + p[12])) return false;
             active = true;
+            restored = true;
             startMs = st;
             lastMovingMs = lm;
             src = p[3];

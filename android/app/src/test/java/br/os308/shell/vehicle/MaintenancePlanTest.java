@@ -133,4 +133,21 @@ public class MaintenancePlanTest {
             assertEquals(bad, -1, MaintenancePlan.parseDate(bad));
         }
     }
+
+    @Test public void feitoAgoraSemOdometroMantemOKmAnterior() {
+        MaintenancePlan.Item cur = item(10000, 12, 50000.0, NOW - 100 * DAY);
+        MaintenancePlan.Item n = MaintenancePlan.markDone(cur, null, NOW);
+        assertEquals(50000.0, n.lastKm, 0.0);                     // não apaga com null
+        assertEquals(NOW, n.lastMs);
+        MaintenancePlan.Item o = MaintenancePlan.markDone(cur, 52345.6, NOW);
+        assertEquals(52346.0, o.lastKm, 0.0);
+        assertNull(MaintenancePlan.markDone(item(10000, 12, null, 0), null, NOW).lastKm);   // sem anterior: continua em branco
+    }
+
+    @Test public void relogioAtrasDaUltimaManutencaoNuncaGeraDiasNegativos() {
+        MaintenancePlan.Status s = MaintenancePlan.evaluate(item(null, 12, null, NOW + 400 * DAY), null, NOW);
+        assertEquals(MaintenancePlan.Level.INVALID, s.level);
+        assertNull(s.remainingDays);
+        assertTrue(s.dateNote, s.dateNote.contains("relógio"));
+    }
 }

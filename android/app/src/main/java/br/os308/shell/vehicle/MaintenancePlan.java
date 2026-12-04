@@ -232,7 +232,7 @@ public final class MaintenancePlan {
         } else if (it.lastMs <= 0) {
             dateNote = "sem data do último serviço";
         } else if (it.lastMs > nowMs) {
-            dateNote = "data do último serviço no futuro";
+            dateNote = "data do último serviço no futuro (relógio da central atrás? sem RTC)"; // nunca dias negativos
             invalid = true;
         } else {
             remDays = daysBetween(nowMs, addMonths(it.lastMs, it.intervalMonths));
@@ -249,6 +249,14 @@ public final class MaintenancePlan {
             lvl = Level.OK;
         }
         return new Status(it, lvl, remKm, remDays, kmNote, dateNote);
+    }
+
+    /**
+     * "Feito agora": data = agora; km = hodômetro REAL atual arredondado. Sem hodômetro real (null) MANTÉM o km do último
+     * serviço anterior (nunca apaga com null).
+     */
+    public static Item markDone(Item cur, Double odoKm, long nowMs) {
+        return cur.withLast(odoKm == null ? cur.lastKm : Double.valueOf(Math.round(odoKm)), nowMs);
     }
 
     /** Todos os itens avaliados. */

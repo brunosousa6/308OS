@@ -78,9 +78,16 @@ public final class ChartsScreen extends Screen {
 
     @Override public void onShow() { if (chart != null) refresh(); }
 
-    @Override public void onVehicle(VehicleSnapshot s) { if (chart != null) refresh(); }
+    private long lastRefreshMs = Long.MIN_VALUE / 2;
+
+    /** No máx. 1x/s (a série tem 1 amostra por segundo; refazer textos a cada snapshot só aloca String à toa). */
+    @Override public void onVehicle(VehicleSnapshot s) {
+        if (chart == null || android.os.SystemClock.elapsedRealtime() - lastRefreshMs < 1000) return;
+        refresh();
+    }
 
     private void refresh() {
+        lastRefreshMs = android.os.SystemClock.elapsedRealtime();
         for (int i = 0; i < kindBtn.length; i++) styleBtn(kindBtn[i], i == kind);
         for (int i = 0; i < winBtn.length; i++) styleBtn(winBtn[i], i == win);
         SensorCharts.Kind k = SensorCharts.Kind.values()[kind];
