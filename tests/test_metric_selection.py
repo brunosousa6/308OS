@@ -20,6 +20,14 @@ def java_const(file, name):
     return float(m.group(1).replace("_", ""))
 
 
+def java_default(key):
+    """Valor padrão de VehicleProfile.DEFAULTS.put("key", valor)."""
+    txt = (VEH / "VehicleProfile.java").read_text(encoding="utf-8")
+    m = re.search(r'DEFAULTS\.put\("' + re.escape(key) + r'",\s*([-0-9_.]+)\)', txt)
+    assert m, f"{key} não encontrado em VehicleProfile.java"
+    return float(m.group(1).replace("_", ""))
+
+
 class TestMetricSelection(unittest.TestCase):
     MS = CONTRACT["metric_selection"]
 
@@ -57,8 +65,9 @@ class TestMetricSelection(unittest.TestCase):
         c, e = self.MS["consumption"], self.MS["estimation"]
         self.assertEqual(c["min_l100"], java_const("Consumption.java", "MIN_L100"))
         self.assertEqual(c["stopped_kmh"], java_const("Consumption.java", "STOPPED_KMH"))
-        self.assertEqual(e["afr"], java_const("TripEstimator.java", "AFR"))
-        self.assertEqual(e["fuel_density_g_per_l"], java_const("TripEstimator.java", "FUEL_DENSITY_G_PER_L"))
+        # AFR e densidade saíram do TripEstimator para o perfil do veículo (a89d6c4): premissa = gasolina A pura
+        self.assertEqual(e["afr"], java_default("fuel.gasoline_a.afr"))
+        self.assertEqual(e["fuel_density_g_per_l"], java_default("fuel.gasoline_a.density_g_per_l"))
         self.assertEqual(e["min_base_km"], java_const("TripEstimator.java", "MIN_BASE_KM"))
         self.assertEqual(e["max_gap_ms"], java_const("TripEstimator.java", "MAX_GAP_MS"))
         # mesma premissa do provider simulado Java e do Python (maf / 14.7 / 740 * 3600)
