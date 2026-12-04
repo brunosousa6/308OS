@@ -21,6 +21,7 @@ import br.os308.shell.vehicle.BtBonded;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.ExtendedDiag;
 import br.os308.shell.vehicle.FuelLog;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProfile;
@@ -128,6 +129,20 @@ public final class SettingsScreen extends Screen {
         btBox = ui.col();
         left.addView(btBox, ui.matchW());
         refreshObdStatus();
+        // Diagnóstico ampliado (experimental): ATDPN, modo 09 (00/04/0A), modo 07 e 0A; só leitura; DESLIGADO por padrão
+        TextView xd = ui.button("", ExtendedDiag.enabled(host.prefs()), null);
+        Runnable xdPaint = () -> {
+            boolean on = ExtendedDiag.enabled(host.prefs());
+            xd.setText("Diagnóstico ampliado (experimental): " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(xd, on);
+        };
+        xd.setOnClickListener(v -> {
+            host.prefs().putBool(ExtendedDiag.KEY, !ExtendedDiag.enabled(host.prefs()));
+            xdPaint.run();
+        });
+        xdPaint.run();
+        left.addView(xd, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Só leitura (ATDPN, modo 09, DTC pendentes 07 e permanentes 0A). Não verificado no carro; nunca apaga códigos."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Viagem original (NWD)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView tl = ui.button("", host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false), null);
         Runnable paint = () -> {

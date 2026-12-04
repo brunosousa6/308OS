@@ -120,7 +120,7 @@ public final class ElmSession {
     public Reply send(String cmd) { return send(cmd, timeoutMs, retries); }
 
     public Reply send(String cmd, long tmoMs, int nRetries) {
-        String norm = ObdGuard.check(cmd); // guarda antes de qualquer E/S
+        String norm = ObdGuard.check(cmd, transport.isExtendedDiag()); // guarda antes de qualquer E/S
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {

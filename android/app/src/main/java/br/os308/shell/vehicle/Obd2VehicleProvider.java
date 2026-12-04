@@ -63,6 +63,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private List<String> dtcCodes;
     private long lastDtcMs = Long.MIN_VALUE / 2;
     static final long DTC_EVERY_MS = 60_000;
+    /** Diagnóstico ampliado (experimental, chave desligada por padrão); null = recurso ausente (comportamento original). */
+    private ExtendedDiag ext;
+    public void attachExtendedDiag(ExtendedDiag e) { ext = e; }
 
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
     public Obd2VehicleProvider() { this(null); }
@@ -158,9 +161,11 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     /** Chaves: obd_transport (tcp|bt), obd_bt_addr, obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. */
     public static Obd2VehicleProvider fromPrefs(KeyValueStore prefs) {
-        return fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
+        Obd2VehicleProvider p = fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
                 prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
                 prefs.getInt("obd_tcp_port", TcpTransport.DEFAULT_PORT));
+        p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
+        return p;
     }
 
     @Override public String id() { return "obd2"; }
@@ -240,6 +245,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private void ensureReady() {
         if (ready) return;
         discoveryDone = false;                 // nova conexão: redescobre os PIDs suportados
+        if (ext != null) ext.newConnection();
         transport.open();
         session.init();
         ready = true;
@@ -389,6 +395,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             lastDtcMs = nowMs;
             ElmSession.Reply r = session.send(ObdGuard.READ_DTC);
             dtcCodes = Obd2Decoder.parseDtcs(r.lines);
+            if (ext != null) ext.recordStored(dtcCodes, nowMs, transport.isSimulated());   // histórico: só com a chave ligada
+        }
+        if (ext != null) {
+            boolean on = ext.enabled();
+            transport.setExtendedDiag(on);          // a guarda só aceita 09/07/0A/ATDPN com a chave ligada
+            if (on) ext.poll(session, nowMs, transport.isSimulated());
+            else ExtendedDiag.clearLatest();
         }
     }
 

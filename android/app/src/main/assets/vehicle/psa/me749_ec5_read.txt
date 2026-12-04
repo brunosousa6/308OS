@@ -1,0 +1,216 @@
+# ME749_EC5 - subconjunto SOMENTE LEITURA de vehicle/psa/me749_ec5_diag.json (extraido sem edicao).
+# Fonte: PSA-RE por prototux e colaboradores (https://github.com/prototux/PSA-RE), commit 67f7581e7622410efdbb29c7eda3b86982b9b450, licenca Apache-2.0 (ver vehicle/psa/LICENSE-PSA-RE).
+# Alteracao: formato reduzido (somente id/nome/tamanho dos LIDs de leitura e nomes de DTC). Documentado no PSA-RE; NAO validado no veiculo.
+# Nao ha escrita, rotinas, ioctls, reset, seguranca nem apagar DTC aqui (secao 'forbidden' do JSON nao e copiada).
+# Formato: SVC|id|nome  ;  LID|id|nome|tipo|bytes  ;  DTC|codigo|nome_en
+SVC|0x17|READ_STATUS_OF_DIAGNOSTIC_TROUBLE_CODES
+SVC|0x21|READ_DATA_BY_LOCAL_IDENTIFIER
+LID|0x80|IDENTIFICATION|identification|17
+LID|0x82|INFTYP|other|1
+LID|0x87|LID_87|other|16
+LID|0xA0|CODING_TRACEABILITY|other|22
+LID|0xB0|LID_B0|live|3
+LID|0xC0|LID_C0|live|32
+LID|0xC1|LID_C1|live|9
+LID|0xC2|LID_C2|live|13
+LID|0xC3|LID_C3|live|19
+LID|0xC4|LID_C4|live|21
+LID|0xC5|LID_C5|live|10
+LID|0xC6|LID_C6|other|16
+LID|0xC7|LID_C7|other|24
+LID|0xC8|LID_C8|live|6
+LID|0xC9|LID_C9|live|9
+LID|0xCF|LID_CF|other|12
+LID|0xFE|SUPPLIER_IDENTIFICATION|identification|24
+DTC|P000A|Inlet camshaft position fault
+DTC|P0010|Intake variable timing solenoid valve control fault
+DTC|P0012|Inlet camshaft position fault
+DTC|P0016|Synchronisation fault between the camshaft and the crankshaft
+DTC|P0030|Upstream oxygen sensor heating control fault
+DTC|P0031|Upstream oxygen sensor heating control fault
+DTC|P0032|Upstream oxygen sensor heating control fault
+DTC|P0036|Fault downstream oxygen sensor heating control
+DTC|P0037|Fault downstream oxygen sensor heating control
+DTC|P0038|Fault downstream oxygen sensor heating control
+DTC|P0053|Upstream oxygen sensor heating control fault
+DTC|P0054|Fault downstream oxygen sensor heating control
+DTC|P0105|Inlet manifold pressure sensor signal fault
+DTC|P0106|Inlet manifold pressure sensor signal fault
+DTC|P0107|Inlet manifold pressure sensor signal fault
+DTC|P0108|Inlet manifold pressure sensor signal fault
+DTC|P0110|Defective intake air temperature signal
+DTC|P0112|Defective intake air temperature signal
+DTC|P0113|Defective intake air temperature signal
+DTC|P0115|Fault engine coolant temperature signal
+DTC|P0116|Fault engine coolant temperature signal
+DTC|P0117|Fault engine coolant temperature signal
+DTC|P0118|Fault engine coolant temperature signal
+DTC|P0120|Motorised throttle track 1 signal fault
+DTC|P0121|Motorised butterfly fault: incoherence of signals 1 and 2
+DTC|P0122|Motorised throttle track 1 signal fault
+DTC|P0123|Motorised throttle track 1 signal fault
+DTC|P0130|Upstream oxygen sensor signal fault
+DTC|P0131|Upstream oxygen sensor signal fault
+DTC|P0132|Upstream oxygen sensor signal fault
+DTC|P0133|Upstream oxygen sensor signal fault
+DTC|P0134|Upstream oxygen sensor signal fault
+DTC|P0136|Downstrean oxygen sensor signal fault
+DTC|P0137|Downstrean oxygen sensor signal fault
+DTC|P0138|Downstrean oxygen sensor signal fault
+DTC|P0140|Downstrean oxygen sensor signal fault
+DTC|P0171|Mixture regulation fault
+DTC|P0172|Mixture regulation fault
+DTC|P0201|Injector n° 1 control fault
+DTC|P0202|Injector n° 2 control fault
+DTC|P0203|Injector n° 3 control fault
+DTC|P0204|Injector n° 4 control fault
+DTC|P0220|Fault accelerator pedal sensor signal track 1
+DTC|P0221|Accelerator pedal sensor fault, incoherence of signals 1 and 2
+DTC|P0222|Fault accelerator pedal sensor signal track 1
+DTC|P0223|Fault accelerator pedal sensor signal track 1
+DTC|P0225|Fault accelerator pedal sensor signal track 2
+DTC|P0226|Accelerator pedal sensor fault, incoherence of signals 1 and 2
+DTC|P0227|Fault accelerator pedal sensor signal track 2
+DTC|P0228|Fault accelerator pedal sensor signal track 2
+DTC|P0230|Power relay control fault
+DTC|P0231|Power relay control fault
+DTC|P0232|Power relay control fault
+DTC|P0261|Injector n° 1 control fault
+DTC|P0262|Injector n° 1 control fault
+DTC|P0264|Injector n° 2 control fault
+DTC|P0265|Injector n° 2 control fault
+DTC|P0267|Injector n° 3 control fault
+DTC|P0268|Injector n° 3 control fault
+DTC|P0270|Injector n° 4 control fault
+DTC|P0271|Injector n° 4 control fault
+DTC|P0300|Fault misfire on undetermined cylinders
+DTC|P0301|Fault: misfiring on cylinder No. 1
+DTC|P0302|Fault: misfiring on cylinder No. 2
+DTC|P0303|Fault: misfiring on cylinder No. 3
+DTC|P0304|Fault: misfiring on cylinder No. 4
+DTC|P0313|Fuel level information fault
+DTC|P0325|Knock detector signal fault
+DTC|P0327|Knock detector signal fault
+DTC|P0328|Knock detector signal fault
+DTC|P0335|Engine speed sensor signal fault
+DTC|P0336|Engine speed sensor signal fault
+DTC|P0340|Inlet cylinder reference sensor signal fault
+DTC|P0341|Inlet cylinder reference sensor signal fault
+DTC|P0342|Inlet cylinder reference sensor signal fault
+DTC|P0343|Inlet cylinder reference sensor signal fault
+DTC|P0351|Cylinder 1 ignition coil control fault
+DTC|P0352|Cylinder 2 ignition coil control fault
+DTC|P0353|Cylinder 3 ignition coil control fault
+DTC|P0354|Cylinder 4 ignition coil control fault
+DTC|P0420|Catalytic converter ageing fault
+DTC|P0444|Canister discharge electrovalve control fault
+DTC|P0445|Canister discharge electrovalve control fault
+DTC|P0460|Fuel level information fault
+DTC|P0461|Fuel level information fault
+DTC|P0462|Fuel level information fault
+DTC|P0500|Vehicle speed data fault
+DTC|P0501|Vehicle speed data fault
+DTC|P0513|Engine immobiliser code coherence fault
+DTC|P0530|Air conditioning pressure sensor signal fault
+DTC|P0531|Air conditioning pressure sensor signal fault
+DTC|P0532|Air conditioning pressure sensor signal fault
+DTC|P0533|Air conditioning pressure sensor signal fault
+DTC|P0560|Engine management ECU supply voltage fault
+DTC|P0562|Engine management ECU supply voltage fault
+DTC|P0563|Engine management ECU supply voltage fault
+DTC|P0571|Defective brake contactor signal
+DTC|P0572|Defective brake contactor signal
+DTC|P0573|Defective brake contactor signal
+DTC|P0602|Configuration fault
+DTC|P0604|Fault engine ECU
+DTC|P0605|Fault engine ECU
+DTC|P0606|Fault engine ECU
+DTC|P0615|Fault: starting control
+DTC|P0616|Fault: starting control
+DTC|P0617|Fault: starting control
+DTC|P061F|Motorised throttle housing position signal fault
+DTC|P0633|ECU
+DTC|P066A|Control Pre-post heat plugs 1
+DTC|P066C|Control Pre-post heat plugs 2
+DTC|P066E|Control Pre-post heat plugs 3
+DTC|P0670|Fuel preheating ECU
+DTC|P0671|Control Pre-post heat plugs 1
+DTC|P0672|Control Pre-post heat plugs 2
+DTC|P0673|Control Pre-post heat plugs 3
+DTC|P0674|Control Pre-post heat plugs 4
+DTC|P067A|Control Pre-post heat plugs 4
+DTC|P0685|Engine management ECU supply voltage fault
+DTC|P0686|Engine management ECU supply voltage fault
+DTC|P0687|Engine management ECU supply voltage fault
+DTC|P0691|Fan assembly high speed command fault
+DTC|P0692|Fan assembly high speed command fault
+DTC|P0693|Fault slow speed cooling fan control
+DTC|P0694|Fault slow speed cooling fan control
+DTC|P0704|Clutch sensor signal fault
+DTC|P1153|Motorised throttle programming fault
+DTC|P1181|Braking pressure sensor signal" fault
+DTC|P1183|Braking pressure sensor signal" fault
+DTC|P1184|Braking pressure sensor signal" fault
+DTC|P11B8|Fault of coherence between the braking vacuum sensor signal and the activation of the vacuum pump
+DTC|P11B9|Braking assistance vacuum pump activation fault
+DTC|P11BA|Braking assistance vacuum pump activation fault
+DTC|P1336|Fault misfire on undetermined cylinders
+DTC|P1337|Fault: misfiring on cylinder No. 1
+DTC|P1338|Fault: misfiring on cylinder No. 2
+DTC|P1339|Fault: misfiring on cylinder No. 3
+DTC|P1340|Fault: misfiring on cylinder No. 4
+DTC|P1379|Engine starting fault
+DTC|P1380|Engine starting fault
+DTC|P1397|Heat build-up in the fuel preheating ECU electrical supply contact
+DTC|P1398|Fuel preheating ECU
+DTC|P1399|Fuel preheating ECU electrical supply
+DTC|P139A|Fuel preheating ECU
+DTC|P139B|Status of the fuel preheating system
+DTC|P139C|Preheat glow plugs power management signal return fault
+DTC|P139D|Preheat glow plugs power management signal fault
+DTC|P139E|Preheat glow plugs power management signal fault
+DTC|P139F|Preheat glow plugs power management signal fault
+DTC|P13A0|Fuel preheating ECU electrical supply
+DTC|P13A1|Temperature of the fuel preheating ECU
+DTC|P13A2|Fault in the fuel temperature calculated by the engine management ECU
+DTC|P13A3|Fault in the fuel temperature calculated by the engine management ECU
+DTC|P13A4|Fault in the fuel preheating ECU piloting command by the engine management ECU
+DTC|P160A|Approval reference
+DTC|P1625|Engine ECU monitoring fault
+DTC|P1627|Engine ECU monitoring fault
+DTC|P1631|Fault engine ECU
+DTC|P1635|Vacuum pump relay control fault
+DTC|P1636|Vacuum pump relay control fault
+DTC|P1637|Vacuum pump relay control fault
+DTC|P1643|Fault accelerator pedal stiff spot information
+DTC|P1644|Fault accelerator pedal stiff spot information
+DTC|P1645|Fault accelerator pedal stiff spot information
+DTC|P1664|Engine ECU monitoring fault
+DTC|P2088|Intake variable timing solenoid valve control fault
+DTC|P2089|Intake variable timing solenoid valve control fault
+DTC|P2100|Motorised throttle motor control fault
+DTC|P2101|Motorised throttle motor control fault
+DTC|P2102|Motorised throttle motor control fault
+DTC|P2103|Motorised throttle motor control fault
+DTC|P2120|Motorised throttle track 2 signal fault
+DTC|P2121|Motorised butterfly fault: incoherence of signals 1 and 2
+DTC|P2122|Motorised throttle track 2 signal fault
+DTC|P2123|Motorised throttle track 2 signal fault
+DTC|P2176|Motorised throttle limp home position programming fault
+DTC|P2299|Accelerator pedal signal fault
+DTC|P3010|Throttle position regulation fault
+DTC|P3011|Throttle position regulation fault
+DTC|P3012|Throttle position regulation fault
+DTC|P3013|Motorised throttle programming fault
+DTC|P3014|Motorised throttle programming fault
+DTC|P3015|Motorised throttle housing position signal fault
+DTC|U0028|Malfunction of the instrument panel or of the Comfort VAN, no lighting of the MIL warning lamp
+DTC|U0055|Malfunction of the Comfort CAN, no more lighting of the MIL warning lamp possible
+DTC|U0103|Communication fault with the gearbox ECU
+DTC|U0140|Communication fault with the built-in Systems Interface
+DTC|U0167|Intersystems CAN
+DTC|U1000|Fault: no communication between the engine ECU and the other ECUs of the intersystems CAN
+DTC|U1003|No communication on the CAN
+DTC|U2000|Remote controlled triggering fault
+DTC|U2003|Remote controlled triggering fault
+DTC|U2118|Remote controlled triggering fault

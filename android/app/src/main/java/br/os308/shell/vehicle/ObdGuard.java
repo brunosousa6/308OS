@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Lista fechada de comandos permitidos ao adaptador ELM327 (ADR-004, somente leitura): AT de inicialização,
  * modo 01 dos PIDs que o {@link Obd2Decoder} conhece, os mapas de PIDs suportados (0100/0120/0140) e o modo 03
- * (LER códigos de falha). Todo o resto (04 APAGAR DTC, 08, 2F, 3B, 22, 10, 09, qualquer escrita, PIDs
+ * (LER códigos de falha). Todo o resto (04 APAGAR DTC, 08, 2F, 3B, 22, 10, 09/07/0A fora da chave ampliada, qualquer escrita, PIDs
  * proprietários) é recusado.
  * Fórmulas SAE J1979: confirmado. Comportamento em hardware: NÃO VERIFICADO.
  */
@@ -21,6 +21,15 @@ public final class ObdGuard {
     /** Modo 03: leitura dos códigos de falha armazenados (somente leitura; o 04, que apaga, fica fora). */
     public static final String READ_DTC = "03";
     public static final Set<String> ALLOWED = allowed();
+
+    /**
+     * Diagnóstico AMPLIADO (experimental; chave "obd_ext_diag", DESLIGADA por padrão): protocolo atual (ATDPN), modo 09
+     * PIDs 00/04/0A (suportados, ID de calibração, nome da ECU; o VIN, 0902, fica de fora), modo 07 (DTC pendentes) e
+     * modo 0A (DTC permanentes). Todos de LEITURA (SAE J1979: confirmado); comportamento em hardware: NÃO VERIFICADO.
+     * Fora de {@link #ALLOWED}: só passam em {@link #check(String, boolean)} com extended=true.
+     */
+    public static final String[] EXTENDED_LIST = {"ATDPN", "0900", "0904", "090A", "07", "0A"};
+    public static final Set<String> EXTENDED = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList(EXTENDED_LIST)));
 
     private static int[] pollPids() {
         int n = 0;
@@ -43,7 +52,10 @@ public final class ObdGuard {
     public static String cmdFor(int pid) { return String.format(Locale.ROOT, "01%02X", pid); }
 
     /** Valida e normaliza (maiúsculas, sem espaços). Lança {@link ObdException.Blocked} se não permitido. */
-    public static String check(String cmd) {
+    public static String check(String cmd) { return check(cmd, false); }
+
+    /** Com extended=true também aceita {@link #EXTENDED}; a limpeza (04), 08, 2F, 3B, 22, 10, escrita etc. seguem recusadas. */
+    public static String check(String cmd, boolean extended) {
         if (cmd == null || cmd.trim().isEmpty()) throw new ObdException.Blocked("comando vazio/invalido: " + cmd);
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
@@ -51,7 +63,7 @@ public final class ObdGuard {
                 throw new ObdException.Blocked("caracteres de controle no comando");
         }
         String norm = cmd.replace(" ", "").toUpperCase(Locale.ROOT);
-        if (!ALLOWED.contains(norm)) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
+        if (!ALLOWED.contains(norm) && !(extended && EXTENDED.contains(norm))) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
         return norm;
     }
 }

@@ -27,8 +27,13 @@ public abstract class ElmTransport {
 
     protected void drain() {}
 
+    /** Diagnóstico ampliado (experimental): desligado por padrão; só o provedor liga, conforme a chave de Ajustes. */
+    private volatile boolean extendedDiag;
+    public final void setExtendedDiag(boolean on) { extendedDiag = on; }
+    public final boolean isExtendedDiag() { return extendedDiag; }
+
     public final String sendLine(String cmd) {
-        String norm = ObdGuard.check(cmd);
+        String norm = ObdGuard.check(cmd, extendedDiag);
         drain();
         writeRaw((norm + "\r").getBytes(StandardCharsets.US_ASCII));
         return norm;

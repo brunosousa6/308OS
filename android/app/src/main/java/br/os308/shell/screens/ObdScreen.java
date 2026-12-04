@@ -11,7 +11,9 @@ import java.util.List;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.DtcHistory;
 import br.os308.shell.vehicle.EngineInfo;
+import br.os308.shell.vehicle.ExtendedDiag;
 import br.os308.shell.vehicle.ObdMetrics;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProfile;
@@ -25,7 +27,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 public final class ObdScreen extends Screen {
     private static final int COLS = 6;
     private final TextView[] values = new TextView[18], units = new TextView[18], labels = new TextView[18], status = new TextView[18];
-    private TextView mil, codes, source;
+    private TextView mil, codes, source, ext;
 
     public ObdScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -83,12 +85,30 @@ public final class ObdScreen extends Screen {
         foot.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         codes = ui.text("Códigos de falha: sem leitura", 15, ui.p.text, true);
         foot.addView(codes, ui.matchW());
+        ext = ui.label("");   // diagnóstico ampliado + histórico de DTC: só aparece com a chave ligada (Ajustes)
+        ext.setTextSize(11);
+        ext.setMaxLines(9);
+        ext.setVisibility(View.GONE);
+        foot.addView(ext, ui.matchW());
         TextView note = ui.label("Somente leitura pelo adaptador ELM327. Leitura ao vivo de rotação/velocidade/carga a cada ciclo; "
                 + "os demais em rodízio. Apagar códigos não é feito pelo 308 OS.");
         note.setTextSize(11);
         foot.addView(note, ui.matchW());
         root.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
         return root;
+    }
+
+    /** Diagnóstico ampliado (experimental): resumo do último ciclo + últimos DTC do histórico persistido. Oculto com a chave desligada. */
+    private void showExtended() {
+        if (!ExtendedDiag.enabled(host.prefs())) { ext.setVisibility(View.GONE); return; }
+        StringBuilder sb = new StringBuilder();
+        String sum = ExtendedDiag.latestSummary();
+        sb.append(sum.isEmpty() ? "Diagnóstico ampliado (experimental): aguardando leitura do adaptador" : sum);
+        List<DtcHistory.Entry> h = DtcHistory.load(host.prefs());
+        sb.append("\nHistórico de DTC: ").append(h.isEmpty() ? "vazio" : h.size() + " registro(s)");
+        for (int i = 0; i < h.size() && i < 2; i++) sb.append("\n  ").append(DtcHistory.describe(h.get(i)));
+        ext.setText(sb.toString());
+        ext.setVisibility(View.VISIBLE);
     }
 
     @Override public void onShow() { onVehicle(VehicleApi.get().last()); }
@@ -120,5 +140,6 @@ public final class ObdScreen extends Screen {
                 : s.dtcCodes.isEmpty() ? "Códigos de falha: nenhum" : "Códigos de falha: " + android.text.TextUtils.join("  ·  ", s.dtcCodes));
         codes.setTextColor(s.dtcCodes != null && !s.dtcCodes.isEmpty() ? ui.p.warn : ui.p.text);
         source.setText((s.simulated ? "SIMULADO · " : "") + "fonte: " + VehicleApi.get().active().description());
+        showExtended();
     }
 }

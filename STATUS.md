@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — onda 2b: diagnóstico OBD ampliado (experimental, desligado)
+- android-developer (Sonnet, médio): chave `obd_ext_diag` em Ajustes, **desligada por padrão**. Desligada, a guarda e a sequência de comandos ficam idênticas (provado em teste). Ligada, libera só ATDPN, 09 00/04/0A, 07 e 0A; 04, VIN, 08, 2F, 3B, 22, 10, ATSP/ATSH, 27 e 14 seguem recusados.
+- NRC/NO DATA/timeout/malformado tratados; ciclo ≥ 60 s e 250 ms entre comandos; histórico de DTC em Prefs (máx. 100), visível na tela Motor só com a chave ligada.
+- `PsaDiagnosticProvider` (0x17/0x21, 17 LIDs e 192 nomes de DTC da ME749_EC5 via PSA-RE): **sem enlace real**. Precisaria de ATSH/ATCRA, que a guarda não permite, e a consistência UDS×KWP é NÃO VERIFICADA. Só os testes o exercitam.
+- Verificação: eval + launcher ✅, JVM **591/591** (21 novos) ✅, lint dentro da baseline ✅. Fixtures todas sintéticas.
+
 ### 2026-12-04 noite (offline) — onda 3a, etapa 1: motor AA (`:aaengine`) compila
 - android-developer (Sonnet, médio): de 609 erros para 0. O motor do OHU foi desacoplado da UI por `AaSessionListener`/`AaHost`. Sem Wi-Fi, NearbySocket nem segunda tela (só USB). `NOTICE` lista o que mudou em relação ao OHU (GPLv3/Affero preservada). 432 arquivos, 9 MB, sem testes ainda.
 - O `:app` ainda **não** depende do módulo. Falta: Service `:aa` + Binder `IAaEngine`, `EmbeddedAaProjection`, Surface do Shell → `VideoDecoder`, toque e teclas, manifesto/permissões/USB, checagem de classes duplicadas. Nada validado no carro (H.264 por hardware, AOA, PSS).
