@@ -23,3 +23,12 @@ object MicPermission {
     /** [granted] = resultado de checkSelfPermission(RECORD_AUDIO) == GRANTED. Só informa; o motor degrada sozinho sem o microfone. */
     fun isMissing(granted: Boolean): Boolean = !granted
 }
+
+/**
+ * Margens (UpdateUiConfigRequest): campo 2026-12-04 - o TransportStarted vem ANTES do ServiceDiscoveryResponse, e a geometria
+ * ainda é a provisória (_800x480 => L=400 T=240): o telefone desenhava só no miolo. Só reenvia com o discovery já anunciado
+ * e margens vivas diferentes das anunciadas.
+ */
+object MarginSendPolicy {
+    fun shouldSend(discoveryAnnounced: Boolean, matchesAnnounced: Boolean): Boolean = discoveryAnnounced && !matchesAnnounced
+}

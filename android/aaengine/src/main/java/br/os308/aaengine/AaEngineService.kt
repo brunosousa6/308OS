@@ -249,6 +249,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                         if (micPermissionMissing()) AppLog.w("AaEngineService: sem RECORD_AUDIO; sessão segue sem microfone")
                         setState(EngineState.RUNNING, "")
                         sendNight()
+                        requestVideoOnSurface()
                     }
                     is CommManager.ConnectionState.Error -> setState(EngineState.ERROR, st.message)
                     is CommManager.ConnectionState.Disconnected -> onEnded(st)
@@ -351,8 +352,23 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         dec.notifyVideoDimensions()
     }
 
+    /**
+     * Campo 2026-12-04 (T3): com a Surface entregue ANTES do handshake, o service discovery recalcula a geometria para a
+     * tela inteira e ninguém reaplica a área real nem pede vídeo -> o telefone manda só áudio (vídeo 0 kB/s, tela preta).
+     * Ao entrar em TransportStarted, repete o que o doAttach faz numa Surface nova: área real, margens e foco de vídeo.
+     */
+    private fun requestVideoOnSurface() = synchronized(lock) {
+        val s = surface ?: return@synchronized
+        if (suspendMask != 0) return@synchronized
+        val moved = HeadUnitScreenConfig.updateSurfaceDimensions(surfaceW, surfaceH)
+        reannounceMargins()   // no-op até o service discovery anunciar a geometria real
+        comm.send(VideoFocusEvent(gain = true, unsolicited = true))
+        app.videoDecoder.notifyVideoDimensions()
+        AppLog.i("AaEngineService: vídeo pedido ao entrar em RUNNING (surface ${surfaceW}x$surfaceH, moved=$moved, s=${s.isValid})")
+    }
+
     private fun reannounceMargins() {
-        if (HeadUnitScreenConfig.marginsMatchAnnounced()) return
+        if (!MarginSendPolicy.shouldSend(HeadUnitScreenConfig.hasAnnouncement(), HeadUnitScreenConfig.marginsMatchAnnounced())) return
         comm.sendUpdateUiConfigRequest(HeadUnitScreenConfig.getLeftMargin(), HeadUnitScreenConfig.getTopMargin(),
             HeadUnitScreenConfig.getRightMargin(), HeadUnitScreenConfig.getBottomMargin())
         HeadUnitScreenConfig.recordAnnouncedMargins(HeadUnitScreenConfig.getWidthMargin(), HeadUnitScreenConfig.getHeightMargin())

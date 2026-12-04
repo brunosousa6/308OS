@@ -220,6 +220,10 @@ object HeadUnitScreenConfig {
                 announcedWidthMargin, announcedHeightMargin, getWidthMargin(), getHeightMargin()
             )
 
+    /** True depois que o ServiceDiscoveryResponse anunciou a geometria desta sessão (antes disso as margens são provisórias). */
+    @Synchronized
+    fun hasAnnouncement(): Boolean = announcedGeometry != null
+
     @Synchronized
     fun clearAnnouncedMargins() {
         announcedWidthMargin = MarginAnnouncementPolicy.NOT_ANNOUNCED

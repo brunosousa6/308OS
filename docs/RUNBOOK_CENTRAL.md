@@ -24,7 +24,8 @@ Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b
 2. Build do APK atual:
    `cd android && gradlew assembleLauncherDebug` (com `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`).
    Saída: `android/app/build/outputs/apk/launcher/debug/app-launcher-debug.apk`. Registrar o SHA-256.
-3. Conferir que o backup existe: `backups/session_20261127_175531/manifest.json` (e a cópia em `D:\308OS_BACKUP` se o pendrive estiver ligado).
+3. **APK para a central = checkout limpo + pacote de marca local:** copiar `assets_local/marca/derivados` (fora do Git) para o worktree antes do build, senão o APK sai sem o logo da Peugeot e com a foto genérica (aconteceu na 0.4.0-alpha, 2026-12-04). Conferir `unzip -l <apk> | grep assets/marca`.
+4. Conferir que o backup existe: `backups/session_20261127_175531/manifest.json` (e a cópia em `D:\308OS_BACKUP` se o pendrive estiver ligado).
 
 ## Passo 1 — conectar e fotografar o estado (≈2 min, sem perguntar)
 1. `pwsh scripts/01_connect.ps1 -Ip <IP>`. Se a porta 5555 estiver fechada, ver "Se o ADB cair".

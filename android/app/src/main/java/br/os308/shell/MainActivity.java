@@ -376,6 +376,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
     }
 
+    /** Projeção do AA em tela cheia: sem barras do Shell nem do sistema (modo imersivo, API 19+). */
+    public void setAaFullscreen(boolean on) {
+        setChromeVisible(!on);
+        if (android.os.Build.VERSION.SDK_INT >= 19)
+            getWindow().getDecorView().setSystemUiVisibility(on ? View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : View.SYSTEM_UI_FLAG_VISIBLE);
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);

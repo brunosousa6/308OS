@@ -166,13 +166,15 @@ public final class HomeScreen extends Screen {
         return f;
     }
 
-    /** Atalho do Android Auto: toque abre o Headunit Reloaded (tela cheia, pela intent de launcher); a seta abre os detalhes. */
+    /** Atalho do Android Auto: toque e seta abrem a tela Auto do 308 OS (motor embutido ou receptor escolhido lá). */
     private View autoCard() {
         LinearLayout c = ui.row();
         c.setBackground(ui.cardBg(ui.p.surface));
         c.setPadding(ui.dp(18), 0, 0, 0);
         c.setClickable(true);
-        c.setOnClickListener(v -> Apps.launch(host, Apps.HUR));
+        // campo 2026-12-04: abrir o HUR daqui roubava o USB do motor embutido; o cartão abre a tela Auto do 308 OS
+        // (lá o "Receptor externo" continua abrindo o HUR, se instalado)
+        c.setOnClickListener(v -> host.show("auto"));
         ImageView ic = new ImageView(ui.ctx());
         ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
         c.addView(ic, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));

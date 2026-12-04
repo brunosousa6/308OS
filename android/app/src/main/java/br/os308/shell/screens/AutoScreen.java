@@ -19,6 +19,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.AaViewport;
 import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.OpenHeadunitProjection;
 import br.os308.shell.projection.ProjectionBackend;
@@ -42,7 +43,18 @@ public final class AutoScreen extends Screen {
     private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt, raiseBtn, ohuNote, closingNote;
     private LinearLayout ohuRow;
     private AaSurfaceView aaView;      // motor embutido (ADR-016): só visível com sessão rodando ou handshake aguardando a Surface
-    private TextView aaClose;
+    private TextView aaHome;           // botão flutuante "308 OS": sai da projeção sem derrubar a sessão
+    private FrameLayout aaStack;
+    private boolean aaFullscreen, aaWaitingLayout;
+    private final android.view.ViewTreeObserver.OnGlobalLayoutListener aaLayoutDone = new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+        @Override public void onGlobalLayout() {
+            aaStack.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+            if (!aaWaitingLayout) return;
+            aaWaitingLayout = false;
+            applyAaViewport();   // só agora a view fica visível: a Surface nasce já com a geometria final (margens corretas no discovery)
+            refresh();
+        }
+    };
     private final UsbPresence.Listener usbListener = m -> { if (usbTxt != null) usbTxt.setText(UsbPhone.status(m)); };
     private ProjectionHub hub;
     private boolean shown;
@@ -66,15 +78,19 @@ public final class AutoScreen extends Screen {
         hub = ProjectionHub.get(host, host.prefs());
         LinearLayout root = ui.row();
         FrameLayout stack = new FrameLayout(host);
+        aaStack = stack;
+        stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (aaFullscreen && !aaWaitingLayout && (r - l != or - ol || b - t != ob - ot)) applyAaViewport(); });
         stack.addView(root, Ui.fill());
         aaView = new AaSurfaceView(host);
         aaView.setVisibility(View.GONE);
         stack.addView(aaView, Ui.fill());
-        aaClose = ui.button("Desconectar", false, v -> { hub.active().disconnect(); refresh(); });
-        aaClose.setVisibility(View.GONE);
-        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-        cl.setMargins(0, ui.dp(8), ui.dp(8), 0);
-        stack.addView(aaClose, cl);
+        aaHome = ui.button("308 OS", false, v -> host.show("home"));   // onHide da tela devolve as barras; a sessão segue no :aa
+        aaHome.setTextSize(14);
+        aaHome.setAlpha(0.55f);
+        aaHome.setVisibility(View.GONE);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(36), Gravity.TOP | Gravity.END);
+        cl.setMargins(0, ui.dp(6), ui.dp(6), 0);
+        stack.addView(aaHome, cl);
         LinearLayout main = ui.card();
         LinearLayout head = ui.row();
         head.addView(ui.title("Android Auto"), Ui.weight(1));
@@ -218,8 +234,30 @@ public final class AutoScreen extends Screen {
         // projeção embutida: só existe Surface quando o motor a quer; ré ativa (ou suspensão do motor) esconde sem derrubar a sessão
         boolean showAa = emb != null && shown && emb.wantsSurface() && !emb.isSuspended();
         aaView.bind(emb);
-        aaView.setVisibility(showAa ? View.VISIBLE : View.GONE);
-        aaClose.setVisibility(showAa ? View.VISIBLE : View.GONE);
+        if (showAa && !aaFullscreen) {
+            // 1) barras fora, 2) espera o layout com a janela inteira, 3) só então mostra a Surface
+            aaFullscreen = true;
+            aaWaitingLayout = true;
+            host.setAaFullscreen(true);
+            aaStack.getViewTreeObserver().addOnGlobalLayoutListener(aaLayoutDone);
+            aaStack.requestLayout();
+        } else if (!showAa && aaFullscreen) {
+            aaFullscreen = false;
+            aaWaitingLayout = false;
+            host.setAaFullscreen(false);
+        }
+        boolean visible = showAa && !aaWaitingLayout;
+        aaView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        aaHome.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    /** Contêiner = a tela (1024x600 em tela cheia); a view tem o tamanho do vídeo e é deslocada por margens negativas (recorte 1:1). */
+    private void applyAaViewport() {
+        AaViewport vp = AaViewport.fit(AaViewport.VIDEO_W, AaViewport.VIDEO_H, aaStack.getWidth(), aaStack.getHeight());
+        aaView.setViewport(vp);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(vp.width, vp.height, Gravity.TOP | Gravity.START);
+        lp.setMargins(vp.left, vp.top, 0, 0);
+        aaView.setLayoutParams(lp);
     }
 
     /** Ré: o MainActivity já repassa ao motor (onReverse); aqui só reavalia a visibilidade na hora (não espera o tick de 1 s). */
@@ -246,6 +284,8 @@ public final class AutoScreen extends Screen {
     public void onHide() {
         shown = false;
         aaView.setVisibility(View.GONE);
+        aaHome.setVisibility(View.GONE);
+        if (aaFullscreen) { aaFullscreen = false; aaWaitingLayout = false; host.setAaFullscreen(false); }
         UsbPresence.get(host).detach(usbListener);
         handler.removeCallbacks(tick);
     }

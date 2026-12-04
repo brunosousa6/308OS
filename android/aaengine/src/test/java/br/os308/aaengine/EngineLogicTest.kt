@@ -45,4 +45,11 @@ class EngineLogicTest {
         assertTrue(MicPermission.isMissing(false))
         assertFalse(MicPermission.isMissing(true))
     }
+
+    @Test fun margensSoDepoisDoDiscovery() {
+        assertFalse(MarginSendPolicy.shouldSend(discoveryAnnounced = false, matchesAnnounced = false))
+        assertFalse(MarginSendPolicy.shouldSend(discoveryAnnounced = false, matchesAnnounced = true))
+        assertFalse(MarginSendPolicy.shouldSend(discoveryAnnounced = true, matchesAnnounced = true))
+        assertTrue(MarginSendPolicy.shouldSend(discoveryAnnounced = true, matchesAnnounced = false))
+    }
 }

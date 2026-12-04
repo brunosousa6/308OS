@@ -5,7 +5,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
-import br.os308.shell.projection.AaTouch;
+import br.os308.shell.projection.AaViewport;
 import br.os308.shell.projection.EmbeddedAaProjection;
 
 /**
@@ -18,7 +18,8 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
     private final int[][] ids = new int[MAX_POINTERS + 1][];
     private final float[][] xs = new float[MAX_POINTERS + 1][], ys = new float[MAX_POINTERS + 1][];
     private EmbeddedAaProjection target;
-    private int surfaceW, surfaceH;
+    // área visível (contêiner) e deslocamento da view dentro dela: o motor, o mapa de toque e as margens usam estas, não o tamanho do buffer
+    private int boxW, boxH, offX, offY;
 
     public AaSurfaceView(Context c) {
         super(c);
@@ -28,13 +29,16 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
 
     public void bind(EmbeddedAaProjection t) { target = t; }
 
+    /** Define a área visível (tela) e o deslocamento desta view (<= 0) dentro dela; chamado antes de a view ficar visível. */
+    public void setViewport(AaViewport v) { boxW = v.boxW; boxH = v.boxH; offX = v.left; offY = v.top; }
+
     @Override public void surfaceCreated(SurfaceHolder h) { }
 
     @Override
     public void surfaceChanged(SurfaceHolder h, int format, int w, int hgt) {
-        surfaceW = w;
-        surfaceH = hgt;
-        if (target != null) target.engine().attachSurface(h.getSurface(), w, hgt, getResources().getDisplayMetrics().densityDpi);
+        // ao motor vai a área visível (1024x600), nunca o buffer 1280x720: é ela que define as margens anunciadas
+        int vw = boxW > 0 ? boxW : w, vh = boxH > 0 ? boxH : hgt;
+        if (target != null) target.engine().attachSurface(h.getSurface(), vw, vh, getResources().getDisplayMetrics().densityDpi);
     }
 
     /** Síncrono: o motor precisa soltar a Surface antes de este método retornar. */
@@ -53,8 +57,8 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
         float[] x = xs[n], y = ys[n];
         for (int i = 0; i < n; i++) {
             id[i] = e.getPointerId(i);
-            x[i] = AaTouch.scale(e.getX(i), getWidth(), surfaceW);
-            y[i] = AaTouch.scale(e.getY(i), getHeight(), surfaceH);
+            x[i] = AaViewport.toBox(e.getX(i), offX, boxW > 0 ? boxW : getWidth());
+            y[i] = AaViewport.toBox(e.getY(i), offY, boxH > 0 ? boxH : getHeight());
         }
         t.sendTouches(e.getActionMasked(), e.getActionIndex(), id, x, y, n);
         return true;
