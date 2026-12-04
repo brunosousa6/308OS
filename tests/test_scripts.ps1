@@ -185,7 +185,9 @@ Assert ($r.Code -ne 0 -and $r.Out -match 'misture modos') 'sessão criada em Sim
 $sessC = Join-Path $tmp 'sess_name'; Copy-Item $sess $sessC -Recurse
 $pmf = Join-Path $sessC 'partition_map.json'
 $pj = Get-Content $pmf -Raw | ConvertFrom-Json
-foreach ($x in $pj.data.partitions) { $x.mount = $null; $x.fs = $null; $x.personal_data = $false }
+foreach ($x in $pj.data.partitions) { $x.mount = $null; $x.fs = $null; $x.personal_data = $false
+    # UDISK simulada de 25 GiB tornava o caso dependente do espaço livre real do disco (checagem vale em Simulate)
+    if ($x.name -eq 'UDISK') { $x.size_bytes = 1MB } }
 $pj | ConvertTo-Json -Depth 10 | Set-Content $pmf -Encoding utf8
 $bn = Join-Path $tmp 'bk_name'
 $r = Invoke-308Test '07_backup_partitions.ps1' @('-Simulate', '-SessionDir', $sessC, '-Authorize', '-MapHash', $H, '-Partitions', 'boot,UDISK,frp', '-OutDir', $bn)
