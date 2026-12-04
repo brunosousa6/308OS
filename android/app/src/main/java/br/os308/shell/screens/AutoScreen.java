@@ -1,5 +1,8 @@
 package br.os308.shell.screens;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -51,6 +54,8 @@ public final class AutoScreen extends Screen {
             handler.postDelayed(this, 1000);
         }
     };
+
+    private static final int REQ_MIC = 3082;
 
     public AutoScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -104,6 +109,11 @@ public final class AutoScreen extends Screen {
 
         LinearLayout actions = ui.row();
         connectBtn = ui.button("Conectar", true, v -> {
+            // motor embutido: microfone do AA precisa de RECORD_AUDIO em runtime (API 23+); negado => sessão segue sem mic
+            if (hub.active() instanceof EmbeddedAaProjection && Build.VERSION.SDK_INT >= 23
+                    && host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            }
             hub.active().connect();
             refresh();
         });

@@ -56,7 +56,7 @@ android {
         minSdk 25            // Android 7.1.1 da central
         targetSdk 34
         versionCode versionProps.getProperty('VERSION_CODE').toInteger()
-        versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}"
+        versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}${versionProps.getProperty('VERSION_SUFFIX', '')}"
         // commit curto só no BuildConfig (não no versionName); "nogit" se o git não estiver disponível
         buildConfigField 'String', 'GIT_SHA', "\"${gitSha}\""
         ndk { abiFilters 'armeabi-v7a' }   // sem código nativo; só documenta o alvo
@@ -106,6 +106,8 @@ android {
     }
     packaging {
         resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/*.kotlin_module'] }
+        // -Pemu: APK de fumaça para o AVD x86_64 (API 25) sem as .so ARMv7 do motor AA. NUNCA instalar na central.
+        if (project.hasProperty('emu')) { jniLibs { excludes += ['lib/**'] } }
     }
     lint {
         abortOnError true                       // portão: só problemas NOVOS (fora do baseline) falham
