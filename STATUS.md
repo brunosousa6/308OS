@@ -94,6 +94,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — **0.4.0-alpha (Field Test)** pronta para a central
+- Prioridade do usuário: teste físico do AA embutido e do bordo antes das ondas 4b/4c. Consolida 0.3.0 + correções 2c + AA etapas 1–3 (foreground service, backoff 2–10 s, microfone com degradação, Kotlin 2.2.21) + pedido de RECORD_AUDIO no app + onda 4a (favoritos do rádio, reconexão BT, player local/USB, prioridade/ducking).
+- Raízes públicas USERTrust ECC/RSA versionadas (`5736650`; estavam presas no `*.pem` do .gitignore).
+- **Checkout limpo (`ffda921`, worktree em `C:\308OS_ext\wt040`):** JVM eval **647/647** e launcher **647/647**, `:aaengine` 7/7, nwdsim ✅, lint ✅ (sem avisos de metadados Kotlin), Python 261 ✅, PowerShell 184/184 ✅. minSdk 25, nativas só `armeabi-v7a`, certificado = o do 0.2.0 (atualiza por cima e reverte).
+- **Fumaça no AVD API 25** (APK `-Pemu` sem .so): Shell abre; `:aa` sobe ao conectar; diálogo de microfone; negar não trava; kill do `:aa` → Home sem crash.
+- APKs: eval `641A1F4C5190…94F4` e launcher `1FE41C1A937A…C344` (9,1 MB) em `backups/apk/4_*` + `4_SHA256SUMS.txt`. Runbook passo 3e atualizado (eval primeiro; a seta `>` do cartão abre a tela Auto).
+- Achado de UI: o toque no cartão Android Auto da Home ainda abre o HUR mesmo com "Motor embutido" escolhido (a seta abre a tela Auto) → corrigir no ciclo de campo.
+
 ### 2026-12-04 noite (offline) — marco interno **0.3.0** (bordo + OBD ampliado + AA embutido etapa 2)
 - Correções da revisão 2c (Sonnet, médio, `92408ea`): dado OBD segurado marcado `stale` com instante real (Motor mostra "vencido há N s"; gráficos não o gravam), `Blocked` capturado, ciclo ampliado retomável (1 comando por snapshot), NRC 0x78 relido uma vez, viagem restaurada preservada no eval, relógio para trás tratado, "Feito agora" sem odômetro mantém o km, ObdScreen/ChartsScreen a 1 Hz. Pendente: o timeout de 2 s de um comando ainda pode atrasar o núcleo (orçamento por quantidade, não por tempo).
 - Validação completa: Python 261 ✅ · PowerShell 184/184 ✅ · JVM eval **620/620** e launcher **620/620** ✅ · lint eval/launcher ✅ (baseline) · nwdsim CAN ✅.

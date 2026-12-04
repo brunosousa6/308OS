@@ -95,22 +95,23 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
 ## Passo 3e — 0.4.0 Alpha (Field Test) — roteiro principal (≈45–60 min; carro parado, usuário no banco)
-**Artefatos (a preencher no build):** eval `br.os308.shell.eval` e launcher `br.os308.shell`, 0.4.0-alpha (versionCode 4), chave debug deste PC. SHA-256 e caminhos `backups/apk/4_eval_<sha12>.apk` / `4_launcher_<sha12>.apk` = **a preencher no build** (conferir o SHA antes de instalar).
+**Artefatos:** eval `br.os308.shell.eval` e launcher `br.os308.shell`, 0.4.0-alpha (versionCode 4), chave debug deste PC. Build em checkout limpo de `ffda921` (2026-12-04): eval `backups/apk/4_eval_641a1f4c5190.apk` SHA-256 `641A1F4C519075603AE79D221B0D6928264E6AB6AF67739E1EB84C1669AF94F4` (9,1 MB) · launcher `backups/apk/4_launcher_1fe41c1a937a.apk` SHA-256 `1FE41C1A937A3142A10FE9300ABE05508B1F83CEDD56C49105719A8870DBC344` (lista em `backups/apk/4_SHA256SUMS.txt`). Certificado = o do 0.2.0 (`7b38b249…b681`): atualiza por cima e reverte. Conferir o SHA antes de instalar. Fumaça no AVD API 25 (APK `-Pemu` sem .so): Shell abre, `:aa` sobe, kill do `:aa` → Home sem crash.
 **Reversão:** instalado hoje = launcher 0.2.0 (3d). Voltar = `adb -s <IP>:5555 install -r -d backups/apk/2_launcher_10def7a411ae.apk` (`docs/RELEASE.md` §4: `-d` só funciona em APK debuggable; mesma chave). O eval é app comum: remover com `adb uninstall br.os308.shell.eval` (só o app próprio).
 **Segurança:** testes interativos só com o carro parado; em movimento, só coleta passiva. Nada de flash, firmware, MCU, bootloader, partições, setprop, remount. `obd_ext_diag` (diagnóstico PSA/OBD ampliado) fica **DESLIGADO**. Sem sem-fio (Wi-Fi AA) neste teste.
 **Ciclo:** testar → coletar logs em `diagnostics/session_<data>_field040/` (fora do Git) → diagnosticar → corrigir → compilar → reinstalar o eval → retestar.
 
 ### 3e.1 Instalar só o eval (≈3 min)
 1. Passos 0 e 1 (build `assembleEvalDebug`, pré-voo). Conferir o SHA do eval.
-2. `adb -s <IP>:5555 install -r backups/apk/4_eval_<sha12>.apk` (coexiste com o launcher; **não** vira HOME). Conferir `dumpsys package br.os308.shell.eval | grep versionName`. Instala com OBD **desligado** (transporte TCP, desativado).
+2. `adb -s <IP>:5555 install -r backups/apk/4_eval_641a1f4c5190.apk` (coexiste com o launcher; **não** vira HOME). Conferir `dumpsys package br.os308.shell.eval | grep versionName`. Instala com OBD **desligado** (transporte TCP, desativado).
 3. **[PERGUNTAR] portão do launcher:** só atualizar o launcher 0.4.0 com aprovação explícita do usuário, depois do teste. Antes: broadcast do passo 3.
 
 ### 3e.2 Preparar OBD e USB (≈3 min)
 - **OBD (nunca os dois apps com OBD ativo):** no launcher: Ajustes → "Adaptador OBD-II (ELM327)" → botão de desativar o adaptador Bluetooth (volta ao transporte TCP, "Adaptador Bluetooth desativado") e não escolher a fonte OBD-II; e/ou `adb -s <IP>:5555 shell am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.OBD_RELEASE` e conferir `308os.obd … liberado` no logcat. Só então, no eval: Ajustes → Adaptador OBD-II → escolher o ELM327 já pareado (o Claude não pareia) → fonte OBD-II. Fechar o TouchScan. **Ao final:** `OBD_RESUME`/reativar no launcher e desligar no eval.
-- **USB/AA:** o motor embutido só abre o USB quando **"Embutido"** é escolhido na tela Auto do 308 OS. Antes: `am force-stop gb.xxy.hr` (HUR; pacote em `docs/ANDROID_OPTIMIZATION_PLAN.md`; confirmar no passo 1 com `pm list packages | grep -i headunit`). Se o Android perguntar qual app abre o acessório USB, **não marcar "sempre"** para nenhum. Para usar o HUR, voltar à seleção dele. **Nunca HUR e embutido ao mesmo tempo.**
-- Logs no PC, em segundo plano: `adb logcat -v time OPENHU:V 308os.obd:V 308os.carinfo:V AndroidRuntime:E *:S > diagnostics/session_<data>_field040/aa.txt` (tags a confirmar com `grep -rn "TAG\|Log\." android/aaengine android/app/src/main/java/br/os308/shell/projection` no build; hoje achada: `OPENHU`). Buffer de 1 MB: gravar desde o início.
+- **USB/AA:** o motor embutido só abre o USB quando **"Embutido"** é escolhido na tela Auto do 308 OS. Antes: `am force-stop gb.xxy.hr` (HUR = `gb.xxy.hr`, o mesmo pacote que o Shell procura; confirmar no passo 1 com `pm list packages | grep -i headunit`). Se o Android perguntar qual app abre o acessório USB, **não marcar "sempre"** para nenhum. Para usar o HUR, voltar à seleção dele. **Nunca HUR e embutido ao mesmo tempo.**
+- Logs no PC, em segundo plano: `adb logcat -v time OPENHU:V 308os.obd:V 308os.carinfo:V AndroidRuntime:E *:S > diagnostics/session_<data>_field040/aa.txt` (tags do motor: `OPENHU` e `AaEngineService`; acrescentar `ActivityManager:I` para ver morte/reinício do `:aa`). Buffer de 1 MB: gravar desde o início.
 
 ### 3e.3 Teste 1 — Android Auto por cabo USB (≈20 min)
+> **Como abrir:** na Home, tocar na **seta >** do cartão Android Auto (o toque no cartão ainda abre o HUR; ajuste de UI pendente) → **Motor embutido** → **Conectar (USB)**. Na primeira vez o app pede o **microfone**: tocar *Permitir* (negar não derruba a sessão; só fica sem mic).
 Critério por item: **APROVADO** / **REPROVADO** (anotar tempo). Em falha coletar: logcat acima, `dumpsys usb`, `dumpsys activity activities | grep -i os308`, screenshot da tela, e `dumpsys meminfo` (abaixo).
 | # | Item | Aprovado quando | Se falhar, coletar |
 |---|---|---|---|
@@ -121,7 +122,7 @@ Critério por item: **APROVADO** / **REPROVADO** (anotar tempo). Em falha coleta
 | 5 | Toque | toque acerta o ponto (cantos e centro) | coordenadas esperadas × obtidas |
 | 6 | Áudio | mídia e voz audíveis, sem estalos; foco volta ao sair | `dumpsys audio` (foco) |
 | 7 | Instruções de navegação | voz da rota toca por cima da música | `dumpsys audio` |
-| 8 | Microfone | "Ok Google" reconhece (exige `RECORD_AUDIO`; se negada, pedir ao usuário em Configurações > Apps > 308 OS eval; `pm grant` é escrita e a guarda recusa) | permissão, logcat |
+| 8 | Microfone | "Ok Google" reconhece (o app pede `RECORD_AUDIO` ao tocar Conectar; se negada, conceder em Configurações > Apps > 308 OS eval; `pm grant` é escrita e a guarda recusa) | permissão, logcat |
 | 9 | Voltar à Home | sai da tela Auto sem encerrar a sessão ou deixa o USB limpo | logcat |
 | 10 | Reconexão | puxar e recolocar o cabo: reconecta sozinho em ≤15 s | logcat, `dumpsys usb` |
 | 11 | Ré | engatar a ré com AA aberto: projeção se **esconde**, câmera NWD aparece; ao soltar, volta | logcat, estado da Surface |

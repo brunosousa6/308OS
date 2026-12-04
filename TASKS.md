@@ -6,8 +6,8 @@
 
 ## PRIORIDADE (2026-12-04 noite) — 0.4.0 Alpha "Field Test" antes de 4b/4c
 > Pedido do usuário: testar AA embutido + bordo novo na central já. Consolidar 0.3.0 + correções + AA (etapas 1–3) + o que estiver pronto e testado
-> (4a só se terminar a tempo). Checklist: raízes USERTrust no Git [x] 5736650 · build em checkout limpo [ ] · testes + lint [ ] · API 25/ARMv7 [ ] ·
-> inicialização do app e do `:aa` (variante emu sem nativas no AVD API 25) [ ] · APKs eval/launcher arquivados com SHA-256 [ ] · runbook passo 3e [ ].
+> (4a só se terminar a tempo). Checklist: raízes USERTrust no Git [x] 5736650 · build em checkout limpo [x] · testes + lint [x] · API 25/ARMv7 [x] ·
+> inicialização do app e do `:aa` (variante emu sem nativas no AVD API 25) [x] · APKs eval/launcher arquivados com SHA-256 [x] `4_*` · runbook passo 3e [x]. **Pronta (ffda921) — aguardando "central ligada".**
 > Na central: eval primeiro (coexiste), sem OBD duplo nem HUR × embutido no USB; launcher só com aprovação. Diagnóstico ampliado desligado.
 
 ## ESTEIRA 0.9.0 (diretriz de 2026-12-04, Complemento 2) — fila ativa
@@ -23,8 +23,8 @@
 | 2a | Vehicle Dev (Sonnet) [~] | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [x] (commit da onda; falta conferência visual) |
 | 2b | OBD Dev (Sonnet) | Guarda proposta (ATDPN, 09 00/04/0A, 07, 0A) atrás de chave **desligada** até aprovação; `PsaDiagnosticProvider` experimental com fixtures/replay da ME749_EC5; respostas negativas, timeout, frequência; histórico de DTC | [x] (commit da onda) |
 | 2c | code-reviewer (Sonnet) | Revisão da guarda ampliada e do bordo → **0.3.0** | [x] 92408ea (APK 3 / 0.3.0) |
-| 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [~] etapas 1-2 (motor + serviço :aa + Surface; falta validar no carro, volante, chamada, foreground) |
-| 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [ ] |
+| 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [~] etapas 1-2 (motor + serviço :aa + Surface; foreground e microfone na etapa 3; falta validar no carro, volante, chamada) |
+| 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [x] 3721833 (na 0.4.0-alpha) |
 | 4b | UI Dev (Sonnet, UI/UX Pro Max) | Home definitiva, central de notificações, configurações rápidas, atalhos, menu de apps, modo condução, 308 com portas/faróis | [ ] |
 | 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, OBD USB, recuperação automática → **0.5.0** | [ ] |
 | 5a | Test Runner (Haiku) + Sonnet | Injeção de falhas (CAN/OBD/BT/Wi-Fi/AA perdidos, respostas inválidas, dado velho, reinício, troca de fonte, morte de processo), AVD + Digital Twin + simulador NWD, monkey | [ ] |
