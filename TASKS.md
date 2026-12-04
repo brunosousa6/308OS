@@ -4,6 +4,27 @@
 > a fila de trabalho. Versão anterior (2026-11-27, com itens já concluídos em campo marcados como pendentes) no histórico do Git.
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.
 
+## ESTEIRA 0.9.0 (diretriz de 2026-12-04, Complemento 2) — fila ativa
+> Etapas = marcos internos (0.3.0 bordo · 0.4.0 Android Auto · 0.5.0 multimídia/UI · 0.9.0 integração). Só a 0.9.0 vai para a central.
+> Máx. 3 agentes simultâneos; agentes que editam `screens/`, `MainActivity`, `SettingsScreen` ou `Prefs` **nunca** em paralelo entre si.
+> Ao fechar cada onda: build + testes + lint, commit local, APK arquivado em `backups/apk/` (versão + SHA-256), STATUS/STATE_MATRIX.
+
+| Onda | Agente (modelo) | Entrega | Estado |
+|---|---|---|---|
+| 1a | toolkit-developer (Sonnet) | PSA-RE clonado, extrator, `vehicle/psa/*.json`, testes, `PSA_AEE2004EV.md` | [~] |
+| 1b | android-developer (Sonnet) | Perfil T71, 1587 cm³ + migração, L/h, cut-off, FuelLog/calibração, autonomia original×estimada, export/import de Ajustes | [~] |
+| 1c | android-developer (Sonnet) | Open Headunit: clone, `OPEN_HEADUNIT_ARCH.md`, `OpenHeadunitProjection` (Etapa A), ADR-015 | [~] |
+| 2a | Vehicle Dev (Sonnet) | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [ ] |
+| 2b | OBD Dev (Sonnet) | Guarda proposta (ATDPN, 09 00/04/0A, 07, 0A) atrás de chave **desligada** até aprovação; `PsaDiagnosticProvider` experimental com fixtures/replay da ME749_EC5; respostas negativas, timeout, frequência; histórico de DTC | [ ] |
+| 2c | code-reviewer (Sonnet) | Revisão da guarda ampliada e do bordo → **0.3.0** | [ ] |
+| 3a | Android Auto Dev (Sonnet, esforço alto) | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [ ] |
+| 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [ ] |
+| 4b | UI Dev (Sonnet, UI/UX Pro Max) | Home definitiva, central de notificações, configurações rápidas, atalhos, menu de apps, modo condução, 308 com portas/faróis | [ ] |
+| 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, OBD USB, recuperação automática → **0.5.0** | [ ] |
+| 5a | Test Runner (Haiku) + Sonnet | Injeção de falhas (CAN/OBD/BT/Wi-Fi/AA perdidos, respostas inválidas, dado velho, reinício, troca de fonte, morte de processo), AVD + Digital Twin + simulador NWD, monkey | [ ] |
+| 5b | code-reviewer (Sonnet) + Opus | Revisão completa (API 25, ARMv7, segurança, concorrência, persistência) → correções → reteste | [ ] |
+| 5c | Documentation (Haiku) | Pacote da visita: APKs 0.9.0 + eval + AA + anterior, hashes, galeria, compatibilidade, instalação, reversão, roteiro único (24 itens) → **0.9.0** | [ ] |
+
 ## Na próxima visita à central (`docs/RUNBOOK_CENTRAL.md`)
 - [ ] Instalar o launcher 0.2.0 `10def7a411ae…02ba` (passo 3d); conferir fluidez (`gfxinfo`), Bass Boost/loudness, sentido balanço/fader.
 - [ ] **Passo 7 (prioridade do usuário):** captura autorizada dos quadros Raise 0x33/0x34/0x35 com `canapp_debug`; desfazer no fim.

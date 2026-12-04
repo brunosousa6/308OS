@@ -105,3 +105,16 @@ Sistema automotivo moderno, estável, recuperável e adequado ao uso diário —
 - §14 Roteiro de validação física preparado offline (ECU, BSI, protocolo, PIDs, Raise, painel, consumo, autonomia, nível, volante, BT, AA USB, desempenho, coexistência AA+OBD+música). Interação só parado/bancada; em movimento só coleta passiva.
 - §15 Agentes: PSA Research (Haiku), PSA Decoder / OBD / Android Auto / UI / Firmware (Sonnet), Test Runner e Documentation (Haiku), Architecture Reviewer (Opus).
 - §16 Provar que lint novo derruba o pipeline; arquivar APKs com versão, hash e assinatura; preservar compatibilidade com o APK instalado; exportação/importação das configurações antes de qualquer troca de chave; não gerar chave definitiva nem desinstalar; push só com permissão e privacidade confirmadas.
+
+---
+
+# Complemento 2 (2026-12-04) — esteira contínua até a 0.9.0
+
+> Etapas 01 (bordo, 0.3.0) → 02 (Android Auto próprio com motor Open Headunit, 0.4.0) → 03 (multimídia e interface completas + desempenho, 0.5.0) → 04 (integração, injeção de falhas, revisão, 0.9.0). Marcos internos; **só a 0.9.0 é instalada**, com assinatura compatível com a atual e APKs anteriores arquivados.
+- Execução contínua e autônoma: implementar, compilar, testar, corrigir, commitar localmente e seguir, sem pedir aprovação de decisões rotineiras. Autorizações específicas seguem exigidas para operações físicas, irreversíveis e na eletrônica do veículo.
+- Dependência de hardware: implementar tudo offline (decodificador, testes, UI, procedimento), marcar experimental/indisponível, registrar e seguir.
+- Etapa 02: não basta atalho para outro app — buscar a integração mais profunda possível (motor de projeção dentro do 308 OS), respeitando AGPL-3.0 e a segurança do Android Auto; HUR fallback.
+- Etapa 04: testar também falhas (perda de CAN/OBD/BT/Wi-Fi/AA, respostas inválidas, dado velho, reinício, troca de fonte, interrupções, falha de serviço, morte de processo); repetir até os critérios offline. Emulador não comprova desempenho da central.
+- Pacote único da próxima visita: APK 0.9.0, eval, AA experimental (se separado), APK anterior, backup/preservação de Ajustes, scripts, testes, relatório de compatibilidade, galeria, changelog, hashes, instalação, reversão e roteiro de 24 itens.
+- Fora do escopo desta esteira: instalar ROM, gravar partições, trocar firmware, Android 10+ completo, kernel e drivers (trabalho preservado).
+- Fila e estado das ondas: `TASKS.md` (seção ESTEIRA 0.9.0).
