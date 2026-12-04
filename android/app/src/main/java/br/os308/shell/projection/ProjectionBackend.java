@@ -39,6 +39,12 @@ public interface ProjectionBackend {
     /** O Shell voltou ao primeiro plano (ex.: o usuário saiu do receptor externo). */
     void onReturnedToShell();
 
+    /** O hub escolheu este backend (registrar ouvintes de sistema aqui, não no construtor). Padrão: nada. */
+    default void onSelected() {}
+
+    /** O hub trocou para outro backend (liberar o que onSelected registrou). Chamado depois de disconnect(). */
+    default void onDeselected() {}
+
     /** Valor do canal adjacente `projection` do Digital Twin (disconnected|connecting|connected). */
     static String toAdjacent(State s) {
         switch (s) {

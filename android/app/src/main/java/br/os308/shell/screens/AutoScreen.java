@@ -13,6 +13,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.OpenHeadunitProjection;
 import br.os308.shell.projection.ProjectionBackend;
 import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.projection.SimulatedProjection;
@@ -20,13 +21,15 @@ import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 
 /**
- * 308 Connect — estado da projeção por backend (indisponível · receptor externo · simulado).
- * O Shell só abre o Headunit Reloaded por intent pública; não lê o estado dele nem mostra o vídeo em janela.
+ * 308 Connect — estado da projeção por backend (indisponível · Open Headunit · receptor externo HUR · simulado).
+ * Open Headunit: comandado pela API de automação pública dele (ADR-015). HUR: o Shell só o abre por intent pública e não lê
+ * o estado dele. Em ambos o vídeo fica no app externo (o Shell não o mostra em janela).
  */
 public final class AutoScreen extends Screen {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<TextView> selectors = new ArrayList<>();
-    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt;
+    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt, raiseBtn, ohuNote, closingNote;
+    private LinearLayout ohuRow;
     private final UsbPresence.Listener usbListener = m -> { if (usbTxt != null) usbTxt.setText(UsbPhone.status(m)); };
     private ProjectionHub hub;
     private boolean shown;
@@ -56,7 +59,10 @@ public final class AutoScreen extends Screen {
         main.addView(head, ui.matchW());
 
         main.addView(ui.label("Projeção"), ui.margins(ui.matchW(), 0, 12, 0, 4));
+        // 4 seletores não cabem numa linha de ~570 px a 16 px: duas linhas de dois
         LinearLayout sel = ui.row();
+        LinearLayout selWrap = ui.row();
+        int n = 0;
         for (ProjectionBackend b : hub.backends()) {
             TextView t = ui.button(b.label(), false, v -> {
                 hub.select(b.id());
@@ -66,9 +72,10 @@ public final class AutoScreen extends Screen {
             t.setTag(b.id());
             t.setTextSize(16);
             selectors.add(t);
-            sel.addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
+            (n++ < 2 ? sel : selWrap).addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
         }
         main.addView(sel, ui.matchW());
+        main.addView(selWrap, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         stateTxt = ui.text("", 24, ui.p.text, true);
         main.addView(stateTxt, ui.margins(ui.matchW(), 0, 16, 0, 0));
@@ -92,14 +99,36 @@ public final class AutoScreen extends Screen {
         actions.addView(disconnectBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         actions.addView(dropBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         main.addView(actions, ui.matchW());
-        main.addView(ui.label("O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia."),
-                ui.margins(ui.matchW(), 0, 14, 0, 0));
+
+        // Só com o Open Headunit ativo: comandos da API de automação dele (ADR-015, Etapa A)
+        ohuRow = ui.row();
+        raiseBtn = ui.button("Ir à projeção", false, v -> {
+            OpenHeadunitProjection o = ohu();
+            if (o != null) o.raiseProjection();
+            refresh();
+        });
+        ohuRow.addView(raiseBtn, Ui.weight(1.4f));
+        String[][] night = {{"Dia", OpenHeadunitProjection.NIGHT_DAY}, {"Noite", OpenHeadunitProjection.NIGHT_NIGHT}, {"Auto", OpenHeadunitProjection.NIGHT_AUTO}};
+        for (String[] nm : night) {
+            ohuRow.addView(ui.button(nm[0], false, v -> {
+                OpenHeadunitProjection o = ohu();
+                if (o != null) o.setNightMode(nm[1]);
+            }), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        }
+        main.addView(ohuRow, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        closingNote = ui.label("O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia.");
+        main.addView(closingNote, ui.margins(ui.matchW(), 0, 14, 0, 0));
         root.addView(main, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
 
         LinearLayout tips = ui.card();
         tips.addView(ui.title("Conexão"));
         tips.addView(ui.label("USB com fio é o caminho observado na coleta (hipótese a validar no carro); sem fio é limitado e não verificado."),
                 ui.margins(ui.matchW(), 0, 6, 0, 0));
+        // Só com o Open Headunit ativo; fica na coluna da direita para o cartão principal caber em 1024x600 sem rolagem
+        ohuNote = ui.label("Open Headunit: o Shell o comanda pela API de automação pública; vídeo e áudio ficam no app dele. "
+                + "Dia/Noite/Auto gravam o modo na configuração do OHU. Sem comando na API dele: início automático "
+                + "(só por configuração externa, desligada por padrão) e retorno ao 308 OS (use a Home; a sessão fica no serviço dele).");
+        tips.addView(ohuNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
         usbTxt = ui.body("");   // leitura passiva da lista USB (sem abrir o aparelho); não diz se o HUR está em execução
         tips.addView(usbTxt, ui.margins(ui.matchW(), 0, 8, 0, 0));
         tips.addView(ui.button("Bluetooth (telefone NWD)", false, v -> Apps.launch(host, Apps.NWD_PHONE)), ui.margins(ui.matchW(), 0, 10, 0, 0));
@@ -135,8 +164,17 @@ public final class AutoScreen extends Screen {
                 : s == ProjectionBackend.State.UNAVAILABLE || s == ProjectionBackend.State.DISCONNECTED ? ui.p.warn : ui.p.text);
         detailTxt.setText(b.detail());
         boolean external = b.id().equals("external");
-        connectBtn.setText(external ? "Abrir receptor (HUR)" : s == ProjectionBackend.State.DISCONNECTED || s == ProjectionBackend.State.FAILED ? "Reconectar" : "Conectar");
-        boolean canConnect = s != ProjectionBackend.State.UNAVAILABLE && s != ProjectionBackend.State.CONNECTED && (external || s != ProjectionBackend.State.CONNECTING);
+        boolean isOhu = b instanceof OpenHeadunitProjection;
+        connectBtn.setText(external ? "Abrir receptor (HUR)" : isOhu ? "Conectar (USB)"
+                : s == ProjectionBackend.State.DISCONNECTED || s == ProjectionBackend.State.FAILED ? "Reconectar" : "Conectar");
+        // HUR e OHU podem repetir o pedido em CONNECTING (nenhum dos dois emite evento se não há telefone)
+        boolean canConnect = s != ProjectionBackend.State.UNAVAILABLE && s != ProjectionBackend.State.CONNECTED && (external || isOhu || s != ProjectionBackend.State.CONNECTING);
+        ohuRow.setVisibility(isOhu ? View.VISIBLE : View.GONE);
+        ohuNote.setVisibility(isOhu ? View.VISIBLE : View.GONE);
+        closingNote.setVisibility(isOhu ? View.GONE : View.VISIBLE);
+        boolean canRaise = isOhu && s == ProjectionBackend.State.CONNECTED;
+        raiseBtn.setEnabled(canRaise);
+        raiseBtn.setAlpha(canRaise ? 1 : 0.5f);
         connectBtn.setEnabled(canConnect);
         connectBtn.setAlpha(canConnect ? 1 : 0.5f);
         boolean canDisc = s == ProjectionBackend.State.CONNECTING || s == ProjectionBackend.State.CONNECTED;
@@ -145,10 +183,16 @@ public final class AutoScreen extends Screen {
         dropBtn.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
     }
 
+    private OpenHeadunitProjection ohu() {
+        return hub.active() instanceof OpenHeadunitProjection ? (OpenHeadunitProjection) hub.active() : null;
+    }
+
     @Override
     public void onShow() {
         shown = true;
         UsbPresence.get(host).attach(usbListener);
+        OpenHeadunitProjection o = ohu();
+        if (o != null) o.probe();   // QUERY_STATE: confere se já há sessão (o SESSION_STATE só notifica mudanças)
         refresh();
         handler.postDelayed(tick, 1000);
     }

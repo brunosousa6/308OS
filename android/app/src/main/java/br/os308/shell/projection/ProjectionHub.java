@@ -11,7 +11,8 @@ import br.os308.shell.core.Prefs;
 
 /**
  * Seleciona o backend de projeção ativo e registra seus eventos no formato do canal ADJACENTE do Digital Twin
- * (`adjacent_events`, canal `projection`). O padrão é UnavailableProjection: nada é aberto sem escolha explícita.
+ * (`adjacent_events`, canal `projection`). Sem escolha gravada do usuário vale a prioridade Open Headunit (instalado) → HUR
+ * (fallback) → UnavailableProjection; selecionar um backend nunca abre app nenhum (só connect() abre/comanda).
  */
 public final class ProjectionHub implements ProjectionBackend.Listener {
     public interface Clock { long nowMs(); }
@@ -34,13 +35,31 @@ public final class ProjectionHub implements ProjectionBackend.Listener {
         active = list[0];
         active.addListener(this);
         record(active.state());
+        active.onSelected();
+    }
+
+    /**
+     * Escolha automática quando o usuário ainda não escolheu (sem preferência gravada): Open Headunit (se instalado e com a
+     * API de automação) → HUR (fallback) → indisponível. Função pura: devolve o primeiro candidato fora de UNAVAILABLE, ou null.
+     */
+    static ProjectionBackend firstUsable(ProjectionBackend... priority) {
+        for (ProjectionBackend b : priority) if (b != null && b.state() != ProjectionBackend.State.UNAVAILABLE) return b;
+        return null;
+    }
+
+    /** Aplica a prioridade acima; sem candidato usável, fica/volta no primeiro backend (o padrão). */
+    public synchronized void selectBest() {
+        ProjectionBackend b = firstUsable(backends.get(OpenHeadunitProjection.ID), backends.get(ExternalReceiverProjection.ID));
+        select(b != null ? b.id() : backends.values().iterator().next().id());
     }
 
     public static synchronized ProjectionHub get(Context c, Prefs prefs) {
         if (instance == null) {
             instance = new ProjectionHub(System::currentTimeMillis, new UnavailableProjection(),
+                    new OpenHeadunitProjection(new AndroidOpenHeadunitControl(c)),
                     new ExternalReceiverProjection(new AndroidLauncher(c)), new SimulatedProjection());
-            instance.select(prefs.getString(PREF, UnavailableProjection.ID));
+            String saved = prefs.getString(PREF, "");
+            if (saved.isEmpty() || !instance.select(saved)) instance.selectBest();   // escolha explícita do usuário prevalece
         }
         return instance;
     }
@@ -58,9 +77,11 @@ public final class ProjectionHub implements ProjectionBackend.Listener {
         if (b == active) return true;
         active.removeListener(this);
         active.disconnect();
+        active.onDeselected();
         active = b;
         active.addListener(this);
         record(active.state());
+        active.onSelected();
         return true;
     }
 
