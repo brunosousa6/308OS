@@ -1,3 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- USB host não exige permissão; o ATTACHED/DETACHED chega por receiver dinâmico do serviço. Sem RECORD_AUDIO nem
+         device_filter: decisões de permissões pendentes com o arquiteto (ver ADR-016). -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+
+    <application>
+        <!-- Motor do Android Auto (ADR-016): processo próprio, só o Shell o liga (bindService explícito). -->
+        <service
+            android:name="br.os308.aaengine.AaEngineService"
+            android:process=":aa"
+            android:exported="false" />
+    </application>
 </manifest>

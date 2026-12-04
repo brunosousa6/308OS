@@ -2,7 +2,10 @@ package br.os308.shell.screens;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -13,23 +16,30 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.OpenHeadunitProjection;
 import br.os308.shell.projection.ProjectionBackend;
 import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.projection.SimulatedProjection;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
+import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.AaSurfaceView;
 
 /**
  * 308 Connect — estado da projeção por backend (indisponível · Open Headunit · receptor externo HUR · simulado).
  * Open Headunit: comandado pela API de automação pública dele (ADR-015). HUR: o Shell só o abre por intent pública e não lê
- * o estado dele. Em ambos o vídeo fica no app externo (o Shell não o mostra em janela).
+ * o estado dele. Em ambos o vídeo fica no app externo (o Shell não o mostra em janela). Motor embutido (EXPERIMENTAL, ADR-016):
+ * o vídeo do :aa é decodificado numa SurfaceView desta tela.
  */
 public final class AutoScreen extends Screen {
+    private static final String CLOSING_NOTE = "O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia.";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<TextView> selectors = new ArrayList<>();
     private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt, raiseBtn, ohuNote, closingNote;
     private LinearLayout ohuRow;
+    private AaSurfaceView aaView;      // motor embutido (ADR-016): só visível com sessão rodando ou handshake aguardando a Surface
+    private TextView aaClose;
     private final UsbPresence.Listener usbListener = m -> { if (usbTxt != null) usbTxt.setText(UsbPhone.status(m)); };
     private ProjectionHub hub;
     private boolean shown;
@@ -50,6 +60,16 @@ public final class AutoScreen extends Screen {
     protected View build() {
         hub = ProjectionHub.get(host, host.prefs());
         LinearLayout root = ui.row();
+        FrameLayout stack = new FrameLayout(host);
+        stack.addView(root, Ui.fill());
+        aaView = new AaSurfaceView(host);
+        aaView.setVisibility(View.GONE);
+        stack.addView(aaView, Ui.fill());
+        aaClose = ui.button("Desconectar", false, v -> { hub.active().disconnect(); refresh(); });
+        aaClose.setVisibility(View.GONE);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        cl.setMargins(0, ui.dp(8), ui.dp(8), 0);
+        stack.addView(aaClose, cl);
         LinearLayout main = ui.card();
         LinearLayout head = ui.row();
         head.addView(ui.title("Android Auto"), Ui.weight(1));
@@ -59,7 +79,7 @@ public final class AutoScreen extends Screen {
         main.addView(head, ui.matchW());
 
         main.addView(ui.label("Projeção"), ui.margins(ui.matchW(), 0, 12, 0, 4));
-        // 4 seletores não cabem numa linha de ~570 px a 16 px: duas linhas de dois
+        // 5 seletores não cabem numa linha de ~570 px a 16 px: duas linhas (3 + 2)
         LinearLayout sel = ui.row();
         LinearLayout selWrap = ui.row();
         int n = 0;
@@ -72,7 +92,7 @@ public final class AutoScreen extends Screen {
             t.setTag(b.id());
             t.setTextSize(16);
             selectors.add(t);
-            (n++ < 2 ? sel : selWrap).addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
+            (n++ < 3 ? sel : selWrap).addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
         }
         main.addView(sel, ui.matchW());
         main.addView(selWrap, ui.margins(ui.matchW(), 0, 8, 0, 0));
@@ -116,7 +136,7 @@ public final class AutoScreen extends Screen {
             }), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         }
         main.addView(ohuRow, ui.margins(ui.matchW(), 0, 10, 0, 0));
-        closingNote = ui.label("O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia.");
+        closingNote = ui.label(CLOSING_NOTE);
         main.addView(closingNote, ui.margins(ui.matchW(), 0, 14, 0, 0));
         root.addView(main, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
 
@@ -135,7 +155,7 @@ public final class AutoScreen extends Screen {
         tips.addView(ui.button("Ajustes de Wi-Fi", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
         tips.addView(ui.button("Ajustes de Bluetooth", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
         root.addView(tips, Ui.weight(1));
-        return root;
+        return stack;
     }
 
     static String stateName(ProjectionBackend.State s) {
@@ -165,10 +185,11 @@ public final class AutoScreen extends Screen {
         detailTxt.setText(b.detail());
         boolean external = b.id().equals("external");
         boolean isOhu = b instanceof OpenHeadunitProjection;
-        connectBtn.setText(external ? "Abrir receptor (HUR)" : isOhu ? "Conectar (USB)"
+        EmbeddedAaProjection emb = b instanceof EmbeddedAaProjection ? (EmbeddedAaProjection) b : null;
+        connectBtn.setText(external ? "Abrir receptor (HUR)" : isOhu || emb != null ? "Conectar (USB)"
                 : s == ProjectionBackend.State.DISCONNECTED || s == ProjectionBackend.State.FAILED ? "Reconectar" : "Conectar");
         // HUR e OHU podem repetir o pedido em CONNECTING (nenhum dos dois emite evento se não há telefone)
-        boolean canConnect = s != ProjectionBackend.State.UNAVAILABLE && s != ProjectionBackend.State.CONNECTED && (external || isOhu || s != ProjectionBackend.State.CONNECTING);
+        boolean canConnect = s != ProjectionBackend.State.UNAVAILABLE && s != ProjectionBackend.State.CONNECTED && (external || isOhu || emb != null || s != ProjectionBackend.State.CONNECTING);
         ohuRow.setVisibility(isOhu ? View.VISIBLE : View.GONE);
         ohuNote.setVisibility(isOhu ? View.VISIBLE : View.GONE);
         closingNote.setVisibility(isOhu ? View.GONE : View.VISIBLE);
@@ -181,6 +202,20 @@ public final class AutoScreen extends Screen {
         disconnectBtn.setEnabled(canDisc);
         disconnectBtn.setAlpha(canDisc ? 1 : 0.5f);
         dropBtn.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
+        closingNote.setText(emb != null
+                ? "Motor Android Auto embutido (EXPERIMENTAL, só USB, ainda sem validação no carro): roda no processo :aa e o vídeo aparece nesta tela."
+                : CLOSING_NOTE);
+        // projeção embutida: só existe Surface quando o motor a quer; ré ativa (ou suspensão do motor) esconde sem derrubar a sessão
+        boolean showAa = emb != null && shown && emb.wantsSurface() && !emb.isSuspended();
+        aaView.bind(emb);
+        aaView.setVisibility(showAa ? View.VISIBLE : View.GONE);
+        aaClose.setVisibility(showAa ? View.VISIBLE : View.GONE);
+    }
+
+    /** Ré: o MainActivity já repassa ao motor (onReverse); aqui só reavalia a visibilidade na hora (não espera o tick de 1 s). */
+    @Override
+    public void onVehicle(VehicleSnapshot s) {
+        if (hub != null && hub.activeEmbedded() != null) refresh();
     }
 
     private OpenHeadunitProjection ohu() {
@@ -200,6 +235,7 @@ public final class AutoScreen extends Screen {
     @Override
     public void onHide() {
         shown = false;
+        aaView.setVisibility(View.GONE);
         UsbPresence.get(host).detach(usbListener);
         handler.removeCallbacks(tick);
     }

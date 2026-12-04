@@ -5,7 +5,8 @@ import br.os308.aaengine.IAaEngineCallback;
 
 /**
  * Interface Binder do motor Android Auto incorporado (ADR-016). O serviço roda em android:process=":aa"; o Shell só comanda.
- * Toda chamada é segura de qualquer thread; nenhuma bloqueia o Shell (exceto o próprio trânsito do Binder).
+ * Os comandos de fluxo contínuo (toque, tecla, superfície) são oneway para não bloquear a UI do Shell; só os que precisam de
+ * resposta ou de ordem forte (detachSurface) são síncronos.
  */
 interface IAaEngine {
     /** Versão do contrato (EngineState.PROTOCOL_VERSION). */
@@ -15,25 +16,27 @@ interface IAaEngine {
     void registerCallback(IAaEngineCallback cb);
     void unregisterCallback(IAaEngineCallback cb);
 
-    /** Entrega a Surface da SurfaceView do Shell; o vídeo é decodificado direto nela. width/height em pixels, dpi do display. */
-    void attachSurface(in Surface surface, int width, int height, int dpi);
-    /** A Surface sumiu: só PAUSA o vídeo; a sessão continua. */
+    /** Entrega a Surface da SurfaceView do Shell; o vídeo é decodificado direto nela. width/height em pixels da Surface, dpi do display. */
+    oneway void attachSurface(in Surface surface, int width, int height, int dpi);
+    /** A Surface sumiu: só PAUSA o vídeo; a sessão continua. SÍNCRONO: o Shell a chama dentro de surfaceDestroyed. */
     void detachSurface();
 
     /** action = MotionEvent.getActionMasked() (DOWN, UP, MOVE, CANCEL, POINTER_DOWN, POINTER_UP); x/y em pixels da Surface; pointer = id do dedo. */
-    void sendTouch(int action, float x, float y, int pointer);
+    oneway void sendTouch(int action, float x, float y, int pointer);
+    /** Evento completo (multi-ponto): action = actionMasked, actionIndex = MotionEvent.getActionIndex(), um item por dedo em ids/xs/ys (pixels da Surface). */
+    oneway void sendTouches(int action, int actionIndex, in int[] ids, in float[] xs, in float[] ys);
     /** code = KeyEvent.KEYCODE_* (MEDIA_NEXT, MEDIA_PREVIOUS, MEDIA_PLAY_PAUSE, VOICE_ASSIST/SEARCH): pressionar e soltar. */
-    void sendKey(int code);
-    /** "day", "night" ou "auto". */
-    void setNightMode(String mode);
+    oneway void sendKey(int code);
+    /** "day", "night" ou "auto" (auto = dia até o Shell informar). */
+    oneway void setNightMode(String mode);
 
     /** Inicia a procura/conexão pelo telefone USB (AOA). Com falha, o motor reconecta sozinho com backoff enquanto desejado. */
-    void connectUsb();
+    oneway void connectUsb();
     /** Encerra a sessão e deixa de reconectar. */
-    void disconnect();
+    oneway void disconnect();
 
     /** Ré ativa: pausa vídeo e áudio SEM derrubar a sessão; false retoma. */
-    void suspendForReverse(boolean on);
+    oneway void suspendForReverse(boolean on);
     /** Chamada ativa (telefone do carro): idem. */
-    void suspendForCall(boolean on);
+    oneway void suspendForCall(boolean on);
 }

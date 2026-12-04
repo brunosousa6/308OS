@@ -101,6 +101,11 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+        // :aaengine usa java.time (minSdk 25 não tem): o desugaring precisa estar ligado também no app (metadados do AAR)
+        coreLibraryDesugaringEnabled true
+    }
+    packaging {
+        resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/*.kotlin_module'] }
     }
     lint {
         abortOnError true                       // portão: só problemas NOVOS (fora do baseline) falham
@@ -126,6 +131,9 @@ androidComponents {
 }
 
 dependencies {
+    // Motor Android Auto incorporado (ADR-016, AGPL-3.0): roda no processo :aa; o Shell só usa as classes AIDL e EngineState.
+    implementation project(':aaengine')
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     // Mapa offline (ADR-012): Mapsforge 0.25.0 FIXADA (LGPL-3.0; Java 8, sem AndroidX, sem código nativo) + tema de render.
     implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
     implementation 'org.mapsforge:mapsforge-themes:0.25.0'

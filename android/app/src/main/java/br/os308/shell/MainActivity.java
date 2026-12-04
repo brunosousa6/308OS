@@ -31,6 +31,8 @@ import br.os308.shell.core.ThemeStore;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
+import br.os308.shell.projection.AaSignals;
+import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.screens.AlertOverlay;
 import br.os308.shell.screens.AppsScreen;
@@ -74,6 +76,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private FrameLayout content, overlay;
     private AlertOverlay alerts;
     private Screen current, panel;
+    /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
+    private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
+        @Override public void raiseProjection() { if (!"auto".equals(currentKey)) show("auto"); }
+        @Override public void goHome() { if ("auto".equals(currentKey)) show("home"); }
+    };
     private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
     private String currentKey = "home";
     private TextView clock, outside, simBadge, notifCount, brand;
@@ -413,6 +420,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.BoardFeed.get().onVehicle(s);   // antes das telas: seleção de fonte por métrica atualizada
         outside.setText(tempText(s.outsideTempC));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
+        EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).activeEmbedded();
+        if (aa != null) aa.onReverse(AaSignals.reverseActive(s));   // ré ativa confirmada: só esconde/pausa a projeção
         if (current != null) current.onVehicle(s);
         if (panel != null) panel.onVehicle(s);
         if (alerts != null) alerts.onVehicle(s);
@@ -460,6 +469,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         checkPhoneProfile();
         VehicleApi.get().refreshNow();   // snapshot atual já (retomada reavalia o estado, não só bordas)
         MediaHub.get(this).start();
+        EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
+        if (aa != null) aa.setEvents(aaEvents);
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
         NotificationService.addListener(this);
         BrandPack.get().addListener(this);
@@ -475,6 +486,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onPause() {
         super.onPause();
         alerts.onPause();
+        EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
+        if (aa != null) aa.setEvents(null);
         // MediaHub NÃO é parado aqui: como HOME, o 308 OS pausa sempre que um app NWD abre; o título BT (ID3) não é
         // sticky e pedir reenvio é proibido (ADR-007), então o receiver fica vivo enquanto o processo existir.
         VehicleApi.get().removeListener(this);

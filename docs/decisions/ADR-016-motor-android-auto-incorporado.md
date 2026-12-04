@@ -30,3 +30,10 @@
 ## Consequências
 - O APK cresce (FFmpeg/libusb armeabi-v7a, Kotlin). O tamanho entra no pacote da visita.
 - Validação física obrigatória antes de virar padrão: H.264 por hardware no T3, áudio, microfone, toque, PSS do `:aa`, reconexão e 50 ciclos de ré durante a projeção.
+
+## Atualização 2026-12-04 noite — Etapa B implementada (não validada no carro)
+- `:app` depende de `:aaengine`; `AaEngineService` em `android:process=":aa"` (exported=false). Sem classes duplicadas (checkDuplicateClasses OK). APK debug: ~2,7 MB → ~10,6 MB (Kotlin, protobuf, coroutines, conscrypt, libusb).
+- **AIDL v2** (`PROTOCOL_VERSION = 2`): comandos de fluxo `oneway` (attachSurface, toque/multitoque, tecla, connect/disconnect, suspend); `detachSurface` e `registerCallback` síncronos. Callback: onProjectionRequested, onHomeRequested, onNavigation, onNavigationEnded.
+- Serviço novo e simplificado em vez de portar o `AapService` do OHU (4885 linhas): USB/AOA, reconexão com backoff de 2 a 10 s; sem recuperação de acessório obsoleto, bloqueio de dispositivo nem CarPlay.
+- O motor embutido só entra por seleção explícita na tela Auto; ausente/morto → comportamento anterior e volta à Home (linkToDeath).
+- Lacunas conhecidas: sem foreground service (LMK pode matar o `:aa`); sem RECORD_AUDIO (microfone do AA); sem teclas de volante nem sinal de chamada no app; Surface só na área de conteúdo, não em tela cheia; ré só pelo sinal confirmado; lint do AGP 8.12 lê metadados Kotlin até 2.2 (o módulo usa 2.4.20; só avisos).

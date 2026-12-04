@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — onda 3a, etapa 2: Android Auto embutido ligado ao Shell (não validado no carro)
+- android-developer (Sonnet, médio): `AaEngineService` (processo `:aa`, Binder AIDL v2), `EmbeddedAaProjection` no ProjectionHub (só por seleção explícita), `AaSurfaceView` na tela Auto, escala de toque/multitoque, ré esconde a projeção (sinal confirmado), morte do `:aa` → Home sem crash. Detalhes e lacunas no ADR-016 (atualização de hoje).
+- Verificação: eval + launcher + `:aaengine` ✅, sem classes duplicadas ✅, JVM **607/607** (15 novos) ✅, lint ✅ (com avisos de metadados Kotlin 2.4 no lint do AGP 8.12). APK debug ~10,6 MB (antes ~2,7 MB).
+- Revisão 2c (Sonnet): nenhum item crítico; 4 importantes (dado OBD velho como "ao vivo" ×2, `Blocked` não capturado ao alternar a chave, ciclo ampliado congelando a leitura) e 6 menores → correções na sequência, antes da 0.3.0.
+- Push para o GitHub bloqueado pelo classificador do modo automático; aguardando o usuário (`! git push origin main` ou regra de permissão).
+
 ### 2026-12-04 noite (offline) — onda 2b: diagnóstico OBD ampliado (experimental, desligado)
 - android-developer (Sonnet, médio): chave `obd_ext_diag` em Ajustes, **desligada por padrão**. Desligada, a guarda e a sequência de comandos ficam idênticas (provado em teste). Ligada, libera só ATDPN, 09 00/04/0A, 07 e 0A; 04, VIN, 08, 2F, 3B, 22, 10, ATSP/ATSH, 27 e 14 seguem recusados.
 - NRC/NO DATA/timeout/malformado tratados; ciclo ≥ 60 s e 250 ms entre comandos; histórico de DTC em Prefs (máx. 100), visível na tela Motor só com a chave ligada.

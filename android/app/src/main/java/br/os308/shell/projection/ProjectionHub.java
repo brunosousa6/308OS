@@ -57,9 +57,12 @@ public final class ProjectionHub implements ProjectionBackend.Listener {
         if (instance == null) {
             instance = new ProjectionHub(System::currentTimeMillis, new UnavailableProjection(),
                     new OpenHeadunitProjection(new AndroidOpenHeadunitControl(c)),
-                    new ExternalReceiverProjection(new AndroidLauncher(c)), new SimulatedProjection());
+                    new ExternalReceiverProjection(new AndroidLauncher(c)),
+                    new EmbeddedAaProjection(new AndroidAaEngine(c)), new SimulatedProjection());
             String saved = prefs.getString(PREF, "");
             if (saved.isEmpty() || !instance.select(saved)) instance.selectBest();   // escolha explícita do usuário prevalece
+            // motor embutido gravado mas ausente: mantém o comportamento anterior (nunca fica preso num backend indisponível)
+            else if (EmbeddedAaProjection.ID.equals(saved) && instance.active().state() == ProjectionBackend.State.UNAVAILABLE) instance.selectBest();
         }
         return instance;
     }
@@ -67,6 +70,15 @@ public final class ProjectionHub implements ProjectionBackend.Listener {
     public static void remember(Prefs prefs, String id) { prefs.putString(PREF, id); }
 
     public synchronized ProjectionBackend active() { return active; }
+
+    /** O backend do motor embutido (mesmo se não for o ativo), ou null se este hub não o tem. */
+    public synchronized EmbeddedAaProjection embedded() {
+        ProjectionBackend b = backends.get(EmbeddedAaProjection.ID);
+        return b instanceof EmbeddedAaProjection ? (EmbeddedAaProjection) b : null;
+    }
+
+    /** O backend ativo é o embutido? */
+    public synchronized EmbeddedAaProjection activeEmbedded() { return active instanceof EmbeddedAaProjection ? (EmbeddedAaProjection) active : null; }
 
     public List<ProjectionBackend> backends() { return new ArrayList<>(backends.values()); }
 
