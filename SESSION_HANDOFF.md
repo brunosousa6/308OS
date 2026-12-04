@@ -1,5 +1,7 @@
 # SESSION_HANDOFF
 
+> **2026-12-04 noite — PRIORIDADE NOVA:** 0.4.0 Alpha (Field Test) para teste físico do AA embutido e do bordo, antes das ondas 4b/4c. Checklist no topo do `TASKS.md`; roteiro na central = `docs/RUNBOOK_CENTRAL.md` passo 3e. 0.3.0 fechada (`v0.3.0`). Push: ver `CLAUDE.md` (conta brunosousa6 via `gh auth token --user`). Ondas 1a/2a/2b/2c/3a(1–2) concluídas; o bloco "INTERRUPÇÃO" abaixo está superado.
+
 > **INTERRUPÇÃO 2026-12-04 ~15h (limite de uso; troca de conta):** as ondas **1a, 2a e 3a** pararam no meio. O trabalho parcial está **no disco, sem commit e sem revisão** (os agentes antigos não podem ser retomados de outra conta → refazer a partir do que existe, não do zero):
 > - **1a PSA-RE** (toolkit-developer): `tools/psa_re_extract.py`, `tests/test_psa_re_extract.py`, `tests/fixtures/psa/`, `vehicle/` (raiz), `docs/research/PSA_AEE2004EV.md`. Clone em `C:/308OS_ext/PSA-RE`. Falta: rodar `python -m unittest discover -s tests`, conferir JSONs gerados e atribuição Apache-2.0.
 > - **2a Bordo** (android-developer): novos `vehicle/{BodyInfo,EngineInfo,MaintenancePlan,RaiseTrip,SensorCharts,SeriesBuffer,TripHistory,TripRecorder}.java` + edições em `BoardModel`, `NwdTripLog`, `NwdTripStore`, `TripEstimator`, `VehicleProfile` e no JSON do perfil. Parou em "integração no BoardModel"; faltam telas/abas (Histórico, Gráficos, Manutenção, Motor, Veículo), testes e build.

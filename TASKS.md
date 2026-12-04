@@ -4,6 +4,12 @@
 > a fila de trabalho. Versão anterior (2026-11-27, com itens já concluídos em campo marcados como pendentes) no histórico do Git.
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.
 
+## PRIORIDADE (2026-12-04 noite) — 0.4.0 Alpha "Field Test" antes de 4b/4c
+> Pedido do usuário: testar AA embutido + bordo novo na central já. Consolidar 0.3.0 + correções + AA (etapas 1–3) + o que estiver pronto e testado
+> (4a só se terminar a tempo). Checklist: raízes USERTrust no Git [x] 5736650 · build em checkout limpo [ ] · testes + lint [ ] · API 25/ARMv7 [ ] ·
+> inicialização do app e do `:aa` (variante emu sem nativas no AVD API 25) [ ] · APKs eval/launcher arquivados com SHA-256 [ ] · runbook passo 3e [ ].
+> Na central: eval primeiro (coexiste), sem OBD duplo nem HUR × embutido no USB; launcher só com aprovação. Diagnóstico ampliado desligado.
+
 ## ESTEIRA 0.9.0 (diretriz de 2026-12-04, Complemento 2) — fila ativa
 > Etapas = marcos internos (0.3.0 bordo · 0.4.0 Android Auto · 0.5.0 multimídia/UI · 0.9.0 integração). Só a 0.9.0 vai para a central.
 > Máx. 3 agentes simultâneos; agentes que editam `screens/`, `MainActivity`, `SettingsScreen` ou `Prefs` **nunca** em paralelo entre si.

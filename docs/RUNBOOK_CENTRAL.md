@@ -9,6 +9,7 @@
 - **Desvio registrado:** em 2026-11-30 a coleta de hardware e os toques na tela (`uiautomator`, `input tap`, `am start` da tela da NWD, autorizados pelo usuário) foram feitos com `adb` direto, fora da guarda. Tudo foi leitura ou navegação, mas **daqui em diante a coleta de hardware é só pelo `scripts/12_collect_hw_a10.ps1`** (cat/ls/readlink pela guarda). Navegação de tela continua exigindo pedido explícito do usuário.
 - Coleta de hardware para o A10: `pwsh scripts/12_collect_hw_a10.ps1 -Ip <IP>` (só leitura; ~1 min). Repetir só se mudar algo (ex.: depois de plugar USB para mapear portas).
 - O usuário autorizou o Claude a agir enquanto dirige (coleta passiva e trabalho offline); as proibições abaixo continuam.
+**Roteiro principal vigente: Passo 3e (0.4.0 Alpha, Field Test)**; os passos 0, 1, 2 e 9 continuam valendo; o 3d está superado.
 O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
 Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.
 
@@ -33,6 +34,7 @@ Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b
 
 ## Passo 2 — **[PERGUNTAR] uma única vez**, com AskUserQuestion (multiSelect), o que vale hoje
 - (a) Instalar o APK novo (atualização em `/data`, reversível) — *recomendado*.
+- (g) **Passo 3e — 0.4.0 Alpha (Field Test)** — *opção padrão (pré-selecionada)*; substitui (a) e o 3d. Ver o Passo 3e.
 - (b) **Ler as regiões de boot do eMMC** (só leitura; `scripts/11_read_boot_regions.ps1`) — *recomendado; 1º bloqueio da trilha Android 10*.
 - (c) Testes com o carro **parado** e o usuário no banco (portas, capô, ré, música/rádio/BT, Localização desligada).
 - (d) **Dirigir** 5–10 min com o log do computador de bordo.
@@ -92,7 +94,62 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 5. **Carro na Home:** foto real sempre fechada; abrir portas/capô/porta-malas mostra só o aviso sobre a foto; farol, setas e ré acendem por cima da foto.
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
-## Passo 3d — APK 0.2.0 / versionCode 2 de 2026-12-04 (SHA-256 `10def7a411ae…02ba`; mesmo código do `5A8626E8…F053` de 2026-12-02, que foi sobrescrito; cópia em `backups/apk/2_launcher_10def7a411ae.apk`)
+## Passo 3e — 0.4.0 Alpha (Field Test) — roteiro principal (≈45–60 min; carro parado, usuário no banco)
+**Artefatos (a preencher no build):** eval `br.os308.shell.eval` e launcher `br.os308.shell`, 0.4.0-alpha (versionCode 4), chave debug deste PC. SHA-256 e caminhos `backups/apk/4_eval_<sha12>.apk` / `4_launcher_<sha12>.apk` = **a preencher no build** (conferir o SHA antes de instalar).
+**Reversão:** instalado hoje = launcher 0.2.0 (3d). Voltar = `adb -s <IP>:5555 install -r -d backups/apk/2_launcher_10def7a411ae.apk` (`docs/RELEASE.md` §4: `-d` só funciona em APK debuggable; mesma chave). O eval é app comum: remover com `adb uninstall br.os308.shell.eval` (só o app próprio).
+**Segurança:** testes interativos só com o carro parado; em movimento, só coleta passiva. Nada de flash, firmware, MCU, bootloader, partições, setprop, remount. `obd_ext_diag` (diagnóstico PSA/OBD ampliado) fica **DESLIGADO**. Sem sem-fio (Wi-Fi AA) neste teste.
+**Ciclo:** testar → coletar logs em `diagnostics/session_<data>_field040/` (fora do Git) → diagnosticar → corrigir → compilar → reinstalar o eval → retestar.
+
+### 3e.1 Instalar só o eval (≈3 min)
+1. Passos 0 e 1 (build `assembleEvalDebug`, pré-voo). Conferir o SHA do eval.
+2. `adb -s <IP>:5555 install -r backups/apk/4_eval_<sha12>.apk` (coexiste com o launcher; **não** vira HOME). Conferir `dumpsys package br.os308.shell.eval | grep versionName`. Instala com OBD **desligado** (transporte TCP, desativado).
+3. **[PERGUNTAR] portão do launcher:** só atualizar o launcher 0.4.0 com aprovação explícita do usuário, depois do teste. Antes: broadcast do passo 3.
+
+### 3e.2 Preparar OBD e USB (≈3 min)
+- **OBD (nunca os dois apps com OBD ativo):** no launcher: Ajustes → "Adaptador OBD-II (ELM327)" → botão de desativar o adaptador Bluetooth (volta ao transporte TCP, "Adaptador Bluetooth desativado") e não escolher a fonte OBD-II; e/ou `adb -s <IP>:5555 shell am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.OBD_RELEASE` e conferir `308os.obd … liberado` no logcat. Só então, no eval: Ajustes → Adaptador OBD-II → escolher o ELM327 já pareado (o Claude não pareia) → fonte OBD-II. Fechar o TouchScan. **Ao final:** `OBD_RESUME`/reativar no launcher e desligar no eval.
+- **USB/AA:** o motor embutido só abre o USB quando **"Embutido"** é escolhido na tela Auto do 308 OS. Antes: `am force-stop gb.xxy.hr` (HUR; pacote em `docs/ANDROID_OPTIMIZATION_PLAN.md`; confirmar no passo 1 com `pm list packages | grep -i headunit`). Se o Android perguntar qual app abre o acessório USB, **não marcar "sempre"** para nenhum. Para usar o HUR, voltar à seleção dele. **Nunca HUR e embutido ao mesmo tempo.**
+- Logs no PC, em segundo plano: `adb logcat -v time OPENHU:V 308os.obd:V 308os.carinfo:V AndroidRuntime:E *:S > diagnostics/session_<data>_field040/aa.txt` (tags a confirmar com `grep -rn "TAG\|Log\." android/aaengine android/app/src/main/java/br/os308/shell/projection` no build; hoje achada: `OPENHU`). Buffer de 1 MB: gravar desde o início.
+
+### 3e.3 Teste 1 — Android Auto por cabo USB (≈20 min)
+Critério por item: **APROVADO** / **REPROVADO** (anotar tempo). Em falha coletar: logcat acima, `dumpsys usb`, `dumpsys activity activities | grep -i os308`, screenshot da tela, e `dumpsys meminfo` (abaixo).
+| # | Item | Aprovado quando | Se falhar, coletar |
+|---|---|---|---|
+| 1 | Detecção do celular | tela Auto mostra "Celular conectado (USB)" em ≤10 s | `dumpsys usb`, logcat USB/AOA |
+| 2 | Conexão | sessão AA sobe (handshake) sem reiniciar o app | trecho `OPENHU`, `AndroidRuntime` |
+| 3 | Imagem no 308 OS | vídeo dentro da tela Auto, sem tela preta/distorção | log do decoder, `dumpsys SurfaceFlinger --list` |
+| 4 | Maps e Waze | ambos abrem e renderizam, ≥1 min sem travar | logcat + processo `:aa` |
+| 5 | Toque | toque acerta o ponto (cantos e centro) | coordenadas esperadas × obtidas |
+| 6 | Áudio | mídia e voz audíveis, sem estalos; foco volta ao sair | `dumpsys audio` (foco) |
+| 7 | Instruções de navegação | voz da rota toca por cima da música | `dumpsys audio` |
+| 8 | Microfone | "Ok Google" reconhece (exige `RECORD_AUDIO`; se negada, pedir ao usuário em Configurações > Apps > 308 OS eval; `pm grant` é escrita e a guarda recusa) | permissão, logcat |
+| 9 | Voltar à Home | sai da tela Auto sem encerrar a sessão ou deixa o USB limpo | logcat |
+| 10 | Reconexão | puxar e recolocar o cabo: reconecta sozinho em ≤15 s | logcat, `dumpsys usb` |
+| 11 | Ré | engatar a ré com AA aberto: projeção se **esconde**, câmera NWD aparece; ao soltar, volta | logcat, estado da Surface |
+| 12 | Memória/CPU | PSS estável (sem crescer >50 MB em 10 min), CPU sem laço | abaixo |
+Medidas (início, +5 min, +10 min): `dumpsys meminfo br.os308.shell.eval`; `dumpsys meminfo br.os308.shell.eval:aa`; `top -n 1 -b | head -15`; `dumpsys gfxinfo br.os308.shell.eval`.
+
+### 3e.4 Teste 2 — computador de bordo, CAN + OBD (≈15 min)
+Motor ligado, carro parado (depois, se o usuário quiser, rodando só com coleta passiva). Preencher, comparando com o painel original (`ok?` = sim/não/n/a):
+| Item | 308 OS | Painel | Origem mostrada | ok? |
+|---|---|---|---|---|
+| RPM | | | | |
+| Velocidade | | | | |
+| Temp. do motor | | | | |
+| Temp. externa | | | | |
+| Odômetro | | | | |
+| Consumo instantâneo | | | | |
+| Consumo médio | | | | |
+| Autonomia | | | | |
+| Histórico de viagens (reiniciar o app: distância continua) | | | | |
+| Gráficos (sem travar, escala coerente) | | | | |
+| Carroceria: portas FL/FR/traseiras/porta-malas/capô e luzes | | | | |
+Dado velho aparece marcado como "stale"; origem (CAN/OBD/estimado) deve estar visível em cada cartão. Falhas: anotar a mensagem da tela e o `308os.obd`/`308os.carinfo`.
+**Captura dos quadros Raise 0x33/0x34/0x35 (autorizada em 2026-12-02; reaproveita o Passo 7, sem reconfirmar):** duas rodadas (sem e com a tela de viagem da NWD aberta), central sem internet, painel anotado no mesmo minuto; `settings put system canapp_debug 1` → reiniciar a central → capturar logcat → **`settings delete system canapp_debug`** (obrigatório, no fim; conferir `null`). Não escrever na caixa CAN.
+
+### 3e.5 Fechar (≈5 min)
+Restaurar o OBD do launcher; HUR liberado (sem "sempre" marcado); `canapp_debug` = null; `obd_ext_diag` desligado; Passo 9. Se houver correção: ciclo da cabeça da seção; reinstalar **só o eval**. Launcher 0.4.0 só com aprovação do usuário ([PERGUNTAR]).
+
+## Passo 3d — SUPERADO pelo 3e — APK 0.2.0 / versionCode 2 de 2026-12-04 (SHA-256 `10def7a411ae…02ba`; mesmo código do `5A8626E8…F053` de 2026-12-02, que foi sobrescrito; cópia em `backups/apk/2_launcher_10def7a411ae.apk`)
 0. Conferir o SHA-256 do APK antes de instalar. Guardar o anterior para reversão (`docs/RELEASE.md` §4).
 1. Liberar o OBD (3c, broadcast) e instalar. Ajustes: tema **Noite** (a central pode estar em Auto) ; motor já é 1.6; perguntar o combustível no tanque.
 2. **Fluidez:** `dumpsys gfxinfo br.os308.shell` depois de trocar telas e rodar com a pista andando; repetir com "Animações: modo leve". Comparar CPU.
