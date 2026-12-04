@@ -94,6 +94,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (CENTRAL LIGADA) — campo 0.4.x: Android Auto embutido funcionando no T3
+- **AA embutido validado:** AOA, TLS, discovery, H.264 por hardware 28–41 fps sem perdas, áudio (Spotify), toque, Waze com instruções, em tela cheia 1024×600 (0.4.2).
+- Corrigidos em campo: tela preta (vídeo não pedido ao entrar em RUNNING, 0.4.1); imagem reduzida (margens provisórias 400/240 antes do discovery + Surface só na área de conteúdo, 0.4.2); cartão da Home abria o HUR; leão/foto ausentes (APK sem `assets_local/marca`).
+- Instalado: **launcher 0.4.2-alpha (v6, C8EAB04A…)**; eval e HUR desinstalados (HUR a pedido do usuário; APKs em `backups/apk/`). Reversão: `backups/apk/1_launcher_instalado_a78f6b3f76e5.apk`.
+- Métricas com AA: Shell PSS 19,9 MB, `:aa` 19,7 MB / 10% CPU, 76 °C.
+- Bordo: CAN velocidade e temp. externa ao vivo; OBD BT responde 2–3 PIDs após o init e depois só NO DATA → reinit automático em andamento.
+- Pendente com o carro parado: Maps, voz, dia/noite, ré, replug, captura Raise (passo 7).
+
 ### 2026-12-04 noite (offline) — **0.4.0-alpha (Field Test)** pronta para a central
 - Prioridade do usuário: teste físico do AA embutido e do bordo antes das ondas 4b/4c. Consolida 0.3.0 + correções 2c + AA etapas 1–3 (foreground service, backoff 2–10 s, microfone com degradação, Kotlin 2.2.21) + pedido de RECORD_AUDIO no app + onda 4a (favoritos do rádio, reconexão BT, player local/USB, prioridade/ducking).
 - Raízes públicas USERTrust ECC/RSA versionadas (`5736650`; estavam presas no `*.pem` do .gitignore).
