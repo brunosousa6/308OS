@@ -1,9 +1,15 @@
 package br.os308.aaengine
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
 import android.hardware.usb.UsbDevice
 import android.os.IBinder
 import android.os.RemoteCallbackList
@@ -108,13 +114,15 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
         override fun setNightMode(mode: String?) { night = mode == "night"; sendNight() }
 
-        override fun connectUsb() { scope.launch { desired = true; attempt = 0; scanUsb() } }
+        override fun connectUsb() { scope.launch { desired = true; attempt = 0; updateForeground(); scanUsb() } }
 
-        override fun disconnect() { scope.launch { desired = false; reconnect.cancel(); comm.disconnect(isUserExit = true) } }
+        override fun disconnect() { scope.launch { desired = false; reconnect.cancel(); comm.disconnect(isUserExit = true); updateForeground() } }
 
         override fun suspendForReverse(on: Boolean) = scope.launch { setSuspend(EngineState.SUSPEND_REVERSE, on) }.let { }
 
         override fun suspendForCall(on: Boolean) = scope.launch { setSuspend(EngineState.SUSPEND_CALL, on) }.let { }
+
+        override fun isMicPermissionMissing() = micPermissionMissing()
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -136,6 +144,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     override fun onDestroy() {
         destroyed = true
         desired = false
+        updateForeground()
         AaHost.listener = null
         reconnect.cancel()
         usbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
@@ -155,6 +164,54 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         engineState = state
         engineReason = reason
         broadcast { it.onState(state, reason) }
+        updateForeground()
+    }
+
+    // ---- primeiro plano / microfone ---------------------------------------------------------------------------------------
+
+    private var foreground = false
+
+    /** Primeiro plano só com sessão ativa ([ForegroundPolicy]); sempre na thread principal (scope Main / callbacks do serviço). */
+    private fun updateForeground() {
+        val want = ForegroundPolicy.shouldRun(desired && !destroyed, engineState)
+        if (want == foreground) return
+        foreground = want
+        try {
+            if (want) {
+                // startService mantém o serviço "iniciado" além do bind do Shell; stopSelf ao sair devolve ao modo só-bind
+                try { startService(Intent(this, AaEngineService::class.java)) } catch (e: Exception) { AppLog.w("startService: ${e.message}") }
+                startForeground(NOTIF_ID, buildNotification())
+            } else {
+                stopForeground(true)
+                stopSelf()
+            }
+        } catch (e: Exception) {
+            // ex.: ROM que recuse startForeground; a sessão segue sem proteção contra o LMK
+            foreground = false
+            AppLog.w("AaEngineService: foreground ${if (want) "on" else "off"} falhou: ${e.message}")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buildNotification(): Notification {
+        val b = if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Android Auto", NotificationManager.IMPORTANCE_MIN))
+            }
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this).setPriority(Notification.PRIORITY_MIN)   // API 25: sem canal
+        }
+        return b.setSmallIcon(applicationInfo.icon).setContentTitle("Android Auto").setContentText("Sessão ativa")
+            .setOngoing(true).build()
+    }
+
+    /** RECORD_AUDIO é perigosa (runtime) desde a API 23; o Shell precisa pedi-la. O motor segue sem microfone se faltar. */
+    private fun micPermissionMissing(): Boolean {
+        val granted = if (Build.VERSION.SDK_INT >= 23) checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            else checkCallingOrSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        return MicPermission.isMissing(granted)
     }
 
     private inline fun broadcast(crossinline call: (IAaEngineCallback) -> Unit) {
@@ -189,6 +246,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                     }
                     is CommManager.ConnectionState.TransportStarted -> {
                         attempt = 0
+                        if (micPermissionMissing()) AppLog.w("AaEngineService: sem RECORD_AUDIO; sessão segue sem microfone")
                         setState(EngineState.RUNNING, "")
                         sendNight()
                     }
@@ -213,8 +271,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
     /** Backoff 2, 3, 5, 8 e 10 s (teto); o ATTACHED do USB antecipa a tentativa. */
     private fun scheduleRetry(ended: Any) {
-        val delays = longArrayOf(2000, 3000, 5000, 8000, 10000)
-        val d = delays[minOf(attempt, delays.size - 1)]
+        val d = ReconnectBackoff.delayMs(attempt)
         attempt++
         reconnect.schedule(ended, d, ownsCheck = { desired && comm.connectionState.value === ended }) { scanUsb() }
     }
@@ -365,5 +422,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
             surface?.let { s -> app.videoDecoder.setSurface(null); app.videoDecoder.setSurface(s, VideoSurfaceKind.DIRECT_DISPLAY) }
             comm.retakeVideoFocusForKeyframe()
         }
+    }
+
+    private companion object {
+        const val NOTIF_ID = 3081
+        const val CHANNEL_ID = "aa_engine"
     }
 }

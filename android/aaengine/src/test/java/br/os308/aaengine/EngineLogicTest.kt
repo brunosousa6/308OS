@@ -1,0 +1,48 @@
+package br.os308.aaengine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EngineLogicTest {
+    @Test fun backoffSequenciaETeto() {
+        val seq = (0..6).map { ReconnectBackoff.delayMs(it) }
+        assertEquals(listOf(2000L, 3000L, 5000L, 8000L, 10000L, 10000L, 10000L), seq)
+    }
+
+    @Test fun backoffIndiceNegativoUsaPiso() {
+        assertEquals(2000L, ReconnectBackoff.delayMs(-3))
+    }
+
+    @Test fun backoffNaoDecresce() {
+        var prev = 0L
+        for (i in 0..20) { val d = ReconnectBackoff.delayMs(i); assertTrue(d >= prev); prev = d }
+    }
+
+    @Test fun foregroundSoComSessaoDesejadaEAtiva() {
+        assertTrue(ForegroundPolicy.shouldRun(true, EngineState.CONNECTING))
+        assertTrue(ForegroundPolicy.shouldRun(true, EngineState.RUNNING))
+        assertFalse(ForegroundPolicy.shouldRun(true, EngineState.IDLE))
+        assertFalse(ForegroundPolicy.shouldRun(true, EngineState.ERROR))
+    }
+
+    @Test fun foregroundSaiAoDesconectar() {
+        for (s in listOf(EngineState.IDLE, EngineState.CONNECTING, EngineState.RUNNING, EngineState.ERROR))
+            assertFalse(ForegroundPolicy.shouldRun(false, s))
+    }
+
+    @Test fun estadosDistintosEProtocoloV2() {
+        val s = listOf(EngineState.IDLE, EngineState.CONNECTING, EngineState.RUNNING, EngineState.ERROR)
+        assertEquals(s.size, s.toSet().size)
+        assertEquals(2, EngineState.PROTOCOL_VERSION)
+        assertEquals(0, EngineState.SUSPEND_REVERSE and EngineState.SUSPEND_CALL)
+        assertEquals(0, EngineState.HOME_APP)
+        assertEquals(1, EngineState.HOME_LAUNCHER)
+    }
+
+    @Test fun micPermissao() {
+        assertTrue(MicPermission.isMissing(false))
+        assertFalse(MicPermission.isMissing(true))
+    }
+}

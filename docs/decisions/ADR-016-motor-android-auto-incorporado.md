@@ -37,3 +37,9 @@
 - Serviço novo e simplificado em vez de portar o `AapService` do OHU (4885 linhas): USB/AOA, reconexão com backoff de 2 a 10 s; sem recuperação de acessório obsoleto, bloqueio de dispositivo nem CarPlay.
 - O motor embutido só entra por seleção explícita na tela Auto; ausente/morto → comportamento anterior e volta à Home (linkToDeath).
 - Lacunas conhecidas: sem foreground service (LMK pode matar o `:aa`); sem RECORD_AUDIO (microfone do AA); sem teclas de volante nem sinal de chamada no app; Surface só na área de conteúdo, não em tela cheia; ré só pelo sinal confirmado; lint do AGP 8.12 lê metadados Kotlin até 2.2 (o módulo usa 2.4.20; só avisos).
+
+## Atualização 2026-12-04 noite (2) — etapa 3: robustez do `:aa`
+- Foreground service enquanto a sessão está em CONNECTING/RUNNING (`ForegroundPolicy`); canal `aa_engine` só em API ≥ 26. Backoff de reconexão 2/3/5/8/10 s (`ReconnectBackoff`). 7 testes JVM no módulo.
+- Permissões novas mescladas no app: `RECORD_AUDIO` (perigosa, pedida em runtime pelo Shell) e `FOREGROUND_SERVICE` (normal; ignorada em API 25). Sem `foregroundServiceType`: o alvo real é API 25; se a central passar a API 34, declarar o tipo.
+- Sem microfone concedido, o vídeo e o áudio seguem e só o microfone fica mudo (`MicRecorder` → `ERROR_NO_PERMISSION`). `IAaEngine.isMicPermissionMissing()` adicionado; `PROTOCOL_VERSION` continua 2.
+- Kotlin alinhado em 2.2.21 (o lint do AGP 8.12 lê metadados até 2.2); os avisos de metadados sumiram.

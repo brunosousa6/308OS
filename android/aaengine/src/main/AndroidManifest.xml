@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- USB host não exige permissão; o ATTACHED/DETACHED chega por receiver dinâmico do serviço. Sem RECORD_AUDIO nem
-         device_filter: decisões de permissões pendentes com o arquiteto (ver ADR-016). -->
+    <!-- USB host não exige permissão; o ATTACHED/DETACHED chega por receiver dinâmico do serviço. Sem device_filter.
+         RECORD_AUDIO (microfone do AA, perigosa: o Shell pede em runtime; sem ela o motor segue sem microfone) e
+         FOREGROUND_SERVICE (API 28+; ignorada na API 25) mesclam no app: mudança de permissões a registrar no ADR-016. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application>

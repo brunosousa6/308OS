@@ -39,4 +39,7 @@ interface IAaEngine {
     oneway void suspendForReverse(boolean on);
     /** Chamada ativa (telefone do carro): idem. */
     oneway void suspendForCall(boolean on);
+
+    /** true se o app NÃO tem RECORD_AUDIO concedida (API 23+: permissão de runtime). O microfone do AA fica mudo, a sessão segue. Síncrono; o Shell consulta ao conectar. */
+    boolean isMicPermissionMissing();
 }
