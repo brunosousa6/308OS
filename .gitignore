@@ -35,6 +35,10 @@ diagnostics/*
 *.jks
 *.keystore
 *.pem
+# Exceção: certificados PÚBLICOS de CA raiz usados pelo TLS do Android Auto (sem chave privada; SHA-256 conferido em 2026-12-04:
+# ECC 4FF460D5…AD7A, RSA E793C9B0…CBD2). Qualquer outro .pem continua fora do Git.
+!android/aaengine/src/main/res/raw/usertrust_ecc_root.pem
+!android/aaengine/src/main/res/raw/usertrust_rsa_root.pem
 *.pk8
 *.x509.pem
 *.p12
