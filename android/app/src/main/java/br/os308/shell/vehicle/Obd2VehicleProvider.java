@@ -139,6 +139,32 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public static final int TIMEOUT_CYCLES_BEFORE_REINIT = 3;
     private int timeoutCycles;
 
+    /**
+     * Campo 2026-12-04 (ELM327 clone, PSA): após cada init o adaptador responde 2-3 PIDs e depois só NO DATA. Se já
+     * houve dado nesta conexão e N ciclos completos seguidos vierem sem nenhum valor, refaz o init do adaptador
+     * (ATZ..ATSP0) SEM fechar o socket, com backoff 0/2/5/10 s entre reinits sem dado, e lê ATDPN (só do adaptador).
+     */
+    public static final int NO_DATA_CYCLES_BEFORE_REINIT = 2;
+    static final long[] REINIT_BACKOFF_MS = {0, 2000, 5000, 10000};
+    private boolean hadData;
+    private int noDataCycles, reinitStreak, reinitCount;
+    private long nextReinitAtMs;
+
+    public int reinitCount() { return reinitCount; }
+
+    private void reinitAdapter(long nowMs) {
+        noDataCycles = 0;
+        reinitCount++;
+        long wait = REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
+        reinitStreak++;
+        nextReinitAtMs = nowMs + REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
+        android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (sem dado ha " + NO_DATA_CYCLES_BEFORE_REINIT
+                + " ciclos; espera " + wait + " ms)");
+        session.init();
+        ElmSession.Reply r = session.send("ATDPN");
+        android.util.Log.i(LOG_TAG, "ATDPN apos reinit #" + reinitCount + ": " + r.status + " " + r.lines);
+    }
+
     /** Conta um ciclo com timeout; só pede reinicialização (ready=false) depois de N seguidos. */
     private void onTimeoutCycle() {
         if (++timeoutCycles >= TIMEOUT_CYCLES_BEFORE_REINIT) {
@@ -265,6 +291,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     private void ensureReady() {
         if (ready) return;
+        hadData = false; noDataCycles = 0; reinitStreak = 0; nextReinitAtMs = 0;
         discoveryDone = false;                 // nova conexão: redescobre os PIDs suportados
         clearExtras();                         // extras da conexão anterior não valem na nova
         if (ext != null) ext.newConnection();
@@ -338,8 +365,24 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 clearExtras();
                 transport.close();
             }
-            if (!values.isEmpty()) timeoutCycles = 0;
+            if (!values.isEmpty()) { timeoutCycles = 0; hadData = true; noDataCycles = 0; reinitStreak = 0; }
             if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
+            if (values.isEmpty() && hadData && ready && !transport.isSimulated()
+                    && (status.equals("no_data") || status.equals("no_response"))) {
+                if (++noDataCycles >= NO_DATA_CYCLES_BEFORE_REINIT && nowMs >= nextReinitAtMs) {
+                    try {
+                        reinitAdapter(nowMs);
+                    } catch (ObdException.Timeout ex) {
+                        detail = ex.getMessage();
+                    } catch (ObdException.Transport ex) {
+                        status = "transport_error";
+                        detail = ex.getMessage();
+                        ready = false;
+                        clearExtras();
+                        transport.close();
+                    }
+                }
+            }
             holdRecent(values, nowMs, staleAt);
             expireExtra(nowMs);
             if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {

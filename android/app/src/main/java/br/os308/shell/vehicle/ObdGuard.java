@@ -46,6 +46,7 @@ public final class ObdGuard {
         for (int p : POLL_PIDS) s.add(cmdFor(p));
         for (int p : Obd2Decoder.SUPPORT_PIDS) s.add(cmdFor(p));
         s.add(READ_DTC);
+        s.add("ATDPN"); // só do adaptador (protocolo atual); nunca modo de diagnóstico do veículo
         return Collections.unmodifiableSet(s);
     }
 

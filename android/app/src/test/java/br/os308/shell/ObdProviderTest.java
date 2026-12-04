@@ -124,7 +124,7 @@ public class ObdProviderTest {
         assertTrue(Arrays.equals(new int[] {0x01, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x1F, 0x21,
                 0x2F, 0x31, 0x33, 0x42, 0x46, 0x52, 0x5C}, ObdGuard.POLL_PIDS));
         // AT + PIDs de sinal + 3 mapas de suportados + modo 03 (ler DTC)
-        assertEquals(6 + ObdGuard.POLL_PIDS.length + 3 + 1, ObdGuard.ALLOWED.size());
+        assertEquals(6 + 1 + ObdGuard.POLL_PIDS.length + 3 + 1, ObdGuard.ALLOWED.size());
         for (String c : ObdGuard.ALLOWED) assertTrue(c, c.startsWith("AT") || c.startsWith("01") || c.equals("03"));
         for (int p = 0; p < 256; p++) {
             boolean inList = p == 0x00 || p == 0x20 || p == 0x40;

@@ -101,7 +101,7 @@ public class ObdExtendedDiagTest {
 
     // ------------------------------------------------------------------ guarda
     @Test public void guardaDesligadaRecusaOsComandosAmpliados() {
-        for (String c : ObdGuard.EXTENDED_LIST) { blocked(c, false); assertFalse(ObdGuard.ALLOWED.contains(c)); }
+        for (String c : ObdGuard.EXTENDED_LIST) { if (c.equals("ATDPN")) continue; /* ATDPN: comando do adaptador, permitido p/ reinit */ blocked(c, false); assertFalse(ObdGuard.ALLOWED.contains(c)); }
         try { ObdGuard.check("0900"); fail(); } catch (ObdException.Blocked ok) { /* ok */ }
         assertEquals(6, ObdGuard.EXTENDED_LIST.length);
     }
