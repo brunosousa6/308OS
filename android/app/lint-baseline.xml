@@ -1,0 +1,950 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.12.0" type="baseline" client="gradle" dependencies="false" name="AGP (8.12.0)" variant="all" version="8.12.0">
+
+    <issue
+        id="MissingPermission"
+        message="Missing permissions required by BluetoothAdapter.disable: android.permission.BLUETOOTH_CONNECT"
+        errorLine1="            try { if (on) bt.enable(); else bt.disable(); } catch (SecurityException ignored) { }"
+        errorLine2="                                            ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/QuickSettingsPanel.java"
+            line="41"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Missing permissions required by BluetoothAdapter.enable: android.permission.BLUETOOTH_CONNECT"
+        errorLine1="            try { if (on) bt.enable(); else bt.disable(); } catch (SecurityException ignored) { }"
+        errorLine2="                          ~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/QuickSettingsPanel.java"
+            line="41"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="DiscouragedApi"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
+        errorLine1="            android:screenOrientation=&quot;sensorLandscape&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="44"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="DataExtractionRules"
+        message="The attribute `android:allowBackup` is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures cloud backups and device transfers on Android 12 and higher."
+        errorLine1="        android:allowBackup=&quot;false&quot;"
+        errorLine2="                             ~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="33"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `CarHero` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class CarHero extends FrameLayout {"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/CarHero.java"
+            line="23"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `CarSideView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class CarSideView extends View {"
+        errorLine2="                   ~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/CarSideView.java"
+            line="29"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `CarView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class CarView extends View {"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/CarView.java"
+            line="17"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `ConsumptionBar` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class ConsumptionBar extends View {"
+        errorLine2="                   ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/ConsumptionBar.java"
+            line="16"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `DashGauge` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class DashGauge extends View {"
+        errorLine2="                   ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/DashGauge.java"
+            line="18"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `EqCurveView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class EqCurveView extends View {"
+        errorLine2="                   ~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/EqCurveView.java"
+            line="14"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `FaderView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class FaderView extends View {"
+        errorLine2="                   ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/FaderView.java"
+            line="15"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `GaugeView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class GaugeView extends View {"
+        errorLine2="                   ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/GaugeView.java"
+            line="13"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `MapDecorView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class MapDecorView extends View {"
+        errorLine2="                   ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/MapDecorView.java"
+            line="15"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `PhotoCarView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class PhotoCarView extends View {"
+        errorLine2="                   ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/PhotoCarView.java"
+            line="29"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `RadioDial` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class RadioDial extends View {"
+        errorLine2="                   ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/RadioDial.java"
+            line="17"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `SegmentBar` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class SegmentBar extends FrameLayout {"
+        errorLine2="                   ~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/SegmentBar.java"
+            line="16"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `SoundStageView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class SoundStageView extends View {"
+        errorLine2="                   ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/SoundStageView.java"
+            line="15"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `StageView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class StageView extends View {"
+        errorLine2="                   ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/StageView.java"
+            line="20"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ViewConstructor"
+        message="Custom view `VehicleInteractiveView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`"
+        errorLine1="public final class VehicleInteractiveView extends View {"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/VehicleInteractiveView.java"
+            line="43"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `FaderView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    public boolean onTouchEvent(MotionEvent e) {"
+        errorLine2="                   ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/FaderView.java"
+            line="84"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `RadioDial` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    public boolean onTouchEvent(MotionEvent e) {"
+        errorLine2="                   ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/RadioDial.java"
+            line="70"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `SoundStageView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    public boolean onTouchEvent(MotionEvent e) {"
+        errorLine2="                   ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/widget/SoundStageView.java"
+            line="78"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        stateTxt.setText((b.simulated() ? &quot;SIMULADO · &quot; : &quot;&quot;) + stateName(s));"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/AutoScreen.java"
+            line="132"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        if (dial.length() == 0) { msg.setText(&quot;Digite um número.&quot;); return; }"
+        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BluetoothScreen.java"
+            line="121"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        if (msg != null &amp;&amp; o != null) msg.setText(o.label + (o.detail == null || o.detail.isEmpty() ? &quot;&quot; : &quot; — &quot; + o.detail));"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BluetoothScreen.java"
+            line="142"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                now.setText(&quot;Bluetooth da central indisponível&quot;);"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BluetoothScreen.java"
+            line="150"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                if (on) msg.setText(&quot;Já conectado.&quot;);"
+        errorLine2="                                    ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BluetoothScreen.java"
+            line="178"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            status.setText(&quot;Fonte ativa: &quot; + api.active().id() + (api.active().isSimulated() ? &quot; (SIMULADA)&quot; : &quot;&quot;)"
+        errorLine2="                           ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="112"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            status.setText(&quot;Fonte ativa: &quot; + api.active().id() + (api.active().isSimulated() ? &quot; (SIMULADA)&quot; : &quot;&quot;)"
+        errorLine2="                           ~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="112"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                    + &quot;. Esta tela só mostra dado real da caixa CAN: escolha a fonte nwd_can em Ajustes.&quot;);"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="113"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            status.setText(p.description() + &quot; · quadros A/B: &quot; + m.frameCount(NwdCarMerger.ORG_CARCASE) + &quot;/&quot;"
+        errorLine2="                           ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="115"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            status.setText(p.description() + &quot; · quadros A/B: &quot; + m.frameCount(NwdCarMerger.ORG_CARCASE) + &quot;/&quot;"
+        errorLine2="                                             ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="115"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                sub[id].setText(&quot;dado de &quot; + NwdCarMerger.ageText(o.ageMs) + &quot; atrás (desatualizado)&quot;);"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="129"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                sub[id].setText(&quot;dado de &quot; + NwdCarMerger.ageText(o.ageMs) + &quot; atrás (desatualizado)&quot;);"
+        errorLine2="                                ~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="129"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                sub[id].setText(&quot;dado de &quot; + NwdCarMerger.ageText(o.ageMs) + &quot; atrás (desatualizado)&quot;);"
+        errorLine2="                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="129"
+            column="78"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                sub[id].setText(&quot;origem &quot; + (o.origin == NwdCarMerger.ORG_CARCASE ? &quot;A&quot; : &quot;B&quot;) + &quot; · há &quot; + NwdCarMerger.ageText(o.ageMs));"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="133"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                sub[id].setText(&quot;origem &quot; + (o.origin == NwdCarMerger.ORG_CARCASE ? &quot;A&quot; : &quot;B&quot;) + &quot; · há &quot; + NwdCarMerger.ageText(o.ageMs));"
+        errorLine2="                                ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BoardScreen.java"
+            line="133"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        if (avgHint) avgOrigin.setText(&quot;Escolha o motor em Ajustes&quot;);"
+        errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/BordoScreen.java"
+            line="181"
+            column="40"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        system.setText(Build.MODEL + &quot; · &quot; + Build.DEVICE + &quot; · &quot; + Build.HARDWARE + &quot;\nAndroid &quot; + Build.VERSION.RELEASE + &quot; (API &quot; + Build.VERSION.SDK_INT + &quot;) · &quot;"
+        errorLine2="                       ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="161"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        system.setText(Build.MODEL + &quot; · &quot; + Build.DEVICE + &quot; · &quot; + Build.HARDWARE + &quot;\nAndroid &quot; + Build.VERSION.RELEASE + &quot; (API &quot; + Build.VERSION.SDK_INT + &quot;) · &quot;"
+        errorLine2="                                                                                                                            ~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="161"
+            column="125"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                + Build.SUPPORTED_ABIS[0] + &quot;\nRAM livre: &quot; + (mi.availMem >> 20) + &quot; / &quot; + (mi.totalMem >> 20) + &quot; MiB&quot; + (mi.lowMemory ? &quot; (BAIXA)&quot; : &quot;&quot;)"
+        errorLine2="                                                                                                                  ~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="162"
+            column="115"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                + &quot;\nHeap do 308 OS: &quot; + ((rt.totalMemory() - rt.freeMemory()) >> 20) + &quot; / &quot; + (rt.maxMemory() >> 20) + &quot; MiB · classe de memória &quot; + am.getMemoryClass() + &quot; MiB&quot;"
+        errorLine2="                                                                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="163"
+            column="122"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                + &quot;\nHeap do 308 OS: &quot; + ((rt.totalMemory() - rt.freeMemory()) >> 20) + &quot; / &quot; + (rt.maxMemory() >> 20) + &quot; MiB · classe de memória &quot; + am.getMemoryClass() + &quot; MiB&quot;"
+        errorLine2="                                                                                                                                                                             ~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="163"
+            column="174"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                + &quot;\nLigada há &quot; + (SystemClock.elapsedRealtime() / 60000) + &quot; min&quot;);"
+        errorLine2="                                                                             ~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/DiagScreen.java"
+            line="164"
+            column="78"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        loudBtn.setText(&quot;Loudness: &quot; + (loud ? &quot;ligado&quot; : &quot;desligado&quot;));"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="309"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        loudBtn.setText(&quot;Loudness: &quot; + (loud ? &quot;ligado&quot; : &quot;desligado&quot;));"
+        errorLine2="                        ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="309"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        label.setText(&quot;Preset da central: &quot; + preset[0]);"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="327"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        label.setText(&quot;Preset da central: &quot; + preset[0]);"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="327"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                t.setText(label + &quot;: &quot; + (p + min));"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="343"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                t.setText(label + &quot;: &quot; + (p + min));"
+        errorLine2="                                          ~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="343"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        expBtn.setText(&quot;Sessão global 0 (experimental): &quot; + (exp ? &quot;LIGADA&quot; : &quot;desligada&quot;));"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="359"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        expBtn.setText(&quot;Sessão global 0 (experimental): &quot; + (exp ? &quot;LIGADA&quot; : &quot;desligada&quot;));"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/EqScreen.java"
+            line="359"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            alert.setText(&quot;⚠ &quot; + VehicleBodyState.title(open));"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/HomeScreen.java"
+            line="250"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            phTitle.setText(&quot;Mapa não carregado&quot;);"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/MapScreen.java"
+            line="540"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            phTitle.setText(&quot;Mapa offline não instalado&quot;);"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/MapScreen.java"
+            line="543"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            phTitle.setText(&quot;Nenhum mapa cobre esta posição&quot;);"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/MapScreen.java"
+            line="547"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        source.setText((s.simulated ? &quot;SIMULADO · &quot; : &quot;&quot;) + &quot;fonte: &quot; + VehicleApi.get().active().description());"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ObdScreen.java"
+            line="107"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        source.setText((s.simulated ? &quot;SIMULADO · &quot; : &quot;&quot;) + &quot;fonte: &quot; + VehicleApi.get().active().description());"
+        errorLine2="                                                            ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ObdScreen.java"
+            line="107"
+            column="61"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        source.setText(&quot;Fonte: &quot; + VehicleApi.get().active().description() + (s.simulated ? &quot;  ·  DADOS SIMULADOS&quot; : &quot;&quot;));"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ParkingScreen.java"
+            line="105"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        source.setText(&quot;Fonte: &quot; + VehicleApi.get().active().description() + (s.simulated ? &quot;  ·  DADOS SIMULADOS&quot; : &quot;&quot;));"
+        errorLine2="                       ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ParkingScreen.java"
+            line="105"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            b.setText(label + (state[0] ? &quot; ✓&quot; : &quot;&quot;));"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/QuickSettingsPanel.java"
+            line="91"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            obdStatus.setText(&quot;Escolhido: Bluetooth &quot; + BluetoothTransport.maskAddress(addr)"
+        errorLine2="                              ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/SettingsScreen.java"
+            line="206"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            obdStatus.setText(&quot;Escolhido: Bluetooth &quot; + BluetoothTransport.maskAddress(addr)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/SettingsScreen.java"
+            line="206"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                    + &quot;. Depois, toque em OBD-II acima para usar. Feche outros apps OBD (ex.: TouchScan) antes.&quot;);"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/SettingsScreen.java"
+            line="207"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        else obdStatus.setText(&quot;Nenhum adaptador Bluetooth escolhido.&quot;);"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/SettingsScreen.java"
+            line="208"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        if (sensorBtn[i] != null) sensorBtn[i].setText(name + &quot;: &quot; + (sensors[i] == null ? &quot;?&quot; : String.valueOf(sensors[i])));"
+        errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/SimPanelScreen.java"
+            line="176"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            status.setText(&quot;Nenhum theme.json válido em:\n&quot; + join(dirNames()));"
+        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="95"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        status.setText(&quot;Importado (&quot; + t.problems.size() + &quot; ajuste(s) corrigido(s)). Toque em Aplicar.&quot;);"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="99"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        status.setText(&quot;Importado (&quot; + t.problems.size() + &quot; ajuste(s) corrigido(s)). Toque em Aplicar.&quot;);"
+        errorLine2="                       ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="99"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        status.setText(&quot;Importado (&quot; + t.problems.size() + &quot; ajuste(s) corrigido(s)). Toque em Aplicar.&quot;);"
+        errorLine2="                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="99"
+            column="60"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                if (hexLabels.get(pickKey) != null) hexLabels.get(pickKey).setText(colorName(pickKey) + &quot;   &quot; + ThemeSpec.colorString(col));"
+        errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="301"
+            column="84"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                t.setText(label + &quot;: &quot; + (p + min));"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="324"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="                t.setText(label + &quot;: &quot; + (p + min));"
+        errorLine2="                                          ~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="324"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            b.setText(label + &quot;: &quot; + (v[0] ? &quot;ligado&quot; : &quot;desligado&quot;));"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="365"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            else status.setText(&quot;Não é possível: mínimo 1 item, máximo &quot; + max + &quot;.&quot;);"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="385"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            else status.setText(&quot;Não é possível: mínimo 1 item, máximo &quot; + max + &quot;.&quot;);"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/ThemeEditorScreen.java"
+            line="385"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="        source.setText(&quot;Fonte: &quot; + VehicleApi.get().active().description() + (s.simulated ? &quot;  ·  DADOS SIMULADOS&quot; : &quot;&quot;));"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="313"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="        source.setText(&quot;Fonte: &quot; + VehicleApi.get().active().description() + (s.simulated ? &quot;  ·  DADOS SIMULADOS&quot; : &quot;&quot;));"
+        errorLine2="                       ~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="313"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            lights.setText(&quot;Faróis: &quot; + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + &quot; · Seta E: &quot; + on(b.light(VehicleBodyState.Light.TURN_LEFT))"
+        errorLine2="                           ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="322"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            lights.setText(&quot;Faróis: &quot; + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + &quot; · Seta E: &quot; + on(b.light(VehicleBodyState.Light.TURN_LEFT))"
+        errorLine2="                           ~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="322"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            lights.setText(&quot;Faróis: &quot; + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + &quot; · Seta E: &quot; + on(b.light(VehicleBodyState.Light.TURN_LEFT))"
+        errorLine2="                                                                                         ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="322"
+            column="90"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                    + &quot; · Seta D: &quot; + on(b.light(VehicleBodyState.Light.TURN_RIGHT)) + &quot;\nRé: &quot; + (s.reverse == null ? &quot;desconhecida&quot; : s.reverse ? &quot;engatada&quot; : &quot;inativa&quot;));"
+        errorLine2="                      ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="323"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            engine.setText(&quot;Rotação: &quot; + engineValue(s, &quot;rpm&quot;, s.rpm, 0, &quot;rpm&quot;) + &quot;\nLíquido: &quot; + engineValue(s, &quot;coolant_temp_c&quot;, s.coolantTempC, 0, &quot;°C&quot;)"
+        errorLine2="                           ^">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="324"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="            engine.setText(&quot;Rotação: &quot; + engineValue(s, &quot;rpm&quot;, s.rpm, 0, &quot;rpm&quot;) + &quot;\nLíquido: &quot; + engineValue(s, &quot;coolant_temp_c&quot;, s.coolantTempC, 0, &quot;°C&quot;)"
+        errorLine2="                           ~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="324"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="String literal in `setText` can not be translated. Use Android resources instead."
+        errorLine1="                    + &quot; · origem &quot; + s.source + (s.simulated ? &quot; (SIMULADO)&quot; : &quot;&quot;));"
+        errorLine2="                      ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="325"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="SetTextI18n"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders."
+        errorLine1="            fuelTxt.setText(&quot;  &quot; + Ui.fmt(s.fuelLevelPct, 0) + &quot;%&quot;);"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/br/os308/shell/screens/TripScreen.java"
+            line="345"
+            column="29"/>
+    </issue>
+
+</issues>

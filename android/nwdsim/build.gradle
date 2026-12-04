@@ -30,8 +30,9 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
     lint {
-        abortOnError false
-        checkReleaseBuilds false
+        abortOnError true                       // portão: só problemas NOVOS (fora do baseline) falham
+        baseline = file('lint-baseline.xml')
+        disable 'ExpiredTargetSdkVersion'       // targetSdk 22 é deliberado (ver comentário acima); simulador só de emulador API 25
     }
     testOptions { unitTests.returnDefaultValues = true }
 }

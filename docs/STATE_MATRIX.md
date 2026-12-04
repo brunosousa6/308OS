@@ -1,0 +1,85 @@
+# Matriz única de estado — 308 OS
+
+> **Fonte única** do estado das funcionalidades (diretriz §4, [DIRETRIZES_ESTEIRA.md](DIRETRIZES_ESTEIRA.md)). STATUS, TASKS, ROADMAP e
+> SESSION_HANDOFF **apontam para cá** e não repetem estados. Atualizar a linha ao mudar o estado, com a evidência.
+> Revisada em 2026-12-04 a partir do Diário do STATUS (2026-11-27 → 2026-12-04) e do SESSION_HANDOFF.
+
+**Estados:** ⚪ Não iniciado · 🔵 Em desenvolvimento · 🟣 Implementado · 🟡 Testado em simulação · 🟢 Validado em hardware · 🔴 Bloqueado
+
+**Versão na central:** launcher `0119636c…9a68` (2026-11-30) + OBD/rádio validados em 2026-12-01. **APK pronto, não instalado:** launcher `5A8626E8EBFE…F053` (2026-12-02) — substitui todos os intermediários.
+
+## A · Estabilidade e desempenho
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| PSS do Shell em repouso ≤ 80 MB | 🟡 | AVD 1024×600: 54 MB (galeria v3) | Medir na central (`dumpsys meminfo`) |
+| Fluidez/30 FPS na Mali-400 | 🔴 hardware | AVD por software não representa (68% quadros lentos) | `gfxinfo` na visita (runbook 3d) |
+| Causa da lentidão geral | 🟣 diagnóstico | 2× `GPS NATIVE THREAD` ~200% CPU no `system_server` (HAL GPS NWD) | Lote de otimização (script 13) após aprovação |
+| 1500 toques aleatórios sem crash/ANR | 🟡 | AVD, 2026-12-02 | Repetir na central (8 h, 50 ignições) |
+| OBD: timeout/backoff/liberação do socket | 🟣 | `ObdReleaseReceiver`, TIMEOUT isolado (JVM) | Validar reinstalação sem travar SPP |
+| Concorrência Wi-Fi × BT música × SPP OBD | ⚪ | — | Medição dirigida na visita |
+| OBD-II por USB (transporte alternativo) | ⚪ | — | Avaliar adaptador USB ELM327 |
+
+## B · Interface e UX
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Visual novo animado (1ª leva: Home, Carro, Música, Som) | 🟡 | AVD + simulador NWD (2026-12-02) | Conferir na central |
+| Telas restantes no visual novo (Veículo, Apps, Ajustes, Rádio) | 🟣 parcial | Diário 6ª etapa | Revisão UI/UX Pro Max |
+| Dia/noite, modo leve | 🟡 | AVD | Central |
+| Mapa offline (Mapsforge, ADR-012) | 🟡 | AVD com `sul.map` | Central |
+| Perfis de motorista | 🟣 | 2026-12-01 | Validar com 2 celulares |
+| Modo condução / atalhos configuráveis / notificações | ⚪ | — | Backlog B |
+
+## C · CAN, OBD-II e computador de bordo
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Velocidade, hodômetro, temp. externa, piscas (CAN NWD) | 🟢 | Campo 2026-11-30 | — |
+| Portas/capô por callback (ADR-007) | 🟣 | código; bits por porta não conferidos | Abrir cada porta na visita |
+| Freio de mão do CAN | 🔴 não confiável | despublicado (2026-12-01) | — |
+| OBD-II BT (ELM327) real + mix CAN+OBD | 🟢 | Viagem 40 min, 2026-12-01 | — |
+| Quadros Raise 0x33/0x34/0x35 (autonomia, instantâneo, Trip A/B) | 🟣 | `NwdTripFrame`, formato do código NWD; JVM sintético | **Runbook passo 7** (captura autorizada) |
+| Viagem NWD pelo logcat (`NwdTripLog`) | 🟣 | desligado por padrão | Central com `canapp_debug` |
+| Consumo estimado por MAP (`SpeedDensity`, VE 0,80) | 🟡 | sem calibração | Calibrar por abastecimentos |
+| Viagem persistente / Trip A-B próprios | 🟡 | `TripEstimator.save/restore` | Central |
+| Histórico de abastecimentos, custo/km, manutenção, falhas (DTC só leitura), gráficos | ⚪ | — | Backlog C |
+| Matriz de sinais PSA/Raise/OBD | 🟣 parcial | `docs/research/VEHICLE_SIGNAL_MATRIX.md`: 308 I = T7/AEE2004 **provável**; IDs CAN PSA não verificados (PSA-RE Apache-2.0) | Conferir etiqueta do carro; bitmap OBD 01 00/20/40 na visita |
+
+## D · Áudio, Bluetooth e Android Auto
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Rádio FM próprio (ADR-008/009) | 🟢 | Campo 2026-12-01 18:05 (`2008dd7`) | — |
+| Exibição BT e comandos BT/EQ (ADR-007/008) | 🟢 | Validado de ouvido 2026-11-29 | — |
+| Botão Música → Bluetooth (ADR-014) | 🟣 | código | Validar na visita |
+| Console de som (Bass Boost, loudness, cenas) | 🟡 | tx 6 no simulador NWD | Ouvir na central; sentido balanço/fader |
+| Telefone próprio | 🟣 | 2026-12-01 | Celular real |
+| Player local USB | ⚪ | — | Backlog D |
+| Volume por fonte, ducking GPS, retomada | ⚪ | — | Depende de AudioProvider |
+| Android Auto via HUR (atalho + estado USB) | 🟣 | código; HUR abre pelo filtro USB [confirmado 2026-11-29] | Central com celular |
+| Substituto open source do HUR (open-headunit) | 🟣 pesquisa | `docs/research/ANDROID_AUTO_OPEN_SOURCE.md` (AGPL-3.0; app separado, só intent) | Ler código (ABI, MediaCodec, AOA) |
+| Modo aprender do volante | ⚪ | códigos observados (TASKS) | Backlog D |
+
+## E · Android 7.1 otimizado (ROM enxuta, opção A)
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Backup completo | 🟢 | ÍNTEGRO em 3 lugares (2026-11-30) | — |
+| Plano ROM enxuta | 🟣 | `docs/superpowers/plans/2026-12-02-rom-enxuta-7.1.md` (tarefas 1–7) | — |
+| Imagem candidata `system_308os-7.1-alpha.img` | 🟡 | SHA-256 `7293c38a…`, AVD `os308_t3_71` | Portão 2 |
+| Lotes de otimização reversíveis (script 13) | 🟣 | modo real recusado por desenho | Aprovação da lista pelo usuário |
+| Ensaio de recovery (sem gravar) | 🔴 hardware | `/cache/update.zip` analisado; runbook passo 8 | Visita |
+| Gravação da ROM | 🔴 decisão | exige recovery comprovado + aprovação específica | — |
+
+## F · Android 10+
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| M1 U-Boot/boot externo (SD) em bancada | ⚪ | — | Imagem de bancada por SD |
+| M2 Kernel 6.12 R40 | 🟣 compila, nunca bootado | `rom/a10/kernel/`, `A10_BUILD.md` | M1 |
+| M3 LCD/touch (DTS LVDS 1024×600, GT9xx) | 🔵 | DTB lido 2026-11-30; série TCON-LCD | Escrever DTS da placa |
+| M4–M11 (Mali/Lima, USB/Wi-Fi/BT, áudio/vídeo, AOSP, MCU/CAN, energia, Shell) | 🔴 | XR829, PR2000 sem driver; AOSP ≈ 400 GB de disco | SSD externo / pesquisa GloDroid |
+
+## G · Testes, documentação e recuperação
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Testes Python / PowerShell / JVM | 🟡 | 207 (Linux e Windows) · 184 · 444 | CI |
+| GitHub Actions (Python, pwsh, JVM, lint, APK) | 🟣 | `.github/workflows/ci.yml` (2026-12-04) | Primeiro run verde no GitHub |
+| Lint como portão (baseline) | 🔵 | 2026-12-04 | — |
+| Versionamento, assinatura, changelog, reversão | 🔵 | `docs/RELEASE.md` | Decisão sobre chave de release |
+| Procedimento de recuperação real | 🔴 hardware | RECOVERY_PLAN, FEL_RESEARCH | Ensaio na visita |

@@ -1,7 +1,7 @@
 # CLAUDE.md — 308 OS
 
 Instruções completas: `308OS_INSTRUCOES_CLAUDE_CODE.md` (metodologia multiagente) e `docs/Insst_inicial.md` (requisitos técnicos).
-**Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`. Backlog: `TASKS.md`. Decisões: `docs/decisions/`.
+**Ao iniciar:** `python .claude/skills/308os-session-recovery/state.py` e depois `SESSION_HANDOFF.md`. Diretriz vigente: `docs/DIRETRIZES_ESTEIRA.md` (frentes A–G). Estado único: `docs/STATE_MATRIX.md`. Backlog: `TASKS.md`. Decisões: `docs/decisions/`. Release/reversão: `docs/RELEASE.md`.
 **Quando o usuário disser "central ligada" (com ou sem IP):** seguir `docs/RUNBOOK_CENTRAL.md` do início ao fim, sem pedir instruções.
 **Ao concluir cada etapa relevante:** atualizar `STATUS.md` (visão geral, indicadores e nova entrada no topo do Diário) antes do commit.
 
@@ -14,7 +14,7 @@ firmware NWD `K2001N_LTDZ_S212101.20230220.092923`, root ADB por Wi-Fi intermite
 2. Nunca: flash, erase, format, `dd of=`, remount rw, setprop, atualização de MCU, desbloqueio de bootloader, `setenforce 0`.
 3. Simulado nunca é real (`simulated: true` + faixa SIMULADO). Classificar fatos: confirmado / provável / não verificado.
 4. Não inventar protocolos NWD/MCU/CAN nem formatos. Vehicle API somente leitura (ADR-004).
-5. Fora do Git: backups, firmwares, APKs, chaves, dados pessoais, `graphify-out/`. Commits apenas locais.
+5. Fora do Git: backups, firmwares, APKs, chaves, dados pessoais, `graphify-out/`. Push só para o remoto privado `origin` (autorizado pelo usuário em 2026-12-04).
 6. Sem mudanças globais de configuração, proxies, credenciais ou serviços pagos sem autorização.
 
 ## Roteamento (skill `308os-agent-orchestration`)

@@ -1,0 +1,77 @@
+# CI do 308 OS — testes Python, PowerShell e Android (JVM, lint, APK debug).
+# Nunca fala com a central: tudo roda em simulação/fixtures. Sem segredos: o APK de release não é assinado aqui.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Testes Python (toolkit, OBD, twin, romlab)
+        run: python -m unittest discover -s tests -v
+
+  powershell:
+    # Os testes usam tests/fixtures/coleta/fake_adb.cmd (transporte falso) → runner Windows.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Testes dos scripts PowerShell
+        shell: pwsh
+        run: ./tests/test_scripts.ps1
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Testes JVM (eval, launcher, nwdsim)
+        run: ./gradlew --no-daemon testEvalDebugUnitTest testLauncherDebugUnitTest :nwdsim:testCanDebugUnitTest :nwdsim:testBtDebugUnitTest :nwdsim:testSettingDebugUnitTest :nwdsim:testRadioDebugUnitTest
+      - name: Lint (falha só em problema novo; baseline versionada)
+        run: ./gradlew --no-daemon lintEvalDebug lintLauncherDebug :nwdsim:lintCanDebug :nwdsim:lintBtDebug :nwdsim:lintSettingDebug :nwdsim:lintRadioDebug
+      - name: APKs debug (eval e launcher)
+        run: ./gradlew --no-daemon assembleEvalDebug assembleLauncherDebug
+      - name: SHA-256 dos APKs
+        run: sha256sum app/build/outputs/apk/*/debug/*.apk | tee apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-debug-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/*/debug/*.apk
+            android/apk-sha256.txt
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: relatorios-${{ github.sha }}
+          path: |
+            android/*/build/reports/
+          retention-days: 7

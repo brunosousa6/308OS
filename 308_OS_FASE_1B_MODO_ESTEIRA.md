@@ -1,5 +1,7 @@
 # Central 308 · Fase 1B offline em modo esteira
 
+> **Histórico (2026-12-04):** substituído por `docs/DIRETRIZES_ESTEIRA.md`; estado em `docs/STATE_MATRIX.md`.
+
 **Destino:** Claude Code na raiz do repositório 308 OS  
 **Base:** prompt “308 OS — FASE 1B” e `STATUS(5).md`, de 27/11/2026 às 13h15  
 **Objetivo desta execução:** entregar código, análises reproduzíveis, testes, APK e documentação a partir dos dados já coletados. O trabalho na central física segue pausado. Android Auto por cabo atende ao objetivo. O usuário já possui um Carlinkit Mini Ultra anunciado como “Carplay Android Auto Sem Fio 2025”. Segundo o usuário, o Mini Ultra já estava plugado na central durante o acesso do Claude que gerou a coleta.

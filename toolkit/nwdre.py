@@ -115,6 +115,9 @@ _HOME_RX = re.compile(r"(?i)(?:[A-Za-z]:)?[\\/]+(?:Users|home)[\\/]+[^\\/]+")
 def _scrub_paths(s: str) -> str:
     """Troca o diretório do usuário (nome de conta) por %USERPROFILE%: saídas compartilháveis não levam dado pessoal."""
     s = _HOME_RX.sub("%USERPROFILE%", s)
+    home = os.path.expanduser("~")   # POSIX (ex.: /root no CI) não casa com _HOME_RX
+    if home and home not in ("/", "~") and not re.match(r"(?i)^[a-z]:", home):
+        s = re.sub(re.escape(home) + r"(?=[\\/]|$)", "%USERPROFILE%", s)
     for var in ("LOCALAPPDATA", "APPDATA", "USERPROFILE"):
         v = os.environ.get(var)
         if v:

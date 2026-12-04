@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-02 (offline: 1.6 flex configurado; APK `5A8626E8…F053` pronto para a visita, não instalado)
+**Última atualização:** 2026-12-04 (offline: consolidação da diretriz de esteira; estado único em [docs/STATE_MATRIX.md](docs/STATE_MATRIX.md); CI no GitHub)
 
 ---
 
@@ -29,8 +29,8 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ (2 pulados) · 2026-11-30 |
-| Testes PowerShell (scripts) | 174/174 ✅ · 2026-11-30 |
+| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ · Windows e Linux (WSL, worktree limpo; 3 pulados no Linux) · 2026-12-04 |
+| Testes PowerShell (scripts) | 184/184 ✅ · worktree limpo · 2026-12-04 |
 | Testes Android JVM | 429/429 ✅ (eval e launcher) · 2026-12-02 · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-04 (offline) — consolidação da diretriz de esteira (§4) e pesquisa externa (§3)
+- **[usuário]** Nova diretriz: 308 OS 1.0 (7.1 otimizado) e 2.0 (Android 10+) em paralelo, frentes A–G → `docs/DIRETRIZES_ESTEIRA.md` (os dois planos de esteira anteriores viraram histórico).
+- **Estado único:** `docs/STATE_MATRIX.md` (6 estados). TASKS.md reescrito como fila por frente (o antigo, de 2026-11-27, dava como pendentes itens já validados em campo). ROADMAP: prioridade "Shell-first" substituída. SESSION_HANDOFF: ADR-009/stash e contagens de teste antigas removidas. CLAUDE.md: push para o `origin` privado (decisão de 2026-12-04).
+- **CI:** `.github/workflows/ci.yml` (Python/Ubuntu, PowerShell/Windows pelo `fake_adb.cmd`, JVM + lint + APKs/Ubuntu JDK 17). Verificado localmente num worktree limpo: Python 207 no Linux (WSL) e no Windows, PowerShell 184/184. **Ainda não rodou no GitHub.** Correção achada: `nwd-re` não redigia o home POSIX (falha só no Linux).
+- **Lint como portão** [agente Sonnet]: antes 3 erros + 84 avisos (app) e 1 fatal por flavor (nwdsim); baselines 87 + 13; `abortOnError true`. Exceções por `disable`: PropertyEscape (`local.properties`) e ExpiredTargetSdkVersion (nwdsim, targetSdk 22 de propósito). Não foi provado com um problema novo que o portão derruba o build.
+- **Versão 0.2.0 / code 2** (`android/version.properties`, `bumpVersionCode`, `BuildConfig.GIT_SHA`); assinatura de release só por variáveis/`keystore.properties` (nenhuma chave gerada). `docs/RELEASE.md`: APKs da central usam a chave debug deste PC — o APK do CI não instala por cima. JVM 444/444 (eval e launcher), nwdsim 136.
+- **Pesquisa** [agentes Haiku]: Android Auto → open-headunit (AGPL-3.0, app Android, minSdk 16) como APK separado, HUR segue fallback; openauto/openhu são Linux/Qt. Sinais → 308 I = T7/AEE2004 **provável** (não confirmado; indício de 308 importado); IDs CAN PSA não verificados (fontes inacessíveis), PSA-RE Apache-2.0.
 
 ### 2026-12-04 (offline) — repositório remoto no GitHub
 - **[usuário]** Pediu criar repositório e publicar na conta `brunosousa6`. Criado `brunosousa6/308OS` (**privado**), branch `main`. A regra "commits apenas locais" foi dispensada pelo usuário para este remoto.

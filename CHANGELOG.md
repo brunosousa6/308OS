@@ -1,6 +1,20 @@
 # CHANGELOG
 
-## [Não lançado] — 2026-11-27
+> Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
+
+## [Não lançado] — 0.2.0 (versionCode 2)
+### Adicionado
+- `docs/DIRETRIZES_ESTEIRA.md` (diretriz vigente), `docs/STATE_MATRIX.md` (estado único, frentes A–G), `docs/RELEASE.md`.
+- GitHub Actions (`.github/workflows/ci.yml`): Python, PowerShell, JVM, lint e APKs debug.
+- Versionamento por `android/version.properties`, `BuildConfig.GIT_SHA`, assinatura de release por variáveis de ambiente.
+- Pesquisas: Android Auto open source, matriz de sinais do veículo, GloDroid/Lima/memfd.
+### Alterado
+- Lint passa a falhar o build em problema novo (baseline versionada).
+- TASKS.md reescrito como fila por frente; ROADMAP e SESSION_HANDOFF sem contradições.
+### Corrigido
+- `nwd-re`: redação do diretório home também em POSIX (teste falhava no Linux/CI).
+
+## [0.1.0] — 2026-11-27 (versionCode 1; todos os APKs instalados até 2026-12-04)
 ### Adicionado
 - Estrutura inicial do repositório, `.gitignore`, README, CLAUDE.md, TASKS.md, ROADMAP.md.
 - P1 pesquisa de firmware/BSP/kernel, matriz Android, estratégias A/B/C/D.

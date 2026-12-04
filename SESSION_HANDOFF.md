@@ -1,5 +1,7 @@
 # SESSION_HANDOFF
 
+> **2026-12-04 — leia primeiro:** diretriz vigente `docs/DIRETRIZES_ESTEIRA.md` (frentes A–G; 1.0 = 7.1 otimizado, 2.0 = Android 10+). **Estado único: `docs/STATE_MATRIX.md`**; fila: `TASKS.md` (reescrito). CI em `.github/workflows/ci.yml`; versão/assinatura/reversão em `docs/RELEASE.md` (APKs da central = chave debug deste PC; APK do CI não instala por cima). Pesquisas: `docs/research/ANDROID_AUTO_OPEN_SOURCE.md`, `VEHICLE_SIGNAL_MATRIX.md`. Itens abaixo marcados como pendentes podem estar superados: vale a matriz.
+
 > **2026-12-02 — leia primeiro:** usuário escolheu a opção A (ROM 7.1 enxuta). Desenho aprovado e plano em `docs/superpowers/plans/2026-12-02-rom-enxuta-7.1.md` (tarefas 1–2 feitas; seguir da 3). APK `56EA1B6F…8A73` não instalado (substitui o `899B1D07…`). Motor: 1.6 aspirado, 308 2015 Brasil. **Prioridade do usuário:** dados do computador de bordo original pela NWD: runbook passo 7 primeiro. **Visual:** protótipo aprovado; 1ª leva portada (STATUS, 5ª etapa), APK `5A8626E8EBFE…F053` substitui os anteriores (STATUS, 6ª etapa; runbook 3d). Na central: medir fluidez (gfxinfo), ouvir Bass Boost/loudness e conferir o sentido de balanço/fader. Plano: tarefas 3 a 7 feitas (o 13 é só plano); falta tudo o que depende da central.
 
 > **2026-12-01 noite (offline) — leia primeiro:** APK launcher `899B1D077A96…63FD` (não instalado): OBD sem os PIDs que nunca respondem (10 ciclos; 05/0C/0D protegidos), TIMEOUT isolado não aborta o ciclo, freio de mão do CAN despublicado, `ObdReleaseReceiver` para liberar o socket OBD antes de reinstalar. Próxima visita: runbook passo 3 (broadcast antes do install, se o receiver já existir) e **3c**. Pendentes de campo: botão Música → Bluetooth (ADR-014), recovery (passo 8), vaga SPP da GOC. Mix CAN+OBD é decisão do usuário (sempre). JVM 420/420. **Obsoleto abaixo:** ADR-009 não está mais em stash; o rádio próprio foi validado em campo (2026-12-01 18:05, `2008dd7`).
@@ -49,10 +51,10 @@
 - Shell: Bordo por métrica + Navegar com mapa offline (ADR-012). Mapa em `firmware/downloaded/maps/sul.map`; para o AVD, `adb push` em `/sdcard/308os/maps/`.
 - Emulador: `scripts/avd_up.cmd` (com janela) ou `scripts/avd_rom_sim.ps1`; atenção à RAM (o sistema já matou o emulador por falta de memória).
 
-1. **ADR-009** (troca de fonte sem abrir o app NWD): código em `git stash` ("ADR-009 troca de fonte"). Bloqueado: o controle de permissões negou a edição de `NwdReadOnlySweepTest`. O usuário precisa remover a linha `Pattern.compile("ACTION_REQUEST_CHANGE_SOURCE"),` ou liberar a edição. Passos em `docs/decisions/ADR-009-…`.
+1. ~~ADR-009 em stash~~ — resolvido (rádio próprio validado em campo em 2026-12-01).
 2. **Atalho Android Auto:** feito (Home, Navegação, Apps; estado USB passivo 18d1:4ee1/2d00, sem permissão nova). **Não instalado na central** (o usuário saiu); instalar na próxima visita e validar o texto com o celular conectado.
 3. **Próxima visita:** NEXT_CONNECTION §6b (dirigir com o log do CarInfo, `canapp_debug` + reboot, teste da Localização, ADR-009, capô).
 4. Backlog: modo aprender do volante, player local, consolidar as telas "trip" e "bordo", `didisrv` (root, `/data/local/tmp`, papel não verificado).
 
 ## Testes
-JVM Shell 334/334 · nwdsim 136/136 · Python 194 OK (2 pulados) · PowerShell 171/171 (última execução em 2026-11-28) · lint OK.
+Ver Indicadores do STATUS.md (valores antigos desta seção removidos em 2026-12-04 por contradizerem o STATUS).

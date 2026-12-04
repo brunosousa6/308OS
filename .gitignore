@@ -40,6 +40,7 @@ diagnostics/*
 *.p12
 .env
 local.properties
+keystore.properties
 secrets/
 
 # Ferramentas baixadas

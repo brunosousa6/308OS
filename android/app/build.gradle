@@ -17,6 +17,36 @@ abstract class BrandAssetsTask extends DefaultTask {
     }
 }
 
+// Versão incremental versionada (android/version.properties); `gradlew bumpVersionCode [-Ppart=patch|minor|major]` incrementa.
+def versionFile = rootProject.file('version.properties')
+def versionProps = new Properties()
+versionFile.withInputStream { versionProps.load(it) }
+
+def gitSha = 'nogit'
+try {
+    def out = providers.exec {
+        commandLine 'git', 'rev-parse', '--short', 'HEAD'
+        workingDir = rootProject.projectDir
+        ignoreExitValue = true
+    }
+    def s = out.standardOutput.asText.get().trim()
+    if (out.result.get().exitValue == 0 && s) gitSha = s
+} catch (Exception ignored) { /* git ausente: mantém nogit */ }
+
+// Assinatura de release: variáveis OS308_KEYSTORE/_KEYSTORE_PASSWORD/_KEY_ALIAS/_KEY_PASSWORD ou android/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword; fora do Git). Ausentes => release sem assinatura (build não falha).
+// ATENCAO: os APKs já instalados na central são DEBUG (chave ~/.android/debug.keystore). Trocar para a chave release exige
+// desinstalar antes (INSTALL_FAILED_UPDATE_INCOMPATIBLE) e perde as configurações do app.
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.isFile()) ksFile.withInputStream { ksProps.load(it) }
+def signVal = { String env, String key -> System.getenv(env) ?: ksProps.getProperty(key) }
+def ksPath = signVal('OS308_KEYSTORE', 'storeFile')
+def ksStorePw = signVal('OS308_KEYSTORE_PASSWORD', 'storePassword')
+def ksAlias = signVal('OS308_KEY_ALIAS', 'keyAlias')
+def ksKeyPw = signVal('OS308_KEY_PASSWORD', 'keyPassword')
+def haveReleaseKey = ksPath && ksStorePw && ksAlias && ksKeyPw && new File(ksPath).isFile()
+
 android {
     namespace 'br.os308.shell'
     compileSdk 36
@@ -25,8 +55,10 @@ android {
         applicationId 'br.os308.shell'
         minSdk 25            // Android 7.1.1 da central
         targetSdk 34
-        versionCode 1
-        versionName '0.1.0'
+        versionCode versionProps.getProperty('VERSION_CODE').toInteger()
+        versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}"
+        // commit curto só no BuildConfig (não no versionName); "nogit" se o git não estiver disponível
+        buildConfigField 'String', 'GIT_SHA', "\"${gitSha}\""
         ndk { abiFilters 'armeabi-v7a' }   // sem código nativo; só documenta o alvo
     }
     // eval: só ícone no menu (seguro para o 1º teste na central — não altera o HOME padrão)
@@ -47,8 +79,19 @@ android {
             buildConfigField 'boolean', 'SIM_PANEL', 'false'
         }
     }
+    if (haveReleaseKey) {
+        signingConfigs {
+            release {
+                storeFile file(ksPath)
+                storePassword ksStorePw
+                keyAlias ksAlias
+                keyPassword ksKeyPw
+            }
+        }
+    }
     buildTypes {
         release {
+            if (haveReleaseKey) signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -60,8 +103,9 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
     lint {
-        abortOnError false
-        checkReleaseBuilds false
+        abortOnError true                       // portão: só problemas NOVOS (fora do baseline) falham
+        baseline = file('lint-baseline.xml')
+        disable 'PropertyEscape'                // aponta local.properties (arquivo por máquina, fora do Git)
     }
     testOptions { unitTests.returnDefaultValues = true }
     // Digital Twin: cenários SIMULADOS compartilhados com Python (somente JSON; o gerador e expected.json ficam fora do APK)
@@ -86,4 +130,28 @@ dependencies {
     implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
     implementation 'org.mapsforge:mapsforge-themes:0.25.0'
     testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.register('bumpVersionCode') {
+    group = 'versioning'
+    description = 'Incrementa VERSION_CODE e a parte de versionName (-Ppart=patch|minor|major; padrão patch) em android/version.properties'
+    def vf = versionFile
+    def part = (project.findProperty('part') ?: 'patch').toString()
+    doLast {
+        if (!['patch', 'minor', 'major'].contains(part)) throw new GradleException("part inválido: ${part} (use patch|minor|major)")
+        def p = new Properties()
+        vf.withInputStream { p.load(it) }
+        def maj = p.getProperty('VERSION_MAJOR').toInteger()
+        def min = p.getProperty('VERSION_MINOR').toInteger()
+        def pat = p.getProperty('VERSION_PATCH').toInteger()
+        def code = p.getProperty('VERSION_CODE').toInteger() + 1
+        if (part == 'major') { maj++; min = 0; pat = 0 }
+        else if (part == 'minor') { min++; pat = 0 }
+        else { pat++ }
+        def txt = vf.getText('UTF-8')
+        def setKey = { String k, int v -> txt = txt.replaceAll(/(?m)^${k}=.*$/, "${k}=${v}") }
+        setKey('VERSION_MAJOR', maj); setKey('VERSION_MINOR', min); setKey('VERSION_PATCH', pat); setKey('VERSION_CODE', code)
+        vf.setText(txt, 'UTF-8')
+        println "versão -> ${maj}.${min}.${pat} (versionCode ${code})"
+    }
 }

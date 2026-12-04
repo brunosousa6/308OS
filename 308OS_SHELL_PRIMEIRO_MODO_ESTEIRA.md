@@ -1,5 +1,7 @@
 # 308 OS — Shell primeiro, otimização do Android depois
 
+> **Histórico (2026-12-04):** substituído por `docs/DIRETRIZES_ESTEIRA.md`; estado em `docs/STATE_MATRIX.md`.
+
 **Instruções executáveis para Claude Code · Modo esteira**  
 **Base:** STATUS(6).md, de 27/11/2026, e decisões mais recentes do usuário.  
 **Raiz:** `C:\308OS`  
