@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — marco interno **0.3.0** (bordo + OBD ampliado + AA embutido etapa 2)
+- Correções da revisão 2c (Sonnet, médio, `92408ea`): dado OBD segurado marcado `stale` com instante real (Motor mostra "vencido há N s"; gráficos não o gravam), `Blocked` capturado, ciclo ampliado retomável (1 comando por snapshot), NRC 0x78 relido uma vez, viagem restaurada preservada no eval, relógio para trás tratado, "Feito agora" sem odômetro mantém o km, ObdScreen/ChartsScreen a 1 Hz. Pendente: o timeout de 2 s de um comando ainda pode atrasar o núcleo (orçamento por quantidade, não por tempo).
+- Validação completa: Python 261 ✅ · PowerShell 184/184 ✅ · JVM eval **620/620** e launcher **620/620** ✅ · lint eval/launcher ✅ (baseline) · nwdsim CAN ✅.
+- APKs 0.3.0 (versionCode 3, debug, chave deste PC; **não instalar**: só a 0.9.0 vai para a central): launcher `16DD5E91EE1E…5C322` (10,6 MB) e eval `D37D693A5D47…94DE7`, arquivados em `backups/apk/3_*`.
+
 ### 2026-12-04 noite (offline) — onda 3a, etapa 2: Android Auto embutido ligado ao Shell (não validado no carro)
 - android-developer (Sonnet, médio): `AaEngineService` (processo `:aa`, Binder AIDL v2), `EmbeddedAaProjection` no ProjectionHub (só por seleção explícita), `AaSurfaceView` na tela Auto, escala de toque/multitoque, ré esconde a projeção (sinal confirmado), morte do `:aa` → Home sem crash. Detalhes e lacunas no ADR-016 (atualização de hoje).
 - Verificação: eval + launcher + `:aaengine` ✅, sem classes duplicadas ✅, JVM **607/607** (15 novos) ✅, lint ✅ (com avisos de metadados Kotlin 2.4 no lint do AGP 8.12). APK debug ~10,6 MB (antes ~2,7 MB).
