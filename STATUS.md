@@ -101,6 +101,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Lint como portão** [agente Sonnet]: antes 3 erros + 84 avisos (app) e 1 fatal por flavor (nwdsim); baselines 87 + 13; `abortOnError true`. Exceções por `disable`: PropertyEscape (`local.properties`) e ExpiredTargetSdkVersion (nwdsim, targetSdk 22 de propósito). Não foi provado com um problema novo que o portão derruba o build.
 - **Versão 0.2.0 / code 2** (`android/version.properties`, `bumpVersionCode`, `BuildConfig.GIT_SHA`); assinatura de release só por variáveis/`keystore.properties` (nenhuma chave gerada). `docs/RELEASE.md`: APKs da central usam a chave debug deste PC — o APK do CI não instala por cima. JVM 444/444 (eval e launcher), nwdsim 136.
 - **Pesquisa** [agentes Haiku]: Android Auto → open-headunit (AGPL-3.0, app Android, minSdk 16) como APK separado, HUR segue fallback; openauto/openhu são Linux/Qt. Sinais → 308 I = T7/AEE2004 **provável** (não confirmado; indício de 308 importado); IDs CAN PSA não verificados (fontes inacessíveis), PSA-RE Apache-2.0.
+- **GloDroid/Lima/memfd** [Haiku]: nenhuma base Android pronta para ARMv7+R40; Lima só GLES 2.0; ashmem e ION ausentes no 6.12 (memfd atrás de `sys.use_memfd`; DMA-BUF heaps). Versão-alvo do 2.0 segue decisão aberta.
+- **APK da visita:** o build 0.2.0 sobrescreveu o `5A8626E8…F053` (mesmo código, não arquivado) → launcher 0.2.0 `10def7a411ae…02ba` passa a ser o da visita (runbook 3d), cópia em `backups/apk/`. Revisão das pesquisas: `canapp_debug` é `settings`, não setprop; o 308 OS nunca envia 0x8F (ADR-004).
+- **Job Android do CI** reproduzido num checkout limpo (sem `local.properties`): testes, lint e APKs OK.
+- **Push recusado** pelo classificador de permissões: commits só locais até o usuário enviar.
 
 ### 2026-12-04 (offline) — repositório remoto no GitHub
 - **[usuário]** Pediu criar repositório e publicar na conta `brunosousa6`. Criado `brunosousa6/308OS` (**privado**), branch `main`. A regra "commits apenas locais" foi dispensada pelo usuário para este remoto.

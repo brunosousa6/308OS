@@ -73,6 +73,7 @@
 | M1 U-Boot/boot externo (SD) em bancada | ⚪ | — | Imagem de bancada por SD |
 | M2 Kernel 6.12 R40 | 🟣 compila, nunca bootado | `rom/a10/kernel/`, `A10_BUILD.md` | M1 |
 | M3 LCD/touch (DTS LVDS 1024×600, GT9xx) | 🔵 | DTB lido 2026-11-30; série TCON-LCD | Escrever DTS da placa |
+| Pesquisa GloDroid/Lima/memfd | 🟣 pesquisa | `docs/research/A10_GLODROID_LIMA_MEMFD.md`: sem base pronta ARMv7+R40 (H3 "temporary unsupported"); Lima só GLES 2.0; ashmem/ION ausentes no 6.12 (memfd por `sys.use_memfd`, DMA-BUF heaps) | Ler LICENSE/branches GloDroid; R40 no U-Boot |
 | M4–M11 (Mali/Lima, USB/Wi-Fi/BT, áudio/vídeo, AOSP, MCU/CAN, energia, Shell) | 🔴 | XR829, PR2000 sem driver; AOSP ≈ 400 GB de disco | SSD externo / pesquisa GloDroid |
 
 ## G · Testes, documentação e recuperação
