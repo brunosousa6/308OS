@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — onda 3a, etapa 1: motor AA (`:aaengine`) compila
+- android-developer (Sonnet, médio): de 609 erros para 0. O motor do OHU foi desacoplado da UI por `AaSessionListener`/`AaHost`. Sem Wi-Fi, NearbySocket nem segunda tela (só USB). `NOTICE` lista o que mudou em relação ao OHU (GPLv3/Affero preservada). 432 arquivos, 9 MB, sem testes ainda.
+- O `:app` ainda **não** depende do módulo. Falta: Service `:aa` + Binder `IAaEngine`, `EmbeddedAaProjection`, Surface do Shell → `VideoDecoder`, toque e teclas, manifesto/permissões/USB, checagem de classes duplicadas. Nada validado no carro (H.264 por hardware, AOA, PSS).
+
 ### 2026-12-04 noite (offline) — onda 2a (bordo) fechada
 - android-developer (Sonnet, esforço médio) terminou a 2a sobre o trabalho parcial: Raise ligado ao `BoardFeed` como "Original (Raise)" (só na tela Histórico, EXPERIMENTAL); `TripRecorder` → `TripHistory` com viagem aberta persistida; telas novas **Histórico, Gráficos (1/5/15 min, 7 sensores) e Manutenção** no grupo Carro; Motor e Veículo mostram origem/estado via `EngineInfo`/`BodyInfo`.
 - Verificação da sessão principal: eval + launcher ✅, JVM **570/570** (71 novos) ✅, lint eval/launcher dentro da baseline ✅, Python 261 ✅, PowerShell 184/184 ✅ (teste corrigido para não depender do disco, `9a751d7`).

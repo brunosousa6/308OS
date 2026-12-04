@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = "os308"
 include(":app")
 include(":nwdsim")
+include(":aaengine")

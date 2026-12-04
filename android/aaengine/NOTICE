@@ -1,0 +1,33 @@
+Motor do Android Auto incorporado ao 308 OS (ADR-016)
+=====================================================
+Derivado do Open Headunit (OHU), commit 388a2a2f293ba55c98af425cad65dbc198062c99 (4.2.0-beta1),
+Copyright (c) Michael Reid e contribuidores, licença GPLv3/AGPL-3.0 (ver LICENSE e COPYRIGHT_MICHAEL_REID_GPLv3AFFERO.txt).
+O APK que incluir este módulo fica sujeito à AGPL-3.0.
+
+Alterações em relação ao original (etapa 1 da onda 3a: compilar o módulo)
+-------------------------------------------------------------------------
+Acoplamento com a UI/Serviço do OHU trocado por br.os308.aaengine.AaSessionListener / AaHost (src/main/java/br/os308/aaengine):
+  - AapProjectionActivity.minimizeToHome/returnToAppHome  -> onMinimizeToHome / onReturnToAppHome
+  - AapService.ACTION_REQUEST_NIGHT_MODE_UPDATE (broadcast) -> onRequestNightModeUpdate
+  - parada de serviço/processo/tarefas em killOnDisconnect (CommManager) -> onKillOnDisconnectRequested
+  - ProjectionActivityRequest (broadcast) -> onProjectionRequested
+  - Notification e NavigationUpdateIntent/NavigationShareControl (AapNavigationHelper) -> onNavigationUpdate / onNavigationEnded
+  - BackgroundNotification removido do construtor de AapTransport e do CommManager.
+Removidos do módulo (originais permanecem em C:/308OS_ext/open-headunit):
+  WifiStackRecovery, SoftApConfigCompat, SoftApStateReader, ConnectionNetworkDetailPolicy, AppPermissions, ActivityState,
+  AudioStreamTester, VideoPreflightRunner, AdayoMcuGearSource, AdayoReverseCameraHack, DeviceSpecificHeadUnit (MCU Adayo),
+  UsbPermissionResultReceiver, InterfaceMacReader, IntentFilters, NativeTransport (typealias).
+  Segunda tela (SecondScreenHub, RTP, MS912x, USB display): AapTransport.auxLane() retorna null; ServiceDiscoveryResponse nunca anuncia display auxiliar;
+  UsbDeviceIdentityPolicy não consulta UsbDisplayAdapterPolicy.
+utils/Settings.kt: podado de ~3250 para ~1500 linhas (membros do Wi-Fi/SoftAp/segunda tela/Home/overlay removidos; original em C:/308OS_ext).
+  exporterLogLevel (LogExporter) virou logLevel Int (Log.*); auxOutput removido; auxRtpRefreshSeconds fixo em padrão 10.
+Stubs próprios: connection/wifi/direct/WifiBandCapability (sem informação de banda Wi-Fi; só USB),
+  connection/wifi/modes/nativeaa/HotspotBandPreference (enum extraído), androidx/core/content/IntentCompat, contract/LocationUpdateIntent (trecho do módulo `contract`).
+Copiados sem alteração do OHU (políticas puras exigidas pelo motor): SystemOptimizer, CarPlayBoxExclusionPolicy, FavoriteAppsPolicy,
+  P2pInterfaceNamePolicy, MacAddressPolicy, DriverCandidatePolicy, NamedPhonePolicy, HfpServiceRecordPolicy, HfpSlcInitiator,
+  HfpAtResponder, BluetoothWakePolicy, Esp32RelayStore, Esp32RelayProtocol, UsbReceiver, res/raw/preflight_h265_1080p.h265.
+Copiado com 2 edições: SocketProjectionConnection (NearbySocket/play-services-nearby removido; singleMessage=false).
+Edições pontuais: MediaSessionStatePolicy (PlaybackStateCompat -> android.media.session.PlaybackState), ScreenPower e UsbDeviceCompat
+  (ComponentName por string; classes da UI do OHU fora do módulo), CommManager (LaunchApp ignorado; ramo NearbySocket neutralizado), AppLog.
+res/values/strings.xml: 43 strings do OHU (values-pt-rBR) usadas pelo motor.
+Wi-Fi/Nearby: caminho de código do OHU permanece em CommManager mas inalcançável sem os modos Wi-Fi (indisponível por ADR-016).

@@ -17,7 +17,7 @@
 | 2a | Vehicle Dev (Sonnet) [~] | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [x] (commit da onda; falta conferência visual) |
 | 2b | OBD Dev (Sonnet) | Guarda proposta (ATDPN, 09 00/04/0A, 07, 0A) atrás de chave **desligada** até aprovação; `PsaDiagnosticProvider` experimental com fixtures/replay da ME749_EC5; respostas negativas, timeout, frequência; histórico de DTC | [ ] |
 | 2c | code-reviewer (Sonnet) | Revisão da guarda ampliada e do bordo → **0.3.0** | [ ] |
-| 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [ ] |
+| 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [~] etapa 1 (motor compila) |
 | 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [ ] |
 | 4b | UI Dev (Sonnet, UI/UX Pro Max) | Home definitiva, central de notificações, configurações rápidas, atalhos, menu de apps, modo condução, 308 com portas/faróis | [ ] |
 | 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, OBD USB, recuperação automática → **0.5.0** | [ ] |

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Subconjunto de strings do OHU 388a2a2f (res/values-pt-rBR, AGPL-3.0) usado pelo motor. pt-BR é o padrão do módulo (ADR-016). -->
+<resources>
+    <string name="nav_action_depart">Partida</string>
+    <string name="nav_action_destination">Chegada</string>
+    <string name="nav_action_ferry">Balsa</string>
+    <string name="nav_action_ferry_train">Balsa / trem</string>
+    <string name="nav_action_merge">Convergência</string>
+    <string name="nav_action_name_change">Mudança de nome da via</string>
+    <string name="nav_action_off_ramp">Saída</string>
+    <string name="nav_action_on_ramp">Entrar na via</string>
+    <string name="nav_action_roundabout">Rotatória</string>
+    <string name="nav_action_roundabout_enter">Entrar na rotatória</string>
+    <string name="nav_action_roundabout_exit">Sair da rotatória</string>
+    <string name="nav_action_sharp_turn">Curva fechada</string>
+    <string name="nav_action_slight_turn">Curva suave</string>
+    <string name="nav_action_straight">Em frente</string>
+    <string name="nav_action_turn">Curva</string>
+    <string name="nav_action_unknown">Ação</string>
+    <string name="nav_action_uturn">Retorno</string>
+    <string name="night_overlay_direction">%1$s · %2$s</string>
+    <string name="night_overlay_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="night_overlay_duration_minutes">%1$d min</string>
+    <string name="night_overlay_eta_summary">ETA %1$s · %2$s · %3$s</string>
+    <string name="night_overlay_exit_angle">%1$d°</string>
+    <string name="night_overlay_exit_number">Saída %1$d</string>
+    <string name="night_overlay_kilometers">%1$.1f km</string>
+    <string name="night_overlay_kilometers_whole">%1$d km</string>
+    <string name="night_overlay_lanes">Faixas: %1$s</string>
+    <string name="night_overlay_left">esquerda</string>
+    <string name="night_overlay_meters">%1$d m</string>
+    <string name="night_overlay_right">direita</string>
+    <string name="stage_armed">Aguardando seu celular</string>
+    <string name="stage_connecting">Conectando</string>
+    <string name="stage_creating_network">Criando a rede Wi-Fi</string>
+    <string name="stage_phone_answered">Seu celular respondeu</string>
+    <string name="stage_phone_joining">Seu celular está entrando na rede</string>
+    <string name="stage_preparing_network">Preparando a rede</string>
+    <string name="stage_searching">Procurando seu celular</string>
+    <string name="stage_securing">Protegendo a conexão</string>
+    <string name="stage_sending_credentials">Enviando os dados da rede para seu celular</string>
+    <string name="stage_starting_projection">Iniciando o Android Auto</string>
+    <string name="stage_usb_attached">Dispositivo USB conectado</string>
+    <string name="stage_usb_switching">Mudando seu celular para o Android Auto</string>
+    <string name="stage_waiting_for_phone">Aguardando seu celular se conectar</string>
+    <string name="stage_waking_phone">Ativando seu celular</string>
+</resources>

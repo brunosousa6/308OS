@@ -1,0 +1,45 @@
+package br.os308.aaengine
+
+/**
+ * Ponte entre o motor do Open Headunit (derivado, AGPL-3.0) e o serviço :aa do 308 OS (ADR-016).
+ *
+ * Substitui o que no OHU original eram chamadas diretas a AapService / AapProjectionActivity / broadcasts
+ * (UI do OHU, fora do escopo do módulo). O serviço :aa registra uma implementação em [AaHost.listener].
+ * Todas as chamadas podem vir de qualquer thread do motor; as implementações devem ser rápidas e não bloquear.
+ * Todos os métodos têm implementação vazia por padrão: o motor funciona sem listener (útil em testes JVM).
+ */
+interface AaSessionListener {
+    /** O usuário tocou em "Sair" dentro do Android Auto com a ação "minimizar para o launcher da central". */
+    fun onMinimizeToHome() {}
+
+    /** O usuário tocou em "Sair" dentro do Android Auto com a ação "voltar à Home do app". */
+    fun onReturnToAppHome() {}
+
+    /** O telefone pediu o sensor NIGHT (ou o botão de modo noturno foi pressionado): reenviar o estado dia/noite agora. */
+    fun onRequestNightModeUpdate() {}
+
+    /**
+     * A sessão terminou e a configuração killOnDisconnect do motor está ligada. O OHU original encerrava serviço, tarefas e
+     * processo; aqui a decisão é do serviço :aa. [userExit] = o usuário pediu o fim.
+     */
+    fun onKillOnDisconnectRequested(userExit: Boolean) {}
+
+    /** Navegação do telefone (curva a curva) mudou: ação (texto), distância em metros (-1 = desconhecida) e via. */
+    fun onNavigationUpdate(actionText: String, distanceMeters: Int, road: String) {}
+
+    /** O telefone pediu foco de vídeo (ex.: navegação): o Shell deve trazer a tela do Android Auto à frente. */
+    fun onProjectionRequested() {}
+
+    /** A navegação terminou. */
+    fun onNavigationEnded() {}
+}
+
+/** Ponto único de registro do [AaSessionListener] no processo :aa. */
+object AaHost {
+    @Volatile
+    var listener: AaSessionListener? = null
+
+    internal inline fun dispatch(block: AaSessionListener.() -> Unit) {
+        listener?.block()
+    }
+}
