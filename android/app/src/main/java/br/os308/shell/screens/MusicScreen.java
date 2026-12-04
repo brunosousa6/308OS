@@ -45,6 +45,7 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
             buttons[i].setOnLongClickListener(v -> { Apps.launch(host, pkg); return true; });
             src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
         }
+        src.addView(ui.button("Arquivos (interno / USB)", false, v -> host.show("player")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (!MediaHub.get(host).hasNotificationAccess()) {
             src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,
                     new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))), ui.margins(ui.matchW(), 0, 10, 0, 0));

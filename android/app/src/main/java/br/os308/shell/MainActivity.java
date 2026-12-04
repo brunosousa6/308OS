@@ -166,6 +166,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("parking", new ParkingScreen(this, ui));
         screens.put("obd", new br.os308.shell.screens.ObdScreen(this, ui));              // Motor (OBD-II) completo
         screens.put("bluetooth", new br.os308.shell.screens.BluetoothScreen(this, ui));  // Bluetooth/telefone próprio (ADR-013)
+        screens.put("player", new br.os308.shell.screens.PlayerScreen(this, ui));       // player local/USB (onda 4a)
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
         screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
@@ -322,7 +323,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
-        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "history".equals(key) || "charts".equals(key) || "maint".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
@@ -381,6 +382,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (requestCode == MapScreen.REQ_PERMS) {
             Screen s = screens.get("nav");
             if (s instanceof MapScreen) ((MapScreen) s).onPermissionsResult();
+        } else if (requestCode == br.os308.shell.screens.PlayerScreen.REQ_STORAGE) {
+            Screen s = screens.get("player");
+            if (s instanceof br.os308.shell.screens.PlayerScreen) ((br.os308.shell.screens.PlayerScreen) s).onPermissionsResult();
         }
     }
 
@@ -469,6 +473,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         checkPhoneProfile();
         VehicleApi.get().refreshNow();   // snapshot atual já (retomada reavalia o estado, não só bordas)
         MediaHub.get(this).start();
+        br.os308.shell.media.BtAutoReconnect.get().start(MediaHub.get(this).control(), new br.os308.shell.media.BtDevicePrefs(prefs));   // idempotente
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         if (aa != null) aa.setEvents(aaEvents);
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido

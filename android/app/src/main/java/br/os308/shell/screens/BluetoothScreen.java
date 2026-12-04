@@ -14,6 +14,8 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Profiles;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.media.BtAutoReconnect;
+import br.os308.shell.media.BtDevicePrefs;
 import br.os308.shell.media.BtPresence;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NwdMediaControl;
@@ -31,7 +33,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private static final long POLL_MS = 3000;
 
     private final Handler h = new Handler(Looper.getMainLooper());
-    private TextView now, nowSub, number, msg, callBtn, hangBtn;
+    private TextView now, nowSub, number, msg, callBtn, hangBtn, autoBtn, autoSt;
     private LinearLayout list;
     private final StringBuilder dial = new StringBuilder();
     private boolean shown;
@@ -49,6 +51,8 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
 
     @Override public String title() { return "Bluetooth"; }
 
+    private BtDevicePrefs bt() { return new BtDevicePrefs(host.prefs()); }
+
     private NwdMediaControl ctl() { return MediaHub.get(host).control(); }
 
     @Override
@@ -63,18 +67,31 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         nowSub = ui.label("");
         left.addView(nowSub, ui.matchW());
         LinearLayout nowBtns = ui.row();
-        nowBtns.addView(ui.button("Desconectar", false, v -> ctl().btDisconnect()), ui.margins(Ui.weight(1), 0, 0, 4, 0));
+        nowBtns.addView(ui.button("Desconectar", false, v -> { BtAutoReconnect.get().onUserDisconnect(); ctl().btDisconnect(); updateAuto(); }), ui.margins(Ui.weight(1), 0, 0, 4, 0));
         nowBtns.addView(ui.button("Música BT", false, v -> {
             ctl().btMusicPlay();   // fonte 0 + tirar mudo do A2DP + tocar (campo 2026-12-01)
             host.show("music");
         }), ui.margins(Ui.weight(1), 4, 0, 0, 0));
         left.addView(nowBtns, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout autoRow = ui.row();
+        autoRow.setGravity(Gravity.CENTER_VERTICAL);
+        autoSt = ui.label("");
+        autoSt.setTextSize(12);
+        autoRow.addView(autoSt, Ui.weight(1));
+        autoBtn = ui.button("", false, v -> {
+            BtDevicePrefs p = bt();
+            p.setAutoReconnect(!p.autoReconnect());
+            if (p.autoReconnect()) BtAutoReconnect.get().restart();
+            updateAuto();
+        });
+        autoRow.addView(autoBtn, new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)));
+        left.addView(autoRow, ui.margins(ui.matchW(), 8, 0, 0, 0));
         left.addView(ui.text("Aparelhos pareados", 17, ui.p.text, true), ui.margins(ui.matchW(), 0, 12, 0, 4));
         ScrollView sv = new ScrollView(ui.ctx());
         list = ui.col();
         sv.addView(list);
         left.addView(sv, Ui.vweight(1));
-        TextView hint = ui.label("Parear aparelho novo: menu Bluetooth da central (NWD).");
+        TextView hint = ui.label("Parear/despareamento real: menu Bluetooth da central (NWD). \"Esquecer\" só tira do 308 OS e da reconexão automática.");
         hint.setTextSize(12);
         left.addView(hint, ui.margins(ui.matchW(), 0, 6, 0, 0));
         root.addView(left, ui.margins(Ui.weight(1), 0, 0, 6, 0));
@@ -126,6 +143,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         shown = true;
         ctl().addListener(this);
         listFor = "?";
+        updateAuto();
         fillPaired(null);
         listFor = "?";                 // a 1ª leitura de estado remonta com o aparelho conectado
         h.removeCallbacks(poll);
@@ -152,6 +170,8 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
                 return;
             }
             BtPresence.set(mac, name);
+            BtAutoReconnect.get().noteConnected(mac, name);
+            updateAuto();
             boolean inCall = ctl().btInCall();
             now.setText(mac == null ? "Nenhum aparelho conectado" : (name == null || name.isEmpty() ? "Aparelho" : name));
             Profiles.Profile owner = mac == null ? null : host.prefs().profiles().findByPhone(mac);
@@ -165,22 +185,44 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         });
     }
 
+    private void updateAuto() {
+        if (autoBtn == null) return;
+        boolean on = bt().autoReconnect();
+        autoBtn.setText(on ? "Reconexão: ligada" : "Reconexão: desligada");
+        ui.setPrimary(autoBtn, on);
+        autoSt.setText(on ? BtAutoReconnect.get().status() : "Reconexão automática desligada.");
+    }
+
     private void fillPaired(String connected) {
         listFor = connected == null ? "" : connected;
         list.removeAllViews();
         BtBonded.Result r = BtBonded.list();
         if (r.error != null) { list.addView(ui.label(r.error)); return; }
-        List<BtBonded.Entry> es = r.devices;
-        for (BtBonded.Entry e : es) {
+        BtDevicePrefs prefs = bt();
+        int hidden = 0;
+        for (BtBonded.Entry e : r.devices) {
+            if (prefs.isForgotten(e.address) && !br.os308.shell.core.BtAddr.same(connected, e.address)) { hidden++; continue; }
             boolean on = br.os308.shell.core.BtAddr.same(connected, e.address);
             Profiles.Profile owner = host.prefs().profiles().findByPhone(e.address);
+            LinearLayout row = ui.row();
             TextView b = ui.button((on ? "● " : "") + e.name + (owner != null ? "  ·  " + owner.name : ""), on, v -> {
                 if (on) msg.setText("Já conectado.");
-                else ctl().btConnect(e.address);
+                else { BtAutoReconnect.get().onUserConnect(); ctl().btConnect(e.address); }
             });
             b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             b.setPadding(ui.dp(16), 0, ui.dp(16), 0);
-            list.addView(b, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58)), 0, 0, 0, 6));
+            row.addView(b, Ui.weight(1));
+            row.addView(ui.button("Esquecer", false, v -> {
+                bt().forget(e.address);
+                msg.setText("\"" + e.name + "\" esquecido no 308 OS (o pareamento continua na central).");
+                fillPaired(connected);
+            }), ui.margins(new LinearLayout.LayoutParams(ui.dp(110), LinearLayout.LayoutParams.MATCH_PARENT), 6, 0, 0, 0));
+            list.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(58)), 0, 0, 0, 6));
+        }
+        if (hidden > 0) {
+            final int n = hidden;
+            list.addView(ui.button("Mostrar " + n + " esquecido" + (n > 1 ? "s" : ""), false, v -> { bt().restoreAll(); fillPaired(connected); }),
+                    ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 4, 0, 0));
         }
     }
 }
