@@ -1,0 +1,37 @@
+# FIXTURE SINTETICA
+BSI:
+  bus: ['HS.IS', 'LS.CONF']
+  id:
+    LS: 0x12
+    HS: 0x12
+  alt: ['VSM', 'BCM']
+  name:
+    en: 'Body control module'
+  diag:
+    request_id: 0x752
+    response_id: 0x652
+CMM:
+  bus: ['HS.IS']
+  id:
+    HS: 0x01
+  name:
+    en: 'Engine control unit'
+  diag:
+    request_id: 0x6A8
+    response_id: 0x688
+ABS:
+  bus: ['HS.IS']
+  name:
+    en: 'ABS/ESP'
+CMB:
+  bus: ['LS.CAR', 'LS.CONF']
+  name:
+    en: 'Instrument cluster'
+HDC:
+  bus: ['LS.CAR']
+  name:
+    en: 'Steering column controls'
+GAS:
+  bus: ['HS.IS']
+  name:
+    en: 'Gas (LPG) system, not in T7'

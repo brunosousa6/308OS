@@ -1,0 +1,10 @@
+ioctl: 0x11
+name: 'INJECTOR_1'
+display_name:
+  en: 'Injector 1'
+comment:
+  en: 'KWP2000 input/output control by local identifier'
+params:
+  CONTROL_PARAMETER:
+    bits: '1.7-1.0'
+    type: 'enum'

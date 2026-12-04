@@ -1,0 +1,38 @@
+# FIXTURE SINTETICA
+node: 'CMM'
+model: 'ME749_EC5'
+display_name:
+  en: 'Engine control unit (ME749_EC5)'
+protocols: ['UDS', 'KWP-PSA2000']
+addressing:
+  - transport: 'can-tp'
+    protocol: 'UDS'
+    request_id: 0x6A8
+    response_id: 0x688
+    comment:
+      en: 'Reached from the diagnostic socket'
+  - transport: 'can-tp'
+    bus: 'HS.IS'
+    protocol: 'UDS'
+    request_id: 0x6A8
+    response_id: 0x688
+resets:
+  0xD2:
+    en: 'Reset 0xD2'
+services: [0x11, 0x14, 0x17, 0x21, 0x27, 0x30, 0x31, 0x34, 0x3E, 0x99]
+security_access:
+  - level: 0x83
+tester_present:
+  request: '3E'
+  period_ms: 1000
+identification:
+  request: '21 FE'
+  part_number: '22.7-24.0'
+cars: ['T7', 'A9']
+variants:
+  A9_V1:
+    parts: ['673913']
+    cars: ['A9']
+  T7_V1:
+    parts: ['673297']
+    cars: ['T7']

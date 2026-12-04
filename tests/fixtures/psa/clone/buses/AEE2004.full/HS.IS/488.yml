@@ -1,0 +1,23 @@
+id: 0x488
+name: 'ENGINE_ECU_DATA'
+type: 'can'
+length: 8
+periodicity: ['100ms']
+senders: ['CMM']
+signals:
+  ENGINE_COOLANT_TEMPERATURE:
+    bits: '1.7-1.0'
+    comment:
+      en: 'Coolant temperature'
+    type: 'uint'
+    offset: -40
+    units: '°C'
+  INTAKE_AIR_TEMPERATURE:
+    bits: '2.7-2.0'
+    type: 'uint'
+    offset: -40
+    units: '°C'
+  AVERAGE_SPEED_FRONTAL_CRASH_N1:
+    bits: '3.7-3.0'
+    comment:
+      en: 'Crash average speed, must NOT be a candidate'

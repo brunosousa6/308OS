@@ -1,0 +1,10 @@
+id: 0x0A2
+name: 'STEERING_WHEEL_COMMANDS'
+type: 'can'
+length: 4
+periodicity: ['trigger']
+senders: ['HDC']
+signals:
+  NEXT_TRACK:
+    bits: '1.7'
+    type: 'bool'

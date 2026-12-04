@@ -1,0 +1,9 @@
+lid: 0xB1
+name: 'CONFIG_WRITABLE'
+kind: 'config'
+access: 'read-write'
+length: 2
+params:
+  OPTION_A:
+    bits: '1.7-1.0'
+    type: 'uint'

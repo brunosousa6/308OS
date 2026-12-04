@@ -1,0 +1,12 @@
+id: 0x26C
+name: 'GAS_SYSTEM_DYNAMIC_DATA'
+type: 'can'
+length: 8
+periodicity: ['20ms']
+senders: ['GAS']
+signals:
+  IGNITION_ADVANCE_APPLIED:
+    bits: '1.7-1.0'
+    type: 'sint'
+    factor: 0.75
+    units: '°'

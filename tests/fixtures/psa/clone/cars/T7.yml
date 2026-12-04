@@ -1,0 +1,22 @@
+# FIXTURE SINTETICA
+codes:
+  T71: 'peugeot 308'
+brand: ['peugeot']
+platform: 'PF2'
+versions:
+  hatch_sw_sedan:
+    architecture: 'AEE2004.ev'
+    years: '2007-2021'
+    codes: ['T70', 'T71']
+    nodes:
+      HS: ['BSI', 'CMM', 'ABS']
+      LS: ['BSI', 'CMB', 'HDC']
+      LIN: ['BSI']
+    optional_nodes: ['ABS']
+    ecu_models:
+      CMM: ['ME749', 'ME749_EC5']
+    buses: ['HS.IS', 'LS.CAR', 'LS.CONF']
+  other_version:
+    architecture: 'AEE2004.full'
+    years: '2004-2006'
+    codes: ['T99']

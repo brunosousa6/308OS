@@ -1,0 +1,14 @@
+id: 0x208
+name: 'ENGINE_DATA'
+type: 'can'
+length: 8
+comment:
+  en: 'Old engine data (replaced in ev)'
+periodicity: ['10ms']
+senders: ['CMM']
+signals:
+  ENGINE_SPEED:
+    bits: '1.7-2.0'
+    type: 'uint'
+    factor: 0.25
+    units: 'rpm'

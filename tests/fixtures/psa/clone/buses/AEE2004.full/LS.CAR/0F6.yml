@@ -1,0 +1,31 @@
+id: 0x0F6
+name: 'BSI_SLOW_DATA'
+type: 'can'
+length: 8
+periodicity: ['500ms']
+senders: ['BSI']
+signals:
+  MAIN_STATUS:
+    bits: '1.7-1.6'
+    type: 'enum'
+    values:
+      0x00:
+        en: 'Ignition off'
+      0x01:
+        en: 'Ignition on'
+      0x03:
+        unused: true
+  TOTAL_MILEAGE:
+    bits: '2.7-4.0'
+    type: 'uint'
+    factor: 0.1
+    units: 'km'
+  EXTERNAL_TEMPERATURE:
+    bits: '5.7-5.0'
+    type: 'uint'
+    factor: 0.5
+    offset: -40
+    units: '°C'
+  REVERSE_STATUS:
+    bits: 6.0
+    type: 'bool'

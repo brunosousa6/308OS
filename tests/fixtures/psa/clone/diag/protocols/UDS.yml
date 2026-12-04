@@ -1,0 +1,8 @@
+# FIXTURE SINTETICA
+protocol: 'UDS'
+services:
+  0x11:
+    name: 'ECU_RESET'
+    request: '11 TYPE'
+  0x27:
+    name: 'SECURITY_ACCESS'

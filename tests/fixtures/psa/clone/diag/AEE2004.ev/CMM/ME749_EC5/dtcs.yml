@@ -1,0 +1,11 @@
+failure_types:
+  0x01:
+    en: 'Electrical fault'
+'P0010':
+  raw: '0010'
+  display_name:
+    en: 'Intake variable timing solenoid valve control fault'
+'P000A':
+  raw: '000A'
+  display_name:
+    en: 'Inlet camshaft position fault'

@@ -11,7 +11,7 @@
 
 | Onda | Agente (modelo) | Entrega | Estado |
 |---|---|---|---|
-| 1a | toolkit-developer (Sonnet) | PSA-RE clonado, extrator, `vehicle/psa/*.json`, testes, `PSA_AEE2004EV.md` | [~] |
+| 1a | toolkit-developer (Sonnet) | PSA-RE clonado, extrator, `vehicle/psa/*.json`, testes, `PSA_AEE2004EV.md` | [x] (commit da onda) |
 | 1b | android-developer (Sonnet) | Perfil T71, 1587 cm³ + migração, L/h, cut-off, FuelLog/calibração, autonomia original×estimada, export/import de Ajustes | [x] a89d6c4 |
 | 1c | android-developer (Sonnet) | Open Headunit: clone, `OPEN_HEADUNIT_ARCH.md`, `OpenHeadunitProjection` (Etapa A), ADR-015 | [x] dd2ed04 |
 | 2a | Vehicle Dev (Sonnet) [~] | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [ ] |

@@ -1,0 +1,5 @@
+# FIXTURE SINTETICA: o ev redefine o BSI so com um barramento extra (a heranca completa os demais campos)
+BSI:
+  bus: ['LS.CAR']
+  name:
+    en: 'Body control module (evolved)'

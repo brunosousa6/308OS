@@ -1,0 +1,1590 @@
+{
+ "_meta": {
+  "schema_version": 1,
+  "source": "https://github.com/prototux/PSA-RE",
+  "commit": "67f7581e7622410efdbb29c7eda3b86982b9b450",
+  "tree": "42dd4e7ca79ad781823d80c0b1a2ef8595e3ae2c",
+  "license": "Apache-2.0",
+  "attribution": "PSA-RE by prototux and contributors",
+  "license_file": "vehicle/psa/LICENSE-PSA-RE",
+  "generated": "2026-12-04",
+  "generator": "tools/psa_re_extract.py",
+  "confidence": "documentado no PSA-RE; não validado no veículo",
+  "simulated": false,
+  "disclaimer": "Dados de documentação de terceiros (engenharia reversa do PSA-RE). Existir aqui NÃO significa que a central NWD os receba: ela vê quadros próprios traduzidos pela caixa Raise (IDs Raise != IDs CAN PSA)."
+ },
+ "ecu": {
+  "node": "CMM",
+  "model": "ME749_EC5",
+  "title_en": "Engine control unit (ME749_EC5)",
+  "variant_dir": "AEE2004.ev",
+  "found_via_chain": [
+   "AEE2004.ev",
+   "AEE2004.full"
+  ],
+  "protocols_declared": [
+   "UDS",
+   "KWP-PSA2000"
+  ],
+  "protocol_consistency": "NÃO VERIFICADO: o PSA-RE declara addressing 'UDS' (CAN-TP, req/resp abaixo) mas o conjunto de serviços e os identificadores são KWP2000/KWP-PSA2000 (21 <LID>). Não se resolve aqui.",
+  "addressing": [
+   {
+    "transport": "can-tp",
+    "bus": null,
+    "protocol_declared": "UDS",
+    "request_id": "0x6A8",
+    "response_id": "0x688",
+    "comment_en": "Reached from the diagnostic socket (through the gateway on most cars)"
+   },
+   {
+    "transport": "can-tp",
+    "bus": "HS.IS",
+    "protocol_declared": "UDS",
+    "request_id": "0x6A8",
+    "response_id": "0x688",
+    "comment_en": null
+   }
+  ],
+  "tester_present": {
+   "request": "3E",
+   "period_ms": 1000
+  },
+  "identification": {
+   "request": "21 FE",
+   "part_number_bytes": "22.7-24.0",
+   "comment_en": "The ECU part number is in data bytes 22 to 24 of the answer to 21 FE (BCD), it gives the software variant"
+  },
+  "cars": [
+   "A5",
+   "A9",
+   "B7",
+   "E3",
+   "M69",
+   "T7"
+  ],
+  "variants_for_car": [
+   {
+    "variant": "T7_V1",
+    "parts": ["673297"]
+   },
+   {
+    "variant": "T7_V10",
+    "parts": ["915978"]
+   },
+   {
+    "variant": "T7_V11",
+    "parts": ["917993"]
+   },
+   {
+    "variant": "T7_V12",
+    "parts": ["917878"]
+   },
+   {
+    "variant": "T7_V13",
+    "parts": ["915164"]
+   },
+   {
+    "variant": "T7_V14",
+    "parts": ["791690"]
+   },
+   {
+    "variant": "T7_V15",
+    "parts": ["789918"]
+   },
+   {
+    "variant": "T7_V16",
+    "parts": ["790019"]
+   },
+   {
+    "variant": "T7_V2",
+    "parts": ["790606"]
+   },
+   {
+    "variant": "T7_V3",
+    "parts": ["791896"]
+   },
+   {
+    "variant": "T7_V4",
+    "parts": ["673301"]
+   },
+   {
+    "variant": "T7_V5",
+    "parts": ["790612"]
+   },
+   {
+    "variant": "T7_V6",
+    "parts": ["790823"]
+   },
+   {
+    "variant": "T7_V7",
+    "parts": ["919345"]
+   },
+   {
+    "variant": "T7_V8",
+    "parts": ["918532"]
+   },
+   {
+    "variant": "T7_V9",
+    "parts": ["915979"]
+   }
+  ],
+  "variants_total": 112
+ },
+ "services": [
+  {
+   "id": "0x11",
+   "name": "ECU_RESET",
+   "request": "11 MODE",
+   "response": "51 MODE",
+   "protocol_source": "KWP2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "reset de ECU"
+  },
+  {
+   "id": "0x14",
+   "name": "CLEAR_DIAGNOSTIC_INFORMATION",
+   "request": "14 GROUP_HI GROUP_LO",
+   "response": "54 GROUP_HI GROUP_LO",
+   "protocol_source": "KWP-PSA2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "limpeza de DTC"
+  },
+  {
+   "id": "0x17",
+   "name": "READ_STATUS_OF_DIAGNOSTIC_TROUBLE_CODES",
+   "request": "17 GROUP_HI GROUP_LO",
+   "response": "57 COUNT [DTC_HI DTC_LO STATUS]...",
+   "protocol_source": "KWP-PSA2000",
+   "status": "read",
+   "read_only": true,
+   "usable": true
+  },
+  {
+   "id": "0x21",
+   "name": "READ_DATA_BY_LOCAL_IDENTIFIER",
+   "request": "21 LID [OPTION...]",
+   "response": "61 LID DATA...",
+   "protocol_source": "KWP-PSA2000",
+   "status": "read",
+   "read_only": true,
+   "usable": true
+  },
+  {
+   "id": "0x27",
+   "name": "SECURITY_ACCESS",
+   "request": "27 LEVEL [KEY...]",
+   "response": "67 LEVEL [SEED...]",
+   "protocol_source": "KWP-PSA2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "security access (seed/key) - precursor de operações privilegiadas"
+  },
+  {
+   "id": "0x30",
+   "name": "INPUT_OUTPUT_CONTROL_BY_LOCAL_IDENTIFIER",
+   "request": "30 LID CONTROL [STATE...]",
+   "response": "70 LID ...",
+   "protocol_source": "KWP-PSA2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "controle de E/S por identificador local (atuação)"
+  },
+  {
+   "id": "0x31",
+   "name": "START_ROUTINE_BY_LOCAL_IDENTIFIER",
+   "request": "31 RID [OPTIONS...]",
+   "response": "71 RID [RESULTS...]",
+   "protocol_source": "KWP-PSA2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "rotina (atuação/teste)"
+  },
+  {
+   "id": "0x34",
+   "name": "REQUEST_DOWNLOAD",
+   "request": "34 ADDRESS... FORMAT SIZE...",
+   "response": "74 MAX_BLOCK",
+   "protocol_source": "KWP-PSA2000",
+   "status": "forbidden",
+   "read_only": false,
+   "usable": false,
+   "reason": "request download (programação)"
+  },
+  {
+   "id": "0x3E",
+   "name": "TESTER_PRESENT",
+   "request": "3E",
+   "response": "7E",
+   "protocol_source": "KWP-PSA2000",
+   "status": "session",
+   "read_only": true,
+   "usable": true,
+   "note": "gerenciamento de sessão/keep-alive; não lê nem escreve dados"
+  },
+  {
+   "id": "0x81",
+   "name": "START_COMMUNICATION",
+   "request": "81",
+   "response": "C1 ...",
+   "protocol_source": "KWP-PSA2000",
+   "status": "session",
+   "read_only": true,
+   "usable": true,
+   "note": "gerenciamento de sessão/keep-alive; não lê nem escreve dados"
+  },
+  {
+   "id": "0x82",
+   "name": "STOP_COMMUNICATION",
+   "request": "82",
+   "response": "C2",
+   "protocol_source": "KWP-PSA2000",
+   "status": "session",
+   "read_only": true,
+   "usable": true,
+   "note": "gerenciamento de sessão/keep-alive; não lê nem escreve dados"
+  }
+ ],
+ "read_parameters": {
+  "lids": [
+   {
+    "lid": "0x80",
+    "name": "IDENTIFICATION",
+    "kind": "identification",
+    "access": "read",
+    "length_bytes": 17,
+    "read_request": "21 80",
+    "title_en": "ECU identification (part numbers, versions)",
+    "params": [{"name": "EQUIPMENT_PART_NUMBER", "bits": "1.7-5.0", "width_bits": 40, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "Equipment part number"}, {"name": "NAME_SUPPLIER", "bits": "6.7-7.0", "width_bits": 16, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Name of the Supplier", "values": {"0x02": "MAGNETI_MARELLI", "0x03": "BOSCH", "0x04": "SIEMENS", "0x05": "SAGEM"}}, {"name": "EQUIPMENT_ADDITIONAL_REFERENCE", "bits": "8.7-12.0", "width_bits": 40, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "Equipment additional reference"}, {"name": "DIAGNOSTIC_MESSAGE_SYSTEM_INDEX_MODIFICATION", "bits": "17.7-17.0", "width_bits": 8, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "Diagnostic message system index (of modification)"}]
+   },
+   {
+    "lid": "0x82",
+    "name": "INFTYP",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 1,
+    "read_request": "21 82",
+    "title_en": null,
+    "params": [{"name": "INFTYP", "bits": "1.7-1.0", "width_bits": 8, "type": "bcd", "factor": 1, "offset": 0}]
+   },
+   {
+    "lid": "0x87",
+    "name": "LID_87",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 16,
+    "read_request": "21 87",
+    "title_en": "Data record 0x87 (7 values)",
+    "params": [{"name": "DTC_CODE", "bits": "2.7-3.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 65535, "range_source": "computed"}, {"name": "RICHNESS_REGULATION_STATUS", "bits": "4.7-4.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Richness regulation status", "values": {"0x01": "Open loop (conditions for switching to a closed loop not yet satisfied)", "0x02": "Closed loop", "0x04": "Open loop (special driving conditions)", "0x08": "Open loop (fault)", "0x10": "Closed loop but fault on an oxygen sensor"}}, {"name": "DTC_RANG", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "ENGINE_COOLANT_TEMPERATURE", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 215, "range_source": "computed", "comment_en": "Engine coolant temperature", "categories": ["coolant_temp"]}, {"name": "MANIFOLD_PRESSURE", "bits": "13.7-13.0", "width_bits": 8, "type": "uint", "factor": 10, "offset": 0, "units": "mbar", "min": 0, "max": 2550, "range_source": "computed", "comment_en": "Manifold pressure", "categories": ["map"]}, {"name": "ENGINE_SPEED", "bits": "14.7-15.0", "width_bits": 16, "type": "uint", "factor": 0.25, "offset": 0, "units": "rpm", "min": 0, "max": 16383.75, "range_source": "computed", "comment_en": "Engine speed", "categories": ["engine_rpm"]}, {"name": "VEHICLE_SPEED", "bits": "16.7-16.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "km/h", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Vehicle speed", "categories": ["vehicle_speed"]}]
+   },
+   {
+    "lid": "0xA0",
+    "name": "CODING_TRACEABILITY",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 22,
+    "read_request": "21 A0",
+    "title_en": "Coding traceability",
+    "params": [{"name": "CONFIG_INDEX_CODING", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "FPO", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "OPTION_PRESENT", "bits": "3.7-3.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "GEARBOX_OPTION", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "CA_OPTION", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "OPTION_PRESENT_2", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "CHAPO", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "ESPO", "bits": "8.0", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "VARIABLE_DAMPER_OPTION", "bits": "8.6", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "EASYMOVEPO", "bits": "8.7", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "ABS_OPTION", "bits": "9.2", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "EMBRAYAGEPO", "bits": "9.3", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "LVVPO", "bits": "9.4", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "DAMPPO", "bits": "9.6", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "RVV2PO", "bits": "9.5", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed"}, {"name": "ENGINE_COOLING_MANAGEMENT", "bits": "10.7-10.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Engine cooling management", "values": {"0xDF": "Variable speed fan assembly (chopper)", "0xEF": "2 or 3 speed fan assembly", "0xF7": "1-speed fan assembly"}}, {"name": "AIR_CONDITIONING_PRESSURE_SENSOR", "bits": "11.7-11.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Air conditioning pressure sensor", "values": {"0xF7": "Linear pressure switch", "0xFE": "Without air conditioning"}, "categories": ["climate"]}, {"name": "GEARBOX", "bits": "12.7-12.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Gearbox", "values": {"0x7F": "Piloted manual gearbox with point of resistance sensor", "0xBF": "AL4 or AT8 automatic gearbox with point of resistance sensor", "0xF7": "AL4 or AT8 automatic gearbox", "0xFB": "Type MAP controlled manual gearbox", "0xFD": "Short Manual Gearbox", "0xFE": "Long Manual Gearbox"}}, {"name": "ASSOCIATED_ALTERNATOR_CLASS", "bits": "13.7-13.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Associated alternator class", "values": {"0xEF": "Class 15", "0xF7": "Class 12", "0xFB": "Class 9", "0xFD": "Category 8 and 8 +", "0xFE": "Class 7"}}, {"name": "BODYWORK", "bits": "14.7-14.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Bodywork", "values": {"0xFD": "Leaded petrol", "0xFE": "All levels of emission control with unleaded petrol (Palladium/Rhodium catalytic converter)"}}, {"name": "ADDITIONAL_HEATING", "bits": "15.7-15.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Additional heating", "values": {"0xFF": "Without additional heating"}}, {"name": "STABILITY_CONTROL_ESP", "bits": "16.0", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Stability control (ESP)"}, {"name": "PILOTED_SUSPENSION", "bits": "16.6", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Piloted suspension"}, {"name": "ELECTRIC_PARKING_BRAKE", "bits": "16.7", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Electric parking brake", "categories": ["parking_brake"]}, {"name": "RESERVED", "bits": "16.5-16.1", "width_bits": 5, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 31, "range_source": "computed"}, {"name": "ABS", "bits": "17.2", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "ABS"}, {"name": "CLUTCH_SWITCH", "bits": "17.3", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Clutch switch"}, {"name": "VEHICLE_SPEED_LIMITATION", "bits": "17.4", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Vehicle speed limitation"}, {"name": "CRUISE_CONTROL", "bits": "17.5", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Cruise control"}, {"name": "STARTING_AND_SWITCHING_OFF_ENGINE_CONTROLLED", "bits": "17.6", "width_bits": 1, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 1, "range_source": "computed", "comment_en": "Starting and switching off of the engine controlled"}, {"name": "CONFIG_LOCATION_CODING", "bits": "18.7-18.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}, {"name": "CONFIG_SIGNATURE_OUTIL", "bits": "19.7-21.0", "width_bits": 24, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 16777215, "range_source": "computed"}, {"name": "NUMBER", "bits": "22.7-22.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed"}]
+   },
+   {
+    "lid": "0xB0",
+    "name": "LID_B0",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 3,
+    "read_request": "21 B0",
+    "title_en": "Data record 0xB0 (3 values)",
+    "params": [{"name": "STATUS_ECU", "bits": "1.7-1.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of the ECU", "values": {"0x00": "ECU not locked", "0x01": "ECU locked"}}, {"name": "STATUS_CODED_ENGINE_IMMOBILISER_PROGRAMMING", "bits": "2.7-2.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of the coded engine immobiliser programming", "values": {"0x00": "After-sales status", "0x01": "Programmed 1 times", "0x02": "Programmed 2 times", "0x03": "Programmed 3 times", "0x04": "ECU paired", "0xFF": "Study status"}}, {"name": "PROBLEMS_DETECTED_DURING_TRANSMISSION_UNLOCKING", "bits": "3.7-3.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Problems detected during transmission of the unlocking code", "values": {"0x00": "No problem found", "0x01": "Awaiting response from BSI", "0x02": "Response from the built-in systems interface incorrect", "0x04": "Reading of the coded immobiliser code impossible", "0x08": "The coded immobiliser programming status cannot be read"}}]
+   },
+   {
+    "lid": "0xC0",
+    "name": "LID_C0",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 32,
+    "read_request": "21 C0",
+    "title_en": "Data record 0xC0 (19 values)",
+    "params": [{"name": "ENGINE_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 40, "offset": 0, "units": "rpm", "min": 0, "max": 10200, "range_source": "computed", "comment_en": "Engine speed", "categories": ["engine_rpm"]}, {"name": "BATTERY_VOLTAGE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.1104, "offset": 0, "units": "V", "min": 0, "max": 28.152, "range_source": "computed", "comment_en": "Battery voltage", "categories": ["battery_voltage"]}, {"name": "INJECTION_TIME", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 0.85333335, "offset": 0, "units": "ms", "min": 0, "max": 217.60000425, "range_source": "computed", "comment_en": "Injection time", "categories": ["injection_time"]}, {"name": "INJECTION_CUT_OFF_DECELERATION", "bits": "6.7-6.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Injection cut-off on deceleration", "values": {"0x00": "NO", "0x01": "YES"}}, {"name": "THROTTLE_ANGLE", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -128, "units": "°", "min": -128, "max": 127, "range_source": "computed", "comment_en": "Throttle angle", "categories": ["throttle"]}, {"name": "THROTTLE_POSITION_VOLTAGE", "bits": "9.7-9.0", "width_bits": 8, "type": "uint", "factor": 0.019552, "offset": 0, "units": "mV", "min": 0, "max": 4.98576, "range_source": "computed", "comment_en": "Throttle position voltage", "categories": ["throttle"]}, {"name": "COOLANT_TEMPERATURE", "bits": "11.7-11.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": -48, "units": "°C", "min": -48, "max": 143.25, "range_source": "computed", "comment_en": "Coolant temperature", "categories": ["coolant_temp"]}, {"name": "AIR_TEMPERATURE", "bits": "13.7-13.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": -48, "units": "°C", "min": -48, "max": 143.25, "range_source": "computed", "comment_en": "Air temperature", "categories": ["intake_air_temp"]}, {"name": "MANIFOLD_PRESSURE", "bits": "14.7-14.0", "width_bits": 8, "type": "uint", "factor": 10, "offset": 0, "units": "mbar", "min": 0, "max": 2550, "range_source": "computed", "comment_en": "Manifold pressure", "categories": ["map"]}, {"name": "CANISTER_SOLENOID_VALVE_STATUS", "bits": "18.7-18.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Canister solenoid valve status", "values": {"0x00": "Inactive", "0x01": "ACTIVE"}}, {"name": "ENGINE_OIL_TEMPERATURE", "bits": "19.7-19.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": -48, "units": "°C", "min": -48, "max": 143.25, "range_source": "computed", "comment_en": "Engine oil temperature", "categories": ["oil_temp"]}, {"name": "PERCENTAGE_OF_ALCOHOL", "bits": "20.7-20.0", "width_bits": 8, "type": "uint", "factor": 0.39, "offset": 0, "units": "%", "min": 0, "max": 99.45, "range_source": "computed", "comment_en": "Percentage of alcohol", "categories": ["ethanol_percent"]}, {"name": "ALCOHOL_METER", "bits": "21.7-22.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "units": "L", "min": 0, "max": 65535, "range_source": "computed", "comment_en": "Alcohol meter", "categories": ["ethanol_percent"]}, {"name": "ESTIMATED_TEMPERATURE_FUEL", "bits": "27.7-27.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -32, "units": "°C", "min": -32, "max": 223, "range_source": "computed", "comment_en": "Estimated temperature of the fuel"}, {"name": "POWER_DISSIPATED_EACH_PREHEAT_GLOW_PLUG", "bits": "28.7-28.0", "width_bits": 8, "type": "uint", "factor": 8, "offset": 0, "units": "W", "min": 0, "max": 2040, "range_source": "computed", "comment_en": "Power dissipated by each preheat glow plug"}, {"name": "POWER_REFERENCE_VALUE_REQUESTED_FUEL_PREHEATING", "bits": "29.7-29.0", "width_bits": 8, "type": "uint", "factor": 8, "offset": 0, "units": "W", "min": 0, "max": 2040, "range_source": "computed", "comment_en": "Power reference value requested by the fuel preheating ECU"}, {"name": "PREHEAT_GLOW_PLUGS_POWER_MANAGEMENT_OPENING", "bits": "30.7-30.0", "width_bits": 8, "type": "uint", "factor": 0.39, "offset": 0, "units": "%", "min": 0, "max": 99.45, "range_source": "computed", "comment_en": "Preheat glow plugs power management opening cyclic ratio"}, {"name": "STATUS_FUEL_PREHEATING_SYSTEM", "bits": "31.7-31.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of the fuel preheating system", "values": {"0x00": "Inactive"}}, {"name": "AUTOMATIC_TEST_FUEL_PREHEATING_SYSTEM", "bits": "32.7-32.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Automatic test of the fuel preheating system", "values": {"0x00": "Not carried out"}}]
+   },
+   {
+    "lid": "0xC1",
+    "name": "LID_C1",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 9,
+    "read_request": "21 C1",
+    "title_en": "Data record 0xC1 (7 values)",
+    "params": [{"name": "ENGINE_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 40, "offset": 0, "units": "rpm", "min": 0, "max": 10200, "range_source": "computed", "comment_en": "Engine speed", "categories": ["engine_rpm"]}, {"name": "BATTERY_VOLTAGE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.1104, "offset": 0, "units": "V", "min": 0, "max": 28.152, "range_source": "computed", "comment_en": "Battery voltage", "categories": ["battery_voltage"]}, {"name": "IGNITION_ADVANCE", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": -96, "units": "°", "min": -96, "max": 95.25, "range_source": "computed", "comment_en": "Ignition advance", "categories": ["ignition_advance"]}, {"name": "CYLINDER_COIL_CHARGE_TIME_1", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 0.17066666, "offset": 0, "units": "ms", "min": 0, "max": 43.5199983, "range_source": "computed", "comment_en": "Cylinder coil charge time 1"}, {"name": "CYLINDER_COIL_CHARGE_TIME_2", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 0.17066666, "offset": 0, "units": "ms", "min": 0, "max": 43.5199983, "range_source": "computed", "comment_en": "Cylinder coil charge time 2"}, {"name": "CYLINDER_COIL_CHARGE_TIME_3", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 0.17066666, "offset": 0, "units": "ms", "min": 0, "max": 43.5199983, "range_source": "computed", "comment_en": "Cylinder coil charge time 3"}, {"name": "CYLINDER_COIL_CHARGE_TIME_4", "bits": "9.7-9.0", "width_bits": 8, "type": "uint", "factor": 0.17066666, "offset": 0, "units": "ms", "min": 0, "max": 43.5199983, "range_source": "computed", "comment_en": "Cylinder coil charge time 4"}]
+   },
+   {
+    "lid": "0xC2",
+    "name": "LID_C2",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 13,
+    "read_request": "21 C2",
+    "title_en": "Data record 0xC2 (8 values)",
+    "params": [{"name": "ENGINE_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 40, "offset": 0, "units": "rpm", "min": 0, "max": 10200, "range_source": "computed", "comment_en": "Engine speed", "categories": ["engine_rpm"]}, {"name": "BATTERY_VOLTAGE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.1104, "offset": 0, "units": "V", "min": 0, "max": 28.152, "range_source": "computed", "comment_en": "Battery voltage", "categories": ["battery_voltage"]}, {"name": "STATUS_UPSTREAM_LAMBDA_SENSOR", "bits": "4.7-4.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of upstream Lambda sensor", "values": {"0x00": "Inactive", "0x01": "ACTIVE"}}, {"name": "STATUS_DOWNSTREAM_LAMBDA_SENSOR", "bits": "5.7-5.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of downstream Lambda sensor", "values": {"0x00": "Inactive", "0x01": "ACTIVE"}}, {"name": "UPSTREAM_OXYGEN_SENSOR_VOLTAGE", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 0.005228758, "offset": -0.2, "units": "V", "min": -0.2, "max": 1.133333367, "range_source": "computed", "comment_en": "Upstream oxygen sensor voltage"}, {"name": "DOWNSTREAM_OXYGEN_SENSOR_VOLTAGE", "bits": "9.7-9.0", "width_bits": 8, "type": "uint", "factor": 0.005228758, "offset": -0.2, "units": "V", "min": -0.2, "max": 1.133333367, "range_source": "computed", "comment_en": "Downstream oxygen sensor voltage"}, {"name": "UPSTREAM_MIXTURE_REGULATION_STATUS", "bits": "12.7-12.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Upstream mixture regulation status", "values": {"0x00": "Engine in open circuit", "0x01": "Engine in closed loop"}}, {"name": "DOWNSTREAM_MIXTURE_REGULATION_STATUS", "bits": "13.7-13.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Downstream mixture regulation status", "values": {"0x00": "Engine in open circuit", "0x01": "Engine in closed loop"}}]
+   },
+   {
+    "lid": "0xC3",
+    "name": "LID_C3",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 19,
+    "read_request": "21 C3",
+    "title_en": "Data record 0xC3 (3 values)",
+    "params": [{"name": "OPENING_CYCLIC_RATIO_CANISTER_PURGE_SOLENOID", "bits": "17.7-17.0", "width_bits": 8, "type": "uint", "factor": 0.39215687, "offset": 0, "units": "%", "min": 0, "max": 100.00000185, "range_source": "computed", "comment_en": "Opening cyclic ratio of the canister purge solenoid valve"}, {"name": "AIR_CONDITIONING_AUTHORISATION", "bits": "18.7-18.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Air conditioning authorisation", "values": {"0x00": "NO", "0x01": "YES"}, "categories": ["climate"]}, {"name": "AIR_CONDITIONING_REQUEST_INPUT", "bits": "19.7-19.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Air conditioning request input", "values": {"0x00": "NO", "0x01": "YES"}, "categories": ["climate"]}]
+   },
+   {
+    "lid": "0xC4",
+    "name": "LID_C4",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 21,
+    "read_request": "21 C4",
+    "title_en": "Data record 0xC4 (8 values)",
+    "params": [{"name": "ENGINE_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 40, "offset": 0, "units": "rpm", "min": 0, "max": 10200, "range_source": "computed", "comment_en": "Engine speed", "categories": ["engine_rpm"]}, {"name": "BATTERY_VOLTAGE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.1104, "offset": 0, "units": "V", "min": 0, "max": 28.152, "range_source": "computed", "comment_en": "Battery voltage", "categories": ["battery_voltage"]}, {"name": "INFORMATION_ENGINE_LOAD", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": 0, "units": "%", "min": 0, "max": 191.25, "range_source": "computed", "comment_en": "Information engine load", "categories": ["engine_load"]}, {"name": "ENGINE_LOAD", "bits": "8.7-8.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Engine load", "values": {"0x01": "Idling", "0x02": "Half load", "0x04": "Full load"}, "categories": ["engine_load"]}, {"name": "POWER_RELAY_CONTROL_STATUS", "bits": "16.7-16.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Power relay control status", "values": {"0x00": "Inactive", "0x01": "ACTIVE"}}, {"name": "VEHICLE_SPEED", "bits": "19.7-19.0", "width_bits": 8, "type": "uint", "factor": 1.25, "offset": 0, "units": "km/h", "min": 0, "max": 318.75, "range_source": "computed", "comment_en": "Vehicle speed", "categories": ["vehicle_speed"]}, {"name": "AUTOMATIC_GEARBOX_RECOGNITION", "bits": "20.7-20.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Automatic gearbox recognition", "values": {"0x00": "NO", "0x01": "YES"}}, {"name": "GEAR_RATIO", "bits": "21.7-21.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Gear ratio", "values": {"0x00": "Neutral For automatic gearboxes Unknown vehicles with manual gearbox", "0x01": "Automatic gearbox position D First gear for the piloted manual gearbox Manual gearbox reverse gear", "0x02": "2", "0x03": "3", "0x04": "4", "0x05": "5", "0x06": "6", "0x07": "Reverse gear for auto gearbox"}}]
+   },
+   {
+    "lid": "0xC5",
+    "name": "LID_C5",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 10,
+    "read_request": "21 C5",
+    "title_en": "Data record 0xC5 (4 values)",
+    "params": [{"name": "STATUS_RELAY_FAST_SPEED_COOLING_FAN", "bits": "7.7-7.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of the relay of the fast speed cooling fan", "values": {"0x00": "Inactive", "0x01": "Active"}}, {"name": "STATUS_RELAY_SLOW_SPEED_COOLING_FAN", "bits": "8.7-8.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Status of the relay of the slow speed cooling fan", "values": {"0x00": "Inactive", "0x01": "Active"}}, {"name": "FAN_ASSEMBLY_2_SPEED_REFERENCE_VALUE", "bits": "9.7-9.0", "width_bits": 8, "type": "uint", "factor": 0.39215687, "offset": 0, "units": "%", "min": 0, "max": 100.00000185, "range_source": "computed", "comment_en": "Fan assembly 2 speed reference value"}, {"name": "REFRIGERANT_CIRCUIT_PRESSURE", "bits": "10.7-10.0", "width_bits": 8, "type": "uint", "factor": 0.15359, "offset": 0, "units": "bar", "min": 0, "max": 39.16545, "range_source": "computed", "comment_en": "Refrigerant circuit pressure"}]
+   },
+   {
+    "lid": "0xC6",
+    "name": "LID_C6",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 16,
+    "read_request": "21 C6",
+    "title_en": "Data record 0xC6 (6 values)",
+    "params": [{"name": "REFERENCE_MANIFOLD_PRESSURE", "bits": "9.7-9.0", "width_bits": 8, "type": "uint", "factor": 10, "offset": 0, "units": "mbar", "min": 0, "max": 2550, "range_source": "computed", "comment_en": "Reference manifold pressure"}, {"name": "MEASURED_MANIFOLD_PRESSURE", "bits": "10.7-10.0", "width_bits": 8, "type": "uint", "factor": 10, "offset": 0, "units": "mbar", "min": 0, "max": 2550, "range_source": "computed", "comment_en": "Measured manifold pressure", "categories": ["map"]}, {"name": "REFERENCE_THROTTLE_ANGLE", "bits": "11.7-11.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "°", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Reference throttle angle", "categories": ["throttle"]}, {"name": "ANGLE_THROTTLE_MEASURED_B", "bits": "12.7-12.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "categories": ["throttle"]}, {"name": "THROTTLE_POSITION_SENSOR_VOLTAGE_COPY_1", "bits": "13.7-14.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "mV", "min": 0, "max": 655.35, "range_source": "computed", "comment_en": "Throttle position sensor voltage copy 1", "categories": ["throttle"]}, {"name": "THROTTLE_POSITION_SENSOR_VOLTAGE_COPY_2", "bits": "15.7-16.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "mV", "min": 0, "max": 655.35, "range_source": "computed", "comment_en": "Throttle position sensor voltage copy 2", "categories": ["throttle"]}]
+   },
+   {
+    "lid": "0xC7",
+    "name": "LID_C7",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 24,
+    "read_request": "21 C7",
+    "title_en": "Data record 0xC7 (10 values)",
+    "params": [{"name": "ACCELERATOR_PEDAL_MIN_POSITION_PROGRAMMING_1", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Accelerator pedal min position programming 1"}, {"name": "ACCELERATOR_PEDAL_MIN_POSITION_PROGRAMMING_2", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Accelerator pedal min position programming 2"}, {"name": "PROGRAMMING_ACCELERATOR_PEDAL_MAX_POSITION_1", "bits": "5.7-6.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Programming of the accelerator pedal max position 1"}, {"name": "PROGRAMMING_ACCELERATOR_PEDAL_MAX_POSITION_2", "bits": "7.7-8.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Programming of the accelerator pedal max position 2"}, {"name": "THROTTLE_LIMITS_PROGRAMMING_STATUS", "bits": "15.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Throttle limits programming status", "values": {"0x00": "Not carried out", "0x01": "Done"}}, {"name": "NEED_THROTTLE_LIMITS_PROGRAMMING", "bits": "16.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Need for throttle limits programming", "values": {"0x00": "NO", "0x01": "Yes"}}, {"name": "LEARNING_POSITION_LIMP_HOME_01_A", "bits": "17.7-18.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "min": 0, "max": 65.535, "range_source": "computed"}, {"name": "LEARNING_POSITION_LIMP_HOME_02_A", "bits": "19.7-20.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "min": 0, "max": 65.535, "range_source": "computed"}, {"name": "PROGRAMMING_BUTTERFLY_MIN_STOP_POSITION_TRACK_1", "bits": "21.7-22.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Programming of the butterfly min stop position track 1"}, {"name": "PROGRAMMING_BUTTERFLY_MIN_STOP_POSITION_TRACK_2", "bits": "23.7-24.0", "width_bits": 16, "type": "uint", "factor": 0.001, "offset": 0, "units": "mV", "min": 0, "max": 65.535, "range_source": "computed", "comment_en": "Programming of the butterfly min stop position track 2"}]
+   },
+   {
+    "lid": "0xC8",
+    "name": "LID_C8",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 6,
+    "read_request": "21 C8",
+    "title_en": "Data record 0xC8 (6 values)",
+    "params": [{"name": "ENGINE_TORQUE_OBTAINED_MANAGING_IGNITION_ADVANCE", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Engine torque obtained by managing ignition advance (setting)"}, {"name": "ENGINE_TORQUE_OBTAINED_MANAGING_AIR_FLOW_SETTING", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Engine torque obtained by managing air flow (setting)"}, {"name": "ENGINE_TORQUE_OBTAINED_MANAGING_IGNITION_ADVANCE_2", "bits": "3.7-3.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Engine torque obtained by managing ignition advance (actual)"}, {"name": "ENGINE_TORQUE_OBTAINED_MANAGING_AIR_FLOW_ACTUAL", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Engine torque obtained by managing air flow (actual)"}, {"name": "ESTIMATED_RESISTIVE_TORQUE", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Estimated resistive torque"}, {"name": "DRIVER_S_REQUIREMENT_TORQUE", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "N·m", "min": 0, "max": 255, "range_source": "computed", "comment_en": "Driver's requirement torque"}]
+   },
+   {
+    "lid": "0xC9",
+    "name": "LID_C9",
+    "kind": "live",
+    "access": "read",
+    "length_bytes": 9,
+    "read_request": "21 C9",
+    "title_en": "Data record 0xC9 (5 values)",
+    "params": [{"name": "POSITION_INLET_CAMSHAFT_DEPHASER", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -128, "units": "°", "min": -128, "max": 127, "range_source": "computed", "comment_en": "Position of the inlet camshaft dephaser"}, {"name": "CAMSHAFT_DEPHASER_SOLENOID_VALVE_STATUS", "bits": "3.7-3.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Camshaft dephaser solenoid valve status", "values": {"0x00": "Inactive", "0x01": "ACTIVE"}}, {"name": "INLET_CAMSHAFT_DEPHASER_POSITION_REFERENCE_VALUE", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -128, "units": "°", "min": -128, "max": 127, "range_source": "computed", "comment_en": "Inlet camshaft dephaser position reference value"}, {"name": "INLET_CAMSHAFT_DEPHASER_ELECTROVALVE_OCR", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 0.39, "offset": 0, "units": "%", "min": 0, "max": 99.45, "range_source": "computed", "comment_en": "Inlet camshaft dephaser electrovalve OCR"}, {"name": "SYNCHRONISATION_BETWEEN_CRANKSHAFT_AND_INLET", "bits": "9.7-9.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Synchronisation between the crankshaft and the inlet camshaft", "values": {"0x00": "Not carried out", "0x01": "Carried out"}}]
+   },
+   {
+    "lid": "0xCF",
+    "name": "LID_CF",
+    "kind": "other",
+    "access": "read",
+    "length_bytes": 12,
+    "read_request": "21 CF",
+    "title_en": "Data record 0xCF (6 values)",
+    "params": [{"name": "ZAPVNUMBER", "bits": "1.7-1.0", "width_bits": 8, "type": "bcd", "factor": 1, "offset": 0}, {"name": "SIGNATURE", "bits": "2.7-4.0", "width_bits": 24, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "Signature"}, {"name": "DATE", "bits": "5.7-7.0", "width_bits": 24, "type": "bcd", "factor": 1, "offset": 0}, {"name": "MILEAGE", "bits": "8.7-10.0", "width_bits": 24, "type": "uint", "factor": 0.064, "offset": 0, "min": 0, "max": 1073741.76, "range_source": "computed", "categories": ["odometer"]}, {"name": "ERASETYPE", "bits": "11.7-11.0", "width_bits": 8, "type": "bcd", "factor": 1, "offset": 0}, {"name": "AFTER_SALES_ZONE", "bits": "12.7-12.0", "width_bits": 8, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "After-sales zone"}]
+   },
+   {
+    "lid": "0xFE",
+    "name": "SUPPLIER_IDENTIFICATION",
+    "kind": "identification",
+    "access": "read",
+    "length_bytes": 24,
+    "read_request": "21 FE",
+    "title_en": "Supplier identification",
+    "params": [{"name": "SUPPLIER", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "comment_en": "Supplier"}, {"name": "SYSTEM", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "comment_en": "System"}, {"name": "APPLICATION", "bits": "10.7-10.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "comment_en": "Application"}, {"name": "SOFTWARE_VERSION", "bits": "11.7-11.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "comment_en": "Software version"}, {"name": "SOFTWARE_EDITION", "bits": "12.7-13.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 65535, "range_source": "computed", "comment_en": "Software edition"}, {"name": "DOWNLOADING_DATE", "bits": "14.7-16.0", "width_bits": 24, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 16777215, "range_source": "computed", "comment_en": "Downloading date"}, {"name": "NUMBER_OF_DOWNLOADS", "bits": "21.7-21.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 255, "range_source": "computed", "comment_en": "Number of downloads"}, {"name": "SOFTWARE_REFERENCE", "bits": "22.7-24.0", "width_bits": 24, "type": "bcd", "factor": 1, "offset": 0, "comment_en": "Software reference"}]
+   }
+  ],
+  "lid_count": 17,
+  "live_lid_count": 9,
+  "param_count": 138
+ },
+ "forbidden": {
+  "services": [
+   {
+    "id": "0x11",
+    "name": "ECU_RESET",
+    "reason": "reset de ECU"
+   },
+   {
+    "id": "0x14",
+    "name": "CLEAR_DIAGNOSTIC_INFORMATION",
+    "reason": "limpeza de DTC"
+   },
+   {
+    "id": "0x27",
+    "name": "SECURITY_ACCESS",
+    "reason": "security access (seed/key) - precursor de operações privilegiadas"
+   },
+   {
+    "id": "0x30",
+    "name": "INPUT_OUTPUT_CONTROL_BY_LOCAL_IDENTIFIER",
+    "reason": "controle de E/S por identificador local (atuação)"
+   },
+   {
+    "id": "0x31",
+    "name": "START_ROUTINE_BY_LOCAL_IDENTIFIER",
+    "reason": "rotina (atuação/teste)"
+   },
+   {
+    "id": "0x34",
+    "name": "REQUEST_DOWNLOAD",
+    "reason": "request download (programação)"
+   }
+  ],
+  "security_access": [
+   {
+    "level": "0x83",
+    "reason": "security access: não usar"
+   }
+  ],
+  "resets": [
+   {
+    "id": "0xD2",
+    "name": "Reset 0xD2"
+   },
+   {
+    "id": "0xD3",
+    "name": "Reset 0xD3"
+   },
+   {
+    "id": "0xFF",
+    "name": "Reset 0xFF"
+   }
+  ],
+  "ioctls": [
+   {
+    "id": "0x11",
+    "name": "INJECTOR_1",
+    "title_en": "Injector 1",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x12",
+    "name": "INJECTOR_2",
+    "title_en": "Injector 2",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x13",
+    "name": "INJECTOR_3",
+    "title_en": "Injector 3",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x14",
+    "name": "INJECTOR_4",
+    "title_en": "Injector 4",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x21",
+    "name": "DOWNSTREAM_OXYGEN_SENSOR_HEATING",
+    "title_en": "Downstream oxygen sensor heating",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x22",
+    "name": "UPSTREAM_OXYGEN_SENSOR_HEATER",
+    "title_en": "Upstream oxygen sensor heater",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x23",
+    "name": "POWER_RELAY",
+    "title_en": "Power relay",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x51",
+    "name": "COIL_1",
+    "title_en": "Coil 1",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x52",
+    "name": "COIL_2",
+    "title_en": "Coil 2",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x53",
+    "name": "COIL_3",
+    "title_en": "Coil 3",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x54",
+    "name": "COIL_4",
+    "title_en": "Coil 4",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x57",
+    "name": "HIGH_SPEED_FAN_UNIT",
+    "title_en": "High speed fan unit",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x58",
+    "name": "LOW_SPEED_FAN_UNIT",
+    "title_en": "Low speed fan unit",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x5C",
+    "name": "VACUUM_PUMP_RELAY",
+    "title_en": "Vacuum pump relay",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x61",
+    "name": "CANISTER_PURGE_SOLENOID_VALVE",
+    "title_en": "Canister purge solenoid valve",
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   },
+   {
+    "id": "0x63",
+    "name": "IO_CONTROL_63",
+    "title_en": null,
+    "comment_en": "KWP2000 input/output control by local identifier (30 <id> <control parameters>)"
+   }
+  ],
+  "routines": [
+   {
+    "id": "0x28",
+    "name": "ROUTINE_28",
+    "title_en": null,
+    "comment_en": "KWP2000 routine by local identifier: 31 <id> starts it, 32 <id> stops it, 33 <id> reads the results"
+   },
+   {
+    "id": "0xB0",
+    "name": "ROUTINE_B0",
+    "title_en": null,
+    "comment_en": "KWP2000 routine by local identifier: 31 <id> starts it, 32 <id> stops it, 33 <id> reads the results"
+   },
+   {
+    "id": "0xB3",
+    "name": "ROUTINE_B3",
+    "title_en": null,
+    "comment_en": "KWP2000 routine by local identifier: 31 <id> starts it, 32 <id> stops it, 33 <id> reads the results"
+   },
+   {
+    "id": "0xBF",
+    "name": "ROUTINE_BF",
+    "title_en": null,
+    "comment_en": "KWP2000 routine by local identifier: 31 <id> starts it, 32 <id> stops it, 33 <id> reads the results"
+   },
+   {
+    "id": "0xDFAE",
+    "name": "ROUTINE_DFAE",
+    "title_en": null,
+    "comment_en": null
+   }
+  ],
+  "write_lids": [],
+  "dtc_clear": "serviço 0x14 (limpeza de DTC) proibido",
+  "note": "itens listados só para documentação; NUNCA utilizáveis pelo 308 OS (guarda destrutiva do projeto)."
+ },
+ "dtcs": {
+  "count": 192,
+  "note": "leitura (0x17) apenas; limpeza (0x14) proibida",
+  "entries": [
+   {
+    "code": "P000A",
+    "raw": "000A",
+    "name_en": "Inlet camshaft position fault"
+   },
+   {
+    "code": "P0010",
+    "raw": "0010",
+    "name_en": "Intake variable timing solenoid valve control fault"
+   },
+   {
+    "code": "P0012",
+    "raw": "0012",
+    "name_en": "Inlet camshaft position fault"
+   },
+   {
+    "code": "P0016",
+    "raw": "0016",
+    "name_en": "Synchronisation fault between the camshaft and the crankshaft"
+   },
+   {
+    "code": "P0030",
+    "raw": "0030",
+    "name_en": "Upstream oxygen sensor heating control fault"
+   },
+   {
+    "code": "P0031",
+    "raw": "0031",
+    "name_en": "Upstream oxygen sensor heating control fault"
+   },
+   {
+    "code": "P0032",
+    "raw": "0032",
+    "name_en": "Upstream oxygen sensor heating control fault"
+   },
+   {
+    "code": "P0036",
+    "raw": "0036",
+    "name_en": "Fault downstream oxygen sensor heating control"
+   },
+   {
+    "code": "P0037",
+    "raw": "0037",
+    "name_en": "Fault downstream oxygen sensor heating control"
+   },
+   {
+    "code": "P0038",
+    "raw": "0038",
+    "name_en": "Fault downstream oxygen sensor heating control"
+   },
+   {
+    "code": "P0053",
+    "raw": "0053",
+    "name_en": "Upstream oxygen sensor heating control fault"
+   },
+   {
+    "code": "P0054",
+    "raw": "0054",
+    "name_en": "Fault downstream oxygen sensor heating control"
+   },
+   {
+    "code": "P0105",
+    "raw": "0105",
+    "name_en": "Inlet manifold pressure sensor signal fault"
+   },
+   {
+    "code": "P0106",
+    "raw": "0106",
+    "name_en": "Inlet manifold pressure sensor signal fault"
+   },
+   {
+    "code": "P0107",
+    "raw": "0107",
+    "name_en": "Inlet manifold pressure sensor signal fault"
+   },
+   {
+    "code": "P0108",
+    "raw": "0108",
+    "name_en": "Inlet manifold pressure sensor signal fault"
+   },
+   {
+    "code": "P0110",
+    "raw": "0110",
+    "name_en": "Defective intake air temperature signal"
+   },
+   {
+    "code": "P0112",
+    "raw": "0112",
+    "name_en": "Defective intake air temperature signal"
+   },
+   {
+    "code": "P0113",
+    "raw": "0113",
+    "name_en": "Defective intake air temperature signal"
+   },
+   {
+    "code": "P0115",
+    "raw": "0115",
+    "name_en": "Fault engine coolant temperature signal"
+   },
+   {
+    "code": "P0116",
+    "raw": "0116",
+    "name_en": "Fault engine coolant temperature signal"
+   },
+   {
+    "code": "P0117",
+    "raw": "0117",
+    "name_en": "Fault engine coolant temperature signal"
+   },
+   {
+    "code": "P0118",
+    "raw": "0118",
+    "name_en": "Fault engine coolant temperature signal"
+   },
+   {
+    "code": "P0120",
+    "raw": "0120",
+    "name_en": "Motorised throttle track 1 signal fault"
+   },
+   {
+    "code": "P0121",
+    "raw": "0121",
+    "name_en": "Motorised butterfly fault: incoherence of signals 1 and 2"
+   },
+   {
+    "code": "P0122",
+    "raw": "0122",
+    "name_en": "Motorised throttle track 1 signal fault"
+   },
+   {
+    "code": "P0123",
+    "raw": "0123",
+    "name_en": "Motorised throttle track 1 signal fault"
+   },
+   {
+    "code": "P0130",
+    "raw": "0130",
+    "name_en": "Upstream oxygen sensor signal fault"
+   },
+   {
+    "code": "P0131",
+    "raw": "0131",
+    "name_en": "Upstream oxygen sensor signal fault"
+   },
+   {
+    "code": "P0132",
+    "raw": "0132",
+    "name_en": "Upstream oxygen sensor signal fault"
+   },
+   {
+    "code": "P0133",
+    "raw": "0133",
+    "name_en": "Upstream oxygen sensor signal fault"
+   },
+   {
+    "code": "P0134",
+    "raw": "0134",
+    "name_en": "Upstream oxygen sensor signal fault"
+   },
+   {
+    "code": "P0136",
+    "raw": "0136",
+    "name_en": "Downstrean oxygen sensor signal fault"
+   },
+   {
+    "code": "P0137",
+    "raw": "0137",
+    "name_en": "Downstrean oxygen sensor signal fault"
+   },
+   {
+    "code": "P0138",
+    "raw": "0138",
+    "name_en": "Downstrean oxygen sensor signal fault"
+   },
+   {
+    "code": "P0140",
+    "raw": "0140",
+    "name_en": "Downstrean oxygen sensor signal fault"
+   },
+   {
+    "code": "P0171",
+    "raw": "0171",
+    "name_en": "Mixture regulation fault"
+   },
+   {
+    "code": "P0172",
+    "raw": "0172",
+    "name_en": "Mixture regulation fault"
+   },
+   {
+    "code": "P0201",
+    "raw": "0201",
+    "name_en": "Injector n° 1 control fault"
+   },
+   {
+    "code": "P0202",
+    "raw": "0202",
+    "name_en": "Injector n° 2 control fault"
+   },
+   {
+    "code": "P0203",
+    "raw": "0203",
+    "name_en": "Injector n° 3 control fault"
+   },
+   {
+    "code": "P0204",
+    "raw": "0204",
+    "name_en": "Injector n° 4 control fault"
+   },
+   {
+    "code": "P0220",
+    "raw": "0220",
+    "name_en": "Fault accelerator pedal sensor signal track 1"
+   },
+   {
+    "code": "P0221",
+    "raw": "0221",
+    "name_en": "Accelerator pedal sensor fault, incoherence of signals 1 and 2"
+   },
+   {
+    "code": "P0222",
+    "raw": "0222",
+    "name_en": "Fault accelerator pedal sensor signal track 1"
+   },
+   {
+    "code": "P0223",
+    "raw": "0223",
+    "name_en": "Fault accelerator pedal sensor signal track 1"
+   },
+   {
+    "code": "P0225",
+    "raw": "0225",
+    "name_en": "Fault accelerator pedal sensor signal track 2"
+   },
+   {
+    "code": "P0226",
+    "raw": "0226",
+    "name_en": "Accelerator pedal sensor fault, incoherence of signals 1 and 2"
+   },
+   {
+    "code": "P0227",
+    "raw": "0227",
+    "name_en": "Fault accelerator pedal sensor signal track 2"
+   },
+   {
+    "code": "P0228",
+    "raw": "0228",
+    "name_en": "Fault accelerator pedal sensor signal track 2"
+   },
+   {
+    "code": "P0230",
+    "raw": "0230",
+    "name_en": "Power relay control fault"
+   },
+   {
+    "code": "P0231",
+    "raw": "0231",
+    "name_en": "Power relay control fault"
+   },
+   {
+    "code": "P0232",
+    "raw": "0232",
+    "name_en": "Power relay control fault"
+   },
+   {
+    "code": "P0261",
+    "raw": "0261",
+    "name_en": "Injector n° 1 control fault"
+   },
+   {
+    "code": "P0262",
+    "raw": "0262",
+    "name_en": "Injector n° 1 control fault"
+   },
+   {
+    "code": "P0264",
+    "raw": "0264",
+    "name_en": "Injector n° 2 control fault"
+   },
+   {
+    "code": "P0265",
+    "raw": "0265",
+    "name_en": "Injector n° 2 control fault"
+   },
+   {
+    "code": "P0267",
+    "raw": "0267",
+    "name_en": "Injector n° 3 control fault"
+   },
+   {
+    "code": "P0268",
+    "raw": "0268",
+    "name_en": "Injector n° 3 control fault"
+   },
+   {
+    "code": "P0270",
+    "raw": "0270",
+    "name_en": "Injector n° 4 control fault"
+   },
+   {
+    "code": "P0271",
+    "raw": "0271",
+    "name_en": "Injector n° 4 control fault"
+   },
+   {
+    "code": "P0300",
+    "raw": "0300",
+    "name_en": "Fault misfire on undetermined cylinders"
+   },
+   {
+    "code": "P0301",
+    "raw": "0301",
+    "name_en": "Fault: misfiring on cylinder No. 1"
+   },
+   {
+    "code": "P0302",
+    "raw": "0302",
+    "name_en": "Fault: misfiring on cylinder No. 2"
+   },
+   {
+    "code": "P0303",
+    "raw": "0303",
+    "name_en": "Fault: misfiring on cylinder No. 3"
+   },
+   {
+    "code": "P0304",
+    "raw": "0304",
+    "name_en": "Fault: misfiring on cylinder No. 4"
+   },
+   {
+    "code": "P0313",
+    "raw": "0313",
+    "name_en": "Fuel level information fault"
+   },
+   {
+    "code": "P0325",
+    "raw": "0325",
+    "name_en": "Knock detector signal fault"
+   },
+   {
+    "code": "P0327",
+    "raw": "0327",
+    "name_en": "Knock detector signal fault"
+   },
+   {
+    "code": "P0328",
+    "raw": "0328",
+    "name_en": "Knock detector signal fault"
+   },
+   {
+    "code": "P0335",
+    "raw": "0335",
+    "name_en": "Engine speed sensor signal fault"
+   },
+   {
+    "code": "P0336",
+    "raw": "0336",
+    "name_en": "Engine speed sensor signal fault"
+   },
+   {
+    "code": "P0340",
+    "raw": "0340",
+    "name_en": "Inlet cylinder reference sensor signal fault"
+   },
+   {
+    "code": "P0341",
+    "raw": "0341",
+    "name_en": "Inlet cylinder reference sensor signal fault"
+   },
+   {
+    "code": "P0342",
+    "raw": "0342",
+    "name_en": "Inlet cylinder reference sensor signal fault"
+   },
+   {
+    "code": "P0343",
+    "raw": "0343",
+    "name_en": "Inlet cylinder reference sensor signal fault"
+   },
+   {
+    "code": "P0351",
+    "raw": "0351",
+    "name_en": "Cylinder 1 ignition coil control fault"
+   },
+   {
+    "code": "P0352",
+    "raw": "0352",
+    "name_en": "Cylinder 2 ignition coil control fault"
+   },
+   {
+    "code": "P0353",
+    "raw": "0353",
+    "name_en": "Cylinder 3 ignition coil control fault"
+   },
+   {
+    "code": "P0354",
+    "raw": "0354",
+    "name_en": "Cylinder 4 ignition coil control fault"
+   },
+   {
+    "code": "P0420",
+    "raw": "0420",
+    "name_en": "Catalytic converter ageing fault"
+   },
+   {
+    "code": "P0444",
+    "raw": "0444",
+    "name_en": "Canister discharge electrovalve control fault"
+   },
+   {
+    "code": "P0445",
+    "raw": "0445",
+    "name_en": "Canister discharge electrovalve control fault"
+   },
+   {
+    "code": "P0460",
+    "raw": "0460",
+    "name_en": "Fuel level information fault"
+   },
+   {
+    "code": "P0461",
+    "raw": "0461",
+    "name_en": "Fuel level information fault"
+   },
+   {
+    "code": "P0462",
+    "raw": "0462",
+    "name_en": "Fuel level information fault"
+   },
+   {
+    "code": "P0500",
+    "raw": "0500",
+    "name_en": "Vehicle speed data fault"
+   },
+   {
+    "code": "P0501",
+    "raw": "0501",
+    "name_en": "Vehicle speed data fault"
+   },
+   {
+    "code": "P0513",
+    "raw": "0513",
+    "name_en": "Engine immobiliser code coherence fault"
+   },
+   {
+    "code": "P0530",
+    "raw": "0530",
+    "name_en": "Air conditioning pressure sensor signal fault"
+   },
+   {
+    "code": "P0531",
+    "raw": "0531",
+    "name_en": "Air conditioning pressure sensor signal fault"
+   },
+   {
+    "code": "P0532",
+    "raw": "0532",
+    "name_en": "Air conditioning pressure sensor signal fault"
+   },
+   {
+    "code": "P0533",
+    "raw": "0533",
+    "name_en": "Air conditioning pressure sensor signal fault"
+   },
+   {
+    "code": "P0560",
+    "raw": "0560",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0562",
+    "raw": "0562",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0563",
+    "raw": "0563",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0571",
+    "raw": "0571",
+    "name_en": "Defective brake contactor signal"
+   },
+   {
+    "code": "P0572",
+    "raw": "0572",
+    "name_en": "Defective brake contactor signal"
+   },
+   {
+    "code": "P0573",
+    "raw": "0573",
+    "name_en": "Defective brake contactor signal"
+   },
+   {
+    "code": "P0602",
+    "raw": "0602",
+    "name_en": "Configuration fault"
+   },
+   {
+    "code": "P0604",
+    "raw": "0604",
+    "name_en": "Fault engine ECU"
+   },
+   {
+    "code": "P0605",
+    "raw": "0605",
+    "name_en": "Fault engine ECU"
+   },
+   {
+    "code": "P0606",
+    "raw": "0606",
+    "name_en": "Fault engine ECU"
+   },
+   {
+    "code": "P0615",
+    "raw": "0615",
+    "name_en": "Fault: starting control"
+   },
+   {
+    "code": "P0616",
+    "raw": "0616",
+    "name_en": "Fault: starting control"
+   },
+   {
+    "code": "P0617",
+    "raw": "0617",
+    "name_en": "Fault: starting control"
+   },
+   {
+    "code": "P061F",
+    "raw": "061F",
+    "name_en": "Motorised throttle housing position signal fault"
+   },
+   {
+    "code": "P0633",
+    "raw": "0633",
+    "name_en": "ECU"
+   },
+   {
+    "code": "P066A",
+    "raw": "066A",
+    "name_en": "Control Pre-post heat plugs 1"
+   },
+   {
+    "code": "P066C",
+    "raw": "066C",
+    "name_en": "Control Pre-post heat plugs 2"
+   },
+   {
+    "code": "P066E",
+    "raw": "066E",
+    "name_en": "Control Pre-post heat plugs 3"
+   },
+   {
+    "code": "P0670",
+    "raw": "0670",
+    "name_en": "Fuel preheating ECU"
+   },
+   {
+    "code": "P0671",
+    "raw": "0671",
+    "name_en": "Control Pre-post heat plugs 1"
+   },
+   {
+    "code": "P0672",
+    "raw": "0672",
+    "name_en": "Control Pre-post heat plugs 2"
+   },
+   {
+    "code": "P0673",
+    "raw": "0673",
+    "name_en": "Control Pre-post heat plugs 3"
+   },
+   {
+    "code": "P0674",
+    "raw": "0674",
+    "name_en": "Control Pre-post heat plugs 4"
+   },
+   {
+    "code": "P067A",
+    "raw": "067A",
+    "name_en": "Control Pre-post heat plugs 4"
+   },
+   {
+    "code": "P0685",
+    "raw": "0685",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0686",
+    "raw": "0686",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0687",
+    "raw": "0687",
+    "name_en": "Engine management ECU supply voltage fault"
+   },
+   {
+    "code": "P0691",
+    "raw": "0691",
+    "name_en": "Fan assembly high speed command fault"
+   },
+   {
+    "code": "P0692",
+    "raw": "0692",
+    "name_en": "Fan assembly high speed command fault"
+   },
+   {
+    "code": "P0693",
+    "raw": "0693",
+    "name_en": "Fault slow speed cooling fan control"
+   },
+   {
+    "code": "P0694",
+    "raw": "0694",
+    "name_en": "Fault slow speed cooling fan control"
+   },
+   {
+    "code": "P0704",
+    "raw": "0704",
+    "name_en": "Clutch sensor signal fault"
+   },
+   {
+    "code": "P1153",
+    "raw": "1153",
+    "name_en": "Motorised throttle programming fault"
+   },
+   {
+    "code": "P1181",
+    "raw": "1181",
+    "name_en": "Braking pressure sensor signal\" fault"
+   },
+   {
+    "code": "P1183",
+    "raw": "1183",
+    "name_en": "Braking pressure sensor signal\" fault"
+   },
+   {
+    "code": "P1184",
+    "raw": "1184",
+    "name_en": "Braking pressure sensor signal\" fault"
+   },
+   {
+    "code": "P11B8",
+    "raw": "11B8",
+    "name_en": "Fault of coherence between the braking vacuum sensor signal and the activation of the vacuum pump"
+   },
+   {
+    "code": "P11B9",
+    "raw": "11B9",
+    "name_en": "Braking assistance vacuum pump activation fault"
+   },
+   {
+    "code": "P11BA",
+    "raw": "11BA",
+    "name_en": "Braking assistance vacuum pump activation fault"
+   },
+   {
+    "code": "P1336",
+    "raw": "1336",
+    "name_en": "Fault misfire on undetermined cylinders"
+   },
+   {
+    "code": "P1337",
+    "raw": "1337",
+    "name_en": "Fault: misfiring on cylinder No. 1"
+   },
+   {
+    "code": "P1338",
+    "raw": "1338",
+    "name_en": "Fault: misfiring on cylinder No. 2"
+   },
+   {
+    "code": "P1339",
+    "raw": "1339",
+    "name_en": "Fault: misfiring on cylinder No. 3"
+   },
+   {
+    "code": "P1340",
+    "raw": "1340",
+    "name_en": "Fault: misfiring on cylinder No. 4"
+   },
+   {
+    "code": "P1379",
+    "raw": "1379",
+    "name_en": "Engine starting fault"
+   },
+   {
+    "code": "P1380",
+    "raw": "1380",
+    "name_en": "Engine starting fault"
+   },
+   {
+    "code": "P1397",
+    "raw": "1397",
+    "name_en": "Heat build-up in the fuel preheating ECU electrical supply contact"
+   },
+   {
+    "code": "P1398",
+    "raw": "1398",
+    "name_en": "Fuel preheating ECU"
+   },
+   {
+    "code": "P1399",
+    "raw": "1399",
+    "name_en": "Fuel preheating ECU electrical supply"
+   },
+   {
+    "code": "P139A",
+    "raw": "139A",
+    "name_en": "Fuel preheating ECU"
+   },
+   {
+    "code": "P139B",
+    "raw": "139B",
+    "name_en": "Status of the fuel preheating system"
+   },
+   {
+    "code": "P139C",
+    "raw": "139C",
+    "name_en": "Preheat glow plugs power management signal return fault"
+   },
+   {
+    "code": "P139D",
+    "raw": "139D",
+    "name_en": "Preheat glow plugs power management signal fault"
+   },
+   {
+    "code": "P139E",
+    "raw": "139E",
+    "name_en": "Preheat glow plugs power management signal fault"
+   },
+   {
+    "code": "P139F",
+    "raw": "139F",
+    "name_en": "Preheat glow plugs power management signal fault"
+   },
+   {
+    "code": "P13A0",
+    "raw": "13A0",
+    "name_en": "Fuel preheating ECU electrical supply"
+   },
+   {
+    "code": "P13A1",
+    "raw": "13A1",
+    "name_en": "Temperature of the fuel preheating ECU"
+   },
+   {
+    "code": "P13A2",
+    "raw": "13A2",
+    "name_en": "Fault in the fuel temperature calculated by the engine management ECU"
+   },
+   {
+    "code": "P13A3",
+    "raw": "13A3",
+    "name_en": "Fault in the fuel temperature calculated by the engine management ECU"
+   },
+   {
+    "code": "P13A4",
+    "raw": "13A4",
+    "name_en": "Fault in the fuel preheating ECU piloting command by the engine management ECU"
+   },
+   {
+    "code": "P160A",
+    "raw": "160A",
+    "name_en": "Approval reference"
+   },
+   {
+    "code": "P1625",
+    "raw": "1625",
+    "name_en": "Engine ECU monitoring fault"
+   },
+   {
+    "code": "P1627",
+    "raw": "1627",
+    "name_en": "Engine ECU monitoring fault"
+   },
+   {
+    "code": "P1631",
+    "raw": "1631",
+    "name_en": "Fault engine ECU"
+   },
+   {
+    "code": "P1635",
+    "raw": "1635",
+    "name_en": "Vacuum pump relay control fault"
+   },
+   {
+    "code": "P1636",
+    "raw": "1636",
+    "name_en": "Vacuum pump relay control fault"
+   },
+   {
+    "code": "P1637",
+    "raw": "1637",
+    "name_en": "Vacuum pump relay control fault"
+   },
+   {
+    "code": "P1643",
+    "raw": "1643",
+    "name_en": "Fault accelerator pedal stiff spot information"
+   },
+   {
+    "code": "P1644",
+    "raw": "1644",
+    "name_en": "Fault accelerator pedal stiff spot information"
+   },
+   {
+    "code": "P1645",
+    "raw": "1645",
+    "name_en": "Fault accelerator pedal stiff spot information"
+   },
+   {
+    "code": "P1664",
+    "raw": "1664",
+    "name_en": "Engine ECU monitoring fault"
+   },
+   {
+    "code": "P2088",
+    "raw": "2088",
+    "name_en": "Intake variable timing solenoid valve control fault"
+   },
+   {
+    "code": "P2089",
+    "raw": "2089",
+    "name_en": "Intake variable timing solenoid valve control fault"
+   },
+   {
+    "code": "P2100",
+    "raw": "2100",
+    "name_en": "Motorised throttle motor control fault"
+   },
+   {
+    "code": "P2101",
+    "raw": "2101",
+    "name_en": "Motorised throttle motor control fault"
+   },
+   {
+    "code": "P2102",
+    "raw": "2102",
+    "name_en": "Motorised throttle motor control fault"
+   },
+   {
+    "code": "P2103",
+    "raw": "2103",
+    "name_en": "Motorised throttle motor control fault"
+   },
+   {
+    "code": "P2120",
+    "raw": "2120",
+    "name_en": "Motorised throttle track 2 signal fault"
+   },
+   {
+    "code": "P2121",
+    "raw": "2121",
+    "name_en": "Motorised butterfly fault: incoherence of signals 1 and 2"
+   },
+   {
+    "code": "P2122",
+    "raw": "2122",
+    "name_en": "Motorised throttle track 2 signal fault"
+   },
+   {
+    "code": "P2123",
+    "raw": "2123",
+    "name_en": "Motorised throttle track 2 signal fault"
+   },
+   {
+    "code": "P2176",
+    "raw": "2176",
+    "name_en": "Motorised throttle limp home position programming fault"
+   },
+   {
+    "code": "P2299",
+    "raw": "2299",
+    "name_en": "Accelerator pedal signal fault"
+   },
+   {
+    "code": "P3010",
+    "raw": "3010",
+    "name_en": "Throttle position regulation fault"
+   },
+   {
+    "code": "P3011",
+    "raw": "3011",
+    "name_en": "Throttle position regulation fault"
+   },
+   {
+    "code": "P3012",
+    "raw": "3012",
+    "name_en": "Throttle position regulation fault"
+   },
+   {
+    "code": "P3013",
+    "raw": "3013",
+    "name_en": "Motorised throttle programming fault"
+   },
+   {
+    "code": "P3014",
+    "raw": "3014",
+    "name_en": "Motorised throttle programming fault"
+   },
+   {
+    "code": "P3015",
+    "raw": "3015",
+    "name_en": "Motorised throttle housing position signal fault"
+   },
+   {
+    "code": "U0028",
+    "raw": "C028",
+    "name_en": "Malfunction of the instrument panel or of the Comfort VAN, no lighting of the MIL warning lamp"
+   },
+   {
+    "code": "U0055",
+    "raw": "C055",
+    "name_en": "Malfunction of the Comfort CAN, no more lighting of the MIL warning lamp possible"
+   },
+   {
+    "code": "U0103",
+    "raw": "C103",
+    "name_en": "Communication fault with the gearbox ECU"
+   },
+   {
+    "code": "U0140",
+    "raw": "C140",
+    "name_en": "Communication fault with the built-in Systems Interface"
+   },
+   {
+    "code": "U0167",
+    "raw": "C167",
+    "name_en": "Intersystems CAN"
+   },
+   {
+    "code": "U1000",
+    "raw": "D000",
+    "name_en": "Fault: no communication between the engine ECU and the other ECUs of the intersystems CAN"
+   },
+   {
+    "code": "U1003",
+    "raw": "D003",
+    "name_en": "No communication on the CAN"
+   },
+   {
+    "code": "U2000",
+    "raw": "E000",
+    "name_en": "Remote controlled triggering fault"
+   },
+   {
+    "code": "U2003",
+    "raw": "E003",
+    "name_en": "Remote controlled triggering fault"
+   },
+   {
+    "code": "U2118",
+    "raw": "E118",
+    "name_en": "Remote controlled triggering fault"
+   }
+  ]
+ },
+ "not_documented": [
+  "algoritmo de seed/key do security access (não lido nem usado)",
+  "mapeamento entre estes LIDs e os sinais que a central NWD recebe da caixa Raise",
+  "se a ECU responde com o mesmo protocolo/IDs na unidade brasileira (EC5 Flex) - não validado no veículo",
+  "formato real de resposta de erro/timeout (só o catálogo de respostas negativas do protocolo)"
+ ]
+}

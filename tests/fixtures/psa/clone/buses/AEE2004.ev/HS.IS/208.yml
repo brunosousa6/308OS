@@ -1,0 +1,23 @@
+id: 0x208
+name: 'ENGINE_HYBRID_DYNAMIC_DATA'
+type: 'can'
+length: 8
+comment:
+  en: 'Engine dynamic data'
+periodicity: ['10ms']
+senders: ['CMM', 'PIU']
+signals:
+  ENGINE_SPEED:
+    bits: '1.7-2.0'
+    comment:
+      en: 'Engine speed (16-bit)'
+      pt: 'Regime do motor (16 bits)'
+    type: 'uint'
+    factor: 0.125
+    min: 0
+    max: 8191.75
+    units: 'rpm'
+    invalid: 0xFFFF
+  RESERVED_1:
+    bits: '3.7-3.0'
+    unused: true

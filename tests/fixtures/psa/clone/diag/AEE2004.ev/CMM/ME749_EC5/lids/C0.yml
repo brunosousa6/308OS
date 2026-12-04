@@ -1,0 +1,35 @@
+lid: 0xC0
+name: 'LID_C0'
+display_name:
+  en: 'Data record 0xC0'
+kind: 'live'
+access: 'read'
+length: 32
+params:
+  ENGINE_SPEED:
+    bits: '1.7-1.0'
+    comment:
+      en: 'Engine speed'
+    type: 'uint'
+    factor: 40
+    units: 'rpm'
+  COOLANT_TEMPERATURE:
+    bits: '11.7-11.0'
+    type: 'uint'
+    factor: 0.75
+    offset: -48
+    units: '°C'
+  THROTTLE_ANGLE:
+    bits: '8.7-8.0'
+    type: 'uint'
+    offset: -128
+    units: '°'
+  PERCENTAGE_OF_ALCOHOL:
+    bits: '20.7-20.0'
+    type: 'uint'
+    factor: 0.39
+    units: '%'
+  ALCOHOL_METER:
+    bits: '21.7-22.0'
+    type: 'uint'
+    units: 'L'

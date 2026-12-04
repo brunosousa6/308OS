@@ -1,0 +1,11 @@
+id: 0x00000859
+name: 'AC_INTERNAL_SENSOR_INFO'
+type: 'can'
+extended: true
+length: 8
+periodicity: ['request']
+senders: ['CMB']
+signals:
+  AC_ENABLED_STATUS:
+    bits: '1.0'
+    type: 'bool'

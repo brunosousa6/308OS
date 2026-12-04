@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-04 (offline: consolidação da diretriz de esteira; estado único em [docs/STATE_MATRIX.md](docs/STATE_MATRIX.md); CI no GitHub)
+**Última atualização:** 2026-12-04 noite (offline: esteira 0.9.0 retomada após troca de conta; onda 1a PSA-RE fechada)
 
 ---
 
@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, OBD, bootanimation, guarda, redação) | 207 ✅ · Windows e Linux (WSL, worktree limpo; 3 pulados no Linux) · 2026-12-04 |
+| Testes Python (toolkit, OBD, bootanimation, guarda, redação, PSA-RE) | 261 ✅ (2 pulados) · Windows · 2026-12-04 noite |
 | Testes PowerShell (scripts) | 184/184 ✅ · worktree limpo · 2026-12-04 |
 | Testes Android JVM | 429/429 ✅ (eval e launcher) · 2026-12-02 · + silêncio de PIDs mudos, timeout isolado, liberação do OBD |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-04 noite (offline) — esteira 0.9.0 retomada; onda 1a (PSA-RE) fechada
+- Verificação do estado parcial: Python 261 ✅ após corrigir o teste de paridade (AFR/densidade foram para o `VehicleProfile` em a89d6c4, `7540e43`); APK eval + JVM ✅ depois de corrigir um multi-catch inválido no `MaintenancePlan` (vai com a 2a).
+- **1a:** `tools/psa_re_extract.py` gera `vehicle/psa/aee2004ev_signals.json` e `me749_ec5_diag.json` a partir do clone PSA-RE (`C:/308OS_ext/PSA-RE`, fora do Git); 54 testes com fixtures copiadas do PSA-RE (nota de licença Apache-2.0 junto); pesquisa em `docs/research/PSA_AEE2004EV.md`. Dados do PSA-RE = **provável**, não confirmados neste carro.
+- `:aaengine` (3a) **não compila** (referências do OHU ainda não portadas: `AapProjectionActivity`, `AapService`, `NotificationCompat`, recursos `R.string`); o `:app` não depende dele, então o build do Shell segue verde. `settings.gradle`/`build.gradle` ficam fora dos commits até a 3a.
+- Testes PowerShell: 183/184; falha em "-IncludePersonalData inclui a partição por nome" (estava 184/184 hoje cedo) → investigação delegada.
+- Diretrizes de execução econômica incorporadas ao `CLAUDE.md` (`c4f0219`). Caveman instalado como plugin, mas não exposto como skill na sessão → concisão própria.
 
 ### 2026-12-04 (offline) — consolidação da diretriz de esteira (§4) e pesquisa externa (§3)
 - **[usuário]** Nova diretriz: 308 OS 1.0 (7.1 otimizado) e 2.0 (Android 10+) em paralelo, frentes A–G → `docs/DIRETRIZES_ESTEIRA.md` (os dois planos de esteira anteriores viraram histórico).

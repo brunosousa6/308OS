@@ -1,0 +1,24 @@
+# FIXTURE SINTETICA
+protocol: 'KWP-PSA2000'
+services:
+  0x11:
+    name: 'WRONG_NAME_SHOULD_NOT_WIN'
+  0x14:
+    name: 'CLEAR_DIAGNOSTIC_INFORMATION'
+    request: '14 GROUP_HI GROUP_LO'
+  0x17:
+    name: 'READ_STATUS_OF_DIAGNOSTIC_TROUBLE_CODES'
+    request: '17 GROUP_HI GROUP_LO'
+    response: '57 COUNT'
+  0x21:
+    name: 'READ_DATA_BY_LOCAL_IDENTIFIER'
+    request: '21 LID [OPTION...]'
+    response: '61 LID DATA...'
+  0x30:
+    name: 'INPUT_OUTPUT_CONTROL_BY_LOCAL_IDENTIFIER'
+  0x31:
+    name: 'START_ROUTINE_BY_LOCAL_IDENTIFIER'
+  0x34:
+    name: 'REQUEST_DOWNLOAD'
+  0x3E:
+    name: 'TESTER_PRESENT'

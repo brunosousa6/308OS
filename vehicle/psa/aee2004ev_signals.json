@@ -1,0 +1,1337 @@
+{
+ "_meta": {
+  "schema_version": 1,
+  "source": "https://github.com/prototux/PSA-RE",
+  "commit": "67f7581e7622410efdbb29c7eda3b86982b9b450",
+  "tree": "42dd4e7ca79ad781823d80c0b1a2ef8595e3ae2c",
+  "license": "Apache-2.0",
+  "attribution": "PSA-RE by prototux and contributors",
+  "license_file": "vehicle/psa/LICENSE-PSA-RE",
+  "generated": "2026-12-04",
+  "generator": "tools/psa_re_extract.py",
+  "confidence": "documentado no PSA-RE; não validado no veículo",
+  "simulated": false,
+  "disclaimer": "Dados de documentação de terceiros (engenharia reversa do PSA-RE). Existir aqui NÃO significa que a central NWD os receba: ela vê quadros próprios traduzidos pela caixa Raise (IDs Raise != IDs CAN PSA)."
+ },
+ "architecture": {
+  "car": "T7",
+  "car_version": "hatch_sw_sedan",
+  "code": "T71",
+  "variant": "AEE2004.ev",
+  "inheritance": {
+   "parent_field": "full",
+   "chain": [
+    "AEE2004.ev",
+    "AEE2004.full"
+   ],
+   "rule": "frames por nome de arquivo (filho substitui pai); barramentos: filho sobrescreve; nós: filho primeiro, atributos nulos preenchidos pelo pai, lista de barramentos em união (espelha dbmuxev/database.py)"
+  },
+  "years": "2007-2021",
+  "all_buses": {
+   "HS.DPL": {
+    "protocol": "CAN",
+    "bitrate_kbps": 500,
+    "display_name_en": "Emissions",
+    "defined_in": "AEE2004.full"
+   },
+   "HS.HCU": {
+    "protocol": "CAN",
+    "bitrate_kbps": 500,
+    "display_name_en": "Hybrid control units",
+    "defined_in": "AEE2004.full"
+   },
+   "HS.HYB": {
+    "protocol": "CAN",
+    "bitrate_kbps": 500,
+    "display_name_en": "Hybrid",
+    "defined_in": "AEE2004.full"
+   },
+   "HS.IS": {
+    "protocol": "CAN",
+    "bitrate_kbps": 500,
+    "display_name_en": "Inter-systems",
+    "defined_in": "AEE2004.full"
+   },
+   "HS.LAS": {
+    "protocol": "CAN",
+    "bitrate_kbps": 500,
+    "display_name_en": "Chassis",
+    "defined_in": "AEE2004.ev"
+   },
+   "LIN.LIN1": {
+    "protocol": "LIN",
+    "bitrate_kbps": 19.2,
+    "display_name_en": "LIN 1 (BSI)",
+    "defined_in": "AEE2004.full"
+   },
+   "LIN.LIN2": {
+    "protocol": "LIN",
+    "bitrate_kbps": 19.2,
+    "display_name_en": "LIN 2 (BSI)",
+    "defined_in": "AEE2004.full"
+   },
+   "LS.CAR": {
+    "protocol": "CAN",
+    "bitrate_kbps": 125,
+    "display_name_en": "Body",
+    "defined_in": "AEE2004.full"
+   },
+   "LS.CONF": {
+    "protocol": "CAN",
+    "bitrate_kbps": 125,
+    "display_name_en": "Comfort",
+    "defined_in": "AEE2004.full"
+   }
+  },
+  "t7_nodes_by_network": {
+   "HS": [
+    "BSI",
+    "CMM",
+    "BVA",
+    "ABS",
+    "CAV",
+    "DAE",
+    "BCP",
+    "DSG",
+    "AFS",
+    "DMTR"
+   ],
+   "LIN": [
+    "BSI",
+    "BECB",
+    "ADDGO"
+   ],
+   "LS": [
+    "BSI",
+    "BSM",
+    "HDC",
+    "CMB",
+    "MATT",
+    "EMF",
+    "RAD",
+    "BTEL",
+    "CDC",
+    "KML",
+    "AMPLI",
+    "CLIM_AV",
+    "RBG",
+    "ALARM",
+    "AAS",
+    "CDPL",
+    "EDP_C",
+    "BDM_C",
+    "BDM_P",
+    "TO1",
+    "BSR",
+    "MAE",
+    "BSTL",
+    "BDCP",
+    "BLVV",
+    "BRHF",
+    "BTA",
+    "BTE",
+    "DEF",
+    "ESV",
+    "MDS",
+    "TNB"
+   ]
+  },
+  "optional_nodes": [
+   "AAS",
+   "ADDGO",
+   "AFS",
+   "ALARM",
+   "AMPLI",
+   "BCP",
+   "BDCP",
+   "BDM_C",
+   "BDM_P",
+   "BLVV",
+   "BRHF",
+   "BSR",
+   "BSTL",
+   "BTA",
+   "BTE",
+   "BTEL",
+   "BVA",
+   "CAV",
+   "CDC",
+   "CDPL",
+   "DEF",
+   "DMTR",
+   "DSG",
+   "EMF",
+   "ESV",
+   "KML",
+   "MAE",
+   "MATT",
+   "MDS",
+   "TNB",
+   "TO1"
+  ],
+  "ecu_models": {
+   "AAS": [
+    "AAS",
+    "AAS_UDS"
+   ],
+   "ABS": [
+    "ABS81",
+    "ESP81",
+    "ESP90"
+   ],
+   "ADDGO": [
+    "PADDGO",
+    "PADDGO_E5",
+    "PADDGO_TI_E6"
+   ],
+   "AFS": [
+    "LADCT"
+   ],
+   "ALARM": [
+    "ALARM",
+    "ALARM_LIN"
+   ],
+   "AMPLI": [
+    "AMPLI_AUDIO"
+   ],
+   "BDCP": [
+    "DETECTION_IMPACT_PEDESTRIAN"
+   ],
+   "BDM_C": [
+    "BDMC"
+   ],
+   "BDM_P": [
+    "BDMP"
+   ],
+   "BECB": [
+    "BECB",
+    "BECB_GEN2"
+   ],
+   "BLVV": [
+    "BLVV"
+   ],
+   "BRHF": [
+    "RHF"
+   ],
+   "BSI": [
+    "BSI"
+   ],
+   "BSM": [
+    "BSM"
+   ],
+   "BSR": [
+    "BSR"
+   ],
+   "BSTL": [
+    "AFIL"
+   ],
+   "BTA": [
+    "BTA",
+    "BTA_3R",
+    "BTA_3S",
+    "UNIT_TELEMATICS"
+   ],
+   "BTE": [
+    "BTE"
+   ],
+   "BTEL": [
+    "RADIONAV_NG4",
+    "RADIONAV_RNEG",
+    "RADIONAV_RNEGC",
+    "RADIONAV_RNEG_ECO",
+    "RNEG2010",
+    "SMEG_PLUS"
+   ],
+   "BVA": [
+    "BVA_AL4",
+    "BVA_AM6",
+    "BVA_AM6_AT6_EURO5",
+    "BVA_AM6_AT6_UDS",
+    "CFC300P"
+   ],
+   "CDC": [
+    "CHANGER_CD"
+   ],
+   "CDPL": [
+    "RAIN_LIGHT"
+   ],
+   "CLIM_AV": [
+    "CLIMATE_AUTO"
+   ],
+   "CMB": [
+    "CLUSTER"
+   ],
+   "CMM": [
+    "DCM34",
+    "DCM35",
+    "DCM35_BR2",
+    "EDC16C3",
+    "EDC17C10",
+    "EDC17C10_BR2",
+    "HDI_SID807",
+    "HDI_SID807_BR2",
+    "ME745",
+    "ME745_EC5",
+    "ME749",
+    "ME749_EC5",
+    "MED17_4_2",
+    "MED17_4_4",
+    "MED17_4_EURO4",
+    "MED17_4_EURO5",
+    "MEV17_4_2",
+    "MEV17_4_EURO4",
+    "MEV17_4_EURO5",
+    "MEVD17_4_2",
+    "MM6KP",
+    "MM6LPB",
+    "V46_21"
+   ],
+   "DAE": [
+    "GEP"
+   ],
+   "DEF": [
+    "SPOILER_MOBILE"
+   ],
+   "DMTR": [
+    "DMTC",
+    "DMTR",
+    "DMTR_DTC3B"
+   ],
+   "DSG": [
+    "DSG",
+    "DSG_UDS"
+   ],
+   "EDP_C": [
+    "PDPC"
+   ],
+   "EMF": [
+    "EMF_A",
+    "EMF_C"
+   ],
+   "ESV": [
+    "MOTEV"
+   ],
+   "HDC": [
+    "HDC"
+   ],
+   "KML": [
+    "KML",
+    "UNIT_NOMAD"
+   ],
+   "MAE": [
+    "MAE"
+   ],
+   "MATT": [
+    "MATT"
+   ],
+   "MDS": [
+    "MD_SERV"
+   ],
+   "RAD": [
+    "RADIO",
+    "RD43",
+    "RD45"
+   ],
+   "RBG": [
+    "SAC_AUTOLIV"
+   ],
+   "TNB": [
+    "TNB"
+   ],
+   "TO1": [
+    "SUNROOF"
+   ]
+  },
+  "nodes": [
+   {
+    "name": "AAS",
+    "name_en": "Parking sensors",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x1D"},
+    "alt": ["APA"],
+    "diag_request_id": "0x75D",
+    "diag_response_id": "0x65D",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "ABS",
+    "name_en": "ABS/ESP brake control unit",
+    "buses": ["HS.IS", "HS.LAS"],
+    "ids": {"HS": "0x0D"},
+    "alt": ["FREIN"],
+    "diag_request_id": "0x6AD",
+    "diag_response_id": "0x68D",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "ADDGO",
+    "name_en": "Diesel additive (FAP) pump",
+    "buses": ["LIN.LIN2", "LS.CAR"],
+    "ids": {"LS": "0x35"},
+    "alt": ["PADDGO"],
+    "diag_request_id": "0x775",
+    "diag_response_id": "0x675",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "AFS",
+    "name_en": "Directional / adaptive headlamps",
+    "buses": ["HS.IS", "LS.CONF"],
+    "ids": null,
+    "alt": null,
+    "diag_request_id": null,
+    "diag_response_id": null,
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "ALARM",
+    "name_en": "Alarm module",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x1C"},
+    "alt": ["AUS"],
+    "diag_request_id": "0x75C",
+    "diag_response_id": "0x65C",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "AMPLI",
+    "name_en": "Audio amplifier",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x3D"},
+    "alt": null,
+    "diag_request_id": "0x77D",
+    "diag_response_id": "0x67D",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BCP",
+    "name_en": "Headlamp controller (levelling / directional)",
+    "buses": ["HS.IS"],
+    "ids": {"HS": "0x17"},
+    "alt": ["AFS", "PROJ"],
+    "diag_request_id": "0x6B7",
+    "diag_response_id": "0x697",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BDCP",
+    "name_en": "Pedestrian impact detection",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x09"},
+    "alt": null,
+    "diag_request_id": "0x749",
+    "diag_response_id": "0x649",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BDM_C",
+    "name_en": "Driver seat memory",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x2E"},
+    "alt": ["BDM", "SCB_DRIVER"],
+    "diag_request_id": "0x76E",
+    "diag_response_id": "0x66E",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BDM_P",
+    "name_en": "Memory Unit - passenger/right",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x2F"},
+    "alt": null,
+    "diag_request_id": "0x76F",
+    "diag_response_id": "0x66F",
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "BECB",
+    "name_en": "Battery state sensor",
+    "buses": ["LIN.LIN2"],
+    "ids": null,
+    "alt": ["SOC"],
+    "diag_request_id": "0x6C4",
+    "diag_response_id": "0x604",
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "BLVV",
+    "name_en": "BLVV",
+    "buses": ["LS.CONF"],
+    "ids": null,
+    "alt": null,
+    "diag_request_id": null,
+    "diag_response_id": null,
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "BRHF",
+    "name_en": "Remote control receiver",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x06"},
+    "alt": ["RHF"],
+    "diag_request_id": "0x746",
+    "diag_response_id": "0x646",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BSI",
+    "name_en": "Body control module / main gateway",
+    "buses": ["HS.IS", "LIN.LIN1", "LIN.LIN2", "LS.CAR", "LS.CONF"],
+    "ids": {"HS": "0x12", "LS": "0x12"},
+    "alt": ["BCCM", "BCM", "BVCU", "VSM"],
+    "diag_request_id": "0x752",
+    "diag_response_id": "0x652",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BSM",
+    "name_en": "Engine bay fuse/relay box",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x07"},
+    "alt": null,
+    "diag_request_id": "0x747",
+    "diag_response_id": "0x647",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BSR",
+    "name_en": "Trailer control module",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x2C"},
+    "alt": ["BSG_RQ"],
+    "diag_request_id": "0x76C",
+    "diag_response_id": "0x66C",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BSTL",
+    "name_en": "Lane departure warning",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x22"},
+    "alt": ["AFIL", "BPVA", "STL"],
+    "diag_request_id": "0x762",
+    "diag_response_id": "0x662",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BTA",
+    "name_en": "Standalone telematics unit",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x3C"},
+    "alt": ["BTA4SV2", "VCP"],
+    "diag_request_id": "0x77C",
+    "diag_response_id": "0x67C",
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "BTE",
+    "name_en": "Retractable hardtop controller",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x27"},
+    "alt": null,
+    "diag_request_id": "0x767",
+    "diag_response_id": "0x667",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BTEL",
+    "name_en": "Head unit (radio, phone, navigation)",
+    "buses": ["LS.CAR", "LS.CONF"],
+    "ids": {"LS": "0x24"},
+    "alt": ["BTA", "NG4", "RNEG", "RT3", "RT3ev", "RT4", "RT5", "RT6", "SMEG", "SMEG+", "SMEG+IV2"],
+    "diag_request_id": "0x764",
+    "diag_response_id": "0x664",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "BVA",
+    "name_en": "Gearbox control unit",
+    "buses": ["HS.IS"],
+    "ids": {"HS": "0x09"},
+    "alt": ["BV"],
+    "diag_request_id": "0x6A9",
+    "diag_response_id": "0x689",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CAV",
+    "name_en": "Steering angle sensor",
+    "buses": ["HS.IS", "HS.LAS"],
+    "ids": {"HS": "0x05"},
+    "alt": null,
+    "diag_request_id": null,
+    "diag_response_id": null,
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CDC",
+    "name_en": "CD changer",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x31"},
+    "alt": null,
+    "diag_request_id": "0x771",
+    "diag_response_id": "0x671",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CDPL",
+    "name_en": "Rain and light sensor",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x0A"},
+    "alt": ["RLM"],
+    "diag_request_id": "0x74A",
+    "diag_response_id": "0x64A",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CLIM_AV",
+    "name_en": "Climate control",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x2D"},
+    "alt": ["BCC", "CLIM"],
+    "diag_request_id": "0x76D",
+    "diag_response_id": "0x66D",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CMB",
+    "name_en": "Instrument cluster",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x1F"},
+    "alt": null,
+    "diag_request_id": "0x75F",
+    "diag_response_id": "0x65F",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "CMM",
+    "name_en": "Engine control unit",
+    "buses": ["HS.DPL", "HS.HYB", "HS.IS"],
+    "ids": {"HS": "0x08"},
+    "alt": null,
+    "diag_request_id": "0x6A8",
+    "diag_response_id": "0x688",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "DAE",
+    "name_en": "Electric power steering",
+    "buses": ["HS.IS"],
+    "ids": {"HS": "0x15"},
+    "alt": ["GEP"],
+    "diag_request_id": "0x6B5",
+    "diag_response_id": "0x695",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "DEF",
+    "name_en": "Mobile rear spoiler",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x34"},
+    "alt": null,
+    "diag_request_id": "0x774",
+    "diag_response_id": "0x674",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "DMTR",
+    "name_en": "Network voltage stabiliser",
+    "buses": ["HS.IS"],
+    "ids": {"HS": "0x1C"},
+    "alt": null,
+    "diag_request_id": "0x6BC",
+    "diag_response_id": "0x69C",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "DSG",
+    "name_en": "Tyre pressure monitoring",
+    "buses": ["HS.IS"],
+    "ids": {"HS": "0x0F"},
+    "alt": null,
+    "diag_request_id": "0x6AF",
+    "diag_response_id": "0x68F",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "EDP_C",
+    "name_en": "Driver door module",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x0B"},
+    "alt": ["BCLVR", "PDPC", "PDP_C"],
+    "diag_request_id": "0x74B",
+    "diag_response_id": "0x64B",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "EMF",
+    "name_en": "Multifunction display",
+    "buses": ["LS.CAR", "LS.CONF"],
+    "ids": {"LS": "0x25"},
+    "alt": ["EMF-A", "EMF-C", "EMF-C-C", "EMF_DGT"],
+    "diag_request_id": "0x765",
+    "diag_response_id": "0x665",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "ESV",
+    "name_en": "Wiper motor",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x39"},
+    "alt": ["ESV_C", "ESV_P"],
+    "diag_request_id": "0x779",
+    "diag_response_id": "0x679",
+    "defined_in": ["AEE2004.full"]
+   },
+   {
+    "name": "HDC",
+    "name_en": "Steering column switch module",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x02"},
+    "alt": ["COM200X", "SWEB", "TCM", "VMF"],
+    "diag_request_id": "0x742",
+    "diag_response_id": "0x642",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "KML",
+    "name_en": "Hands-free kit / USB box",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x33"},
+    "alt": ["NOMADE"],
+    "diag_request_id": "0x773",
+    "diag_response_id": "0x673",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "MAE",
+    "name_en": "Driving school controls",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x1E"},
+    "alt": ["ASM"],
+    "diag_request_id": "0x75E",
+    "diag_response_id": "0x65E",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "MATT",
+    "name_en": "Cluster matrix display",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x32"},
+    "alt": null,
+    "diag_request_id": "0x772",
+    "diag_response_id": "0x672",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "MDS",
+    "name_en": "Service module (telephony)",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x3C"},
+    "alt": null,
+    "diag_request_id": null,
+    "diag_response_id": null,
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "RAD",
+    "name_en": "Radio",
+    "buses": ["LS.CAR", "LS.CONF"],
+    "ids": {"LS": "0x20"},
+    "alt": ["RADIO", "RD4", "RD43", "RD45", "RD5", "RD9"],
+    "diag_request_id": "0x760",
+    "diag_response_id": "0x660",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "RBG",
+    "name_en": "Airbag control unit",
+    "buses": ["LS.CAR"],
+    "ids": {"LS": "0x04"},
+    "alt": ["AIRBAG"],
+    "diag_request_id": "0x744",
+    "diag_response_id": "0x644",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "TNB",
+    "name_en": "Seatbelt/door warning display",
+    "buses": ["LIN.LIN1", "LS.CONF"],
+    "ids": {"LS": "0x43"},
+    "alt": ["AFF_ALERTE", "BMF", "BNBC"],
+    "diag_request_id": "0x6C3",
+    "diag_response_id": "0x603",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   },
+   {
+    "name": "TO1",
+    "name_en": "Sunroof",
+    "buses": ["LS.CONF"],
+    "ids": {"LS": "0x28"},
+    "alt": ["SCU", "TO"],
+    "diag_request_id": "0x768",
+    "diag_response_id": "0x668",
+    "defined_in": ["AEE2004.ev", "AEE2004.full"]
+   }
+  ],
+  "nodes_declared_but_without_definition": [],
+  "nodes_defined_in_chain_total": 108,
+  "ecu_of_interest": "CMM/ME749_EC5"
+ },
+ "filter": {
+  "note": "sinais filtrados por regex de nome/comentário/quadro (tools/psa_re_extract.py::CATEGORIES); 'candidato' = nome compatível, NÃO garantia de semântica. Quadros enviados só por nós fora do T7 são descartados.",
+  "excluded_signals_foreign_senders": 19
+ },
+ "coverage": {
+  "engine_rpm": {
+   "label": "RPM",
+   "can_signals": 3,
+   "can_buses": {
+    "HS.IS": 1,
+    "LS.CAR": 1,
+    "LS.CONF": 1
+   },
+   "diag_params": [
+    "0x87:ENGINE_SPEED",
+    "0xC0:ENGINE_SPEED",
+    "0xC1:ENGINE_SPEED",
+    "0xC2:ENGINE_SPEED",
+    "0xC4:ENGINE_SPEED"
+   ],
+   "status": "can+diag"
+  },
+  "coolant_temp": {
+   "label": "temperatura do líquido",
+   "can_signals": 3,
+   "can_buses": {
+    "HS.IS": 1,
+    "LS.CAR": 1,
+    "LS.CONF": 1
+   },
+   "diag_params": [
+    "0x87:ENGINE_COOLANT_TEMPERATURE",
+    "0xC0:COOLANT_TEMPERATURE"
+   ],
+   "status": "can+diag"
+  },
+  "intake_air_temp": {
+   "label": "temperatura de admissão",
+   "can_signals": 1,
+   "can_buses": {
+    "HS.IS": 1
+   },
+   "diag_params": [
+    "0xC0:AIR_TEMPERATURE"
+   ],
+   "status": "can+diag"
+  },
+  "oil_temp": {
+   "label": "temperatura do óleo",
+   "can_signals": 4,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CAR": 1,
+    "LS.CONF": 1
+   },
+   "diag_params": [
+    "0xC0:ENGINE_OIL_TEMPERATURE"
+   ],
+   "status": "can+diag"
+  },
+  "map": {
+   "label": "MAP (pressão do coletor)",
+   "can_signals": 2,
+   "can_buses": {
+    "HS.IS": 2
+   },
+   "diag_params": [
+    "0x87:MANIFOLD_PRESSURE",
+    "0xC0:MANIFOLD_PRESSURE",
+    "0xC6:MEASURED_MANIFOLD_PRESSURE"
+   ],
+   "status": "can+diag"
+  },
+  "atmospheric_pressure": {
+   "label": "pressão atmosférica",
+   "can_signals": 1,
+   "can_buses": {
+    "HS.IS": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "engine_load": {
+   "label": "carga do motor",
+   "can_signals": 3,
+   "can_buses": {
+    "HS.IS": 3
+   },
+   "diag_params": [
+    "0xC4:ENGINE_LOAD",
+    "0xC4:INFORMATION_ENGINE_LOAD"
+   ],
+   "status": "can+diag"
+  },
+  "throttle": {
+   "label": "borboleta",
+   "can_signals": 0,
+   "can_buses": {},
+   "diag_params": [
+    "0xC0:THROTTLE_ANGLE",
+    "0xC0:THROTTLE_POSITION_VOLTAGE",
+    "0xC6:ANGLE_THROTTLE_MEASURED_B",
+    "0xC6:REFERENCE_THROTTLE_ANGLE",
+    "0xC6:THROTTLE_POSITION_SENSOR_VOLTAGE_COPY_1",
+    "0xC6:THROTTLE_POSITION_SENSOR_VOLTAGE_COPY_2"
+   ],
+   "status": "diag"
+  },
+  "accelerator": {
+   "label": "acelerador",
+   "can_signals": 2,
+   "can_buses": {
+    "HS.IS": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "ignition_advance": {
+   "label": "avanço de ignição",
+   "can_signals": 1,
+   "can_buses": {
+    "HS.IS": 1
+   },
+   "diag_params": [
+    "0xC1:IGNITION_ADVANCE"
+   ],
+   "status": "can+diag"
+  },
+  "injection_time": {
+   "label": "tempo de injeção",
+   "can_signals": 0,
+   "can_buses": {},
+   "diag_params": [
+    "0xC0:INJECTION_TIME"
+   ],
+   "status": "diag"
+  },
+  "battery_voltage": {
+   "label": "tensão da bateria",
+   "can_signals": 3,
+   "can_buses": {
+    "HS.IS": 3
+   },
+   "diag_params": [
+    "0xC0:BATTERY_VOLTAGE",
+    "0xC1:BATTERY_VOLTAGE",
+    "0xC2:BATTERY_VOLTAGE",
+    "0xC4:BATTERY_VOLTAGE"
+   ],
+   "status": "can+diag"
+  },
+  "ethanol_percent": {
+   "label": "% de etanol",
+   "can_signals": 0,
+   "can_buses": {},
+   "diag_params": [
+    "0xC0:ALCOHOL_METER",
+    "0xC0:PERCENTAGE_OF_ALCOHOL"
+   ],
+   "status": "diag"
+  },
+  "fuel_consumption_instant": {
+   "label": "consumo instantâneo",
+   "can_signals": 5,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CAR": 1,
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "fuel_consumption_average": {
+   "label": "consumo médio",
+   "can_signals": 2,
+   "can_buses": {
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "range_autonomy": {
+   "label": "autonomia",
+   "can_signals": 2,
+   "can_buses": {
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "trip": {
+   "label": "trip A/B",
+   "can_signals": 15,
+   "can_buses": {
+    "LS.CONF": 15
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "average_speed": {
+   "label": "velocidade média",
+   "can_signals": 2,
+   "can_buses": {
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "odometer": {
+   "label": "odômetro",
+   "can_signals": 11,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CAR": 2,
+    "LS.CONF": 7
+   },
+   "diag_params": [
+    "0xCF:MILEAGE"
+   ],
+   "status": "can+diag"
+  },
+  "fuel_level": {
+   "label": "nível de combustível",
+   "can_signals": 7,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CAR": 4,
+    "LS.CONF": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "distance": {
+   "label": "distância",
+   "can_signals": 6,
+   "can_buses": {
+    "LS.CAR": 1,
+    "LS.CONF": 5
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "trip_time": {
+   "label": "tempo de viagem",
+   "can_signals": 2,
+   "can_buses": {
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "fuel_used": {
+   "label": "combustível consumido",
+   "can_signals": 1,
+   "can_buses": {
+    "HS.IS": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "doors": {
+   "label": "portas",
+   "can_signals": 44,
+   "can_buses": {
+    "HS.IS": 4,
+    "LS.CAR": 10,
+    "LS.CONF": 30
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "trunk": {
+   "label": "porta-malas",
+   "can_signals": 14,
+   "can_buses": {
+    "HS.IS": 1,
+    "LS.CAR": 5,
+    "LS.CONF": 8
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "hood": {
+   "label": "capô",
+   "can_signals": 7,
+   "can_buses": {
+    "LS.CAR": 3,
+    "LS.CONF": 4
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "headlights": {
+   "label": "faróis",
+   "can_signals": 13,
+   "can_buses": {
+    "HS.IS": 5,
+    "LS.CAR": 5,
+    "LS.CONF": 3
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "lights": {
+   "label": "lanternas",
+   "can_signals": 8,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CAR": 4,
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "turn_signals": {
+   "label": "setas",
+   "can_signals": 12,
+   "can_buses": {
+    "HS.IS": 5,
+    "LS.CAR": 6,
+    "LS.CONF": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "parking_brake": {
+   "label": "freio de estacionamento",
+   "can_signals": 3,
+   "can_buses": {
+    "HS.IS": 2,
+    "LS.CONF": 1
+   },
+   "diag_params": [
+    "0xA0:ELECTRIC_PARKING_BRAKE"
+   ],
+   "status": "can+diag"
+  },
+  "reverse_gear": {
+   "label": "marcha à ré",
+   "can_signals": 5,
+   "can_buses": {
+    "HS.IS": 1,
+    "LS.CAR": 3,
+    "LS.CONF": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "ignition": {
+   "label": "ignição",
+   "can_signals": 11,
+   "can_buses": {
+    "HS.IS": 7,
+    "LS.CAR": 3,
+    "LS.CONF": 1
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "steering_wheel_controls": {
+   "label": "comandos do volante",
+   "can_signals": 32,
+   "can_buses": {
+    "LS.CAR": 17,
+    "LS.CONF": 15
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "outside_temp": {
+   "label": "temperatura externa",
+   "can_signals": 4,
+   "can_buses": {
+    "LS.CAR": 2,
+    "LS.CONF": 2
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "climate": {
+   "label": "climatização",
+   "can_signals": 28,
+   "can_buses": {
+    "HS.IS": 4,
+    "LS.CAR": 3,
+    "LS.CONF": 21
+   },
+   "diag_params": [
+    "0xA0:AIR_CONDITIONING_PRESSURE_SENSOR",
+    "0xC3:AIR_CONDITIONING_AUTHORISATION",
+    "0xC3:AIR_CONDITIONING_REQUEST_INPUT"
+   ],
+   "status": "can+diag"
+  },
+  "parking_aid": {
+   "label": "estacionamento (assistente)",
+   "can_signals": 3,
+   "can_buses": {
+    "LS.CONF": 3
+   },
+   "diag_params": [],
+   "status": "can"
+  },
+  "vehicle_speed": {
+   "label": "velocidade do veículo (extra)",
+   "extra": true,
+   "can_signals": 7,
+   "can_buses": {
+    "HS.IS": 3,
+    "LS.CAR": 2,
+    "LS.CONF": 2
+   },
+   "diag_params": [
+    "0x87:VEHICLE_SPEED",
+    "0xC4:VEHICLE_SPEED"
+   ],
+   "status": "can+diag"
+  }
+ },
+ "buses": {
+  "HS.IS": {
+   "protocol": "CAN",
+   "bitrate_kbps": 500,
+   "display_name_en": "Inter-systems",
+   "defined_in": "AEE2004.full",
+   "messages_total": 175,
+   "messages_from_parent": 118,
+   "messages_overriding_parent": 25,
+   "candidate_messages": 24,
+   "candidate_signals": 57,
+   "messages": [
+    {"id": "0x208", "key": "208", "name": "ENGINE_HYBRID_DYNAMIC_DATA", "type": "can", "length": 8, "period": ["10ms"], "senders": ["CMM", "PIU"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "ENGINE_SPEED", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.125, "offset": 0, "units": "rpm", "min": 0, "max": 8191.75, "range_source": "documented", "invalid": 65535, "comment_en": "Engine speed (16-bit)", "comment_pt": "Regime do motor (16 bits)", "categories": ["engine_rpm"]}, {"name": "AC_COMPRESSOR_REQUEST", "bits": "5.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "A/C compressor engage request", "comment_pt": "Pedido de acoplamento do compressor de ar condicionado", "values": {"0x00": "AC compressor unauthorised", "0x01": "AC compressor engagement request"}, "categories": ["climate"]}]},
+    {"id": "0x228", "key": "228", "name": "ENGINE_EASY_MOVE_DATA", "type": "can", "length": 8, "period": ["10ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "ACCELERATOR_PEDAL_POSITION", "bits": "3.7-3.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Accelerator pedal position", "comment_pt": "Posição do pedal do acelerador", "categories": ["accelerator"]}]},
+    {"id": "0x2E8", "key": "2E8", "name": "ENGINE_GEARBOX_DYNAMIC_DATA", "type": "can", "length": 4, "period": ["20ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "POWERTRAIN_ACCELERATOR_POSITION", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Driver accelerator pedal position, as used by the powertrain", "comment_pt": "Posição do pedal do acelerador do condutor, utilizada pelo grupo motopropulsor", "categories": ["accelerator"]}]},
+    {"id": "0x348", "key": "348", "name": "ENGINE_DYNAMIC_DATA_2", "type": "can", "length": 8, "period": ["20ms"], "senders": ["CMM", "PIU"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "ENGINE_RUNNING", "bits": "6.3-6.0", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Engine running state", "comment_pt": "Estado de motor em funcionamento", "values": {"0x00": "Locked", "0x01": "Stalled (engine off)", "0x02": "Starting (driven)", "0x03": "Engine running", "0x04": "Stopped", "0x05": "Driven restart", "0x06": "Degraded restart", "0x07": "Engine preparing", "0x0A": "Autonomous starting", "0x0D": "Autonomous restart", "0x0F": "Invalid"}, "categories": ["ignition"]}, {"name": "OBD_IGNITION_CONTACT", "bits": "7.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Ignition contact state, as seen by OBD", "comment_pt": "Presença do contacto, no sentido OBD", "values": {"0x00": "Absent", "0x01": "Present"}, "categories": ["ignition"]}]},
+    {"id": "0x368", "key": "368", "name": "ENGINE_GAS_DATA", "type": "can", "length": 7, "period": ["10ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "INTAKE_MANIFOLD_PRESSURE", "bits": "4.3-5.0", "width_bits": 12, "type": "uint", "factor": 3.7, "offset": 103, "units": "mbar", "min": 103, "max": 15250.8, "range_source": "documented", "invalid": 4095, "comment_en": "Intake manifold pressure", "comment_pt": "Pressão do coletor de admissão", "categories": ["map"]}]},
+    {"id": "0x388", "key": "388", "name": "ENGINE_HYBRID_DYNAMIC_DATA_7", "type": "can", "length": 7, "period": ["40ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "ODOMETER_GEARBOX", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "m", "min": 0, "max": 6553.5, "range_source": "documented", "comment_en": "Odometer distance, measured at the gearbox output", "comment_pt": "Distância odométrica, medida à saída da caixa de velocidades", "categories": ["odometer"]}]},
+    {"id": "0x389", "key": "389", "name": "GEARBOX_DYNAMIC_DATA_3", "type": "can", "length": 5, "period": ["40ms"], "senders": ["BVA"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "VEHICLE_SPEED", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "invalid": 65535, "comment_en": "Vehicle speed (16-bit)", "comment_pt": "Velocidade do veículo (16 bits)", "categories": ["vehicle_speed"]}]},
+    {"id": "0x38D", "key": "38D", "name": "VEHICLE_DYNAMICS_WHEELS", "type": "can", "length": 7, "period": ["40ms"], "senders": ["ABS"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "VEHICLE_SPEED_WHEEL_SENSORS", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "invalid": 65535, "comment_en": "Vehicle speed (wheel sensors)", "comment_pt": "Velocidade do veículo (sensores de roda)", "categories": ["vehicle_speed"]}, {"name": "ODOMETER_WHEEL_SENSOR", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "m", "min": 0, "max": 6553.5, "range_source": "documented", "comment_en": "Odometer distance, from wheel sensors", "comment_pt": "Distância odométrica, medida pelos sensores de roda", "categories": ["odometer"]}, {"name": "HAZARD_LIGHTS_REQUEST", "bits": "7.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Hazard warning lights request", "comment_pt": "Pedido de acendimento das luzes de emergência", "values": {"0x00": "No request", "0x01": "Switch-on request"}, "categories": ["turn_signals"]}]},
+    {"id": "0x3AD", "key": "3AD", "name": "EASY_MOVE_DYNAMIC_DATA", "type": "can", "length": 8, "period": ["20ms"], "senders": ["ABS"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "PARK_BRAKE_FUNCTION_STATUS", "bits": "4.2-4.0", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Parking brake function status", "comment_pt": "Estado da função de travão de estacionamento", "values": {"0x00": "Parking brake released", "0x01": "Park brake applied", "0x02": "Parking brake static locking in progress", "0x03": "Parking brake in static release", "0x04": "Dynamic braking in progress", "0x05": "Parking brake applied at maximum force (long press of the EPB switch)", "0x07": "Undefined state"}, "categories": ["parking_brake"]}]},
+    {"id": "0x3E8", "key": "3E8", "name": "ENGINE_HYBRID_DYNAMIC_DATA_9", "type": "can", "length": 7, "period": ["10ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": false, "signals": [{"name": "ENGINE_LOAD", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 0.011811, "offset": 0, "min": 0, "max": 2.99, "range_source": "documented", "invalid": 255, "comment_en": "Engine load", "comment_pt": "Carga do motor", "categories": ["engine_load"]}, {"name": "INTAKE_MANIFOLD_PRESSURE", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.0390625, "offset": 0, "min": 0, "max": 2559.9, "range_source": "documented", "comment_en": "Intake manifold (plenum) pressure", "comment_pt": "Pressão do coletor de admissão (plenum)", "categories": ["map"]}, {"name": "IGNITION_ADVANCE_APPLIED", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 0.75, "offset": -96, "min": -96, "max": 95.25, "range_source": "documented", "comment_en": "Ignition advance applied", "comment_pt": "Avanço de ignição aplicado", "categories": ["ignition_advance"]}]},
+    {"id": "0x3F2", "key": "3F2", "name": "BSI_CABIN_DATA", "type": "can", "length": 3, "period": ["50ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": false, "signals": [{"name": "DEMISTING_REQUEST", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Demisting request", "comment_pt": "Pedido de desembaciamento", "values": {"0x00": "No request", "0x01": "Requested"}, "categories": ["climate"]}, {"name": "AC_BLOWER_SPEED", "bits": "3.6-3.0", "width_bits": 7, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 127, "comment_en": "Current air conditioning blower speed", "comment_pt": "Velocidade atual do ventilador de climatização", "categories": ["climate"]}]},
+    {"id": "0x412", "key": "412", "name": "BSI_CABIN_DATA_2", "type": "can", "length": 8, "period": ["50ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "LOW_BEAM_STATE", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Low beam headlights state", "comment_pt": "Estado das luzes de cruzamento", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["headlights"]}, {"name": "IGNITION_SWITCH_ON", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Ignition switch position: accessory/on (+APC)", "comment_pt": "Posição da chave de ignição: acessório/ligado (+APC)", "values": {"0x00": "Ignition key not in +APC position", "0x01": "Ignition key in +APC position"}, "categories": ["ignition"]}, {"name": "PARKING_BRAKE_SWITCH", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Handbrake (parking brake) switch state", "comment_pt": "Estado do interruptor do travão de mão (travão de estacionamento)", "values": {"0x00": "Parking brake released", "0x01": "Parking brake applied"}, "categories": ["parking_brake"]}, {"name": "REVERSE_GEAR_MANUAL_GEARBOX", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Reverse gear engaged (manual gearbox)", "comment_pt": "Marcha-atrás engatada (caixa manual)", "values": {"0x00": "Forward range or neutral", "0x01": "Reverse engaged"}, "categories": ["reverse_gear"]}, {"name": "IGNITION_SWITCH_START", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Ignition switch position: START (+DEM)", "comment_pt": "Posição da chave de ignição: arranque (+DEM)", "values": {"0x00": "Ignition key not in START position", "0x01": "Ignition key in START position"}, "categories": ["ignition"]}, {"name": "FUEL_LOW", "bits": "4.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Minimum fuel level reached", "comment_pt": "Nível mínimo de combustível atingido", "values": {"0x00": "Level above minimum", "0x01": "Minimum level reached"}, "categories": ["fuel_level"]}, {"name": "LEFT_INDICATOR_REQUEST", "bits": "5.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left turn indicator request", "comment_pt": "Pedido do pisca esquerdo", "values": {"0x00": "No ignition request", "0x01": "Ignition requested"}, "categories": ["turn_signals"]}, {"name": "RIGHT_INDICATOR_REQUEST", "bits": "5.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Right turn indicator request", "comment_pt": "Pedido do pisca direito", "values": {"0x00": "No ignition request", "0x01": "Ignition requested"}, "categories": ["turn_signals"]}, {"name": "ENGINE_OIL_TEMPERATURE_BSI", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Engine oil temperature, as acquired by the BSI", "comment_pt": "Temperatura do óleo do motor, adquirida pela BSI", "categories": ["oil_temp"]}, {"name": "TRUNK_STATE", "bits": "7.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}, {"name": "REAR_RIGHT_DOOR", "bits": "7.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_LEFT_DOOR", "bits": "7.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "PASSENGER_DOOR", "bits": "7.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "DRIVER_DOOR", "bits": "7.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}]},
+    {"id": "0x432", "key": "432", "name": "BSI_CABIN_DATA_3", "type": "can", "length": 8, "period": ["50ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "ADDED_FUEL_VOLUME", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 126.5, "range_source": "documented", "invalid": 255, "comment_en": "Added fuel volume", "comment_pt": "Volume de combustível adicionado", "categories": ["fuel_used"]}]},
+    {"id": "0x468", "key": "468", "name": "ENGINE_DYNAMIC_DATA_3", "type": "can", "length": 7, "period": ["40ms", "trigger"], "senders": ["CMM", "PIU"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "STARTER_COMMAND_FEEDBACK", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Starter command feedback", "comment_pt": "Confirmação do comando do motor de arranque", "values": {"0x00": "The starter is not rotating", "0x01": "Starter motor rotating"}, "categories": ["ignition"]}]},
+    {"id": "0x488", "key": "488", "name": "ENGINE_ECU_DATA", "type": "can", "length": 8, "period": ["100ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "ENGINE_COOLANT_TEMPERATURE", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Engine coolant temperature (°C)", "comment_pt": "Temperatura do líquido de refrigeração do motor (°C)", "categories": ["coolant_temp"]}, {"name": "FUEL_CONSUMPTION", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 80, "offset": 0, "units": "mm3", "min": 0, "max": 20400, "range_source": "documented", "comment_en": "Fuel consumption, from the econometer (mm3)", "comment_pt": "Consumo de combustível, proveniente do ecómetro (mm3)", "categories": ["fuel_consumption_instant"]}, {"name": "AC_MANAGEMENT_STATUS", "bits": "5.2-5.1", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "A/C management state", "comment_pt": "Estado da gestão do ar condicionado", "values": {"0x00": "OK", "0x01": "Low-safety active: abnormally low pressure", "0x02": "High safety active: abnormally high pressure", "0x03": "Invalid"}, "categories": ["climate"]}, {"name": "ENGINE_OIL_TEMPERATURE", "bits": "6.7-6.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Engine oil temperature (°C)", "comment_pt": "Temperatura do óleo do motor (°C)", "categories": ["oil_temp"]}, {"name": "INTAKE_AIR_TEMPERATURE", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Intake air temperature sensor, on the throttle body or air flow meter (°C)", "comment_pt": "Sensor de temperatura do ar de admissão, na borboleta ou no medidor de caudal (°C)", "categories": ["intake_air_temp"]}]},
+    {"id": "0x4F2", "key": "4F2", "name": "BSI_DATA", "type": "can", "length": 8, "period": ["100ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "BATTERY_OPEN_CIRCUIT_VOLTAGE", "bits": "4.0-5.0", "width_bits": 9, "type": "uint", "factor": 0.01, "offset": 11, "units": "V", "min": 11, "max": 14, "range_source": "documented", "invalid": 511, "comment_en": "Estimated battery open-circuit voltage", "comment_pt": "Tensão em circuito aberto estimada da bateria", "categories": ["battery_voltage"]}]},
+    {"id": "0x517", "key": "517", "name": "HEADLIGHT_BEAM_STATE", "type": "can", "length": 3, "period": ["100ms"], "senders": ["BCP"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "DAYTIME_RUNNING_LIGHT_STATUS", "bits": "3.7-3.6", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Daytime running light status", "comment_pt": "Estado das luzes diurnas", "values": {"0x00": "Functional fault", "0x01": "Function inhibited", "0x02": "Function not implemented", "0x03": "Function active"}, "categories": ["headlights"]}]},
+    {"id": "0x532", "key": "532", "name": "BSI_CABIN_DATA_4", "type": "can", "length": 3, "period": ["100ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": false, "signals": [{"name": "BATTERY_MIN_VOLTAGE", "bits": "1.7-2.6", "width_bits": 10, "type": "uint", "factor": 0.01, "offset": 3, "units": "V", "min": 3, "max": 13, "range_source": "documented", "invalid": 1023, "comment_en": "Minimum battery voltage", "comment_pt": "Tensão mínima da bateria", "categories": ["battery_voltage"]}]},
+    {"id": "0x588", "key": "588", "name": "ENGINE_DATA_2", "type": "can", "length": 8, "period": ["100ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "PSEUDO_FUEL_CONSUMPTION", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 80, "offset": 0, "units": "mm3", "min": 0, "max": 20400, "range_source": "documented", "comment_en": "Fuel consumption excluding particulate filter regeneration (pilot + main injection only)", "comment_pt": "Consumo de combustível sem a regeneração do filtro de partículas (injeção piloto + injeção principal)", "categories": ["fuel_consumption_instant"]}, {"name": "CALCULATED_ENGINE_LOAD", "bits": "5.7-5.0", "width_bits": 8, "type": "uint", "factor": 0.392, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "comment_en": "Calculated engine load value (%)", "comment_pt": "Valor de carga do motor calculado (%)", "categories": ["engine_load"]}, {"name": "ATMOSPHERIC_PRESSURE", "bits": "6.6-6.2", "width_bits": 5, "type": "uint", "factor": 15, "offset": 685, "units": "hPa", "min": 685, "max": 1120, "range_source": "documented", "invalid": 31, "comment_en": "Atmospheric pressure (hPa)", "comment_pt": "Pressão atmosférica (hPa)", "categories": ["atmospheric_pressure"]}]},
+    {"id": "0x592", "key": "592", "name": "BSI_DATA_2", "type": "can", "length": 8, "period": ["100ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "BECB_BATTERY_VOLTAGE", "bits": "4.4-5.2", "width_bits": 11, "type": "uint", "factor": 0.01, "offset": 5, "units": "V", "min": 5, "max": 18, "range_source": "documented", "invalid": 2047, "comment_en": "Battery voltage measured by the BECB", "comment_pt": "Tensão da bateria medida pela BECB", "categories": ["battery_voltage"]}]},
+    {"id": "0x608", "key": "608", "name": "EOBD_PID_DATA", "type": "can", "length": 8, "period": ["100ms"], "senders": ["CMM"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "VEHICLE_SPEED", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "km/h", "min": 0, "max": 254, "range_source": "documented", "invalid": 255, "comment_en": "Vehicle speed (km/h)", "comment_pt": "Velocidade do veículo (km/h)", "categories": ["vehicle_speed"]}, {"name": "CALCULATED_ENGINE_LOAD", "bits": "8.7-8.0", "width_bits": 8, "type": "uint", "factor": 0.392, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "comment_en": "Calculated engine load value (%)", "comment_pt": "Valor de carga do motor calculado (%)", "categories": ["engine_load"]}]},
+    {"id": "0x612", "key": "612", "name": "BSI_DATA_3", "type": "can", "length": 6, "period": ["100ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "LEFT_INDICATOR_REQUEST", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left turn indicator request", "comment_pt": "Pedido do pisca esquerdo", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["turn_signals"]}, {"name": "RIGHT_INDICATOR_REQUEST", "bits": "2.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Right turn indicator request", "comment_pt": "Pedido do pisca direito", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["turn_signals"]}, {"name": "FRONT_FOG_LIGHTS_STATE", "bits": "2.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front fog lights state", "comment_pt": "Estado dos faróis antinevoeiro dianteiros", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["headlights", "lights"]}, {"name": "HIGH_BEAM_STATE", "bits": "2.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "High beam headlights state", "comment_pt": "Estado das luzes de máximos", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["headlights"]}, {"name": "LOW_BEAM_STATE", "bits": "2.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Low beam headlights state", "comment_pt": "Estado das luzes de cruzamento", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["headlights"]}, {"name": "SIDE_LIGHTS_STATE", "bits": "2.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Side (position) lights state", "comment_pt": "Estado das luzes de presença", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["lights"]}, {"name": "FUEL_LEVEL", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 127, "range_source": "documented", "invalid": 255, "comment_en": "Fuel level", "comment_pt": "Nível de combustível", "categories": ["fuel_level"]}]},
+    {"id": "0x78D", "key": "78D", "name": "BRAKES_SUPERVISION_HS", "type": "can", "length": 8, "period": ["1000ms", "trigger"], "senders": ["ABS"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "APC_LINE_STATUS", "bits": "8.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "+APC ignition wake-up line status.", "comment_pt": "Estado da linha de despertar +APC.", "values": {"0x00": "Ignition wake-up line detected inactive", "0x01": "+APC wake-up line detected active"}, "categories": ["ignition"]}]},
+    {"id": "0x795", "key": "795", "name": "DIRA_SUPERVISION", "type": "can", "length": 6, "period": ["1000ms"], "senders": ["DAE"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "APC_LINE_STATUS", "bits": "6.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "+APC ignition wake-up line status.", "comment_pt": "Estado da linha de despertar +APC.", "values": {"0x00": "Ignition wake-up line detected inactive", "0x01": "+APC wake-up line detected active"}, "categories": ["ignition"]}]}
+   ]
+  },
+  "LS.CONF": {
+   "protocol": "CAN",
+   "bitrate_kbps": 125,
+   "display_name_en": "Comfort",
+   "defined_in": "AEE2004.full",
+   "messages_total": 320,
+   "messages_from_parent": 226,
+   "messages_overriding_parent": 74,
+   "candidate_messages": 39,
+   "candidate_signals": 117,
+   "messages": [
+    {"id": "0x0A2", "key": "0A2", "name": "STEERING_WHEEL_COMMANDS", "type": "can", "length": 5, "period": ["100ms", "trigger"], "senders": ["BSI", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "STEERING_WHEEL_VALIDATION_BUTTON", "bits": "2.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Validation button (steering wheel remote)", "comment_pt": "Botão de validação (comando no volante)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_ESCAPE_BUTTON", "bits": "2.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Steering wheel designator escape key.", "comment_pt": "Tecla de saída do designador no volante.", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_MODE_BUTTON", "bits": "2.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Mode button (steering wheel remote)", "comment_pt": "Botão de modo (comando no volante)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_LEFT_PUSH", "bits": "2.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left push button", "comment_pt": "Botão Push esquerdo", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "CMB_VALIDATION_BUTTON", "bits": "5.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Validation button (instrument cluster)", "comment_pt": "Botão de validação (quadro de instrumentos)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "CMB_ESCAPE_BUTTON", "bits": "5.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Instrument cluster (CMB) designator escape key.", "comment_pt": "Tecla de saída do designador do quadro de instrumentos (CMB).", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}]},
+    {"id": "0x0B6", "key": "0B6", "name": "FAST_BSI_DATA", "type": "can", "length": 8, "period": ["50ms"], "senders": ["BSI", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "RPM", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.125, "offset": 0, "units": "rpm", "min": 0, "max": 8191.75, "range_source": "documented", "invalid": 65535, "comment_en": "Engine speed, 0.125 rpm per bit; invalid when all bits set", "comment_pt": "Regime do motor, resolução 0,125 rpm; inválido se todos os bits estiverem a 1", "categories": ["engine_rpm"]}, {"name": "SPEED", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "invalid": 65535, "comment_en": "Instantaneous vehicle speed (average of the driven wheels)", "comment_pt": "Velocidade instantânea do veículo (média das rodas motrizes)", "categories": ["vehicle_speed"]}, {"name": "DISTANCE_TRAVELLED", "bits": "5.7-6.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "m", "min": 0, "max": 65535, "range_source": "documented", "comment_en": "Rolling distance counter, 0.1 m per bit, wraps after 0xFFFF (6553.5 m); no invalid value, frozen when unknown", "comment_pt": "Contador acumulativo de distância, 0,1 m por bit, reinicia após 0xFFFF (6553,5 m); sem valor inválido, fica fixo se desconhecido", "categories": ["odometer", "distance"]}, {"name": "FUEL_CONSUMPTION", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 80, "offset": 0, "units": "mm3", "min": 0, "max": 20400, "range_source": "computed", "comment_en": "Rolling fuel consumption counter, 80 mm3 per bit, wraps at 20400 mm3; no invalid value, frozen when unknown", "comment_pt": "Contador cumulativo de consumo de combustível, 80 mm3 por bit, reinicia aos 20400 mm3; sem valor inválido, congelado se desconhecido", "categories": ["fuel_consumption_instant"]}]},
+    {"id": "0x0D5", "key": "0D5", "name": "DRIVER_DOOR_LOCK_STATUS", "type": "can", "length": 2, "period": ["1000ms", "trigger"], "senders": ["EDP_C"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "DRIVER_DOOR_OPEN_CONTACT", "bits": "1.3-1.2", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Open door contact status", "comment_pt": "Estado do contacto de porta aberta", "values": {"0x00": "Undefined", "0x01": "Door closed", "0x02": "Door open", "0x03": "Invalid"}, "categories": ["doors"]}]},
+    {"id": "0x0D6", "key": "0D6", "name": "ROOF_STATUS", "type": "can", "length": 6, "period": ["200ms", "trigger"], "senders": ["BTE"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "TRUNK_LOCKED_STATUS", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Roof trunk locked at the end of the cycle.", "comment_pt": "Bagageira do teto bloqueada no final do ciclo", "values": {"0x00": "Boot locked", "0x01": "Boot not locked"}, "categories": ["trunk"]}, {"name": "TRUNK_STATUS", "bits": "2.3-2.1", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Roof trunk status.", "comment_pt": "Estado da mala de tejadilho.", "values": {"0x00": "Boot closed and locked", "0x01": "Trunk open", "0x02": "Boot opening in progress", "0x03": "Trunk closing in progress", "0x04": "Boot state undetermined", "0x05": "Boot state undetermined", "0x06": "Boot state undetermined", "0x07": "Boot state undetermined"}, "categories": ["trunk"]}, {"name": "TRUNK_STATUS_USER", "bits": "2.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Luggage compartment (boot) status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}]},
+    {"id": "0x0E0", "key": "0E0", "name": "IMMO_RESPONSE_CLIENT", "type": "can", "length": 7, "period": ["trigger"], "senders": [], "sender_in_t7": null, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_PARK_ASSIST_STATUS", "bits": "1.7-1.5", "width_bits": 3, "type": "uint", "factor": 1, "offset": 0, "min": 0, "max": 7, "range_source": "computed", "comment_en": "Rear parking assist status", "comment_pt": "Estado da ajuda ao estacionamento traseira", "categories": ["parking_aid"]}]},
+    {"id": "0x0E1", "key": "0E1", "name": "AAS_DATA", "type": "can", "length": 7, "period": ["100ms", "trigger"], "senders": ["AAS", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_PARK_ASSIST_STATUS", "bits": "1.7-1.5", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Rear parking assist status", "comment_pt": "Estado da ajuda ao estacionamento traseira", "values": {"0x01": "Fault", "0x02": "Driver inhibition", "0x03": "Trailer inhibit", "0x04": "Active", "0x05": "Waiting", "0x06": "Out of service"}, "categories": ["parking_aid"]}, {"name": "MEASURED_DISTANCE", "bits": "7.4-7.3", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "System evaluation of the measured parking spot size", "comment_pt": "Avaliação pelo sistema do tamanho do lugar de estacionamento medido", "values": {"0x00": "Insufficient space", "0x01": "Small space", "0x02": "Medium space", "0x03": "Large space"}, "categories": ["distance"]}]},
+    {"id": "0x0E8", "key": "0E8", "name": "RAPID_ALERTS", "type": "can", "length": 7, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "FRONT_RIGHT_DOOR_STATUS", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front right door status", "comment_pt": "Estado da porta dianteira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_LEFT_DOOR_STATUS", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front left door status", "comment_pt": "Estado da porta dianteira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR_STATUS", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door status", "comment_pt": "Estado da porta traseira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_LEFT_DOOR_STATUS", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door status", "comment_pt": "Estado da porta traseira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "BONNET_STATUS", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Bonnet status", "comment_pt": "Estado do capot", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["hood"]}, {"name": "TRUNK_STATUS", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Boot/trunk status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}]},
+    {"id": "0x0F6", "key": "0F6", "name": "BSI_SLOW_DATA", "type": "can", "length": 8, "period": ["500ms", "trigger"], "senders": ["BSI", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "MAIN_STATUS", "bits": "1.4-1.3", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Vehicle electrical system main state", "comment_pt": "Estado principal do sistema elétrico do veículo", "values": {"0x00": "Off", "0x01": "Ignition on", "0x02": "DEM (starter)"}, "categories": ["ignition"]}, {"name": "COOLANT_TEMPERATURE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Coolant temperature", "comment_pt": "Temperatura do líquido de refrigeração", "categories": ["coolant_temp"]}, {"name": "TOTAL_MILEAGE", "bits": "3.7-5.0", "width_bits": 24, "type": "uint", "factor": 0.1, "offset": 0, "units": "km", "min": 0, "max": 1677721.4, "range_source": "documented", "invalid": 16777215, "comment_en": "Vehicle odometer, 0.1 km per bit; invalid when all bits set", "comment_pt": "Conta-quilómetros do veículo, 0,1 km por bit; inválido quando todos os bits estão definidos", "categories": ["odometer"]}, {"name": "EXTERNAL_TEMPERATURE", "bits": "6.7-6.0", "width_bits": 8, "type": "enum", "factor": 0.5, "offset": -40, "units": "°C", "invalid": 255, "comment_en": "Outside temperature, T = N/2 - 40 °C; specific codes indicate sensor absent or unmanaged", "comment_pt": "Temperatura exterior, T = N/2 - 40 °C; códigos específicos para sensor ausente ou código não gerido", "values": {"0xFB": "No code", "0xFC": "No code", "0xFD": "Unmanaged sensor code", "0xFE": "No sensor"}, "categories": ["outside_temp"]}, {"name": "EXTERNAL_FILTERED_TEMPERATURE", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": -40, "units": "°C", "min": -40, "max": 85, "range_source": "documented", "invalid": 255, "comment_en": "Filtered outside temperature", "comment_pt": "Temperatura exterior filtrada", "categories": ["outside_temp"]}, {"name": "REVERSE_STATUS", "bits": "8.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Reverse gear state", "comment_pt": "Estado da marcha-atrás", "values": {"0x00": "Reverse not engaged", "0x01": "Reverse engaged"}, "categories": ["reverse_gear"]}, {"name": "BLINKERS_STATUS", "bits": "8.1-8.0", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Turn indicator state", "comment_pt": "Estado dos piscas", "values": {"0x00": "Indicator not active", "0x01": "Right indicator active", "0x02": "Left indicator active", "0x03": "Left and right indicators both active"}, "categories": ["turn_signals"]}]},
+    {"id": "0x120", "key": "120", "name": "VEHICLE_ALERT_LOG", "type": "can", "length": 8, "period": ["1000ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "BONNET_OPEN", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Indication that the vehicle was started with the hood open", "comment_pt": "Indicação de que o veículo foi arrancado com o capot aberto", "values": {"0x00": "Vehicle started with hood closed", "0x01": "Vehicle started with hood open"}, "categories": ["hood"]}, {"name": "BOOT_OPEN", "bits": "2.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Indication that the vehicle was started with the trunk open", "comment_pt": "Indicação de que o veículo foi arrancado com a mala aberta", "values": {"0x00": "Vehicle started with trunk closed", "0x01": "Vehicle started with trunk open"}, "categories": ["trunk"]}, {"name": "BONNET_OPEN_2", "bits": "3.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Indication that the vehicle was started with the hood open (bit redundant with BOOT_OPEN)", "comment_pt": "Indicação de que o veículo foi arrancado com o capot aberto (bit redundante com BOOT_OPEN)", "values": {"0x00": "Vehicle started with hood closed", "0x01": "Vehicle started with hood open"}, "categories": ["hood"]}]},
+    {"id": "0x128", "key": "128", "name": "COMBINE_SIGNALS_INDICATORS", "type": "can", "length": 8, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "PARKING_BRAKES", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Parking brake status", "comment_pt": "Estado do travão de estacionamento", "values": {"0x00": "Released", "0x01": "Applied"}, "categories": ["parking_brake"]}, {"name": "DOORS_1", "bits": "2.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Door open signaling below 10 km/h", "comment_pt": "Sinalização de porta aberta com velocidade do veículo inferior a 10 km/h", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "DOORS_2", "bits": "2.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Door open signaling above 10 km/h", "comment_pt": "Sinalização de porta aberta com velocidade do veículo superior a 10 km/h", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "SIDELIGHTS", "bits": "5.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Side marker lights telltale lit", "comment_pt": "Indicador luminoso das luzes de presença aceso", "values": {"0x00": "Position lights off", "0x01": "Position (side) lights on"}, "categories": ["lights"]}, {"name": "LOW_BEAM", "bits": "5.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Low beam telltale lit", "comment_pt": "Indicador luminoso das luzes de cruzamento aceso", "values": {"0x00": "Low beam off", "0x01": "Low beam on"}, "categories": ["headlights"]}, {"name": "FRONT_FOG_LIGHTS", "bits": "5.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front fog light telltale lit", "comment_pt": "Indicador luminoso do farol de nevoeiro dianteiro aceso", "values": {"0x00": "Front fog lights off", "0x01": "Front fog lights on"}, "categories": ["headlights"]}, {"name": "REAR_FOG_LIGHTS", "bits": "5.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear fog light telltale lit", "comment_pt": "Indicador luminoso do farolim de nevoeiro traseiro aceso", "values": {"0x00": "Rear fog lights off", "0x01": "Rear fog lights on"}, "categories": ["headlights", "lights"]}]},
+    {"id": "0x12D", "key": "12D", "name": "FRONT_CLIMATE_MOTOR_COMMAND", "type": "can", "length": 8, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "FRONT_BLOWER_MOTOR_SETPOINT", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Front blower motor setpoint", "comment_pt": "Consigna do motor do ventilador dianteiro", "categories": ["climate"]}, {"name": "AC_REFRIGERANT_PRESENT", "bits": "8.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Air conditioning refrigerant circuit configuration", "comment_pt": "Configuração do tipo de ar condicionado (presença de fluido refrigerante)", "values": {"0x00": "Air conditioning absent", "0x01": "Air conditioning present"}, "categories": ["climate"]}]},
+    {"id": "0x14C", "key": "14C", "name": "CENTRAL_LOCKING_WINDOW_COMMAND", "type": "can", "length": 5, "period": ["100ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "FRONT_LEFT_DOOR_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front left door status", "comment_pt": "Estado da porta dianteira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_RIGHT_DOOR_STATUS", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front right door status", "comment_pt": "Estado da porta dianteira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_LEFT_DOOR_STATUS", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door status", "comment_pt": "Estado da porta traseira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR_STATUS", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door status", "comment_pt": "Estado da porta traseira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "TRUNK_STATUS_USER", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Luggage compartment (boot) status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}]},
+    {"id": "0x155", "key": "155", "name": "REAR_LEFT_DOOR_LOCK_STATUS", "type": "can", "length": 2, "period": ["1000ms", "trigger"], "senders": [], "sender_in_t7": null, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_LEFT_DOOR_OPEN_CONTACT", "bits": "1.3-1.2", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Open door contact status", "comment_pt": "Estado do contacto de porta aberta", "values": {"0x00": "Undefined", "0x01": "Door closed", "0x02": "Door open", "0x03": "Invalid"}, "categories": ["doors"]}]},
+    {"id": "0x161", "key": "161", "name": "BSI_GAUGES", "type": "can", "length": 7, "period": ["500ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "ENGINE_OIL_TEMPERATURE", "bits": "3.7-3.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 214, "range_source": "documented", "invalid": 255, "comment_en": "Engine oil temperature", "comment_pt": "Temperatura do óleo do motor", "categories": ["oil_temp"]}, {"name": "FILTERED_FUEL_LEVEL", "bits": "4.7-4.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Filtered fuel level", "comment_pt": "Nível de combustível filtrado", "categories": ["fuel_level"]}]},
+    {"id": "0x162", "key": "162", "name": "CD_CHANGER_STATUS", "type": "can", "length": 7, "period": ["100ms", "trigger"], "senders": ["CDC", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "CDC_DOOR_STATUS", "bits": "3.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "CD changer door status", "comment_pt": "Estado da porta do leitor de CDs", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}]},
+    {"id": "0x167", "key": "167", "name": "EMF_CONTROL_DATA", "type": "can", "length": 8, "period": ["100ms", "trigger"], "senders": ["EMF", "BTEL", "CMB", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "TOTAL_MILEAGE_FOR_TRIP", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.5, "offset": 0, "units": "km", "min": 0, "max": 10000, "range_source": "documented", "invalid": 65535, "comment_en": "Total trip mileage", "comment_pt": "Quilometragem total do trajeto", "categories": ["trip", "odometer"]}]},
+    {"id": "0x16D", "key": "16D", "name": "CLIMATE_COMPRESSOR_STATUS", "type": "can", "length": 8, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "AIR_CONDITIONER_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Climate control functional state (activated)", "comment_pt": "Estado funcional do ar condicionado (ativado)", "values": {"0x00": "Not activated", "0x01": "Activated"}, "categories": ["climate"]}, {"name": "AC_ENABLED_STATUS", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "A/C compressor authorisation (AC/OUT)", "comment_pt": "Autorização do compressor de ar condicionado (AC/OUT)", "values": {"0x00": "Not allowed", "0x01": "Allowed"}, "categories": ["climate"]}, {"name": "AC_MANAGEMENT_STATUS", "bits": "2.4-2.3", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Climate management state (refrigerant loop low/high safety)", "comment_pt": "Estado da gestão do ar condicionado (segurança de baixa/alta pressão do circuito frigorífico)", "values": {"0x00": "OK", "0x01": "Low-pressure safety active", "0x02": "High safety active", "0x03": "Invalid"}, "categories": ["climate"]}, {"name": "AC_LAMP_STATUS", "bits": "6.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "AC (air conditioning) indicator lighting", "comment_pt": "Acendimento do testemunho AC (ar condicionado)", "values": {"0x00": "No ignition", "0x01": "Ignition"}, "categories": ["climate"]}]},
+    {"id": "0x195", "key": "195", "name": "PASSENGER_DOOR_LOCK_STATUS", "type": "can", "length": 2, "period": ["1000ms", "trigger"], "senders": ["EDP_C"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "PASSENGER_DOOR_OPEN_CONTACT", "bits": "1.3-1.2", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Open door contact status", "comment_pt": "Estado do contacto de porta aberta", "values": {"0x00": "Undefined", "0x01": "Door closed", "0x02": "Door open", "0x03": "Invalid"}, "categories": ["doors"]}]},
+    {"id": "0x1A8", "key": "1A8", "name": "SPEED_CONTROL", "type": "can", "length": 8, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "ODOMETER_PARTIAL", "bits": "6.7-8.0", "width_bits": 24, "type": "uint", "factor": 0.001, "offset": 0, "units": "km", "min": 0, "max": 16777.214, "range_source": "documented", "invalid": 16777215, "comment_en": "Partial odometer (trip meter)", "comment_pt": "Conta-quilómetros parcial (diário de viagem)", "categories": ["odometer"]}]},
+    {"id": "0x1AD", "key": "1AD", "name": "REAR_CLIMATE_MOTOR_COMMAND", "type": "can", "length": 3, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "REAR_BLOWER_MOTOR_SETPOINT", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Rear blower motor setpoint", "comment_pt": "Consigna do motor do ventilador traseiro", "categories": ["climate"]}]},
+    {"id": "0x1B4", "key": "1B4", "name": "VEHICLE_DYNAMICS_WHEELS_2", "type": "can", "length": 5, "period": ["100ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "VEHICLE_SPEED_WHEEL_SENSORS", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "invalid": 65535, "comment_en": "Vehicle speed (wheel sensors)", "comment_pt": "Velocidade do veículo (sensores de roda)", "categories": ["vehicle_speed"]}, {"name": "ODOMETER_WHEEL_SENSOR", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "m", "min": 0, "max": 6553.5, "range_source": "documented", "comment_en": "Odometer distance, from wheel sensors", "comment_pt": "Distância odométrica, medida pelos sensores de roda", "categories": ["odometer"]}]},
+    {"id": "0x1D0", "key": "1D0", "name": "CLIM_STATUS", "type": "can", "length": 7, "period": ["500ms", "trigger"], "senders": ["CLIM_AV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "AC_REQUEST", "bits": "1.2-1.0", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "A/C mode request (auto comfort, auto visibility, off)", "comment_pt": "Pedido de modo de climatização (auto conforto, auto visibilidade, desligado)", "values": {"0x00": "Auto comfort", "0x01": "Auto visibility", "0x02": "Off"}, "categories": ["climate"]}]},
+    {"id": "0x1D5", "key": "1D5", "name": "REAR_RIGHT_DOOR_LOCK_STATUS", "type": "can", "length": 2, "period": ["1000ms", "trigger"], "senders": [], "sender_in_t7": null, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_RIGHT_DOOR_OPEN_CONTACT", "bits": "1.3-1.2", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Open door contact status", "comment_pt": "Estado do contacto de porta aberta", "values": {"0x00": "Undefined", "0x01": "Door closed", "0x02": "Door open", "0x03": "Invalid"}, "categories": ["doors"]}]},
+    {"id": "0x1E6", "key": "1E6", "name": "SAM_MODULE_COMMAND", "type": "can", "length": 2, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "DEFROST_IN_PROGRESS", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Defrosting in progress", "comment_pt": "Descongelação em curso", "values": {"0x00": "No defrosting in progress", "0x01": "Defrosting in progress"}, "categories": ["climate"]}]},
+    {"id": "0x210", "key": "210", "name": "CLIMATE_REQUEST", "type": "can", "length": 6, "period": ["100ms", "trigger"], "senders": ["CLIM_AV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "AC_REQUEST_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Air conditioning requested (A/C button)", "comment_pt": "Ar condicionado solicitado (botão A/C)", "values": {"0x00": "Not requested", "0x01": "Requested"}, "categories": ["climate"]}, {"name": "BLOWER_SPEED", "bits": "5.4-5.2", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Blower (heater fan) speed", "comment_pt": "Velocidade do ventilador de aquecimento/ventilação", "values": {"0x00": "Speed 0", "0x01": "Speed 1", "0x02": "Speed 2", "0x03": "Speed 3", "0x04": "Speed 4", "0x05": "Speed 5", "0x06": "Speed 6", "0x07": "Invalid"}, "categories": ["climate"]}, {"name": "AC_AIR_INLET_POSITION", "bits": "5.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Air inlet position (fresh air or recirculation)", "comment_pt": "Posição da entrada de ar (ar exterior ou recirculação)", "values": {"0x00": "Fresh air or partial recirculation", "0x01": "Recirculation"}, "categories": ["climate"]}, {"name": "AC_DISTRIBUTION_POSITION", "bits": "5.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Position of the air distribution control (defrost position or not)", "comment_pt": "Posição do comando de distribuição de ar (posição de descongelação ou não)", "values": {"0x00": "Position other than defrost", "0x01": "Defrost position"}, "categories": ["climate"]}, {"name": "AC_TEMPERATURE_SETPOINT", "bits": "6.4-6.0", "width_bits": 5, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Climate control temperature setpoint", "comment_pt": "Consigna de temperatura do ar condicionado", "values": {"0x00": "Local", "0x01": "15°C or 58°F", "0x02": "16 °C or 60 °F", "0x03": "17°C or 62°F", "0x04": "18°C or 64°F", "0x05": "19°C or 66°F", "0x06": "19.5 °C or 67 °F", "0x07": "20 °C or 68 °F", "0x08": "20.5 °C or 69 °F", "0x09": "21°C or 70°F", "0x0A": "21.5 °C or 71 °F", "0x0B": "22°C or 72°F", "0x0C": "22.5°C or 73°F", "0x0D": "23 °C or 74 °F", "0x0E": "23.5°C or 75°F", "0x0F": "24 °C or 76 °F", "0x10": "24.5°C or 77°F", "0x11": "25 °C or 78 °F", "0x12": "26 °C or 80 °F", "0x13": "27°C or 82°F", "0x14": "28°C or 84°F", "0x15": "29 °C or 86 °F", "0x16": "HI"}, "categories": ["climate"]}]},
+    {"id": "0x217", "key": "217", "name": "ODOMETER_STATUS", "type": "can", "length": 8, "period": ["100ms", "trigger"], "senders": ["CMB"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "AC_ON_BUTTON_STATUS", "bits": "4.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "A/C on push-button input", "comment_pt": "Entrada do botão AC/ligado", "values": {"0x00": "Not pressed", "0x01": "Pressed"}, "categories": ["climate"]}]},
+    {"id": "0x21F", "key": "21F", "name": "RADIO_COMMANDS_3", "type": "can", "length": 3, "period": ["100ms", "trigger"], "senders": ["BSI", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "SEEK_UP", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Seek up (search forward) button press", "comment_pt": "Pressão no botão de busca ascendente", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SEEK_DOWN", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Seek down (search backward) button press", "comment_pt": "Pressão no botão de busca descendente", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "OVERFLOW_SCROLL_UP", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Scroll up (SCAN+) counter overflow", "comment_pt": "Estouro do contador de deslocamento para cima (SCAN+)", "values": {"0x00": "Normal", "0x01": "Positive counter overflow"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "OVERFLOW_SCROLL_DOWN", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Scroll down (SCAN-) counter overflow", "comment_pt": "Estouro do contador de deslocamento para baixo (SCAN-)", "values": {"0x00": "Normal", "0x01": "Counter overflow info -"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "VOL_UP", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Volume up button press", "comment_pt": "Pressão no botão Volume+", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "VOL_DOWN", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Volume down button press", "comment_pt": "Pressão no botão Volume-", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SRC", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Mode/phone button press", "comment_pt": "Pressão do botão Modo/Telefone", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "LIST", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "List button press", "comment_pt": "Pressão do botão de lista", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SCROLL", "bits": "2.7-2.0", "width_bits": 8, "type": "sint", "factor": 1, "offset": 0, "units": "step", "min": -128, "max": 127, "range_source": "documented", "comment_en": "SCAN thumbwheel step counter (-128 to +127)", "comment_pt": "Contador de passos da roda SCAN (-128 a +127)", "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}]},
+    {"id": "0x220", "key": "220", "name": "DOOR_STATUS", "type": "can", "length": 2, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "FRONT_LEFT_DOOR_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front left door status", "comment_pt": "Estado da porta dianteira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_RIGHT_DOOR_STATUS", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front right door status", "comment_pt": "Estado da porta dianteira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_LEFT_DOOR_STATUS", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door status", "comment_pt": "Estado da porta traseira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR_STATUS", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door status", "comment_pt": "Estado da porta traseira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "TRUNK_STATUS_USER", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Luggage compartment (boot) status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors", "trunk"], "matched_by": ["frame", "name"]}, {"name": "BONNET_STATUS", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Bonnet status", "comment_pt": "Estado do capot", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors", "hood"], "matched_by": ["frame", "name"]}, {"name": "REAR_WINDOW_STATUS", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear window status", "comment_pt": "Estado do vidro traseiro", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"], "matched_by": ["frame"]}, {"name": "FUEL_CAP", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Fuel cap status", "comment_pt": "Estado da tampa de combustível", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"], "matched_by": ["frame"]}, {"name": "VEHICLE_TYPE", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Vehicle type", "comment_pt": "Tipo de veículo", "values": {"0x00": "5 doors", "0x01": "3 doors"}, "categories": ["doors"], "matched_by": ["frame"]}, {"name": "SPARE_WHEEL_ARM_STATUS", "bits": "2.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Spare wheel carrier arm status", "comment_pt": "Estado do braço da roda sobresselente", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"], "matched_by": ["frame"]}]},
+    {"id": "0x221", "key": "221", "name": "TRIP_GENERAL_INFOS", "type": "can", "length": 7, "period": ["1000ms", "trigger"], "senders": ["BSI", "ICSV"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "CHECK_CONSUMPTION", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Invalid consumption", "comment_pt": "Consumo inválido", "values": {"0x00": "Valid", "0x01": "Invalid"}, "categories": ["trip"], "matched_by": ["frame"]}, {"name": "CHECK_AUTONOMY", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Invalid range", "comment_pt": "Autonomia inválida", "values": {"0x00": "Valid", "0x01": "Invalid"}, "categories": ["trip"], "matched_by": ["frame"]}, {"name": "TRIP_INSTANT_FUEL_CONSUMPTION", "bits": "2.7-3.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "L/100km", "min": 0, "max": 30, "range_source": "documented", "invalid": 65535, "comment_en": "Instantaneous fuel consumption", "comment_pt": "Consumo instantâneo de combustível", "categories": ["fuel_consumption_instant", "trip"]}, {"name": "AUTONOMY", "bits": "4.7-5.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "units": "km", "min": 0, "max": 2000, "range_source": "documented", "invalid": 65535, "comment_en": "Residual range", "comment_pt": "Autonomia residual", "categories": ["range_autonomy", "trip"], "matched_by": ["frame", "name"]}, {"name": "TRIP_DIST_LEFT", "bits": "6.7-7.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "km", "min": 0, "max": 6000, "range_source": "documented", "invalid": 65535, "comment_en": "Distance remaining on the current course", "comment_pt": "Distância restante no trajeto atual", "has_alternatives": true, "categories": ["range_autonomy", "trip"]}]},
+    {"id": "0x227", "key": "227", "name": "PUSH_BUTTON_LED_CONTROL", "type": "can", "length": 5, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "AC_PUSH_LED_CONTROL", "bits": "2.1-2.0", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "AC/ON push button LED lighting request", "comment_pt": "Pedido de acendimento do LED do botão AC/ON", "values": {"0x00": "Off", "0x01": "Steady on", "0x02": "On, blinking", "0x03": "Invalid"}, "categories": ["climate"]}, {"name": "AIR_CONDITIONING_SHUTTER_CONTROL", "bits": "3.3-3.2", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Air conditioning air inlet shutter control request", "comment_pt": "Pedido de controlo da persiana de entrada de ar de climatização", "values": {"0x00": "Outside air", "0x01": "Partial recirculation", "0x02": "Full recirculation", "0x03": "Off"}, "categories": ["climate"]}]},
+    {"id": "0x261", "key": "261", "name": "TRIP_SECOND_INFOS", "type": "can", "length": 7, "period": ["1000ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "MEAN_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "km/h", "min": 0, "max": 250, "range_source": "documented", "invalid": 255, "comment_en": "Average speed of trip 2", "comment_pt": "Velocidade média do trajeto 2", "categories": ["trip", "average_speed"], "matched_by": ["frame", "name"]}, {"name": "TOTAL_DISTANCE", "bits": "2.7-3.0", "width_bits": 16, "type": "enum", "factor": 1, "offset": 0, "units": "km", "invalid": 65535, "comment_en": "Total distance of trip 2", "comment_pt": "Distância acumulada do trajeto 2", "values": {"0xFFFE": "Insufficient distance to perform calculations"}, "categories": ["trip", "odometer", "distance"], "matched_by": ["frame", "name"]}, {"name": "MEAN_CONSUMPTION", "bits": "4.7-5.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "L/100km", "min": 0, "max": 30, "range_source": "documented", "invalid": 65535, "comment_en": "Trip 2 average fuel consumption", "comment_pt": "Consumo médio de combustível do trajeto 2", "categories": ["fuel_consumption_average", "trip"], "matched_by": ["frame", "name"]}, {"name": "TOTAL_TIME", "bits": "6.7-7.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "units": "min", "min": 0, "max": 65534, "range_source": "documented", "invalid": 65535, "comment_en": "Running time since the last reset of trip 2", "comment_pt": "Tempo de condução desde o último reinício do trajeto 2", "categories": ["trip", "trip_time"], "matched_by": ["frame", "name"]}]},
+    {"id": "0x26D", "key": "26D", "name": "STEERING_BRAKE_COUPLING_DATA", "type": "can", "length": 5, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "REAR_LEFT_BLOWER_SETPOINT", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Rear left blower setpoint", "comment_pt": "Consigna do ventilador traseiro esquerdo", "categories": ["climate"]}, {"name": "REAR_RIGHT_BLOWER_SETPOINT", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "%", "min": 0, "max": 100, "range_source": "documented", "invalid": 255, "comment_en": "Rear right blower setpoint", "comment_pt": "Consigna do ventilador traseiro direito", "categories": ["climate"]}]},
+    {"id": "0x2A1", "key": "2A1", "name": "TRIP_FIRST_INFOS", "type": "can", "length": 7, "period": ["1000ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "MEAN_SPEED", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": 0, "units": "km/h", "min": 0, "max": 250, "range_source": "documented", "invalid": 255, "comment_en": "Average speed of trip 1", "comment_pt": "Velocidade média do trajeto 1", "categories": ["trip", "average_speed"], "matched_by": ["frame", "name"]}, {"name": "TOTAL_DISTANCE", "bits": "2.7-3.0", "width_bits": 16, "type": "enum", "factor": 1, "offset": 0, "units": "km", "invalid": 65535, "comment_en": "Total distance of trip 1", "comment_pt": "Distância acumulada do trajeto 1", "values": {"0xFFFE": "Insufficient distance to perform calculations"}, "categories": ["trip", "odometer", "distance"], "matched_by": ["frame", "name"]}, {"name": "MEAN_CONSUMPTION", "bits": "4.7-5.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "L/100km", "min": 0, "max": 30, "range_source": "documented", "invalid": 65535, "comment_en": "Trip 1 average fuel consumption", "comment_pt": "Consumo médio de combustível do trajeto 1", "categories": ["fuel_consumption_average", "trip"], "matched_by": ["frame", "name"]}, {"name": "TOTAL_TIME", "bits": "6.7-7.0", "width_bits": 16, "type": "uint", "factor": 1, "offset": 0, "units": "min", "min": 0, "max": 65534, "range_source": "documented", "invalid": 65535, "comment_en": "Running time since the last reset of trip 1", "comment_pt": "Tempo de condução desde o último reinício do trajeto 1", "categories": ["trip", "trip_time"], "matched_by": ["frame", "name"]}]},
+    {"id": "0x2CC", "key": "2CC", "name": "SLIDING_DOOR_COMMAND_2", "type": "can", "length": 7, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "BSI_DOOR_OPEN_AUTHORIZATION", "bits": "3.7-3.4", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "BSI authorization for power sliding door opening", "comment_pt": "Autorização da BSI para a abertura das portas corrediças elétricas", "values": {"0x00": "not authorization", "0x01": "not authorization", "0x02": "not authorization", "0x03": "not authorization", "0x04": "not authorization", "0x05": "not authorization", "0x06": "not authorization", "0x07": "not authorization", "0x08": "not authorization", "0x09": "not authorization", "0x0A": "Authorization", "0x0B": "not authorization", "0x0C": "not authorization", "0x0D": "not authorization", "0x0E": "not authorization", "0x0F": "not authorization"}, "categories": ["doors"]}, {"name": "BSI_DOOR_MOTOR_AUTHORIZATION", "bits": "3.3-3.0", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "BSI authorization for power sliding door motorization", "comment_pt": "Autorização da BSI para a motorização das portas corrediças elétricas", "values": {"0x00": "not authorization", "0x01": "not authorization", "0x02": "No authorization for the right door, authorization for the left door", "0x03": "not authorization", "0x04": "not authorization", "0x05": "not authorization", "0x06": "not authorization", "0x07": "not authorization", "0x08": "Right-door authorisation, no left-door authorisation", "0x09": "not authorization", "0x0A": "Right and left door authorization", "0x0B": "not authorization", "0x0C": "not authorization", "0x0D": "not authorization", "0x0E": "not authorization", "0x0F": "not authorization"}, "categories": ["doors"]}]},
+    {"id": "0x2D0", "key": "2D0", "name": "REAR_AIR_CONDITIONING_SETPOINTS", "type": "can", "length": 4, "period": ["500ms", "trigger"], "senders": ["CLIM_AV"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_LEFT_BLOWER_SETPOINT", "bits": "1.7-1.4", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Rear left blower control setpoint (auto, 0, +, ++, -)", "comment_pt": "Consigna de comando do ventilador traseiro esquerdo (auto, 0, +, ++, -)", "values": {"0x00": "Automatic", "0x01": "Position 0 (closed)", "0x02": "Position \"+\"", "0x03": "Position \"-\"", "0x04": "Position \"++\"", "0x05": "Position \"--\""}, "categories": ["climate"]}, {"name": "REAR_RIGHT_BLOWER_SETPOINT", "bits": "1.3-1.0", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Rear right blower control setpoint (auto, 0, +, ++, -)", "comment_pt": "Consigna de comando do ventilador traseiro direito (auto, 0, +, ++, -)", "values": {"0x00": "Automatic", "0x01": "Position 0 (closed)", "0x02": "Position \"+\"", "0x03": "Position \"-\"", "0x04": "Position \"++\"", "0x05": "Position \"--\""}, "categories": ["climate"]}]},
+    {"id": "0x2E1", "key": "2E1", "name": "VEHICLE_FUNCTION_CONFIG", "type": "can", "length": 5, "period": ["1000ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "PARKING_AID_STATUS", "bits": "1.7-1.6", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Parking aid function status", "comment_pt": "Estado da função de ajuda ao estacionamento", "values": {"0x00": "Function absent", "0x01": "Function not activated", "0x02": "Coding not specified", "0x03": "Function activated"}, "categories": ["parking_aid"]}, {"name": "DOOR_LOCKING_STATUS", "bits": "2.7-2.6", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Door locking function status", "comment_pt": "Estado da função de bloqueio das portas", "values": {"0x00": "Function absent", "0x01": "Function not activated", "0x02": "Coding not specified", "0x03": "Function activated"}, "categories": ["doors"]}, {"name": "CHILD_SAFETY_REAR_DOORS_STATUS", "bits": "3.7-3.6", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Rear doors child safety lock function status", "comment_pt": "Estado da função de segurança para crianças das portas traseiras", "values": {"0x00": "Function absent", "0x01": "Function not activated", "0x02": "Coding not specified", "0x03": "Function activated"}, "categories": ["doors"]}, {"name": "TRUNK_AND_CONVERTIBLE_ROOF_STATUS", "bits": "3.3-3.1", "width_bits": 3, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Trunk and convertible roof position pictogram", "comment_pt": "Pictograma de posição da bagageira e do tejadilho descapotável", "values": {"0x00": "Pictogram 1: no display", "0x01": "Pictogram 2: Vehicle cut off", "0x02": "Icon 3: boot open and roof open", "0x03": "Pictogram 4: trunk open and roof in the trunk", "0x04": "Icon 5: vehicle as convertible", "0x05": "Pictogram 6: boot open and roof closed", "0x06": "Invalid", "0x07": "Invalid"}, "categories": ["trunk"]}]},
+    {"id": "0x317", "key": "317", "name": "CMB_CONFIG", "type": "can", "length": 8, "period": ["1000ms"], "senders": ["CMB", "BCD"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "INDICATOR_DOORS_OPEN_PRESENT", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Door open indicator light fitted", "comment_pt": "Testemunho luminoso de portas abertas instalado", "values": {"0x00": "Lamp absent", "0x01": "Lamp present"}, "categories": ["doors"]}]},
+    {"id": "0x3A7", "key": "3A7", "name": "MAINTENANCE_STATUS", "type": "can", "length": 8, "period": ["500ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "DISTANCE", "bits": "4.7-5.0", "width_bits": 16, "type": "uint", "factor": 20, "offset": 0, "units": "km", "min": 0, "max": 140000, "range_source": "documented", "invalid": 65535, "comment_en": "Mileage before maintenance", "comment_pt": "Quilometragem até à manutenção", "categories": ["distance"]}]},
+    {"id": "0x3E5", "key": "3E5", "name": "RADIO_STATUS_PANEL_2", "type": "can", "length": 6, "period": ["500ms", "trigger"], "senders": ["ICSV", "RAD", "CDC"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "TRIP", "bits": "2.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "\"Trip computer\" button of the CDT", "comment_pt": "Botão \"Ordenador de bordo\" do CDT", "values": {"0x00": "Key not activated", "0x01": "Button activated"}, "categories": ["trip"]}]}
+   ]
+  },
+  "LS.CAR": {
+   "protocol": "CAN",
+   "bitrate_kbps": 125,
+   "display_name_en": "Body",
+   "defined_in": "AEE2004.full",
+   "messages_total": 141,
+   "messages_from_parent": 113,
+   "messages_overriding_parent": 21,
+   "candidate_messages": 21,
+   "candidate_signals": 71,
+   "messages": [
+    {"id": "0x000", "key": "000_SLIDING_DOOR_COMMAND", "name": "SLIDING_DOOR_COMMAND", "type": "can", "length": 2, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "REAR_LEFT_DOOR", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door contact information (unused on this application)", "comment_pt": "Informação de contacto da porta traseira esquerda (não utilizada nesta aplicação)", "values": {"0x00": "Contact open (door closed)", "0x01": "Contact closed (door open)"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door contact information (unused on this application)", "comment_pt": "Informação de contacto da porta traseira direita (não utilizada nesta aplicação)", "values": {"0x00": "Contact open (door closed)", "0x01": "Contact closed (door open)"}, "categories": ["doors"]}]},
+    {"id": "0x007", "key": "007", "name": "ENGINE_BAY_BOX_COMMAND", "type": "can", "length": 8, "period": ["100ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "AC_BLOWER_STATUS", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Air conditioning blower active status", "comment_pt": "Estado de ativação do ventilador do ar condicionado", "values": {"0x00": "Off", "0x01": "Activated"}, "categories": ["climate"]}, {"name": "AC_COMPRESSOR_PWM_DUTY", "bits": "2.7-2.0", "width_bits": 8, "type": "enum", "factor": 1, "offset": 0, "units": "%", "invalid": 255, "comment_en": "Duty factor of the PWM signal for the air conditioning compressor capacity (constant frequency 400 Hz)", "comment_pt": "Fator de trabalho do sinal PWM da cilindrada do compressor de ar condicionado (frequência constante 400 Hz)", "values": {"0x00": "Initial setpoint"}, "categories": ["climate"]}]},
+    {"id": "0x082", "key": "082", "name": "STEERING_COLUMN_SIGNAL_COMMAND", "type": "can", "length": 3, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "SIDELIGHTS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Side marker lights telltale lit", "comment_pt": "Indicador luminoso das luzes de presença aceso", "values": {"0x00": "Position lights off", "0x01": "Position (side) lights on"}, "categories": ["lights"]}, {"name": "LOW_BEAM", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Low beam telltale lit", "comment_pt": "Indicador luminoso das luzes de cruzamento aceso", "values": {"0x00": "Low beam off", "0x01": "Low beam on"}, "categories": ["headlights"]}, {"name": "FRONT_FOG_LIGHTS", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front fog light telltale lit", "comment_pt": "Indicador luminoso do farol de nevoeiro dianteiro aceso", "values": {"0x00": "Front fog lights off", "0x01": "Front fog lights on"}, "categories": ["headlights"]}, {"name": "REAR_FOG_LIGHTS", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear fog light telltale lit", "comment_pt": "Indicador luminoso do farolim de nevoeiro traseiro aceso", "values": {"0x00": "Rear fog lights off", "0x01": "Rear fog lights on"}, "categories": ["headlights", "lights"]}]},
+    {"id": "0x094", "key": "094", "name": "STEERING_COLUMN_SWITCHES", "type": "can", "length": 7, "period": ["100ms", "trigger"], "senders": ["HDC"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "STEERING_WHEEL_LEFT_PUSH", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left push button", "comment_pt": "Botão Push esquerdo", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "TURN_INDICATOR_SWITCH_REQUEST", "bits": "3.7-3.6", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Turn signal lamp control request", "comment_pt": "Pedido de comando dos piscas", "values": {"0x00": "Off", "0x01": "Left indicator", "0x02": "Right indicator", "0x03": "Invalid"}, "categories": ["turn_signals"]}, {"name": "STEERING_WHEEL_PUSH_BUTTONS", "bits": "7.3-7.0", "width_bits": 4, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Push button(s) pressed on the steering wheel", "comment_pt": "Botão(ões) premido(s) no volante", "values": {"0x00": "Push button(s) not enabled", "0x01": "F1 push button", "0x02": "Push button F2", "0x04": "F3 push button", "0x08": "Button F4"}, "categories": ["steering_wheel_controls"]}]},
+    {"id": "0x099", "key": "099", "name": "ENGINE_BAY_BOX_STATUS", "type": "can", "length": 8, "period": ["100ms", "trigger"], "senders": ["BSM", "BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "REVERSE_GEAR_STATE", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Reverse gear engagement state", "comment_pt": "Estado de engate da marcha-atrás", "values": {"0x00": "Reverse not engaged", "0x01": "Reverse engaged"}, "categories": ["reverse_gear"]}, {"name": "ENGINE_OIL_TEMPERATURE", "bits": "5.7-5.0", "width_bits": 8, "type": "enum", "factor": 0.1, "offset": 0, "units": "Ohm", "invalid": 255, "comment_en": "Engine oil temperature", "comment_pt": "Temperatura do óleo do motor", "values": {"0xFE": "Reserved (sensor not present)"}, "categories": ["oil_temp"]}]},
+    {"id": "0x0A2", "key": "0A2", "name": "STEERING_WHEEL_COMMANDS", "type": "can", "length": 5, "period": ["100ms", "trigger"], "senders": ["HDC"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "STEERING_WHEEL_VALIDATION_BUTTON", "bits": "2.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Validation button (steering wheel remote)", "comment_pt": "Botão de validação (comando no volante)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_ESCAPE_BUTTON", "bits": "2.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Steering wheel designator escape key.", "comment_pt": "Tecla de saída do designador no volante.", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_MODE_BUTTON", "bits": "2.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Mode button (steering wheel remote)", "comment_pt": "Botão de modo (comando no volante)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "STEERING_WHEEL_LEFT_PUSH", "bits": "2.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left push button", "comment_pt": "Botão Push esquerdo", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"]}, {"name": "CMB_VALIDATION_BUTTON", "bits": "5.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Validation button (instrument cluster)", "comment_pt": "Botão de validação (quadro de instrumentos)", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "CMB_ESCAPE_BUTTON", "bits": "5.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Instrument cluster (CMB) designator escape key.", "comment_pt": "Tecla de saída do designador do quadro de instrumentos (CMB).", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}]},
+    {"id": "0x0B6", "key": "0B6", "name": "FAST_BSI_DATA", "type": "can", "length": 8, "period": ["50ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "RPM", "bits": "1.7-2.0", "width_bits": 16, "type": "uint", "factor": 0.125, "offset": 0, "units": "rpm", "min": 0, "max": 8191.75, "range_source": "documented", "invalid": 65535, "comment_en": "Engine speed, 0.125 rpm per bit; invalid when all bits set", "comment_pt": "Regime do motor, resolução 0,125 rpm; inválido se todos os bits estiverem a 1", "categories": ["engine_rpm"]}, {"name": "SPEED", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "invalid": 65535, "comment_en": "Instantaneous vehicle speed (average of the driven wheels)", "comment_pt": "Velocidade instantânea do veículo (média das rodas motrizes)", "categories": ["vehicle_speed"]}, {"name": "DISTANCE_TRAVELLED", "bits": "5.7-6.0", "width_bits": 16, "type": "uint", "factor": 0.1, "offset": 0, "units": "m", "min": 0, "max": 6553.5, "range_source": "computed", "comment_en": "Rolling distance counter, 0.1 m per bit, wraps after 0xFFFF (6553.5 m); no invalid value, frozen when unknown", "comment_pt": "Contador acumulativo de distância, 0,1 m por bit, reinicia após 0xFFFF (6553,5 m); sem valor inválido, fica fixo se desconhecido", "categories": ["odometer", "distance"]}, {"name": "FUEL_CONSUMPTION", "bits": "7.7-7.0", "width_bits": 8, "type": "uint", "factor": 80, "offset": 0, "units": "mm3", "min": 0, "max": 20400, "range_source": "computed", "comment_en": "Rolling fuel consumption counter, 80 mm3 per bit, wraps at 20400 mm3; no invalid value, frozen when unknown", "comment_pt": "Contador cumulativo de consumo de combustível, 80 mm3 por bit, reinicia aos 20400 mm3; sem valor inválido, congelado se desconhecido", "categories": ["fuel_consumption_instant"]}]},
+    {"id": "0x0D3", "key": "0D3", "name": "ALARM_ACTIVATION", "type": "can", "length": 2, "period": ["trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "IGNITION_ON", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Ignition-switched supply present", "comment_pt": "Presença de alimentação pós-contacto", "values": {"0x00": "Absent", "0x01": "Present"}, "categories": ["ignition"]}]},
+    {"id": "0x0DC", "key": "0DC", "name": "REAR_BODY_STATUS_2", "type": "can", "length": 3, "period": ["100ms", "trigger"], "senders": ["BSR"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "TRUNK_LOCK_EXTERNAL_REQUEST", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "External trunk locking request", "comment_pt": "Pedido exterior de bloqueio da bagageira", "values": {"0x00": "No request", "0x01": "External locking requested"}, "categories": ["trunk"]}, {"name": "TRUNK_OPEN_CONTACT", "bits": "2.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Trunk open contact", "comment_pt": "Contacto de mala aberta", "values": {"0x00": "Trunk closed", "0x01": "Trunk open"}, "categories": ["trunk"]}, {"name": "REVERSE_LAMPS_STATE", "bits": "2.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Reversing lamps state", "comment_pt": "Estado das luzes de marcha-atrás", "values": {"0x00": "Off", "0x01": "On"}, "categories": ["lights", "reverse_gear"]}]},
+    {"id": "0x0DE", "key": "0DE", "name": "ALARM_EVENT", "type": "can", "length": 3, "period": ["trigger"], "senders": [], "sender_in_t7": null, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "BONNET_OPEN", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Bonnet opening", "comment_pt": "Abertura do capô", "values": {"0x00": "Bonnet closed", "0x01": "Bonnet open"}, "categories": ["hood"]}, {"name": "HAZARD_LAMPS_REQUEST", "bits": "3.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Break-in detected: request to flash the hazard lamps (visual indication only)", "comment_pt": "Deteção de intrusão: pedido de acendimento dos piscas de emergência (indicação visual apenas)", "values": {"0x00": "No request", "0x01": "Hazard-warning request"}, "categories": ["turn_signals"]}]},
+    {"id": "0x0F6", "key": "0F6", "name": "BSI_SLOW_DATA", "type": "can", "length": 8, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "MAIN_STATUS", "bits": "1.4-1.3", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Vehicle electrical system main state", "comment_pt": "Estado principal do sistema elétrico do veículo", "values": {"0x00": "Off", "0x01": "Ignition on", "0x02": "DEM (starter)"}, "categories": ["ignition"]}, {"name": "COOLANT_TEMPERATURE", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 1, "offset": -40, "units": "°C", "min": -40, "max": 210, "range_source": "documented", "invalid": 255, "comment_en": "Engine coolant temperature, T = N - 40 °C; invalid when all bits set", "comment_pt": "Temperatura do líquido de refrigeração do motor, T = N - 40 °C; inválido se todos os bits estiverem a 1", "categories": ["coolant_temp"]}, {"name": "TOTAL_MILEAGE", "bits": "3.7-5.0", "width_bits": 24, "type": "uint", "factor": 0.1, "offset": 0, "units": "km", "min": 0, "max": 1677721.4, "range_source": "documented", "invalid": 16777215, "comment_en": "Vehicle odometer, 0.1 km per bit; invalid when all bits set", "comment_pt": "Conta-quilómetros do veículo, 0,1 km por bit; inválido quando todos os bits estão definidos", "categories": ["odometer"]}, {"name": "EXTERNAL_TEMPERATURE", "bits": "6.7-6.0", "width_bits": 8, "type": "enum", "factor": 0.5, "offset": -40, "units": "°C", "invalid": 255, "comment_en": "Outside temperature, T = N/2 - 40 °C; specific codes indicate sensor absent or unmanaged", "comment_pt": "Temperatura exterior, T = N/2 - 40 °C; códigos específicos para sensor ausente ou código não gerido", "values": {"0xFB": "No code", "0xFC": "No code", "0xFD": "Unmanaged sensor code", "0xFE": "No sensor"}, "categories": ["outside_temp"]}, {"name": "EXTERNAL_FILTERED_TEMPERATURE", "bits": "7.7-7.0", "width_bits": 8, "type": "enum", "factor": 0.5, "offset": -40, "units": "°C", "invalid": 255, "comment_en": "Filtered outside temperature", "comment_pt": "Temperatura exterior filtrada", "values": {"0xFD": "Sensor absent"}, "categories": ["outside_temp"]}, {"name": "REVERSE_STATUS", "bits": "8.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Reverse gear state", "comment_pt": "Estado da marcha-atrás", "values": {"0x00": "Reverse not engaged", "0x01": "Reverse engaged"}, "categories": ["reverse_gear"]}, {"name": "BLINKERS_STATUS", "bits": "8.1-8.0", "width_bits": 2, "type": "enum", "factor": 1, "offset": 0, "comment_en": "Turn indicator state", "comment_pt": "Estado dos piscas", "values": {"0x00": "Indicator not active", "0x01": "Right indicator active", "0x02": "Left indicator active", "0x03": "Left and right indicators both active"}, "categories": ["turn_signals"]}]},
+    {"id": "0x108", "key": "108", "name": "CMM_VERSION", "type": "can", "length": 1, "period": ["200ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "TRUNK_LOCKING_STATE", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Boot/trunk locking state", "comment_pt": "Estado de bloqueio da mala", "values": {"0x00": "Locked", "0x01": "Unlocked"}, "categories": ["trunk"]}]},
+    {"id": "0x10A", "key": "10A", "name": "SHIFT_BY_WIRE_VERSION", "type": "can", "length": 2, "period": ["100ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "AC_ACTIVE", "bits": "2.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Air conditioning active", "comment_pt": "Ar condicionado ativo", "values": {"0x00": "Inactive", "0x01": "Active"}, "categories": ["climate"]}]},
+    {"id": "0x113", "key": "113", "name": "PARKING_BRAKE_VERSION", "type": "can", "length": 3, "period": ["200ms"], "senders": ["ALARM"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "BONNET_OPEN", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Bonnet opening", "comment_pt": "Abertura do capô", "values": {"0x00": "Bonnet closed", "0x01": "Bonnet open"}, "categories": ["hood"]}, {"name": "HAZARD_LAMPS_REQUEST", "bits": "3.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Break-in detected: request to flash the hazard lamps (visual indication only)", "comment_pt": "Deteção de intrusão: pedido de acendimento dos piscas de emergência (indicação visual apenas)", "values": {"0x00": "No request", "0x01": "Hazard lights request"}, "categories": ["turn_signals"]}]},
+    {"id": "0x14C", "key": "14C", "name": "CENTRAL_LOCKING_WINDOW_COMMAND", "type": "can", "length": 5, "period": ["100ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "FRONT_LEFT_DOOR_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front left door status", "comment_pt": "Estado da porta dianteira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_RIGHT_DOOR_STATUS", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front right door status", "comment_pt": "Estado da porta dianteira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_LEFT_DOOR_STATUS", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door status", "comment_pt": "Estado da porta traseira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR_STATUS", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door status", "comment_pt": "Estado da porta traseira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "TRUNK_STATUS_USER", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Luggage compartment (boot) status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}]},
+    {"id": "0x18C", "key": "18C", "name": "SEATBELT_REMINDER_SEQUENCE_STATE", "type": "can", "length": 1, "period": ["1000ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": false, "signals": [{"name": "LOW_BEAM", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Low beam telltale lit", "comment_pt": "Indicador luminoso das luzes de cruzamento aceso", "values": {"0x00": "Low beam off", "0x01": "Low beam on"}, "categories": ["headlights"]}, {"name": "FRONT_FOG_LIGHTS", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front fog light telltale lit", "comment_pt": "Indicador luminoso do farol de nevoeiro dianteiro aceso", "values": {"0x00": "Front fog lights off", "0x01": "Front fog lights on"}, "categories": ["headlights"]}, {"name": "RIGHT_INDICATOR_LIGHT_REQUEST", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Right turn indicator light on/off request", "comment_pt": "Pedido de acendimento do testemunho de pisca-pisca direito", "values": {"0x00": "Indicator off", "0x01": "Telltale on"}, "categories": ["turn_signals"]}, {"name": "LEFT_INDICATOR_LIGHT_REQUEST", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Left turn indicator light on/off request", "comment_pt": "Pedido de acendimento do testemunho de pisca-pisca esquerdo", "values": {"0x00": "Indicator off", "0x01": "Telltale on"}, "categories": ["turn_signals"]}, {"name": "POSITION_LIGHT_INDICATOR_STATE", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Position (side) light indicator state", "comment_pt": "Estado do testemunho das luzes de presença", "values": {"0x00": "Indicator off", "0x01": "Telltale on"}, "categories": ["lights"]}]},
+    {"id": "0x21E", "key": "21E", "name": "ALARM_PERIMETER_ALERT", "type": "can", "length": 1, "period": ["500ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "BONNET_STATUS", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Bonnet status", "comment_pt": "Estado do capot", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["hood"]}, {"name": "TRUNK_STATUS_USER", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Luggage compartment (boot) status", "comment_pt": "Estado da mala", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["trunk"]}, {"name": "REAR_LEFT_DOOR_STATUS", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear left door status", "comment_pt": "Estado da porta traseira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "REAR_RIGHT_DOOR_STATUS", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Rear right door status", "comment_pt": "Estado da porta traseira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_RIGHT_DOOR_STATUS", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front right door status", "comment_pt": "Estado da porta dianteira direita", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}, {"name": "FRONT_LEFT_DOOR_STATUS", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Front left door status", "comment_pt": "Estado da porta dianteira esquerda", "values": {"0x00": "Closed", "0x01": "Open"}, "categories": ["doors"]}]},
+    {"id": "0x21F", "key": "21F", "name": "RADIO_COMMANDS_3", "type": "can", "length": 3, "period": ["100ms", "trigger"], "senders": ["HDC"], "sender_in_t7": true, "defined_in": "AEE2004.ev", "overrides_parent": true, "signals": [{"name": "SEEK_UP", "bits": "1.7", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Seek up (search forward) button press", "comment_pt": "Pressão no botão de busca ascendente", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SEEK_DOWN", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Seek down (search backward) button press", "comment_pt": "Pressão no botão de busca descendente", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "OVERFLOW_SCROLL_UP", "bits": "1.5", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Scroll up (SCAN+) counter overflow", "comment_pt": "Estouro do contador de deslocamento para cima (SCAN+)", "values": {"0x00": "Normal", "0x01": "Positive counter overflow"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "OVERFLOW_SCROLL_DOWN", "bits": "1.4", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Scroll down (SCAN-) counter overflow", "comment_pt": "Estouro do contador de deslocamento para baixo (SCAN-)", "values": {"0x00": "Normal", "0x01": "Counter overflow info -"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "VOL_UP", "bits": "1.3", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Volume up button press", "comment_pt": "Pressão no botão Volume+", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "VOL_DOWN", "bits": "1.2", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Volume down button press", "comment_pt": "Pressão no botão Volume-", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SRC", "bits": "1.1", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Mode/phone button press", "comment_pt": "Pressão do botão Modo/Telefone", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "LIST", "bits": "1.0", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "List button press", "comment_pt": "Pressão do botão de lista", "values": {"0x00": "Command not activated", "0x01": "Command active"}, "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}, {"name": "SCROLL", "bits": "2.7-2.0", "width_bits": 8, "type": "sint", "factor": 1, "offset": 0, "min": -128, "max": 127, "range_source": "documented", "comment_en": "SCAN thumbwheel step counter (-128 to +127)", "comment_pt": "Contador de passos da roda SCAN (-128 a +127)", "categories": ["steering_wheel_controls"], "matched_by": ["frame"]}]},
+    {"id": "0x231", "key": "231", "name": "ADDITIVE_SYSTEM_VEHICLE_INFO", "type": "can", "length": 7, "period": ["trigger"], "senders": [], "sender_in_t7": null, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "FUEL_LEVEL_RAW", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 126, "range_source": "documented", "comment_en": "Raw (unfiltered) fuel level", "comment_pt": "Nível de combustível bruto (não filtrado)", "categories": ["fuel_level"]}, {"name": "FUEL_LEVEL_FILTERED", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 126, "range_source": "documented", "comment_en": "Filtered (displayed) fuel level", "comment_pt": "Nível de combustível filtrado (mostrado)", "categories": ["fuel_level"]}, {"name": "SPEED", "bits": "3.7-4.0", "width_bits": 16, "type": "uint", "factor": 0.01, "offset": 0, "units": "km/h", "min": 0, "max": 655.34, "range_source": "documented", "comment_en": "Instantaneous vehicle speed (average of the driven wheels)", "comment_pt": "Velocidade instantânea do veículo (média das rodas motrizes)", "categories": ["vehicle_speed"]}]},
+    {"id": "0x235", "key": "235", "name": "ADDITIVE_SYSTEM_VEHICLE_INFO_2", "type": "can", "length": 4, "period": ["1000ms"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "FUEL_LEVEL_RAW_2", "bits": "1.7-1.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 126, "range_source": "documented", "invalid": 255, "comment_en": "Raw fuel level", "comment_pt": "Nível de combustível bruto", "categories": ["fuel_level"]}, {"name": "FUEL_LEVEL_FILTERED_DISPLAYED", "bits": "2.7-2.0", "width_bits": 8, "type": "uint", "factor": 0.5, "offset": 0, "units": "L", "min": 0, "max": 126, "range_source": "documented", "invalid": 255, "comment_en": "Displayed filtered fuel level", "comment_pt": "Nível de combustível filtrado mostrado", "categories": ["fuel_level"]}]},
+    {"id": "0x44C", "key": "44C", "name": "RF_RECEIVER_JAPAN_STATUS", "type": "can", "length": 1, "period": ["1000ms", "trigger"], "senders": ["BSI"], "sender_in_t7": true, "defined_in": "AEE2004.full", "overrides_parent": false, "signals": [{"name": "IGNITION_ON", "bits": "1.6", "width_bits": 1, "type": "bool", "factor": 1, "offset": 0, "comment_en": "Ignition-on supply present.", "comment_pt": "Alimentação +APC presente.", "values": {"0x01": "Ignition on"}, "categories": ["ignition"]}]}
+   ]
+  }
+ },
+ "coverage_summary": {
+  "requested_total": 36,
+  "found_any": 36,
+  "found_can": 33,
+  "found_diag": 14,
+  "missing": [],
+  "only_diag": [
+   "throttle",
+   "injection_time",
+   "ethanol_percent"
+  ]
+ }
+}

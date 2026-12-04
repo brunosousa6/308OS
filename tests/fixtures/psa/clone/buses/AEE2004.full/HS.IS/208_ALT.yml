@@ -1,0 +1,14 @@
+id: 0x208
+name: 'ENGINE_DATA_ALT'
+type: 'can'
+length: 8
+periodicity: ['trigger']
+senders: ['CMM']
+signals:
+  INTAKE_MANIFOLD_PRESSURE:
+    bits: '1.7-1.0'
+    type: 'uint'
+    factor: 10
+    units: 'mbar'
+    comment:
+      en: 'Intake manifold pressure'

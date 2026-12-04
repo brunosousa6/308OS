@@ -1,0 +1,37 @@
+# FIXTURE SINTETICA (nao e dado do PSA-RE): mesma forma do architectures.yml real, conteudo minimo
+AEE2004:
+  full:
+    comment:
+      en: 'Synthetic full CAN'
+    years: '2004-2018'
+    networks:
+      HS:
+        IS:
+          protocol: 'CAN'
+          bitrate: 500
+          display_name:
+            en: 'Inter-systems'
+      LS:
+        CAR:
+          protocol: 'CAN'
+          bitrate: 125
+          display_name:
+            en: 'Body'
+        CONF:
+          protocol: 'CAN'
+          bitrate: 125
+          display_name:
+            en: 'Comfort'
+    protocols: ['CAN', 'KWP-PSA2000', 'UDS']
+  ev:
+    parent: 'full'
+    comment:
+      en: 'Synthetic 2007 evolution'
+    years: '2007-2018'
+    networks:
+      HS:
+        LAS:
+          protocol: 'CAN'
+          bitrate: 500
+          display_name:
+            en: 'Chassis'
