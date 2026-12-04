@@ -12,12 +12,12 @@
 | Onda | Agente (modelo) | Entrega | Estado |
 |---|---|---|---|
 | 1a | toolkit-developer (Sonnet) | PSA-RE clonado, extrator, `vehicle/psa/*.json`, testes, `PSA_AEE2004EV.md` | [~] |
-| 1b | android-developer (Sonnet) | Perfil T71, 1587 cm³ + migração, L/h, cut-off, FuelLog/calibração, autonomia original×estimada, export/import de Ajustes | [~] |
-| 1c | android-developer (Sonnet) | Open Headunit: clone, `OPEN_HEADUNIT_ARCH.md`, `OpenHeadunitProjection` (Etapa A), ADR-015 | [~] |
-| 2a | Vehicle Dev (Sonnet) | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [ ] |
+| 1b | android-developer (Sonnet) | Perfil T71, 1587 cm³ + migração, L/h, cut-off, FuelLog/calibração, autonomia original×estimada, export/import de Ajustes | [x] a89d6c4 |
+| 1c | android-developer (Sonnet) | Open Headunit: clone, `OPEN_HEADUNIT_ARCH.md`, `OpenHeadunitProjection` (Etapa A), ADR-015 | [x] dd2ed04 |
+| 2a | Vehicle Dev (Sonnet) [~] | Raise 0x33–0x35 → BoardModel (origem "original"), histórico de viagens, manutenção, gráficos de sensores, tela de carroceria | [ ] |
 | 2b | OBD Dev (Sonnet) | Guarda proposta (ATDPN, 09 00/04/0A, 07, 0A) atrás de chave **desligada** até aprovação; `PsaDiagnosticProvider` experimental com fixtures/replay da ME749_EC5; respostas negativas, timeout, frequência; histórico de DTC | [ ] |
 | 2c | code-reviewer (Sonnet) | Revisão da guarda ampliada e do bordo → **0.3.0** | [ ] |
-| 3a | Android Auto Dev (Sonnet, esforço alto) | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [ ] |
+| 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [ ] |
 | 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [ ] |
 | 4b | UI Dev (Sonnet, UI/UX Pro Max) | Home definitiva, central de notificações, configurações rápidas, atalhos, menu de apps, modo condução, 308 com portas/faróis | [ ] |
 | 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, OBD USB, recuperação automática → **0.5.0** | [ ] |
