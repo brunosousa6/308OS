@@ -56,6 +56,8 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 - **Copiar a pasta para `D:\308OS_BACKUP\`** se o pendrive estiver ligado (`python tools/copy_backup.py` não serve: usar cópia simples + conferir SHA-256 do manifest).
 - Análise offline imediata (sem central): procurar `FDT`/`sunxi-package` nos offsets do resumo; extrair o DTB e decodificar com `dtc -I dtb -O dts` no WSL; atualizar `docs/firmware/K2001N_HARDWARE_MATRIX.md` (painel/timings, pinagem, DRAM) e `rom/a10/kernel/sun8i-t3-k2001n.dts`.
 
+> **2026-12-04:** os itens de validação do veículo T71 (identificação, bordo, carroceria, Android Auto, desempenho) estão em `docs/testing/VALIDACAO_FISICA_T71.md` e entram nos passos 5–7. Itens [G] só com a guarda ampliada e aprovada.
+
 ## Passo 5 — (c) testes com o carro parado (≈10 min; usuário no carro)
 1. **Capô:** abrir e fechar; ver o bit 2 do DoorCallBack no Diagnóstico.
 2. **Portas traseiras e porta-malas, uma por vez:** confirmar no aviso (hoje só FL/FR estão confirmadas).

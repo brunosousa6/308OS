@@ -84,3 +84,24 @@ APK estável e versionado; relatório de validação no hardware; ROM 7.1 candid
 
 ## 16. Diretriz final
 Sistema automotivo moderno, estável, recuperável e adequado ao uso diário — não quantidade de código. Modelos caros só quando necessários.
+
+---
+
+# Complemento 1 (2026-12-04) — veículo identificado, PSA-RE, consumo e Android Auto próprio
+
+> Recebido do usuário após os commits `983bc9a`, `d4d8019` e `d9241b6`. Complementa e, onde houver conflito, atualiza as seções acima.
+
+**Veículo de referência** (documento oficial do proprietário: modelo, fabricação, ano/modelo, prefixo de VIN, potência e cilindrada; o resto por cruzamento de referências, com a confiança mantida): Peugeot 308 Active, Peugeot Argentina (El Palomar, provável), fabricação 2014, ano/modelo 2015, mercado Brasil/Mercosul. Geração **T7**, carroceria **T71** (hatch 5 portas), plataforma PF2. Motor **EC5 Flex** (NFN no VIN): 1587 cm³, 4 cilindros, 16 V, aspirado, injeção multiponto, compressão 12,5:1, 78,5 × 82 mm, 122 cv etanol / 115 cv gasolina, 16,4 / 15,5 kgfm. Câmbio provável manual 5 marchas. Tanque nominal 60 L. Arquitetura **AEE2004.ev** (PSA-RE `cars/T7.yml`: HS.IS, LS.CAR, LS.CONF, LIN.LIN2) — hipótese principal; T9/AEE2010 abandonado. ECU provável Bosch ME7.4.9 (família de diagnóstico ME749_EC5; variante ME7.4.9R possível); BSI candidata BSI04EV2 — confirmar por identificação só de leitura. **Fora do Git:** documento, CPF, placa, RENAVAM, nº do motor, VIN completo.
+
+**Diretrizes novas (resumo; texto integral na conversa de 2026-12-04):**
+- §5 PSA-RE: clone local, commit fixado, reaproveitar YAML/sinais/fatores/diag/DTC/DBC; resolver herança AEE2004.ev ↔ AEE2004.full; preservar Apache-2.0 e atribuição.
+- §6 Perfil versionado `peugeot_308_t71_ec5_flex_br_2015` concentra motor, arquitetura, tanque, combustível, módulos, PIDs, sinais, unidades, fatores, limites, origem e confiança. 1587 cm³ no Speed Density; migrar sem sobrescrever ajustes do usuário; nada de parâmetro Peugeot espalhado pela UI.
+- §7 Vehicle API: preservar CAN + OBD simultâneos; avaliar PsaDiagnosticProvider (experimental, só leitura), PsaCanDecoder (capturas passivas), Gps/Estimated/Simulated — sem providers redundantes. Cada métrica: valor, unidade, origem, timestamp, validade, qualidade, confiança, estado (real/estimado/simulado/indisponível). Dado velho não se passa por atual; simulado nunca contamina histórico real.
+- §8–9 Sinais candidatos (motor, bordo, carroceria, diagnóstico) nunca publicados como confirmados sem evidência. Separar 5 origens: CAN PSA, quadros Raise, serviços NWD, OBD-II padrão, diagnóstico PSA. IDs Raise ≠ IDs CAN. Matriz de correlação. 0x33–0x35 seguem; o 308 OS **não envia 0x8F**; autorização do `canapp_debug` preservada.
+- §10 Consumo, por preferência após validação: original do veículo → vazão da ECU → tempo de injeção calibrado → MAF → Speed Density (MAP, rpm, temperatura, 1587 cm³). Considerar flex/mistura, densidade, AFR, VE não constante, lenta, cut-off, temperatura, qualidade. Calibração por abastecimentos. L/h parado e km/L andando. Autonomia original ≠ estimada.
+- §11 Diagnóstico PSA (ME749_EC5): inventário, matriz, decodificadores, fixtures, replay, validação, timeouts, frequência, respostas negativas. Só leitura explicitamente permitida; **expansão da guarda revisada e aprovada antes de teste real**. Proibido: varredura indiscriminada, atuadores, reset, telecodificação, desbloqueio, programação, limpeza de falhas.
+- §12 Android Auto: AGPL-3.0 não obriga APK separado; uso pessoal, obrigações respeitadas. Etapa A `OpenHeadunitProjectionBackend` no ProjectionHub pela API de automação; Etapa B motor incorporado (USB, Wi-Fi, sessão, vídeo, áudio, mic, toque, render; SurfaceView × TextureView; processo único × separado). Sem mexer em certificados/autenticação. HUR fallback até validação. USB primeiro.
+- §13 1.0 e 2.0 independentes; ausência de base pronta para o T3 não encerra a pesquisa; comparação técnica das versões antes da escolha.
+- §14 Roteiro de validação física preparado offline (ECU, BSI, protocolo, PIDs, Raise, painel, consumo, autonomia, nível, volante, BT, AA USB, desempenho, coexistência AA+OBD+música). Interação só parado/bancada; em movimento só coleta passiva.
+- §15 Agentes: PSA Research (Haiku), PSA Decoder / OBD / Android Auto / UI / Firmware (Sonnet), Test Runner e Documentation (Haiku), Architecture Reviewer (Opus).
+- §16 Provar que lint novo derruba o pipeline; arquivar APKs com versão, hash e assinatura; preservar compatibilidade com o APK instalado; exportação/importação das configurações antes de qualquer troca de chave; não gerar chave definitiva nem desinstalar; push só com permissão e privacidade confirmadas.

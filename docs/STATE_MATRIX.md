@@ -8,6 +8,8 @@
 
 **Versão na central:** launcher `0119636c…9a68` (2026-11-30) + OBD/rádio validados em 2026-12-01. **APK pronto, não instalado:** launcher 0.2.0 `10def7a411ae…02ba` (2026-12-04; mesmo código do `5A8626E8…F053`) — substitui todos os intermediários.
 
+**Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
+
 ## A · Estabilidade e desempenho
 | Item | Estado | Evidência | Próximo passo |
 |---|---|---|---|
@@ -40,7 +42,10 @@
 | Viagem NWD pelo logcat (`NwdTripLog`) | 🟣 | desligado por padrão | Central com `canapp_debug` |
 | Consumo estimado por MAP (`SpeedDensity`, VE 0,80) | 🟡 | sem calibração | Calibrar por abastecimentos |
 | Viagem persistente / Trip A-B próprios | 🟡 | `TripEstimator.save/restore` | Central |
-| Histórico de abastecimentos, custo/km, manutenção, falhas (DTC só leitura), gráficos | ⚪ | — | Backlog C |
+| Perfil do veículo, 1587 cm³, L/h parado, FuelLog/calibração, autonomia original × estimada | 🔵 | agente Sonnet (2026-12-04) | — |
+| Inventário PSA-RE AEE2004.ev + ME749_EC5 (extrator, JSON, testes) | 🔵 | agente Sonnet (2026-12-04) | Decodificadores e matriz de correlação |
+| Guarda OBD ampliada (ATDPN, 09 00/04/0A, 07, 0A) | ⚪ proposta | `VALIDACAO_FISICA_T71.md` §0 | Revisão + aprovação do usuário |
+| Manutenção, histórico de falhas, gráficos | ⚪ | — | Backlog C |
 | Matriz de sinais PSA/Raise/OBD | 🟣 parcial | `docs/research/VEHICLE_SIGNAL_MATRIX.md`: 308 I = T7/AEE2004 **provável**; IDs CAN PSA não verificados (PSA-RE Apache-2.0) | Conferir etiqueta do carro; bitmap OBD 01 00/20/40 na visita |
 
 ## D · Áudio, Bluetooth e Android Auto
@@ -54,7 +59,7 @@
 | Player local USB | ⚪ | — | Backlog D |
 | Volume por fonte, ducking GPS, retomada | ⚪ | — | Depende de AudioProvider |
 | Android Auto via HUR (atalho + estado USB) | 🟣 | código; HUR abre pelo filtro USB [confirmado 2026-11-29] | Central com celular |
-| Substituto open source do HUR (open-headunit) | 🟣 pesquisa | `docs/research/ANDROID_AUTO_OPEN_SOURCE.md` (AGPL-3.0; app separado, só intent) | Ler código (ABI, MediaCodec, AOA) |
+| Open Headunit no ProjectionHub (Etapa A) | 🔵 agente Sonnet (2026-12-04) | `docs/research/ANDROID_AUTO_OPEN_SOURCE.md` (AGPL-3.0; app separado, só intent) | Ler código (ABI, MediaCodec, AOA) |
 | Modo aprender do volante | ⚪ | códigos observados (TASKS) | Backlog D |
 
 ## E · Android 7.1 otimizado (ROM enxuta, opção A)
@@ -81,6 +86,6 @@
 |---|---|---|---|
 | Testes Python / PowerShell / JVM | 🟡 | 207 (Linux e Windows) · 184 · 444 | CI |
 | GitHub Actions (Python, pwsh, JVM, lint, APK) | 🟣 | `.github/workflows/ci.yml` (2026-12-04) | Primeiro run verde no GitHub |
-| Lint como portão (baseline) | 🟣 | baselines 87+13, `abortOnError true` | Provar com um problema novo |
+| Lint como portão (baseline) | 🟡 | Provado em 2026-12-04: `NewApi` novo derrubou `lintLauncherDebug` (worktree descartável). Só **erros** derrubam; avisos novos passam | Avaliar `warningsAsErrors` por categoria |
 | Versionamento, assinatura, changelog, reversão | 🟣 | `docs/RELEASE.md` | Decisão sobre chave de release |
 | Procedimento de recuperação real | 🔴 hardware | RECOVERY_PLAN, FEL_RESEARCH | Ensaio na visita |

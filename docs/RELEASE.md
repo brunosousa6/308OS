@@ -32,5 +32,8 @@ O Android só atualiza um app (`adb install -r`) com a **mesma chave**. Consequ�
 4. Configurações ficam em `SharedPreferences` do pacote: sobrevivem a `install -r`; perdem-se em `uninstall` (evitar).
 5. Liberar o OBD antes de reinstalar: broadcast do `ObdReleaseReceiver` (runbook passo 3).
 
-## 5. CI
+## 5. Portão de lint
+Provado em 2026-12-04: uma chamada nova de API 29 (`NewApi`, erro) num worktree descartável fez `lintLauncherDebug` falhar com "Lint found errors in the project; aborting build" (1 erro novo; 2 erros e 84 avisos filtrados pela baseline). **Avisos novos não falham** o build.
+
+## 6. CI
 `.github/workflows/ci.yml`: Python (Ubuntu), PowerShell (Windows: usa o `fake_adb.cmd`), JVM + lint com baseline + `assembleEvalDebug/assembleLauncherDebug` (Ubuntu, JDK 17), APKs e SHA-256 como artefatos (14 dias). Sem segredos.
