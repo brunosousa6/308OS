@@ -163,12 +163,13 @@ public final class BordoScreen extends Screen {
         origin.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
     }
 
+    @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
     private void refresh() {
         if (source == null) return;
         BoardModel model = BoardFeed.get().model();
         boolean sim = false;
         for (int i = 0; i < TILES.length; i++) {
-            BoardModel.Reading r = model.reading(TILES[i]);
+            BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeBest() : model.reading(TILES[i]);   // original ou estimada (rótulo mostra a origem)
             tiles[i].bind(r);
             sim |= r.isSimulated();
         }
@@ -179,7 +180,16 @@ public final class BordoScreen extends Screen {
         gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
         bindText(avgValue, avgOrigin, avg);
         if (avgHint) avgOrigin.setText("Escolha o motor em Ajustes");
-        bindText(instValue, instOrigin, inst);
+        BoardModel.Reading lph = model.reading(BoardModel.Metric.FUEL_LH);
+        if (inst.value == null && lph.value != null) {   // parado: L/h (km/L não existe a 0 km/h); "cut-off" = 0,0 legítimo
+            instValue.setText(lph.display() + " L/h");
+            instValue.setTextColor(ui.p.text);
+            instOrigin.setText(lph.label());
+            instOrigin.setTextColor(ui.p.accent);
+            sim |= lph.isSimulated();
+        } else {
+            bindText(instValue, instOrigin, inst);
+        }
         bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);

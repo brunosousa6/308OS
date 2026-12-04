@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 import java.util.Calendar;
 
-public final class Prefs implements KeyValueStore {
+public final class Prefs implements KeyValueStore.Writable {
     public static final String THEME_DAY = "day", THEME_NIGHT = "night", THEME_AUTO = "auto";
     /** Chave de debug: log compacto de mudanças do CarInfo da NWD (tag 308os.carinfo); sempre ligado no flavor eval. */
     public static final String KEY_CARINFO_LOG = "debug_carinfo_log";
@@ -61,9 +61,30 @@ public final class Prefs implements KeyValueStore {
     public void setAddresses(String home, String work) { putString("addr_home", home); putString("addr_work", work); }
 
     @Override public String getString(String k, String d) { return sp.getString(r(k), d); }
-    public void putString(String k, String v) { sp.edit().putString(w(k), v).apply(); }
+    @Override public void putString(String k, String v) { sp.edit().putString(w(k), v).apply(); }
     @Override public int getInt(String k, int d) { return sp.getInt(r(k), d); }
-    public void putInt(String k, int v) { sp.edit().putInt(w(k), v).apply(); }
+    @Override public void putInt(String k, int v) { sp.edit().putInt(w(k), v).apply(); }
     @Override public boolean getBool(String k, boolean d) { return sp.getBoolean(r(k), d); }
-    public void putBool(String k, boolean v) { sp.edit().putBoolean(w(k), v).apply(); }
+    @Override public void putBool(String k, boolean v) { sp.edit().putBoolean(w(k), v).apply(); }
+
+    /** Cópia crua de TODAS as chaves (sem escopo de perfil), para a exportação das configurações. */
+    public java.util.Map<String, ?> snapshotAll() { return new java.util.HashMap<>(sp.getAll()); }
+
+    /**
+     * Grava chaves cruas (já validadas por {@link SettingsBackup}); tipos aceitos: String, Integer, Long, Float, Boolean.
+     * Não apaga as demais chaves (mescla).
+     */
+    public synchronized void putAllRaw(java.util.Map<String, Object> values) {
+        SharedPreferences.Editor e = sp.edit();
+        for (java.util.Map.Entry<String, Object> en : values.entrySet()) {
+            Object v = en.getValue();
+            if (v instanceof String) e.putString(en.getKey(), (String) v);
+            else if (v instanceof Integer) e.putInt(en.getKey(), (Integer) v);
+            else if (v instanceof Long) e.putLong(en.getKey(), (Long) v);
+            else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
+            else if (v instanceof Boolean) e.putBoolean(en.getKey(), (Boolean) v);
+        }
+        e.apply();
+        profiles = null;   // a lista de perfis pode ter mudado
+    }
 }

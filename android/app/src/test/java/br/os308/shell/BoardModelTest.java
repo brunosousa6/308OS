@@ -396,6 +396,7 @@ public class BoardModelTest {
         BoardModel m = new BoardModel();
         m.update(T0, c);
         for (Metric k : Metric.values()) {
+            if (k.derived) continue;   // consumo parado / autonomia estimada: só existem com ar e nível de combustível
             Reading x = r(m, k);
             assertEquals(k.name(), State.LIVE, x.state);
             assertEquals(k.name(), Origin.SIMULATED, x.origin);

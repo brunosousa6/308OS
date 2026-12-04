@@ -16,7 +16,13 @@ import java.util.List;
  *       inválido => "—" (o consumo instantâneo nunca segura valor antigo).</li>
  *   <li>Valores BRUTOS da NWD (board.*, unidade não declarada) NUNCA viram km/L, km ou autonomia: aparecem apenas como
  *       nota "bruto N (unidade n/d)" quando a métrica fica sem valor.</li>
- *   <li>Autonomia não tem estimativa: sem base validada (tanque e nível de combustível não verificados) fica "—".</li>
+ *   <li>Autonomia: {@link Metric#RANGE} é a ORIGINAL (painel da NWD/CAN; hoje sem fonte ligada) e
+ *       {@link Metric#RANGE_EST} a estimada pelo 308 OS (nível do tanque x tanque do perfil x consumo médio), só com nível
+ *       de combustível válido e média; sem nível = "—", nunca 0. {@link #rangeBest()} escolhe a original e, na falta,
+ *       a estimada (rótulo "Estimado").</li>
+ *   <li>Parado (&lt; 2 km/h, motor girando): consumo em L/h ({@link Metric#FUEL_LH}) estimado pelo ar (MAF ou MAP);
+ *       em deslocamento, km/L. Corte de injeção (heurística {@link FuelCutoff}, premissa) zera o instantâneo, marcado
+ *       "cut-off".</li>
  * </ol>
  * Frescor: um snapshot só vale se tiver até {@link #SNAPSHOT_MAX_AGE_MS} (rules.staleness_ms); o CAN já entrega null +
  * id em {@code stale} quando seu dado passou de 30 s (NwdCanProvider). Perdendo todas as fontes, o último valor continua
@@ -37,7 +43,10 @@ public final class BoardModel {
         SPEED("Velocidade", "km/h", 0, 0, 250, true, "speed_kmh", false),
         RPM("Rotação", "rpm", 0, 0, 7000, true, "rpm", false),
         COOLANT("Temp. do motor", "°C", 0, -40, 150, true, "coolant_temp_c", false),
-        OUTSIDE("Temp. externa", "°C", 0, -40, 60, true, "outside_temp_c", false);
+        OUTSIDE("Temp. externa", "°C", 0, -40, 60, true, "outside_temp_c", false),
+        /** DERIVADAS (só estimativa do 308 OS; sem leitura direta): consumo parado e autonomia estimada. */
+        FUEL_LH("Consumo parado", "L/h", 1, 0, 100, false, "fuel_rate_lh", false, true),
+        RANGE_EST("Autonomia estimada", "km", 0, 0, 2000, true, "autonomy_estimated", false, true);
 
         public final String label, unit, signalId;
         /** Casas decimais (-1 = adaptativo: 0 a partir de 100). */
@@ -47,8 +56,16 @@ public final class BoardModel {
         public final boolean hold;
         /** Valor que, vindo do CAN, é calculado pelo painel da NWD (rótulo "painel"). */
         public final boolean panel;
+        /** Só existe como estimativa do 308 OS (não vem do CAN/OBD): cartões 2x4 e testes de fonte ignoram. */
+        public final boolean derived;
 
         Metric(String label, String unit, int decimals, double min, double max, boolean hold, String signalId, boolean panel) {
+            this(label, unit, decimals, min, max, hold, signalId, panel, false);
+        }
+
+        Metric(String label, String unit, int decimals, double min, double max, boolean hold, String signalId, boolean panel,
+               boolean derived) {
+            this.derived = derived;
             this.label = label;
             this.unit = unit;
             this.decimals = decimals;
@@ -86,9 +103,17 @@ public final class BoardModel {
         public final String rawNote;
         /** Motivo curto quando MISSING e sem nota bruta. */
         public final String why;
+        /** Marca da leitura (ex.: "cut-off" = injeção cortada, valor 0 legítimo); null = nenhuma. */
+        public final String tag;
 
         Reading(Metric metric, Double value, Origin origin, Kind kind, boolean estimated, State state, long ageMs,
                 String rawNote, String why) {
+            this(metric, value, origin, kind, estimated, state, ageMs, rawNote, why, null);
+        }
+
+        Reading(Metric metric, Double value, Origin origin, Kind kind, boolean estimated, State state, long ageMs,
+                String rawNote, String why, String tag) {
+            this.tag = tag;
             this.metric = metric;
             this.value = value;
             this.origin = origin;
@@ -121,7 +146,7 @@ public final class BoardModel {
         public String label() {
             switch (state) {
                 case LIVE:
-                    return originText() + " • " + (estimated ? estimateDetail(metric) : (metric.panel && origin == Origin.CAN) ? "painel" : "ao vivo");
+                    return originText() + " • " + (tag != null ? tag : estimated ? estimateDetail(metric) : (metric.panel && origin == Origin.CAN) ? "painel" : "ao vivo");
                 case STALE:
                     return originText() + " • vencido há " + ageText(ageMs);
                 default:
@@ -136,6 +161,8 @@ public final class BoardModel {
             case INST: return "calculado do motor";
             case AVG: return "viagem local";
             case TRIP: return "trip local";
+            case FUEL_LH: return "calculado do motor";
+            case RANGE_EST: return "nível × média";
             default: return "calculado";
         }
     }
@@ -227,24 +254,24 @@ public final class BoardModel {
             r[m.ordinal()] = direct(m, nowMs, srcs, speedLive);
         }
 
-        // 2) viagem local: velocidade atual (de qualquer fonte) e MAF atual do OBD
-        Double maf = null;
-        boolean mafSim = false;
-        for (Src s : srcs) {
-            Double air = s.kind == Kind.OBD && s.fresh ? airGs(s.s) : null;
-            if (TripEstimator.litersPerHour(air) != null) {
-                maf = air;
-                mafSim = s.simulated;
-                trip.setEthanolPct(ethanol(s.s));   // flex: mistura real (PID 52) quando lida
-                break;
-            }
-        }
-        trip.feed(nowMs, speedLive, maf, speed.state == State.LIVE && (speed.isSimulated() || (maf != null && mafSim)));
+        // 2) viagem local: velocidade atual (de qualquer fonte) e vazão de ar atual do OBD (MAF ou estimada por MAP)
+        FuelNow fn = fuelNow(srcs, speedLive, nowMs);
+        Double maf = fn == null ? null : fn.air;
+        boolean mafSim = fn != null && fn.src.simulated;
+        if (fn != null) trip.setEthanolPct(fn.ethanol);   // flex: mistura real (PID 52) quando lida
+        boolean cutoff = fn != null && fn.cutoff;
+        boolean simFlag = speed.state == State.LIVE && (speed.isSimulated() || (maf != null && mafSim));
+        trip.feed(nowMs, speedLive, maf, simFlag, cutoff);
+        // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
+        Double lhBase = fn != null && fn.sdBased ? fn.lhRaw / veFactor : null;
+        meter.feed(nowMs, speedLive, lhBase, cutoff, simFlag || (fn != null && fn.src.simulated));
 
         // 3) estimativas onde a regra permite, só para o que ficou sem leitura direta
-        r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs);
+        r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
         r[Metric.AVG.ordinal()] = estimateAvg(r[Metric.AVG.ordinal()], nowMs);
         r[Metric.TRIP.ordinal()] = estimateTrip(r[Metric.TRIP.ordinal()], nowMs);
+        r[Metric.FUEL_LH.ordinal()] = fuelRate(fn, speedLive, nowMs);
+        r[Metric.RANGE_EST.ordinal()] = estimateRange(r[Metric.AVG.ordinal()], srcs, nowMs);
 
         // 4) memória do último valor bom e "vencido"
         for (Metric m : Metric.values()) {
@@ -268,10 +295,26 @@ public final class BoardModel {
 
     public void setDisplacementL(Double liters) { displacementL = liters; }
 
+    /** Fator de calibração da VE (1,0 = VE base do perfil, não calibrada). Fora de 0,5..1,5 volta a 1,0. */
+    private double veFactor = 1.0;
+
+    public void setVeFactor(double f) { veFactor = Double.isNaN(f) || f < 0.5 || f > 1.5 ? 1.0 : f; }
+
+    public double veFactor() { return veFactor; }
+
+    /** VE efetiva usada na estimativa por MAP = VE base do perfil x fator de calibração. */
+    public double effectiveVe() { return VehicleProfile.get().num("speed_density.ve_base") * veFactor; }
+
+    private final FuelMeter meter = new FuelMeter();
+
+    /** Contador cumulativo da estimativa (base da calibração por abastecimentos). */
+    public FuelMeter fuelMeter() { return meter; }
+
     /** MAF lido; só quando o carro não o entrega (null), a estimativa por MAP. MAF inválido não é mascarado. */
     private Double airGs(VehicleSnapshot v) {
         if (v.mafGs != null) return Consumption.d(v.mafGs);
-        return SpeedDensity.airGs(Consumption.d(v.mapKpa), Consumption.d(v.rpm), Consumption.d(v.intakeTempC), displacementL);
+        return SpeedDensity.airGs(Consumption.d(v.mapKpa), Consumption.d(v.rpm), Consumption.d(v.intakeTempC), displacementL,
+                effectiveVe());
     }
 
     private static Reading missing(Metric m, String raw, String why) {
@@ -346,18 +389,120 @@ public final class BoardModel {
     }
 
     /** Consumo instantâneo estimado: só OBD com velocidade E MAF válidas, atuais, no mesmo snapshot. */
-    private Reading estimateInst(Reading cur, List<Src> srcs, Double speedLive, long nowMs) {
+    private Reading estimateInst(Reading cur, List<Src> srcs, Double speedLive, long nowMs, FuelNow fn) {
         if (cur.state == State.LIVE) return cur;
         for (Src s : srcs) {
             if (s.kind != Kind.OBD || !s.fresh) continue;
             Double sp = Consumption.d(s.s.speedKmh);
             Double maf = airGs(s.s);
             if (!inRange(Metric.SPEED, sp) || maf == null) continue;
+            if (fn != null && fn.src == s && fn.cutoff) return missing(Metric.INST, null, "cut-off");   // injeção cortada: km/L infinito
             Double l100 = TripEstimator.estimateL100(maf, sp, ethanol(s.s));
             Double kmpl = l100 == null ? null : Consumption.kmPerL(l100, sp);
             if (kmpl != null && inRange(Metric.INST, kmpl)) return live(Metric.INST, s, kmpl, true, nowMs);
         }
         return cur;
+    }
+
+    /** Estado de combustível AGORA, a partir da primeira fonte OBD atual com ar (MAF lido ou estimado por MAP). */
+    private static final class FuelNow {
+        final Src src;
+        final double air;
+        /** L/h pelo ar e pela mistura, ANTES de zerar no corte. */
+        final double lhRaw;
+        final boolean sdBased, cutoff;
+        final Double ethanol, speed, rpm;
+
+        FuelNow(Src src, double air, double lhRaw, boolean sdBased, boolean cutoff, Double ethanol, Double speed, Double rpm) {
+            this.src = src;
+            this.air = air;
+            this.lhRaw = lhRaw;
+            this.sdBased = sdBased;
+            this.cutoff = cutoff;
+            this.ethanol = ethanol;
+            this.speed = speed;
+            this.rpm = rpm;
+        }
+    }
+
+    // snapshots anteriores (por timestamp) só para detectar desaceleração sem borboleta
+    private long decelPrevTs = -1, decelLastTs = -1;
+    private Double decelPrevSpeed, decelLastSpeed;
+
+    private FuelNow fuelNow(List<Src> srcs, Double speedLive, long nowMs) {
+        VehicleProfile prof = VehicleProfile.get();
+        for (Src s : srcs) {
+            if (s.kind != Kind.OBD || !s.fresh) continue;
+            Double air = airGs(s.s);
+            Double eth = ethanol(s.s);
+            Double lh = TripEstimator.litersPerHour(air, eth);
+            if (lh == null) continue;
+            Double sp = Consumption.d(s.s.speedKmh);
+            if (!inRange(Metric.SPEED, sp)) sp = speedLive;
+            // histórico de 2 snapshots distintos (o refresh da tela reaplica o mesmo snapshot: não conta)
+            long ts = s.s.timestampMs;
+            if (ts != decelLastTs) {
+                decelPrevTs = decelLastTs;
+                decelPrevSpeed = decelLastSpeed;
+                decelLastTs = ts;
+                decelLastSpeed = sp;
+            }
+            long dt = decelPrevTs < 0 ? 0 : decelLastTs - decelPrevTs;
+            boolean cut = FuelCutoff.detect(Consumption.d(s.s.rpm), Consumption.d(s.s.mapKpa), Consumption.d(s.s.throttlePct),
+                    sp, decelPrevSpeed, dt, prof);
+            return new FuelNow(s, air, lh, s.s.mafGs == null, cut, eth, sp, Consumption.d(s.s.rpm));
+        }
+        return null;
+    }
+
+    /**
+     * Consumo PARADO em L/h: só com o motor girando (rpm &gt;= engine_running_rpm_min) e velocidade conhecida abaixo de
+     * idle_speed_max_kmh. Corte de injeção => 0,0 legítimo marcado "cut-off". Sem dado suficiente: "—" com o motivo.
+     */
+    private Reading fuelRate(FuelNow fn, Double speedLive, long nowMs) {
+        if (fn == null) return missing(Metric.FUEL_LH, null, anySource ? "sem ar/MAP" : "sem fonte");
+        VehicleProfile prof = VehicleProfile.get();
+        if (fn.speed == null) return missing(Metric.FUEL_LH, null, "sem velocidade");
+        if (fn.speed >= prof.num("consumption.idle_speed_max_kmh")) return missing(Metric.FUEL_LH, null, "em movimento");
+        if (fn.rpm == null || fn.rpm < prof.num("consumption.engine_running_rpm_min")) return missing(Metric.FUEL_LH, null, "motor parado");
+        double v = fn.cutoff ? 0.0 : fn.lhRaw;
+        if (!inRange(Metric.FUEL_LH, v)) return missing(Metric.FUEL_LH, null, "fora da faixa");
+        Origin o = fn.src.simulated ? Origin.SIMULATED : Origin.ESTIMATED;
+        return new Reading(Metric.FUEL_LH, v, o, fn.src.kind, true, State.LIVE, Math.max(0, nowMs - fn.src.s.timestampMs), null, null,
+                fn.cutoff ? "cut-off" : null);
+    }
+
+    /**
+     * Autonomia ESTIMADA = nível (%) x tanque do perfil x consumo médio (km/L). Exige nível de combustível válido (&gt;= 1 %:
+     * 0 % costuma ser sensor sem leitura) em fonte atual E média ao vivo; senão indisponível — nunca 0 por falta de dado.
+     */
+    private Reading estimateRange(Reading avg, List<Src> srcs, long nowMs) {
+        Src lv = null;
+        Double pct = null;
+        for (Src s : srcs) {
+            Double f = Consumption.d(s.s.fuelLevelPct);
+            if (s.fresh && f != null && !f.isNaN() && f >= 1 && f <= 100) { lv = s; pct = f; break; }
+        }
+        if (lv == null) return missing(Metric.RANGE_EST, null, "sem nível de combustível");
+        if (avg.state != State.LIVE || avg.value == null || avg.value <= 0) return missing(Metric.RANGE_EST, null, "sem consumo médio");
+        double km = pct / 100.0 * VehicleProfile.get().tankL() * avg.value;
+        if (!inRange(Metric.RANGE_EST, km)) return missing(Metric.RANGE_EST, null, "fora da faixa");
+        Origin o = lv.simulated || avg.isSimulated() ? Origin.SIMULATED : Origin.ESTIMATED;
+        return new Reading(Metric.RANGE_EST, km, o, lv.kind, true, State.LIVE, Math.max(0, nowMs - lv.s.timestampMs), null, null);
+    }
+
+    /** Autonomia ORIGINAL (painel/CAN da NWD; campo {@code autonomy_original}). Sem fonte ligada hoje: "—". */
+    public Reading autonomyOriginal() { return reading(Metric.RANGE); }
+
+    /** Autonomia ESTIMADA pelo 308 OS ({@code autonomy_estimated}). */
+    public Reading autonomyEstimated() { return reading(Metric.RANGE_EST); }
+
+    /** A original quando houver valor; senão a estimada quando houver; senão a original ("—"). A UI mostra a origem pelo rótulo. */
+    public Reading rangeBest() {
+        Reading o = autonomyOriginal();
+        if (o.value != null) return o;
+        Reading e = autonomyEstimated();
+        return e.value != null ? e : o;
     }
 
     private Reading estimateAvg(Reading cur, long nowMs) {

@@ -575,6 +575,6 @@ public final class MapScreen extends Screen implements LocationListener {
         BoardModel m = BoardFeed.get().model();
         avg.bind(m.reading(BoardModel.Metric.AVG));
         speed.bind(m.reading(BoardModel.Metric.SPEED));
-        range.bind(m.reading(BoardModel.Metric.RANGE));
+        range.bind(m.rangeBest());
     }
 }

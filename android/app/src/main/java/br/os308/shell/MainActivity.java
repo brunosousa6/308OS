@@ -95,6 +95,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
+        br.os308.shell.vehicle.VehicleProfile.load(this);                // perfil do carro (assets); falha => fallback embutido
+        br.os308.shell.vehicle.BoardFeed.migrateEngineCc(prefs);         // 1600 (botão "1.6" antigo) -> 1587, uma única vez
         VehicleApi.get().attach(this);
         br.os308.shell.vehicle.BoardFeed.get().applyEngine(prefs);
         br.os308.shell.vehicle.BoardFeed.get().persistTo(prefs);

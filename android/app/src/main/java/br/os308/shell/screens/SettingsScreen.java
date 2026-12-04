@@ -20,13 +20,19 @@ import br.os308.shell.vehicle.BluetoothTransport;
 import br.os308.shell.vehicle.BtBonded;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.BoardFeed;
+import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.FuelLog;
 import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleProfile;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
 /** Configurações do 308 OS. Campos de texto só com o veículo parado (redução de distração). */
 public final class SettingsScreen extends Screen {
     private EditText home, work;
+    private EditText fuelLiters, fuelOdo, fuelPrice;
+    private boolean fuelFull = true;
+    private TextView fuelSummary, backupInfo, applyVe;
     private TextView moving;
     private LinearLayout sourceBox, btBox;
     private TextView obdStatus;
@@ -82,11 +88,12 @@ public final class SettingsScreen extends Screen {
         buildSourceButtons();
         left.addView(ui.title("Motor (para estimar o consumo)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         LinearLayout eng = ui.row();
-        int[] ccs = {1600, 2000};
+        // 1.6 = a cilindrada do perfil do veículo (1587 cm³, documento oficial); 2.0 fica para outros carros
+        int[] ccs = {BoardFeed.defaultCc(), 2000};
         TextView[] engBtn = new TextView[ccs.length];
         for (int i = 0; i < ccs.length; i++) {
             final int cc = ccs[i];
-            engBtn[i] = ui.button(cc == 1600 ? "1.6" : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, BoardFeed.DEFAULT_CC) == cc, v -> {
+            engBtn[i] = ui.button(i == 0 ? VehicleProfile.get().displacementLabel() : "2.0", host.prefs().getInt(BoardFeed.KEY_ENGINE_CC, BoardFeed.defaultCc()) == cc, v -> {
                 host.prefs().putInt(BoardFeed.KEY_ENGINE_CC, cc);
                 BoardFeed.get().applyEngine(host.prefs());
                 BoardFeed.get().resetTrip();   // a média antiga usava outra cilindrada
@@ -97,12 +104,12 @@ public final class SettingsScreen extends Screen {
         left.addView(eng, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.title("Combustível no tanque"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         LinearLayout fuel = ui.row();
-        int[] pcts = {BoardFeed.FUEL_GASOLINE, BoardFeed.FUEL_MIX, BoardFeed.FUEL_ETHANOL};
+        int[] pcts = {BoardFeed.fuelGasoline(), BoardFeed.fuelMix(), BoardFeed.fuelEthanol()};
         String[] fuelNames = {"Gasolina", "Meio a meio", "Etanol"};
         TextView[] fuelBtn = new TextView[pcts.length];
         for (int i = 0; i < pcts.length; i++) {
             final int pct = pcts[i];
-            fuelBtn[i] = ui.button(fuelNames[i], host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.FUEL_GASOLINE) == pct, v -> {
+            fuelBtn[i] = ui.button(fuelNames[i], host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.fuelGasoline()) == pct, v -> {
                 host.prefs().putInt(BoardFeed.KEY_FUEL, pct);
                 BoardFeed.get().applyEngine(host.prefs());
                 for (int k = 0; k < pcts.length; k++) ui.setPrimary(fuelBtn[k], pcts[k] == pct);
@@ -156,17 +163,162 @@ public final class SettingsScreen extends Screen {
             host.prefs().setAddresses(home.getText().toString(), work.getText().toString());
             Toast.makeText(host, "Salvo", Toast.LENGTH_SHORT).show();
         }), ui.margins(ui.matchW(), 0, 8, 0, 16));
+        buildFuelSection(right);
         right.addView(ui.title("Sistema"));
         right.addView(ui.button("Perfis (quem dirige)", true, v -> host.show("profiles")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Definir 308 OS como tela inicial", true, v -> Apps.start(host, new Intent(Settings.ACTION_HOME_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Configurações do Android", false, v -> Apps.start(host, new Intent(Settings.ACTION_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Ajustes do veículo (NWD)", false, v -> Apps.launch(host, Apps.CAR_SETTING)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Áudio do sistema (NWD)", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.title("Configurações (backup)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        right.addView(ui.button("Exportar configurações", false, v -> exportSettings()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.button("Importar o backup mais recente", false, v -> importSettings()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        backupInfo = ui.label("Arquivo em Android/data/…/files/backup (adb pull). Contém endereços e MACs: não compartilhe.");
+        right.addView(backupInfo, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(ui.label("308 OS Shell " + BuildConfig.VERSION_NAME + " · API mínima 25 · ARMv7"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         ScrollView sr = new ScrollView(ui.ctx());
         sr.addView(right);
         root.addView(sr, Ui.weight(1));
         return root;
+    }
+
+    private EditText numField(String hint) {
+        EditText e = field(hint, "");
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        return e;
+    }
+
+    private static Double parseNum(EditText e) {
+        String t = e.getText().toString().trim().replace(',', '.');
+        if (t.isEmpty()) return null;
+        try {
+            double d = Double.parseDouble(t);
+            return Double.isNaN(d) || Double.isInfinite(d) ? null : Double.valueOf(d);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static String pt(double v, int dec) { return BoardModel.formatDec(v, dec); }
+
+    /** Lançamento de abastecimento (calibra a VE) e resumo; dados simulados nunca entram. */
+    @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
+    private void buildFuelSection(LinearLayout right) {
+        right.addView(ui.title("Abastecimento (calibra o consumo)"), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        fuelLiters = numField("Litros abastecidos");
+        fuelOdo = numField("Hodômetro (km)");
+        fuelPrice = numField("Preço por litro, R$ (opcional)");
+        right.addView(fuelLiters, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(fuelOdo, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(fuelPrice, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        TextView full = ui.button("", fuelFull, null);
+        full.setText(fuelFull ? "Tanque cheio: sim" : "Tanque cheio: não (parcial)");
+        full.setOnClickListener(v -> {
+            fuelFull = !fuelFull;
+            full.setText(fuelFull ? "Tanque cheio: sim" : "Tanque cheio: não (parcial)");
+            ui.setPrimary(full, fuelFull);
+        });
+        right.addView(full, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.button("Registrar abastecimento", true, v -> registerFueling()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.button("Desfazer último lançamento", false, v -> {
+            FuelLog log = BoardFeed.get().fuelLog();
+            if (log != null && log.removeLast()) refreshFuelSummary();
+        }), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        fuelSummary = ui.label("");
+        right.addView(fuelSummary, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        applyVe = ui.button("", false, v -> applyCalibration());
+        right.addView(applyVe, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.button("Voltar a VE ao padrão (sem calibração)", false, v -> {
+            BoardFeed.get().applyVeFactor(host.prefs(), null);
+            refreshFuelSummary();
+        }), ui.margins(ui.matchW(), 0, 8, 0, 8));
+        refreshFuelSummary();
+    }
+
+    private void registerFueling() {
+        FuelLog log = BoardFeed.get().fuelLog();
+        Double l = parseNum(fuelLiters), o = parseNum(fuelOdo), pr = parseNum(fuelPrice);
+        if (log == null || l == null || o == null) {
+            Toast.makeText(host, "Informe litros e hodômetro", Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean sim = VehicleApi.get().active().isSimulated();   // fonte simulada ativa: nunca vira histórico real
+        FuelLog.AddResult r = BoardFeed.get().recordFueling(l, o, fuelFull, pr, host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.fuelGasoline()),
+                System.currentTimeMillis(), sim);
+        String msg;
+        switch (r) {
+            case OK: msg = "Abastecimento registrado"; break;
+            case SIMULATED: msg = "Fonte simulada ativa: não registrado"; break;
+            case ODOMETER_NOT_INCREASING: msg = "O hodômetro precisa ser maior que o do último lançamento"; break;
+            case DATE_BEFORE_LAST: msg = "Data anterior ao último lançamento"; break;
+            default: msg = "Valores inválidos (litros 1 a " + Math.round(VehicleProfile.get().tankL() * 1.25) + ", preço R$ 0,50 a 30)";
+        }
+        Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+        if (r == FuelLog.AddResult.OK) {
+            fuelLiters.setText("");
+            fuelOdo.setText("");
+            fuelPrice.setText("");
+            refreshFuelSummary();
+        }
+    }
+
+    private void applyCalibration() {
+        FuelLog log = BoardFeed.get().fuelLog();
+        FuelLog.Calibration c = log == null ? null : log.calibration();
+        if (c == null || c.factor == null) return;   // só com pelo menos 1 intervalo válido
+        BoardFeed.get().applyVeFactor(host.prefs(), c.factor);
+        BoardFeed.get().resetTrip();   // a média antiga usava outra VE
+        refreshFuelSummary();
+    }
+
+    @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
+    private void refreshFuelSummary() {
+        if (fuelSummary == null) return;
+        FuelLog log = BoardFeed.get().fuelLog();
+        if (log == null) { fuelSummary.setText("Registro indisponível"); applyVe.setVisibility(View.GONE); return; }
+        FuelLog.Calibration c = log.calibration();
+        StringBuilder sb = new StringBuilder();
+        sb.append(log.size()).append(" lançamento(s)");
+        if (c.realKmPerL != null) sb.append(" · real ").append(pt(c.realKmPerL, 1)).append(" km/L");
+        if (c.costPerKm != null) sb.append(" · R$ ").append(pt(c.costPerKm, 2)).append("/km");
+        double cur = BoardFeed.veFactor(host.prefs());
+        sb.append("\nFator da VE em uso: ").append(pt(cur, 2)).append(cur == 1.0 ? " (padrão, premissa)" : " (calibrado)");
+        if (c.factor == null) sb.append("\nCalibração: precisa de 2 tanques cheios (≥ ")
+                .append(Math.round(VehicleProfile.get().num("calibration.min_interval_km"))).append(" km) com a estimativa por MAP ligada.");
+        else sb.append("\nCalibração sugerida: ").append(pt(c.factor, 2)).append(c.clamped ? " (limitada; bruto " + pt(c.rawFactor, 2) + ")" : "")
+                .append(" · ").append(c.validIntervals).append(" trecho(s) válido(s)");
+        fuelSummary.setText(sb.toString());
+        applyVe.setVisibility(c.factor == null ? View.GONE : View.VISIBLE);
+        if (c.factor != null) applyVe.setText("Aplicar fator da VE " + pt(c.factor, 2));
+    }
+
+    @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
+    private void exportSettings() {
+        try {
+            java.io.File f = br.os308.shell.core.SettingsBackup.exportTo(host, host.prefs(), BoardFeed.get().fuelLog(), BuildConfig.VERSION_NAME);
+            backupInfo.setText("Exportado: " + f.getAbsolutePath());
+            Toast.makeText(host, "Configurações exportadas", Toast.LENGTH_LONG).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(host, "Falha ao exportar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
+    private void importSettings() {
+        java.io.File f = br.os308.shell.core.SettingsBackup.newest(host);
+        if (f == null) {
+            Toast.makeText(host, "Nenhum backup encontrado na pasta do app", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            int n = br.os308.shell.core.SettingsBackup.importFrom(f, host.prefs(), BoardFeed.get().fuelLog());
+            BoardFeed.get().reloadFrom(host.prefs());
+            refreshFuelSummary();
+            backupInfo.setText("Importado: " + f.getName() + " (" + n + " chaves). Reabra o app para aplicar tema e perfis.");
+            Toast.makeText(host, "Configurações importadas", Toast.LENGTH_LONG).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(host, "Backup rejeitado: " + e.getMessage(), Toast.LENGTH_LONG).show();   // nada foi gravado
+        }
     }
 
     private EditText field(String hint, String value) {
@@ -244,13 +396,16 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); }
+    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
         boolean m = s.isMoving();
         home.setEnabled(!m);
         work.setEnabled(!m);
+        fuelLiters.setEnabled(!m);
+        fuelOdo.setEnabled(!m);
+        fuelPrice.setEnabled(!m);
         moving.setText(m ? "Edição disponível com o veículo parado" : "");
     }
 }

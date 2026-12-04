@@ -1,0 +1,92 @@
+{
+  "schema": "308os.vehicle-profile/1",
+  "profile_id": "peugeot_308_t71_ec5_flex_br_2015",
+  "profile_version": 1,
+  "notes": "Sem VIN, chassi, placa, RENAVAM, numero de motor nem prefixo de modelo (privacidade). Confianca: oficial = documento do veiculo informado pelo usuario; confirmado = observado em campo no proprio carro; provavel = cruzamento de referencias publicas; nao_verificado = premissa de projeto ou sem fonte.",
+  "identification": {
+    "make": {"value": "Peugeot", "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "model": {"value": "308 Active", "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "model_year": {"value": 2015, "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "market": {"value": "BR", "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "generation_code": {"value": "T7/T71", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "gearbox": {"value": "manual 5 marchas", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "architecture": {"value": "AEE2004.ev", "source": "cruzamento de referencias publicas", "confidence": "provavel"}
+  },
+  "engine": {
+    "code": {"value": "EC5 Flex", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "displacement_cc": {"value": 1587, "unit": "cm3", "source": "documento oficial do veiculo (usuario); confere com 4 x pi/4 x 78,5^2 x 82 mm = 1587,4 cm3", "confidence": "oficial"},
+    "cylinders": {"value": 4, "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "valves": {"value": 16, "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "aspiration": {"value": "aspirado", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "injection": {"value": "multiponto", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "compression_ratio": {"value": 12.5, "unit": ":1", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "bore_mm": {"value": 78.5, "unit": "mm", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "stroke_mm": {"value": 82, "unit": "mm", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "power_hp_gasoline": {"value": 115, "unit": "cv", "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "power_hp_ethanol": {"value": 122, "unit": "cv", "source": "documento oficial do veiculo (usuario)", "confidence": "oficial"},
+    "torque_kgfm_gasoline": {"value": 15.5, "unit": "kgfm", "source": "cruzamento de referencias publicas", "confidence": "provavel"},
+    "torque_kgfm_ethanol": {"value": 16.4, "unit": "kgfm", "source": "cruzamento de referencias publicas", "confidence": "provavel"}
+  },
+  "tank": {
+    "nominal_l": {"value": 60, "unit": "L", "source": "cruzamento de referencias publicas (capacidade nominal)", "confidence": "provavel"},
+    "reserve_l": {"value": null, "unit": "L", "source": "sem fonte", "confidence": "nao_verificado"}
+  },
+  "fuel": {
+    "flex": {"value": true, "source": "cruzamento de referencias publicas (motor EC5 Flex)", "confidence": "provavel"},
+    "mixing_rule": {"value": "mass_weighted_from_volume", "source": "projeto: fracao em volume -> massa pela densidade; AFR da mistura = soma(fracao_massa x AFR)", "confidence": "nao_verificado"},
+    "gasoline_a": {
+      "afr": {"value": 14.7, "unit": "kg ar/kg", "source": "estequiometria da gasolina pura (literatura); premissa de projeto vehicle_api.json", "confidence": "provavel"},
+      "density_g_per_l": {"value": 740, "unit": "g/L", "source": "faixa tipica da gasolina A (~715-770); premissa de projeto, nao medida", "confidence": "nao_verificado"}
+    },
+    "ethanol": {
+      "afr": {"value": 9.0, "unit": "kg ar/kg", "source": "estequiometria do etanol anidro (~8,95). O etanol hidratado de bomba tem ~7% de agua: AFR efetivo ~8,3 (erro estimado ~5% no volume em E100; nao medido)", "confidence": "provavel"},
+      "density_g_per_l": {"value": 789, "unit": "g/L", "source": "etanol anidro a 20 C (~789). Hidratado ~809; premissa de projeto, nao medida", "confidence": "provavel"}
+    },
+    "preset": {
+      "gasoline_pct": {"value": 30, "unit": "% etanol", "source": "gasolina comum brasileira E30 (premissa do usuario); o OBD PID 52 substitui quando lido", "confidence": "provavel"},
+      "mix_pct": {"value": 65, "unit": "% etanol", "source": "meio a meio nominal (E30 + etanol em partes iguais); nao medido", "confidence": "nao_verificado"},
+      "ethanol_pct": {"value": 100, "unit": "% etanol", "source": "etanol de bomba tratado como E100", "confidence": "provavel"}
+    }
+  },
+  "consumption": {
+    "idle_speed_max_kmh": {"value": 2.0, "unit": "km/h", "source": "heuristica de projeto: abaixo disso com o motor girando, mostra L/h", "confidence": "nao_verificado"},
+    "engine_running_rpm_min": {"value": 400, "unit": "rpm", "source": "heuristica de projeto: motor girando", "confidence": "nao_verificado"},
+    "cutoff_rpm_min": {"value": 1300, "unit": "rpm", "source": "heuristica de projeto: acima da lenta (~800 rpm tipica, nao verificada)", "confidence": "nao_verificado"},
+    "cutoff_map_max_kpa": {"value": 25, "unit": "kPa", "source": "heuristica de projeto: MAP muito baixo em desaceleracao sem borboleta", "confidence": "nao_verificado"},
+    "cutoff_throttle_max_pct": {"value": 2, "unit": "%", "source": "heuristica de projeto: borboleta fechada (PID 11), quando existir", "confidence": "nao_verificado"},
+    "cutoff_decel_min_kmh": {"value": 1.0, "unit": "km/h", "source": "heuristica de projeto: queda de velocidade entre dois snapshots (sem borboleta)", "confidence": "nao_verificado"}
+  },
+  "speed_density": {
+    "ve_base": {"value": 0.80, "source": "premissa de projeto (eficiencia volumetrica media); NAO calibrada no carro", "confidence": "nao_verificado"},
+    "ve_factor_min": {"value": 0.75, "source": "limite de projeto para o fator de calibracao", "confidence": "nao_verificado"},
+    "ve_factor_max": {"value": 1.25, "source": "limite de projeto para o fator de calibracao", "confidence": "nao_verificado"}
+  },
+  "calibration": {
+    "min_interval_km": {"value": 100, "unit": "km", "source": "projeto: tanque cheio a tanque cheio com pelo menos isso", "confidence": "nao_verificado"},
+    "min_estimate_coverage": {"value": 0.6, "source": "projeto: fracao do trecho com estimativa valida", "confidence": "nao_verificado"}
+  },
+  "limits": {
+    "rpm_gauge_max": {"value": 7000, "unit": "rpm", "source": "projeto (BoardModel.Metric.RPM)", "confidence": "nao_verificado"},
+    "rpm_limiter": {"value": null, "unit": "rpm", "source": "sem fonte", "confidence": "nao_verificado"},
+    "coolant_warn_c": {"value": 105, "unit": "C", "source": "premissa de projeto; nao verificada no carro", "confidence": "nao_verificado"},
+    "coolant_max_plausible_c": {"value": 150, "unit": "C", "source": "projeto (BoardModel.Metric.COOLANT)", "confidence": "nao_verificado"}
+  },
+  "modules": [
+    {"id": "ecu_engine", "name": "ECU do motor Bosch ME7.4.9 (ME749_EC5)", "status": "provavel", "source": "cruzamento de referencias publicas; nao lido no carro", "confidence": "provavel"},
+    {"id": "bsi", "name": "BSI04EV2", "status": "candidata", "source": "arquitetura AEE2004.ev provavel; nao identificada no carro", "confidence": "nao_verificado"}
+  ],
+  "obd_pids": [
+    {"pid": "0x04", "name": "carga do motor", "status": "responde_lento", "source": "logs de campo 2026-12-01: TIMEOUT de ~2 s frequente", "confidence": "confirmado"},
+    {"pid": "0x05", "name": "temperatura do motor", "status": "responde", "source": "protegido no ObdPollPlan (so o OBD entrega)", "confidence": "provavel"},
+    {"pid": "0x0C", "name": "rotacao", "status": "responde", "source": "logs de campo 2026-12-01 (erros intermitentes antes da 1a resposta)", "confidence": "confirmado"},
+    {"pid": "0x0D", "name": "velocidade", "status": "responde", "source": "protegido no ObdPollPlan", "confidence": "provavel"},
+    {"pid": "0x0F", "name": "temperatura de admissao", "status": "responde", "source": "logs de campo 2026-12-01 (erros intermitentes antes da 1a resposta)", "confidence": "confirmado"},
+    {"pid": "0x10", "name": "MAF", "status": "nunca_responde", "source": "logs de campo 2026-12-01 (STATUS.md)", "confidence": "confirmado"},
+    {"pid": "0x11", "name": "posicao da borboleta", "status": "nao_testado", "source": "no conjunto basico, sem confirmacao de resposta", "confidence": "nao_verificado"},
+    {"pid": "0x2F", "name": "nivel de combustivel", "status": "nunca_responde", "source": "logs de campo 2026-12-01 (STATUS.md)", "confidence": "confirmado"},
+    {"pid": "0x42", "name": "tensao do modulo", "status": "nunca_responde", "source": "logs de campo 2026-12-01 (STATUS.md)", "confidence": "confirmado"},
+    {"pid": "0x46", "name": "temperatura externa", "status": "nunca_responde", "source": "logs de campo 2026-12-01 (STATUS.md)", "confidence": "confirmado"},
+    {"pid": "0x0B", "name": "MAP (pressao do coletor)", "status": "nao_testado", "source": "extra declarado em 0100/0120/0140 quando suportado; resposta no carro nao confirmada neste perfil", "confidence": "nao_verificado"},
+    {"pid": "0x52", "name": "% de etanol", "status": "nao_testado", "source": "extra declarado quando suportado; resposta no carro nao confirmada neste perfil", "confidence": "nao_verificado"}
+  ]
+}

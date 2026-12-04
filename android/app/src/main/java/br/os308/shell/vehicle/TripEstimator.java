@@ -5,9 +5,9 @@ package br.os308.shell.vehicle;
  * integra distância (velocidade) e combustível (vazão MAF) SÓ nos intervalos em que o dado estava válido e atual.
  * Lógica pura (sem Android). Tudo que sai daqui é ESTIMADO (rótulo "Estimado"):
  * <ul>
- *   <li>Combustível = MAF / AFR / densidade (premissa de PROJETO: gasolina, AFR 14,7, 740 g/L; a mesma de
- *       SimulatedVehicleProvider e toolkit/vehicle.py). Etanol/E27 ou MAF sem calibração fazem o número errar: NÃO
- *       VERIFICADO no carro.</li>
+ *   <li>Combustível = vazão de ar / AFR / densidade da mistura flex (premissa de PROJETO, do perfil do veículo; gasolina
+ *       pura = 14,7 e 740 g/L, a mesma de SimulatedVehicleProvider e toolkit/vehicle.py). Vazão sem calibração faz o
+ *       número errar: NÃO VERIFICADO no carro.</li>
  *   <li>Intervalo maior que {@link #MAX_GAP_MS} (perda de dado, tela sem atualizar) NÃO é integrado: nada é inventado
  *       para cobrir o buraco.</li>
  *   <li>A média só existe depois de {@link #MIN_BASE_KM} km com velocidade E vazão válidas ao mesmo tempo (base
@@ -15,9 +15,11 @@ package br.os308.shell.vehicle;
  * </ul>
  */
 public final class TripEstimator {
-    /** Premissas de projeto (vehicle-api/vehicle_api.json, metric_selection.estimation). */
-    public static final double AFR = 14.7;
-    public static final double FUEL_DENSITY_G_PER_L = 740.0;
+    /**
+     * AFR e densidade do combustível NÃO ficam aqui: vêm do perfil do veículo ({@link VehicleProfile#fuelAfr},
+     * {@link VehicleProfile#fuelDensity}), com a fonte e a confiança de cada valor. Premissas de projeto
+     * (vehicle-api/vehicle_api.json, metric_selection.estimation).
+     */
     public static final double MIN_BASE_KM = 2.0;
     public static final long MAX_GAP_MS = 5000;
     /** Distância mínima da viagem local para ser exibida. */
@@ -37,27 +39,18 @@ public final class TripEstimator {
 
     public void setEthanolPct(Double pct) { ethanolPct = pct; }
 
-    /** Vazão MAF (g/s) -> litros por hora; null se inválida (null/NaN/&lt;=0/acima de 300 g/s). */
-    public static Double litersPerHour(Double mafGs) {
-        if (mafGs == null || mafGs.isNaN() || mafGs.isInfinite() || mafGs <= 0 || mafGs > 300) return null;
-        return mafGs / AFR / FUEL_DENSITY_G_PER_L * 3600.0;
-    }
-
-    /** AFR estequiométrico do etanol hidratado e densidade (premissas de projeto; mistura linear por volume). */
-    public static final double AFR_ETHANOL = 9.0;
-    public static final double ETHANOL_DENSITY_G_PER_L = 789.0;
+    /** Vazão MAF (g/s) -> litros por hora de gasolina pura (premissa); null se inválida (null/NaN/&lt;=0/acima de 300 g/s). */
+    public static Double litersPerHour(Double mafGs) { return litersPerHour(mafGs, 0.0); }
 
     /**
-     * Flex: L/h com a mistura real medida pelo PID 52 (% de etanol, 0–100; acima de 100 é limitado). null = sem leitura,
-     * cai na premissa de gasolina. AFR e densidade interpolados linearmente entre gasolina e etanol.
+     * Flex: L/h com a mistura (% de etanol em volume, 0–100; acima de 100 é limitado). null = sem leitura/informação:
+     * cai na premissa de gasolina pura. AFR (por massa) e densidade vêm do perfil do veículo.
      */
     public static Double litersPerHour(Double mafGs, Double ethanolPct) {
-        if (ethanolPct == null || ethanolPct.isNaN() || ethanolPct < 0) return litersPerHour(mafGs);
         if (mafGs == null || mafGs.isNaN() || mafGs.isInfinite() || mafGs <= 0 || mafGs > 300) return null;
-        double e = Math.min(100.0, ethanolPct) / 100.0;
-        double afr = AFR * (1 - e) + AFR_ETHANOL * e;
-        double dens = FUEL_DENSITY_G_PER_L * (1 - e) + ETHANOL_DENSITY_G_PER_L * e;
-        return mafGs / afr / dens * 3600.0;
+        double e = ethanolPct == null || ethanolPct.isNaN() || ethanolPct < 0 ? 0.0 : Math.min(100.0, ethanolPct);
+        VehicleProfile p = VehicleProfile.get();
+        return mafGs / p.fuelAfr(e) / p.fuelDensity(e) * 3600.0;
     }
 
     /** L/100 km estimado por MAF e velocidade; null se algum for inválido ou o carro estiver parado. */
@@ -75,7 +68,13 @@ public final class TripEstimator {
      * Acumula o intervalo desde a última chamada. {@code speedKmh}: velocidade válida e atual ou null;
      * {@code mafGs}: vazão válida e atual ou null; {@code simulated}: algum dos dados vem de fonte simulada.
      */
-    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim) {
+    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim) { feed(nowMs, speedKmh, mafGs, sim, false); }
+
+    /**
+     * Como {@link #feed(long, Double, Double, boolean)}; {@code cutoff}: injeção cortada (desaceleração, ver
+     * {@link FuelCutoff}) — o intervalo conta distância e base com combustível ZERO (só com vazão/ar válidos).
+     */
+    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim, boolean cutoff) {
         long prev = lastMs;
         lastMs = nowMs;
         if (prev < 0) return;
@@ -88,7 +87,7 @@ public final class TripEstimator {
         timeMs += dt;
         Double lh = litersPerHour(mafGs, ethanolPct);
         if (lh != null) {
-            fuelL += lh * dt / 3_600_000.0;
+            if (!cutoff) fuelL += lh * dt / 3_600_000.0;
             fuelBaseKm += km;
         }
         if (sim) simulated = true;

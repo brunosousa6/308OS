@@ -22,34 +22,84 @@ public final class BoardFeed {
 
     public BoardModel model() { return model; }
 
-    /** Cilindrada do motor em cm³, informada em Ajustes (0 = não informada; padrão: o 1.6 aspirado do usuário). Vale para o carro, não por perfil. */
+    /** Cilindrada do motor em cm³, informada em Ajustes (0 = não informada; padrão: a do perfil do veículo, 1587). Vale para o carro, não por perfil de usuário. */
     public static final String KEY_ENGINE_CC = "engine_cc";
 
-    public static Double displacementL(br.os308.shell.core.Prefs p) {
-        int cc = p.getInt(KEY_ENGINE_CC, DEFAULT_CC);
+    /** Cilindrada padrão (cm³): vem do perfil do veículo (1587; fallback embutido se o perfil não carregar). */
+    public static int defaultCc() { return VehicleProfile.get().displacementCc(); }
+
+    public static Double displacementL(br.os308.shell.core.KeyValueStore p) {
+        int cc = p.getInt(KEY_ENGINE_CC, defaultCc());
         return cc <= 0 ? null : cc / 1000.0;
     }
 
-    public static final int DEFAULT_CC = 1600;
-    /** Etanol (%) do combustível no tanque: gasolina comum brasileira (E30) por padrão. Premissa, não leitura. */
-    public static final String KEY_FUEL = "fuel_ethanol_pct";
-    public static final int FUEL_GASOLINE = 30, FUEL_MIX = 65, FUEL_ETHANOL = 100;
+    /** Marcador da migração 1600 -> 1587 (feita uma única vez). */
+    public static final String KEY_MIGR_CC_1587 = "migr_engine_cc_1587";
+    /** Valor salvo antes do perfil: o botão "1.6" genérico gravava 1600. */
+    public static final int LEGACY_GENERIC_CC = 1600;
 
-    public void applyEngine(br.os308.shell.core.Prefs p) {
-        model.setDisplacementL(displacementL(p));
-        model.setFuelEthanolPct((double) p.getInt(KEY_FUEL, FUEL_GASOLINE));
+    /**
+     * Migração ÚNICA: valor salvo 1600 (o antigo botão "1.6" genérico) vira a cilindrada real do perfil (1587). 2000 e
+     * qualquer outro valor personalizado ficam intactos; sem valor salvo nada é gravado (o padrão já é o do perfil).
+     * Roda no máximo uma vez (marcador). @return true se converteu.
+     */
+    public static boolean migrateEngineCc(br.os308.shell.core.KeyValueStore.Writable p) {
+        if (p.getBool(KEY_MIGR_CC_1587, false)) return false;
+        boolean changed = false;
+        if (p.getInt(KEY_ENGINE_CC, -1) == LEGACY_GENERIC_CC) {
+            p.putInt(KEY_ENGINE_CC, defaultCc());
+            changed = true;
+        }
+        p.putBool(KEY_MIGR_CC_1587, true);
+        return changed;
     }
 
-    private static final String KEY_TRIP = "local_trip";
+    /** Etanol (%) do combustível no tanque: gasolina comum brasileira (E30) por padrão. Premissa, não leitura. */
+    public static final String KEY_FUEL = "fuel_ethanol_pct";
+    /** Presets do perfil: gasolina (E30), meio a meio, etanol. */
+    public static int fuelGasoline() { return (int) VehicleProfile.get().num("fuel.preset.gasoline_pct"); }
+    public static int fuelMix() { return (int) VehicleProfile.get().num("fuel.preset.mix_pct"); }
+    public static int fuelEthanol() { return (int) VehicleProfile.get().num("fuel.preset.ethanol_pct"); }
+
+    /** Fator de calibração da VE (texto decimal; ausente = 1,0 = VE base do perfil, não calibrada). */
+    public static final String KEY_VE_FACTOR = "ve_factor";
+
+    /** Fator salvo, limitado à faixa do perfil; sem valor ou inválido = 1,0. */
+    public static double veFactor(br.os308.shell.core.KeyValueStore p) {
+        try {
+            double f = Double.parseDouble(p.getString(KEY_VE_FACTOR, ""));
+            VehicleProfile v = VehicleProfile.get();
+            if (Double.isNaN(f) || f < v.num("speed_density.ve_factor_min") || f > v.num("speed_density.ve_factor_max")) return 1.0;
+            return f;
+        } catch (NumberFormatException e) {
+            return 1.0;
+        }
+    }
+
+    public void applyEngine(br.os308.shell.core.KeyValueStore p) {
+        model.setDisplacementL(displacementL(p));
+        model.setFuelEthanolPct((double) p.getInt(KEY_FUEL, fuelGasoline()));
+        model.setVeFactor(veFactor(p));
+    }
+
+    private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter";
     private static final long SAVE_MS = 30_000;
     private br.os308.shell.core.Prefs store;
+    private FuelLog fuelLog;
     private long savedAt;
+
+    /** Registro de abastecimentos (null até {@link #persistTo}). */
+    public FuelLog fuelLog() { return fuelLog; }
 
     /** Liga a persistência da viagem local (uma vez por processo); restaura a viagem anterior. */
     public void persistTo(br.os308.shell.core.Prefs p) {
         boolean first = store == null;
         store = p;
-        if (first) model.localTrip().restore(p.getString(KEY_TRIP, null));
+        if (first) {
+            model.localTrip().restore(p.getString(KEY_TRIP, null));
+            model.fuelMeter().restore(p.getString(KEY_METER, null));
+            fuelLog = new FuelLog(p);
+        }
     }
 
     /** Grava agora (pausa da tela / a cada 30 s). Viagem com dado simulado não é gravada. */
@@ -57,7 +107,37 @@ public final class BoardFeed {
         if (store == null) return;
         String s = model.localTrip().save();
         if (s != null && !s.equals(store.getString(KEY_TRIP, ""))) store.putString(KEY_TRIP, s);
+        String m = model.fuelMeter().save();   // o contador só acumula dado real (simulado nunca entra)
+        if (!m.equals(store.getString(KEY_METER, ""))) store.putString(KEY_METER, m);
         savedAt = System.currentTimeMillis();
+    }
+
+    /**
+     * Lança um abastecimento com os contadores atuais da estimativa. {@code simulatedSource}: fonte ativa simulada =>
+     * recusado (simulado nunca vira histórico). Grava o contador junto, para não perder o ponto de partida.
+     */
+    public FuelLog.AddResult recordFueling(double liters, double odometerKm, boolean full, Double pricePerL, int ethanolPct,
+                                           long nowMs, boolean simulatedSource) {
+        if (fuelLog == null) return FuelLog.AddResult.INVALID;
+        FuelMeter m = model.fuelMeter();
+        FuelLog.AddResult r = fuelLog.add(new FuelLog.Entry(nowMs, liters, odometerKm, full, pricePerL, ethanolPct,
+                m.fuelBaseL(), m.km()), simulatedSource);
+        if (r == FuelLog.AddResult.OK) saveTrip();
+        return r;
+    }
+
+    /** Aplica o fator de calibração da VE (null = volta a 1,0). Só grava valor dentro da faixa do perfil. */
+    public void applyVeFactor(br.os308.shell.core.Prefs p, Double factor) {
+        p.putString(KEY_VE_FACTOR, factor == null ? "" : String.format(java.util.Locale.US, "%.3f", factor));
+        applyEngine(p);
+    }
+
+    /** Recarrega tudo que vem das Prefs depois de importar um backup. */
+    public void reloadFrom(br.os308.shell.core.Prefs p) {
+        model.fuelMeter().reset();
+        model.fuelMeter().restore(p.getString(KEY_METER, null));
+        if (fuelLog != null) fuelLog.reload();
+        applyEngine(p);
     }
 
     public void resetTrip() {

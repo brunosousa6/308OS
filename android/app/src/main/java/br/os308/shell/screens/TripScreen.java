@@ -334,7 +334,8 @@ public final class TripScreen extends Screen {
             BoardModel bm = BoardFeed.get().model();
             inst.setText(bm.reading(BoardModel.Metric.INST).display());
             avg.setText(bm.reading(BoardModel.Metric.AVG).display());
-            range.setText(bm.reading(BoardModel.Metric.RANGE).display());
+            BoardModel.Reading rg = bm.rangeBest();   // original (painel) ou, na falta, a estimada (indicada como "est.")
+            range.setText(rg.value != null && rg.estimated ? rg.display() + " (est.)" : rg.display());
             trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
             coolant.setText(Ui.fmt(s.coolantTempC, 0));
             battery.setText(Ui.fmt(s.batteryV, 1));
