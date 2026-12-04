@@ -100,7 +100,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - Instalado: **launcher 0.4.2-alpha (v6, C8EAB04A…)**; eval e HUR desinstalados (HUR a pedido do usuário; APKs em `backups/apk/`). Reversão: `backups/apk/1_launcher_instalado_a78f6b3f76e5.apk`.
 - Métricas com AA: Shell PSS 19,9 MB, `:aa` 19,7 MB / 10% CPU, 76 °C.
 - Bordo: CAN velocidade e temp. externa ao vivo; OBD BT responde 2–3 PIDs após o init e depois só NO DATA → reinit automático em andamento.
-- Pendente com o carro parado: Maps, voz, dia/noite, ré, replug, captura Raise (passo 7).
+- 0.4.4–0.4.7 em campo: Shell imersivo (sem barra do Android), OBD com ATAT0+ATST7D lendo, autoconexão do AA, trava de handshake duplo. **Instalado ao desligar: 0.4.7-alpha.**
+- 0.4.8-alpha pronta offline (fusão CAN+OBD; 665 testes JVM + Python OK + lint), não instalada.
+- Painel anotado às 18:27: hodômetro 127324, autonomia 125, Trip A 125 km/5,2/17, Trip B 1444 km/6,0/21.
+- Pendente com o carro parado: Maps, voz, dia/noite, ré, replug, captura Raise (passo 7, desligar dados móveis do celular).
 
 ### 2026-12-04 noite (offline) — **0.4.0-alpha (Field Test)** pronta para a central
 - Prioridade do usuário: teste físico do AA embutido e do bordo antes das ondas 4b/4c. Consolida 0.3.0 + correções 2c + AA etapas 1–3 (foreground service, backoff 2–10 s, microfone com degradação, Kotlin 2.2.21) + pedido de RECORD_AUDIO no app + onda 4a (favoritos do rádio, reconexão BT, player local/USB, prioridade/ducking).

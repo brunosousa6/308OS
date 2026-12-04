@@ -31,6 +31,8 @@ import java.util.List;
 public final class BoardModel {
     /** Idade máxima do snapshot de uma fonte (contrato rules.staleness_ms). */
     public static final long SNAPSHOT_MAX_AGE_MS = 3000;
+    /** Validade do snapshot OBD-II (ciclo de ~5 s); igual ao HOLD do provedor. */
+    public static final long OBD_SNAPSHOT_MAX_AGE_MS = 10_000;
     /** Por quanto tempo o último valor continua visível, marcado como vencido. */
     public static final long HOLD_MS = 30_000;
 
@@ -242,7 +244,10 @@ public final class BoardModel {
                 Kind k = kindOf(s);
                 if (k == Kind.OTHER) continue;
                 long age = nowMs - s.timestampMs;
-                boolean fresh = s.timestampMs > 0 && age <= SNAPSHOT_MAX_AGE_MS;
+                // OBD: ciclo de coleta de ~5 s (carimbo = fim da coleta), então a janela é maior que a da CAN (3 s); o valor
+                // individual segurado há mais de 3 s já vem em stale (por sinal), então não vira "ao vivo".
+                long maxAge = k == Kind.OBD ? OBD_SNAPSHOT_MAX_AGE_MS : SNAPSHOT_MAX_AGE_MS;
+                boolean fresh = s.timestampMs > 0 && age <= maxAge;
                 Src src = new Src(s, k, fresh);
                 (k == Kind.OBD ? secondary : primary).add(src);
             }
@@ -385,7 +390,10 @@ public final class BoardModel {
 
     /** MAF lido; só quando o carro não o entrega (null), a estimativa por MAP. MAF inválido não é mascarado. */
     private Double airGs(VehicleSnapshot v) {
-        if (v.mafGs != null) return Consumption.d(v.mafGs);
+        if (v.mafGs != null && !v.stale.contains("maf_gs")) return Consumption.d(v.mafGs);
+        if (v.mafGs != null) return null;
+        // entradas seguradas (stale) não alimentam a estimativa por MAP: só leitura atual
+        if (v.stale.contains("map_kpa") || v.stale.contains("rpm") || v.stale.contains("intake_temp_c")) return null;
         return SpeedDensity.airGs(Consumption.d(v.mapKpa), Consumption.d(v.rpm), Consumption.d(v.intakeTempC), displacementL,
                 effectiveVe());
     }

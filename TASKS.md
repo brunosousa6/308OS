@@ -4,6 +4,13 @@
 > a fila de trabalho. Versão anterior (2026-11-27, com itens já concluídos em campo marcados como pendentes) no histórico do Git.
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.
 
+## PRÓXIMA SESSÃO NA CENTRAL (após o campo de 2026-12-04; ver SESSION_HANDOFF)
+- [ ] Integrar/testar a fusão CAN+OBD (agente em andamento ao desligar) → 0.4.8; conferir aba Carro e Home contra o painel.
+- [ ] Passo 7 Raise com dados móveis do celular desligados; comparar com Trip A/B anotados (125 km/5,2/17 · 1444 km/6,0/21).
+- [ ] AA: toque nas bordas, Maps, voz (pedir RECORD_AUDIO também na autoconexão), dia/noite, ré, replug, boot frio com celular plugado.
+- [ ] AA: recuperação mais rápida de sessão velha (~50 s hoje) — ByeBye no onDestroy/drain.
+- [ ] AA: atualizar o cartão da Home a cada mudança de estado do motor (hoje só no plug/reabrir).
+
 ## PRIORIDADE (2026-12-04 noite) — 0.4.0 Alpha "Field Test" antes de 4b/4c
 > Pedido do usuário: testar AA embutido + bordo novo na central já. Consolidar 0.3.0 + correções + AA (etapas 1–3) + o que estiver pronto e testado
 > (4a só se terminar a tempo). Checklist: raízes USERTrust no Git [x] 5736650 · build em checkout limpo [x] · testes + lint [x] · API 25/ARMv7 [x] ·

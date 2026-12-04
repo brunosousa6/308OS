@@ -59,6 +59,8 @@
 | Player local USB | ⚪ | — | Backlog D |
 | Volume por fonte, ducking GPS, retomada | ⚪ | — | Depende de AudioProvider |
 | Android Auto via HUR (atalho + estado USB) | 🟣 | código; HUR abre pelo filtro USB [confirmado 2026-11-29] | Central com celular |
+| Android Auto embutido (motor :aa, tela cheia, autoconexão) | 🟢 | **confirmado no T3 em 2026-12-04** (0.4.7): vídeo HW ~30 fps, áudio, toque, Waze | Maps, voz, dia/noite, ré, replug |
+| OBD-II BT (ELM327 v2.1) | 🟢 | confirmado 2026-12-04 com ATAT0+ATST7D; fusão com CAN na 0.4.8 (não validada) | validar 0.4.8 |
 | Open Headunit no ProjectionHub (Etapa A) | 🔵 agente Sonnet (2026-12-04) | `docs/research/ANDROID_AUTO_OPEN_SOURCE.md` (AGPL-3.0; app separado, só intent) | Ler código (ABI, MediaCodec, AOA) |
 | Modo aprender do volante | ⚪ | códigos observados (TASKS) | Backlog D |
 

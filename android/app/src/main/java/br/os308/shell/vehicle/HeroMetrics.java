@@ -74,7 +74,22 @@ public final class HeroMetrics {
         if (usable(f) || obd == null || obd == s) return value(id, s);
         if (s != null && s.simulated != obd.simulated) return value(id, s);
         if (nowMs - obd.timestampMs > OBD_MAX_AGE_MS || obd.timestampMs - nowMs > OBD_MAX_AGE_MS) return value(id, s);
-        return usable(raw(id, obd)) ? value(id, obd) : value(id, s);
+        return usable(raw(id, obd)) && !heldStale(id, obd) ? value(id, obd) : value(id, s);
+    }
+
+    /** Valor do OBD segurado pelo provedor (velho, não atual): não vale como leitura ao vivo. */
+    private static boolean heldStale(String id, VehicleSnapshot o) {
+        String sig;
+        switch (id) {
+            case "speed": sig = "speed_kmh"; break;
+            case "rpm": sig = "rpm"; break;
+            case "coolant": sig = "coolant_temp_c"; break;
+            case "battery": sig = "battery_v"; break;
+            case "fuel": sig = "fuel_level_pct"; break;
+            case "outside_temp": sig = "outside_temp_c"; break;
+            default: return false;
+        }
+        return o.stale.contains(sig);
     }
 
     private static boolean usable(Double f) { return f != null && !f.isNaN() && !f.isInfinite(); }

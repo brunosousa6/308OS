@@ -241,7 +241,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             try {
                 executor().execute(new Runnable() {
                     @Override public void run() {
-                        try { snapshot(nowMs); } finally { polling.set(false); }
+                        try {
+                            VehicleSnapshot done = snapshot(nowMs);
+                            // Carimbo = FIM da coleta (o ciclo leva ~5 s; com o carimbo do disparo o snapshot nascia "velho"
+                            // para a regra de validade e o OBD nunca entrava na fusão com a CAN). Só adaptador real.
+                            if (done != null && !transport.isSimulated()) done.timestampMs = Math.max(nowMs, System.currentTimeMillis());
+                        } finally { polling.set(false); }
                     }
                 });
             } catch (RuntimeException ex) { // executor encerrado (close)

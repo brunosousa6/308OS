@@ -1,4 +1,19 @@
 # SESSION_HANDOFF
+## Campo 2026-12-04 noite (CENTRAL LIGADA, 17:20–18:27) — LER PRIMEIRO
+**Instalado e HOME padrão na central:** `br.os308.shell` **0.4.7-alpha** (versionCode 11, SHA-256 `E5998B4F9D8A…`, cópia `backups/apk/11_launcher_e5998b4f9d8a.apk`).
+Eval e HUR desinstalados (HUR a pedido do usuário; APK em `backups/apk/hur_9.0.1/`). `canapp_debug` nunca ligado. Reversão total: `adb install -r -d backups/apk/1_launcher_instalado_a78f6b3f76e5.apk` (era 0.1.0/v1, não 0.2.0).
+Evidências (fora do Git): `diagnostics/session_20261204_field040/` — `RESULTADOS.md`, `acoes_reversiveis.txt`, `estado_final.txt`, logcats 1–3, prints 01–19.
+
+**Validado no T3:** AA embutido completo (AOA, TLS, discovery, H.264 por hardware ~30 fps sem perdas, áudio, toque, Waze) em tela cheia 1024×600; autoconexão ao abrir o Shell/plugar USB; Shell imersivo (sem barra do Android, pedido do usuário); leão e foto do carro; OBD BT lendo após `ATAT0`+`ATST7D` (o ELM desistia em ~200 ms → NO DATA).
+**Corrigido em campo (0.4.1→0.4.7):** tela preta (VideoFocus ao entrar em RUNNING); imagem reduzida (margens provisórias antes do discovery + recorte 1:1 1280×720→1024×600); cartão da Home abria o HUR; APK sem pacote de marca; dois handshakes simultâneos no USB.
+
+**Pronta offline, NÃO instalada: 0.4.8-alpha** (v12; launcher `69847B0CA713…` em `backups/apk/12_launcher_69847b0ca713.apk`, eval `EBC4529CDFB8…`): fusão CAN+OBD — o snapshot OBD era carimbado no início do ciclo de ~5 s e o BoardModel exigia ≤3 s, então o OBD nunca entrava (rpm/temp. motor/consumo "vencido"). Agora carimbo no fim da coleta e validade de 10 s para OBD. Causa por leitura de código: **validar no carro** (Carro com "OBD-II • ao vivo"/"Estimado"; Home "Motor" com °C). Instalar primeiro na próxima sessão.
+**Pendentes no carro (parado):** precisão do toque nas bordas em tela cheia, Google Maps, voz/microfone (autoconexão não pede RECORD_AUDIO), dia/noite, ré com AA, replug do cabo, ligar o carro com celular plugado (boot frio → autoconexão), PSS/CPU após 30 min.
+**Captura Raise 0x33/0x34/0x35 (passo 7) NÃO feita:** a central pega internet pelo mesmo Wi-Fi do ADB → pedir ao usuário para desligar os **dados móveis** do celular-roteador (Wi-Fi fica) antes de `canapp_debug 1` + reboot; desfazer no fim.
+**Conhecido:** reiniciar o app no meio da sessão AA → telefone despeja vídeo velho e o handshake leva ~50 s (Invalid cleartext header); avaliar ByeBye/drain maior.
+
+**Painel de referência (18:27, motor recém-desligado):** hodômetro 127324 km · autonomia 125 km · Trip A 125 km / 5,2 L/100 km / 17 km/h · Trip B 1444 km / 6,0 L/100 km / 21 km/h (comparar com 0x34/0x35 na captura).
+
 
 > **2026-12-04 noite — PRIORIDADE NOVA:** 0.4.0 Alpha (Field Test) para teste físico do AA embutido e do bordo, antes das ondas 4b/4c. Checklist no topo do `TASKS.md`; roteiro na central = `docs/RUNBOOK_CENTRAL.md` passo 3e. 0.3.0 fechada (`v0.3.0`). Push: ver `CLAUDE.md` (conta brunosousa6 via `gh auth token --user`). Ondas 1a/2a/2b/2c/3a(1–2) concluídas; o bloco "INTERRUPÇÃO" abaixo está superado.
 

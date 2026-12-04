@@ -122,11 +122,21 @@ public class BoardModelTest {
 
     @Test public void snapshotOlderThanContractLimitIsNotLive() {
         BoardModel m = new BoardModel();
-        VehicleSnapshot o = obd(T0);
+        VehicleSnapshot o = can(T0);
         o.rpm = 3000f;
         m.update(T0 + BoardModel.SNAPSHOT_MAX_AGE_MS, o);     // exatamente no limite: vale
         assertEquals(State.LIVE, r(m, Metric.RPM).state);
         m.update(T0 + BoardModel.SNAPSHOT_MAX_AGE_MS + 1, o);  // 1 ms além: vencido
+        assertEquals(State.STALE, r(m, Metric.RPM).state);
+    }
+
+    @Test public void obdSnapshotUsesLongerLimit() {
+        BoardModel m = new BoardModel();
+        VehicleSnapshot o = obd(T0);
+        o.rpm = 3000f;
+        m.update(T0 + BoardModel.OBD_SNAPSHOT_MAX_AGE_MS, o);
+        assertEquals(State.LIVE, r(m, Metric.RPM).state);
+        m.update(T0 + BoardModel.OBD_SNAPSHOT_MAX_AGE_MS + 1, o);
         assertEquals(State.STALE, r(m, Metric.RPM).state);
     }
 
@@ -456,5 +466,79 @@ public class BoardModelTest {
         }
         m.update(T0);
         assertFalse(m.hasSource());
+    }
+
+    // ---- fusão CAN + OBD (campo 2026-12-04: OBD com ciclo de ~5 s precisa entrar com a CAN ativa)
+
+    @Test public void fusion_canFreshWins_obdFillsGaps_originPerField() {
+        VehicleSnapshot c = can(T0), o = obd(T0 - 5_000);     // OBD: fim da última coleta há 5 s (ainda vale)
+        c.speedKmh = 60f;
+        c.outsideTempC = 21f;
+        o.speedKmh = 58f;
+        o.rpm = 2100f;
+        o.coolantTempC = 81f;
+        BoardModel m = new BoardModel();
+        m.update(T0, c, o);
+        assertEquals(Origin.CAN, r(m, Metric.SPEED).origin);
+        assertEquals("CAN • ao vivo", r(m, Metric.SPEED).label());
+        assertEquals(Origin.OBD, r(m, Metric.RPM).origin);
+        assertEquals("OBD-II • ao vivo", r(m, Metric.COOLANT).label());
+        assertEquals("81", r(m, Metric.COOLANT).display());
+        assertEquals(Origin.CAN, r(m, Metric.OUTSIDE).origin);
+    }
+
+    @Test public void fusion_canStaleFallsToObd() {
+        VehicleSnapshot c = can(T0), o = obd(T0 - 4_000);
+        c.stale.add("speed_kmh");
+        o.speedKmh = 44f;
+        BoardModel m = new BoardModel();
+        m.update(T0, c, o);
+        assertEquals(Origin.OBD, r(m, Metric.SPEED).origin);
+        assertEquals("44", r(m, Metric.SPEED).display());
+    }
+
+    @Test public void fusion_bothExpired_isVencido() {
+        VehicleSnapshot c = can(T0 - 5_000), o = obd(T0 - 12_000);
+        c.speedKmh = 60f;
+        o.rpm = 2000f;
+        BoardModel m = new BoardModel();
+        m.update(T0, c, o);
+        m.update(T0, c, o);
+        assertFalse(r(m, Metric.RPM).state == State.LIVE);
+        assertFalse(r(m, Metric.SPEED).state == State.LIVE);
+        assertEquals("vencido", r(m, Metric.RPM).why);
+    }
+
+    @Test public void fusion_obdHeldValueIsNotLive() {
+        VehicleSnapshot c = can(T0), o = obd(T0);
+        o.coolantTempC = 81f;
+        o.stale.add("coolant_temp_c");                        // segurado pelo provedor (>3 s)
+        BoardModel m = new BoardModel();
+        m.update(T0, c, o);
+        assertFalse(r(m, Metric.COOLANT).state == State.LIVE);
+    }
+
+    @Test public void fusion_obdEstimatesConsumptionWhileCanIsActive() {
+        VehicleSnapshot c = can(T0), o = obd(T0 - 4_000);
+        c.speedKmh = 60f;
+        o.speedKmh = 60f;
+        o.mapKpa = 60f;
+        o.rpm = 2200f;
+        o.intakeTempC = 30f;
+        BoardModel m = new BoardModel();
+        m.setDisplacementL(1.587);
+        m.update(T0, c, o);
+        Reading inst = r(m, Metric.INST);
+        assertEquals(State.LIVE, inst.state);
+        assertEquals(Origin.ESTIMATED, inst.origin);
+        assertTrue(inst.estimated);
+    }
+
+    @Test public void fusion_simulatedObdNeverLooksReal() {
+        VehicleSnapshot c = can(T0), o = snap("obd2_elm327_replay", true, T0);
+        o.rpm = 2000f;
+        BoardModel m = new BoardModel();
+        m.update(T0, c, o);
+        assertEquals(Origin.SIMULATED, r(m, Metric.RPM).origin);
     }
 }
