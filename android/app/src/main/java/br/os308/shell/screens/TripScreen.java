@@ -20,6 +20,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.AlertHistory;
 import br.os308.shell.vehicle.BoardFeed;
+import br.os308.shell.vehicle.BodyInfo;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.Consumption;
 import br.os308.shell.vehicle.DataHealth;
@@ -299,6 +300,17 @@ public final class TripScreen extends Screen {
         return (v == null ? "—" : Ui.fmt(v, dec) + " " + unit) + " · " + DataHealth.qualityOf(s, id, v != null);
     }
 
+    /** Luzes, ré, freio e aviso de portas, cada uma com valor e confiança (confirmado/provável/não verificado/indisponível). */
+    private static String lightsWithConfidence(VehicleSnapshot s, VehicleBodyState b) {
+        StringBuilder sb = new StringBuilder();
+        for (BodyInfo.Row r : BodyInfo.lightRows(s, b)) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(r.label).append(": ").append(r.value);
+            if (!r.note.isEmpty()) sb.append("  (").append(r.note).append(')');
+        }
+        return sb.toString();
+    }
+
     private static String on(VehicleBodyState.OnOff v) { return v == VehicleBodyState.OnOff.ON ? "ligado" : v == VehicleBodyState.OnOff.OFF ? "apagado" : "desconhecido"; }
 
     @Override
@@ -315,12 +327,11 @@ public final class TripScreen extends Screen {
             for (Opening o : Opening.values()) {
                 Status st = b.effective(o);
                 int col = st == Status.OPEN ? ui.p.warn : st == Status.CLOSED ? ui.p.ok : ui.p.textDim;
-                openTxt[o.ordinal()].setText(statusText(b, o));
+                openTxt[o.ordinal()].setText(BodyInfo.openingText(b, o));   // capô: "não monitorado" (a central não o fornece)
                 openTxt[o.ordinal()].setTextColor(col);
                 ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
             }
-            lights.setText("Faróis: " + on(b.light(VehicleBodyState.Light.HEADLIGHTS)) + " · Seta E: " + on(b.light(VehicleBodyState.Light.TURN_LEFT))
-                    + " · Seta D: " + on(b.light(VehicleBodyState.Light.TURN_RIGHT)) + "\nRé: " + (s.reverse == null ? "desconhecida" : s.reverse ? "engatada" : "inativa"));
+            lights.setText(lightsWithConfidence(s, b));
             engine.setText("Rotação: " + engineValue(s, "rpm", s.rpm, 0, "rpm") + "\nLíquido: " + engineValue(s, "coolant_temp_c", s.coolantTempC, 0, "°C")
                     + " · origem " + s.source + (s.simulated ? " (SIMULADO)" : ""));
             String h = DataHealth.describe(s);

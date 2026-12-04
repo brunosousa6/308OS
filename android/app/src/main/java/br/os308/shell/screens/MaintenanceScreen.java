@@ -1,0 +1,216 @@
+package br.os308.shell.screens;
+
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.List;
+
+import br.os308.shell.MainActivity;
+import br.os308.shell.core.Screen;
+import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.BoardFeed;
+import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.MaintenancePlan;
+import br.os308.shell.vehicle.VehicleSnapshot;
+
+/**
+ * Indicadores de manutenção (óleo, filtro de ar, velas, correia, pneus, revisão). Esquerda: situação de cada item;
+ * direita: editor do item escolhido (último serviço em km e data, intervalo em km e meses). Os intervalos padrão são
+ * PREMISSAS do projeto: o manual do proprietário manda. A parte em km só calcula com hodômetro REAL (CAN) atual.
+ */
+public final class MaintenanceScreen extends Screen {
+    private LinearLayout listBox;
+    private TextView odoTxt, editTitle;
+    private EditText lastKm, lastDate, intKm, intMonths;
+    private String editing;
+    private int shownLevelHash = Integer.MIN_VALUE;
+
+    public MaintenanceScreen(MainActivity h, Ui ui) { super(h, ui); }
+
+    @Override public String title() { return "Manutenção"; }
+
+    @Override
+    protected View build() {
+        LinearLayout root = ui.row();
+        root.setGravity(Gravity.NO_GRAVITY);
+
+        LinearLayout left = ui.card();
+        left.addView(ui.text("Manutenção", 22, ui.p.text, true));
+        odoTxt = ui.label("");
+        odoTxt.setTextSize(13);
+        left.addView(odoTxt, ui.margins(ui.matchW(), 0, 2, 0, 6));
+        listBox = ui.col();
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(listBox);
+        left.addView(sv, Ui.vweight(1));
+        TextView note = ui.label(MaintenancePlan.NOTE);
+        note.setTextSize(11);
+        left.addView(note, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        root.addView(left, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
+
+        LinearLayout right = ui.card();
+        editTitle = ui.text("Escolha um item", 20, ui.p.text, true);
+        right.addView(editTitle);
+        lastKm = field("Hodômetro no último serviço (km)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        lastDate = field("Data do último serviço (dd/mm/aaaa)", InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
+        intKm = field("Intervalo (km), vazio = sem", InputType.TYPE_CLASS_NUMBER);
+        intMonths = field("Intervalo (meses), vazio = sem", InputType.TYPE_CLASS_NUMBER);
+        for (EditText e : new EditText[] {lastKm, lastDate, intKm, intMonths}) right.addView(e, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        right.addView(ui.button("Salvar", true, v -> save()), ui.margins(ui.matchW(), 0, 10, 0, 0));
+        right.addView(ui.button("Feito agora (hoje e hodômetro atual)", false, v -> doneNow()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.button("Voltar aos intervalos padrão", false, v -> resetDefaults()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        ScrollView rs = new ScrollView(ui.ctx());
+        rs.addView(right);
+        root.addView(rs, Ui.weight(1f));
+        return root;
+    }
+
+    private EditText field(String hint, int type) {
+        EditText e = new EditText(ui.ctx());
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setInputType(type);
+        e.setTextColor(ui.p.text);
+        e.setHintTextColor(ui.p.textDim);
+        e.setTextSize(17);
+        return e;
+    }
+
+    @Override public void onShow() { if (listBox != null) { shownLevelHash = Integer.MIN_VALUE; refresh(); } }
+
+    @Override public void onVehicle(VehicleSnapshot s) { if (listBox != null) refresh(); }
+
+    private void refresh() {
+        MaintenancePlan plan = BoardFeed.get().maintenance();
+        long now = System.currentTimeMillis();
+        Double odo = BoardFeed.get().model().odometerKm(now);
+        odoTxt.setText(odo == null ? "Hodômetro: indisponível (sem leitura REAL do CAN agora); a parte em km não é calculada, a de datas sim."
+                : "Hodômetro (CAN): " + BoardModel.formatDec(odo, 0) + " km");
+        if (plan == null) {
+            odoTxt.setText("Plano de manutenção indisponível");
+            return;
+        }
+        List<MaintenancePlan.Status> all = plan.evaluateAll(odo, now);
+        StringBuilder sig = new StringBuilder();
+        for (MaintenancePlan.Status s : all) sig.append(s.level).append(s.text()).append(s.item.defaults).append(s.item.lastMs);
+        int hash = sig.toString().hashCode();
+        if (hash == shownLevelHash) return;   // nada mudou: não reconstruir
+        shownLevelHash = hash;
+        listBox.removeAllViews();
+        for (MaintenancePlan.Status s : all) addRow(s);
+    }
+
+    private void addRow(MaintenancePlan.Status st) {
+        MaintenancePlan.Item it = st.item;
+        LinearLayout row = ui.col();
+        row.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+        boolean sel = it.id.equals(editing);
+        row.setBackground(ui.round(br.os308.shell.core.Palette.withAlpha(ui.p.text, sel ? 34 : 14), 12));
+        row.setOnClickListener(v -> select(it.id));
+        int col = st.level == MaintenancePlan.Level.DUE || st.level == MaintenancePlan.Level.INVALID ? ui.p.warn
+                : st.level == MaintenancePlan.Level.SOON ? ui.p.accent : st.level == MaintenancePlan.Level.OK ? ui.p.ok : ui.p.textDim;
+        row.addView(ui.text(it.label + "  ·  " + levelText(st.level), 17, col, true), ui.matchW());
+        row.addView(ui.text(st.text(), 14, ui.p.text, false), ui.matchW());
+        String last = (it.lastKm == null ? "km —" : BoardModel.formatDec(it.lastKm, 0) + " km") + " · " + MaintenancePlan.formatDate(it.lastMs);
+        String iv = (it.intervalKm == null ? "—" : it.intervalKm + " km") + " / " + (it.intervalMonths == null ? "—" : it.intervalMonths + " meses")
+                + (it.defaults ? " (padrão do projeto, premissa)" : " (definido por você)");
+        TextView t = ui.label("Último: " + last + "  ·  Intervalo: " + iv);
+        t.setTextSize(11);
+        row.addView(t, ui.matchW());
+        listBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
+    }
+
+    private static String levelText(MaintenancePlan.Level l) {
+        switch (l) {
+            case OK: return "em dia";
+            case SOON: return "em breve";
+            case DUE: return "VENCIDO";
+            case INVALID: return "conferir";
+            default: return "sem dados";
+        }
+    }
+
+    private void select(String id) {
+        MaintenancePlan plan = BoardFeed.get().maintenance();
+        MaintenancePlan.Item it = plan == null ? null : plan.item(id);
+        if (it == null) return;
+        editing = id;
+        editTitle.setText(it.label);
+        lastKm.setText(it.lastKm == null ? "" : String.valueOf(Math.round(it.lastKm)));
+        lastDate.setText(it.lastMs <= 0 ? "" : MaintenancePlan.formatDate(it.lastMs));
+        intKm.setText(it.intervalKm == null ? "" : String.valueOf(it.intervalKm));
+        intMonths.setText(it.intervalMonths == null ? "" : String.valueOf(it.intervalMonths));
+        shownLevelHash = Integer.MIN_VALUE;
+        refresh();
+    }
+
+    private static Double num(EditText e) throws NumberFormatException {
+        String t = e.getText().toString().trim().replace(',', '.');
+        if (t.isEmpty()) return null;
+        double d = Double.parseDouble(t);
+        if (Double.isNaN(d) || Double.isInfinite(d)) throw new NumberFormatException();
+        return Double.valueOf(d);
+    }
+
+    private void save() {
+        MaintenancePlan plan = BoardFeed.get().maintenance();
+        MaintenancePlan.Item cur = plan == null || editing == null ? null : plan.item(editing);
+        if (cur == null) {
+            toast("Escolha um item na lista");
+            return;
+        }
+        try {
+            Double km = num(lastKm), ik = num(intKm), im = num(intMonths);
+            String d = lastDate.getText().toString().trim();
+            long ms = d.isEmpty() ? 0 : MaintenancePlan.parseDate(d);
+            if (ms < 0) {
+                toast("Data inválida: use dd/mm/aaaa");
+                return;
+            }
+            Integer ikm = ik == null ? null : Integer.valueOf((int) Math.round(ik)), imo = im == null ? null : Integer.valueOf((int) Math.round(im));
+            MaintenancePlan.Item n = cur.withLast(km, ms);
+            boolean sameInt = (ikm == null ? cur.intervalKm == null : ikm.equals(cur.intervalKm)) && (imo == null ? cur.intervalMonths == null : imo.equals(cur.intervalMonths));
+            if (!sameInt) n = n.withInterval(ikm, imo);
+            if (!plan.update(n)) {
+                toast("Valores inválidos: " + n.validate());
+                return;
+            }
+            toast("Salvo");
+            shownLevelHash = Integer.MIN_VALUE;
+            refresh();
+        } catch (NumberFormatException ex) {
+            toast("Número inválido");
+        }
+    }
+
+    private void doneNow() {
+        MaintenancePlan plan = BoardFeed.get().maintenance();
+        MaintenancePlan.Item cur = plan == null || editing == null ? null : plan.item(editing);
+        if (cur == null) {
+            toast("Escolha um item na lista");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Double odo = BoardFeed.get().model().odometerKm(now);   // só hodômetro REAL e atual; senão o km fica em branco
+        plan.update(cur.withLast(odo == null ? null : Double.valueOf(Math.round(odo)), now));
+        toast(odo == null ? "Data registrada; sem hodômetro real agora: informe o km no campo e salve" : "Registrado com o hodômetro atual");
+        select(cur.id);
+    }
+
+    private void resetDefaults() {
+        MaintenancePlan plan = BoardFeed.get().maintenance();
+        if (plan == null || editing == null || !plan.resetIntervals(editing)) {
+            toast("Escolha um item na lista");
+            return;
+        }
+        select(editing);
+    }
+
+    private void toast(String m) { Toast.makeText(host, m, Toast.LENGTH_LONG).show(); }
+}

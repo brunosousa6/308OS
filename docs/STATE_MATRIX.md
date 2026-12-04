@@ -45,7 +45,7 @@
 | Perfil do veículo, 1587 cm³, L/h parado, FuelLog/calibração, autonomia original × estimada | 🔵 | agente Sonnet (2026-12-04) | — |
 | Inventário PSA-RE AEE2004.ev + ME749_EC5 (extrator, JSON, testes) | 🔵 | agente Sonnet (2026-12-04) | Decodificadores e matriz de correlação |
 | Guarda OBD ampliada (ATDPN, 09 00/04/0A, 07, 0A) | ⚪ proposta | `VALIDACAO_FISICA_T71.md` §0 | Revisão + aprovação do usuário |
-| Manutenção, histórico de falhas, gráficos | ⚪ | — | Backlog C |
+| Histórico de viagens, manutenção, gráficos de sensores, Motor/Veículo com origem e confiança | 🟣 | Onda 2a: telas History/Charts/Maintenance, `TripRecorder`/`TripHistory`, `SensorCharts`, `EngineInfo`/`BodyInfo`; 71 testes JVM; Raise só na tela Histórico (EXPERIMENTAL, quadros sintéticos) | Ver no emulador 1024×600; validar Raise na central (runbook passo 7); histórico de falhas (DTC) = onda 2b |
 | Matriz de sinais PSA/Raise/OBD | 🟣 parcial | `docs/research/VEHICLE_SIGNAL_MATRIX.md`: 308 I = T7/AEE2004 **provável**; IDs CAN PSA não verificados (PSA-RE Apache-2.0) | Conferir etiqueta do carro; bitmap OBD 01 00/20/40 na visita |
 
 ## D · Áudio, Bluetooth e Android Auto

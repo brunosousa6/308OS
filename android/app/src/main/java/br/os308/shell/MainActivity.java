@@ -162,6 +162,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
         screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
+        screens.put("history", new br.os308.shell.screens.HistoryScreen(this, ui));      // histórico de viagens + computador original (Raise)
+        screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
+        screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
@@ -313,7 +316,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
         String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
-                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) ? "trip" : null;
+                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "history".equals(key) || "charts".equals(key) || "maint".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 

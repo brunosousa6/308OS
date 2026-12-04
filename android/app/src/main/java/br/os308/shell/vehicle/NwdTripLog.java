@@ -46,7 +46,11 @@ public final class NwdTripLog {
     private static void read(Process p) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
             String l;
-            while ((l = r.readLine()) != null) NwdTripStore.get().put(NwdTripFrame.fromLog(l), System.currentTimeMillis());
+            // emulador: o "logcat da NWD" só pode vir do simulador (regra 3) => quadro marcado simulado
+            while ((l = r.readLine()) != null) {
+                NwdTripFrame f = NwdTripFrame.fromLog(l);
+                if (f != null) NwdTripStore.get().put(f, System.currentTimeMillis(), br.os308.shell.core.Emulator.is());
+            }
         } catch (IOException ignored) {
             // processo encerrado
         }

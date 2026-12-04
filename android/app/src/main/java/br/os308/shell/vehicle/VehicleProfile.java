@@ -253,6 +253,31 @@ public final class VehicleProfile {
         return d;
     }
 
+    /** Número opcional: o valor do fato ou {@code def} quando ausente/nulo (fatos que não são obrigatórios no perfil). */
+    public double numOr(String path, double def) {
+        Fact f = facts.get(path);
+        Double v = f == null ? null : f.number();
+        return v == null ? def : v;
+    }
+
+    /** Número opcional sem padrão: null quando ausente (ex.: intervalo de manutenção que o perfil não traz). */
+    public Double numOrNull(String path) {
+        Fact f = facts.get(path);
+        return f == null ? null : f.number();
+    }
+
+    /** Booleano opcional; ausente ou de outro tipo = {@code def} (um sinal sem declaração NUNCA vale como validado). */
+    public boolean bool(String path, boolean def) {
+        Fact f = facts.get(path);
+        return f != null && f.value instanceof Boolean ? (Boolean) f.value : def;
+    }
+
+    /** Texto opcional; ausente ou de outro tipo = {@code def}. */
+    public String str(String path, String def) {
+        Fact f = facts.get(path);
+        return f != null && f.value instanceof String ? (String) f.value : def;
+    }
+
     /** "oficial" / "confirmado" / "provavel" / "nao_verificado" / "fallback" ("nao_verificado" se o fato não existe). */
     public String confidence(String path) {
         Fact f = facts.get(path);

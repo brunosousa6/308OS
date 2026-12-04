@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-04 noite (offline) — onda 2a (bordo) fechada
+- android-developer (Sonnet, esforço médio) terminou a 2a sobre o trabalho parcial: Raise ligado ao `BoardFeed` como "Original (Raise)" (só na tela Histórico, EXPERIMENTAL); `TripRecorder` → `TripHistory` com viagem aberta persistida; telas novas **Histórico, Gráficos (1/5/15 min, 7 sensores) e Manutenção** no grupo Carro; Motor e Veículo mostram origem/estado via `EngineInfo`/`BodyInfo`.
+- Verificação da sessão principal: eval + launcher ✅, JVM **570/570** (71 novos) ✅, lint eval/launcher dentro da baseline ✅, Python 261 ✅, PowerShell 184/184 ✅ (teste corrigido para não depender do disco, `9a751d7`).
+- Não verificado: layout 1024×600 das telas novas (6 abas no grupo Carro), quadros Raise reais, intervalos de manutenção (premissas do perfil). APK arquivado só no marco 0.3.0 (versão sobe na 2c).
+- ⚠️ Disco C: com **25,8 GiB livres** (eram ~77 GB em 2026-11-27).
+
 ### 2026-12-04 noite (offline) — esteira 0.9.0 retomada; onda 1a (PSA-RE) fechada
 - Verificação do estado parcial: Python 261 ✅ após corrigir o teste de paridade (AFR/densidade foram para o `VehicleProfile` em a89d6c4, `7540e43`); APK eval + JVM ✅ depois de corrigir um multi-catch inválido no `MaintenancePlan` (vai com a 2a).
 - **1a:** `tools/psa_re_extract.py` gera `vehicle/psa/aee2004ev_signals.json` e `me749_ec5_diag.json` a partir do clone PSA-RE (`C:/308OS_ext/PSA-RE`, fora do Git); 54 testes com fixtures copiadas do PSA-RE (nota de licença Apache-2.0 junto); pesquisa em `docs/research/PSA_AEE2004EV.md`. Dados do PSA-RE = **provável**, não confirmados neste carro.

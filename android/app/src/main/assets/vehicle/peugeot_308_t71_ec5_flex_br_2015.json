@@ -71,6 +71,38 @@
     "coolant_warn_c": {"value": 105, "unit": "C", "source": "premissa de projeto; nao verificada no carro", "confidence": "nao_verificado"},
     "coolant_max_plausible_c": {"value": 150, "unit": "C", "source": "projeto (BoardModel.Metric.COOLANT)", "confidence": "nao_verificado"}
   },
+  "signals": {
+    "raise_trip": {
+      "validated": {"value": false, "source": "quadros 2E 33/34/35 da caixa Raise lidos do logcat da NWD (NwdTripFrame): formato decodificado como o codigo da NWD, MAS ainda nao validados no carro (a caixa pode nao enviar espontaneamente; unidade do consumo ausente do quadro). Marcar true so depois de conferir com o painel do 308", "confidence": "nao_verificado"},
+      "consumption_unit": {"value": "unknown", "source": "a unidade do consumo (L/100 km ou km/L) nao vem no quadro 2E; valores aceitos: unknown, l100, kmpl. Enquanto unknown o consumo original aparece como valor bruto e nunca vira km/L", "confidence": "nao_verificado"}
+    }
+  },
+  "maintenance": {
+    "oil": {
+      "interval_km": {"value": 10000, "unit": "km", "source": "premissa de projeto (intervalo tipico de oleo/filtro); VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"},
+      "interval_months": {"value": 12, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    },
+    "air_filter": {
+      "interval_km": {"value": 20000, "unit": "km", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO (uso em poeira reduz)", "confidence": "nao_verificado"},
+      "interval_months": {"value": 24, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    },
+    "spark_plugs": {
+      "interval_km": {"value": 40000, "unit": "km", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"},
+      "interval_months": {"value": 48, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    },
+    "timing_belt": {
+      "interval_km": {"value": 60000, "unit": "km", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO (item critico: confirmar o intervalo oficial)", "confidence": "nao_verificado"},
+      "interval_months": {"value": 60, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    },
+    "tires": {
+      "interval_km": {"value": 40000, "unit": "km", "source": "premissa de projeto (vida util tipica; conferir desgaste e data de fabricacao); VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"},
+      "interval_months": {"value": 60, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    },
+    "service": {
+      "interval_km": {"value": 10000, "unit": "km", "source": "premissa de projeto (revisao programada); VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"},
+      "interval_months": {"value": 12, "unit": "meses", "source": "premissa de projeto; VERIFICAR NO MANUAL DO PROPRIETARIO", "confidence": "nao_verificado"}
+    }
+  },
   "modules": [
     {"id": "ecu_engine", "name": "ECU do motor Bosch ME7.4.9 (ME749_EC5)", "status": "provavel", "source": "cruzamento de referencias publicas; nao lido no carro", "confidence": "provavel"},
     {"id": "bsi", "name": "BSI04EV2", "status": "candidata", "source": "arquitetura AEE2004.ev provavel; nao identificada no carro", "confidence": "nao_verificado"}

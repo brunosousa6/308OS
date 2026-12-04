@@ -13,7 +13,9 @@ public final class BoardFeed {
     private static BoardFeed instance;
     private final BoardModel model = new BoardModel();
 
-    private BoardFeed() {}
+    private BoardFeed() {
+        model.setRaiseStore(NwdTripStore.get());   // computador de bordo original (Raise): leitura, não validado = só exibição
+    }
 
     public static synchronized BoardFeed get() {
         if (instance == null) instance = new BoardFeed();
@@ -86,10 +88,27 @@ public final class BoardFeed {
     private static final long SAVE_MS = 30_000;
     private br.os308.shell.core.Prefs store;
     private FuelLog fuelLog;
+    private TripHistory history;
+    private MaintenancePlan maintenance;
+    private static final String KEY_RECORDER = "trip_recorder";
     private long savedAt;
 
     /** Registro de abastecimentos (null até {@link #persistTo}). */
     public FuelLog fuelLog() { return fuelLog; }
+
+    /** Histórico de viagens (null até {@link #persistTo}). */
+    public TripHistory tripHistory() { return history; }
+
+    /** Plano de manutenção (null até {@link #persistTo}). */
+    public MaintenancePlan maintenance() { return maintenance; }
+
+    /** Preço por litro do último abastecimento COM preço; null = nenhum (custo da viagem fica "—"). */
+    Double lastPricePerL() {
+        if (fuelLog == null) return null;
+        java.util.List<FuelLog.Entry> es = fuelLog.entries();
+        for (int i = es.size() - 1; i >= 0; i--) if (es.get(i).pricePerL != null) return es.get(i).pricePerL;
+        return null;
+    }
 
     /** Liga a persistência da viagem local (uma vez por processo); restaura a viagem anterior. */
     public void persistTo(br.os308.shell.core.Prefs p) {
@@ -99,6 +118,10 @@ public final class BoardFeed {
             model.localTrip().restore(p.getString(KEY_TRIP, null));
             model.fuelMeter().restore(p.getString(KEY_METER, null));
             fuelLog = new FuelLog(p);
+            history = new TripHistory(p);
+            maintenance = new MaintenancePlan(p, VehicleProfile.get());
+            model.recorder().restore(p.getString(KEY_RECORDER, null));   // viagem aberta antes de a central perder a energia
+            model.recorder().setSink(e -> history.add(e.withPrice(lastPricePerL()), false));
         }
     }
 
@@ -109,6 +132,9 @@ public final class BoardFeed {
         if (s != null && !s.equals(store.getString(KEY_TRIP, ""))) store.putString(KEY_TRIP, s);
         String m = model.fuelMeter().save();   // o contador só acumula dado real (simulado nunca entra)
         if (!m.equals(store.getString(KEY_METER, ""))) store.putString(KEY_METER, m);
+        String r = model.recorder().save();   // viagem aberta do gravador (null = nenhuma): limpa a chave quando fechou
+        String oldR = store.getString(KEY_RECORDER, "");
+        if (r == null ? !oldR.isEmpty() : !r.equals(oldR)) store.putString(KEY_RECORDER, r == null ? "" : r);
         savedAt = System.currentTimeMillis();
     }
 
@@ -137,10 +163,13 @@ public final class BoardFeed {
         model.fuelMeter().reset();
         model.fuelMeter().restore(p.getString(KEY_METER, null));
         if (fuelLog != null) fuelLog.reload();
+        if (history != null) history.reload();
+        if (maintenance != null) maintenance.reload();
         applyEngine(p);
     }
 
     public void resetTrip() {
+        model.recorder().finish(System.currentTimeMillis());   // "Zerar viagem" fecha a viagem gravada (vai ao histórico se válida)
         model.resetLocalTrip();
         if (store != null) store.putString(KEY_TRIP, "");
     }
@@ -151,6 +180,7 @@ public final class BoardFeed {
         long now = System.currentTimeMillis();
         if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
         model.update(now, s, obd == s ? null : obd);   // OBD em paralelo como fonte secundária
+        SensorCharts.get().feed(now, model, s, obd == s ? null : obd);   // séries dos gráficos: só dado real e atual
     }
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */

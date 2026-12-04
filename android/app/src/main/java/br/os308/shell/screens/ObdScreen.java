@@ -5,13 +5,16 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.EngineInfo;
 import br.os308.shell.vehicle.ObdMetrics;
 import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleProfile;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
 /**
@@ -21,7 +24,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  */
 public final class ObdScreen extends Screen {
     private static final int COLS = 6;
-    private final TextView[] values = new TextView[18], units = new TextView[18], labels = new TextView[18];
+    private final TextView[] values = new TextView[18], units = new TextView[18], labels = new TextView[18], status = new TextView[18];
     private TextView mil, codes, source;
 
     public ObdScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -66,6 +69,11 @@ public final class ObdScreen extends Screen {
                 units[i].setPadding(ui.dp(4), 0, 0, ui.dp(4));
                 vr.addView(units[i]);
                 card.addView(vr, ui.matchW());
+                status[i] = ui.label("");   // origem e estado (EngineInfo): ao vivo / vencido há N / sem leitura / não suportado
+                status[i].setTextSize(10);
+                status[i].setSingleLine(true);
+                status[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+                card.addView(status[i], ui.matchW());
                 line.addView(card, ui.margins(Ui.weight(1), col == 0 ? 0 : 3, 0, col == COLS - 1 ? 0 : 3, 0));
             }
             root.addView(line, ui.margins(Ui.vweight(1), 0, row == 0 ? 4 : 6, 0, 0));
@@ -91,13 +99,20 @@ public final class ObdScreen extends Screen {
     @Override
     public void onVehicle(VehicleSnapshot s) {
         if (values[0] == null) return;
+        VehicleSnapshot active = s;
+        VehicleSnapshot obd = VehicleApi.get().lastObd();
         s = obdOr(s);
         if (s == null) s = new VehicleSnapshot();
-        List<ObdMetrics.Row> rows = ObdMetrics.rows(s);
+        List<VehicleSnapshot> srcs = new ArrayList<>();   // OBD-II primeiro, depois a fonte ativa (CAN)
+        if (obd != null) srcs.add(obd);
+        if (active != null && active != obd) srcs.add(active);
+        List<EngineInfo.Row> rows = EngineInfo.rows(srcs, System.currentTimeMillis(), VehicleProfile.get());
         for (int i = 0; i < values.length && i < rows.size(); i++) {
-            ObdMetrics.Row r = rows.get(i);
+            EngineInfo.Row r = rows.get(i);
             values[i].setText(r.value);
             values[i].setTextColor(r.tone == ObdMetrics.Tone.WARN ? ui.p.warn : r.tone == ObdMetrics.Tone.NONE ? ui.p.textDim : ui.p.text);
+            status[i].setText(r.status);
+            status[i].setTextColor(r.state == EngineInfo.State.LIVE ? ui.p.textDim : ui.p.warn);
         }
         mil.setText(ObdMetrics.milText(s));
         mil.setTextColor(Boolean.TRUE.equals(s.milOn) ? ui.p.warn : ui.p.textDim);

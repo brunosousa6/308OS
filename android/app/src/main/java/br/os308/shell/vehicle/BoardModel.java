@@ -78,7 +78,9 @@ public final class BoardModel {
     }
 
     public enum Origin {
-        CAN("CAN"), OBD("OBD-II"), ESTIMATED("Estimado"), SIMULATED("SIMULADO"), NONE("—");
+        CAN("CAN"), OBD("OBD-II"), ESTIMATED("Estimado"), SIMULATED("SIMULADO"), NONE("—"),
+        /** Computador de bordo ORIGINAL da caixa Raise (quadros 2E 33/34/35), só como leitura VALIDADA (ver {@link RaiseTrip}). */
+        RAISE(RaiseTrip.ORIGIN);
         public final String label;
         Origin(String label) { this.label = label; }
     }
@@ -199,6 +201,11 @@ public final class BoardModel {
     }
 
     private final TripEstimator trip = new TripEstimator();
+    private final TripRecorder recorder = new TripRecorder();
+    private NwdTripStore raiseStore;
+    private RaiseTrip raise = RaiseTrip.compute(null, new RaiseTrip.Cfg(false, RaiseTrip.Unit.UNKNOWN), 0);
+    private Double odoKm;
+    private long odoAtMs = -1;
     private final Held[] held = new Held[Metric.values().length];
     private final Reading[] out = new Reading[Metric.values().length];
     private boolean anySource;
@@ -262,6 +269,8 @@ public final class BoardModel {
         boolean cutoff = fn != null && fn.cutoff;
         boolean simFlag = speed.state == State.LIVE && (speed.isSimulated() || (maf != null && mafSim));
         trip.feed(nowMs, speedLive, maf, simFlag, cutoff);
+        recorder.feed(nowMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
+        trackOdometer(srcs, nowMs);
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
         Double lhBase = fn != null && fn.sdBased ? fn.lhRaw / veFactor : null;
         meter.feed(nowMs, speedLive, lhBase, cutoff, simFlag || (fn != null && fn.src.simulated));
@@ -270,6 +279,7 @@ public final class BoardModel {
         r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
         r[Metric.AVG.ordinal()] = estimateAvg(r[Metric.AVG.ordinal()], nowMs);
         r[Metric.TRIP.ordinal()] = estimateTrip(r[Metric.TRIP.ordinal()], nowMs);
+        promoteRaise(r, speedLive, nowMs);
         r[Metric.FUEL_LH.ordinal()] = fuelRate(fn, speedLive, nowMs);
         r[Metric.RANGE_EST.ordinal()] = estimateRange(r[Metric.AVG.ordinal()], srcs, nowMs);
 
@@ -288,6 +298,69 @@ public final class BoardModel {
                 out[i] = x;
             }
         }
+    }
+
+    // ---- computador de bordo original (Raise), hodômetro e gravador de viagens
+
+    /** Fonte dos quadros Raise (null = sem fonte). O app usa {@link NwdTripStore#get()}; testes injetam a sua. */
+    public void setRaiseStore(NwdTripStore store) { raiseStore = store; }
+
+    /**
+     * Computador de bordo ORIGINAL (Raise) como lido no último {@link #update}, com origem, estado e a marca "experimental"
+     * enquanto o perfil não o declarar validado. Enquanto não validado NÃO alimenta nenhuma métrica de {@link #reading}: a UI
+     * mostra lado a lado com a estimativa, sem misturar.
+     */
+    public RaiseTrip raise() { return raise; }
+
+    /** Gravador de viagens (histórico); a UI/BoardFeed liga o destino com {@link TripRecorder#setSink}. */
+    public TripRecorder recorder() { return recorder; }
+
+    /** Hodômetro REAL (km) do último snapshot não simulado e atual; mantido até {@link #ODO_HOLD_MS}; null = indisponível. */
+    public Double odometerKm(long nowMs) {
+        return odoKm != null && odoAtMs >= 0 && nowMs - odoAtMs >= 0 && nowMs - odoAtMs <= ODO_HOLD_MS ? odoKm : null;
+    }
+
+    /** Por quanto tempo o último hodômetro real continua válido (o CAN só publica na mudança; km só cresce). */
+    public static final long ODO_HOLD_MS = 600_000;
+
+    private void trackOdometer(List<Src> srcs, long nowMs) {
+        for (Src s : srcs) {
+            Float o = s.s.odometerKm;
+            if (!s.fresh || s.simulated || o == null || o.isNaN() || o.isInfinite() || o <= 0f || o >= 10_000_000f) continue;
+            odoKm = Double.valueOf(o);
+            odoAtMs = nowMs;
+            return;
+        }
+    }
+
+    /** Ignição/ACC REAL e atual (nunca simulada); null = desconhecida. */
+    private static Boolean realAcc(List<Src> srcs) {
+        for (Src s : srcs) if (s.fresh && !s.simulated && s.s.accOn != null) return s.s.accOn;
+        return null;
+    }
+
+    private static String speedSrc(Reading speed) {
+        if (speed.state != State.LIVE) return null;
+        return speed.kind == Kind.CAN ? TripHistory.SRC_CAN : speed.kind == Kind.OBD ? TripHistory.SRC_OBD : TripHistory.SRC_OTHER;
+    }
+
+    /**
+     * Prioridade por métrica: original (Raise) VALIDADO &gt; OBD real &gt; estimado. Só com {@code signals.raise_trip.validated}
+     * (perfil); o consumo ainda exige a unidade declarada. Experimental NUNCA sobrescreve nada (fica em {@link #raise()}).
+     */
+    private void promoteRaise(Reading[] r, Double speedLive, long nowMs) {
+        raise = RaiseTrip.compute(raiseStore, RaiseTrip.Cfg.fromProfile(VehicleProfile.get()), nowMs);
+        if (!raise.validated()) return;
+        promote(r, Metric.INST, raise.inst, speedLive != null && speedLive > Consumption.STOPPED_KMH);
+        promote(r, Metric.AVG, raise.aAvg, true);
+        promote(r, Metric.RANGE, raise.range, true);
+        promote(r, Metric.TRIP, raise.aKm, true);
+    }
+
+    private void promote(Reading[] r, Metric m, RaiseTrip.Item it, boolean allowed) {
+        if (!allowed || !it.live() || !it.unitKnown || !inRange(m, it.value)) return;
+        Origin o = it.simulated ? Origin.SIMULATED : Origin.RAISE;
+        r[m.ordinal()] = new Reading(m, it.value, o, it.simulated ? Kind.SIM : Kind.OTHER, false, State.LIVE, it.ageMs, null, null);
     }
 
     /** Cilindrada (L) informada pelo usuário; null = não informada (sem estimativa por MAP). */

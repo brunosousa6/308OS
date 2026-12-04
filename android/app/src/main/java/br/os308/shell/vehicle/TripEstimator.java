@@ -108,6 +108,15 @@ public final class TripEstimator {
         return distKm / (timeMs / 3_600_000.0);
     }
 
+    /** Distância integrada (km), sem o piso de exibição de {@link #tripKm()}. */
+    public double distKm() { return distKm; }
+
+    /** Combustível integrado (L) só nos trechos com vazão válida (estimativa); 0 sem nenhum. */
+    public double fuelL() { return fuelL; }
+
+    /** Tempo (ms) com velocidade válida integrada. */
+    public long timeMs() { return timeMs; }
+
     /** Base (km) com velocidade e vazão válidas; a média só vale quando &gt;= {@link #MIN_BASE_KM}. */
     public double baseKm() { return fuelBaseKm; }
 
