@@ -22,6 +22,16 @@ Scripts (nível 0) → Haiku (`research-assistant`, `log-analyzer`, `test-runner
 `reverse-engineer`, `toolkit-developer`, `code-reviewer`) → Opus (sessão principal: arquitetura, firmware, segurança). Máx. 3 subagentes simultâneos.
 Economia: skill `308os-token-efficiency` (`rtk test`, `graphify query/affected`; nunca `graphify label`).
 
+## Execução econômica (obrigatória; texto integral em `docs/DIRETRIZES_EXECUCAO_ECONOMIA.md`)
+- Sessão principal = arquiteto/gestor: divide, delega, valida e integra; não faz o que um modelo mais barato faz.
+- Modelo/esforço: muito baixa/baixa → Haiku baixo; média → Sonnet baixo; alta → Sonnet médio (alto só com motivo); crítica → Opus. Escalonar só com justificativa.
+- Skills em uso efetivo: RTK, Graphify, Superpowers, Caveman (se exposto; senão concisão própria). Limitação → registrar e usar alternativa.
+- Agente recebe só: objetivo, contexto mínimo, arquivos, restrições, aceite, resultado esperado. Máx. 3 em paralelo, sem duplicar investigação.
+- Agentes não fazem `git add`/commit e só compilam o próprio módulo; a sessão principal roda build/testes/lint completos nos marcos e faz commit com arquivos nomeados.
+- Leitura parcial, buscas/grafo, diffs pontuais, sem logs longos; testes direcionados no desenvolvimento, completos nos marcos.
+- Ao fim de cada etapa: resumo compacto (feito · agentes · modelos/esforço · skills · testes · problemas · próximos · justificativa de modelo caro). Tokens só com métrica real.
+- Sem aprovação para rotina; economia nunca justifica entrega incompleta, teste suprimido ou risco à segurança.
+
 ## Comandos
 - Testes: `rtk test python -m unittest discover -s tests` · `pwsh tests/test_scripts.ps1` · `cd android && gradlew testEvalDebugUnitTest`
 - Toolkit: `python -m toolkit --simulate` → http://127.0.0.1:8308 · `python -m toolkit nwd-re <apks> --jadx`
