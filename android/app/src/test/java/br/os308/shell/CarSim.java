@@ -18,7 +18,7 @@ import br.os308.shell.vehicle.ElmTransport;
  * (campo 2026-12-04: ~420 ms de mediana, também no NO DATA), responde por tabela e pode falhar de forma determinística:
  * NO DATA intermitente (semente fixa), mudo total, timeout (sem prompt) e queda de socket.
  */
-final class CarSim extends ElmTransport {
+class CarSim extends ElmTransport {
     final FakeMono clk;
     long latencyMs = 420;
     long timeoutCostMs = 2000;
@@ -39,12 +39,25 @@ final class CarSim extends ElmTransport {
     volatile int closes, opens;
     private final Random rnd = new Random(308);
     private final Deque<byte[]> out = new ArrayDeque<>();
+    private final Deque<byte[]> late = new ArrayDeque<>();
+    private boolean lateGate;
 
     CarSim(FakeMono clk) { this.clk = clk; }
 
     @Override public boolean isSimulated() { return false; }
     @Override public String kind() { return "carsim"; }
+    /** Se não-nulo, open() lança Transport com esta mensagem (ex.: vaga SPP presa, operação pendente). */
+    volatile String openFail;
+    /** Com openFail: a falha é "prazo esgotou e deixou a thread do socket viva" (BLOCKED até nova geração). */
+    volatile boolean openFailAbandoned;
+    volatile int openAttempts;
+
     @Override public void open() {
+        openAttempts++;
+        if (openFail != null) {
+            br.os308.shell.vehicle.ObdException.Transport e = new br.os308.shell.vehicle.ObdException.Transport(openFail);
+            throw openFailAbandoned ? e.abandoned() : e;
+        }
         if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport("socket fechado (teste)");
         opens++;
     }
@@ -52,10 +65,18 @@ final class CarSim extends ElmTransport {
 
     @Override protected void writeRaw(byte[] data) {
         if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport(linkDownMsg);
+        if (muted()) { clk.advance(timeoutCostMs); return; }   // adaptador sem resposta nenhuma (nem prompt)
         String cmd = new String(data, StandardCharsets.US_ASCII).trim();
         sent.add(cmd);
-        if (timeoutCmds.contains(cmd)) { clk.advance(timeoutCostMs); return; }
-        clk.advance(latencyMs);
+        if (timeoutCmds.contains(cmd)) {
+            // ELM lento: nada dentro do prazo (a 1ª leitura volta vazia); a resposta e o '>' chegam depois, e é isso que a
+            // ressincronização drena. Sem o '>' o ELM não aceita comando novo (regra do ElmSession, 2026-12-05).
+            clk.advance(timeoutCostMs);
+            lateGate = true;
+            late.add("NO DATA\r\r>".getBytes(StandardCharsets.US_ASCII));
+            return;
+        }
+        clk.advance(latency());
         String a;
         if (cmd.startsWith("AT")) {
             a = cmd.equals("ATZ") ? "ELM327 v1.5" : cmd.equals("ATDPN") ? "A0" : "OK";
@@ -70,7 +91,17 @@ final class CarSim extends ElmTransport {
         out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
     }
 
-    @Override protected byte[] readRaw(long timeoutMs) { return out.isEmpty() ? new byte[0] : out.poll(); }
+    @Override protected byte[] readRaw(long timeoutMs) {
+        if (lateGate) { lateGate = false; return new byte[0]; }
+        if (!out.isEmpty()) return out.poll();
+        return late.isEmpty() ? new byte[0] : late.poll();
+    }
+
+    /** Latência do próximo comando (ms); subclasses de perfil variam. */
+    protected long latency() { return latencyMs; }
+
+    /** true = o adaptador não responde nada (silêncio total, sem prompt). */
+    protected boolean muted() { return false; }
 
     int count(String c) { int n = 0; for (String s : sent) if (s.equals(c)) n++; return n; }
 

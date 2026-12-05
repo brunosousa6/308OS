@@ -97,4 +97,27 @@ public final class GocSppGate {
 
     /** Graça de acordar ainda ativa em nowMono? (sem alterar o estado) */
     public synchronized boolean inGrace(long nowMono) { return graceActive && nowMono < graceUntil; }
+
+    /** Copia o estado de outra porta (provedor recriado herda a graça em curso e o último mcu_state conhecido). */
+    public void inheritFrom(GocSppGate o) {
+        if (o == null || o == this) return;
+        Integer st;
+        boolean un, ga;
+        long gu, gen;
+        synchronized (o) {
+            st = o.state;
+            un = o.unknownNow;
+            ga = o.graceActive;
+            gu = o.graceUntil;
+            gen = o.generation;
+        }
+        synchronized (this) {
+            if (state != null) return;          // esta porta já leu o estado: não sobrescreve
+            state = st;
+            unknownNow = un;
+            graceActive = ga;
+            graceUntil = gu;
+            generation = gen;
+        }
+    }
 }

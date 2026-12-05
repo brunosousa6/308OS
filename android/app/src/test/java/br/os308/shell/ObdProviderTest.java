@@ -386,7 +386,16 @@ public class ObdProviderTest {
         }
 
         @Override public void run() {
-            try (Socket c = srv.accept()) {
+            // aceita reconexões: o provedor fecha e reabre o socket ao reabrir por timeouts seguidos (2026-12-05)
+            while (!srv.isClosed()) {
+                try (Socket c = srv.accept()) {
+                    serve(c);
+                } catch (IOException ignored) { /* encerrado */ }
+            }
+        }
+
+        private void serve(Socket c) {
+            try {
                 InputStream in = c.getInputStream();
                 OutputStream out = c.getOutputStream();
                 StringBuilder buf = new StringBuilder();
@@ -396,7 +405,11 @@ public class ObdProviderTest {
                     String cmd = buf.toString();
                     buf.setLength(0);
                     received.add(cmd);
-                    if (silent.contains(cmd)) continue;
+                    if (silent.contains(cmd)) {           // ELM lento: o '>' chega depois do prazo do cliente (que não reenvia antes dele)
+                        try { Thread.sleep(250); } catch (InterruptedException e) { return; }
+                        out.write("\r>".getBytes(StandardCharsets.US_ASCII)); out.flush();
+                        continue;
+                    }
                     if (noData.contains(cmd)) {
                         out.write("NO DATA\r\r>".getBytes(StandardCharsets.US_ASCII)); out.flush();
                         continue;

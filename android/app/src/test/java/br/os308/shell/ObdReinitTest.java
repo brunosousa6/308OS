@@ -81,6 +81,7 @@ public class ObdReinitTest {
         assertEquals("transport_error", p.lastInfo().status);
         assertTrue(p.nextWaitMs("transport_error") >= Obd2VehicleProvider.GOC_RESTART_GRACE_MS);
         car.linkDown = false;
+        clk.advance(Obd2VehicleProvider.GOC_RESTART_GRACE_MS);   // a graça é um PRAZO: a passada só conecta depois dele
         p.snapshot(0);                                   // reconectou depois da graça
         assertTrue(p.lastInfo().status, p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));
         assertTrue("graça só vale uma vez", p.nextWaitMs("transport_error") < Obd2VehicleProvider.GOC_RESTART_GRACE_MS);

@@ -40,6 +40,13 @@ public final class ObdScheduler {
     public static final int MEDIUM_EVERY = 3, SLOW_EVERY = 10;
     /** Tempo de passada até o qual ainda se inicia um PID não rápido (dois PIDs além dos 3 rápidos a ~420 ms cada). */
     public static final long PASS_BUDGET_MS = 2_200;
+    /**
+     * Deadline GLOBAL da passada: antes de iniciar QUALQUER comando (rápido ou não) o provedor confere; passado isto nada
+     * novo começa (o que sobrou continua devido). Um comando já em andamento nunca é interrompido.
+     */
+    public static final long PASS_DEADLINE_MS = 3_500;
+    /** Teto do retestes de PID "não suportado": a partir do 3º silêncio seguido a espera dobra (300 s, 300 s, 600 s, 1200 s, 1800 s). */
+    public static final long MAX_REPROBE_MS = 1_800_000;
     /** NO DATA seguidos (sem nenhuma resposta na sessão, ECU viva) até "não suportado nesta sessão". */
     public static final int NEVER_MISSES = 10;
     public static final long REPROBE_MS = 300_000;
@@ -59,6 +66,7 @@ public final class ObdScheduler {
         int misses;
         int streak;
         boolean ever, retry;
+        int silences;                      // quantas vezes seguidas foi silenciado sem nunca responder (espaça o reteste)
         long unsupportedUntil = NOT_SILENCED;
 
         St(int pid, int every, SignalBank.Level level) {
@@ -172,6 +180,7 @@ public final class ObdScheduler {
         s.misses = 0;
         s.streak = 0;
         s.retry = false;
+        s.silences = 0;
         s.unsupportedUntil = NOT_SILENCED;
     }
 
@@ -190,7 +199,11 @@ public final class ObdScheduler {
         }
         if (!ecuAlive || isProtected(pid)) return;
         if (++s.misses >= NEVER_MISSES) {
-            s.unsupportedUntil = nowElapsed + REPROBE_MS;
+            // Reavaliação controlada (0110/012F/0142/0146 que o carro nunca declarou): a partir do 3º silêncio seguido a espera dobra
+            // entre retestes, até MAX_REPROBE_MS. Uma resposta DATA zera ({@link #onData}).
+            long span = Math.min(REPROBE_MS << Math.min(Math.max(s.silences - 1, 0), 5), MAX_REPROBE_MS);
+            s.silences++;
+            s.unsupportedUntil = nowElapsed + span;
             s.misses = NEVER_MISSES - 1;   // no reteste, uma única falha silencia de novo
         }
     }

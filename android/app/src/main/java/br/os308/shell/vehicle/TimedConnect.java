@@ -2,66 +2,199 @@ package br.os308.shell.vehicle;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
 /**
- * connect() com prazo real. Na K2001N o BluetoothSocket é encaminhado à pilha GOC e close() NÃO aborta um connect()
- * preso (visto em 2026-12-01: 76 s parado com watchdog de 10 s). Aqui o connect() roda numa thread própria; esgotado
- * o prazo, o chamador recebe IOException e segue. Se o connect() preso terminar depois, o socket é fechado na hora
- * (não fica segurando a única instância SPP da GOC).
+ * Operação de socket com prazo real e SINGLE-FLIGHT. Na K2001N o BluetoothSocket é encaminhado à pilha GOC e close() NÃO
+ * aborta um connect() preso (campo 2026-12-01: 76 s parado com watchdog de 10 s; write preso 23 s). Por isso a operação
+ * roda numa thread própria e o chamador recebe {@link Failure} no prazo. Regras (2026-12-05):
+ * <ul>
+ *   <li>no máximo UMA operação pendente por instância: enquanto a anterior (abandonada) não voltar, nada novo é iniciado
+ *       (nem connect, nem fallback inseguro, nem write): {@link Failure} com {@link ObdCause#PENDING_BLOCKED};</li>
+ *   <li>esgotado o prazo o socket é fechado (única forma de abortar, vinda de OUTRA thread) e espera-se, com limite
+ *       ({@link #abortGraceMs}), a thread voltar; se não voltar, a instância fica {@link #isBlocked() BLOCKED} até a thread
+ *       terminar (o reinício da GOC costuma encerrá-la); nenhuma thread nova é criada enquanto isso;</li>
+ *   <li>se a operação abandonada terminar depois, o socket é fechado na hora (não segura a única vaga SPP) e o resultado é
+ *       descartado.</li>
+ * </ul>
+ * Relógio/threads injetáveis ({@link Env}) para os testes não esperarem tempo real. {@link #forKey} dá uma instância por
+ * adaptador que sobrevive à recriação do provedor/transporte (reloadObd cria objetos novos com o antigo ainda fechando).
  */
 public final class TimedConnect {
-    private TimedConnect() { }
+    public static final long ABORT_GRACE_MS = 1000;
 
     public interface Action { void run() throws IOException; }
 
-    public static void run(final Action connect, final Closeable socket, long timeoutMs) throws IOException {
-        run(connect, socket, timeoutMs, "conectar");
+    /** Operação em andamento. */
+    public static final class Flight {
+        final Object mon = new Object();
+        final String what;
+        final Closeable socket;
+        IOException err;
+        boolean finished, abandoned;
+
+        Flight(String what, Closeable socket) {
+            this.what = what;
+            this.socket = socket;
+        }
+
+        public boolean isDone() { synchronized (mon) { return finished; } }
+
+        public String what() { return what; }
     }
 
-    /** {@code what}: o que estava sendo feito (mensagem do timeout). Também usado na escrita (campo 2026-12-01: write preso 23 s). */
-    public static void run(final Action connect, final Closeable socket, long timeoutMs, String what) throws IOException {
-        final CountDownLatch done = new CountDownLatch(1);
-        final IOException[] err = new IOException[1];
-        final boolean[] abandoned = new boolean[1], finished = new boolean[1];
-        final Object lock = new Object();
-        Thread t = new Thread(new Runnable() {
+    /** Threads e espera injetáveis. */
+    public interface Env {
+        /** Inicia r (thread própria em produção; fila controlada nos testes). */
+        void start(Runnable r, String name);
+
+        /** Espera até a operação terminar ou ms passar. true = terminou. */
+        boolean await(Flight f, long ms);
+    }
+
+    public static final Env SYSTEM_ENV = new Env() {
+        @Override public void start(Runnable r, String name) {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            t.start();
+        }
+
+        @Override public boolean await(Flight f, long ms) {
+            long end = System.nanoTime() + Math.max(ms, 0L) * 1_000_000L;
+            synchronized (f.mon) {
+                while (!f.finished) {
+                    long rem = (end - System.nanoTime()) / 1_000_000L;
+                    if (rem <= 0) return false;
+                    try {
+                        f.mon.wait(rem);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return f.finished;
+                    }
+                }
+                return true;
+            }
+        }
+    };
+
+    /** Falha tipada de uma operação com prazo. {@code blocked}: a thread abandonada continua viva (instância em BLOCKED). */
+    public static class Failure extends IOException {
+        public final ObdCause cause;
+        public final boolean blocked;
+
+        public Failure(String m, ObdCause cause, boolean blocked) {
+            super(m);
+            this.cause = cause;
+            this.blocked = blocked;
+        }
+    }
+
+    private final Env env;
+    private final long abortGraceMs;
+    private Flight pending;          // operação em curso OU abandonada ainda viva; protegido por this
+    private int started, refused;
+
+    public TimedConnect() { this(SYSTEM_ENV, ABORT_GRACE_MS); }
+
+    public TimedConnect(Env env) { this(env, ABORT_GRACE_MS); }
+
+    public TimedConnect(Env env, long abortGraceMs) {
+        this.env = env;
+        this.abortGraceMs = abortGraceMs;
+    }
+
+    /** Há operação abandonada ainda sem voltar (BLOCKED)? */
+    public synchronized boolean isBlocked() { return pending != null && !pending.isDone(); }
+
+    /** Descrição da operação pendente (ex.: "conectar"); null se livre. */
+    public synchronized String pendingWhat() { return isBlocked() ? pending.what : null; }
+
+    /** Quantas operações foram realmente iniciadas / recusadas por já haver uma pendente (diagnóstico e testes). */
+    public synchronized int startedCount() { return started; }
+
+    public synchronized int refusedCount() { return refused; }
+
+    /**
+     * Executa {@code op} com prazo. Falha com {@link Failure}: PENDING_BLOCKED (nada foi iniciado), CONNECT_TIMEOUT /
+     * WRITE_TIMEOUT (prazo; {@code blocked} diz se a thread abandonada ainda vive) ou o IOException do próprio op.
+     */
+    public void call(final Action op, final Closeable socket, long timeoutMs, String what) throws IOException {
+        final Flight f = new Flight(what, socket);
+        synchronized (this) {
+            if (pending != null && !pending.isDone()) {
+                refused++;
+                throw new Failure("operacao anterior ainda pendente (" + pending.what + "): nada novo iniciado",
+                        ObdCause.PENDING_BLOCKED, true);
+            }
+            pending = f;
+            started++;
+        }
+        env.start(new Runnable() {
             @Override public void run() {
                 IOException e = null;
                 try {
-                    connect.run();
+                    op.run();
                 } catch (IOException ex) {
                     e = ex;
                 } catch (RuntimeException ex) {
                     e = new IOException(ex);
                 }
-                synchronized (lock) {
-                    err[0] = e;
-                    finished[0] = true;
-                    if (abandoned[0]) quietClose(socket);   // chegou tarde: libera o SPP
+                synchronized (f.mon) {
+                    f.err = e;
+                    f.finished = true;
+                    if (f.abandoned) quietClose(socket);   // chegou tarde: libera o SPP
+                    f.mon.notifyAll();
                 }
-                done.countDown();
             }
-        }, "obd-bt-connect");
-        t.setDaemon(true);
-        t.start();
-        try {
-            done.await(Math.max(timeoutMs, 1L), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-        }
-        synchronized (lock) {
-            if (!finished[0]) {
-                abandoned[0] = true;
-                quietClose(socket);
-                throw new IOException("tempo esgotado ao " + what + " (" + timeoutMs + " ms)");
+        }, "obd-bt-" + what);
+        boolean done = env.await(f, Math.max(timeoutMs, 1L));
+        if (!done) {
+            synchronized (f.mon) { f.abandoned = !f.finished; }
+            if (f.abandoned) {
+                quietClose(socket);                         // a única forma de abortar vem de outra thread
+                if (abortGraceMs > 0) env.await(f, abortGraceMs);
+            }
+            boolean lateDone = f.isDone();
+            ObdCause c = what != null && what.toLowerCase(Locale.ROOT).contains("escrever") ? ObdCause.WRITE_TIMEOUT : ObdCause.CONNECT_TIMEOUT;
+            if (!lateDone || f.abandoned) {
+                throw new Failure("tempo esgotado ao " + what + " (" + timeoutMs + " ms)"
+                        + (lateDone ? "" : "; thread abandonada ainda viva"), c, !lateDone);
             }
         }
-        if (err[0] != null) throw err[0];
+        if (f.err != null) throw f.err;
+    }
+
+    // ------------------------------------------------------------------ registro por adaptador
+
+    private static final Map<String, TimedConnect> SHARED = new HashMap<>();
+
+    /** Uma instância por chave (endereço do adaptador): a contagem de pendentes sobrevive à recriação do transporte. */
+    public static synchronized TimedConnect forKey(String key) {
+        TimedConnect t = SHARED.get(key);
+        if (t == null) {
+            t = new TimedConnect();
+            SHARED.put(key, t);
+        }
+        return t;
+    }
+
+    /** Só para testes. */
+    public static synchronized void resetShared() { SHARED.clear(); }
+
+    // ------------------------------------------------------------------ API antiga (compatível; sem grace)
+
+    public static void run(final Action connect, final Closeable socket, long timeoutMs) throws IOException {
+        run(connect, socket, timeoutMs, "conectar");
+    }
+
+    /** Uma operação avulsa (sem memória entre chamadas). Preferir uma instância compartilhada. */
+    public static void run(final Action connect, final Closeable socket, long timeoutMs, String what) throws IOException {
+        new TimedConnect(SYSTEM_ENV, 0).call(connect, socket, timeoutMs, what);
     }
 
     static void quietClose(Closeable c) {
-        try { c.close(); } catch (IOException ignored) { /* nada */ }
+        try { c.close(); } catch (IOException ignored) { /* nada */ } catch (RuntimeException ignored) { /* nada */ }
     }
 }

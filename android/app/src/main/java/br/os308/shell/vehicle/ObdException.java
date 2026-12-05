@@ -11,8 +11,33 @@ public class ObdException extends RuntimeException {
     }
 
     public static final class Transport extends ObdException {
-        public Transport(String m) { super(m); }
-        public Transport(String m, Throwable c) { super(m, c); }
+        private final ObdCause cause;
+        private boolean abandoned;
+
+        public Transport(String m) { super(m); this.cause = ObdCause.classify(m); }
+        public Transport(String m, Throwable c) { super(m, c); this.cause = causeOf(m, c); }
+        public Transport(String m, ObdCause cause) { super(m); this.cause = cause == null ? ObdCause.classify(m) : cause; }
+        public Transport(String m, Throwable c, ObdCause cause) { super(m, c); this.cause = cause == null ? causeOf(m, c) : cause; }
+
+        /**
+         * Marca: um prazo esgotou e deixou a operação de socket VIVA (thread abandonada). Diferente de recusar uma operação
+         * nova por já haver uma pendente. O enlace só sai de BLOCKED com nova geração (ACC/reinício da GOC) E a pendente de volta.
+         */
+        public Transport abandoned() {
+            this.abandoned = true;
+            return this;
+        }
+
+        public boolean isAbandoned() { return abandoned; }
+
+        /** Causa tipada (nunca null). */
+        public ObdCause obdCause() { return cause; }
+
+        private static ObdCause causeOf(String m, Throwable c) {
+            ObdCause k = ObdCause.classify(m);
+            if (k == ObdCause.UNKNOWN && c instanceof TimedConnect.Failure) return ((TimedConnect.Failure) c).cause;
+            return k;
+        }
     }
 
     public static final class Timeout extends ObdException {

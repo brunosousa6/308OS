@@ -6,13 +6,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Sessão ELM327 sobre um {@link ElmTransport}: envio com retry, parse de respostas, init. Porta de toolkit/obd_elm.py. */
+/**
+ * Sessão ELM327 sobre um {@link ElmTransport}: envio com retry, parse de respostas, init. Porta de toolkit/obd_elm.py.
+ *
+ * <p>PROPOSTA (NÃO implementada, NÃO verificada em hardware, FORA do caminho real; nada disto está na lista fechada da
+ * {@link ObdGuard} e exigiria decisão do arquiteto + teste de campo): (1) ATWS (warm start, reinicia sem o atraso/baud do ATZ)
+ * no lugar de ATZ no reinit por falha real; (2) ATPC (fechar o protocolo) antes de reabrir uma sessão suspeita; (3) fixar o
+ * protocolo com ATSPx após ler o atual com ATDPN, em vez de ATSP0 (evita a busca automática "SEARCHING..." a cada perda de
+ * ECU). Hoje o caminho real usa só ATZ ... ATAT0, ATST7D, ATSP0 e ATDPN (esta última só do adaptador).
+ */
 public final class ElmSession {
     /** Resposta limpa: sem eco/prompt/SEARCHING. status = DATA | OK | erro classificado | EMPTY | OTHER. */
     public static final class Reply {
         public final String cmd;
         public final List<String> lines;
         public final String status;
+        /** O ELM respondeu SEARCHING... (busca de protocolo) nesta resposta. */
+        public boolean searched;
+        /** Tempo do comando (relógio da sessão), ms. */
+        public long latencyMs;
 
         Reply(String cmd, List<String> lines, String status) {
             this.cmd = cmd;
@@ -30,10 +42,33 @@ public final class ElmSession {
         {"ERROR", "ERROR"},
     };
 
+    /**
+     * Estado do protocolo ELM (um comando por vez; o prompt '>' fecha a transação):
+     * IDLE (pode enviar) | WAITING_RESPONSE (enviado, nada chegou) | WAITING_PROMPT (chegou algo, falta o '>') |
+     * DESYNCHRONIZED (a anterior terminou sem '>': NADA novo é enviado) | RECOVERING (só drenando até o '>', sem comando).
+     * Um CR vazio NÃO é sonda: o ELM327 repete o último comando ao receber CR sozinho.
+     */
+    public enum State { IDLE, WAITING_RESPONSE, WAITING_PROMPT, DESYNCHRONIZED, RECOVERING }
+
+    /** Teto do buffer de uma resposta (lixo/laço do adaptador); acima disso descarta até o '>' e devolve ERROR. */
+    static final int MAX_BUF = 4096;
+    /** Prazo máximo para drenar até o '>' sem enviar nada (ressincronização). */
+    static final long RESYNC_MAX_MS = 1500;
+
     private final ElmTransport transport;
     private final long timeoutMs;
     private final int retries;
     private final long initTimeoutMs;
+    private final MonoClock clock;
+    private volatile State state = State.IDLE;
+    private int resyncs;
+    private boolean adapterVerified;
+    /**
+     * true (padrão, adaptador real): nunca uma requisição nova sem o '>' da anterior. false SÓ para transporte simulado
+     * (replay de transcrição, sem fluxo de bytes real): reenvia após timeout como antes.
+     */
+    private boolean strictPrompt = true;
+    public void setStrictPrompt(boolean on) { strictPrompt = on; }
     /** Prazo total de um comando quando o ELM responde SEARCHING... (busca de protocolo). */
     private long searchTimeoutMs = 15_000;
     public void setSearchTimeoutMs(long ms) { searchTimeoutMs = ms; }
@@ -41,13 +76,32 @@ public final class ElmSession {
     private List<String> initWarnings = new ArrayList<>();
 
     public ElmSession(ElmTransport transport, long timeoutMs, int retries, long initTimeoutMs) {
+        this(transport, timeoutMs, retries, initTimeoutMs, MonoClock.SYSTEM);
+    }
+
+    public ElmSession(ElmTransport transport, long timeoutMs, int retries, long initTimeoutMs, MonoClock clock) {
         this.transport = transport;
         this.timeoutMs = timeoutMs;
         this.retries = retries;
         this.initTimeoutMs = initTimeoutMs;
+        this.clock = clock == null ? MonoClock.SYSTEM : clock;
     }
 
     public ElmSession(ElmTransport transport) { this(transport, 2000, 2, 5000); }
+
+    public State state() { return state; }
+
+    /** Quantas ressincronizações (drenagem até o '>') foram feitas. */
+    public int resyncCount() { return resyncs; }
+
+    /** O adaptador respondeu de forma verificável no último {@link #init()} (ident ELM no ATZ ou ao menos um OK nos AT). */
+    public boolean adapterVerified() { return adapterVerified; }
+
+    /** Socket novo: nada do enlace antigo vale (parser limpo). */
+    public void resetLink() {
+        state = State.IDLE;
+        adapterVerified = false;
+    }
 
     /** Observador de cada comando (diagnóstico em campo): status DATA/OK/.../TIMEOUT, latência e resposta crua. */
     public interface Tracer { void trace(String cmd, String status, long ms, String raw); }
@@ -59,7 +113,7 @@ public final class ElmSession {
         if (t == null) return;
         String r = raw.toString().replace("\r", "\\r").replace("\n", "\\n");
         if (r.length() > 80) r = r.substring(0, 80) + "…";
-        t.trace(cmd, status, (System.nanoTime() - t0) / 1_000_000L, r);
+        t.trace(cmd, status, clock.nowMs() - t0, r);
     }
 
     public String adapterId() { return adapterId; }
@@ -124,36 +178,82 @@ public final class ElmSession {
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
-            long t0 = System.nanoTime();
+            // Nunca uma requisição nova enquanto a anterior não terminou em '>': só drena (sem comando) com prazo.
+            if (state != State.IDLE && !resync(tmoMs))
+                throw new ObdException.Timeout(norm + ": adaptador sem prompt '>' (nao sincronizado); nada foi enviado");
+            long t0 = clock.nowMs();
             transport.sendLine(norm);
+            state = State.WAITING_RESPONSE;
             StringBuilder buf = new StringBuilder();
-            long deadline = System.nanoTime() + tmoMs * 1_000_000L;
-            boolean complete = false, searching = false;
+            long deadline = t0 + tmoMs;
+            boolean complete = false, searching = false, overflow = false;
             while (true) {
-                long remMs = (deadline - System.nanoTime()) / 1_000_000L;
+                long remMs = deadline - clock.nowMs();
                 if (remMs <= 0) break;
                 byte[] chunk = transport.read(remMs);
                 if (chunk.length == 0) break; // leitura expirou
+                state = State.WAITING_PROMPT;
                 buf.append(new String(chunk, StandardCharsets.US_ASCII));
                 if (!searching && buf.indexOf("SEARCHING") >= 0) {
                     // Busca automática de protocolo (ATSP0) leva vários segundos; reenviar no meio a interrompe
                     // (campo 2026-12-01: 2 s de timeout -> reenvio -> UNABLE TO CONNECT em laço).
                     searching = true;
-                    deadline = Math.max(deadline, t0 + searchTimeoutMs * 1_000_000L);
+                    deadline = Math.max(deadline, t0 + searchTimeoutMs);
                 }
                 if (endsWithPrompt(buf)) { complete = true; break; }
+                if (buf.length() > MAX_BUF) {      // lixo/laço: descarta o conteúdo, segue até o '>'
+                    overflow = true;
+                    buf.delete(0, buf.length() - 1);
+                }
             }
             if (!complete) {
                 last = buf.length() > 0 ? "prompt '>' nao recebido" : "sem resposta";
                 emit(norm, "TIMEOUT", t0, buf);
-                continue;
+                if (!strictPrompt) {                // replay: sem fluxo de bytes; reenvia como o toolkit Python
+                    state = State.IDLE;
+                    if (n < attempts - 1) continue;
+                    throw new ObdException.Timeout(norm + ": " + last + " apos " + attempts + " tentativa(s)");
+                }
+                state = State.DESYNCHRONIZED;
+                // retentar só com o prompt da anterior confirmado (a resposta tardia dela é descartada, nunca usada)
+                if (n < attempts - 1 && resync(tmoMs)) continue;
+                throw new ObdException.Timeout(norm + ": " + last + " apos " + (n + 1) + " tentativa(s)");
             }
-            Reply reply = parseReply(buf.toString(), norm);
+            state = State.IDLE;
+            Reply reply = overflow ? new Reply(norm, new ArrayList<String>(java.util.Collections.singletonList("buffer excedido")), "ERROR")
+                    : parseReply(buf.toString(), norm);
+            reply.searched = searching;
+            reply.latencyMs = clock.nowMs() - t0;
             emit(norm, reply.status, t0, buf);
             if ("STOPPED".equals(reply.status) && n < attempts - 1) continue;
             return reply;
         }
         throw new ObdException.Timeout(norm + ": " + last + " apos " + attempts + " tentativa(s)");
+    }
+
+    /**
+     * Ressincronização: SÓ lê (nenhum byte é escrito) até aparecer o '>' ou o prazo acabar. O que chegar é a resposta
+     * tardia do comando anterior e é descartado. true = prompt visto (IDLE).
+     */
+    private boolean resync(long tmoMs) {
+        state = State.RECOVERING;
+        resyncs++;
+        long deadline = clock.nowMs() + Math.min(Math.max(tmoMs, 200L), RESYNC_MAX_MS);
+        StringBuilder tail = new StringBuilder();
+        while (true) {
+            long rem = deadline - clock.nowMs();
+            if (rem <= 0) break;
+            byte[] chunk = transport.read(rem);
+            if (chunk.length == 0) break;
+            tail.append(new String(chunk, StandardCharsets.US_ASCII));
+            if (tail.length() > 64) tail.delete(0, tail.length() - 64);
+            if (endsWithPrompt(tail)) {
+                state = State.IDLE;
+                return true;
+            }
+        }
+        state = State.DESYNCHRONIZED;
+        return false;
     }
 
     private static boolean endsWithPrompt(CharSequence b) {
@@ -164,16 +264,22 @@ public final class ElmSession {
 
     public void init() {
         initWarnings = new ArrayList<>();
+        adapterVerified = false;
+        boolean ident0 = false, anyOk = false;
         for (String cmd : ObdGuard.INIT_SEQUENCE) {
             Reply r = send(cmd, initTimeoutMs, retries);
             if (cmd.equals("ATZ")) {
                 String ident = null;
                 for (String ln : r.lines) if (ln.toUpperCase(Locale.ROOT).contains("ELM")) { ident = ln; break; }
-                if (ident != null) adapterId = ident;
+                if (ident != null) { adapterId = ident; ident0 = true; }
                 else if (r.status.equals("?") || r.status.equals("ERROR")) initWarnings.add("ATZ: " + r.status);
             } else if (!r.status.equals("OK")) {
                 initWarnings.add(cmd + ": " + r.status + " " + r.lines);
+            } else {
+                anyOk = true;
             }
         }
+        // Prompt '>' em todos os comandos do init (send só devolve com prompt) + identificação ELM ou ao menos um OK de AT.
+        adapterVerified = ident0 || anyOk;
     }
 }

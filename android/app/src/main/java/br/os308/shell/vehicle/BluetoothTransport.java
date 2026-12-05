@@ -43,17 +43,42 @@ public final class BluetoothTransport extends ElmTransport {
     private final String address;
     private final Connector connector;
     private final int connectTimeoutMs;
+    private final TimedConnect flight;
     private volatile Link link;
+    /** Geração do enlace: cresce a cada ciclo de ACC/reinício da GOC; resultado de geração antiga é descartado. */
+    private final java.util.concurrent.atomic.AtomicLong generation = new java.util.concurrent.atomic.AtomicLong();
 
     /** Conector do sistema (BluetoothAdapter). Nada conecta na construção. */
-    public BluetoothTransport(String address) { this(address, new SystemConnector(), DEFAULT_CONNECT_TIMEOUT_MS); }
+    public BluetoothTransport(String address) {
+        this(address, DEFAULT_CONNECT_TIMEOUT_MS, TimedConnect.forKey(String.valueOf(address).toUpperCase(Locale.ROOT)));
+    }
+
+    private BluetoothTransport(String address, int connectTimeoutMs, TimedConnect flight) {
+        this(address, new SystemConnector(flight), connectTimeoutMs, flight);
+    }
 
     public BluetoothTransport(String address, Connector connector, int connectTimeoutMs) {
+        this(address, connector, connectTimeoutMs, new TimedConnect());
+    }
+
+    /** {@code flight}: operações de socket com prazo e single-flight (compartilhada com o conector, se ele usar uma). */
+    public BluetoothTransport(String address, Connector connector, int connectTimeoutMs, TimedConnect flight) {
         if (!isValidAddress(address)) throw new IllegalArgumentException("endereco Bluetooth invalido");
         this.address = address.toUpperCase(Locale.ROOT);
         this.connector = connector;
         this.connectTimeoutMs = connectTimeoutMs;
+        this.flight = flight;
     }
+
+    /** Nova geração (ACC/reinício da GOC): resultados pendentes de gerações antigas serão descartados. */
+    public long newGeneration() { return generation.incrementAndGet(); }
+
+    public long generation() { return generation.get(); }
+
+    /** Uma operação de socket abandonada ainda não voltou: nada novo é iniciado (estado BLOCKED do enlace). */
+    public boolean isBlocked() { return flight.isBlocked(); }
+
+    public TimedConnect flight() { return flight; }
 
     /** Validação própria (BluetoothAdapter.checkBluetoothAddress devolve false na JVM de teste). */
     public static boolean isValidAddress(String a) { return a != null && MAC.matcher(a).matches(); }
@@ -84,20 +109,47 @@ public final class BluetoothTransport extends ElmTransport {
     @Override public void open() {
         assertBackground();
         if (link != null) return;
+        if (flight.isBlocked())   // nada de connect por cima de uma operação abandonada ainda viva
+            throw new ObdException.Transport("operacao anterior ainda pendente (" + flight.pendingWhat() + ") em "
+                    + maskAddress(address), ObdCause.PENDING_BLOCKED);
+        final long gen = generation.get();
         Link l;
         try {
             l = connector.open(address, true, connectTimeoutMs);
         } catch (ObdException.Transport ex) {
             throw ex; // Bluetooth desligado/ausente/nao pareado: nao adianta tentar o registro inseguro
         } catch (IOException | RuntimeException ex1) {
+            if (flight.isBlocked() || (ex1 instanceof TimedConnect.Failure && ((TimedConnect.Failure) ex1).blocked)) {
+                ObdException.Transport bt = new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
+                        + " (seguro: " + clean(ex1) + "; inseguro: nao tentado, operacao pendente)", ex1, ObdCause.PENDING_BLOCKED);
+                if (leftPending(ex1)) bt.abandoned();      // este prazo deixou a thread viva (não é só recusa de entrada)
+                throw bt;
+            }
             try {
                 l = connector.open(address, false, connectTimeoutMs);
             } catch (IOException | RuntimeException ex2) {
                 throw new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
-                        + " (seguro: " + clean(ex1) + "; inseguro: " + clean(ex2) + ")", ex2);
+                        + " (seguro: " + clean(ex1) + "; inseguro: " + clean(ex2) + ")", ex2, causeOf(ex1, ex2));
             }
         }
+        if (gen != generation.get()) {   // callback tardio de geração antiga: não adota o socket
+            l.close();
+            throw new ObdException.Transport("resultado de geracao antiga descartado", ObdCause.STALE_GENERATION);
+        }
         link = l;
+    }
+
+    /** O prazo desta falha esgotou e a thread abandonada continua viva (≠ recusa por já haver uma pendente). */
+    private static boolean leftPending(Throwable t) {
+        return t instanceof TimedConnect.Failure && ((TimedConnect.Failure) t).blocked
+                && ((TimedConnect.Failure) t).cause != ObdCause.PENDING_BLOCKED;
+    }
+
+    private static ObdCause causeOf(Throwable a, Throwable b) {
+        ObdCause k = ObdCause.classify(String.valueOf(b));
+        if (k == ObdCause.UNKNOWN) k = ObdCause.classify(String.valueOf(a));
+        if (k == ObdCause.UNKNOWN && b instanceof TimedConnect.Failure) k = ((TimedConnect.Failure) b).cause;
+        return k;
     }
 
     @Override public void close() {
@@ -114,17 +166,21 @@ public final class BluetoothTransport extends ElmTransport {
 
     private void fail(String what, IOException ex) {
         close(); // força nova conexão na próxima coleta
-        throw new ObdException.Transport(what + ": " + clean(ex), ex);
+        ObdException.Transport t = new ObdException.Transport(what + ": " + clean(ex), ex);   // causa: texto ou TimedConnect.Failure
+        if (leftPending(ex)) t.abandoned();
+        throw t;
     }
 
     @Override protected void writeRaw(byte[] data) {
         assertBackground();
         final Link l = need();
+        final long gen = generation.get();
         try {
             final OutputStream o = l.out();
             // K2001N: depois de um connect que o adaptador não confirma, write() na GOC trava ~23 s (campo 2026-12-01).
-            // Prazo real: esgotado, o socket é fechado e a próxima coleta reconecta.
-            TimedConnect.run(new TimedConnect.Action() {
+            // Prazo real: esgotado, o socket é fechado e a próxima coleta reconecta. Single-flight: se uma escrita
+            // abandonada ainda não voltou, nenhuma outra é iniciada.
+            flight.call(new TimedConnect.Action() {
                 @Override public void run() throws IOException {
                     o.write(data);
                     o.flush();
@@ -134,6 +190,10 @@ public final class BluetoothTransport extends ElmTransport {
             }, WRITE_TIMEOUT_MS, "escrever");
         } catch (IOException ex) {
             fail("falha de escrita", ex);
+        }
+        if (gen != generation.get()) {
+            close();
+            throw new ObdException.Transport("resultado de geracao antiga descartado", ObdCause.STALE_GENERATION);
         }
     }
 
@@ -151,7 +211,10 @@ public final class BluetoothTransport extends ElmTransport {
                 if (av > 0) {
                     byte[] buf = new byte[Math.min(av, 512)];
                     int n = in.read(buf);
-                    if (n < 0) throw new ObdException.Transport("conexao encerrada pelo adaptador");
+                    if (n < 0) {
+                        close();
+                        throw new ObdException.Transport("conexao encerrada pelo adaptador", ObdCause.EOF);
+                    }
                     return n == buf.length ? buf : Arrays.copyOf(buf, n);
                 }
                 long remMs = (deadline - System.nanoTime()) / 1_000_000L;
@@ -181,6 +244,10 @@ public final class BluetoothTransport extends ElmTransport {
 
     /** Conector real: BluetoothAdapter do sistema. Nunca liga o Bluetooth nem pareia. */
     static final class SystemConnector implements Connector {
+        private final TimedConnect flight;
+
+        SystemConnector(TimedConnect flight) { this.flight = flight; }
+
         // API 25: BLUETOOTH/BLUETOOTH_ADMIN bastam; BLUETOOTH_CONNECT/SCAN só existem no 12+ (SecurityException é tratada)
         @SuppressLint("MissingPermission")
         @Override public Link open(String address, boolean secure, int timeoutMs) throws IOException {
@@ -194,6 +261,9 @@ public final class BluetoothTransport extends ElmTransport {
                 pre = BtPreflight.evaluate(ad != null, ad != null && ad.isEnabled(),
                         dev != null && dev.getBondState() == BluetoothDevice.BOND_BONDED, ad != null && listed(ad, address));
                 if (pre.fatal != null) throw new ObdException.Transport(pre.fatal);
+                if (flight.isBlocked())   // não cria nem conecta outro socket por cima de uma operação pendente
+                    throw new TimedConnect.Failure("operacao anterior ainda pendente (" + flight.pendingWhat() + ")",
+                            ObdCause.PENDING_BLOCKED, true);
                 if (ad.isDiscovering()) ad.cancelDiscovery(); // discovery atrapalha o connect()
                 s = secure ? dev.createRfcommSocketToServiceRecord(SPP_UUID)
                         : dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
@@ -203,23 +273,14 @@ public final class BluetoothTransport extends ElmTransport {
                 if (ex instanceof ObdException.Transport) throw (ObdException.Transport) ex;
                 throw new IOException("falha ao criar socket RFCOMM: " + ex, ex);
             }
-            final String warn = pre.summary();
             final BluetoothSocket sock = s;
-            try {
-                // close() não aborta um connect() preso na GOC: prazo real com thread própria (TimedConnect)
-                TimedConnect.run(new TimedConnect.Action() {
-                    @Override public void run() throws IOException { sock.connect(); }
-                }, sock, timeoutMsSafe(timeoutMs));
-            } catch (IOException ex) {
-                TimedConnect.quietClose(sock);
-                if (warn.isEmpty()) throw ex;
-                throw new IOException(ex + " [" + warn + "]", ex);
-            }
-            return new Link() {
+            // close() não aborta um connect() preso na GOC: prazo real com thread própria e single-flight (TimedConnect)
+            return SppConnector.connect(new SppConnector.RawSocket() {
+                @Override public void connect() throws IOException { sock.connect(); }
                 @Override public InputStream in() throws IOException { return sock.getInputStream(); }
                 @Override public OutputStream out() throws IOException { return sock.getOutputStream(); }
                 @Override public void close() { try { sock.close(); } catch (IOException ignored) { /* nada */ } }
-            };
+            }, flight, timeoutMsSafe(timeoutMs), pre.summary());
         }
 
         @SuppressLint("MissingPermission")
