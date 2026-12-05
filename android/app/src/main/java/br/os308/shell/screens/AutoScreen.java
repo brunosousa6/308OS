@@ -134,7 +134,9 @@ public final class AutoScreen extends Screen {
                 }
             }
             if (hub.active() instanceof EmbeddedAaProjection) br.os308.shell.projection.AaAutoConnect.get().onManualConnect();
-            hub.active().connect();
+            // clique explícito libera a retenção de atualização (a autoconexão, não)
+            if (hub.active() instanceof EmbeddedAaProjection) ((EmbeddedAaProjection) hub.active()).connectByUser();
+            else hub.active().connect();
             refresh();
         });
         disconnectBtn = ui.button("Desconectar", false, v -> {

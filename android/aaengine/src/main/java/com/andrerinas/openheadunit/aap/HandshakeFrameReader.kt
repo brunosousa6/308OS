@@ -51,7 +51,9 @@ internal class HandshakeFrameReader(
      * 308 OS: fronteira perdida depois do VersionRequest (readFrame lançou "Invalid cleartext handshake header"). Em vez de
      * falhar e reabrir o USB, varre o fluxo até o VERSION_RESPONSE ([VersionResponseResync]), até [deadline] ou [maxBytes].
      * Semeia com os bytes que o leitor já consumiu ao lançar. Lê só [VersionResponseResync.wanted] bytes por vez para não
-     * passar do fim do quadro (a fase TLS usa outro leitor). Devolve o quadro completo ou null (prazo, limite ou erro de leitura).
+     * passar do fim do quadro (a fase TLS usa outro leitor). Leitura em bloco (>MIN_FRAME) NÃO é segura nem sem candidato parcial:
+     * um VERSION_RESPONSE pode começar no 1º byte do bloco e o excedente (bytes da fase TLS) seria consumido sem devolução; a taxa é
+     * medida pelo log "resync scanned= ms= found=" (AapTransport, tag 308os.aa). Devolve o quadro completo ou null (prazo, limite ou erro de leitura).
      */
     fun resyncVersionResponse(deadline: Long, maxBytes: Long = VersionResponseResync.DEFAULT_MAX_BYTES): ByteArray? {
         val sync = VersionResponseResync(maxBytes)

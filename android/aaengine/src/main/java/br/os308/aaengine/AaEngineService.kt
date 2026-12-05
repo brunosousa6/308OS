@@ -69,7 +69,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     @Volatile private var destroyed = false
     @Volatile private var night = false
     @Volatile private var suspendMask = 0
-    private val updateHold = UpdateHold()
+    private val updateHold get() = UpdateHold.shared   // do PROCESSO: sobrevive a stopSelf/recriação do serviço
     /** Durante prepareForUpdate o serviço NÃO pode dar stopSelf: um bind sem AUTO_CREATE não o mantém vivo e o onDestroy correria com o teardown. */
     @Volatile private var preparing = false
     @Volatile private var engineState = EngineState.IDLE
@@ -256,22 +256,21 @@ class AaEngineService : Service(), UsbReceiver.Listener {
      * retenção) ainda não aparece no estado e o disconnect() inicial seria no-op: espera ela assentar e encerra de novo.
      * true só se terminou dentro do prazo (o estado final é conferido por UpdatePrepare via isDisconnected).
      */
-    private fun awaitTeardown(ms: Long): Boolean {
-        val end = SystemClock.elapsedRealtime() + ms
-        fun left() = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-        fun awaitJob(): Boolean = try {
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(left()) { comm.awaitDisconnectComplete(); true }
-            } == true
-        } catch (e: Exception) { AppLog.w("$TAG: espera do teardown: ${e.message}"); false }
-        var ok = awaitJob()
-        while (ok && left() > 0L) {
-            val disconnected = comm.connectionState.value is CommManager.ConnectionState.Disconnected
-            if (!connectPending && disconnected) break
-            if (!connectPending) { endSessionPolitely(); ok = awaitJob() } else SystemClock.sleep(50)
-        }
-        return ok
-    }
+    private fun awaitTeardown(ms: Long): Boolean = UpdatePrepare.awaitTeardown(
+        ms = ms,
+        now = SystemClock::elapsedRealtime,
+        sleep = { SystemClock.sleep(it) },
+        awaitJob = { left ->
+            try {
+                kotlinx.coroutines.runBlocking {
+                    kotlinx.coroutines.withTimeoutOrNull(left) { comm.awaitDisconnectComplete(); true }
+                } == true
+            } catch (e: Exception) { AppLog.w("$TAG: espera do teardown: ${e.message}"); false }
+        },
+        isDisconnected = { comm.connectionState.value is CommManager.ConnectionState.Disconnected },
+        isPending = { connectPending },
+        endSession = { endSessionPolitely() },
+    )
 
     private fun runOnMain(timeoutMs: Long, block: () -> Unit) {
         val done = java.util.concurrent.CountDownLatch(1)

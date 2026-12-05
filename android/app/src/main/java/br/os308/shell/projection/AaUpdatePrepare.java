@@ -4,9 +4,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.app.ActivityManager;
 import android.os.IBinder;
 import android.os.RemoteException;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,7 +43,7 @@ public final class AaUpdatePrepare {
             Intent i = new Intent().setComponent(new ComponentName(app.getPackageName(), AndroidAaEngine.SERVICE_CLASS));
             bound = app.bindService(i, conn, 0);   // flags 0: sem BIND_AUTO_CREATE
             if (!bound || !up.await(BIND_WAIT_MS, TimeUnit.MILLISECONDS) || ref.get() == null) {
-                return notRunning(hold);
+                return bindFailed(hold, aaProcessRunning(app));
             }
             return ref.get().prepareForUpdate(hold, timeoutMs);
         } catch (RemoteException | RuntimeException e) {
@@ -52,6 +54,38 @@ public final class AaUpdatePrepare {
         } finally {
             try { app.unbindService(conn); } catch (RuntimeException ignored) { }
         }
+    }
+
+    /** Existe processo do motor (nome terminando em ":aa") entre os processos rodando do app? Falha de consulta = true (não afirma menos que o seguro). */
+    static boolean aaProcessRunning(Context app) {
+        try {
+            ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return true;
+            List<ActivityManager.RunningAppProcessInfo> l = am.getRunningAppProcesses();
+            if (l == null) return true;
+            String[] names = new String[l.size()];
+            for (int i = 0; i < names.length; i++) names[i] = l.get(i).processName;
+            return hasAaProcess(names);
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /** Puro: algum nome de processo termina em ":aa". */
+    public static boolean hasAaProcess(String[] processNames) {
+        if (processNames == null) return false;
+        for (String n : processNames) if (n != null && n.endsWith(":aa")) return true;
+        return false;
+    }
+
+    /**
+     * O bind ao :aa não conectou no prazo. Com o processo inexistente nada a liberar ({@link #notRunning}); com o processo vivo
+     * o motor pode estar com USB/áudio abertos e a retenção do :aa NÃO foi tocada: nada é afirmado como liberado (unconfirmed).
+     */
+    public static String bindFailed(boolean hold, boolean aaProcessAlive) {
+        if (!aaProcessAlive) return notRunning(hold);
+        return hold ? "aa=unconfirmed;hold=shell;session=unknown;usb=unconfirmed;audio=unconfirmed"
+                : "aa=unconfirmed;hold=off;engine_hold=unconfirmed";
     }
 
     /** Sem processo :aa: não há sessão, USB nem áudio do motor a liberar (a retenção do Shell, {@link AaUpdateHold}, já vale). */

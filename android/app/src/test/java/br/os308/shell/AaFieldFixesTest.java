@@ -87,6 +87,7 @@ public class AaFieldFixesTest {
         @Override public void unbind() { }
         @Override public boolean bound() { return true; }
         @Override public void connectUsb() { }
+        @Override public void releaseUpdateHold() { }
         @Override public void disconnect() { }
         @Override public void suspendForReverse(boolean on) { }
         @Override public void suspendForCall(boolean on) { }

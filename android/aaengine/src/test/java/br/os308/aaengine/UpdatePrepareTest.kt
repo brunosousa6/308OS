@@ -80,4 +80,73 @@ class UpdatePrepareTest {
         h.release()
         assertFalse(h.isHeld(2001))
     }
+
+    @Test fun retencaoDoProcessoSobreviveARecriacaoDoServico() {
+        try {
+            UpdateHold.shared.hold(1_000)
+            // "serviço novo" = outra leitura do mesmo objeto de processo: o estado não pode ser por instância de serviço
+            assertTrue(UpdateHold.shared.isHeld(1_001))
+            assertTrue(UpdateHold.shared === UpdateHold.shared)
+        } finally {
+            UpdateHold.shared.release()
+        }
+        assertFalse(UpdateHold.shared.isHeld(1_001))
+    }
+
+    /** Relógio falso: sleep avança o tempo; qualquer iteração sem sleep nem avanço de tempo seria um giro sem espera. */
+    private class Clock {
+        var t = 0L
+        var sleeps = 0
+        var calls = 0
+        fun guard() { if (++calls > 10_000) error("giro sem espera") }
+    }
+
+    @Test fun teardownNaoGiraSemEsperaQuandoDisconnectEhNoOp() {
+        val c = Clock()
+        var ends = 0
+        val ok = UpdatePrepare.awaitTeardown(
+            ms = 1000, now = { c.t }, sleep = { c.t += it; c.sleeps++ },
+            awaitJob = { c.guard(); true },            // retorna na hora: não há job
+            isDisconnected = { false },                 // e o estado nunca vira Disconnected
+            isPending = { false },
+            endSession = { ends++ },
+        )
+        assertTrue(ok)
+        assertEquals("o prazo total é respeitado", 1000L, c.t)
+        assertTrue("dorme de 50 em 50 ms: ${c.sleeps}", c.sleeps in 19..21)
+        assertTrue(ends <= c.sleeps + 1)
+    }
+
+    @Test fun teardownComConexaoPendenteEsperaEPassaQuandoAssenta() {
+        val c = Clock()
+        var pending = true
+        var ends = 0
+        val ok = UpdatePrepare.awaitTeardown(
+            ms = 1000, now = { c.t }, sleep = { c.t += it; c.sleeps++; if (c.t >= 200) pending = false },
+            awaitJob = { true }, isDisconnected = { !pending }, isPending = { pending }, endSession = { ends++ },
+        )
+        assertTrue(ok)
+        assertEquals(4, c.sleeps)
+        assertEquals("conexão assentou desconectada: não precisa encerrar de novo", 0, ends)
+    }
+
+    @Test fun teardownNuncaDormeAlemDoPrazo() {
+        val c = Clock()
+        var longest = 0L
+        UpdatePrepare.awaitTeardown(
+            ms = 120, now = { c.t }, sleep = { longest = maxOf(longest, it); c.t += it },
+            awaitJob = { true }, isDisconnected = { false }, isPending = { true }, endSession = { },
+        )
+        assertEquals(120L, c.t)
+        assertTrue(longest <= UpdatePrepare.POLL_MS)
+    }
+
+    @Test fun teardownDevolveFalseQuandoOJobEstoura() {
+        val c = Clock()
+        val ok = UpdatePrepare.awaitTeardown(
+            ms = 500, now = { c.t }, sleep = { c.t += it },
+            awaitJob = { c.t += it; false }, isDisconnected = { false }, isPending = { false }, endSession = { },
+        )
+        assertFalse(ok)
+    }
 }

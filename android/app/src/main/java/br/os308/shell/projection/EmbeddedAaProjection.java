@@ -27,6 +27,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
         void unbind();
         boolean bound();
         void connectUsb();
+        /** Libera a retenção de atualização do :aa (idempotente, rápido). Só tem efeito com o Binder vivo. */
+        void releaseUpdateHold();
         void disconnect();
         void suspendForReverse(boolean on);
         void suspendForCall(boolean on);
@@ -46,17 +48,50 @@ public final class EmbeddedAaProjection extends BaseProjection {
         void goHome();
     }
 
+    /** Relógio e agendador injetáveis (a retomada da autoconexão depende do TTL da retenção; sem isto não seria testável na JVM). */
+    public interface Timing {
+        long now();
+        /** Executa [r] na thread principal depois de [delayMs]. */
+        void postDelayed(Runnable r, long delayMs);
+        void cancel(Runnable r);
+    }
+
+    /** Produção: SystemClock.elapsedRealtime + Handler da main (criado só ao agendar). */
+    static final class SystemTiming implements Timing {
+        private android.os.Handler h;
+        @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+        private synchronized android.os.Handler h() {
+            if (h == null) h = new android.os.Handler(android.os.Looper.getMainLooper());
+            return h;
+        }
+        @Override public void postDelayed(Runnable r, long delayMs) { h().postDelayed(r, delayMs); }
+        @Override public void cancel(Runnable r) { h().removeCallbacks(r); }
+    }
+
     private final Engine engine;
+    private final Timing timing;
     private volatile Events events;
+    /**
+     * Retenção de atualização: autoconexão que o usuário/Shell QUERIA e ficou parada pela retenção. Regra: vale se, ao começar a
+     * retenção, havia sessão ou conexão desejada (desired), ou se um connect() foi barrado pela retenção. Limpa por Desconectar,
+     * troca de projeção e pela retomada.
+     */
+    private boolean resumeWanted;
+    /** Falta liberar a retenção do :aa (processo à parte) antes do próximo connectUsb. */
+    private boolean releaseEngineHold;
+    private final Runnable resumeTask = new Runnable() { @Override public void run() { resumeTick(); } };
     private boolean selected, desired, awaitingSurface, wantReconnectBind;
     private boolean reverse;
     private int suspendMask;
     private volatile String navAction = "", navRoad = "";
     private volatile int navDistance = -1;
 
-    public EmbeddedAaProjection(Engine engine) {
+    public EmbeddedAaProjection(Engine engine) { this(engine, new SystemTiming()); }
+
+    public EmbeddedAaProjection(Engine engine, Timing timing) {
         super(State.UNAVAILABLE, "");
         this.engine = engine;
+        this.timing = timing;
         refresh();
     }
 
@@ -79,14 +114,13 @@ public final class EmbeddedAaProjection extends BaseProjection {
         return true;
     }
 
+    /** Autoconexão/reconexão automática: respeita a retenção de atualização (fica parada, com estado visível, e retoma sozinha). */
     @Override
     public synchronized void connect() {
         if (!refresh()) return;
         // preparação para atualização (PrepareUpdateReceiver): nada reabre o USB nem o :aa até a retomada (ou o TTL)
-        if (AaUpdateHold.isHeld(android.os.SystemClock.elapsedRealtime())) {
-            android.util.Log.i(AaImmersive.TAG, "connect() ignorado: preparação para atualização ativa");
-            return;
-        }
+        long now = timing.now();
+        if (AaUpdateHold.isHeld(now)) { blockedByHold(now); return; }
         desired = true;
         State s = state();
         if (s == State.CONNECTED) return;
@@ -98,13 +132,88 @@ public final class EmbeddedAaProjection extends BaseProjection {
             }
             wantReconnectBind = true;   // connectUsb() sai em onBound()
         } else {
+            if (!wantReconnectBind) releasePendingEngineHold();   // ligação ainda em curso: a liberação sai em onBound()
             engine.connectUsb();
         }
         if (s != State.CONNECTING) set(State.CONNECTING, "Ligando ao motor Android Auto (:aa)...");
     }
 
+    /**
+     * Clique EXPLÍCITO do usuário em Conectar: libera a retenção (a do Shell e, antes do connectUsb, a do :aa, que é outro
+     * processo e pode ter sobrevivido ao Shell) e conecta. Só a tela Auto chama isto; a autoconexão usa {@link #connect()}.
+     */
+    public synchronized void connectByUser() {
+        if (!refresh()) return;
+        if (AaUpdateHold.isHeld(timing.now())) android.util.Log.i(AaImmersive.TAG, "Conectar manual: libera a retenção de atualização");
+        AaUpdateHold.release();
+        resumeWanted = false;
+        timing.cancel(resumeTask);
+        releaseEngineHold = true;
+        connect();
+    }
+
+    /** connect() barrado pela retenção: estado visível, nada de bind/USB, retomada agendada para o fim do TTL. */
+    private void blockedByHold(long now) {
+        State s = state();
+        if (s == State.CONNECTED) return;   // sessão ainda de pé: o encerramento (se houver) chega pelo estado do motor
+        long rem = AaUpdateHold.remainingMs(now);
+        resumeWanted = true;
+        desired = false;
+        wantReconnectBind = false;
+        awaitingSurface = false;
+        set(s == State.IDLE ? State.IDLE : State.DISCONNECTED, AaUpdateHold.message(rem));
+        scheduleResume(rem);
+        android.util.Log.i(AaImmersive.TAG, "connect() retido: preparação para atualização ativa, retoma em " + (rem / 1000L) + " s");
+    }
+
+    private void releasePendingEngineHold() {
+        if (!releaseEngineHold) return;
+        releaseEngineHold = false;
+        engine.releaseUpdateHold();
+    }
+
+    private void scheduleResume(long delayMs) {
+        timing.cancel(resumeTask);
+        timing.postDelayed(resumeTask, Math.max(delayMs, 0L));
+    }
+
+    /**
+     * PrepareUpdateReceiver, DEPOIS de AaUpdateHold.hold e ANTES de encerrar a sessão (o encerramento zera desired): guarda se a
+     * autoconexão estava desejada e agenda a retomada para o fim do TTL. Pode vir de qualquer thread.
+     */
+    public synchronized void onUpdateHoldStarted() {
+        long now = timing.now();
+        State s = state();
+        if (desired || s == State.CONNECTING || s == State.CONNECTED) resumeWanted = true;
+        desired = false;
+        wantReconnectBind = false;
+        awaitingSurface = false;
+        if (resumeWanted) scheduleResume(AaUpdateHold.remainingMs(now));
+    }
+
+    /** PrepareUpdateReceiver (CANCEL_UPDATE), depois de soltar a retenção do Shell: retoma a autoconexão desejada, na main. */
+    public synchronized void onUpdateHoldReleased() {
+        releaseEngineHold = true;   // a liberação do :aa pelo Binder pode ter ficado "unconfirmed": repete antes do próximo connectUsb
+        timing.cancel(resumeTask);
+        timing.postDelayed(resumeTask, 0L);
+    }
+
+    /** Tique da retomada (main): fim do TTL ou CANCEL. Retenção prorrogada (novo PREPARE) reagenda; sem desejo pendente, nada. */
+    private synchronized void resumeTick() {
+        long now = timing.now();
+        if (AaUpdateHold.isHeld(now)) { scheduleResume(AaUpdateHold.remainingMs(now)); return; }
+        releaseEngineHold = true;   // a retenção do :aa expira junto, mas some só pelo relógio dela: libera de forma explícita
+        if (!resumeWanted) return;
+        resumeWanted = false;
+        if (!selected) return;
+        android.util.Log.i(AaImmersive.TAG, "retenção de atualização encerrada: retomando a autoconexão");
+        connect();
+    }
+
     @Override
     public synchronized void disconnect() {
+        resumeWanted = false;   // Desconectar do usuário cancela a retomada automática
+        timing.cancel(resumeTask);
         State s = state();
         if (s != State.CONNECTING && s != State.CONNECTED) return;
         desired = false;
@@ -120,6 +229,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     public synchronized void onDeselected() {
         selected = false;
         desired = false;
+        resumeWanted = false;
+        timing.cancel(resumeTask);
         wantReconnectBind = false;
         awaitingSurface = false;
         engine.unbind();   // sem cliente o serviço morre e libera a memória do :aa
@@ -131,7 +242,11 @@ public final class EmbeddedAaProjection extends BaseProjection {
     public synchronized void onBound() {
         if (!wantReconnectBind) return;
         wantReconnectBind = false;
-        if (desired) engine.connectUsb();
+        if (desired) {
+            long now = timing.now();
+            if (AaUpdateHold.isHeld(now)) blockedByHold(now);   // a retenção começou durante a ligação do Binder
+            else { releasePendingEngineHold(); engine.connectUsb(); }
+        }
         if (reverse) engine.suspendForReverse(true);   // ré já ativa antes de ligar
     }
 
@@ -151,7 +266,10 @@ public final class EmbeddedAaProjection extends BaseProjection {
                 break;
             default:   // IDLE
                 awaitingSurface = false;
-                if (cur == State.CONNECTED) { desired = false; set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r); }
+                if (AaUpdateHold.isHeld(timing.now()) && (cur == State.CONNECTED || cur == State.CONNECTING)) {
+                    desired = false;   // sessão encerrada pela preparação: o motor não tenta de novo enquanto a retenção vale
+                    set(State.DISCONNECTED, AaUpdateHold.message(AaUpdateHold.remainingMs(timing.now())));
+                } else if (cur == State.CONNECTED) { desired = false; set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r); }
                 else if (desired) set(State.CONNECTING, r.isEmpty() ? "Aguardando o telefone (USB)..." : r + " (tentando de novo)");
                 else if (cur == State.CONNECTING) set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r);
         }

@@ -160,6 +160,8 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     }
 
     @Override public void connectUsb() { rpc(IAaEngine::connectUsb); }
+    /** prepareForUpdate(false) é o ramo rápido do :aa (só solta a retenção); sem AIDL novo. */
+    @Override public void releaseUpdateHold() { rpc(s -> s.prepareForUpdate(false, 0L)); }
     @Override public void disconnect() { rpc(IAaEngine::disconnect); }
     @Override public void suspendForReverse(boolean on) { rpc(s -> s.suspendForReverse(on)); }
     @Override public void suspendForCall(boolean on) { rpc(s -> s.suspendForCall(on)); }

@@ -17,4 +17,13 @@ public final class AaUpdateHold {
     public static void release() { until = 0L; }
 
     public static boolean isHeld(long nowMs) { long u = until; return u != 0L && nowMs < u; }
+
+    /** Quanto falta para a retenção expirar (0 se não há retenção ou já expirou). */
+    public static long remainingMs(long nowMs) { long u = until; return u == 0L || nowMs >= u ? 0L : u - nowMs; }
+
+    /** Texto visível enquanto a autoconexão está retida; N = minutos restantes arredondados para cima, no mínimo 1. */
+    public static String message(long remainingMs) {
+        long min = Math.max(1L, (remainingMs + 59_999L) / 60_000L);
+        return "Atualização em preparação — retoma em " + min + " min";
+    }
 }

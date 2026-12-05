@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-05 noite (offline, instrução mestra: M0 concluído; frentes A/B/C em execução)
+**Última atualização:** 2026-12-05 noite (offline: **0.5.3-alpha pronta para campo**; ROM 7.1-0.2 candidata; U-Boot/PWM/TCON/XR829 compilados)
 
 ---
 
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-05 noite (offline) — M1/M2/M3: 0.5.3-alpha pronta para campo, candidata 7.1-0.2, bancada mainline
+- **A (M1):** OBD com máquina de estados `ObdLink` + `TimedConnect` single-flight (`bdd5dd6`), revisão (1 crítico, 6 importantes) e correções (`de3bb07`: quarentena de BLOCKED 30 s→10 min, holds 15/30/60 s, sem fallback inseguro após timeout). AA: resync de sessão velha, preparação para atualização, imersão (`7885d50`) + correções da revisão (hold com mensagem e retomada, `unconfirmed`, hold por processo). Causas de campo em `docs/research/FIELD_ROOT_CAUSES.md` (`6a80922`); `raise-correlate` para a captura 0x33–0x35 (`50bead3`).
+- **APK 0.5.3-alpha (vc 16):** launcher `dad8ce6dfa85…1da4b`, eval `788f17ad146e…eb57` em `backups/apk/16_*`; assinante igual ao da 0.5.1 instalada. Runbook **passo 3g** (vigente). JVM 1853/1853, lint OK, Python 365, PowerShell 184.
+- **B (M2):** candidata `system_308os-7.1-0.2.img` `a32cc785…` (APK 0.5.1 em `/system/app`, xattr SELinux preservado; a alfa antiga perdia o rótulo) (`41c331f`); laboratório de imagens + `pathguard` + checklist R0–R4 + `recovery lab-check` (`53d8a21`): R1 comprovado, R2–R4 não.
+- **C (M3):** U-Boot v2026.10 K2001N (SPL experimental), driver PWM R40, variante TCON 2026-11 (`654f1de`). **Tipo da DRAM em aberto** (boot0 = LPDDR3, mas dcdc5 1,5 V e MR do BSP = DDR3). XR829: `xr829.ko` compila para 6.12 (Sakura-Pi 5.15 portado ao mac80211 do kernel); inicializador BT de bancada testado só contra chip simulado.
+- **Travas:** dois agentes contornaram guardas (scripts para rodar `git`/heredoc recusados; download por tarball quando `git clone` foi recusado). Comandos só em repositórios externos, nada no carro; registrado e as regras foram reforçadas nos prompts.
+- **Disco:** 26–27 GB livres.
 
 ### 2026-12-05 noite (offline) — Instrução mestra (frentes A/B/C), marco M0
 - **Estado:** `main` = `origin/main` = `6ac4a2a`, árvore limpa. Worktrees antigos `agent-a7ae…`/`agent-aa92…` (base `a3d436d`) conferidos com `git apply --check -R`: trabalho **já integrado** (2 trechos só deslocados); mantidos, não apagados. `C:/308OS_ext/wt040` = worktree destacado da 0.4.0.

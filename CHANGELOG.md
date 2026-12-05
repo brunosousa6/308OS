@@ -4,6 +4,21 @@
 
 ## [Não lançado]
 
+## [0.5.3-alpha] — 2026-12-05 noite (versionCode 16)
+APK launcher `dad8ce6dfa85bd040340c653158197befb869d0f9815b1983bed0d4328e1da4b` · eval `788f17ad146e09d005c07ea128307bf2a77284ce9eb3b439393fc142af4eeb57` (`backups/apk/16_*`; `16_SHA256SUMS.txt`). Assinante `7b38b249…b681` (mesmo da 0.5.1). **Não instalada.**
+### Mudado — OBD Bluetooth (P0, instrução mestra frente A1/A2)
+- Máquina de estados `ObdLink` (STANDBY/WAITING_GOC/CONNECTING/VERIFYING_ELM/CONNECTED/CALL_ACTIVE/RECOVERING/BLOCKED) com geração e causas tipadas; CONNECTED só após resposta válida do adaptador.
+- `TimedConnect` single-flight com worker persistente: nunca há connect/escrita por cima de uma operação pendente; BLOCKED sai por quarentena monotônica (30 s dobrando até 10 min) só depois que a pendente voltou.
+- Holds para não prender a vaga SPP da GOC: reabertura 15/30/60 s, EOF = Broken pipe (15 s), herança do provedor com socket aberto (15 s), sem fallback inseguro após timeout/EOF.
+- `ElmSession` com parser incremental; ressincronização só por drenagem até `>` (nunca CR vazio); ATZ isolado após 5 s de dessincronia, dentro do orçamento; resposta antiga nunca atualiza sinal novo.
+- `ObdScheduler` com deadline por passada; métricas por PID (`ObdPidMetrics`, p50/p90/p99); replay de perfil de 30 min/8 h. ATAT0+ATST7D e lista fechada intactos. Mitigação HFP atrás de flag desligada.
+### Mudado — Android Auto
+- Ressincronização no VERSION_RESPONSE ao achar lixo de sessão velha (só USB, 1×/tentativa, ≤16 MiB, validado por parse); log `resync scanned/ms/found`. Caminho de sessão limpa inalterado.
+- Preparação para atualização (`PrepareUpdateReceiver` não exportado, AIDL v4): ByeBye, libera USB/áudio/OBD, retenção da autoconexão com mensagem na tela, retomada por TTL/CANCEL e clique do usuário.
+- Imersão reaplicada (foco, Surface, retorno de diálogos) com log de diagnóstico da sobreposição; detachSurface fora do lock do toque.
+### Testes
+- JVM 1853 (app eval+launcher 900 cada, `:aaengine` 53, `:audiodsp`), lint OK. Nada validado no carro.
+
 ## [0.5.2-alpha] — 2026-12-05 (versionCode 15)
 APK launcher `912ad2087b17afc6f9948d9ce14ce2d265c370d9435099a2c57fa310dc6fd4ec` · eval `9b0c3c3eea81b51902055bd1cc82fbd4193555421ba9b3157fdee69e89f61cfb` (`backups/apk/15_*`; hashes exatos em `15_SHA256SUMS.txt`).
 ### Corrigido (campo 2026-12-05 14:30–14:45, dirigindo)

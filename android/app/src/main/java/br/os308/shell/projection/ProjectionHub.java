@@ -67,6 +67,9 @@ public final class ProjectionHub implements ProjectionBackend.Listener {
         return instance;
     }
 
+    /** O hub já criado, ou null (sem criar): usado por quem não tem Prefs, como o receiver de atualização. */
+    public static synchronized ProjectionHub peek() { return instance; }
+
     public static void remember(Prefs prefs, String id) { prefs.putString(PREF, id); }
 
     public synchronized ProjectionBackend active() { return active; }

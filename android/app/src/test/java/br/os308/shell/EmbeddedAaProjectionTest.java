@@ -37,6 +37,7 @@ public class EmbeddedAaProjectionTest {
         @Override public void unbind() { calls.add("unbind"); bound = false; }
         @Override public boolean bound() { return bound; }
         @Override public void connectUsb() { calls.add("connectUsb"); }
+        @Override public void releaseUpdateHold() { calls.add("releaseHold"); }
         @Override public void disconnect() { calls.add("disconnect"); }
         @Override public void suspendForReverse(boolean on) { calls.add("reverse:" + on); }
         @Override public void suspendForCall(boolean on) { calls.add("call:" + on); }

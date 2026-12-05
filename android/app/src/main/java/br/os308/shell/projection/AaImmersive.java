@@ -126,6 +126,24 @@ public final class AaImmersive {
         handler.postDelayed(diagLater6, 6000L);
     }
 
+    /**
+     * Cancela tudo o que está agendado (reaplicação e diagnósticos tardios): o Handler da main seguraria a Activity parada/destruída.
+     * Não muda {@code projecting}: ao voltar, o listener de visibilidade agenda de novo (por isso rehidePending zera).
+     */
+    public void cancelPending() {
+        handler.removeCallbacks(rehide);
+        handler.removeCallbacks(diagLater1);
+        handler.removeCallbacks(diagLater6);
+        rehidePending = false;
+    }
+
+    /** Fim de vida da Activity: cancela o agendado e solta o listener da decor (que referencia este objeto). */
+    public void release() {
+        projecting = false;
+        cancelPending();
+        if (Build.VERSION.SDK_INT >= 19) act.getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(null);
+    }
+
     public boolean projecting() { return projecting; }
 
     /** onWindowFocusChanged: com foco, reaplica sempre; durante a projeção registra também a perda (indício de outra janela por cima). */

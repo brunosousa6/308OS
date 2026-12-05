@@ -11,7 +11,15 @@ class UpdateHold(private val ttlMs: Long = TTL_MS) {
     fun release() { until = 0L }
     fun isHeld(nowMs: Long): Boolean = until != 0L && nowMs < until
 
-    companion object { const val TTL_MS = 10 * 60_000L }
+    companion object {
+        const val TTL_MS = 10 * 60_000L
+
+        /**
+         * Retenção do PROCESSO :aa. O serviço pode sofrer stopSelf/recriação (a preparação o libera para parar) e a retenção tem
+         * de sobreviver: por isso mora aqui e não em campo do serviço. Some com o processo (aí a retenção do Shell já cobre).
+         */
+        val shared = UpdateHold()
+    }
 }
 
 /**
@@ -53,6 +61,40 @@ object UpdatePrepare {
      * sessão), [awaitEnded] (true se o teardown terminou em até o prazo restante) e [isDisconnected] (estado final realmente
      * desconectado e sem conexão em andamento; se não, o resultado é TIMEOUT). [wasActive] diz se havia sessão em curso.
      */
+    /** Passo do polling quando não há o que esperar de um job (conexão em andamento ou disconnect no-op). */
+    const val POLL_MS = 50L
+
+    /**
+     * Espera LIMITADA ([ms]) o teardown. [awaitJob] espera o fim do trabalho de desconexão por até o prazo dado (true = terminou);
+     * [isPending] = conexão USB em andamento, que ainda não aparece no estado e torna o primeiro disconnect() um no-op: espera
+     * assentar e encerra de novo. Nunca gira sem esperar: todo ramo que não muda o estado dorme [sleep] (<= [POLL_MS], nunca além
+     * do prazo). Tudo injetado (testável com relógio falso).
+     */
+    fun awaitTeardown(
+        ms: Long,
+        now: () -> Long,
+        sleep: (Long) -> Unit,
+        awaitJob: (Long) -> Boolean,
+        isDisconnected: () -> Boolean,
+        isPending: () -> Boolean,
+        endSession: () -> Unit,
+    ): Boolean {
+        val end = now() + ms
+        fun left() = (end - now()).coerceAtLeast(0L)
+        var ok = awaitJob(left())
+        while (ok && left() > 0L) {
+            val pending = isPending()
+            if (!pending && isDisconnected()) break
+            if (!pending) {
+                endSession()
+                ok = awaitJob(left())
+                if (!ok || isDisconnected()) continue   // terminou (o laço confere) ou estourou o prazo
+            }
+            sleep(minOf(POLL_MS, left()))
+        }
+        return ok
+    }
+
     fun prepare(
         timeoutMs: Long,
         now: () -> Long,

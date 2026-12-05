@@ -9,6 +9,8 @@ import android.util.Log;
 import br.os308.shell.projection.AaImmersive;
 import br.os308.shell.projection.AaUpdateHold;
 import br.os308.shell.projection.AaUpdatePrepare;
+import br.os308.shell.projection.EmbeddedAaProjection;
+import br.os308.shell.projection.ProjectionHub;
 
 /**
  * Preparação explícita para atualizar o APK (308 OS), SEM depender de onDestroy (a atualização mata os processos sem passar por
@@ -60,7 +62,14 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
 
     /** AA e OBD em paralelo (cada um com seu limite); devolve a linha única. */
     static String execute(final Context app, final boolean prepare, final long timeoutMs) {
-        if (prepare) AaUpdateHold.hold(SystemClock.elapsedRealtime()); else AaUpdateHold.release();
+        if (prepare) {
+            AaUpdateHold.hold(SystemClock.elapsedRealtime());
+            // antes do encerramento (que zera o desejo de conexão): guarda a autoconexão desejada e agenda a retomada do TTL
+            EmbeddedAaProjection e = embedded();
+            if (e != null) e.onUpdateHoldStarted();
+        } else {
+            AaUpdateHold.release();
+        }
         final String[] obd = new String[1];
         Thread o = new Thread(new Runnable() {
             @Override public void run() { obd[0] = ObdReleaseReceiver.applyObd(prepare); }
@@ -71,6 +80,16 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
         try { o.join(OBD_WAIT_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         String obdLine = obd[0];
         if (obdLine == null) obdLine = prepare ? "obd=timeout(liberando)" : "obd=timeout(retomando)";
+        if (!prepare) {
+            // CANCEL: só depois de AaUpdatePrepare.run (que tenta soltar a retenção do :aa); o connect() roda na main
+            EmbeddedAaProjection e = embedded();
+            if (e != null) e.onUpdateHoldReleased();
+        }
         return AaUpdatePrepare.merge(aa, obdLine);
+    }
+
+    private static EmbeddedAaProjection embedded() {
+        ProjectionHub hub = ProjectionHub.peek();
+        return hub == null ? null : hub.embedded();
     }
 }

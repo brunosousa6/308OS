@@ -1,5 +1,10 @@
 # SESSION_HANDOFF
 
+## 2026-12-05 noite — 0.5.3 PRONTA PARA CAMPO — LER PRIMEIRO
+- Próxima "central ligada": runbook **passo 3g** (instalar `backups/apk/16_launcher_dad8ce6dfa85.apk`, OBD estados novos, Raise obrigatório com `logcat -v time`, AA resync/sobreposição, 30 min de integração).
+- Offline seguintes: B2 (grafo inverso de bind dos serviços NWD), C (initramfs de bancada, Goodix/AXP/USB, Lima/Mesa), A (4b UI, 4c desempenho, 5a Digital Twin, Bridge POC só com evidência).
+- Decisões pendentes do usuário: tipo da DRAM (só bancada), canal do backlight PB2×PB3, migrar para a série TCON 2026-11, tensões do AXP no SPL.
+
 ## 2026-12-05 noite (offline) — INSTRUÇÃO MESTRA A/B/C — LER PRIMEIRO
 - Missão: esteira offline nas frentes A (app 0.9.0), B (ROM 7.1 otimizada) e C (port mainline/Android moderno). Central indisponível: não conectar.
 - M0 concluído (STATUS, Diário). Em execução: A1+A2 (máquina de estados GOC/ELM, TDD), B1 (candidata `system_308os-7.1-0.2.img`), C2/C3 (U-Boot K2001N, PWM R40, TCON).

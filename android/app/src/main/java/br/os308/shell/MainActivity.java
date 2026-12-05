@@ -580,7 +580,14 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     @Override
+    protected void onStop() {
+        immersive.cancelPending();   // o Handler não segura a Activity parada (a reaplicação volta pelo listener/foco)
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
+        immersive.release();
         if (bodyBridge != null) bodyBridge.clearBodySink(bodySink);   // não vaza a Activity na ponte de processo
         bodySink = null;
         super.onDestroy();

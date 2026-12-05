@@ -1424,8 +1424,11 @@ class AapTransport(
                         AppLog.w("Handshake: stream misaligned after VersionRequest; scanning for VERSION_RESPONSE")
                         val t0 = SystemClock.elapsedRealtime()
                         val found = try { frames.resyncVersionResponse(recvDeadline) } catch (_: java.io.IOException) { null }
+                        val resyncMs = SystemClock.elapsedRealtime() - t0
                         AppLog.w("Handshake: resync ${if (found != null) "found VERSION_RESPONSE" else "gave up"} after " +
-                            "${SystemClock.elapsedRealtime() - t0} ms, scanned=${frames.resyncScanned} B, discarded=${frames.resyncDiscarded} B")
+                            "$resyncMs ms, scanned=${frames.resyncScanned} B, discarded=${frames.resyncDiscarded} B")
+                        // logcat (tag 308os.aa): mede no carro a taxa de varredura (bytes/ms); leitura em bloco seria insegura (ver HandshakeFrameReader)
+                        android.util.Log.i("308os.aa", "resync scanned=${frames.resyncScanned} ms=$resyncMs found=${found != null}")
                         when {
                             found != null && !retired() -> found
                             !retired() && frames.resyncScanned < VersionResponseResync.DEFAULT_MAX_BYTES &&

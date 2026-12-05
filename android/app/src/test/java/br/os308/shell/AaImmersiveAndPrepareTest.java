@@ -73,6 +73,25 @@ public class AaImmersiveAndPrepareTest {
         assertEquals("aa=not-running;hold=off", AaUpdatePrepare.notRunning(false));
     }
 
+    @Test public void bindSemConectarComProcessoVivoNaoAfirmaLiberacao() {
+        String h = AaUpdatePrepare.bindFailed(true, true);
+        assertTrue(h, h.contains("usb=unconfirmed") && h.contains("audio=unconfirmed"));
+        assertFalse(h, h.contains("released"));
+        // cancelar com o :aa vivo e o bind sem conectar: a retenção do motor NÃO foi solta; não pode dizer hold=off sozinho
+        String c = AaUpdatePrepare.bindFailed(false, true);
+        assertTrue(c, c.contains("engine_hold=unconfirmed"));
+        // processo inexistente: nada a liberar (comportamento anterior)
+        assertEquals(AaUpdatePrepare.notRunning(true), AaUpdatePrepare.bindFailed(true, false));
+        assertEquals(AaUpdatePrepare.notRunning(false), AaUpdatePrepare.bindFailed(false, false));
+    }
+
+    @Test public void detectaProcessoDoMotorPeloSufixo() {
+        assertTrue(AaUpdatePrepare.hasAaProcess(new String[] {"br.os308.shell", "br.os308.shell:aa"}));
+        assertFalse(AaUpdatePrepare.hasAaProcess(new String[] {"br.os308.shell", "br.os308.shell:aaa", "outro.aa"}));
+        assertFalse(AaUpdatePrepare.hasAaProcess(new String[] {null}));
+        assertFalse(AaUpdatePrepare.hasAaProcess(null));
+    }
+
     @Test public void receptorTemAcoesEstaveis() {
         assertEquals("br.os308.shell.action.PREPARE_UPDATE", PrepareUpdateReceiver.ACTION_PREPARE);
         assertEquals("br.os308.shell.action.CANCEL_UPDATE", PrepareUpdateReceiver.ACTION_CANCEL);
