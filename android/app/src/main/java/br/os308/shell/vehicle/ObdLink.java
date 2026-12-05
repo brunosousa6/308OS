@@ -19,6 +19,10 @@ public final class ObdLink {
     private long holdUntil = NONE;
     private ObdCause holdCause = ObdCause.UNKNOWN;
     private long blockedGen = NONE;
+    private boolean blocked;
+    private long returnedAt = NONE;
+    private int abandons;
+    private boolean pendingSeen;
     private final GocSppGate gate = new GocSppGate();
     private final List<String> history = new ArrayList<>();
     private int transitions;
@@ -68,21 +72,70 @@ public final class ObdLink {
 
     public synchronized ObdCause holdCause() { return holdCause; }
 
-    /**
-     * Operação de socket ABANDONADA ainda viva (prazo esgotou): BLOCKED até uma NOVA geração (ACC / reinício da GOC) e a
-     * pendente ter voltado. Guardado aqui (herdado na recriação do provedor), não no transporte.
-     */
-    public synchronized void blockUntilNewGeneration() { if (blockedGen == NONE) blockedGen = generation; }
+    /** Quarentena inicial depois de uma operação abandonada que voltou; dobra a cada novo abandono (teto {@link #QUARANTINE_MAX_MS}). */
+    public static final long QUARANTINE_BASE_MS = 30_000;
+    public static final long QUARANTINE_MAX_MS = 600_000;
 
     /**
-     * Ainda bloqueado? Sai de BLOCKED só se a geração avançou desde que bloqueou E a operação pendente voltou
-     * ({@code pendingAlive}=false). Sem fonte de geração (mcu_state desconhecido) só um Broken pipe avança: pode ficar
-     * bloqueado até o processo reiniciar (decisão para o arquiteto).
+     * Operação de socket ABANDONADA (prazo esgotou, thread viva): BLOCKED até a pendente VOLTAR e passar a quarentena
+     * ({@link #quarantineMs()}, contada do retorno). Uma nova geração (ACC / reinício da GOC) é só um atalho para a
+     * quarentena (a graça do {@link GocSppGate} continua valendo). Guardado aqui (herdado na recriação do provedor).
      */
-    public synchronized boolean blockedNow(boolean pendingAlive) {
-        if (blockedGen == NONE) return false;
-        if (generation > blockedGen && !pendingAlive) {
-            blockedGen = NONE;
+    public synchronized void abandoned() {
+        if (blocked) return;                  // já bloqueado: a mesma quarentena
+        blocked = true;
+        blockedGen = generation;
+        returnedAt = NONE;
+        abandons++;
+    }
+
+    /** Quarentena desta série de abandonos: 30 s, 60 s, 120 s ... até 10 min; {@link #connectVerified} zera a série. */
+    public synchronized long quarantineMs() {
+        int n = Math.max(abandons, 1) - 1;
+        return n >= 5 ? QUARANTINE_MAX_MS : Math.min(QUARANTINE_BASE_MS << n, QUARANTINE_MAX_MS);
+    }
+
+    /**
+     * Observa a operação de socket pendente a cada passada. Uma pendente que NÃO foi abandonada por prazo (ex.: cancelada por
+     * reloadObd/close) e volta tarde fecha o socket naquele instante: a vaga SPP da GOC precisa de {@code settleMs} a partir
+     * dele, senão a passada seguinte reconectaria na hora. Com abandono por prazo vale a quarentena ({@link #blockedNow}).
+     */
+    public synchronized void observePending(boolean pendingAlive, long now, long settleMs) {
+        if (pendingAlive) {
+            pendingSeen = true;
+        } else if (pendingSeen) {
+            pendingSeen = false;
+            if (!blocked) holdConnectUntil(now + settleMs, ObdCause.SETTLING);
+        }
+    }
+
+    /** CONNECTED verificado: a série de abandonos recomeça em 30 s. */
+    public synchronized void connectVerified() { abandons = 0; }
+
+    /** Há abandono em quarentena (BLOCKED por operação de socket)? */
+    public synchronized boolean isBlocked() { return blocked; }
+
+    /**
+     * Ainda bloqueado? Pré-condição DURA: a pendente voltou ({@code pendingAlive}=false). Ao primeiro retorno registra
+     * {@code returnedAt} e arma a quarentena como espera com causa própria ({@link ObdCause#QUARANTINE}, até
+     * returnedAt+Q). Sai de BLOCKED quando now-returnedAt &gt;= Q, ou antes, se a geração avançou (atalho: limpa a espera).
+     * Pendente que nunca volta: continua BLOCKED (sem reinício automático do processo).
+     */
+    public synchronized boolean blockedNow(boolean pendingAlive, long now) {
+        if (!blocked) return false;
+        if (pendingAlive) {
+            returnedAt = NONE;                // voltou a existir pendente: recomeça a contagem
+            if (holdCause == ObdCause.QUARANTINE) holdUntil = NONE;
+            return true;
+        }
+        if (returnedAt == NONE) {
+            returnedAt = now;
+            holdConnectUntil(now + quarantineMs(), ObdCause.QUARANTINE);
+        }
+        if (generation > blockedGen || now - returnedAt >= quarantineMs()) {
+            if (generation > blockedGen) clearHold(ObdCause.QUARANTINE);
+            blocked = false;
+            returnedAt = NONE;
             return false;
         }
         return true;
@@ -104,17 +157,29 @@ public final class ObdLink {
      */
     public void inheritFrom(ObdLink from) {
         if (from == null || from == this) return;
-        long g, hu, bg;
+        long g, hu, bg, ra;
         ObdCause hc;
+        boolean bl, ps;
+        int ab;
         synchronized (from) {
             g = from.generation;
             hu = from.holdUntil;
             hc = from.holdCause;
             bg = from.blockedGen;
+            bl = from.blocked;
+            ra = from.returnedAt;
+            ab = from.abandons;
+            ps = from.pendingSeen;
         }
         synchronized (this) {
             if (g > generation) generation = g;
-            if (bg != NONE && blockedGen == NONE) blockedGen = bg;
+            if (bl && !blocked) {
+                blocked = true;
+                blockedGen = bg;
+                returnedAt = ra;
+            }
+            if (ab > abandons) abandons = ab;
+            if (ps) pendingSeen = true;
             if (hu != NONE && (holdUntil == NONE || hu > holdUntil)) {
                 holdUntil = hu;
                 holdCause = hc;

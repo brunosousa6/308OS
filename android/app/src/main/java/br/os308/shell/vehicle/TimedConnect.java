@@ -3,7 +3,6 @@ package br.os308.shell.vehicle;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -16,8 +15,10 @@ import java.util.Map;
  *   <li>esgotado o prazo o socket é fechado (única forma de abortar, vinda de OUTRA thread) e espera-se, com limite
  *       ({@link #abortGraceMs}), a thread voltar; se não voltar, a instância fica {@link #isBlocked() BLOCKED} até a thread
  *       terminar (o reinício da GOC costuma encerrá-la); nenhuma thread nova é criada enquanto isso;</li>
- *   <li>se a operação abandonada terminar depois, o socket é fechado na hora (não segura a única vaga SPP) e o resultado é
- *       descartado.</li>
+ *   <li>se a operação abandonada terminar depois, o socket é fechado na hora (não segura a única vaga SPP; fora do monitor da
+ *       operação) e o resultado é descartado;</li>
+ *   <li>um worker persistente por instância ({@link #newWorkerEnv}), não uma thread por escrita; interrupção do chamador
+ *       (reloadObd/close) é {@link ObdCause#CANCELLED}, não prazo esgotado.</li>
  * </ul>
  * Relógio/threads injetáveis ({@link Env}) para os testes não esperarem tempo real. {@link #forKey} dá uma instância por
  * adaptador que sobrevive à recriação do provedor/transporte (reloadObd cria objetos novos com o antigo ainda fechando).
@@ -54,6 +55,7 @@ public final class TimedConnect {
         boolean await(Flight f, long ms);
     }
 
+    /** Uma thread nova por operação (API estática antiga {@link #run}; sem memória entre chamadas). */
     public static final Env SYSTEM_ENV = new Env() {
         @Override public void start(Runnable r, String name) {
             Thread t = new Thread(r, name);
@@ -61,23 +63,93 @@ public final class TimedConnect {
             t.start();
         }
 
-        @Override public boolean await(Flight f, long ms) {
-            long end = System.nanoTime() + Math.max(ms, 0L) * 1_000_000L;
-            synchronized (f.mon) {
-                while (!f.finished) {
-                    long rem = (end - System.nanoTime()) / 1_000_000L;
-                    if (rem <= 0) return false;
-                    try {
-                        f.mon.wait(rem);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        return f.finished;
-                    }
+        @Override public boolean await(Flight f, long ms) { return awaitFlight(f, ms); }
+    };
+
+    /** Espera real até a operação terminar ou ms passar; interrupção devolve o estado atual e mantém o flag. */
+    static boolean awaitFlight(Flight f, long ms) {
+        long end = System.nanoTime() + Math.max(ms, 0L) * 1_000_000L;
+        synchronized (f.mon) {
+            while (!f.finished) {
+                long rem = (end - System.nanoTime()) / 1_000_000L;
+                if (rem <= 0) return false;
+                try {
+                    f.mon.wait(rem);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return f.finished;
                 }
-                return true;
+            }
+            return true;
+        }
+    }
+
+    /** Um worker persistente por instância (ver {@link WorkerEnv}); é o padrão do construtor sem argumentos. */
+    public static Env newWorkerEnv() { return new WorkerEnv(); }
+
+    /**
+     * Um ÚNICO thread de trabalho (daemon) com entrega por troca de mão (fila de 1): N escritas = o mesmo thread, não uma
+     * thread por escrita. O single-flight do {@link TimedConnect} garante que só chega operação nova depois que a anterior
+     * terminou; um worker preso numa operação abandonada nunca é substituído (só volta a trabalhar quando a pendente voltar).
+     * Ocioso por {@link #IDLE_MS} o thread encerra (e é recriado sob demanda).
+     */
+    static final class WorkerEnv implements Env {
+        static final long IDLE_MS = 60_000;
+        private final Object m = new Object();
+        private Runnable slot;
+        private Thread worker;
+
+        @Override public void start(Runnable r, String name) {
+            synchronized (m) {
+                slot = r;
+                if (worker == null || !worker.isAlive()) {
+                    Thread t = new Thread(new Runnable() {
+                        @Override public void run() { loop(); }
+                    }, "obd-bt-worker");
+                    t.setDaemon(true);
+                    worker = t;
+                    try {
+                        t.start();
+                    } catch (RuntimeException | Error ex) {
+                        worker = null;
+                        slot = null;
+                        throw ex;
+                    }
+                } else {
+                    m.notifyAll();
+                }
             }
         }
-    };
+
+        @Override public boolean await(Flight f, long ms) { return awaitFlight(f, ms); }
+
+        private void loop() {
+            while (true) {
+                Runnable r;
+                synchronized (m) {
+                    long end = System.nanoTime() + IDLE_MS * 1_000_000L;
+                    while (slot == null) {
+                        long rem = (end - System.nanoTime()) / 1_000_000L;
+                        if (rem <= 0) {
+                            worker = null;
+                            return;
+                        }
+                        try {
+                            m.wait(rem);
+                        } catch (InterruptedException ie) {
+                            worker = null;
+                            return;
+                        }
+                    }
+                    r = slot;
+                    slot = null;
+                }
+                try {
+                    r.run();
+                } catch (Throwable ignored) { /* a operação já registra o próprio erro */ }
+            }
+        }
+    }
 
     /** Falha tipada de uma operação com prazo. {@code blocked}: a thread abandonada continua viva (instância em BLOCKED). */
     public static class Failure extends IOException {
@@ -96,7 +168,7 @@ public final class TimedConnect {
     private Flight pending;          // operação em curso OU abandonada ainda viva; protegido por this
     private int started, refused;
 
-    public TimedConnect() { this(SYSTEM_ENV, ABORT_GRACE_MS); }
+    public TimedConnect() { this(newWorkerEnv(), ABORT_GRACE_MS); }
 
     public TimedConnect(Env env) { this(env, ABORT_GRACE_MS); }
 
@@ -116,11 +188,19 @@ public final class TimedConnect {
 
     public synchronized int refusedCount() { return refused; }
 
-    /**
-     * Executa {@code op} com prazo. Falha com {@link Failure}: PENDING_BLOCKED (nada foi iniciado), CONNECT_TIMEOUT /
-     * WRITE_TIMEOUT (prazo; {@code blocked} diz se a thread abandonada ainda vive) ou o IOException do próprio op.
-     */
+    /** Operação de CONEXÃO com prazo (causa do prazo: {@link ObdCause#CONNECT_TIMEOUT}). */
     public void call(final Action op, final Closeable socket, long timeoutMs, String what) throws IOException {
+        call(op, socket, timeoutMs, what, ObdCause.CONNECT_TIMEOUT);
+    }
+
+    /**
+     * Executa {@code op} com prazo. Falha com {@link Failure}: PENDING_BLOCKED (nada foi iniciado), {@code timeoutCause}
+     * (prazo; {@code blocked} diz se a thread abandonada ainda vive), CANCELLED (o chamador foi interrompido: nada de
+     * abandono por prazo) ou o IOException do próprio op. Se a thread de trabalho não puder ser iniciada: {@link
+     * ObdException.Transport} (a pendente é limpa e o socket fechado).
+     */
+    public void call(final Action op, final Closeable socket, long timeoutMs, String what, ObdCause timeoutCause)
+            throws IOException {
         final Flight f = new Flight(what, socket);
         synchronized (this) {
             if (pending != null && !pending.isDone()) {
@@ -131,36 +211,51 @@ public final class TimedConnect {
             pending = f;
             started++;
         }
-        env.start(new Runnable() {
+        Runnable body = new Runnable() {
             @Override public void run() {
                 IOException e = null;
                 try {
                     op.run();
                 } catch (IOException ex) {
                     e = ex;
-                } catch (RuntimeException ex) {
+                } catch (Throwable ex) {            // nunca deixar a pendente sem terminar (BLOCKED eterno)
                     e = new IOException(ex);
                 }
+                boolean closeLate;
                 synchronized (f.mon) {
                     f.err = e;
                     f.finished = true;
-                    if (f.abandoned) quietClose(socket);   // chegou tarde: libera o SPP
+                    closeLate = f.abandoned;
                     f.mon.notifyAll();
                 }
+                if (closeLate) quietClose(socket);   // chegou tarde: libera o SPP (fora do monitor: close() pode demorar)
             }
-        }, "obd-bt-" + what);
+        };
+        try {
+            env.start(body, "obd-bt-" + what);
+        } catch (Throwable t) {
+            synchronized (f.mon) {
+                f.finished = true;
+                f.mon.notifyAll();
+            }
+            synchronized (this) { if (pending == f) pending = null; }
+            quietClose(socket);
+            throw new ObdException.Transport("nao foi possivel iniciar a operacao de socket (" + what + "): " + t, t);
+        }
         boolean done = env.await(f, Math.max(timeoutMs, 1L));
         if (!done) {
+            boolean cancelled = Thread.currentThread().isInterrupted();   // reloadObd/close: não é prazo esgotado
             synchronized (f.mon) { f.abandoned = !f.finished; }
             if (f.abandoned) {
                 quietClose(socket);                         // a única forma de abortar vem de outra thread
-                if (abortGraceMs > 0) env.await(f, abortGraceMs);
+                if (!cancelled && abortGraceMs > 0) env.await(f, abortGraceMs);
             }
             boolean lateDone = f.isDone();
-            ObdCause c = what != null && what.toLowerCase(Locale.ROOT).contains("escrever") ? ObdCause.WRITE_TIMEOUT : ObdCause.CONNECT_TIMEOUT;
+            if (cancelled)
+                throw new Failure("operacao cancelada (" + what + ")", ObdCause.CANCELLED, !lateDone);
             if (!lateDone || f.abandoned) {
                 throw new Failure("tempo esgotado ao " + what + " (" + timeoutMs + " ms)"
-                        + (lateDone ? "" : "; thread abandonada ainda viva"), c, !lateDone);
+                        + (lateDone ? "" : "; thread abandonada ainda viva"), timeoutCause, !lateDone);
             }
         }
         if (f.err != null) throw f.err;

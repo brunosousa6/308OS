@@ -142,12 +142,25 @@ public final class Obd2VehicleProvider implements VehicleProvider {
      * transições de estado e à recriação do provedor.
      */
     public static final long GOC_RESTART_GRACE_MS = 15_000;
-    /** Espera depois de fechar o socket por decisão própria (reabertura), só em Bluetooth: não reconectar na mesma hora. */
-    public static final long REOPEN_SETTLE_MS = 3_000;
+    /**
+     * Espera depois de fechar o socket por decisão própria (reabertura), só em Bluetooth: a GOC leva 15-20 s para devolver a
+     * vaga SPP, então escalona 15 s, 30 s e 60 s (a partir da 3ª, 60 s) e zera quando uma passada volta a ter DADO.
+     */
+    public static final long[] REOPEN_SETTLE_STEPS_MS = {15_000, 30_000, 60_000};
+    public static final long REOPEN_SETTLE_MS = REOPEN_SETTLE_STEPS_MS[0];
+    /** ATZ isolado: só depois de a drenagem do '>' falhar por este tempo (dentro do orçamento de recuperação). */
+    public static final long DESYNC_ATZ_AFTER_MS = 5_000;
+    /** Espaçamento da espera do laço em BLOCKED/espera: 5-10 s (não gira a cada 1 s). */
+    static final long HOLD_POLL_MIN_MS = 5_000, HOLD_POLL_MAX_MS = 10_000;
     /** Recuperação limitada: no máximo {@link #RECOVERY_BUDGET} reinit/reaberturas por {@link #RECOVERY_WINDOW_MS}. */
     public static final int RECOVERY_BUDGET = 6;
     public static final long RECOVERY_WINDOW_MS = 600_000;
     private final ObdLink link = new ObdLink();
+    private int reopenStreak;
+    private long desyncSince = SignalBank.NEVER;
+    /** Há socket aberto por este provedor (aberto e ainda não fechado por ele) / quando foi o último fechamento. */
+    private volatile boolean sockOpen;
+    private volatile long lastSockClose = SignalBank.NEVER;
     private final long[] recoveryAt = new long[RECOVERY_BUDGET];
     private int recoveryCount;
     private volatile McuStateSource mcuSource;
@@ -164,6 +177,17 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private volatile boolean suspendOnCall;
 
     public void setCallStateSource(CallStateSource s) { callSource = s; }
+
+    /** Espera do laço de coleta (injetável: os testes avançam o relógio falso em vez de dormir). */
+    public interface Sleeper { void sleep(long ms) throws InterruptedException; }
+
+    private volatile Sleeper sleeper = new Sleeper() {
+        @Override public void sleep(long ms) throws InterruptedException { Thread.sleep(ms); }
+    };
+
+    public void setSleeper(Sleeper s) { sleeper = s == null ? new Sleeper() {
+        @Override public void sleep(long ms) throws InterruptedException { Thread.sleep(ms); }
+    } : s; }
 
     /** Feature flag, DESLIGADA por padrão: com chamada ativa, não conecta nem consulta (socket mantido); nunca derruba a chamada. */
     public void setSuspendOnCall(boolean on) { suspendOnCall = on; }
@@ -195,6 +219,11 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         else if ("no_ecu".equals(st)) wait = Math.min(1000L << Math.min(Math.max(quietPasses - 1, 0), 4), 10_000L);   // carro mudo: espaça
         else if ("no_response".equals(st)) wait = 500;
         else if ("standby".equals(st) || "waiting_goc".equals(st) || "call_active".equals(st)) wait = 1000;
+        if (!replay && !ready) {   // BLOCKED / espera obrigatória: espaça a espera (5-10 s), sem girar a cada 1 s
+            long rem = link.holdRemaining(clock.nowMs());
+            if (link.state() == ObdLinkState.BLOCKED) wait = Math.min(Math.max(rem, HOLD_POLL_MIN_MS), HOLD_POLL_MAX_MS);
+            else if (rem > 0) wait = Math.max(wait, Math.min(rem, HOLD_POLL_MIN_MS));
+        }
         return wait;
     }
 
@@ -233,8 +262,21 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Fecha o socket por decisão própria (reabrir): em Bluetooth, com espera antes de reconectar. */
     private void closeForReopen() {
         ready = false;
+        closeTransport();
+        if (transport instanceof BluetoothTransport) {
+            long settle = REOPEN_SETTLE_STEPS_MS[Math.min(reopenStreak, REOPEN_SETTLE_STEPS_MS.length - 1)];
+            reopenStreak++;
+            link.holdConnectUntil(clock.nowMs() + settle, ObdCause.SETTLING);
+        }
+    }
+
+    /** Fecha o transporte registrando que havia socket aberto (herança na recriação do provedor). */
+    private void closeTransport() {
+        if (sockOpen) {
+            sockOpen = false;
+            lastSockClose = clock.nowMs();
+        }
         transport.close();
-        if (transport instanceof BluetoothTransport) link.holdConnectUntil(clock.nowMs() + REOPEN_SETTLE_MS, ObdCause.UNKNOWN);
     }
 
     /**
@@ -256,7 +298,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         boolean standby = gate.mustClose();
         if (ready || standby) {            // central em espera/acordando: devolve o socket para a GOC reiniciar limpa
             ready = false;
-            transport.close();
+            closeTransport();
         }
         ObdCause why = standby ? ObdCause.STANDBY : ObdCause.WAITING_GOC;
         link.to(standby ? ObdLinkState.STANDBY : ObdLinkState.WAITING_GOC, why, now);
@@ -275,27 +317,46 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (replay || ready) return false;
         long now = clock.nowMs();
         boolean pendingAlive = transport instanceof BluetoothTransport && ((BluetoothTransport) transport).isBlocked();
-        if (link.blockedNow(pendingAlive)) {
-            // operação de socket abandonada: nada de connect nem fallback até nova geração (ACC/GOC) e a pendente voltar
-            link.to(ObdLinkState.BLOCKED, ObdCause.PENDING_BLOCKED, now);
-            lastInfo = info("transport_error", "operacao Bluetooth abandonada ainda pendente: aguardando ciclo de ACC/reinicio da GOC",
-                    new ArrayList<String>(), new LinkedHashMap<String, String>(), ObdCause.PENDING_BLOCKED);
-            logTransition("transport_error", "operacao Bluetooth abandonada pendente (BLOCKED)");
-            publish(true);
+        link.observePending(pendingAlive, now, GOC_RESTART_GRACE_MS);   // pendente cancelada que volta tarde: espera de 15 s
+        if (link.blockedNow(pendingAlive, now)) {
+            // operação de socket abandonada: nada de connect nem fallback até a pendente voltar e passar a quarentena
+            // (nova geração de ACC/GOC encurta a quarentena). Estado publicado só na MUDANÇA (a espera é longa).
+            long q = link.quarantineMs();
+            String why = pendingAlive ? "operacao Bluetooth abandonada ainda pendente (BLOCKED)"
+                    : "operacao Bluetooth abandonada voltou; quarentena de " + q / 1000 + " s antes de reconectar (BLOCKED)";
+            boolean changed = link.to(ObdLinkState.BLOCKED, ObdCause.PENDING_BLOCKED, now);
+            lastInfo = info("transport_error", why, new ArrayList<String>(), new LinkedHashMap<String, String>(),
+                    ObdCause.PENDING_BLOCKED);
+            if (changed || !why.equals(blockedKey)) {
+                blockedKey = why;
+                logTransition("transport_error", why);
+                publish(true);
+            }
             return true;
         }
+        blockedKey = null;
         long rem = link.holdRemaining(now);
-        if (rem <= 0) return false;
+        if (rem <= 0) {
+            holdKey = null;
+            return false;
+        }
         ObdCause why = link.holdCause();
-        link.to(why == ObdCause.PEER_CLOSED ? ObdLinkState.WAITING_GOC : ObdLinkState.RECOVERING, why, now);
+        boolean changed = link.to(why == ObdCause.PEER_CLOSED ? ObdLinkState.WAITING_GOC : ObdLinkState.RECOVERING, why, now);
         if (why == ObdCause.PEER_CLOSED) {
             String d = "a central fechou o socket SPP; aguardando a GOC reiniciar (" + (rem + 999) / 1000 + "s)";
             lastInfo = info("waiting_goc", d, new ArrayList<String>(), new LinkedHashMap<String, String>(), why);
-            logTransition("waiting_goc", "a central fechou o socket SPP; aguardando a GOC reiniciar");
-            publish(true);
+            if (changed || !"waiting_goc".equals(holdKey)) {   // a contagem regressiva não republica a cada passada
+                logTransition("waiting_goc", "a central fechou o socket SPP; aguardando a GOC reiniciar");
+                publish(true);
+            }
+            holdKey = "waiting_goc";
+        } else {
+            holdKey = null;
         }
         return true;
     }
+
+    private String blockedKey, holdKey;
 
     /** Mitigação HFP (flag desligada por padrão): chamada ativa = nenhuma E/S nova; o socket é mantido. */
     private boolean callBlocked() {
@@ -315,14 +376,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Espera em fatias de 1 s quando a porta está ligada; acorda cedo se o ciclo de ACC mudar o estado da central. */
     private void sleepWatching(long ms) throws InterruptedException {
         McuStateSource src = mcuSource;
-        if (src == null || ms <= 1000) { Thread.sleep(ms); return; }
+        if (src == null || ms <= 1000) { sleeper.sleep(ms); return; }
         GocSppGate gate = link.gate();
         long gen = gate.generation();
         long end = clock.nowMs() + ms;
         while (true) {
             long rem = end - clock.nowMs();
             if (rem <= 0) return;
-            Thread.sleep(Math.min(1000, rem));
+            sleeper.sleep(Math.min(1000, rem));
             Integer st;
             try { st = src.mcuState(); } catch (RuntimeException ex) { st = null; }
             gate.onMcuState(st, clock.nowMs(), src.uptimeMs());
@@ -519,13 +580,20 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (from == null) return;
         if (from.released) released = true;
         link.inheritFrom(from.link);   // prazos (graça pós-ACC/pós-Broken pipe), geração e porta da GOC sobrevivem à recriação
+        // O antigo tinha socket aberto (ou uma operação de socket pendente) e vai fechá-lo agora: a GOC leva 15-20 s para
+        // devolver a vaga SPP, então o novo provedor não conecta antes disso (campo 2026-12-05: reconectar na hora prendeu a vaga).
+        boolean pendente = from.transport instanceof BluetoothTransport && ((BluetoothTransport) from.transport).isBlocked();
+        long now = clock.nowMs();
+        if (from.sockOpen || from.ready || pendente) link.holdConnectUntil(now + GOC_RESTART_GRACE_MS, ObdCause.SETTLING);
+        else if (from.lastSockClose != SignalBank.NEVER && now - from.lastSockClose < GOC_RESTART_GRACE_MS)
+            link.holdConnectUntil(from.lastSockClose + GOC_RESTART_GRACE_MS, ObdCause.SETTLING);
     }
 
     public void close() {
         ExecutorService ex;
         synchronized (this) { ex = executor; executor = null; }
         if (ex != null) ex.shutdownNow();
-        if (transport != null) transport.close(); // sem lock: aborta leitura bloqueada
+        if (transport != null) closeTransport(); // sem lock: aborta leitura bloqueada
         synchronized (lock) { ready = false; }
     }
 
@@ -564,6 +632,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         link.to(ObdLinkState.CONNECTING, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = false;
         transport.open();
+        sockOpen = true;
         link.to(ObdLinkState.VERIFYING_ELM, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = true;          // connect confirmado: a 1ª escrita (ATZ) revela vaga SPP presa na GOC
         session.init();
@@ -572,6 +641,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (!session.adapterVerified())
             throw new ObdException.Timeout("adaptador nao confirmado (sem identificacao ELM nem OK nos comandos AT)");
         stuckStreak = 0;
+        link.connectVerified();            // a série de abandonos (quarentena 30/60/120 s...) recomeça
         lastInitAt = clock.nowMs();
         ready = true;
         link.to(ObdLinkState.CONNECTED, ObdCause.UNKNOWN, lastInitAt);
@@ -587,16 +657,24 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         long now = clock.nowMs();
         boolean firstWriteTimeout = firstWritePending && c == ObdCause.WRITE_TIMEOUT;
         firstWritePending = false;
-        if (c == ObdCause.PEER_CLOSED) {
+        if (c == ObdCause.PEER_CLOSED || c == ObdCause.EOF) {   // EOF = a central fechou: mesma graça de reinício da GOC
             link.holdConnectUntil(now + GOC_RESTART_GRACE_MS, ObdCause.PEER_CLOSED);
             bumpGenerations();
             android.util.Log.w(LOG_TAG, "a central fechou o socket SPP; reconexao so apos " + GOC_RESTART_GRACE_MS / 1000 + " s");
+        } else if (c == ObdCause.CONNECT_TIMEOUT) {
+            // connect que estourou e foi fechado: a GOC ainda não devolveu a vaga; reconectar já a prenderia
+            link.holdConnectUntil(now + GOC_RESTART_GRACE_MS, ObdCause.CONNECT_TIMEOUT);
+        }
+        if (c == ObdCause.CANCELLED) {                // interrupção (reloadObd/close): não penaliza nem arma espera
+            link.to(ObdLinkState.RECOVERING, c, now);
+            lastCause = c;
+            return msg;
         }
         if (firstWriteTimeout) stuckStreak++;
         else if (c != ObdCause.CONNECT_TIMEOUT && c != ObdCause.PENDING_BLOCKED && (msg == null || !msg.contains("nao foi possivel conectar"))) stuckStreak = 0;
         if (c == ObdCause.SLOT_STUCK) stuckStreak = Math.max(stuckStreak, STUCK_SLOT_AFTER);   // a GOC disse: vaga presa
         boolean blocked = c == ObdCause.PENDING_BLOCKED || ex.isAbandoned();
-        if (ex.isAbandoned()) link.blockUntilNewGeneration();   // thread abandonada viva: BLOCKED até nova geração
+        if (ex.isAbandoned()) link.abandoned();   // thread abandonada viva: BLOCKED até voltar + quarentena (30 s dobrando)
         link.to(blocked ? ObdLinkState.BLOCKED : ObdLinkState.RECOVERING, c, now);
         lastCause = c;
         if (sppSlotStuck()) {
@@ -610,6 +688,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private volatile ObdCause lastCause = ObdCause.UNKNOWN;
 
     private void resetConnectionState() {
+        desyncSince = SignalBank.NEVER;
         noDataPasses = 0;
         timeoutPasses = 0;
         reinitStreak = 0;
@@ -623,7 +702,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
      * init falhe: um adaptador mudo não pode gerar ATZ em laço. Sem resposta (Timeout/adaptador não confirmado) o socket é
      * fechado de forma consistente e a próxima passada reconecta (ready=false).
      */
-    private void reinitAdapter(long nowElapsed) {
+    private void reinitAdapter(long nowElapsed, boolean atzWhileDesync) {
         noDataPasses = 0;
         timeoutPasses = 0;
         reinitCount++;
@@ -635,7 +714,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
                 + REINIT_COOLDOWN_MS / 1000 + " s)");
         try {
-            session.init();
+            session.init(atzWhileDesync);
+            desyncSince = SignalBank.NEVER;
             if (!session.adapterVerified())
                 throw new ObdException.Timeout("adaptador nao confirmado apos reinit");
         } catch (ObdException.Timeout ex) {
@@ -719,6 +799,16 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         if (sig != null) bank.miss(sig, lv, clock.nowMs(), SignalBank.Q_UNSUPPORTED, SignalBank.Origin.OBD);
                         continue;
                     } catch (ObdException.Timeout ex) {
+                        if (ex.isNothingSent()) {
+                            // o adaptador ainda não devolveu o '>' da anterior: nada deste PID foi escrito, então ele não é
+                            // penalizado (sem scheduler.onTimeout / bank.miss / métrica); só conta para "link sem resposta"
+                            detail = ex.getMessage();
+                            cause = ObdCause.ADAPTER_TIMEOUT;
+                            if (desyncSince == SignalBank.NEVER) desyncSince = clock.nowMs();   // a drenagem do '>' falhou aqui
+                            if (++timeoutsInRow < 2) continue;
+                            status = "no_response";
+                            break;
+                        }
                         failed.put(key, "TIMEOUT");
                         detail = ex.getMessage();
                         cause = ObdCause.ADAPTER_TIMEOUT;
@@ -731,6 +821,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         break;
                     }
                     timeoutsInRow = 0;
+                    desyncSince = SignalBank.NEVER;     // a sessão devolveu o '>' (sincronizada)
                     long tr = clock.nowMs();       // carimbo = instante da RESPOSTA, não do disparo da passada
                     Obd2Decoder.Value v = ElmSession.decodeReply(reply);
                     if (v != null) {
@@ -771,7 +862,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 detail = onTransportFailure(ex);
                 cause = ex.obdCause();
                 ready = false;
-                transport.close();
+                closeTransport();
                 onConnFailure();
             }
             if (dataCount > 0) connFailures = 0;
@@ -779,6 +870,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (status.equals("ok") && !failed.isEmpty()) status = dataCount == 0 ? "no_data" : "partial";
             if (!replay && ready) {
                 try {
+                    if (dataCount > 0) reopenStreak = 0;       // houve DADO: a próxima reabertura volta a esperar 15 s
                     afterPass(status, dataCount, attempts);
                 } catch (ObdException.Timeout ex) {
                     // extras/diagnóstico nunca derrubam o status do conjunto básico
@@ -790,7 +882,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     detail = onTransportFailure(ex);
                     cause = ex.obdCause();
                     ready = false;
-                    transport.close();
+                    closeTransport();
                     onConnFailure();
                 }
                 if (!ready && reinitFailed != null) {     // reinit sem resposta: socket já fechado por reinitAdapter
@@ -836,15 +928,23 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             else if (status.equals("no_response")) timeoutPasses++;       // timeouts seguidos: link/ELM travado
         }
         if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && reinitAllowed(now) && recoveryAllowed(now)) {
-            reinitAdapter(now);                                           // sem fechar o socket (fecha só se o init falhar)
+            reinitAdapter(now, false);                                           // sem fechar o socket (fecha só se o init falhar)
             if (!ready) return;
         } else if (timeoutPasses >= TIMEOUT_PASSES_BEFORE_REINIT && reinitAllowed(now) && recoveryAllowed(now)) {
-            timeoutPasses = 0;
-            nextReinitAt = now + REINIT_COOLDOWN_MS;                      // cooldown e orçamento ANTES da reabertura
-            recoveryUsed(now);
-            link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, now);
-            closeForReopen();                                             // fecha o socket (consistente com ready=false) e reabre depois
-            return;
+            if (desyncSince != SignalBank.NEVER && now - desyncSince >= DESYNC_ATZ_AFTER_MS
+                    && session.state() == ElmSession.State.DESYNCHRONIZED) {
+                // sem '>' há >= 5 s: antes de fechar o socket (e esperar 15 s+), um ATZ isolado como 1º passo de um init
+                // completo (ATZ + ATAT0 + ATST7D...), dentro do orçamento/cooldown de recuperação
+                reinitAdapter(now, true);
+                if (!ready) return;
+            } else {
+                timeoutPasses = 0;
+                nextReinitAt = now + REINIT_COOLDOWN_MS;                  // cooldown e orçamento ANTES da reabertura
+                recoveryUsed(now);
+                link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, now);
+                closeForReopen();                                         // fecha o socket (consistente com ready=false) e reabre depois
+                return;
+            }
         }
         SignalBank.Sig mon = bank.get("monitor_status");
         boolean hasCodes = false;

@@ -19,6 +19,6 @@ public enum ObdLinkState {
     CALL_ACTIVE,
     /** Falha de enlace/adaptador: socket fechado ou reinit em curso, com espera/orçamento. */
     RECOVERING,
-    /** Operação de socket abandonada ainda pendente: nada novo até ela voltar (ou nova geração + retorno). */
+    /** Operação de socket abandonada: nada novo até ela voltar e passar a quarentena (30 s dobrando até 10 min; nova geração a encurta). */
     BLOCKED
 }

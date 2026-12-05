@@ -203,10 +203,79 @@ public class ObdLinkScenariosTest {
     }
 
     /**
-     * Operação de socket ABANDONADA (prazo esgotou, thread viva): BLOCKED até nova geração (ciclo de ACC). Mesmo com a
-     * pendente de volta (CarSim não tem flight), nada de connect enquanto a geração for a mesma.
+     * Operação de socket ABANDONADA (prazo esgotou, thread viva): BLOCKED até a pendente VOLTAR e passar a quarentena Q
+     * (30 s, contados do retorno; dobra a cada novo abandono; CONNECTED verificado zera). Sem depender de nova geração.
      */
-    @Test public void abandonadaFicaBlockedAteNovaGeracaoMesmoComAPendenteDeVolta() {
+    @Test public void abandonadaSaiDeBlockedQuandoAPendenteVoltaEPassaAQuarentena() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = prov(car, clk);
+        car.openFail = "nao foi possivel conectar a **:**:**:**:EE:FF (seguro: tempo esgotado ao conectar (10000 ms))";
+        car.openFailAbandoned = true;
+        p.snapshot(0);
+        assertEquals(ObdLinkState.BLOCKED, p.linkState());
+        int attempts = car.openAttempts;
+        car.openFail = null;                              // a thread abandonada "voltou" (CarSim não tem flight)
+        clk.advance(10_000);
+        p.snapshot(0);                                    // 1º retorno visto: a quarentena de 30 s conta daqui
+        assertEquals(ObdLinkState.BLOCKED, p.linkState());
+        clk.advance(29_999);
+        p.snapshot(0);
+        assertEquals("1 ms antes de Q: ainda BLOCKED", ObdLinkState.BLOCKED, p.linkState());
+        assertEquals("nenhum connect durante a quarentena", attempts, car.openAttempts);
+        clk.advance(1);
+        p.snapshot(0);
+        assertEquals("Q vencido: conecta sem precisar de nova geração", attempts + 1, car.openAttempts);
+        assertTrue(ok(p));
+        assertEquals(ObdLinkState.CONNECTED, p.linkState());
+    }
+
+    /** Q dobra a cada novo abandono (30/60/120...), com teto de 10 min; um CONNECTED verificado zera a série. */
+    @Test public void quarentenaDobraACadaAbandonoEZeraComConnectedVerificado() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = prov(car, clk);
+        long[] expectedQ = {30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000};
+        String abandonedMsg = "nao foi possivel conectar a **:**:**:**:EE:FF (seguro: tempo esgotado ao conectar (10000 ms))";
+        car.openFail = abandonedMsg;
+        car.openFailAbandoned = true;
+        p.snapshot(0);                                    // 1º abandono
+        for (long q : expectedQ) {
+            assertEquals(ObdLinkState.BLOCKED, p.linkState());
+            assertEquals(q, p.link().quarantineMs());
+            car.openFail = null;                          // a pendente voltou
+            p.snapshot(0);                                // retorno visto agora: Q conta daqui
+            int at = car.openAttempts;
+            clk.advance(q - 1);
+            p.snapshot(0);
+            assertEquals("Q-1 ms: ainda BLOCKED (Q=" + q + ")", ObdLinkState.BLOCKED, p.linkState());
+            assertEquals(at, car.openAttempts);
+            clk.advance(1);
+            car.openFail = abandonedMsg;                  // Q vencido: tenta e abandona de novo (sem sucesso no meio)
+            p.snapshot(0);
+            assertEquals("Q vencido: uma tentativa", at + 1, car.openAttempts);
+        }
+        // sucesso verificado zera a série: o próximo abandono volta a 30 s
+        car.openFail = null;
+        car.openFailAbandoned = false;
+        p.snapshot(0);
+        clk.advance(600_001);
+        p.snapshot(0);
+        assertTrue(ok(p));
+        assertEquals(ObdLinkState.CONNECTED, p.linkState());
+        car.linkDown = true;
+        p.snapshot(0);                                    // cai
+        car.linkDown = false;
+        car.openFail = "nao foi possivel conectar a **:**:**:**:EE:FF (seguro: tempo esgotado ao conectar (10000 ms))";
+        car.openFailAbandoned = true;
+        clk.advance(120_000);
+        p.snapshot(0);
+        assertEquals(ObdLinkState.BLOCKED, p.linkState());
+        assertEquals("série zerada pelo CONNECTED verificado", 30_000L, p.link().quarantineMs());
+    }
+
+    /** Nova geração (ACC) é atalho para a quarentena, mas a graça de 20 s do GocSppGate continua valendo; o BLOCKED é herdado. */
+    @Test public void novaGeracaoEncurtaAQuarentenaSujeitaAGracaDaGoc() {
         FakeMono clk = new FakeMono();
         CarSim car = CarSim.car308(clk);
         FakeMcu mcu = new FakeMcu();
@@ -217,29 +286,30 @@ public class ObdLinkScenariosTest {
         p.snapshot(0);
         assertEquals(ObdLinkState.BLOCKED, p.linkState());
         int attempts = car.openAttempts;
-        car.openFail = null;                              // a thread abandonada "voltou"
-        for (int i = 0; i < 5; i++) {
-            clk.advance(31_000);
-            p.snapshot(0);
-            assertEquals("BLOCKED", ObdLinkState.BLOCKED, p.linkState());
-        }
-        assertEquals("nenhum connect na mesma geração", attempts, car.openAttempts);
-        // um provedor recriado herda o bloqueio
+        car.openFail = null;                              // voltou, mas Q (30 s) ainda não passou
+        clk.advance(1_000);
+        p.snapshot(0);
+        assertEquals(ObdLinkState.BLOCKED, p.linkState());
+        // um provedor recriado herda o bloqueio (e a quarentena em curso)
         Obd2VehicleProvider fresh = prov(car, clk);
         fresh.setMcuStateSource(mcu);
         fresh.inheritReleased(p);
+        clk.advance(1_000);
         fresh.snapshot(0);
         assertEquals(ObdLinkState.BLOCKED, fresh.linkState());
         assertEquals(attempts, car.openAttempts);
-        // ciclo de ACC: nova geração; passada a graça de 20 s, conecta
+        // ciclo de ACC: nova geração; a graça de 20 s da GOC vale; depois dela conecta (bem antes de Q+retorno terminar)
         mcu.state = 0;
         fresh.snapshot(0);
         clk.advance(1_000);
         mcu.state = 1;
         fresh.snapshot(0);
-        clk.advance(20_001);
+        clk.advance(19_000);
         fresh.snapshot(0);
-        assertEquals(attempts + 1, car.openAttempts);
+        assertEquals("ainda na graça de 20 s", attempts, car.openAttempts);
+        clk.advance(1_001);
+        fresh.snapshot(0);
+        assertEquals("atalho da nova geração, após a graça", attempts + 1, car.openAttempts);
         assertTrue(ok(fresh));
         assertEquals(ObdLinkState.CONNECTED, fresh.linkState());
     }

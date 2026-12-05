@@ -21,7 +21,7 @@ public class ObdException extends RuntimeException {
 
         /**
          * Marca: um prazo esgotou e deixou a operação de socket VIVA (thread abandonada). Diferente de recusar uma operação
-         * nova por já haver uma pendente. O enlace só sai de BLOCKED com nova geração (ACC/reinício da GOC) E a pendente de volta.
+         * nova por já haver uma pendente. O enlace só sai de BLOCKED com a pendente de volta E a quarentena vencida (ou nova geração de ACC/GOC como atalho).
          */
         public Transport abandoned() {
             this.abandoned = true;
@@ -41,7 +41,14 @@ public class ObdException extends RuntimeException {
     }
 
     public static final class Timeout extends ObdException {
-        public Timeout(String m) { super(m); }
+        private final boolean nothingSent;
+
+        public Timeout(String m) { super(m); this.nothingSent = false; }
+
+        /** {@code nothingSent}: nenhum byte do comando foi escrito (adaptador sem '>' da anterior): não é falha do PID. */
+        public Timeout(String m, boolean nothingSent) { super(m); this.nothingSent = nothingSent; }
+
+        public boolean isNothingSent() { return nothingSent; }
     }
 
     public static final class Replay extends ObdException {

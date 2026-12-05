@@ -119,17 +119,29 @@ public final class BluetoothTransport extends ElmTransport {
         } catch (ObdException.Transport ex) {
             throw ex; // Bluetooth desligado/ausente/nao pareado: nao adianta tentar o registro inseguro
         } catch (IOException | RuntimeException ex1) {
+            ObdCause k1 = failureCause(ex1);
+            if (k1 == ObdCause.CANCELLED)
+                throw new ObdException.Transport("conexao cancelada para " + maskAddress(address), ex1, ObdCause.CANCELLED);
             if (flight.isBlocked() || (ex1 instanceof TimedConnect.Failure && ((TimedConnect.Failure) ex1).blocked)) {
                 ObdException.Transport bt = new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
                         + " (seguro: " + clean(ex1) + "; inseguro: nao tentado, operacao pendente)", ex1, ObdCause.PENDING_BLOCKED);
                 if (leftPending(ex1)) bt.abandoned();      // este prazo deixou a thread viva (não é só recusa de entrada)
                 throw bt;
             }
+            // O registro inseguro só é tentado depois de uma RECUSA IMEDIATA do seguro (comportamento original). Depois de
+            // prazo estourado, EOF ou fechamento pela central o socket seguro acabou de ser fechado e a GOC ainda não devolveu
+            // a vaga SPP: um segundo connect agora a prenderia ("all clients are connected").
+            if (ex1 instanceof TimedConnect.Failure || k1 == ObdCause.EOF || k1 == ObdCause.PEER_CLOSED) {
+                throw new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address) + " (seguro: " + clean(ex1)
+                        + "; inseguro: nao tentado, o seguro nao foi recusado de imediato)", ex1, k1);
+            }
             try {
                 l = connector.open(address, false, connectTimeoutMs);
             } catch (IOException | RuntimeException ex2) {
-                throw new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
+                ObdException.Transport bt = new ObdException.Transport("nao foi possivel conectar a " + maskAddress(address)
                         + " (seguro: " + clean(ex1) + "; inseguro: " + clean(ex2) + ")", ex2, causeOf(ex1, ex2));
+                if (leftPending(ex2)) bt.abandoned();      // o segundo connect também pode ter deixado a thread viva
+                throw bt;
             }
         }
         if (gen != generation.get()) {   // callback tardio de geração antiga: não adota o socket
@@ -142,13 +154,20 @@ public final class BluetoothTransport extends ElmTransport {
     /** O prazo desta falha esgotou e a thread abandonada continua viva (≠ recusa por já haver uma pendente). */
     private static boolean leftPending(Throwable t) {
         return t instanceof TimedConnect.Failure && ((TimedConnect.Failure) t).blocked
-                && ((TimedConnect.Failure) t).cause != ObdCause.PENDING_BLOCKED;
+                && ((TimedConnect.Failure) t).cause != ObdCause.PENDING_BLOCKED
+                && ((TimedConnect.Failure) t).cause != ObdCause.CANCELLED;
+    }
+
+    /** Causa tipada primeiro (Failure); só sem ela, o texto. */
+    private static ObdCause failureCause(Throwable t) {
+        if (t instanceof TimedConnect.Failure) return ((TimedConnect.Failure) t).cause;
+        return ObdCause.classify(String.valueOf(t));
     }
 
     private static ObdCause causeOf(Throwable a, Throwable b) {
+        if (b instanceof TimedConnect.Failure) return ((TimedConnect.Failure) b).cause;
         ObdCause k = ObdCause.classify(String.valueOf(b));
-        if (k == ObdCause.UNKNOWN) k = ObdCause.classify(String.valueOf(a));
-        if (k == ObdCause.UNKNOWN && b instanceof TimedConnect.Failure) k = ((TimedConnect.Failure) b).cause;
+        if (k == ObdCause.UNKNOWN) k = failureCause(a);
         return k;
     }
 
@@ -166,7 +185,8 @@ public final class BluetoothTransport extends ElmTransport {
 
     private void fail(String what, IOException ex) {
         close(); // força nova conexão na próxima coleta
-        ObdException.Transport t = new ObdException.Transport(what + ": " + clean(ex), ex);   // causa: texto ou TimedConnect.Failure
+        ObdCause k = failureCause(ex);          // causa tipada antes do texto
+        ObdException.Transport t = new ObdException.Transport(what + ": " + clean(ex), ex, k == ObdCause.UNKNOWN ? null : k);
         if (leftPending(ex)) t.abandoned();
         throw t;
     }
@@ -187,9 +207,12 @@ public final class BluetoothTransport extends ElmTransport {
                 }
             }, new java.io.Closeable() {
                 @Override public void close() { l.close(); }
-            }, WRITE_TIMEOUT_MS, "escrever");
+            }, WRITE_TIMEOUT_MS, "escrever", ObdCause.WRITE_TIMEOUT);
         } catch (IOException ex) {
             fail("falha de escrita", ex);
+        } catch (ObdException.Transport ex) {   // não foi possível nem iniciar a escrita: o enlace não é confiável
+            close();
+            throw ex;
         }
         if (gen != generation.get()) {
             close();
@@ -223,7 +246,7 @@ public final class BluetoothTransport extends ElmTransport {
                     Thread.sleep(Math.min(POLL_MS, Math.max(remMs, 1L)));
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
-                    throw new ObdException.Transport("leitura interrompida");
+                    throw new ObdException.Transport("leitura interrompida", ObdCause.CANCELLED);
                 }
             }
         } catch (IOException ex) {

@@ -179,8 +179,15 @@ public final class ElmSession {
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
             // Nunca uma requisição nova enquanto a anterior não terminou em '>': só drena (sem comando) com prazo.
-            if (state != State.IDLE && !resync(tmoMs))
-                throw new ObdException.Timeout(norm + ": adaptador sem prompt '>' (nao sincronizado); nada foi enviado");
+            if (state != State.IDLE && !resync(tmoMs)) {
+                if (atzBypass && norm.equals("ATZ")) {
+                    // ATZ isolado de recuperação (1º passo de init(true)): reinicia o ELM sem esperar um '>' que não vem
+                    atzBypass = false;
+                    state = State.IDLE;
+                } else {
+                    throw new ObdException.Timeout(norm + ": adaptador sem prompt '>' (nao sincronizado); nada foi enviado", true);
+                }
+            }
             long t0 = clock.nowMs();
             transport.sendLine(norm);
             state = State.WAITING_RESPONSE;
@@ -262,7 +269,26 @@ public final class ElmSession {
         return i >= 0 && b.charAt(i) == '>';
     }
 
-    public void init() {
+    /** Só o ATZ da recuperação pode dispensar o '>' da anterior (ver {@link #init(boolean)}). */
+    private boolean atzBypass;
+
+    public void init() { init(false); }
+
+    /**
+     * Init completo (ObdGuard.INIT_SEQUENCE: ATZ, ATAT0, ATST7D...). {@code atzWhileDesync}: o PRIMEIRO comando (ATZ) pode ser
+     * enviado mesmo com a sessão dessincronizada (sem '>' da anterior); o resto da sequência exige o '>' normalmente. Só o
+     * provedor usa, depois de ≥ 5 s sem '>' e dentro do orçamento de recuperação; nenhum comando fora da lista fechada.
+     */
+    public void init(boolean atzWhileDesync) {
+        atzBypass = atzWhileDesync;
+        try {
+            initSequence();
+        } finally {
+            atzBypass = false;
+        }
+    }
+
+    private void initSequence() {
         initWarnings = new ArrayList<>();
         adapterVerified = false;
         boolean ident0 = false, anyOk = false;

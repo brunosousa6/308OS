@@ -190,4 +190,57 @@ public class ElmSessionSyncTest {
         assertEquals(ElmSession.State.IDLE, s.state());
         assertTrue(Obd2Decoder.pidLen(0x0D) > 0);
     }
+
+    /** M5: o Timeout de "nada foi enviado" é distinguível do Timeout de um comando que realmente foi enviado. */
+    @Test public void timeoutDeNadaEnviadoEMarcadoENaoSeConfundeComODoComando() {
+        Script t = new Script();
+        t.respond("");                                   // o 010C foi enviado e não respondeu
+        ElmSession s = session(t);
+        try {
+            s.send("010C");
+            fail();
+        } catch (ObdException.Timeout e) {
+            assertFalse("foi enviado: é falha do PID", e.isNothingSent());
+        }
+        try {
+            s.send("010D");
+            fail();
+        } catch (ObdException.Timeout e) {
+            assertTrue("nada foi escrito: não é falha do PID", e.isNothingSent());
+        }
+        assertEquals(Arrays.asList("010C"), t.written);
+    }
+
+    /** M1: ATZ isolado como 1º passo de um init completo (ATAT0/ATST7D inclusos), só com init(true); sem isso nada é enviado. */
+    @Test public void atzIsoladoSoNoInitDeRecuperacaoEComASequenciaCompleta() {
+        Script t = new Script();
+        t.respond("41 0C 1A F8\r", "");                 // o '>' nunca chega
+        ElmSession s = session(t);
+        try { s.send("010C"); fail(); } catch (ObdException.Timeout expected) { /* ok */ }
+        assertEquals(ElmSession.State.DESYNCHRONIZED, s.state());
+        try { s.init(); fail(); } catch (ObdException.Timeout e) { assertTrue(e.isNothingSent()); }
+        assertEquals("init() comum não fura o gate do prompt", Arrays.asList("010C"), t.written);
+        t.respond("ELM327 v1.5\r\r>");
+        for (int i = 0; i < 7; i++) t.respond("OK\r\r>");
+        s.init(true);
+        List<String> expected = new ArrayList<>();
+        expected.add("010C");
+        expected.addAll(Arrays.asList(br.os308.shell.vehicle.ObdGuard.INIT_SEQUENCE));
+        assertEquals("ATZ isolado + ATE0..ATAT0..ATST7D..ATSP0, nada fora da lista fechada", expected, t.written);
+        assertTrue(t.written.contains("ATAT0"));
+        assertTrue(t.written.contains("ATST7D"));
+        assertTrue(s.adapterVerified());
+        assertEquals(ElmSession.State.IDLE, s.state());
+    }
+
+    /** M1: só o PRIMEIRO comando do init de recuperação (ATZ) fura o gate; sem '>' depois dele o resto não é enviado. */
+    @Test public void soOAtzFuraOGateDoPrompt() {
+        Script t = new Script();
+        t.respond("");
+        ElmSession s = session(t);
+        try { s.send("010C"); fail(); } catch (ObdException.Timeout expected) { /* ok */ }
+        t.respond("ELM327 v1.5\r");                     // o ATZ respondeu mas sem o '>'
+        try { s.init(true); fail(); } catch (ObdException.Timeout expected) { /* ok */ }
+        assertEquals(Arrays.asList("010C", "ATZ"), t.written);
+    }
 }

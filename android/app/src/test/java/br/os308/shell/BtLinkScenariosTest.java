@@ -196,4 +196,93 @@ public class BtLinkScenariosTest {
         }
         assertFalse(t.isConnected());
     }
+
+    // ------------------------------------------------------------------ I2: fallback inseguro só após recusa imediata
+
+    @Test public void brokenPipeNoConnectSeguroNaoTentaOInseguro() {
+        FakeRaw a = conn.add(new FakeRaw());
+        a.connectErr = new IOException("read failed: Broken pipe");
+        try {
+            t.open();
+            fail();
+        } catch (ObdException.Transport ex) {
+            assertEquals(ObdCause.PEER_CLOSED, ex.obdCause());
+            assertFalse(ex.isAbandoned());
+        }
+        assertEquals("a central fechou o socket: nada de 2º connect", 1, conn.opens);
+    }
+
+    @Test public void eofNoConnectSeguroNaoTentaOInseguro() {
+        FakeRaw a = conn.add(new FakeRaw());
+        a.connectErr = new IOException("conexao encerrada pelo adaptador");
+        try {
+            t.open();
+            fail();
+        } catch (ObdException.Transport ex) {
+            assertEquals(ObdCause.EOF, ex.obdCause());
+        }
+        assertEquals(1, conn.opens);
+    }
+
+    @Test public void recusaImediataDoSeguroAindaTentaOInseguro() {
+        FakeRaw a = conn.add(new FakeRaw());
+        a.connectErr = new IOException("Connection refused");
+        t.open();
+        assertTrue(t.isConnected());
+        assertEquals(2, conn.opens);
+        assertFalse(conn.secureFlags.get(1));
+    }
+
+    /** Prazo estourado cuja thread voltou na espera limitada (sem BLOCKED): continua sem fallback inseguro. */
+    @Test public void prazoQueVoltouNaGracaNaoTentaOInseguroNemEAbandono() {
+        final FakeEnv graceEnv = new FakeEnv(clk) {
+            @Override public boolean await(TimedConnect.Flight f, long ms) {
+                boolean r = super.await(f, ms);
+                if (!r && ms == TimedConnect.ABORT_GRACE_MS) runQueued();
+                return f.isDone();
+            }
+        };
+        TimedConnect fl = new TimedConnect(graceEnv);
+        FakeConnector c = new FakeConnector(fl);
+        BluetoothTransport tr = new BluetoothTransport(MAC, c, 10_000, fl);
+        graceEnv.defer = true;
+        try {
+            tr.open();
+            fail();
+        } catch (ObdException.Transport ex) {
+            assertEquals(ObdCause.CONNECT_TIMEOUT, ex.obdCause());
+            assertFalse("a thread voltou: não é abandono", ex.isAbandoned());
+        }
+        assertEquals("nenhum fallback inseguro", 1, c.opens);
+        assertFalse(tr.isBlocked());
+    }
+
+    /** M4: interrupção do chamador não é prazo: causa CANCELLED, sem abandono e sem fallback. */
+    @Test public void interrupcaoNoConnectEhCancelledSemAbandonoNemFallback() {
+        env.defer = true;
+        Thread.currentThread().interrupt();
+        try {
+            t.open();
+            fail();
+        } catch (ObdException.Transport ex) {
+            assertEquals(ObdCause.CANCELLED, ex.obdCause());
+            assertFalse(ex.isAbandoned());
+        } finally {
+            Thread.interrupted();
+        }
+        assertEquals(1, conn.opens);
+    }
+
+    /** M4: a causa da escrita vem da causa tipada da falha, não de uma busca de texto. */
+    @Test public void escritaPresaTemCausaTipadaDeEscrita() {
+        t.open();
+        env.defer = true;
+        try {
+            t.sendLine("ATZ");
+            fail();
+        } catch (ObdException.Transport ex) {
+            assertEquals(ObdCause.WRITE_TIMEOUT, ex.obdCause());
+            assertTrue(ex.isAbandoned());
+        }
+    }
 }

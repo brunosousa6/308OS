@@ -39,7 +39,13 @@ public enum ObdCause {
     /** O adaptador não respondeu a tempo (sem prompt). */
     ADAPTER_TIMEOUT,
     /** Sem Bluetooth/pareamento/permissão (nada a tentar). */
-    BT_UNAVAILABLE;
+    BT_UNAVAILABLE,
+    /** Operação interrompida (reloadObd/close): não é prazo esgotado e não penaliza o enlace nem vira abandono. */
+    CANCELLED,
+    /** Quarentena depois de uma operação abandonada que voltou: nenhum connect até passar o tempo desde o retorno. */
+    QUARANTINE,
+    /** Espera depois de fechar/trocar um socket em uso (a vaga SPP da GOC precisa de tempo para ser devolvida). */
+    SETTLING;
 
     public static ObdCause classify(String msg) {
         if (msg == null) return UNKNOWN;

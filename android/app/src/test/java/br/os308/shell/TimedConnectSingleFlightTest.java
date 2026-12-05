@@ -19,7 +19,7 @@ import br.os308.shell.vehicle.TimedConnect;
 
 /** Single-flight real do TimedConnect: no máximo uma operação pendente; nunca thread/operação nova por cima. */
 public class TimedConnectSingleFlightTest {
-    private static final class Sock implements Closeable {
+    private static class Sock implements Closeable {
         final AtomicInteger closes = new AtomicInteger();
         @Override public void close() { closes.incrementAndGet(); }
     }
@@ -97,38 +97,162 @@ public class TimedConnectSingleFlightTest {
         }
         env.defer = true;
         try {
-            tc.call(new TimedConnect.Action() { @Override public void run() { } }, new Sock(), 3000, "escrever");
+            tc.call(new TimedConnect.Action() { @Override public void run() { } }, new Sock(), 3000, "escrever",
+                    ObdCause.WRITE_TIMEOUT);
             fail();
         } catch (TimedConnect.Failure f) {
             assertEquals(ObdCause.WRITE_TIMEOUT, f.cause);
             assertTrue(f.getMessage(), f.getMessage().contains("tempo esgotado ao escrever"));
         }
+        // a causa vem do parâmetro, não do texto: o mesmo texto "escrever" sem causa explícita é de conexão
+        FakeEnv env2 = new FakeEnv(new FakeMono());
+        env2.defer = true;
+        try {
+            new TimedConnect(env2).call(new TimedConnect.Action() { @Override public void run() { } }, new Sock(), 3000, "escrever");
+            fail();
+        } catch (TimedConnect.Failure f) {
+            assertEquals(ObdCause.CONNECT_TIMEOUT, f.cause);
+        }
     }
 
-    /** Mesmo contrato com threads de verdade (poucos ms): a operação presa que ignora close() mantém a instância em BLOCKED. */
-    @Test public void comThreadsReaisAOperacaoPresaBloqueiaESoLiberaQuandoVolta() throws Exception {
-        TimedConnect tc = new TimedConnect(TimedConnect.SYSTEM_ENV, 30);
+    // ------------------------------------------------------------------ threads de verdade, sem esperar tempo real
+
+    /** Worker real; o PRAZO é simulado (expira na hora quando {@code expire}); a espera da conclusão é real mas só até terminar. */
+    private static final class InstantExpiryEnv implements TimedConnect.Env {
+        final TimedConnect.Env worker = TimedConnect.newWorkerEnv();
+        volatile boolean expire;
+        @Override public void start(Runnable r, String name) { worker.start(r, name); }
+        @Override public boolean await(TimedConnect.Flight f, long ms) { return expire ? f.isDone() : worker.await(f, 5000); }
+    }
+
+    /** Socket cujo 2º close() (o tardio, da thread abandonada) fica preso até o teste soltar. */
+    private static final class SlowCloseSock implements Closeable {
+        final AtomicInteger closes = new AtomicInteger();
+        final CountDownLatch lateCloseEntered = new CountDownLatch(1), gate = new CountDownLatch(1);
+        @Override public void close() {
+            if (closes.incrementAndGet() == 2) {
+                lateCloseEntered.countDown();
+                try { gate.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* nada */ }
+            }
+        }
+    }
+
+    /** I5: o close() tardio roda FORA do monitor da operação: com ele preso, isBlocked()/isDone() ainda respondem. */
+    @Test public void closeTardioNaoSegurAMonitorDaOperacao() throws Exception {
+        InstantExpiryEnv env = new InstantExpiryEnv();
+        TimedConnect tc = new TimedConnect(env, 0);
         final CountDownLatch release = new CountDownLatch(1);
-        final AtomicInteger started = new AtomicInteger();
-        final Sock s = new Sock();
+        SlowCloseSock s = new SlowCloseSock();
+        env.expire = true;
         try {
             tc.call(new TimedConnect.Action() {
                 @Override public void run() throws IOException {
-                    started.incrementAndGet();
-                    try { release.await(); } catch (InterruptedException ignored) { /* nada */ }
+                    try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* nada */ }
                 }
-            }, s, 60, "conectar");
+            }, s, 1000, "conectar");
             fail();
         } catch (TimedConnect.Failure f) {
             assertTrue(f.blocked);
         }
-        assertTrue(tc.isBlocked());
-        callExpectingFailure(tc, new TimedConnect.Action() { @Override public void run() { started.incrementAndGet(); } }, new Sock(),
-                ObdCause.PENDING_BLOCKED, true);
-        assertEquals(1, started.get());
+        release.countDown();                                   // a thread abandonada volta e fecha o socket (preso)
+        assertTrue(s.lateCloseEntered.await(5, TimeUnit.SECONDS));
+        final boolean[] blocked = {true};
+        Thread probe = new Thread(new Runnable() {
+            @Override public void run() { blocked[0] = tc.isBlocked(); }
+        });
+        probe.setDaemon(true);
+        probe.start();
+        probe.join(3000);
+        assertFalse("isBlocked() não pode esperar o close() tardio", probe.isAlive());
+        assertFalse("a operação terminou: livre mesmo com o close tardio em andamento", blocked[0]);
+        s.gate.countDown();
+    }
+
+    /** I6: um worker persistente por TimedConnect; abandonada = nenhuma thread nova, e o MESMO worker volta a servir. */
+    @Test public void umWorkerPersistenteAtendeTodasAsOperacoes() throws Exception {
+        InstantExpiryEnv env = new InstantExpiryEnv();
+        TimedConnect tc = new TimedConnect(env, 0);
+        final java.util.Set<Thread> threads = java.util.Collections.synchronizedSet(new java.util.HashSet<Thread>());
+        TimedConnect.Action rec = new TimedConnect.Action() {
+            @Override public void run() { threads.add(Thread.currentThread()); }
+        };
+        for (int i = 0; i < 50; i++) tc.call(rec, new Sock(), 1000, "escrever", ObdCause.WRITE_TIMEOUT);
+        assertEquals("50 escritas, 1 thread", 1, threads.size());
+        assertEquals("obd-bt-worker", threads.iterator().next().getName());
+        final CountDownLatch release = new CountDownLatch(1), entered = new CountDownLatch(1);
+        final CountDownLatch lateClose = new CountDownLatch(2);
+        Sock s = new Sock() { @Override public void close() { super.close(); lateClose.countDown(); } };
+        env.expire = true;
+        try {
+            tc.call(new TimedConnect.Action() {
+                @Override public void run() throws IOException {
+                    threads.add(Thread.currentThread());
+                    entered.countDown();
+                    try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* nada */ }
+                }
+            }, s, 1000, "conectar");
+            fail();
+        } catch (TimedConnect.Failure f) {
+            assertTrue(f.blocked);
+        }
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        for (int i = 0; i < 20; i++) callExpectingFailure(tc, rec, new Sock(), ObdCause.PENDING_BLOCKED, true);
+        assertEquals("nenhuma thread nova com a pendente viva", 1, threads.size());
         release.countDown();
-        for (int i = 0; i < 200 && tc.isBlocked(); i++) TimeUnit.MILLISECONDS.sleep(5);
-        assertFalse(tc.isBlocked());
-        assertTrue(s.closes.get() >= 2);
+        assertTrue(lateClose.await(5, TimeUnit.SECONDS));       // voltou e fechou o socket tardio
+        env.expire = false;
+        tc.call(rec, new Sock(), 1000, "conectar");
+        assertEquals("o mesmo worker voltou a servir", 1, threads.size());
+    }
+
+    /** I4: se a thread não puder ser iniciada, a pendente é limpa, o socket fechado e a falha é Transport (nada de BLOCKED eterno). */
+    @Test public void falhaAoIniciarAThreadLimpaAPendenteELancaTransport() throws Exception {
+        final boolean[] fail = {true};
+        TimedConnect.Env env = new TimedConnect.Env() {
+            @Override public void start(Runnable r, String name) {
+                if (fail[0]) throw new OutOfMemoryError("unable to create native thread");
+                r.run();
+            }
+            @Override public boolean await(TimedConnect.Flight f, long ms) { return f.isDone(); }
+        };
+        TimedConnect tc = new TimedConnect(env, 0);
+        Sock s = new Sock();
+        try {
+            tc.call(new TimedConnect.Action() { @Override public void run() { } }, s, 1000, "conectar");
+            fail();
+        } catch (br.os308.shell.vehicle.ObdException.Transport ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().contains("nao foi possivel iniciar"));
+        }
+        assertFalse("nada pendente", tc.isBlocked());
+        assertEquals("socket fechado", 1, s.closes.get());
+        fail[0] = false;
+        final AtomicInteger ran = new AtomicInteger();
+        tc.call(new TimedConnect.Action() { @Override public void run() { ran.incrementAndGet(); } }, new Sock(), 1000, "conectar");
+        assertEquals("a próxima operação roda normalmente", 1, ran.get());
+    }
+
+    /** M4: interrupção (reloadObd/close) é CANCELLED, não "tempo esgotado"; o flag de interrupção é preservado. */
+    @Test public void interrupcaoViraCancelledENaoPrazoEsgotado() {
+        FakeMono clk = new FakeMono();
+        FakeEnv env = new FakeEnv(clk);
+        env.defer = true;
+        TimedConnect tc = new TimedConnect(env);
+        Sock s = new Sock();
+        Thread.currentThread().interrupt();
+        try {
+            tc.call(new TimedConnect.Action() { @Override public void run() { } }, s, 1000, "conectar");
+            fail();
+        } catch (TimedConnect.Failure f) {
+            assertEquals(ObdCause.CANCELLED, f.cause);
+            assertFalse("mensagem não diz prazo esgotado", String.valueOf(f.getMessage()).contains("tempo esgotado"));
+            assertTrue("a thread operação segue viva (pendente)", f.blocked);
+            assertTrue("o flag de interrupção é preservado para o laço sair", Thread.currentThread().isInterrupted());
+        } catch (IOException e) {
+            fail(String.valueOf(e));
+        } finally {
+            Thread.interrupted();                      // limpa o flag para os outros testes
+        }
+        assertTrue("socket fechado para abortar", s.closes.get() >= 1);
+        assertEquals("só o prazo do await, sem a espera de graça do abandono", 1_001_000L, clk.nowMs());
     }
 }

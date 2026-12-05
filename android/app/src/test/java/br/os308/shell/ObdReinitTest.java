@@ -178,27 +178,45 @@ public class ObdReinitTest {
         assertTrue(back.signals.get("rpm").lastValidAtElapsed > validAt);
     }
 
-    /** Laço de fundo (thread própria): queda do socket -> reconexão automática com backoff, sem travar o chamador. */
+    /**
+     * Laço de fundo (thread própria): queda do socket -> reconexão automática com backoff, sem travar o chamador. A espera do
+     * laço é injetada: avança o relógio falso (sem dormir) e as esperas do teste são por condição, com teto só de guarda.
+     */
     @Test
     public void backgroundLoopReconnectsAfterSocketLoss() throws Exception {
-        FakeMono clk = new FakeMono();
+        final FakeMono clk = new FakeMono();
         CarSim car = CarSim.car308(clk);
         car.latencyMs = 0;
         Obd2VehicleProvider p = provider(car, clk);
+        final java.util.concurrent.atomic.AtomicLong slept = new java.util.concurrent.atomic.AtomicLong();   // maior espera pedida
+        p.setSleeper(new Obd2VehicleProvider.Sleeper() {
+            @Override public void sleep(long ms) throws InterruptedException {
+                if (ms > slept.get()) slept.set(ms);
+                clk.advance(ms);                         // o tempo do backoff passa no relógio falso, não na parede
+                Thread.sleep(1);                         // cede a CPU para o teste enxergar o estado
+            }
+        });
         try {
             long t0 = System.nanoTime();
             p.read(1);                                   // não bloqueia
             assertTrue("read() não pode bloquear", (System.nanoTime() - t0) / 1_000_000 < 200);
-            for (int i = 0; i < 100 && car.sent.size() < 20; i++) Thread.sleep(20);
+            awaitUntil(() -> car.sent.size() >= 20);
             assertTrue("laço de fundo consultando", car.sent.size() >= 20);
             car.linkDown = true;
-            Thread.sleep(300);
+            awaitUntil(() -> p.lastInfo() != null && "transport_error".equals(p.lastInfo().status));
             int opensBefore = car.opens;
             car.linkDown = false;
-            for (int i = 0; i < 300 && car.opens == opensBefore; i++) Thread.sleep(20);   // backoff de 1 s
+            awaitUntil(() -> car.opens > opensBefore);
             assertTrue("reconectou sozinho", car.opens > opensBefore);
+            assertTrue("o backoff (>= 1 s) foi esperado pelo relógio injetado, sem dormir de verdade", slept.get() >= 1000);
         } finally {
             p.close();
         }
+    }
+
+    /** Espera por condição (não por tempo): o teto de 10 s é só guarda contra travar a suíte. */
+    private static void awaitUntil(java.util.function.BooleanSupplier c) throws InterruptedException {
+        long end = System.nanoTime() + 10_000_000_000L;
+        while (!c.getAsBoolean() && System.nanoTime() < end) Thread.sleep(1);
     }
 }
