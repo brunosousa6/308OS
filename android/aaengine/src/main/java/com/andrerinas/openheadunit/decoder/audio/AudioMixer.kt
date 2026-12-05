@@ -32,7 +32,9 @@ class AudioMixer(
     private val duckMediaForSpeech: Boolean = false,
     private val canRender: () -> Boolean = { true },
     private val onRecoveryActivity: () -> Unit = {},
-    private val matchingMode: AudioTimeCorrectionMode = AudioTimeCorrectionMode.OHU
+    private val matchingMode: AudioTimeCorrectionMode = AudioTimeCorrectionMode.OHU,
+    /** 308 OS Audio DSP: só os canais de mídia (isMediaSink) ganham estágio. Ver [MediaDsp]. */
+    private val mediaDsp: MediaDsp = MediaDsp.shared
 ) {
     companion object {
         const val OUTPUT_SAMPLE_RATE = 48000
@@ -88,6 +90,8 @@ class AudioMixer(
         var renderedGeneration = Long.MIN_VALUE
         var sourceMappingWasEnabled = false
         @Volatile var initialAudioRendered = false
+        /** 308 OS Audio DSP deste canal: só existe para mídia (isMediaSink); null = guia, sistema, voz. */
+        var dsp: MediaDspStage? = null
     }
 
     private val channels = ConcurrentHashMap<Int, Channel>()
@@ -141,7 +145,7 @@ class AudioMixer(
         running.set(false)
         mixThread?.interrupt()
         retireOutputOwners()
-        channels.values.forEach { it.timeStretch?.close() }
+        channels.values.forEach { it.timeStretch?.close(); mediaDsp.release(it.dsp) }
         channels.clear()
         channelSnapshot = emptyArray()
     }
@@ -170,13 +174,16 @@ class AudioMixer(
             AppLog.i("Audio time correction: selected=${matchingMode.preferenceValue}, effective=ohu (non-media, AAC or unavailable native engine)")
         return Channel(sampleRate, channelCount, latencyMultiplier, isMediaSink, onOutputStopped, effectiveMode,
             { if (feedSignal.availablePermits() == 0) feedSignal.release() }).also {
-            channels[channel] = it
+            // O DSP trabalha no formato de saída do mixer (o PcmConverter já normalizou o stream para 48 kHz estéreo).
+            if (isMediaSink) it.dsp = mediaDsp.newStage(OUTPUT_SAMPLE_RATE, OUTPUT_CHANNELS)
+            channels.put(channel, it)?.let { old -> mediaDsp.release(old.dsp); old.dsp = null }
             channelSnapshot = channels.values.toTypedArray()
         }
     }
     @Synchronized internal fun unregisterChannel(channel: Int, state: Channel) {
         state.timeStretch?.close()
         if (channels.remove(channel, state)) channelSnapshot = channels.values.toTypedArray()
+        mediaDsp.release(state.dsp)
     }
     internal fun resetConverter(state: Channel) {
         synchronized(state) { state.converter.reset() }
@@ -409,6 +416,9 @@ class AudioMixer(
         if (active) state.initialAudioRendered = true
         state.timeStretch?.spaceAvailable()
         state.activeThisCycle = active
+        // 308 OS Audio DSP: só mídia, no bloco deste canal, antes de ducking/soma/limitador do mixer. renderChannel serve ao
+        // caminho solo e ao misturado, então os dois passam por aqui. Guia/sistema/voz têm dsp == null.
+        state.dsp?.process(target, SAMPLES_PER_CYCLE, active)
         return active
     }
 

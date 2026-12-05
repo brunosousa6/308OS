@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.hardware.usb.UsbDevice
 import android.os.IBinder
+import com.andrerinas.openheadunit.decoder.audio.MediaDsp
 import android.os.RemoteCallbackList
 import android.os.RemoteException
 import android.os.SystemClock
@@ -123,6 +124,14 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun suspendForCall(on: Boolean) = scope.launch { setSuspend(EngineState.SUSPEND_CALL, on) }.let { }
 
         override fun isMicPermissionMissing() = micPermissionMissing()
+
+        override fun setDspConfig(json: String?) {
+            if (!MediaDsp.shared.setConfigJson(json)) AppLog.w("AaEngineService: setDspConfig ignorado (JSON vazio ou inválido)")
+        }
+
+        override fun getDspStats(): String = MediaDsp.shared.statsJson()
+
+        override fun resetDspStats() = MediaDsp.shared.resetMeters()
     }
 
     override fun onBind(intent: Intent?): IBinder = binder

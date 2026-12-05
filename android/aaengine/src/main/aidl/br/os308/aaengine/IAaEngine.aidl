@@ -42,4 +42,17 @@ interface IAaEngine {
 
     /** true se o app NÃO tem RECORD_AUDIO concedida (API 23+: permissão de runtime). O microfone do AA fica mudo, a sessão segue. Síncrono; o Shell consulta ao conectar. */
     boolean isMicPermissionMissing();
+
+    // ---- v3 (308 OS Audio DSP). Métodos NOVOS sempre ao FIM: os códigos de transação dos anteriores não mudam. ----
+
+    /**
+     * Configuração do 308 OS Audio DSP (JSON de br.os308.audiodsp.DspConfig.toJson()) aplicada SÓ ao PCM de mídia do AA.
+     * oneway; pode ser chamada a qualquer momento (ao conectar e a cada alteração). JSON inválido/vazio é ignorado. Sem nenhuma
+     * chamada o motor fica em bypass (saída bit-exata).
+     */
+    oneway void setDspConfig(String json);
+    /** Telemetria curta do DSP de mídia (JSON): {"v":1,"cfg":b,"bypass":b,"streams":n,"peak":0..1,"clip":n,"gr":dB}. */
+    String getDspStats();
+    /** Zera pico e contadores de clipping do DSP de mídia. */
+    oneway void resetDspStats();
 }

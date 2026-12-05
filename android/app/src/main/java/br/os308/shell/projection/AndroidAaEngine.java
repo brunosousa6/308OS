@@ -10,6 +10,9 @@ import android.os.Looper;
 import android.os.RemoteException;
 import android.view.Surface;
 
+import br.os308.audiodsp.DspConfig;
+import br.os308.shell.audio.DspSettings;
+
 import br.os308.aaengine.EngineState;
 import br.os308.aaengine.IAaEngine;
 import br.os308.aaengine.IAaEngineCallback;
@@ -31,6 +34,25 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
 
     public AndroidAaEngine(Context c) { this.ctx = c.getApplicationContext(); }
 
+    /** Reenvia a config do Audio DSP ao motor a cada alteração (Audio Studio, troca de perfil). Só enquanto vinculado. */
+    private final DspSettings.Listener dspListener = this::sendDsp;
+
+    /**
+     * JSON enviado ao :aa. Config ainda intocada (igual a {@link DspConfig#defaults()}, que liga o limitador em -1 dBFS) vai
+     * como BYPASS: nenhuma mudança audível no áudio do AA até o usuário configurar de fato.
+     */
+    static String dspPayload(DspConfig cfg) {
+        DspConfig c = cfg == null ? DspConfig.defaults() : cfg;
+        String json = c.toJson();
+        if (json.equals(DspConfig.defaults().toJson())) return c.toBuilder().setBypass(true).build().toJson();
+        return json;
+    }
+
+    private void sendDsp(DspConfig cfg) {
+        final String json = dspPayload(cfg);
+        rpc(s -> s.setDspConfig(json));   // oneway: não bloqueia a thread chamadora
+    }
+
     private Intent intent() { return new Intent().setComponent(new ComponentName(ctx.getPackageName(), SERVICE_CLASS)); }
 
     @Override public boolean present() { return ctx.getPackageManager().resolveService(intent(), 0) != null; }
@@ -40,6 +62,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     @Override
     public boolean bind(EmbeddedAaProjection t) {
         target = t;
+        DspSettings.get(ctx).addListener(dspListener);
         if (bound()) return true;
         try {
             binding = ctx.bindService(intent(), conn, Context.BIND_AUTO_CREATE);
@@ -51,6 +74,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
 
     @Override
     public void unbind() {
+        DspSettings.get(ctx).removeListener(dspListener);
         IAaEngine s = svc;
         svc = null;
         live = null;
@@ -85,6 +109,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             }
             svc = s;
             live = s;
+            sendDsp(DspSettings.get(ctx).config());   // estado inicial do DSP de mídia a cada (re)conexão
             EmbeddedAaProjection t = target;
             if (t != null) t.onBound();
         }

@@ -32,10 +32,10 @@ class EngineLogicTest {
             assertFalse(ForegroundPolicy.shouldRun(false, s))
     }
 
-    @Test fun estadosDistintosEProtocoloV2() {
+    @Test fun estadosDistintosEProtocoloV3() {
         val s = listOf(EngineState.IDLE, EngineState.CONNECTING, EngineState.RUNNING, EngineState.ERROR)
         assertEquals(s.size, s.toSet().size)
-        assertEquals(2, EngineState.PROTOCOL_VERSION)
+        assertEquals(3, EngineState.PROTOCOL_VERSION)
         assertEquals(0, EngineState.SUSPEND_REVERSE and EngineState.SUSPEND_CALL)
         assertEquals(0, EngineState.HOME_APP)
         assertEquals(1, EngineState.HOME_LAUNCHER)
