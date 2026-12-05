@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.MonoClock;
 import br.os308.shell.vehicle.NwdCanDecode;
 import br.os308.shell.vehicle.NwdCanLink;
 import br.os308.shell.vehicle.NwdCanProvider;
@@ -59,7 +60,7 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
-        VehicleSnapshot s = p.read(1500);
+        VehicleSnapshot s = p.read(1500, 1500);
         assertFalse(p.isSimulated());
         assertFalse(s.simulated);
         assertEquals("nwd_can", s.source);
@@ -72,7 +73,7 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
-        VehicleSnapshot s = p.read(2000);
+        VehicleSnapshot s = p.read(2000, 2000);
         assertEquals(72f, s.speedKmh, 0f);
         assertEquals(2100f, s.rpm, 0f);
         assertEquals(88f, s.coolantTempC, 0f);
@@ -101,7 +102,7 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));                  // gear=2, doorOpen=1 (brutos)
-        VehicleSnapshot s = p.read(2000);
+        VehicleSnapshot s = p.read(2000, 2000);
         assertNull(s.reverse);
         assertEquals("?", s.gear);
         assertNull(s.doors.frontLeft);
@@ -117,7 +118,32 @@ public class NwdCanProviderTest {
     public void semQuadroAindaESemDadosNaoInventaValor() {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
-        assertNull(p.read(1000));                       // VehicleApi converte null em "sem dados"
+        assertNull(p.read(1000, 1000));                       // VehicleApi converte null em "sem dados"
+    }
+
+    @Test
+    public void recuoDoRelogioDeParedeNaoCongelaNemDescartaQuadrosNovos() {
+        FakeLink l = new FakeLink();
+        final long[] mono = {5_000};
+        NwdCanProvider p = new NwdCanProvider(l, null, new MonoClock() { @Override public long nowMs() { return mono[0]; } });
+        p.activate();
+        long wall = 1_800_000_000_000L;
+        NwdCarInfo a = frame(mono[0]);                       // receivedAtMs = monotônico; parede só informativa
+        a.receivedWallMs = wall;
+        l.sink.onCarInfo(a);
+        assertEquals(72f, p.read(wall).speedKmh, 0f);
+        // NTP/GPS empurra a hora de parede 1 h para trás; o monotônico segue
+        mono[0] = 6_000;
+        NwdCarInfo b = frame(mono[0]);
+        b.receivedWallMs = wall - 3_600_000L;
+        b.instantanSpeed = 90;
+        l.sink.onCarInfo(b);
+        assertEquals("quadro novo aceito apesar de a parede ter recuado", 90f, p.read(wall - 3_600_000L).speedKmh, 0f);
+        // sem quadro novo: vence pelo monotônico, mesmo com a parede parada/atrasada (nunca congela como ao vivo)
+        mono[0] = 6_000 + NwdCanProvider.STALE_MS + 1;
+        VehicleSnapshot s = p.read(wall - 3_600_000L);
+        assertNull(s.speedKmh);
+        assertTrue(s.stale.contains("speed_kmh"));
     }
 
     @Test
@@ -125,8 +151,8 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
-        assertTrue(p.read(1000 + NwdCanProvider.STALE_MS).speedKmh != null);                  // no limite ainda vale
-        VehicleSnapshot s = p.read(1000 + NwdCanProvider.STALE_MS + 1);
+        assertTrue(p.read(1000 + NwdCanProvider.STALE_MS, 1000 + NwdCanProvider.STALE_MS).speedKmh != null);                  // no limite ainda vale
+        VehicleSnapshot s = p.read(1000 + NwdCanProvider.STALE_MS + 1, 1000 + NwdCanProvider.STALE_MS + 1);
         assertNull(s.speedKmh);
         assertNull(s.rpm);
         assertNull(s.coolantTempC);
@@ -137,7 +163,7 @@ public class NwdCanProviderTest {
         assertFalse(s.simulated);
         // novo quadro recupera
         l.sink.onCarInfo(frame(100_000));
-        assertEquals(2100f, p.read(100_500).rpm, 0f);
+        assertEquals(2100f, p.read(100_500, 100_500).rpm, 0f);
     }
 
     @Test
@@ -147,7 +173,7 @@ public class NwdCanProviderTest {
         NwdCarInfo c = new NwdCarInfo();           // tudo padrão do construtor do CarInfo (-1 / 0 / null)
         c.receivedAtMs = 1000;
         l.sink.onCarInfo(c);
-        VehicleSnapshot s = p.read(1500);
+        VehicleSnapshot s = p.read(1500, 1500);
         assertNull(s.speedKmh);
         assertNull(s.rpm);
         assertNull(s.coolantTempC);                 // 0.0f exato = não inicializado
@@ -167,7 +193,7 @@ public class NwdCanProviderTest {
         l.sink.onCarInfo(frame(1000));
         for (NwdCanLink.State st : new NwdCanLink.State[]{NwdCanLink.State.ABSENT, NwdCanLink.State.FAILED, NwdCanLink.State.DISCONNECTED}) {
             l.st = st;
-            VehicleSnapshot s = p.read(1500);
+            VehicleSnapshot s = p.read(1500, 1500);
             assertNull(st.name(), s.speedKmh);
             assertNull(s.rpm);
             assertTrue(s.unavailable.contains("speed_kmh"));
@@ -177,7 +203,7 @@ public class NwdCanProviderTest {
         }
         // reconecta dentro do prazo: o quadro antigo NÃO reaparece
         l.st = NwdCanLink.State.CONNECTED;
-        assertNull(p.read(2000));
+        assertNull(p.read(2000, 2000));
     }
 
     @Test
@@ -203,7 +229,7 @@ public class NwdCanProviderTest {
         p.deactivate();
         assertEquals(1, l.stops);
         l.st = NwdCanLink.State.CONNECTED;
-        assertNull(p.read(1100));
+        assertNull(p.read(1100, 1100));
     }
 
     @Test
@@ -214,7 +240,7 @@ public class NwdCanProviderTest {
         p.deactivate();
         old.onCarInfo(frame(1000));                     // onTransact já em curso quando stop() ocorreu
         p.activate();
-        assertNull(p.read(1500));
+        assertNull(p.read(1500, 1500));
     }
 
     @Test
@@ -227,7 +253,7 @@ public class NwdCanProviderTest {
         assertEquals(1, p.frames());
         assertEquals(1, p.layoutErrors());
         assertEquals(1, p.legacyFrames());
-        String d = p.detail(4200);
+        String d = p.detail(4200, 4200);
         assertTrue(d, d.contains("quadros CarInfo: 1"));
         assertTrue(d, d.contains("layout incompatível"));
         assertTrue(d, d.contains("há 3 s"));

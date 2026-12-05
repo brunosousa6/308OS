@@ -161,9 +161,16 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         synchronized(lock) { app.videoDecoder.setSurface(null); surface = null }
         // Campo 2026-12-04: sessão não encerrada deixa o celular despejando vídeo velho. ByeByeRequest primeiro (janela curta),
         // só então destroy(): ele cancela o escopo do CommManager e o processo :aa pode morrer logo após o onDestroy.
-        endSessionPolitely()
-        awaitByeBye()
-        comm.destroy()
+        // ANR (revisão): disconnect() entra no transportLifecycleLock do CommManager e destroy() faz doDisconnect síncrono
+        // (transport.stop/awaitTermination/videoDecoder.stop). Tudo isso vai para a thread "aa-shutdown"; a main espera
+        // no máximo ByeByePolicy.MAIN_WAIT_MS pelo ByeBye e segue. O destroy() roda logo depois, na mesma thread.
+        GracefulShutdown.start(
+            ByeByePolicy.MAIN_WAIT_MS,
+            polite = { endSessionPolitely(); awaitByeBye() },
+            heavy = {
+                try { comm.destroy() } catch (e: Exception) { AppLog.w("AaEngineService: destroy: ${e.message}") }
+            },
+        )
         callbacks.kill()
         scope.cancel()
         super.onDestroy()
@@ -181,7 +188,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         catch (e: Exception) { AppLog.w("AaEngineService: encerrar sessão: ${e.message}") }
     }
 
-    /** Espera curta e LIMITADA pelo ByeBye antes de destruir o CommManager (onDestroy, thread principal). */
+    /** Espera curta e LIMITADA (<= ByeByePolicy.WAIT_MS) pelo ByeBye antes de destruir o CommManager (thread aa-shutdown). */
     private fun awaitByeBye() {
         try {
             kotlinx.coroutines.runBlocking {

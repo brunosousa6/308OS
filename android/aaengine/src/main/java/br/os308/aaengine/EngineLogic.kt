@@ -39,4 +39,26 @@ object MarginSendPolicy {
  */
 object ByeByePolicy {
     const val WAIT_MS = 600L
+    /** Folga sobre [WAIT_MS] para o disconnect() (que entra no lock do CommManager) caber na espera da main. */
+    const val MAIN_WAIT_MS = WAIT_MS + 200L
+}
+
+/**
+ * onDestroy sem ANR: a parte educada ([polite]: disconnect + espera limitada do ByeBye) e o teardown pesado ([heavy]:
+ * CommManager.destroy -> transport.stop/awaitTermination/videoDecoder.stop) rodam NUMA THREAD PRÓPRIA, nessa ordem.
+ * A thread chamadora (main) só espera até [maxWaitMs] pelo fim do [polite]: nenhum lock nem join sem limite na main, e o
+ * ByeBye (que recupera a sessão do celular) ainda sai antes de o serviço terminar o onDestroy. [heavy] segue em segundo plano.
+ */
+object GracefulShutdown {
+    fun start(maxWaitMs: Long, polite: () -> Unit, heavy: () -> Unit): Thread {
+        val politeDone = java.util.concurrent.CountDownLatch(1)
+        val t = Thread({
+            try { polite() } catch (_: Throwable) { /* o chamador registra; o teardown segue */ } finally { politeDone.countDown() }
+            try { heavy() } catch (_: Throwable) { /* idem */ }
+        }, "aa-shutdown")
+        t.isDaemon = true
+        t.start()
+        try { politeDone.await(maxWaitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        return t
+    }
 }

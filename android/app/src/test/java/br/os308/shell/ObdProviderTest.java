@@ -550,4 +550,46 @@ public class ObdProviderTest {
         new Obd2VehicleProvider(t);
         assertFalse(t.isConnected());
     }
+
+    /** Transporte cujo write recusa 010C como a guarda faria (Blocked) e responde o resto como um ELM simples. */
+    private static final class BlockingElm extends ElmTransport {
+        String last = "";
+        @Override public boolean isSimulated() { return false; }
+        @Override public String kind() { return "blk"; }
+        @Override public void open() {}
+        @Override public void close() {}
+        @Override protected void writeRaw(byte[] data) {
+            last = new String(data, StandardCharsets.US_ASCII).trim();
+            if (last.equals("010C")) throw new ObdException.Blocked("recusado no teste");
+        }
+        @Override protected byte[] readRaw(long timeoutMs) {
+            String r = last.equals("010D") ? "410D3C\r\r>" : last.startsWith("AT") ? "OK\r\r>" : "NO DATA\r\r>";
+            return r.getBytes(StandardCharsets.US_ASCII);
+        }
+    }
+
+    @Test
+    public void comandoRecusadoPelaGuardaNaoViraFalhaDeTransporteESeguePeloProximoPid() {
+        Obd2VehicleProvider p = new Obd2VehicleProvider(new BlockingElm(), 200, 0);
+        VehicleSnapshot s = p.snapshot(1000);
+        assertNotNull(s);
+        assertFalse("transport_error".equals(p.lastInfo().status));
+        assertFalse("no_response".equals(p.lastInfo().status));
+        assertEquals("unsupported", p.signals().get("rpm").quality);
+        assertEquals(Float.valueOf(60f), p.signals().get("speed_kmh").value);   // o PID seguinte foi lido
+        assertEquals(0, p.reinitCount());
+    }
+
+    @Test
+    public void provedorRecriadoHerdaALiberacaoParaNaoReocuparAVagaSpp() {
+        Obd2VehicleProvider old = new Obd2VehicleProvider();
+        Obd2VehicleProvider fresh = new Obd2VehicleProvider();
+        fresh.inheritReleased(old);
+        assertFalse(fresh.isReleased());
+        old.release();
+        fresh.inheritReleased(old);
+        assertTrue(fresh.isReleased());
+        fresh.resume();
+        assertFalse(fresh.isReleased());
+    }
 }

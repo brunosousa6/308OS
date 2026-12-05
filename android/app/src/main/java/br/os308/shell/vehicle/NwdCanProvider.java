@@ -221,7 +221,14 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     public int legacyFrames() { return legacyFrames; }
 
-    @Override public VehicleSnapshot read(long nowMs) {
+    /**
+     * {@code nowMs} é o relógio de PAREDE do chamador (só carimba o snapshot). Frescor/idade do CarInfo usam o relógio
+     * MONOTÔNICO do provedor: a hora de parede pode recuar (NTP/GPS) e congelaria o dado como "ao vivo".
+     */
+    @Override public VehicleSnapshot read(long nowMs) { return read(nowMs, clock.nowMs()); }
+
+    /** {@code monoMs} na mesma linha do tempo de {@code NwdCarInfo.receivedAtMs} (MonoClock). */
+    public VehicleSnapshot read(long nowMs, long monoMs) {
         NwdCanLink l = link;
         if (l == null) return null;
         NwdCanLink.State st = l.state();
@@ -234,10 +241,10 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             for (String id : NOT_DECODED) s.unavailable.add(id);
             applyDoors(s, false);
             applyBroadcastSignals(s, nowMs, st == NwdCanLink.State.ABSENT);   // broadcasts não dependem do binder do CAN
-            applyEvidence(s, nowMs, false);
+            applyEvidence(s, monoMs, false);
             return s;
         }
-        merger.flushLog(nowMs);                              // 1 Hz: não perde a última mudança (log de campo, se ligado)
+        merger.flushLog(monoMs);                             // 1 Hz: não perde a última mudança (log de campo, se ligado)
         NwdCarInfo c = last;
         if (c == null) {
             if (!body.anyKnown(nowMs) && !doors.anyKnown()) return null;   // ligado/ligando sem quadro/broadcast/porta: "sem dados"
@@ -246,32 +253,32 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             for (String id : NOT_DECODED) s.unavailable.add(id);
             applyDoors(s, true);
             applyBroadcastSignals(s, nowMs, false);
-            applyEvidence(s, nowMs, true);
+            applyEvidence(s, monoMs, true);
             return s;
         }
         VehicleSnapshot s = blank(nowMs);
         for (String id : NOT_DECODED) s.unavailable.add(id);
         applyDoors(s, true);                                 // por evento: valem até o próximo, sem prazo de "desatualizado"
         applyBroadcastSignals(s, nowMs, false);              // antes do ramo "desatualizado": são por evento, não por quadro
-        if (nowMs - c.receivedAtMs > STALE_MS) {
+        if (monoMs - c.receivedAtMs > STALE_MS) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
-            applyBoard(s, nowMs);
-            applyEvidence(s, nowMs, true);
+            applyBoard(s, monoMs);
+            applyEvidence(s, monoMs, true);
             return s;
         }
         // Valor POR CAMPO: último valor válido entre os dois objetos CarInfo alternados (NwdCarMerger), nunca só o último quadro
         final NwdCarMerger m = merger;
-        s.speedKmh = m.freshFloat(NwdCarMerger.SPEED, nowMs);
-        s.rpm = m.freshFloat(NwdCarMerger.RPM, nowMs);
-        s.coolantTempC = m.freshFloat(NwdCarMerger.COOLANT, nowMs);
-        s.outsideTempC = m.freshFloat(NwdCarMerger.OUTSIDE, nowMs);
-        s.batteryV = m.freshFloat(NwdCarMerger.BATTERY, nowMs);
+        s.speedKmh = m.freshFloatAt(NwdCarMerger.SPEED, monoMs);
+        s.rpm = m.freshFloatAt(NwdCarMerger.RPM, monoMs);
+        s.coolantTempC = m.freshFloatAt(NwdCarMerger.COOLANT, monoMs);
+        s.outsideTempC = m.freshFloatAt(NwdCarMerger.OUTSIDE, monoMs);
+        s.batteryV = m.freshFloatAt(NwdCarMerger.BATTERY, monoMs);
         // Freio de mão NÃO é publicado: em campo (2026-12-01 18:32) mHandbrake = 0 com o freio puxado. O bit bruto
         // continua só na tela de dados brutos (BoardScreen), marcado "não confiável".
         s.parkingBrake = null;
-        s.lights.turnLeft = m.freshBool(NwdCarMerger.TURN_L, nowMs);
-        s.lights.turnRight = m.freshBool(NwdCarMerger.TURN_R, nowMs);
-        s.accOn = m.freshBool(NwdCarMerger.ACC, nowMs);
+        s.lights.turnLeft = m.freshBoolAt(NwdCarMerger.TURN_L, monoMs);
+        s.lights.turnRight = m.freshBoolAt(NwdCarMerger.TURN_R, monoMs);
+        s.accOn = m.freshBoolAt(NwdCarMerger.ACC, monoMs);
         mark(s, "speed_kmh", NwdCarMerger.SPEED, s.speedKmh != null);
         mark(s, "rpm", NwdCarMerger.RPM, s.rpm != null);
         mark(s, "coolant_temp_c", NwdCarMerger.COOLANT, s.coolantTempC != null);
@@ -281,13 +288,13 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "lights.turn_left", NwdCarMerger.TURN_L, s.lights.turnLeft != null);
         mark(s, "lights.turn_right", NwdCarMerger.TURN_R, s.lights.turnRight != null);
         mark(s, "acc_on", NwdCarMerger.ACC, s.accOn != null);
-        applyBoard(s, nowMs);
+        applyBoard(s, monoMs);
         // Única promoção de campo de bordo para unidade física: mDrivingMile = km CONFIRMADO em campo
         // (2026-11-30: 127192 no CarInfo = 127192 km no painel do 308). 0/-1 = sem dado.
         Float odo = s.board.odometerRaw;
         if (odo != null && odo > 0f) s.odometerKm = odo;
         mark(s, "odometer_km", NwdCarMerger.ODO, s.odometerKm != null);
-        applyEvidence(s, nowMs, true);
+        applyEvidence(s, monoMs, true);
         return s;
     }
 
@@ -300,7 +307,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
      * Origem e idade (monotônica) de cada sinal de carroceria que tem valor. Sinal sem valor não ganha evidência: a UI o
      * mostra DESCONHECIDO. {@code linked}=false: serviço fora; as portas já estão sem valor e nada é anexado a elas.
      */
-    private void applyEvidence(VehicleSnapshot s, long nowMs, boolean linked) {
+    private void applyEvidence(VehicleSnapshot s, long monoMs, boolean linked) {
         if (linked) {
             long age = doors.ageMs();
             VehicleSnapshot.Doors d = s.doors;
@@ -318,16 +325,16 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             s.evidence.put("lights.illumination", e);
             s.evidence.put("lights.headlights", e);
         }
-        evidenceOf(s, "lights.turn_left", s.lights.turnLeft != null, NwdCarMerger.TURN_L, nowMs);
-        evidenceOf(s, "lights.turn_right", s.lights.turnRight != null, NwdCarMerger.TURN_R, nowMs);
-        evidenceOf(s, "acc_on", s.accOn != null, NwdCarMerger.ACC, nowMs);
-        evidenceOf(s, "outside_temp_c", s.outsideTempC != null, NwdCarMerger.OUTSIDE, nowMs);
-        evidenceOf(s, "odometer_km", s.odometerKm != null, NwdCarMerger.ODO, nowMs);
+        evidenceOf(s, "lights.turn_left", s.lights.turnLeft != null, NwdCarMerger.TURN_L, monoMs);
+        evidenceOf(s, "lights.turn_right", s.lights.turnRight != null, NwdCarMerger.TURN_R, monoMs);
+        evidenceOf(s, "acc_on", s.accOn != null, NwdCarMerger.ACC, monoMs);
+        evidenceOf(s, "outside_temp_c", s.outsideTempC != null, NwdCarMerger.OUTSIDE, monoMs);
+        evidenceOf(s, "odometer_km", s.odometerKm != null, NwdCarMerger.ODO, monoMs);
     }
 
-    private void evidenceOf(VehicleSnapshot s, String id, boolean has, int field, long nowMs) {
+    private void evidenceOf(VehicleSnapshot s, String id, boolean has, int field, long monoMs) {
         if (!has) return;
-        NwdCarMerger.Obs o = merger.observe(field, nowMs);
+        NwdCarMerger.Obs o = merger.observeAt(field, monoMs);
         s.evidence.put(id, new VehicleSnapshot.Evidence(ORIGIN_CARINFO, o.state == NwdCarMerger.ST_ABSENT ? -1 : o.ageMs, false));
     }
 
@@ -336,26 +343,26 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
      * {@code board.stale}. Sem unidade declarada: nada daqui alimenta consumo/autonomia em unidade física
      * (o odômetro é a exceção, promovido em read() por evidência de campo).
      */
-    private void applyBoard(VehicleSnapshot s, long nowMs) {
+    private void applyBoard(VehicleSnapshot s, long monoMs) {
         final NwdCarMerger m = merger;
         VehicleSnapshot.Board b = s.board;
-        b.instantOilRaw = m.freshFloat(NwdCarMerger.INST_OIL, nowMs);
-        b.avgOilRaw = m.freshFloat(NwdCarMerger.AVG_OIL, nowMs);
-        b.tripARaw = m.freshFloat(NwdCarMerger.TRIP_A, nowMs);
-        b.tripBRaw = m.freshFloat(NwdCarMerger.TRIP_B, nowMs);
-        b.odometerRaw = m.freshFloat(NwdCarMerger.ODO, nowMs);
-        b.rangeRaw = m.freshFloat(NwdCarMerger.RANGE, nowMs);
-        b.avgSpeedRaw = m.freshFloat(NwdCarMerger.AVG_SPEED, nowMs);
-        b.fuelRaw = m.freshFloat(NwdCarMerger.FUEL, nowMs);
-        b.waterTempC = m.freshFloat(NwdCarMerger.WATER, nowMs);
-        b.oilUnitCode = m.freshInt(NwdCarMerger.OIL_UNIT, nowMs);
-        b.speedUnitCode = m.freshInt(NwdCarMerger.SPEED_UNIT, nowMs);
-        b.beltDriverRaw = m.freshInt(NwdCarMerger.BELT_D, nowMs);
-        b.beltPassengerRaw = m.freshInt(NwdCarMerger.BELT_P, nowMs);
+        b.instantOilRaw = m.freshFloatAt(NwdCarMerger.INST_OIL, monoMs);
+        b.avgOilRaw = m.freshFloatAt(NwdCarMerger.AVG_OIL, monoMs);
+        b.tripARaw = m.freshFloatAt(NwdCarMerger.TRIP_A, monoMs);
+        b.tripBRaw = m.freshFloatAt(NwdCarMerger.TRIP_B, monoMs);
+        b.odometerRaw = m.freshFloatAt(NwdCarMerger.ODO, monoMs);
+        b.rangeRaw = m.freshFloatAt(NwdCarMerger.RANGE, monoMs);
+        b.avgSpeedRaw = m.freshFloatAt(NwdCarMerger.AVG_SPEED, monoMs);
+        b.fuelRaw = m.freshFloatAt(NwdCarMerger.FUEL, monoMs);
+        b.waterTempC = m.freshFloatAt(NwdCarMerger.WATER, monoMs);
+        b.oilUnitCode = m.freshIntAt(NwdCarMerger.OIL_UNIT, monoMs);
+        b.speedUnitCode = m.freshIntAt(NwdCarMerger.SPEED_UNIT, monoMs);
+        b.beltDriverRaw = m.freshIntAt(NwdCarMerger.BELT_D, monoMs);
+        b.beltPassengerRaw = m.freshIntAt(NwdCarMerger.BELT_P, monoMs);
         for (int i = NwdCarMerger.INST_OIL; i < NwdCarMerger.COUNT; i++) {
-            if (m.has(i) && m.fresh(i, nowMs) == null) b.stale.add(NwdCarMerger.def(i).id);
+            if (m.has(i) && m.freshAt(i, monoMs) == null) b.stale.add(NwdCarMerger.def(i).id);
         }
-        if (m.has(NwdCarMerger.WATER) && m.fresh(NwdCarMerger.WATER, nowMs) == null) b.stale.add(NwdCarMerger.def(NwdCarMerger.WATER).id);
+        if (m.has(NwdCarMerger.WATER) && m.freshAt(NwdCarMerger.WATER, monoMs) == null) b.stale.add(NwdCarMerger.def(NwdCarMerger.WATER).id);
     }
 
     /**
@@ -423,7 +430,10 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     }
 
     /** Texto multilinha para o Diagnóstico: estado do canal, contadores, e os campos brutos não decodificados. */
-    public String detail(long nowMs) {
+    public String detail(long nowMs) { return detail(nowMs, clock.nowMs()); }
+
+    /** {@code nowMs}: parede (broadcasts/portas); {@code monoMs}: idade do último quadro (mesma linha de receivedAtMs). */
+    public String detail(long nowMs, long monoMs) {
         NwdCanLink l = link;
         StringBuilder b = new StringBuilder("NWD CAN: ");
         if (l == null) return b.append("sem canal").toString();
@@ -433,7 +443,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         if (!lastLayoutError.isEmpty()) b.append("\núltimo erro de layout: ").append(lastLayoutError);
         NwdCarInfo c = last;
         if (c != null) {
-            b.append("\núltimo quadro há ").append(Math.max(0, (nowMs - c.receivedAtMs) / 1000)).append(" s");
+            b.append("\núltimo quadro há ").append(Math.max(0, (monoMs - c.receivedAtMs) / 1000)).append(" s");
             b.append("\nbruto (NÃO verificado): marcha=").append(c.gear).append(" porta=").append(c.doorOpen)
                     .append(" acc=").append(c.accStatus);
         }

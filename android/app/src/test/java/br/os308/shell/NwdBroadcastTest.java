@@ -176,7 +176,7 @@ public class NwdBroadcastTest {
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B1, null, 1200);
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_ILL, B1, null, 1300);
 
-        VehicleSnapshot s = p.read(2000);
+        VehicleSnapshot s = p.read(2000, 2000);
         assertEquals(Boolean.TRUE, s.reverse);
         assertEquals(Boolean.TRUE, s.lights.illumination);
         assertEquals(Boolean.TRUE, s.lights.headlights);
@@ -185,14 +185,14 @@ public class NwdBroadcastTest {
         assertFalse(s.simulated);
 
         // CarInfo desatualizado (carro parado): ré/faróis são por evento e continuam valendo
-        VehicleSnapshot old = p.read(1000 + NwdCanProvider.STALE_MS + 1);
+        VehicleSnapshot old = p.read(1000 + NwdCanProvider.STALE_MS + 1, 1000 + NwdCanProvider.STALE_MS + 1);
         assertTrue(old.stale.contains("speed_kmh"));
         assertEquals(Boolean.TRUE, old.reverse);
         assertEquals(Boolean.TRUE, old.lights.headlights);
 
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B0, null, 5000);
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_ILL, B0, null, 5100);
-        VehicleSnapshot off = p.read(5200);
+        VehicleSnapshot off = p.read(5200, 5200);
         assertEquals(Boolean.FALSE, off.reverse);
         assertEquals(Boolean.FALSE, off.lights.headlights);
     }
@@ -202,9 +202,9 @@ public class NwdBroadcastTest {
         FakeCan can = new FakeCan();
         FakeBroadcast bc = new FakeBroadcast();
         NwdCanProvider p = provider(can, bc);
-        assertNull(p.read(1000));                                          // nada recebido: "sem dados"
+        assertNull(p.read(1000, 1000));                                          // nada recebido: "sem dados"
         bc.sink.onSetting(NwdBroadcastDecode.SETTING_BACKCAR, 0, 1000);   // leitura inicial: ré inativa
-        VehicleSnapshot s = p.read(1100);
+        VehicleSnapshot s = p.read(1100, 1100);
         assertNotNull(s);
         assertEquals(Boolean.FALSE, s.reverse);
         assertTrue(s.noData.contains("speed_kmh"));                        // o CarInfo ainda não chegou
@@ -221,7 +221,7 @@ public class NwdBroadcastTest {
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, null, null, 1100);   // extra ausente
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_ILL, (byte) 9, null, 1100);   // fora de faixa
-        VehicleSnapshot s = p.read(1200);
+        VehicleSnapshot s = p.read(1200, 1200);
         assertNull(s.reverse);
         assertNull(s.lights.headlights);
         assertTrue(s.noData.contains("reverse"));
@@ -237,7 +237,7 @@ public class NwdBroadcastTest {
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B1, null, 1100);
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B0, 2, 1200);
-        VehicleSnapshot s = p.read(1300);
+        VehicleSnapshot s = p.read(1300, 1300);
         assertNull(s.reverse);
         assertTrue(s.noData.contains("reverse"));
     }
@@ -270,7 +270,7 @@ public class NwdBroadcastTest {
         NwdCanProvider p = provider(can, bc);
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
         bc.st = NwdBroadcastLink.State.FAILED;
-        VehicleSnapshot s = p.read(1100);
+        VehicleSnapshot s = p.read(1100, 1100);
         assertNull(s.reverse);
         assertTrue(s.unavailable.contains("reverse"));
         assertTrue(s.unavailable.contains("lights.headlights"));
@@ -278,7 +278,7 @@ public class NwdBroadcastTest {
         // serviço da NWD ausente: nem o sinal de broadcast pode existir
         can.st = NwdCanLink.State.ABSENT;
         bc.st = NwdBroadcastLink.State.ACTIVE;
-        VehicleSnapshot a = p.read(1200);
+        VehicleSnapshot a = p.read(1200, 1200);
         assertTrue(a.unavailable.contains("reverse"));
     }
 
@@ -289,7 +289,7 @@ public class NwdBroadcastTest {
         NwdCanProvider p = provider(can, bc);
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B1, null, 100);
         can.st = NwdCanLink.State.FAILED;                                  // binder do CAN recusado; receiver segue ativo
-        VehicleSnapshot s = p.read(200);
+        VehicleSnapshot s = p.read(200, 200);
         assertEquals(Boolean.TRUE, s.reverse);
         assertTrue(s.unavailable.contains("speed_kmh"));
     }
@@ -299,9 +299,9 @@ public class NwdBroadcastTest {
         FakeCan can = new FakeCan();
         NwdCanProvider p = new NwdCanProvider(can);
         p.activate();
-        assertNull(p.read(1000));
+        assertNull(p.read(1000, 1000));
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
-        VehicleSnapshot s = p.read(1100);
+        VehicleSnapshot s = p.read(1100, 1100);
         assertNull(s.reverse);
         assertTrue(s.unavailable.contains("reverse"));                     // sem canal: indisponível, nunca inventado
         assertTrue(p.detail(1100).contains("sem canal"));
@@ -316,7 +316,7 @@ public class NwdBroadcastTest {
         NwdCanProvider p = provider(can, bc);
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_DOOR_NOTICE, B1, null, 1100);
-        VehicleSnapshot s = p.read(1200);
+        VehicleSnapshot s = p.read(1200, 1200);
         assertEquals(Boolean.TRUE, s.doors.nwdNotice);
         assertNull(s.doors.frontLeft);
         assertNull(s.doors.rearRight);
@@ -332,7 +332,7 @@ public class NwdBroadcastTest {
         assertFalse(b.allClosedConfirmed());
 
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_DOOR_NOTICE, B0, null, 1300);   // aviso oculto: NÃO é "fechadas"
-        VehicleBodyState off = VehicleBodyState.fromSnapshot(p.read(1400));
+        VehicleBodyState off = VehicleBodyState.fromSnapshot(p.read(1400, 1400));
         assertEquals(VehicleBodyState.OnOff.OFF, off.doorNotice());
         assertFalse(off.allClosedConfirmed());
         for (VehicleBodyState.Opening o : VehicleBodyState.Opening.values()) {
@@ -348,14 +348,14 @@ public class NwdBroadcastTest {
         FakeBroadcast bc = new FakeBroadcast();
         NwdCanProvider p = provider(can, bc);
         ((NwdCanLink.Sink) p).onCarInfo(frame(1000));
-        VehicleBodyState unknown = VehicleBodyState.fromSnapshot(p.read(1100));
+        VehicleBodyState unknown = VehicleBodyState.fromSnapshot(p.read(1100, 1100));
         assertEquals(VehicleBodyState.OnOff.UNKNOWN, unknown.light(VehicleBodyState.Light.HEADLIGHTS));
         assertEquals(VehicleBodyState.OnOff.UNKNOWN, unknown.doorNotice());
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_ILL, B1, null, 1200);
-        VehicleBodyState on = VehicleBodyState.fromSnapshot(p.read(1300));
+        VehicleBodyState on = VehicleBodyState.fromSnapshot(p.read(1300, 1300));
         assertEquals(VehicleBodyState.OnOff.ON, on.light(VehicleBodyState.Light.HEADLIGHTS));
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_ILL, B0, null, 1400);
-        VehicleBodyState off = VehicleBodyState.fromSnapshot(p.read(1500));
+        VehicleBodyState off = VehicleBodyState.fromSnapshot(p.read(1500, 1500));
         assertEquals(VehicleBodyState.OnOff.OFF, off.light(VehicleBodyState.Light.HEADLIGHTS));
     }
 
@@ -370,7 +370,7 @@ public class NwdBroadcastTest {
 
         // ré ainda desconhecida (sem evento): aviso adiado por segurança
         VehicleAlertController c1 = new VehicleAlertController();
-        VehicleSnapshot unknown = p.read(1100);
+        VehicleSnapshot unknown = p.read(1100, 1100);
         VehicleAlertController.UiContext u0 = VehicleAlertController.UiContext.fromSnapshot(unknown, true, false, false, "nwd_can");
         assertEquals(VehicleAlertController.Reverse.UNKNOWN, u0.reverse);
         c1.update(open, u0, 1000);
@@ -379,7 +379,7 @@ public class NwdBroadcastTest {
         // ré ENGATADA pelo broadcast
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B1, null, 1400);
         VehicleAlertController c2 = new VehicleAlertController();
-        VehicleAlertController.UiContext u1 = VehicleAlertController.UiContext.fromSnapshot(p.read(1500), true, false, false, "nwd_can");
+        VehicleAlertController.UiContext u1 = VehicleAlertController.UiContext.fromSnapshot(p.read(1500, 1500), true, false, false, "nwd_can");
         assertEquals(VehicleAlertController.Reverse.ACTIVE, u1.reverse);
         c2.update(open, u1, 1000);
         VehicleAlertController.Result r = c2.update(open, u1, 1300);
@@ -388,7 +388,7 @@ public class NwdBroadcastTest {
 
         // ré desengatada: o adiamento por ré some (o estado visual segue as demais regras, ex.: velocidade)
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B0, null, 1600);
-        VehicleAlertController.UiContext u2 = VehicleAlertController.UiContext.fromSnapshot(p.read(1700), true, false, false, "nwd_can");
+        VehicleAlertController.UiContext u2 = VehicleAlertController.UiContext.fromSnapshot(p.read(1700, 1700), true, false, false, "nwd_can");
         assertEquals(VehicleAlertController.Reverse.INACTIVE, u2.reverse);
         VehicleAlertController.Result after = c2.update(open, u2, 1800);
         assertTrue(after.reason != VehicleAlertController.Reason.REVERSE_ACTIVE);

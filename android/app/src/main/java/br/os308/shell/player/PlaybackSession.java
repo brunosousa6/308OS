@@ -1,5 +1,8 @@
 package br.os308.shell.player;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 /**
  * Uma faixa tocada pelo motor próprio: decodificar (Source) -> DSP -> AudioTrack (Sink) em UMA thread dedicada
  * ({@link #run()}). Puro (sem android.*): as fábricas trazem o Android. Controle (pause/resume/seek/stop) vem de
@@ -15,6 +18,9 @@ package br.os308.shell.player;
  * <li>Fim da faixa: drena o track (stop() em stream toca o que falta) antes de avisar {@code onEnded}.</li>
  * <li>Qualquer falha (abrir, formato não suportado, mudança de formato não suportada, erro de codec/escrita) vira
  *     {@code onFallback(motivo, posição)}: o MediaPlayer assume, sem DSP.</li>
+ * <li>No máximo UMA sessão com codec aberto: {@link #after(PlaybackSession, long)} faz a nova esperar (na própria thread de
+ *     áudio, nunca na main) a anterior terminar; e um {@link #stop()} que chega durante {@code sources.open} libera a fonte
+ *     assim que o open volta, sem abrir decoder de hardware para uma faixa já descartada.</li>
  * <li>Laço sem alocação: um único short[] por formato; sem boxing, sem iteradores.</li>
  * </ul>
  */
@@ -41,6 +47,9 @@ public final class PlaybackSession implements Runnable {
     private volatile float gain = 1f;
     private volatile int durationMs = -1;
     private String failReason;
+    private final CountDownLatch finished = new CountDownLatch(1);   // run() terminou e a fonte foi liberada
+    private volatile PlaybackSession predecessor;
+    private volatile long predecessorWaitMs;
 
     public PlaybackSession(String path, long startMs, PcmIo.SourceFactory sources, PcmIo.SinkFactory sinks,
                            PcmIo.DspFactory dsps, PcmIo.Events events) {
@@ -54,6 +63,41 @@ public final class PlaybackSession implements Runnable {
     }
 
     // ---- controle (qualquer thread)
+
+    /**
+     * Serializa os codecs: {@link #run()} só abre a fonte depois que {@code prev} terminou (extractor/codec/track liberados),
+     * esperando no máximo {@code maxWaitMs} (anterior travada num open de USB lento não trava a nova para sempre).
+     * Chamar antes de iniciar a thread.
+     */
+    public PlaybackSession after(PlaybackSession prev, long maxWaitMs) {
+        predecessor = prev == this ? null : prev;
+        predecessorWaitMs = Math.max(0, maxWaitMs);
+        return this;
+    }
+
+    /** true quando run() acabou e a fonte já foi liberada. */
+    public boolean isFinished() { return finished.getCount() == 0; }
+
+    private boolean stopRequested() { synchronized (lock) { return stopReq; } }
+
+    /** Espera a sessão anterior em fatias curtas (um stop() próprio interrompe a espera). false = esta sessão foi parada. */
+    private boolean awaitPredecessor() {
+        PlaybackSession prev = predecessor;
+        predecessor = null;                    // não encadeia sessões velhas na memória
+        if (prev == null) return !stopRequested();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(predecessorWaitMs);
+        while (!prev.isFinished() && !stopRequested()) {
+            long left = deadline - System.nanoTime();
+            if (left <= 0) break;
+            try {
+                prev.finished.await(Math.min(50_000_000L, left), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return !stopRequested();
+    }
 
     public void resume() { synchronized (lock) { pauseReq = false; lock.notifyAll(); } }
 
@@ -102,12 +146,15 @@ public final class PlaybackSession implements Runnable {
         PcmIo.Source src = null;
         boolean first = true;
         try {
+            if (!awaitPredecessor()) return;
             try {
                 src = sources.open(path);
             } catch (Throwable t) {
                 fallback("não abriu no decodificador: " + describe(t), (int) startMs);
                 return;
             }
+            // stop() durante o open (USB lento): a faixa já foi descartada; o finally libera a fonte agora
+            if (stopRequested()) return;
             source = src;
             durationMs = src.durationMs();
             PcmFormat f = src.format();
@@ -147,6 +194,7 @@ public final class PlaybackSession implements Runnable {
             fallback(describe(t), 0);
         } finally {
             if (src != null) { try { src.release(); } catch (Throwable ignored) { /* já liberado */ } }
+            finished.countDown();
         }
     }
 

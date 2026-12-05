@@ -76,3 +76,4 @@ assets/bootanimation/build/
 
 # Pacote de marca local (logo Peugeot, fotos do carro): marca registrada / imagens do usuário, nunca versionar
 assets_local/
+.claude/worktrees/

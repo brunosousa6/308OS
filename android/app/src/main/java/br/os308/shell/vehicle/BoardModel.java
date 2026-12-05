@@ -199,6 +199,15 @@ public final class BoardModel {
             if (g != null && g.ageMs >= 0) return g.ageMs + sinceBuild;
             return sinceBuild;
         }
+
+        /**
+         * Sinal com carimbo próprio já além do limite do seu nível (envelhece depois da montagem do snapshot): vale como
+         * STALE mesmo que o snapshot tenha sido montado com ele LIVE. Sem carimbo/limite (CAN, simulado): false.
+         */
+        boolean signalExpired(String signalId, long nowMs) {
+            VehicleSnapshot.Signal g = signalId == null ? null : s.signals.get(signalId);
+            return g != null && g.limitMs > 0 && ageOf(signalId, nowMs) > g.limitMs;
+        }
     }
 
     private static final class Held {
@@ -491,7 +500,7 @@ public final class BoardModel {
         boolean sawStale = false;
         List<Src> srcs = orderFor(m, all);
         for (Src s : srcs) {
-            if (!s.fresh) { sawStale = true; continue; }
+            if (!s.fresh || s.signalExpired(m.signalId, nowMs)) { sawStale = true; continue; }
             Double v = directValue(m, s, speedLive);
             if (v != null) return live(m, s, v, false, nowMs);
             if (s.s.stale.contains(m.signalId)) sawStale = true;

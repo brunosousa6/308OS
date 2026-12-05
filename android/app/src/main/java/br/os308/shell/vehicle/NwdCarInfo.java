@@ -8,7 +8,10 @@ package br.os308.shell.vehicle;
  * Os valores já vêm escalados pela NWD (divisões inteiras em RaiseCommonCanProtocalUtil.java:267-338), sem unidade declarada.
  */
 public final class NwdCarInfo {
+    /** Instante de recebimento no relógio MONOTÔNICO ({@link MonoClock}): único usado para frescor, idade e ordenação. */
     public long receivedAtMs;
+    /** Relógio de parede no recebimento (System.currentTimeMillis): só exibição/log; pode recuar, nunca decide validade. */
+    public long receivedWallMs;
 
     public int instantanSpeed = -1;
     public int engineSpeed = -1;

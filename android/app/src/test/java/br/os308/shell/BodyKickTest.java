@@ -109,7 +109,7 @@ public class BodyKickTest {
         final VehicleSnapshot[] activeLast = {obd()};           // o snapshot do tick de 1 s: OBD, desatualizado, sem ré
         final VehicleSnapshot[] staleBody = {VehicleApi.bodyOf(false, true, activeLast[0], null, 1000)};   // CAN sem leitura = sem dados
         BodyKick kick = new BodyKick(main, new BodyKick.Fresh() {
-            @Override public VehicleSnapshot read() { return VehicleApi.bodyOf(false, true, activeLast[0], p.read(5000), 5000); }
+            @Override public VehicleSnapshot read() { return VehicleApi.bodyOf(false, true, activeLast[0], p.read(5000, 5000), 5000); }
         });
         final List<Boolean> rev = new ArrayList<>();
         BodyBridge bridge = new BodyBridge(new BodyBridge.Source() {
@@ -172,7 +172,7 @@ public class BodyKickTest {
         p.activate();
         link.sink.onDoorFrame(doorFrame(0x80), 1000);            // porta do motorista aberta
         bc.sink.onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, B1, null, 1000);
-        VehicleSnapshot can = p.read(2000);
+        VehicleSnapshot can = p.read(2000, 2000);
         VehicleSnapshot obd = obd();
 
         assertEquals("?", item(BodyInfo.items(obd), "reverse").valueText);       // o cru do OBD: tudo "?"
@@ -212,5 +212,33 @@ public class BodyKickTest {
     private static BodyInfo.Item item(List<BodyInfo.Item> l, String key) {
         for (BodyInfo.Item i : l) if (i.key.equals(key)) return i;
         throw new AssertionError("item " + key);
+    }
+
+    @Test
+    public void falhaDeListenerOuDeLeituraNaoDerrubaAMainNemOsDemaisConsumidores() {
+        final Queue main = new Queue();
+        final VehicleSnapshot snap = obd();
+        final boolean[] boom = {false};
+        BodyKick k = new BodyKick(main, new BodyKick.Fresh() {
+            @Override public VehicleSnapshot read() {
+                if (boom[0]) throw new IllegalStateException("leitura");
+                return snap;
+            }
+        });
+        final AtomicInteger got = new AtomicInteger();
+        k.addListener(new BodyKick.Listener() {
+            @Override public void onBodyChanged(VehicleSnapshot f) { throw new IllegalStateException("ruim"); }
+        });
+        k.addListener(new BodyKick.Listener() {
+            @Override public void onBodyChanged(VehicleSnapshot f) { got.incrementAndGet(); }
+        });
+        k.request();
+        main.drain();                                           // nao propaga
+        assertEquals(1, got.get());                             // o 2o consumidor recebeu apesar do 1o falhar
+        boom[0] = true;
+        k.request();                                            // pending foi limpo: novo pedido gera novo post
+        main.drain();
+        assertEquals(2, got.get());                             // leitura falhou: consumidores avisados com null
+        assertEquals(2, k.posts());
     }
 }

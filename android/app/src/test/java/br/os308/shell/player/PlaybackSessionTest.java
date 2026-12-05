@@ -469,4 +469,99 @@ public class PlaybackSessionTest {
         long delta = mark[1] - mark[0];
         assertTrue("alocado em 1000 blocos: " + delta + " bytes", delta < 4096);
     }
+
+    // ---- revisão: um codec por vez, stop durante open
+
+    @Test public void stopDuringOpenReleasesSourceAndNeverStartsSink() throws Exception {
+        final FakeSource src = new FakeSource(RATE, FMT);
+        final CountDownLatch inOpen = new CountDownLatch(1), go = new CountDownLatch(1);
+        final int[] sinkCreates = new int[1];
+        Rec ev = new Rec();
+        PlaybackSession s = new PlaybackSession("slow.mp3", 0, new PcmIo.SourceFactory() {
+            @Override public PcmIo.Source open(String p) throws Exception { inOpen.countDown(); go.await(); return src; }
+        }, new PcmIo.SinkFactory() {
+            @Override public PcmIo.Sink create(PcmFormat f) { sinkCreates[0]++; return new FakeSink(0); }
+        }, new PcmIo.DspFactory() {
+            @Override public PcmIo.Dsp create(PcmFormat f) { return new ChainDspStage(f, bypass()); }
+        }, ev);
+        Thread t = new Thread(s);
+        t.start();
+        assertTrue(inOpen.await(2, TimeUnit.SECONDS));
+        s.stop();
+        go.countDown();
+        t.join(2000);
+        assertFalse(t.isAlive());
+        assertTrue("fonte liberada", src.released);
+        assertEquals("sem track/decoder para faixa descartada", 0, sinkCreates[0]);
+        assertFalse(ev.prepared);
+        assertNull(ev.fallbackReason);
+        assertTrue(s.isFinished());
+    }
+
+    @Test public void successorWaitsForPredecessorBeforeOpening() throws Exception {
+        final CountDownLatch go = new CountDownLatch(1);
+        final boolean[] oldOpened = new boolean[1];
+        final boolean[] newOpenedBeforeOldFinished = new boolean[1];
+        final FakeSource srcOld = new FakeSource(RATE, FMT), srcNew = new FakeSource(RATE, FMT);
+        final PlaybackSession[] holder = new PlaybackSession[1];
+        PlaybackSession old = new PlaybackSession("old.mp3", 0, new PcmIo.SourceFactory() {
+            @Override public PcmIo.Source open(String p) throws Exception { oldOpened[0] = true; go.await(); return srcOld; }
+        }, new PcmIo.SinkFactory() {
+            @Override public PcmIo.Sink create(PcmFormat f) { return new FakeSink(0); }
+        }, new PcmIo.DspFactory() {
+            @Override public PcmIo.Dsp create(PcmFormat f) { return new ChainDspStage(f, bypass()); }
+        }, new Rec());
+        PlaybackSession next = new PlaybackSession("new.mp3", 0, new PcmIo.SourceFactory() {
+            @Override public PcmIo.Source open(String p) { newOpenedBeforeOldFinished[0] = !holder[0].isFinished(); return srcNew; }
+        }, new PcmIo.SinkFactory() {
+            @Override public PcmIo.Sink create(PcmFormat f) { return new FakeSink(0); }
+        }, new PcmIo.DspFactory() {
+            @Override public PcmIo.Dsp create(PcmFormat f) { return new ChainDspStage(f, bypass()); }
+        }, new Rec());
+        holder[0] = old;
+        next.after(old, 5000);
+        Thread to = new Thread(old);
+        to.start();
+        while (!oldOpened[0]) Thread.sleep(5);
+        old.stop();
+        Thread tn = new Thread(next);
+        tn.start();
+        Thread.sleep(150);
+        assertFalse("nova não abre com a anterior ainda no open", srcNew.released || next.isFinished());
+        go.countDown();
+        to.join(2000);
+        next.stop();                           // a nova segue parada/descartada; só interessa a ordem
+        tn.join(2000);
+        assertTrue(old.isFinished());
+        assertFalse("nova abriu antes de a anterior liberar", newOpenedBeforeOldFinished[0]);
+    }
+
+    @Test public void predecessorWaitIsBoundedAndStopInterruptsIt() throws Exception {
+        final CountDownLatch never = new CountDownLatch(1);
+        PlaybackSession stuck = new PlaybackSession("stuck.mp3", 0, new PcmIo.SourceFactory() {
+            @Override public PcmIo.Source open(String p) throws Exception { never.await(); return null; }
+        }, null, null, new Rec());
+        Thread ts = new Thread(stuck);
+        ts.setDaemon(true);
+        ts.start();
+        final FakeSource src = new FakeSource(RATE, FMT);
+        final boolean[] opened = new boolean[1];
+        PlaybackSession waiter = new PlaybackSession("w.mp3", 0, new PcmIo.SourceFactory() {
+            @Override public PcmIo.Source open(String p) { opened[0] = true; return src; }
+        }, new PcmIo.SinkFactory() {
+            @Override public PcmIo.Sink create(PcmFormat f) { return new FakeSink(0); }
+        }, new PcmIo.DspFactory() {
+            @Override public PcmIo.Dsp create(PcmFormat f) { return new ChainDspStage(f, bypass()); }
+        }, new Rec());
+        waiter.after(stuck, 60000);
+        Thread tw = new Thread(waiter);
+        tw.start();
+        Thread.sleep(100);
+        waiter.stop();                         // stop encerra a espera sem abrir fonte
+        tw.join(2000);
+        assertFalse(tw.isAlive());
+        assertFalse(opened[0]);
+        never.countDown();
+        ts.join(2000);
+    }
 }

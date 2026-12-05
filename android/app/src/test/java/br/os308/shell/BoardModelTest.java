@@ -541,4 +541,16 @@ public class BoardModelTest {
         m.update(T0, c, o);
         assertEquals(Origin.SIMULATED, r(m, Metric.RPM).origin);
     }
+
+    @Test public void obdSinalAlemDoLimiteDoNivelViraVencidoMesmoComSnapshotLive() {
+        VehicleSnapshot o = obd(T0);
+        o.speedKmh = 50f;
+        o.signals.put("speed_kmh", new VehicleSnapshot.Signal("speed_kmh", 50f, T0, T0, 0, 5000L, "OBD", "ok",
+                br.os308.shell.vehicle.SignalBank.State.LIVE));
+        BoardModel m = new BoardModel();
+        m.update(T0 + 4000, o);                                // dentro do limite do nivel (5 s): ao vivo
+        assertEquals(State.LIVE, r(m, Metric.SPEED).state);
+        m.update(T0 + 6000, o);                                // snapshot envelheceu alem do limite do sinal
+        assertEquals(State.STALE, r(m, Metric.SPEED).state);   // segurado, nunca LIVE
+    }
 }

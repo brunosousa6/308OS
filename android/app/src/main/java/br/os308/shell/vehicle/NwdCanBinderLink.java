@@ -372,6 +372,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
             }
             data.enforceInterface(CB_DESCRIPTOR);
             long now = System.currentTimeMillis();
+            long mono = MonoClock.SYSTEM.nowMs();
             if (enabled && sink != null) {
                 if (code == CB_CAN_DATA) {
                     byte[] b = data.createByteArray();
@@ -382,7 +383,8 @@ public final class NwdCanBinderLink implements NwdCanLink {
                     if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo nulo");
                 } else {
                     try {
-                        NwdCarInfo c = NwdCarInfoParser.parse(new ParcelReader(data), now);
+                        NwdCarInfo c = NwdCarInfoParser.parse(new ParcelReader(data), mono);   // validade: relógio monotônico
+                        c.receivedWallMs = now;
                         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo " + c.summary());
                         sink.onCarInfo(c);
                     } catch (RuntimeException e) {          // inclui NwdParseException

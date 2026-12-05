@@ -52,4 +52,35 @@ class EngineLogicTest {
         assertFalse(MarginSendPolicy.shouldSend(discoveryAnnounced = true, matchesAnnounced = true))
         assertTrue(MarginSendPolicy.shouldSend(discoveryAnnounced = true, matchesAnnounced = false))
     }
+
+    @Test fun shutdownMainNaoEsperaMaisQueOLimiteMesmoComPoliteTravado() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val heavyRan = java.util.concurrent.CountDownLatch(1)
+        val t0 = System.nanoTime()
+        val th = GracefulShutdown.start(150, polite = { release.await() }, heavy = { heavyRan.countDown() })
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("main bloqueou $ms ms", ms < 1000)
+        assertEquals(1L, heavyRan.count)          // o teardown pesado só roda depois do polite
+        release.countDown()
+        assertTrue(heavyRan.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        th.join(2000)
+    }
+
+    @Test fun shutdownPoliteAntesDoHeavyEHeavyForaDaMain() {
+        val order = java.util.Collections.synchronizedList(ArrayList<String>())
+        val main = Thread.currentThread()
+        var heavyThread: Thread? = null
+        val th = GracefulShutdown.start(2000, polite = { order.add("polite") }, heavy = { order.add("heavy"); heavyThread = Thread.currentThread() })
+        th.join(2000)
+        assertEquals(listOf("polite", "heavy"), order)
+        assertTrue(heavyThread !== main)
+    }
+
+    @Test fun shutdownHeavyRodaMesmoSePoliteLancar() {
+        val ran = java.util.concurrent.CountDownLatch(1)
+        val th = GracefulShutdown.start(500, polite = { throw IllegalStateException("x") }, heavy = { ran.countDown() })
+        assertTrue(ran.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        th.join(2000)
+    }
+
 }

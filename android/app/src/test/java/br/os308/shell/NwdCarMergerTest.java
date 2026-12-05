@@ -176,7 +176,7 @@ public class NwdCarMergerTest {
             l.sink.onLayoutError(e.getMessage(), 1000);     // como faz o NwdCanBinderLink
         }
         assertEquals(1, p.layoutErrors());
-        assertNull(p.read(1500));                            // nenhum quadro aceito: "sem dados", nunca valor
+        assertNull(p.read(1500, 1500));                            // nenhum quadro aceito: "sem dados", nunca valor
         assertEquals(0, p.merger().frameCount(NwdCarMerger.ORG_COMMON));
     }
 
@@ -187,7 +187,7 @@ public class NwdCarMergerTest {
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(NwdCarInfoParser.parse(parcel(map()), 1000));
         for (int i = 0; i < NwdCarMerger.COUNT; i++) {
-            assertEquals(NwdCarMerger.def(i).id, NwdCarMerger.ST_ABSENT, m.observe(i, 1000).state);
+            assertEquals(NwdCarMerger.def(i).id, NwdCarMerger.ST_ABSENT, m.observeAt(i, 1000).state);
         }
     }
 
@@ -196,35 +196,35 @@ public class NwdCarMergerTest {
         NwdCarMerger m = new NwdCarMerger();
         // -40 no líquido/água = byte 0 do quadro (byte-40): sem dado; 0.0 = não inicializado; -40℃ externo idem
         m.onCarInfo(comum(1000, map()));
-        assertEquals(NwdCarMerger.ST_ABSENT, m.observe(NwdCarMerger.COOLANT, 1000).state);
-        assertEquals(NwdCarMerger.ST_ABSENT, m.observe(NwdCarMerger.WATER, 1000).state);
-        assertEquals(NwdCarMerger.ST_ABSENT, m.observe(NwdCarMerger.OUTSIDE, 1000).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m.observeAt(NwdCarMerger.COOLANT, 1000).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m.observeAt(NwdCarMerger.WATER, 1000).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m.observeAt(NwdCarMerger.OUTSIDE, 1000).state);
         assertNull(NwdCanDecode.coolantC(-40f));
         assertNull(NwdCanDecode.coolantC(0f));
         assertEquals(-39f, NwdCanDecode.coolantC(-39f), 0f);
         // odômetro 0 = inválido (AbsSender.java:526: <= 0 é substituído); trip 0 é válido (acabou de zerar)
         m.onCarInfo(comum(2000, map("mDrivingMile", 0, "mTRIPAMile", 0f)));
-        assertEquals(123456f, (Float) m.fresh(NwdCarMerger.ODO, 2000), 0f);          // 0 não derruba o valor anterior
-        assertEquals(0f, (Float) m.fresh(NwdCarMerger.TRIP_A, 2000), 0f);
+        assertEquals(123456f, (Float) m.freshAt(NwdCarMerger.ODO, 2000), 0f);          // 0 não derruba o valor anterior
+        assertEquals(0f, (Float) m.freshAt(NwdCarMerger.TRIP_A, 2000), 0f);
         // consumo -1 = nunca recebido; 0 é valor (parado, consumo 0)
         NwdCarMerger m2 = new NwdCarMerger();
         m2.onCarInfo(comum(1000, map("mInstantanOil", -1f, "mAverageOil", 0f)));
-        assertEquals(NwdCarMerger.ST_ABSENT, m2.observe(NwdCarMerger.INST_OIL, 1000).state);
-        assertEquals(NwdCarMerger.ST_ABSENT, m2.observe(NwdCarMerger.OIL_UNIT, 1000).state);   // código só vale com o consumo
-        assertEquals(0f, (Float) m2.fresh(NwdCarMerger.AVG_OIL, 1000), 0f);
+        assertEquals(NwdCarMerger.ST_ABSENT, m2.observeAt(NwdCarMerger.INST_OIL, 1000).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m2.observeAt(NwdCarMerger.OIL_UNIT, 1000).state);   // código só vale com o consumo
+        assertEquals(0f, (Float) m2.freshAt(NwdCarMerger.AVG_OIL, 1000), 0f);
         // velocidade/rotação fora de faixa e -1; cintos só 0/1 (merger novo: a mescla manteria o valor válido anterior)
         NwdCarMerger m3 = new NwdCarMerger();
         m3.onCarInfo(comum(1100, map("mInstantanSpeed", 999, "mEngineSpeed", -1, "mSafetyBelt", (byte) 7)));
-        assertEquals(NwdCarMerger.ST_ABSENT, m3.observe(NwdCarMerger.SPEED, 1100).state);
-        assertEquals(NwdCarMerger.ST_ABSENT, m3.observe(NwdCarMerger.RPM, 1100).state);
-        assertEquals(NwdCarMerger.ST_ABSENT, m3.observe(NwdCarMerger.BELT_D, 1100).state);
-        assertEquals(Integer.valueOf(0), m3.freshInt(NwdCarMerger.BELT_P, 1100));
+        assertEquals(NwdCarMerger.ST_ABSENT, m3.observeAt(NwdCarMerger.SPEED, 1100).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m3.observeAt(NwdCarMerger.RPM, 1100).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m3.observeAt(NwdCarMerger.BELT_D, 1100).state);
+        assertEquals(Integer.valueOf(0), m3.freshIntAt(NwdCarMerger.BELT_P, 1100));
         // nível de combustível: nenhum analisador Peugeot o grava => -1 => ausente
-        assertEquals(NwdCarMerger.ST_ABSENT, m3.observe(NwdCarMerger.FUEL, 1100).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m3.observeAt(NwdCarMerger.FUEL, 1100).state);
         // um valor válido depois de ausente passa a valer; um inválido depois de válido NÃO o apaga (último valor válido)
         m3.onCarInfo(comum(1200, map("mEngineSpeed", 2500)));
         m3.onCarInfo(comum(1300, map("mEngineSpeed", -1)));
-        assertEquals(2500f, m3.freshFloat(NwdCarMerger.RPM, 1300), 0f);
+        assertEquals(2500f, m3.freshFloatAt(NwdCarMerger.RPM, 1300), 0f);
     }
 
     @Test
@@ -232,11 +232,11 @@ public class NwdCarMergerTest {
         // sub 6 grava ACC e freio de mão juntos (RaiseCommonCanProtocalUtil.java:295-304): freio != -1 prova o quadro
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(carcase(1000, "18℃"));                                           // acc=0 padrão, freio=-1
-        assertEquals(NwdCarMerger.ST_ABSENT, m.observe(NwdCarMerger.ACC, 1000).state);
+        assertEquals(NwdCarMerger.ST_ABSENT, m.observeAt(NwdCarMerger.ACC, 1000).state);
         m.onCarInfo(comum(2000, map("mAccStatus", (byte) 0)));                       // sub 6 chegou: ACC=0 é real
-        assertEquals(Boolean.FALSE, m.freshBool(NwdCarMerger.ACC, 2000));
+        assertEquals(Boolean.FALSE, m.freshBoolAt(NwdCarMerger.ACC, 2000));
         m.onCarInfo(comum(3000, map("mAccStatus", (byte) 1)));
-        assertEquals(Boolean.TRUE, m.freshBool(NwdCarMerger.ACC, 3000));
+        assertEquals(Boolean.TRUE, m.freshBoolAt(NwdCarMerger.ACC, 3000));
     }
 
     // ---- 3) alternância dos dois objetos CarInfo
@@ -276,20 +276,20 @@ public class NwdCarMergerTest {
             t += 100;
         }
         long now = t;
-        assertEquals(Boolean.TRUE, m.freshBool(NwdCarMerger.ACC, now));              // o objeto do carcase (acc=0 padrão) não derruba
-        assertEquals(850f, m.freshFloat(NwdCarMerger.RPM, now), 0f);                 // rpm do objeto comum persiste entre os quadros A
-        assertEquals(18f, m.freshFloat(NwdCarMerger.OUTSIDE, now), 0.001f);          // externa só vem do objeto A; o -40 do B não a derruba
-        assertNull(m.freshFloat(NwdCarMerger.COOLANT, now));                         // -40/0 nunca viram valor
-        assertEquals(Boolean.FALSE, m.freshBool(NwdCarMerger.HANDBRAKE, now));       // freio -1 do objeto A não apaga o 0 do B
+        assertEquals(Boolean.TRUE, m.freshBoolAt(NwdCarMerger.ACC, now));              // o objeto do carcase (acc=0 padrão) não derruba
+        assertEquals(850f, m.freshFloatAt(NwdCarMerger.RPM, now), 0f);                 // rpm do objeto comum persiste entre os quadros A
+        assertEquals(18f, m.freshFloatAt(NwdCarMerger.OUTSIDE, now), 0.001f);          // externa só vem do objeto A; o -40 do B não a derruba
+        assertNull(m.freshFloatAt(NwdCarMerger.COOLANT, now));                         // -40/0 nunca viram valor
+        assertEquals(Boolean.FALSE, m.freshBoolAt(NwdCarMerger.HANDBRAKE, now));       // freio -1 do objeto A não apaga o 0 do B
         assertEquals(6, m.frameCount(NwdCarMerger.ORG_CARCASE));
         assertEquals(6, m.frameCount(NwdCarMerger.ORG_COMMON));
-        NwdCarMerger.Obs o = m.observe(NwdCarMerger.RPM, now);
+        NwdCarMerger.Obs o = m.observeAt(NwdCarMerger.RPM, now);
         assertEquals(NwdCarMerger.ORG_COMMON, o.origin);
-        assertEquals(NwdCarMerger.ORG_CARCASE, m.observe(NwdCarMerger.OUTSIDE, now).origin);
+        assertEquals(NwdCarMerger.ORG_CARCASE, m.observeAt(NwdCarMerger.OUTSIDE, now).origin);
         // o valor real do líquido chega no objeto B e vence o -40 anterior; depois o objeto A não o apaga
         m.onCarInfo(comum(t, map("mCoolantTemp", 91f)));
         m.onCarInfo(carcase(t + 100, "18℃"));
-        assertEquals(91f, m.freshFloat(NwdCarMerger.COOLANT, t + 100), 0f);
+        assertEquals(91f, m.freshFloatAt(NwdCarMerger.COOLANT, t + 100), 0f);
     }
 
     @Test
@@ -302,14 +302,14 @@ public class NwdCarMergerTest {
         for (int k = 0; k < 4; k++) {
             t += 200;
             l.sink.onCarInfo(carcase(t, "18℃"));
-            VehicleSnapshot s = p.read(t);
+            VehicleSnapshot s = p.read(t, t);
             assertEquals(90f, s.coolantTempC, 0f);       // o último quadro (carcase) está no padrão, mas o líquido segue válido
             assertEquals(2000f, s.rpm, 0f);
             assertEquals(50f, s.speedKmh, 0f);
             assertEquals(18f, s.outsideTempC, 0.001f);
             t += 200;
             l.sink.onCarInfo(comum(t, map("mCoolantTemp", 90f, "mEngineSpeed", 2000, "mInstantanSpeed", 50)));
-            assertEquals(90f, p.read(t).coolantTempC, 0f);
+            assertEquals(90f, p.read(t, t).coolantTempC, 0f);
         }
     }
 
@@ -321,7 +321,7 @@ public class NwdCarMergerTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(comum(1000, map("mCoolantTemp", 91f, "mWaterTemp", 89f, "mEquallySpeed", 46, "mSpeedUnit", (byte) 2)));
-        VehicleSnapshot s = p.read(1500);
+        VehicleSnapshot s = p.read(1500, 1500);
         assertFalse(s.simulated);
         assertEquals("nwd_can", s.source);
         assertEquals(6f, s.board.instantOilRaw, 0f);
@@ -358,7 +358,7 @@ public class NwdCarMergerTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(carcase(1000, "18℃"));                     // objeto A sem odômetro válido
-        VehicleSnapshot s = p.read(1500);
+        VehicleSnapshot s = p.read(1500, 1500);
         assertNull(s.odometerKm);
         assertTrue(s.unavailable.contains("odometer_km") || s.stale.contains("odometer_km"));
     }
@@ -375,7 +375,7 @@ public class NwdCarMergerTest {
             t += 1000;
             l.sink.onCarInfo(carcase(t, "18℃"));
         }
-        VehicleSnapshot s = p.read(t);
+        VehicleSnapshot s = p.read(t, t);
         assertNull(s.rpm);                                                  // rpm só no objeto comum: já antigo
         assertNull(s.coolantTempC);
         assertTrue(s.stale.contains("rpm"));
@@ -386,7 +386,7 @@ public class NwdCarMergerTest {
         assertTrue(s.board.stale.contains("instant_oil"));
         assertTrue(s.board.stale.contains("odometer"));
         // a observação guarda valor e idade para a tela ("dado de X s atrás")
-        NwdCarMerger.Obs o = p.merger().observe(NwdCarMerger.RPM, t);
+        NwdCarMerger.Obs o = p.merger().observeAt(NwdCarMerger.RPM, t);
         assertEquals(NwdCarMerger.ST_STALE, o.state);
         assertEquals(800f, (Float) o.value, 0f);
         assertEquals(t - 1000, o.ageMs);
@@ -394,7 +394,7 @@ public class NwdCarMergerTest {
         assertEquals("2 min 5 s", NwdCarMerger.ageText(125_000));
         // valor repetido renova o instante (não envelhece enquanto o carro o confirma)
         l.sink.onCarInfo(comum(t + 10, map()));
-        assertEquals(NwdCarMerger.ST_FRESH, p.merger().observe(NwdCarMerger.RPM, t + 10).state);
+        assertEquals(NwdCarMerger.ST_FRESH, p.merger().observeAt(NwdCarMerger.RPM, t + 10).state);
     }
 
     @Test
@@ -412,7 +412,7 @@ public class NwdCarMergerTest {
         p.activate();
         l.sink.onCarInfo(comum(3000, map()));
         l.st = NwdCanLink.State.DISCONNECTED;
-        p.read(3100);
+        p.read(3100, 3100);
         assertFalse(p.merger().has(NwdCarMerger.RPM));
     }
 
@@ -423,7 +423,7 @@ public class NwdCarMergerTest {
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(comum(1000, map("mCoolantTemp", 91f)));
         m.onCarInfo(carcase(4000, "18℃"));
-        String d = m.dump(9000, true);
+        String d = m.dumpAt(9000, true);
         assertTrue(d, d.contains("Origem A (objeto do carcase, provável): 1 quadro(s), último há 5 s"));
         assertTrue(d, d.contains("Origem B (protocolo comum, provável): 1 quadro(s), último há 8 s"));
         for (int i = 0; i < NwdCarInfoParser.fieldCount(); i++) {
@@ -433,13 +433,13 @@ public class NwdCarMergerTest {
         assertTrue(d, d.contains("mCoolantTemp=91.0"));
         assertTrue(d, d.contains("mCoolantTemp=0.0 (padrão)"));       // objeto A: padrão exibido quando pedido
         // sem os padrões: só o que difere do construtor + a contagem dos omitidos (-40 e 0 ficam visíveis, sem filtro)
-        String s = m.dump(9000, false);
+        String s = m.dumpAt(9000, false);
         assertTrue(s, s.contains("mEngineSpeed=800"));
         assertTrue(s, s.contains("mWaterTemp=-40.0"));
         assertTrue(s, s.contains("campos no padrão omitidos"));
         assertFalse(s, s.contains("(padrão)\n"));
         assertEquals("Origem A (objeto do carcase, provável): nenhum quadro\nOrigem B (protocolo comum, provável): nenhum quadro",
-                new NwdCarMerger().dump(1, false));
+                new NwdCarMerger().dumpAt(1, false));
     }
 
     // ---- 6) log de mudanças: no máximo 1 linha por segundo
@@ -495,7 +495,7 @@ public class NwdCarMergerTest {
         for (String ln : out) assertFalse(ln, ln.contains(">"));           // nenhuma mudança A<->B
         assertEquals(10, m.frameCount(NwdCarMerger.ORG_CARCASE));
         assertEquals(10, m.frameCount(NwdCarMerger.ORG_COMMON));
-        String d = m.dump(t, false);
+        String d = m.dumpAt(t, false);
         assertTrue(d, d.contains("Origem A (objeto do carcase, provável): 10 quadro(s)"));
         assertTrue(d, d.contains("mstrOuttemp=\"18℃\""));
     }
@@ -523,5 +523,23 @@ public class NwdCarMergerTest {
         @Override public String stateDetail() { return "detalhe"; }
         @Override public void start(Sink s) { sink = s; st = State.CONNECTED; }
         @Override public void stop() { st = State.IDLE; sink = null; }
+    }
+
+    @Test
+    public void ordenacaoUsaOMonotonicoENaoOCarimboDeParede() {
+        NwdCarMerger m = new NwdCarMerger();
+        NwdCarInfo a = new NwdCarInfo();
+        a.receivedAtMs = 1000;
+        a.receivedWallMs = 2_000_000_000_000L;
+        a.instantanSpeed = 50;
+        NwdCarInfo b = new NwdCarInfo();
+        b.receivedAtMs = 2000;                                 // depois no monotônico...
+        b.receivedWallMs = 1_000_000_000_000L;                 // ...mas a parede recuou
+        b.instantanSpeed = 60;
+        m.onCarInfo(a);
+        m.onCarInfo(b);
+        assertEquals(60f, m.freshFloatAt(NwdCarMerger.SPEED, 2100), 0.01f);
+        assertEquals(NwdCarMerger.ST_FRESH, m.observeAt(NwdCarMerger.SPEED, 2100).state);
+        assertEquals(NwdCarMerger.ST_STALE, m.observeAt(NwdCarMerger.SPEED, 2000 + NwdCarMerger.STALE_MS + 1).state);
     }
 }

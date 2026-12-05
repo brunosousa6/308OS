@@ -86,10 +86,12 @@ public final class SignalBank {
         map.put(id, new Sig(id, v, nowElapsed, nowElapsed, level, origin, Q_OK));
     }
 
-    /** Tentativa sem resposta válida (NO DATA, timeout, erro): guarda valor e carimbo válidos; só atualiza a tentativa. */
+    /** Tentativa sem resposta válida (NO DATA, timeout, erro): guarda valor, carimbo e origem válidos; só atualiza a tentativa. */
     public synchronized void miss(String id, Level level, long nowElapsed, String quality, Origin origin) {
         Sig o = map.get(id);
-        map.put(id, new Sig(id, o == null ? null : o.value, nowElapsed, o == null ? NEVER : o.lastValidAtElapsed, level, origin,
+        // a origem descreve o valor GUARDADO: uma tentativa falha não a troca (só vale a da tentativa se nunca houve valor)
+        Origin keep = o != null && o.value != null ? o.origin : origin;
+        map.put(id, new Sig(id, o == null ? null : o.value, nowElapsed, o == null ? NEVER : o.lastValidAtElapsed, level, keep,
                 quality));
     }
 

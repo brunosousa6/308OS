@@ -83,15 +83,15 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private final AtomicBoolean polling = new AtomicBoolean(false);
     private final AtomicBoolean looping = new AtomicBoolean(false);
     private ExecutorService executor;
-    private boolean ready;
+    private volatile boolean ready;       // lido fora do lock (pollLoop, estado)
     private volatile VehicleSnapshot last;
     private volatile ObdInfo lastInfo;
     private volatile List<String> dtcCodes;
-    private long seq;
+    private final java.util.concurrent.atomic.AtomicLong seq = new java.util.concurrent.atomic.AtomicLong();
     private volatile Runnable updateListener;
     private long lastPublishAt = SignalBank.NEVER;
     private boolean dirty;
-    private long passWall;
+    private volatile long passWall;
 
     // descoberta de PIDs suportados, DTC e diagnóstico ampliado (só adaptador real)
     private boolean discoveryDone;
@@ -285,6 +285,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public boolean isReleased() { return released; }
 
+    /**
+     * Provedor recriado (reloadObd) herda a liberação do antigo: sem fechar nada (o novo ainda não abriu o socket) e sem
+     * reocupar a vaga SPP enquanto o usuário está reinstalando. {@link #resume()} reativa.
+     */
+    public void inheritReleased(Obd2VehicleProvider from) { if (from != null && from.released) released = true; }
+
     public void close() {
         ExecutorService ex;
         synchronized (this) { ex = executor; executor = null; }
@@ -399,6 +405,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     ElmSession.Reply reply;
                     try {
                         reply = session.send(key);
+                    } catch (ObdException.Blocked ex) {
+                        // A guarda recusou o comando: não é falha de enlace/ECU (nada foi enviado). Não vira "transport_error"
+                        // nem conta para reinit/reconexão; só marca o sinal como indisponível e segue para o próximo PID.
+                        detail = "comando recusado pela guarda: " + ex.getMessage();
+                        android.util.Log.w(LOG_TAG, "PID " + key + " recusado pela guarda (" + ex.getMessage() + ")");
+                        if (sig != null) bank.miss(sig, lv, clock.nowMs(), SignalBank.Q_UNSUPPORTED, SignalBank.Origin.OBD);
+                        continue;
                     } catch (ObdException.Timeout ex) {
                         failed.put(key, "TIMEOUT");
                         detail = ex.getMessage();
@@ -572,7 +585,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         long now = clock.nowMs();
         VehicleSnapshot s = new VehicleSnapshot();
         s.timestampMs = wallNowMs;
-        s.seq = ++seq;
+        s.seq = seq.incrementAndGet();
         s.simulated = transport.isSimulated();
         s.source = s.simulated ? SOURCE_REPLAY : SOURCE_REAL;
         Map<String, Float> live = new LinkedHashMap<>(), held = new LinkedHashMap<>();

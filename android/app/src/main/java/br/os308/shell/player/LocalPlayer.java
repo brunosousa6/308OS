@@ -74,6 +74,8 @@ public final class LocalPlayer implements AudioManager.OnAudioFocusChangeListene
     private NwdMediaControl ctl;
     private KeyValueStore.Writable prefs;
     private final PlayerStateMachine fsm = new PlayerStateMachine();
+    private static final long DSP_PREDECESSOR_WAIT_MS = 5000;
+    private PlaybackSession lastDsp;           // última sessão criada (mesmo parada): a próxima espera ela liberar o codec
     private PlaybackSession ps;            // motor próprio (DSP); mutuamente exclusivo com mp
     private PlayerTelemetry last;          // medidores da última sessão encerrada (ou null)
     private long accUnderruns;             // underruns de sessões já encerradas
@@ -382,6 +384,8 @@ public final class LocalPlayer implements AudioManager.OnAudioFocusChangeListene
         };
         final PlaybackSession s = new PlaybackSession(path, 0, new CodecPcmSource.Factory(),
                 new AudioTrackSink.Factory(OwnAudioSession.id()), new ChainDspStage.Factory(DspSettings.get(app)), ev);
+        s.after(lastDsp, DSP_PREDECESSOR_WAIT_MS);   // um codec por vez; a espera é na thread de áudio, não na main
+        lastDsp = s;
         ps = s;
         prepared = false;
         dspDurationMs = -1;

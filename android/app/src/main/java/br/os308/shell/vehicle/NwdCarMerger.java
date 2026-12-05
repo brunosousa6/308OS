@@ -79,6 +79,11 @@ public final class NwdCarMerger {
     private final Object[][] lastRaw = new Object[3][];
     private final long[] lastAt = new long[3];
     private final int[] frames = new int[3];
+    private final MonoClock clock;
+
+    public NwdCarMerger() { this(MonoClock.SYSTEM); }
+
+    public NwdCarMerger(MonoClock clock) { this.clock = clock == null ? MonoClock.SYSTEM : clock; }
 
     /** Destino das linhas de mudança (logcat); null = desligado. */
     public interface LogSink { void line(String text); }
@@ -174,7 +179,11 @@ public final class NwdCarMerger {
         return blank ? ORG_CARCASE : ORG_COMMON;
     }
 
-    /** Incorpora um CarInfo (thread de Binder). Instante antigo demais (fora de ordem) não regride o campo. */
+    /**
+     * Incorpora um CarInfo (thread de Binder). Instante antigo demais (fora de ordem) não regride o campo.
+     * {@code c.receivedAtMs} está na linha do tempo MONOTÔNICA ({@link MonoClock}): o relógio de parede pode recuar
+     * (NTP/GPS) e então todo quadro novo pareceria "antigo" e seria descartado, com o dado antigo passando por atual.
+     */
     public void onCarInfo(NwdCarInfo c) {
         if (c == null) return;
         synchronized (this) {
@@ -210,29 +219,33 @@ public final class NwdCarMerger {
         }
     }
 
-    public synchronized Obs observe(int i, long nowMs) {
+    /** Igual a {@link #observeAt} com o relógio monotônico do merger (o parâmetro de parede é ignorado: não serve para idade). */
+    public Obs observe(int i, long ignoredWallMs) { return observeAt(i, clock.nowMs()); }
+
+    /** {@code monoNowMs} na mesma linha do tempo de {@code receivedAtMs} (MonoClock). */
+    public synchronized Obs observeAt(int i, long monoNowMs) {
         if (val[i] == null) return new Obs(ST_ABSENT, null, 0, ORG_NONE);
-        long age = Math.max(0, nowMs - at[i]);
+        long age = Math.max(0, monoNowMs - at[i]);
         return new Obs(age > STALE_MS ? ST_STALE : ST_FRESH, val[i], age, org[i]);
     }
 
     /** Valor só quando atual (nunca republica valor desatualizado); null caso contrário. */
-    public synchronized Object fresh(int i, long nowMs) {
-        return val[i] != null && nowMs - at[i] <= STALE_MS ? val[i] : null;
+    public synchronized Object freshAt(int i, long monoNowMs) {
+        return val[i] != null && monoNowMs - at[i] <= STALE_MS ? val[i] : null;
     }
 
-    public synchronized Float freshFloat(int i, long nowMs) {
-        Object o = fresh(i, nowMs);
+    public synchronized Float freshFloatAt(int i, long monoNowMs) {
+        Object o = freshAt(i, monoNowMs);
         return o instanceof Float ? (Float) o : null;
     }
 
-    public synchronized Boolean freshBool(int i, long nowMs) {
-        Object o = fresh(i, nowMs);
+    public synchronized Boolean freshBoolAt(int i, long monoNowMs) {
+        Object o = freshAt(i, monoNowMs);
         return o instanceof Boolean ? (Boolean) o : null;
     }
 
-    public synchronized Integer freshInt(int i, long nowMs) {
-        Object o = fresh(i, nowMs);
+    public synchronized Integer freshIntAt(int i, long monoNowMs) {
+        Object o = freshAt(i, monoNowMs);
         return o instanceof Integer ? (Integer) o : null;
     }
 
@@ -269,7 +282,9 @@ public final class NwdCarMerger {
      * construtor ficam omitidos a menos que {@code showDefaults} (a contagem é sempre informada). Dado REAL do serviço
      * (nunca simulado); sem decodificação nem filtro de sentinela.
      */
-    public synchronized String dump(long nowMs, boolean showDefaults) {
+    public String dump(long ignoredWallMs, boolean showDefaults) { return dumpAt(clock.nowMs(), showDefaults); }
+
+    public synchronized String dumpAt(long monoNowMs, boolean showDefaults) {
         StringBuilder b = new StringBuilder();
         for (int o = ORG_CARCASE; o <= ORG_COMMON; o++) {
             b.append("Origem ").append(originName(o)).append(": ");
@@ -277,7 +292,7 @@ public final class NwdCarMerger {
                 b.append("nenhum quadro\n");
                 continue;
             }
-            b.append(frames[o]).append(" quadro(s), último há ").append(ageText(Math.max(0, nowMs - lastAt[o]))).append('\n');
+            b.append(frames[o]).append(" quadro(s), último há ").append(ageText(Math.max(0, monoNowMs - lastAt[o]))).append('\n');
             Object[] r = lastRaw[o];
             if (r == null) {
                 b.append("  (sem bruto completo: quadro montado só com campos tipados)\n");

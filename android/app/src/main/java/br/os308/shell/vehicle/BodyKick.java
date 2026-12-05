@@ -26,10 +26,29 @@ public final class BodyKick {
     private final Runnable run = new Runnable() {
         @Override public void run() {
             pending.set(false);                  // evento durante a leitura abaixo gera um novo aviso (nunca se perde)
-            VehicleSnapshot f = fresh == null ? null : fresh.read();
-            for (Listener l : listeners) l.onBodyChanged(f);
+            // Roda na thread principal, no caminho da ré: nenhuma falha (leitura ou consumidor) pode derrubar o processo
+            // nem impedir os demais consumidores.
+            VehicleSnapshot f = null;
+            try {
+                f = fresh == null ? null : fresh.read();
+            } catch (RuntimeException e) {
+                logError("leitura", e);
+            }
+            for (Listener l : listeners) {
+                try {
+                    l.onBodyChanged(f);
+                } catch (RuntimeException e) {
+                    logError("consumidor", e);
+                }
+            }
         }
     };
+
+    private static void logError(String where, RuntimeException e) {
+        try {
+            android.util.Log.e("308os.bodykick", "falha no aviso de carroceria (" + where + ")", e);
+        } catch (Throwable ignored) { /* JVM sem android.jar utilizável: nunca propaga */ }
+    }
 
     public BodyKick(Executor exec, Fresh fresh) {
         this.exec = exec;

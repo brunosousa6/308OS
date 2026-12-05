@@ -202,6 +202,7 @@ public final class VehicleApi {
         if (idx < 0) return;
         final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
         Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
+        fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
         old.setUpdateListener(null);
         providers.set(idx, fresh);

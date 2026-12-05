@@ -59,17 +59,24 @@ final class AudioTrackSink implements PcmIo.Sink {
         return t;
     }
 
-    @Override public int write(short[] b, int off, int shorts) { return track.write(b, off, shorts); }
+    @Override public int write(short[] b, int off, int shorts) {
+        AudioTrack t = track;
+        return t == null ? AudioTrack.ERROR_INVALID_OPERATION : t.write(b, off, shorts);
+    }
 
-    @Override public void play() { track.play(); }
+    @Override public void play() { AudioTrack t = track; if (t != null) t.play(); }
 
-    @Override public void pause() { track.pause(); }
+    @Override public void pause() { AudioTrack t = track; if (t != null) t.pause(); }
 
+    /** Recria o track. Se o build falhar, {@code track} fica null (nunca aponta para o antigo já liberado) e lança. */
     @Override public void flush() {
         AudioTrack old = track;
-        absorbUnderruns(old);
-        try { old.pause(); } catch (RuntimeException ignored) { /* já parado */ }
-        try { old.release(); } catch (RuntimeException ignored) { /* já liberado */ }
+        track = null;                        // invalida antes de liberar: ninguém escreve no track morto
+        if (old != null) {
+            absorbUnderruns(old);
+            try { old.pause(); } catch (RuntimeException ignored) { /* já parado */ }
+            try { old.release(); } catch (RuntimeException ignored) { /* já liberado */ }
+        }
         try {
             track = build();
         } catch (IOException e) {
@@ -77,10 +84,11 @@ final class AudioTrackSink implements PcmIo.Sink {
         }
     }
 
-    @Override public void stop() { track.stop(); }
+    @Override public void stop() { AudioTrack t = track; if (t != null) t.stop(); }
 
     @Override public void release() {
         AudioTrack t = track;
+        if (t == null) return;
         absorbUnderruns(t);
         try { t.release(); } catch (RuntimeException ignored) { /* já liberado */ }
     }
@@ -91,18 +99,24 @@ final class AudioTrackSink implements PcmIo.Sink {
     }
 
     @Override public long headFrames() {
-        try { return track.getPlaybackHeadPosition() & 0xFFFFFFFFL; } catch (RuntimeException e) { return 0; }
+        AudioTrack t = track;
+        if (t == null) return 0;
+        try { return t.getPlaybackHeadPosition() & 0xFFFFFFFFL; } catch (RuntimeException e) { return 0; }
     }
 
     @Override public int bufferFrames() { return bufferBytes / f.frameBytes(); }
 
     @Override public int underruns() {
-        try { underrunLast = underrunBase + track.getUnderrunCount(); } catch (RuntimeException ignored) { /* usa o último */ }
+        AudioTrack t = track;
+        if (t == null) return underrunLast;
+        try { underrunLast = underrunBase + t.getUnderrunCount(); } catch (RuntimeException ignored) { /* usa o último */ }
         return underrunLast;
     }
 
     @Override public void setGain(float g) {
         gain = g;
-        try { track.setVolume(g); } catch (RuntimeException ignored) { /* aplicado ao recriar */ }
+        AudioTrack t = track;
+        if (t == null) return;
+        try { t.setVolume(g); } catch (RuntimeException ignored) { /* aplicado ao recriar */ }
     }
 }

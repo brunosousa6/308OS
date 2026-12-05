@@ -100,7 +100,7 @@ public class BodyCanStateTest {
         p.activate();
         l.sink.onDoorFrame(frame(0x80 | 0x08), 1000);           // FL e porta-malas abertas; FR/BL/BR fechadas
         clock.advance(12_000);
-        List<BodyInfo.Item> items = BodyInfo.items(p.read(2000));
+        List<BodyInfo.Item> items = BodyInfo.items(p.read(2000, 2000));
         BodyInfo.Item fl = item(items, "doors.front_left");
         assertEquals("ABERTA", fl.valueText);
         assertEquals(BodyInfo.Tri.SIM, fl.state);
@@ -125,7 +125,7 @@ public class BodyCanStateTest {
         p.activate();
         l.sink.onDoorFrame(frame(0x00), 1000);                  // tudo fechado, 1 evento só
         clock.advance(3_600_000L);                              // 1 h depois, nenhum outro quadro (carro parado)
-        VehicleSnapshot s = p.read(3_601_000L);
+        VehicleSnapshot s = p.read(3_601_000L, 3_601_000L);
         assertEquals(Boolean.FALSE, s.doors.frontLeft);         // continua válido: a ligação está viva
         BodyInfo.Item fl = item(BodyInfo.items(s), "doors.front_left");
         assertEquals("fechada", fl.valueText);
@@ -134,13 +134,13 @@ public class BodyCanStateTest {
 
         l.sink.onLinkLost();                                    // ligação caiu (e reconectou antes do próximo poll)
         l.st = NwdCanLink.State.CONNECTED;
-        assertNull(p.read(3_602_000L));                         // nada sobrou: sem "fechada" antigo
+        assertNull(p.read(3_602_000L, 3_602_000L));                         // nada sobrou: sem "fechada" antigo
         assertEquals(-1, p.doorState().ageMs());
         List<BodyInfo.Item> after = BodyInfo.items(new VehicleSnapshot());
         assertEquals("?", item(after, "doors.front_left").valueText);
 
         l.sink.onDoorFrame(frame(0x40), 3_603_000L);            // só um evento novo recompõe
-        assertEquals(Boolean.TRUE, p.read(3_604_000L).doors.frontRight);
+        assertEquals(Boolean.TRUE, p.read(3_604_000L, 3_604_000L).doors.frontRight);
     }
 
     @Test
@@ -150,9 +150,9 @@ public class BodyCanStateTest {
         NwdCanProvider p = new NwdCanProvider(l, null, clock);
         p.activate();
         l.sink.onDoorFrame(frame(0x20), 1000);
-        assertEquals(Boolean.TRUE, p.read(1100).doors.rearLeft);
+        assertEquals(Boolean.TRUE, p.read(1100, 1100).doors.rearLeft);
         l.st = NwdCanLink.State.DISCONNECTED;
-        VehicleSnapshot s = p.read(1200);
+        VehicleSnapshot s = p.read(1200, 1200);
         assertNull(s.doors.rearLeft);
         assertTrue(s.unavailable.contains("doors.rear_left"));
         assertEquals(-1, p.doorState().ageMs());
@@ -324,7 +324,7 @@ public class BodyCanStateTest {
         p.activate();
         bs.get().onBroadcast(NwdBroadcastDecode.ACTION_BACKCAR, Byte.valueOf((byte) 1), null, 1000);
         clock.advance(7_000);
-        VehicleSnapshot s = p.read(8000);
+        VehicleSnapshot s = p.read(8000, 8000);
         BodyInfo.Item rev = item(BodyInfo.items(s), "reverse");
         assertEquals("engatada", rev.valueText);
         assertEquals(7_000, rev.ageMs);

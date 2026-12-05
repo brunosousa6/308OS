@@ -135,4 +135,37 @@ public class ObdSchedulerTest {
         assertEquals(SignalBank.Level.SLOW, new ObdScheduler().levelOf(0x05));
         assertTrue(l.size() >= 19);
     }
+
+    @Test public void silencioFuncionaComRelogioMonotonicoNegativoEOrigemZero() {
+        ObdScheduler s = new ObdScheduler();
+        long t0 = -ObdScheduler.REPROBE_MS;                    // unsupportedUntil == 0: o sentinela antigo (!= 0) ignorava
+        for (int i = 0; i < ObdScheduler.NEVER_MISSES; i++) s.onNoData(0x2F, t0, true);
+        assertTrue(s.unsupported(t0 + 1).contains(0x2F));
+        assertFalse(s.nextPass(t0 + 1).contains(0x2F));
+        assertFalse(s.unsupported(0).contains(0x2F));          // reteste: no instante exato volta a ser devido
+    }
+
+    @Test public void timeoutNaoConsomeARetentativaImediataDaPrimeiraNoData() {
+        ObdScheduler s = new ObdScheduler();
+        run(s, 0);
+        s.onData(0x05, 0);
+        for (int i = 1; i < 4; i++) run(s, i);
+        s.onTimeout(0x05);
+        s.onTimeout(0x05);
+        s.onNoData(0x05, 4, true);
+        assertTrue("1a NO DATA depois de timeouts: devido ja na proxima passada", run(s, 5).contains(0x05));
+    }
+
+    @Test public void falhaNaoTrocaARotuloDeOrigemDoUltimoValorValido() {
+        SignalBank b = new SignalBank();
+        b.valid("rpm", 800f, SignalBank.Level.FAST, 100, SignalBank.Origin.CAN);
+        b.miss("rpm", SignalBank.Level.FAST, 200, SignalBank.Q_NO_DATA, SignalBank.Origin.OBD);
+        SignalBank.Sig g = b.get("rpm");
+        assertEquals(SignalBank.Origin.CAN, g.origin);
+        assertEquals(Float.valueOf(800f), g.value);
+        assertEquals(100, g.lastValidAtElapsed);
+        assertEquals(200, g.readAtElapsed);
+        b.miss("temp", SignalBank.Level.SLOW, 300, SignalBank.Q_TIMEOUT, SignalBank.Origin.OBD);   // nunca houve valor
+        assertEquals(SignalBank.Origin.OBD, b.get("temp").origin);
+    }
 }

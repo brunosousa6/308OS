@@ -47,6 +47,8 @@ public final class ObdScheduler {
     public static final long ALIVE_WINDOW_MS = 10_000;
     /** Nunca silenciados: rotação, velocidade e temp. do motor (só o OBD a entrega). */
     public static final int[] PROTECTED = {0x05, 0x0C, 0x0D};
+    /** Sentinela de "PID não silenciado": o relógio monotônico pode ter qualquer origem (inclusive 0), então 0 não serve. */
+    private static final long NOT_SILENCED = Long.MIN_VALUE;
 
     private static final class St {
         final int pid;
@@ -57,7 +59,7 @@ public final class ObdScheduler {
         int misses;
         int streak;
         boolean ever, retry;
-        long unsupportedUntil;
+        long unsupportedUntil = NOT_SILENCED;
 
         St(int pid, int every, SignalBank.Level level) {
             this.pid = pid;
@@ -128,7 +130,7 @@ public final class ObdScheduler {
         List<St> fast = new ArrayList<>(), others = new ArrayList<>();
         for (St s : items) {
             if (!wanted(s)) continue;
-            if (s.unsupportedUntil != 0 && nowElapsed < s.unsupportedUntil) continue;   // "não suportado nesta sessão"
+            if (s.unsupportedUntil != NOT_SILENCED && nowElapsed < s.unsupportedUntil) continue;   // "não suportado nesta sessão"
             boolean never = s.lastPass == Integer.MIN_VALUE;
             if (!never && !s.retry && pass - s.lastPass < s.every) continue;
             if (s.level == SignalBank.Level.FAST) fast.add(s); else others.add(s);
@@ -170,7 +172,7 @@ public final class ObdScheduler {
         s.misses = 0;
         s.streak = 0;
         s.retry = false;
-        s.unsupportedUntil = 0;
+        s.unsupportedUntil = NOT_SILENCED;
     }
 
     /**
@@ -193,16 +195,18 @@ public final class ObdScheduler {
         }
     }
 
-    /** TIMEOUT não conta para o silêncio (não é "o carro não suporta"; é link/ECU lento). */
+    /**
+     * TIMEOUT não conta para o silêncio (não é "o carro não suporta"; é link/ECU lento) nem para a sequência de NO DATA:
+     * não pode consumir a "1ª falha seguida", senão a próxima NO DATA perderia a nova tentativa imediata.
+     */
     public synchronized void onTimeout(int pid) {
-        St s = byPid.get(pid);
-        if (s != null) s.streak++;
+        // intencionalmente sem efeito sobre streak/misses/retry
     }
 
     /** PIDs "não suportados nesta sessão" agora (para o Diagnóstico e o log). */
     public synchronized Set<Integer> unsupported(long nowElapsed) {
         Set<Integer> out = new HashSet<>();
-        for (St s : items) if (s.unsupportedUntil != 0 && nowElapsed < s.unsupportedUntil) out.add(s.pid);
+        for (St s : items) if (s.unsupportedUntil != NOT_SILENCED && nowElapsed < s.unsupportedUntil) out.add(s.pid);
         return out;
     }
 

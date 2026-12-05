@@ -222,7 +222,7 @@ public class NwdDoorTest {
         l.sink.onUidRefused(true, 10037, 1000);
         assertTrue(p.detail(1000).contains("1 quadro recusado (uid 10037 ≠ esperado 1000)"));
         l.st = NwdCanLink.State.DISCONNECTED;
-        p.read(1100);                                              // o poll na queda não apaga o diagnóstico
+        p.read(1100, 1100);                                              // o poll na queda não apaga o diagnóstico
         assertTrue(p.detail(1200).contains("uid 10037"));
     }
 
@@ -232,12 +232,12 @@ public class NwdDoorTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onDoorFrame(frame(0x00), 1000);
-        assertEquals(Boolean.FALSE, p.read(1100).doors.frontLeft);
+        assertEquals(Boolean.FALSE, p.read(1100, 1100).doors.frontLeft);
         l.sink.onLinkLost();                                       // queda + reconexão entre dois polls (state segue CONNECTED)
-        assertNull(p.read(1200));                                  // nada de "fechado" antigo
+        assertNull(p.read(1200, 1200));                                  // nada de "fechado" antigo
         assertFalse(p.doorState().anyKnown());
         l.sink.onDoorFrame(frame(0x80), 1300);                     // só o próximo quadro volta a valer
-        assertEquals(Boolean.TRUE, p.read(1400).doors.frontLeft);
+        assertEquals(Boolean.TRUE, p.read(1400, 1400).doors.frontLeft);
     }
 
     @Test
@@ -382,9 +382,9 @@ public class NwdDoorTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
-        assertNull(p.read(1000));                                 // sem nenhum dado
+        assertNull(p.read(1000, 1000));                                 // sem nenhum dado
         l.sink.onDoorFrame(null, 1000);                           // quadro inválido: também continua sem dado
-        assertNull(p.read(1000));
+        assertNull(p.read(1000, 1000));
     }
 
     @Test
@@ -393,7 +393,7 @@ public class NwdDoorTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onDoorFrame(frame(0x80 | 0x08), 1000);             // FL e porta-malas abertos
-        VehicleSnapshot s = p.read(1500);
+        VehicleSnapshot s = p.read(1500, 1500);
         assertFalse(s.simulated);
         assertEquals(Boolean.TRUE, s.doors.frontLeft);
         assertEquals(Boolean.FALSE, s.doors.frontRight);
@@ -405,7 +405,7 @@ public class NwdDoorTest {
         assertFalse(s.unavailable.contains("doors.front_left"));
         assertFalse(s.noData.contains("doors.front_left"));
         // sem prazo de desatualizado: portas por evento valem até o próximo
-        VehicleSnapshot late = p.read(1000 + NwdCanProvider.STALE_MS * 10);
+        VehicleSnapshot late = p.read(1000 + NwdCanProvider.STALE_MS * 10, 1000 + NwdCanProvider.STALE_MS * 10);
         assertEquals(Boolean.TRUE, late.doors.frontLeft);
         assertTrue(late.stale.isEmpty() || !late.stale.contains("doors.front_left"));
     }
@@ -416,13 +416,13 @@ public class NwdDoorTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onDoorFrame(frame(0x00), 1000);
-        assertEquals(Boolean.FALSE, p.read(1100).doors.frontLeft);
+        assertEquals(Boolean.FALSE, p.read(1100, 1100).doors.frontLeft);
         l.st = NwdCanLink.State.DISCONNECTED;                      // serviço caiu: mudanças perdidas
-        VehicleSnapshot down = p.read(1200);
+        VehicleSnapshot down = p.read(1200, 1200);
         assertNull(down.doors.frontLeft);
         assertTrue(down.unavailable.contains("doors.front_left"));
         l.st = NwdCanLink.State.CONNECTED;                         // reconectou: sem snapshot, continua desconhecido
-        assertNull(p.read(1300));
+        assertNull(p.read(1300, 1300));
         p.activate();
         l.sink.onDoorFrame(frame(0x00), 2000);
         p.deactivate();
@@ -435,14 +435,14 @@ public class NwdDoorTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onDoorFrame(frame(0x00), 1000);
-        VehicleBodyState b = VehicleBodyState.fromSnapshot(p.read(1100));
+        VehicleBodyState b = VehicleBodyState.fromSnapshot(p.read(1100, 1100));
         assertEquals(Quality.UNAVAILABLE, b.quality(Opening.HOOD));
         assertEquals(Status.UNKNOWN, b.effective(Opening.HOOD));
         assertTrue(b.allClosedConfirmed());                        // as cinco aberturas lidas confirmadas fechadas
         assertEquals(VehicleBodyState.ALL_OPENINGS_MASK & ~Opening.HOOD.bit(), b.confirmableMask());
 
         l.sink.onDoorFrame(frame(0x10), 1200);                     // BR aberta
-        VehicleBodyState open = VehicleBodyState.fromSnapshot(p.read(1300));
+        VehicleBodyState open = VehicleBodyState.fromSnapshot(p.read(1300, 1300));
         assertFalse(open.allClosedConfirmed());
         assertEquals(Opening.REAR_RIGHT.bit(), open.openMask());
     }
@@ -479,9 +479,9 @@ public class NwdDoorTest {
         long t = 10_000;
 
         l.sink.onDoorFrame(frame(0x80), t);                        // motorista aberta
-        Result r = c.update(VehicleBodyState.fromSnapshot(p.read(t)), ui, t);
+        Result r = c.update(VehicleBodyState.fromSnapshot(p.read(t, t)), ui, t);
         t += 200;
-        r = c.update(VehicleBodyState.fromSnapshot(p.read(t)), ui, t);
+        r = c.update(VehicleBodyState.fromSnapshot(p.read(t, t)), ui, t);
         assertEquals(State.EXPANDED, r.state);
         assertEquals(Opening.FRONT_LEFT.bit(), r.openMask);
         assertEquals("Porta do motorista aberta", r.title());
@@ -490,9 +490,9 @@ public class NwdDoorTest {
 
         l.sink.onDoorFrame(frame(0x00), t);                        // fechou (quadro de mudança)
         t += 100;
-        r = c.update(VehicleBodyState.fromSnapshot(p.read(t)), ui, t);
+        r = c.update(VehicleBodyState.fromSnapshot(p.read(t, t)), ui, t);
         t += 500;
-        r = c.update(VehicleBodyState.fromSnapshot(p.read(t)), ui, t);
+        r = c.update(VehicleBodyState.fromSnapshot(p.read(t, t)), ui, t);
         assertEquals(State.HIDDEN, r.state);
         assertTrue(r.allClosedConfirmed);
         assertFalse(r.unknownPresent);
