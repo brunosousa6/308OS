@@ -1,0 +1,19 @@
+{
+  "_aviso": "SINTÉTICO — gerado por tests/test_raisecorr.py a partir do formato do NwdTripFrame.java; NÃO é captura do carro.",
+  "anotacoes": [
+    {
+      "timestamp": "2026-12-05T14:00:10",
+      "campo": "Trip A distância",
+      "valor": 125,
+      "unidade": "km",
+      "origem": "painel"
+    },
+    {
+      "timestamp": "2026-12-05T14:04:10",
+      "campo": "Trip A distância",
+      "valor": 126,
+      "unidade": "km",
+      "origem": "painel"
+    }
+  ]
+}

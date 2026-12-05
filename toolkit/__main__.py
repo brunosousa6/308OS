@@ -53,6 +53,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--session", default=None, help="packages.json (ou pasta da sessão) para cruzar SHA-1/SHA-256; padrão: <apk_dir>/../packages.json")
     s.add_argument("--so-dir", default=None, help="também analisa .so soltos (ex.: vendor_files) sob esta pasta")
     s.add_argument("--no-readelf", action="store_true", help="não usa llvm-readelf (só o parser ELF stdlib)")
+    s = sub.add_parser("raise-correlate", help="correlaciona quadros Raise 0x33/0x34/0x35 do logcat com anotações do painel (offline)")
+    s.add_argument("logcat", help="logcat bruto (texto) gravado no PC")
+    s.add_argument("--annotations", metavar="ARQ", help="CSV/JSON: timestamp,campo,valor,unidade,origem[,nota]")
+    s.add_argument("--out", default=None, help="pasta de saída (padrão: diagnostics/raise_correlate/<nome>, ignorada pelo Git)")
+    s.add_argument("--offset", type=float, default=0.0, help="segundos somados à hora do painel para alinhar ao relógio da central")
+    s.add_argument("--window", type=float, default=15.0, help="janela ± em segundos para casar anotação e quadro (padrão 15)")
+    s.add_argument("--year", type=int, default=None, help="ano do log (logcat -v time não traz ano); padrão: o das anotações")
+    s.add_argument("--json", action="store_true", help="imprime o JSON sanitizado no stdout")
     s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
     s.add_argument("path"); s.add_argument("other", nargs="?")
     s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
@@ -93,6 +101,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"encontrados {r['found']} | processados {r['count']} | completos {r['complete']} | parciais {r['partial']} | falhos {r['failed']}")
         print(f"-> {r['report']}")
         print(f"-> {r['catalog']}")
+    elif a.cmd == "raise-correlate":
+        from . import raisecorr
+        from .fwlib.pathguard import PathGuardError
+        try:
+            rep = raisecorr.analyze(a.logcat, a.annotations, a.offset, a.window, a.year)
+            paths = raisecorr.write_report(rep, a.out or raisecorr.default_out(a.logcat), a.logcat)
+        except (OSError, ValueError, PathGuardError) as ex:
+            print(f"raise-correlate: {raisecorr.sanitize(str(ex))}", file=sys.stderr)
+            return 2
+        if a.json:
+            _print(rep)
+        else:
+            print(("[SIMULADO] " if rep["simulated"] else "") + f"quadros íntegros {rep['quadros']['validos']} {rep['quadros']['por_tipo']} | rejeitados {rep['quadros']['rejeitados'] or 0}")
+            for k, c in rep["campos"].items():
+                print(f"  {k:22s} {c['grau']:15s} {(c.get('melhor') or {}).get('hipotese', c.get('motivo', ''))}")
+        print(f"-> {paths['md']}", file=sys.stderr if a.json else sys.stdout)
+        print(f"-> {paths['json']}", file=sys.stderr if a.json else sys.stdout)
     elif a.cmd == "fw":
         fn = {"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
               "tree": lambda: firmware.tree(a.path), "android": lambda: firmware.android_version(a.path),

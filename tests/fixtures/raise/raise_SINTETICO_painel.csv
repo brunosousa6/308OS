@@ -1,0 +1,14 @@
+# SINTÉTICO — gerado por tests/test_raisecorr.py a partir do formato do NwdTripFrame.java; NÃO é captura do carro.
+timestamp,campo,valor,unidade,origem,nota
+2026-12-05 14:00:10,Trip A distância,125,km,painel,
+2026-12-05 14:04:10,Trip A distância,126,km,painel,
+2026-12-05 14:00:10,Trip A consumo médio,"5,2",L/100km,painel,
+2026-12-05 14:04:10,Trip A consumo médio,"5,2",L/100km,painel,
+2026-12-05 14:00:10,Trip A velocidade média,17,km/h,painel,
+2026-12-05 14:04:10,Trip A velocidade média,17,km/h,painel,
+2026-12-05 14:00:10,Trip B distância,1444,km,painel,
+2026-12-05 14:04:10,Trip B distância,1445,km,painel,
+2026-12-05 14:00:10,Autonomia,125,km,painel,
+2026-12-05 14:04:10,Autonomia,124,km,painel,
+2026-12-05 14:00:10,Hodômetro,127324,km,painel,
+2026-12-05 14:00:10,Trip A distância,125,km,tela NWD,

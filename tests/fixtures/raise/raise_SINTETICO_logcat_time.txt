@@ -1,0 +1,28 @@
+# SINTÉTICO — gerado por tests/test_raisecorr.py a partir do formato do NwdTripFrame.java; NÃO é captura do carro.
+--------- beginning of main
+12-05 14:00:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007D0014E7
+12-05 14:00:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007D03
+12-05 14:00:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A4CA
+12-05 14:01:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007D0014E7
+12-05 14:01:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007D03
+12-05 14:01:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A4CA
+12-05 14:01:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007D03
+12-05 14:02:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007D0014E7
+12-05 14:02:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007D03
+12-05 14:02:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A4CA
+12-05 14:03:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007C0014E8
+12-05 14:03:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007E02
+12-05 14:03:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A5C9
+12-05 14:04:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007C0014E8
+12-05 14:04:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007E02
+12-05 14:04:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A5C9
+12-05 14:05:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306004E007C0014E8
+12-05 14:05:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007E02
+12-05 14:05:00.100 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3506003C001505A5C9
+12-05 14:02:30.000 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3306FFFFFFFFFFFFCC
+12-05 14:02:31.000 D/CAN     ( 7771): DataHandler.java--distribution--266------2E340600340011007D02
+12-05 14:02:32.000 D/CAN     ( 7771): DataHandler.java--distribution--266------2E3406003400
+12-05 14:02:33.000 D/CAN     ( 7771): DataHandler.java--distribution--266------2E290600000000000000
+12-05 14:03:30.000 I/chatty  ( 7771): uid=1000(system) com.nwd.can.setting expire 12 lines
+12-05 14:03:31.000 D/WifiService( 900): connect ssid=MinhaRedeCasa bssid=aa:bb:cc:dd:ee:ff ip 192.168.1.77 tel +55 11 91234-5678
+12-05 14:03:32.000 D/CAN     ( 7771): DataHandler.java--other--1------hello
