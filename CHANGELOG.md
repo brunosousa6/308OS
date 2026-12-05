@@ -3,7 +3,17 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
-### Adicionado (P0, 2026-12-05 — vira 0.5.0-alpha)
+
+## [0.5.1-alpha] — 2026-12-05 (versionCode 14)
+APK launcher `b7139b4f0dd76a548349f10576e1d4f30bdb02b01511b73d222ad2cc8c2b1180` · eval `9e9c6fe9a9bd8e7db52ac11903558525e5a77ac3cd305f9dd4ec36a2a212576e` (`backups/apk/14_*`, chave debug deste PC).
+### Corrigido
+- **OBD/GOC (campo 2026-12-05 10:06):** ao acordar do ACC a GOC reinicia; o app conectava antes do SPP dela ficar pronto (`sppAppInst == NULL`) e a vaga SPP ficava presa (`all clients are connected`) até o próximo reinício. Novo `GocSppGate`: fecha o transporte com `mcu_state` ≠ 1 e espera 20 s após acordar; vaga presa detectada (2 timeouts de escrita) com instrução e backoff ≥ 30 s.
+- Revisão de código: idade/frescor do CarInfo por relógio monotônico (recuo do relógio congelava dados); BodyKick isolado; sinal vencido por idade no BoardModel; OBD (seq atômico, `Blocked` não derruba a passada, liberação herdada no reload, origem preservada no `miss`); player com 1 codec por vez; `:aa` sem teardown na thread principal; AudioTrackSink sem track liberado.
+- CI: `SignalBank` no `compileShellPure` do nwdsim; testes e lint de `:aaengine`/`:audiodsp` no CI; baseline de lint do `:aaengine`.
+
+## [0.5.0-alpha] — 2026-12-05 (versionCode 13; instalada 10:25, substituída pela 0.5.1)
+APK launcher `3e2fa71b50663749041892b9f641ac38584b563f039e1de7295f112ba8ad14c2` · eval `b1354a179e147cd1138d422765234b99d79dfe4f92fe9500ed5bb7106fb7ae3e` (`backups/apk/13_*`).
+### Adicionado (P0, 2026-12-05)
 - Bordo: modelo por sinal com relógio monotônico; publicação por PID; agendador OBD rápido/médio/lento com orçamento; PIDs não suportados com reteste; CAN+OBD simultâneos; carroceria em estado triplo; ré imediata e alertas vivos durante o AA.
 - Áudio: módulo `:audiodsp` (EQ 10 bandas, paramétrico, pré-amp, bass, HPF/LPF, limitador, presets, bypass bit-exato); DSP na mídia do Android Auto (AIDL v3); player local MediaCodec→DSP→AudioTrack; tela Audio Studio.
 - AA: pedido de microfone na autoconexão; cartão da Home por estado do motor; ByeBye no encerramento e descarte estendido de sessão velha.

@@ -31,6 +31,7 @@ public final class VehicleApi {
     private final NwdCanProvider nwdCan = new NwdCanProvider();
     private boolean attached;
     private Prefs prefs;
+    private McuStateSource mcuState;   // porta do SPP da GOC (mcu_state); só com Context
     private final VehicleProvider none = new NoSourceProvider();
 
     /** Menor intervalo entre duas entregas à UI/BoardFeed (4 Hz): o tick de 1 s e os avisos do OBD dividem este teto. */
@@ -184,6 +185,7 @@ public final class VehicleApi {
         nwdCan.attach(new NwdCanBinderLink(ctx));
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
         prefs = new Prefs(ctx);
+        mcuState = new SettingsMcuState(ctx);
         applyCarInfoLog();
         reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2
         start();       // os provedores e o BoardFeed rodam independentes de Activity/tela (pausa, Android Auto)
@@ -202,6 +204,7 @@ public final class VehicleApi {
         if (idx < 0) return;
         final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
         Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
+        if (fresh.transport() instanceof BluetoothTransport) fresh.setMcuStateSource(mcuState);   // GOC: não conectar cedo (campo 2026-12-05)
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
         old.setUpdateListener(null);

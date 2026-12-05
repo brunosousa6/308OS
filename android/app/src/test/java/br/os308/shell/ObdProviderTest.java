@@ -580,6 +580,107 @@ public class ObdProviderTest {
         assertEquals(0, p.reinitCount());
     }
 
+    /** ELM falso que conta open/close; opcionalmente falha a 1ª escrita como a GOC com vaga SPP presa. */
+    private static final class GateElm extends ElmTransport {
+        int opens, closes;
+        String failWrite;     // mensagem do Transport lançado em toda escrita (null = ok)
+        String last = "";
+        @Override public boolean isSimulated() { return false; }
+        @Override public String kind() { return "gate"; }
+        @Override public void open() { opens++; }
+        @Override public void close() { closes++; }
+        @Override protected void writeRaw(byte[] data) {
+            if (failWrite != null) throw new ObdException.Transport(failWrite);
+            last = new String(data, StandardCharsets.US_ASCII).trim();
+        }
+        @Override protected byte[] readRaw(long timeoutMs) {
+            String r = last.equals("010D") ? "410D3C\r\r>" : last.startsWith("AT") ? "OK\r\r>" : "NO DATA\r\r>";
+            return r.getBytes(StandardCharsets.US_ASCII);
+        }
+    }
+
+    private static final class FakeMcu implements br.os308.shell.vehicle.McuStateSource {
+        Integer state;
+        long uptime = 3_600_000L;
+        @Override public Integer mcuState() { return state; }
+        @Override public long uptimeMs() { return uptime; }
+    }
+
+    /** Campo 2026-12-05: nenhum connect durante a graça de 20 s após acordar; mcu_state=0 fecha o transporte. */
+    @Test
+    public void nenhumConnectDuranteAGracaEMcuStateZeroFechaOTransporte() {
+        GateElm t = new GateElm();
+        FakeMono clk = new FakeMono();
+        FakeMcu mcu = new FakeMcu();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(t, 200, 0, clk);
+        p.setMcuStateSource(mcu);
+        mcu.state = 1;                                   // ativa e conectada
+        p.snapshot(1);
+        assertEquals(1, t.opens);
+        assertFalse("transport_error".equals(p.lastInfo().status));
+        int closes0 = t.closes;
+        mcu.state = 0;                                   // central dorme
+        p.snapshot(2);
+        assertEquals("standby", p.lastInfo().status);
+        assertTrue(p.lastInfo().detail, p.lastInfo().detail.contains("central em espera"));
+        assertTrue("fecha o transporte para a GOC reiniciar limpa", t.closes > closes0);
+        clk.advance(5000);
+        p.snapshot(3);
+        assertEquals(1, t.opens);                        // nada de connect em espera
+        mcu.state = 1;                                   // acordou
+        clk.advance(1000);
+        p.snapshot(4);
+        assertEquals("waiting_goc", p.lastInfo().status);
+        assertTrue(p.lastInfo().detail, p.lastInfo().detail.contains("aguardando a pilha Bluetooth da central iniciar"));
+        clk.advance(18_000);
+        p.snapshot(5);
+        assertEquals("ainda na graça", 1, t.opens);
+        assertEquals("waiting_goc", p.lastInfo().status);
+        assertEquals(1000, p.nextWaitMs(p.lastInfo().status));
+        clk.advance(2_001);                              // 20 s desde a transição
+        p.snapshot(6);
+        assertEquals("graça acabou: conecta", 2, t.opens);
+        p.close();
+    }
+
+    /** Campo 2026-12-05: 1ª escrita sem prazo 2x seguidas = vaga SPP presa: mensagem própria e backoff >= 30 s. */
+    @Test
+    public void vagaSppPresaAposDuasPrimeirasEscritasSemPrazo() {
+        GateElm t = new GateElm();
+        t.failWrite = "falha de escrita: java.io.IOException: tempo esgotado ao escrever (3000 ms)";
+        FakeMono clk = new FakeMono();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(t, 200, 0, clk);
+        p.snapshot(1);
+        assertEquals("transport_error", p.lastInfo().status);
+        assertFalse(p.sppSlotStuck());
+        assertFalse(p.lastInfo().detail.contains("vaga SPP"));
+        assertTrue(p.nextWaitMs("transport_error") < 30_000);
+        p.snapshot(2);
+        assertTrue(p.sppSlotStuck());
+        assertTrue(p.lastInfo().detail, p.lastInfo().detail.contains(
+                "vaga SPP da central presa — desligue e ligue o Bluetooth da central ou faça um ciclo de ignição"));
+        assertTrue(p.nextWaitMs("transport_error") >= 30_000);
+        // um ciclo de ACC (mcu_state muda) devolve a vaga: diagnóstico zerado
+        FakeMcu mcu = new FakeMcu();
+        p.setMcuStateSource(mcu);
+        mcu.state = 1;
+        p.snapshot(3);                                   // 1ª leitura (estado novo): zera e tenta de novo (1 falha)
+        mcu.state = 0;
+        p.snapshot(4);
+        assertEquals("standby", p.lastInfo().status);
+        assertFalse(p.sppSlotStuck());
+        // escrita OK depois de falhas: sem vaga presa
+        t.failWrite = null;
+        mcu.state = 1;
+        clk.advance(25_000);
+        p.snapshot(5);
+        clk.advance(25_000);
+        p.snapshot(6);
+        assertFalse(p.sppSlotStuck());
+        assertFalse("transport_error".equals(p.lastInfo().status));
+        p.close();
+    }
+
     @Test
     public void provedorRecriadoHerdaALiberacaoParaNaoReocuparAVagaSpp() {
         Obd2VehicleProvider old = new Obd2VehicleProvider();

@@ -9,7 +9,7 @@
 - **Desvio registrado:** em 2026-11-30 a coleta de hardware e os toques na tela (`uiautomator`, `input tap`, `am start` da tela da NWD, autorizados pelo usuário) foram feitos com `adb` direto, fora da guarda. Tudo foi leitura ou navegação, mas **daqui em diante a coleta de hardware é só pelo `scripts/12_collect_hw_a10.ps1`** (cat/ls/readlink pela guarda). Navegação de tela continua exigindo pedido explícito do usuário.
 - Coleta de hardware para o A10: `pwsh scripts/12_collect_hw_a10.ps1 -Ip <IP>` (só leitura; ~1 min). Repetir só se mudar algo (ex.: depois de plugar USB para mapear portas).
 - O usuário autorizou o Claude a agir enquanto dirige (coleta passiva e trabalho offline); as proibições abaixo continuam.
-**Roteiro principal vigente: Passo 3e (0.4.0 Alpha, Field Test)**; os passos 0, 1, 2 e 9 continuam valendo; o 3d está superado.
+**Roteiro principal vigente: Passo 3f (0.5.x-alpha)**; os passos 0, 1, 2 e 9 continuam valendo; 3b–3e são históricos (superados).
 O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
 Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.
 
@@ -96,7 +96,7 @@ APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio p
 Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o logcat (`308os.nwdmedia`, `nwdapp_*`).
 
 ## Passo 3f — 0.5.0-alpha (P0 bordo + Audio DSP) — roteiro principal da próxima visita (≈60–75 min; carro parado salvo indicação)
-**Artefatos:** launcher 0.5.0-alpha (hashes no `CHANGELOG.md` e em `backups/apk/*_SHA256SUMS.txt`, preencher ao gerar). Chave debug deste PC (atualiza a 0.4.7 por cima). Reversão: `adb install -r -d backups/apk/11_launcher_e5998b4f9d8a.apk` (0.4.7, instalada hoje) ou a base `1_launcher_instalado_a78f6b3f76e5.apk`.
+**Artefatos:** launcher **0.5.1-alpha** (vc 14) `b7139b4f0dd7…1180` = `backups/apk/14_launcher_b7139b4f0dd7.apk` (0.5.0 vc 13 `3e2fa71b5066…14c2` instalada em 2026-12-05 10:25; hashes completos no `CHANGELOG.md`). Chave debug deste PC (atualiza a 0.4.7 por cima). Reversão: `adb install -r -d backups/apk/11_launcher_e5998b4f9d8a.apk` (0.4.7, instalada hoje) ou a base `1_launcher_instalado_a78f6b3f76e5.apk`.
 **Autorizações vigentes (diretriz 2026-12-05):** instalar, reiniciar normalmente, testar, corrigir e reinstalar, respeitando as guardas. Nada de flash, partições, MCU, setprop, remount; nunca escrever quadros na Raise/CAN. `obd_ext_diag` desligado.
 1. **Instalar** a 0.5.0 (conferir SHA). Abrir o Shell, conferir versão em Ajustes.
 2. **Bordo (P0), motor ligado, parado:** Carro/Motor/Home/Viagem devem mostrar CAN (velocidade, hodômetro, temp. externa) **e** OBD (rpm, MAP, IAT, temp. motor) juntos, com origem e idade. Anotar frequência de "vencido" no rpm (esperado < 10% do tempo) e o tempo até a temp. do motor aparecer (≈20–45 s). Logcat `308os.obd`: `reinitCount` (esperado 0 parado), lista de "PIDs não suportados" (esperado 0110/012F/0142/0146). Desligar o adaptador BT 30 s e religar → reconexão sozinha.
@@ -107,7 +107,7 @@ Falhas: registrar a mensagem que aparece na tela (o guarda explica a recusa) e o
 7. **AA pendentes:** toque nas bordas, Google Maps, voz (diálogo de mic na autoconexão, 1×), dia/noite, replug do cabo, ligar o carro com o celular plugado (boot frio), reiniciar o Shell no meio da sessão (medir o tempo de handshake; antes ~50 s; log `stale USB bytes`).
 8. **Integração ≥ 30 min:** AA + OBD + bordo + música + navegação + troca de telas + DSP liga/desliga. No fim: `dumpsys meminfo br.os308.shell`, temperatura, ANRs, logcat → `diagnostics/session_<data>_field050/`.
 
-## Passo 3e — 0.4.0 Alpha (Field Test) — roteiro principal (≈45–60 min; carro parado, usuário no banco)
+## Passo 3e — HISTÓRICO (superado pelo 3f) — 0.4.0 Alpha (Field Test) (≈45–60 min; carro parado, usuário no banco)
 **Artefatos:** eval `br.os308.shell.eval` e launcher `br.os308.shell`, 0.4.0-alpha (versionCode 4), chave debug deste PC. Build em checkout limpo de `ffda921` (2026-12-04): eval `backups/apk/4_eval_641a1f4c5190.apk` SHA-256 `641A1F4C519075603AE79D221B0D6928264E6AB6AF67739E1EB84C1669AF94F4` (9,1 MB) · launcher `backups/apk/4_launcher_1fe41c1a937a.apk` SHA-256 `1FE41C1A937A3142A10FE9300ABE05508B1F83CEDD56C49105719A8870DBC344` (lista em `backups/apk/4_SHA256SUMS.txt`). Certificado = o do 0.2.0 (`7b38b249…b681`): atualiza por cima e reverte. Conferir o SHA antes de instalar. Fumaça no AVD API 25 (APK `-Pemu` sem .so): Shell abre, `:aa` sobe, kill do `:aa` → Home sem crash.
 **Reversão:** instalado hoje = launcher 0.2.0 (3d). Voltar = `adb -s <IP>:5555 install -r -d backups/apk/2_launcher_10def7a411ae.apk` (`docs/RELEASE.md` §4: `-d` só funciona em APK debuggable; mesma chave). O eval é app comum: remover com `adb uninstall br.os308.shell.eval` (só o app próprio).
 **Segurança:** testes interativos só com o carro parado; em movimento, só coleta passiva. Nada de flash, firmware, MCU, bootloader, partições, setprop, remount. `obd_ext_diag` (diagnóstico PSA/OBD ampliado) fica **DESLIGADO**. Sem sem-fio (Wi-Fi AA) neste teste.

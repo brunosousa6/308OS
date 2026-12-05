@@ -105,6 +105,84 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private int noDataPasses, timeoutPasses, reinitStreak, reinitCount, connFailures;
     private long nextReinitAt = SignalBank.NEVER, lastDataAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
 
+    // porta do SPP da GOC (campo 2026-12-05) e diagnóstico de vaga presa
+    /** Após N escritas iniciais seguidas esgotando o prazo, a vaga SPP da central é dada como presa. */
+    public static final int STUCK_SLOT_AFTER = 2;
+    public static final long STUCK_SLOT_BACKOFF_MS = 30_000;
+    public static final String STUCK_SLOT_DETAIL =
+            "vaga SPP da central presa — desligue e ligue o Bluetooth da central ou faça um ciclo de ignição";
+    private static final String WRITE_TIMEOUT_MARK = "tempo esgotado ao escrever";
+    private final GocSppGate gate = new GocSppGate();
+    private volatile McuStateSource mcuSource;
+    private volatile int stuckStreak;
+    private boolean firstWritePending;
+
+    /**
+     * Liga a porta do SPP da GOC (só adaptador Bluetooth real; ignorada em replay). Sem fonte (padrão) nada é bloqueado.
+     * A leitura roda na thread de coleta, a cada passada.
+     */
+    public void setMcuStateSource(McuStateSource s) { mcuSource = s; }
+
+    /** Vaga SPP dada como presa (≥ {@link #STUCK_SLOT_AFTER} primeiras escritas seguidas sem prazo)? */
+    public boolean sppSlotStuck() { return stuckStreak >= STUCK_SLOT_AFTER; }
+
+    /** Espera (ms) antes da próxima passada, conforme o status da última. */
+    public long nextWaitMs(String st) {
+        long wait = 50;                   // passada sem E/S (resposta instantânea): não girar a CPU
+        if ("transport_error".equals(st) || ("no_response".equals(st) && !ready)) {
+            wait = RECONNECT_BACKOFF_MS[Math.min(Math.max(connFailures - 1, 0), RECONNECT_BACKOFF_MS.length - 1)];
+            if (sppSlotStuck()) wait = Math.max(wait, STUCK_SLOT_BACKOFF_MS);
+        }
+        else if ("no_ecu".equals(st)) wait = 1000;
+        else if ("no_response".equals(st)) wait = 500;
+        else if ("standby".equals(st) || "waiting_goc".equals(st)) wait = 1000;
+        return wait;
+    }
+
+    /**
+     * Antes de qualquer connect: central em espera (mcu_state != 1) fecha o transporte; graça após acordar não abre socket.
+     * Chamado com o lock de {@link #snapshot}. true = bloqueado (lastInfo já atualizado).
+     */
+    private boolean gateBlocked() {
+        McuStateSource src = mcuSource;
+        if (src == null || replay) return false;
+        long now = clock.nowMs();
+        long genBefore = gate.generation();
+        Integer st;
+        try { st = src.mcuState(); } catch (RuntimeException ex) { st = null; }
+        gate.onMcuState(st, now, src.uptimeMs());
+        if (gate.generation() != genBefore) stuckStreak = 0;   // ciclo de ACC: a GOC reiniciou, a vaga foi devolvida
+        if (gate.canConnect(now)) return false;
+        stuckStreak = 0;
+        boolean standby = gate.mustClose();
+        if (ready || standby) {            // central em espera/acordando: devolve o socket para a GOC reiniciar limpa
+            ready = false;
+            transport.close();
+        }
+        lastInfo = new ObdInfo(transport.describe(), standby ? "standby" : "waiting_goc", gate.reason(), session.adapterId(),
+                new ArrayList<String>(), new LinkedHashMap<String, String>(), new ArrayList<>(session.initWarnings()));
+        logTransition(standby ? "standby" : "waiting_goc", gate.reasonKey());
+        publish(true);
+        return true;
+    }
+
+    /** Espera em fatias de 1 s quando a porta está ligada; acorda cedo se o ciclo de ACC mudar o estado da central. */
+    private void sleepWatching(long ms) throws InterruptedException {
+        McuStateSource src = mcuSource;
+        if (src == null || ms <= 1000) { Thread.sleep(ms); return; }
+        long gen = gate.generation();
+        long end = clock.nowMs() + ms;
+        while (true) {
+            long rem = end - clock.nowMs();
+            if (rem <= 0) return;
+            Thread.sleep(Math.min(1000, rem));
+            Integer st;
+            try { st = src.mcuState(); } catch (RuntimeException ex) { st = null; }
+            gate.onMcuState(st, clock.nowMs(), src.uptimeMs());
+            if (gate.generation() != gen) { stuckStreak = 0; return; }
+        }
+    }
+
     public void attachExtendedDiag(ExtendedDiag e) { ext = e; }
 
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
@@ -314,13 +392,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     android.util.Log.w(LOG_TAG, "passada falhou: " + ex);
                     st = "transport_error";
                 }
-                long wait = 50;                   // passada sem E/S (resposta instantânea): não girar a CPU
-                if ("transport_error".equals(st) || ("no_response".equals(st) && !ready))
-                    wait = RECONNECT_BACKOFF_MS[Math.min(Math.max(connFailures - 1, 0), RECONNECT_BACKOFF_MS.length - 1)];
-                else if ("no_ecu".equals(st)) wait = 1000;
-                else if ("no_response".equals(st)) wait = 500;
+                long wait = nextWaitMs(st);
                 try {
-                    Thread.sleep(wait);
+                    sleepWatching(wait);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                     break;
@@ -334,10 +408,27 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private void ensureReady() {
         if (ready) return;
         resetConnectionState();
+        firstWritePending = false;
         transport.open();
+        firstWritePending = true;          // connect confirmado: a 1ª escrita (ATZ) revela vaga SPP presa na GOC
         session.init();
+        firstWritePending = false;
+        stuckStreak = 0;
         lastInitAt = clock.nowMs();
         ready = true;
+    }
+
+    /** Falha de transporte logo após um connect "bem-sucedido": prazo da 1ª escrita esgotado conta para vaga presa. */
+    private String onTransportFailure(String msg) {
+        boolean firstWriteTimeout = firstWritePending && msg != null && msg.contains(WRITE_TIMEOUT_MARK);
+        firstWritePending = false;
+        if (firstWriteTimeout) stuckStreak++;
+        else if (msg == null || !msg.contains("nao foi possivel conectar")) stuckStreak = 0;
+        if (sppSlotStuck()) {
+            android.util.Log.w(LOG_TAG, "vaga SPP presa (" + stuckStreak + " primeiras escritas seguidas sem prazo): " + msg);
+            return STUCK_SLOT_DETAIL + " [" + msg + "]";
+        }
+        return msg;
     }
 
     private void resetConnectionState() {
@@ -383,6 +474,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (transport == null) return null;
         synchronized (lock) {
             passWall = nowMs;
+            if (gateBlocked()) return last;
             List<String> okPids = new ArrayList<>();
             Map<String, String> failed = new LinkedHashMap<>();
             String status = "ok", detail = null;
@@ -448,10 +540,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 status = "no_response";
                 detail = ex.getMessage();
                 ready = false;
+                firstWritePending = false;
+                stuckStreak = 0;                 // a escrita passou: não é vaga presa
                 onConnFailure();
             } catch (ObdException.Transport ex) {
                 status = "transport_error";
-                detail = ex.getMessage();
+                detail = onTransportFailure(ex.getMessage());
                 ready = false;
                 transport.close();
                 onConnFailure();
@@ -468,7 +562,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     ExtendedDiag.clearLatest();
                 } catch (ObdException.Transport ex) {
                     status = "transport_error";
-                    detail = ex.getMessage();
+                    detail = onTransportFailure(ex.getMessage());
                     ready = false;
                     transport.close();
                     onConnFailure();
