@@ -4,6 +4,12 @@
 
 ## [Não lançado]
 
+## [0.5.2-alpha] — 2026-12-05 (versionCode 15)
+APK launcher `912ad2087b17afc6f9948d9ce14ce2d265c370d9435099a2c57fa310dc6fd4ec` · eval `9b0c3c3eea81b51902055bd1cc82fbd4193555421ba9b3157fdee69e89f61cfb` (`backups/apk/15_*`; hashes exatos em `15_SHA256SUMS.txt`).
+### Corrigido (campo 2026-12-05 14:30–14:45, dirigindo)
+- **OBD: "UNABLE TO CONNECT" não disparava reinit do ELM.** O status `no_ecu` não contava para as 3 passadas sem dado; com o motor ligado o ELM ficou 2,5 min em `UNABLE TO CONNECT` e o primeiro ATZ trouxe os dados na hora. Agora conta como passada sem dado (mesmo cooldown de 60 s).
+- **OBD: reconexão prematura após a GOC fechar o socket prendia a vaga SPP.** Às 14:41:13 o `gocsdk_xr829` da NWD caiu (SIGSEGV, `strlen(NULL)` na `spp_socket_thread`) no início de uma ligação HFP com o SPP do OBD aberto; reiniciou sozinho e só ficou pronto 8 s depois. O app reconectou 1 s após o `Broken pipe` (`sppAppInst == NULL`) e a vaga ficou presa (`all clients are connected`). Agora, depois de `Broken pipe`, a reconexão espera `GOC_RESTART_GRACE_MS` = 15 s (uma vez).
+
 ## [0.5.1-alpha] — 2026-12-05 (versionCode 14)
 APK launcher `b7139b4f0dd76a548349f10576e1d4f30bdb02b01511b73d222ad2cc8c2b1180` · eval `9e9c6fe9a9bd8e7db52ac11903558525e5a77ac3cd305f9dd4ec36a2a212576e` (`backups/apk/14_*`, chave debug deste PC).
 ### Corrigido

@@ -1,6 +1,11 @@
 # SESSION_HANDOFF
 
-## Campo 2026-12-05 10:10–10:45 (conta nova) — LER PRIMEIRO
+## Campo 2026-12-05 14:30–14:50 (dirigindo) — LER PRIMEIRO
+- Pronta e NÃO instalada: **0.5.2-alpha vc 15** `backups/apk/15_launcher_912ad2087b17.apk` (OBD: reinit em UNABLE TO CONNECT; graça 15 s após Broken pipe). Instalar com o carro parado (`adb install -r`), depois retomar o 3f passos 2–8.
+- Crash do `gocsdk_xr829` da NWD numa ligação HFP com SPP aberto (tombstone em `diagnostics/session_20261205_field050b/`). Vaga SPP presa desde 14:41 → libera com ciclo de ignição.
+- Conferir botões de navegação do Android visíveis sobre o AA (canto superior esquerdo).
+
+## Campo 2026-12-05 10:10–10:45 (conta nova)
 - Instalada **0.5.1-alpha vc 14** (`backups/apk/14_launcher_b7139b4f0dd7.apk`); rollback 0.4.7 = `11_launcher_e5998b4f9d8a.apk` (conferido), 0.5.0 = `13_launcher_3e2fa71b5066.apk`.
 - CI verde; revisão feita e corrigida. Evidências: `diagnostics/session_20261205_field050/` (logcat contínuo, telas, patches).
 - OBD: vaga SPP da GOC presa desde o acordar de 10:06 (causa no STATUS). Liberta só com reinício da GOC (ciclo de ignição/BT). 0.5.1 tem `GocSppGate` → validar no próximo liga.

@@ -112,6 +112,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public static final String STUCK_SLOT_DETAIL =
             "vaga SPP da central presa — desligue e ligue o Bluetooth da central ou faça um ciclo de ignição";
     private static final String WRITE_TIMEOUT_MARK = "tempo esgotado ao escrever";
+    /**
+     * "Broken pipe" = a GOC fechou o nosso socket (queda do SPP ou reinício do gocsdk_xr829). Campo 2026-12-05 14:41: o
+     * daemon caiu (SIGSEGV) e só ficou pronto 8 s depois; reconectar antes (sppAppInst == NULL) prendeu a vaga SPP até o
+     * ciclo de ignição. A próxima reconexão espera esta graça (uma vez).
+     */
+    public static final long GOC_RESTART_GRACE_MS = 15_000;
+    private static final String PEER_CLOSED_MARK = "Broken pipe";
+    private boolean peerClosed;
     private final GocSppGate gate = new GocSppGate();
     private volatile McuStateSource mcuSource;
     private volatile int stuckStreak;
@@ -132,6 +140,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if ("transport_error".equals(st) || ("no_response".equals(st) && !ready)) {
             wait = RECONNECT_BACKOFF_MS[Math.min(Math.max(connFailures - 1, 0), RECONNECT_BACKOFF_MS.length - 1)];
             if (sppSlotStuck()) wait = Math.max(wait, STUCK_SLOT_BACKOFF_MS);
+            if (peerClosed) {
+                peerClosed = false;
+                wait = Math.max(wait, GOC_RESTART_GRACE_MS);
+            }
         }
         else if ("no_ecu".equals(st)) wait = 1000;
         else if ("no_response".equals(st)) wait = 500;
@@ -422,6 +434,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private String onTransportFailure(String msg) {
         boolean firstWriteTimeout = firstWritePending && msg != null && msg.contains(WRITE_TIMEOUT_MARK);
         firstWritePending = false;
+        if (msg != null && msg.contains(PEER_CLOSED_MARK)) {
+            peerClosed = true;
+            android.util.Log.w(LOG_TAG, "a central fechou o socket SPP; reconexao so apos " + GOC_RESTART_GRACE_MS / 1000 + " s");
+        }
         if (firstWriteTimeout) stuckStreak++;
         else if (msg == null || !msg.contains("nao foi possivel conectar")) stuckStreak = 0;
         if (sppSlotStuck()) {
@@ -591,7 +607,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             timeoutPasses = 0;
             reinitStreak = 0;
         } else if (attempts > 0) {
-            if (status.equals("no_data")) noDataPasses++;                 // NO DATA em tudo: ECU/ELM mudo
+            // NO DATA em tudo ou UNABLE TO CONNECT: ECU/ELM mudo. Campo 2026-12-05: no_ecu não contava e o ELM ficou
+            // 2,5 min em UNABLE TO CONNECT com o motor ligado; o primeiro ATZ trouxe os dados na hora.
+            if (status.equals("no_data") || status.equals("no_ecu")) noDataPasses++;
             else if (status.equals("no_response")) timeoutPasses++;       // timeouts seguidos: link/ELM travado
         }
         if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && reinitAllowed(now)) {

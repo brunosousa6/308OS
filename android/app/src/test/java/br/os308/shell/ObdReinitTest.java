@@ -40,6 +40,63 @@ public class ObdReinitTest {
         assertEquals(1, p.reinitCount());
     }
 
+    /**
+     * Campo 2026-12-05 14:33–14:35 (dirigindo): depois de o adaptador cair e voltar, toda passada deu "UNABLE TO CONNECT"
+     * por 2,5 min sem nenhum reinit (status no_ecu não contava); o primeiro ATZ que aconteceu trouxe os dados na hora.
+     */
+    @Test
+    public void unableToConnectPassesAlsoTriggerReinit() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        car.muteReply = "SEARCHING...\rUNABLE TO CONNECT";
+        car.allNoData = true;
+        for (int i = 1; i < Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT; i++) {
+            p.snapshot(0);
+            assertEquals("no_ecu", p.lastInfo().status);
+            assertEquals("ainda não: " + i + " passada(s)", 0, p.reinitCount());
+        }
+        p.snapshot(0);
+        assertEquals(1, p.reinitCount());
+        assertEquals(0, car.closes);                     // socket mantido
+        p.snapshot(0);                                   // ATZ recuperou
+        assertTrue(p.lastInfo().status, p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));
+    }
+
+    /**
+     * Campo 2026-12-05 14:41: o gocsdk_xr829 caiu (SIGSEGV) e reiniciou; o app reconectou 1 s depois do "Broken pipe",
+     * antes de o SPP da GOC terminar o init (sppAppInst == NULL, pronto 8 s depois), e a vaga ficou presa
+     * ("all clients are connected"). Depois de "Broken pipe" a reconexão espera a graça de reinício da GOC.
+     */
+    @Test
+    public void brokenPipeWaitsGocRestartGraceBeforeReconnect() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        car.linkDownMsg = "falha de escrita: java.io.IOException: Broken pipe";
+        car.linkDown = true;
+        p.snapshot(0);
+        assertEquals("transport_error", p.lastInfo().status);
+        assertTrue(p.nextWaitMs("transport_error") >= Obd2VehicleProvider.GOC_RESTART_GRACE_MS);
+        car.linkDown = false;
+        p.snapshot(0);                                   // reconectou depois da graça
+        assertTrue(p.lastInfo().status, p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));
+        assertTrue("graça só vale uma vez", p.nextWaitMs("transport_error") < Obd2VehicleProvider.GOC_RESTART_GRACE_MS);
+    }
+
+    @Test
+    public void otherTransportErrorsKeepShortBackoff() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        car.linkDown = true;                             // "socket caiu (teste)": não é a GOC fechando
+        p.snapshot(0);
+        assertTrue(p.nextWaitMs("transport_error") < Obd2VehicleProvider.GOC_RESTART_GRACE_MS);
+    }
+
     @Test
     public void cooldownOf60sBetweenReinits() {
         FakeMono clk = new FakeMono();

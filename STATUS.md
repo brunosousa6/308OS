@@ -95,6 +95,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ## Diário
 
 
+### 2026-12-05 14:30–14:50 — CAMPO (dirigindo, AA+Waze): OBD na estrada, crash do BT da NWD, 0.5.2 pronta
+- Central 0.5.1 (vc 14), conectada por ADB Wi-Fi (10.170.112.34); usuário dirigindo → só coleta passiva. Logcat contínuo e tombstone em `diagnostics/session_20261205_field050b/` (fora do Git; contém nome do celular/MAC).
+- **Confirmado:** `GocSppGate` funcionou (o OBD conectou sozinho depois de acordar); leitura OBD estável 14:30–14:31 (~880 rpm parado, 58 km/h depois); reconexão sozinha após o adaptador cair do BT (14:31:54 → dados de novo).
+- **Defeito 1 (nosso):** `UNABLE TO CONNECT` (status `no_ecu`) não contava para o reinit do ELM → 2,5 min sem dados com motor ligado; o primeiro ATZ resolveu na hora. Corrigido (conta como passada sem dado).
+- **Defeito 2 (NWD + nosso):** 14:41:13 o `gocsdk_xr829` caiu (SIGSEGV, `strlen(NULL)` na `spp_socket_thread`) no início de uma ligação HFP com o SPP do OBD aberto. O daemon reiniciou e só ficou pronto 8 s depois; o app reconectou após 1 s e prendeu a vaga SPP (`all clients are connected`, OBD parado até ciclo de ignição/BT). Corrigido do nosso lado: graça de 15 s após `Broken pipe`. O crash em si é da NWD (provável: ligação + SPP ativos) — **provável**, 1 ocorrência.
+- Padrão observado (não verificado): após cada reinit o ELM responde 30–60 s e volta a NO DATA em tudo; reinits a cada ~60 s mantêm dados parciais.
+- **0.5.2-alpha (vc 15)** gerada: launcher `912ad2087b17…` (`backups/apk/15_*`), 801 testes JVM OK, lint OK. **Não instalada** (carro em movimento). Instalar com o carro parado; o ciclo de ignição libera a vaga presa.
+- Visto na tela: botões de navegação do Android (voltar/início/recentes) pequenos no canto superior esquerdo sobre o AA — conferir imersão.
+
 ### 2026-12-05 10:10–10:45 — CAMPO (conta nova): CI corrigido, revisão, 0.5.0 → 0.5.1 instalada; causa da vaga SPP presa
 - **Instalado:** 0.5.1-alpha vc 14 (`b7139b4f…1180`) às 10:43; antes 0.5.0 vc 13 (10:25) sobre a 0.4.7 vc 11 (MD5 igual ao rollback `11_launcher_e5998b4f9d8a.apk`). Eval 0.5.0 testado antes (abre, sem crash) e removido. HOME = 308 OS.
 - **CI:** `SignalBank` faltava no `compileShellPure` (nwdsim); `:aaengine`/`:audiodsp` entraram em testes e lint; **CI verde** no GitHub (checkout limpo). Falha intermediária = rede (org.json), não código.

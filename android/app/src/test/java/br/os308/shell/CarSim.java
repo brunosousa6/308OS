@@ -30,8 +30,12 @@ final class CarSim extends ElmTransport {
     /** Tudo NO DATA (ELM/ECU mudo); ATZ restaura se {@link #atzRestores}. */
     volatile boolean allNoData;
     boolean atzRestores = true;
+    /** Resposta enquanto {@link #allNoData}: "NO DATA" ou, p.ex., "SEARCHING...\rUNABLE TO CONNECT" (campo 2026-12-05). */
+    String muteReply = "NO DATA";
     /** Próximas aberturas/envios lançam erro de transporte enquanto true. */
     volatile boolean linkDown;
+    /** Mensagem do erro de escrita enquanto {@link #linkDown} (campo: "Broken pipe" = a GOC fechou o socket). */
+    volatile String linkDownMsg = "socket caiu (teste)";
     volatile int closes, opens;
     private final Random rnd = new Random(308);
     private final Deque<byte[]> out = new ArrayDeque<>();
@@ -47,7 +51,7 @@ final class CarSim extends ElmTransport {
     @Override public void close() { closes++; }
 
     @Override protected void writeRaw(byte[] data) {
-        if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport("socket caiu (teste)");
+        if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport(linkDownMsg);
         String cmd = new String(data, StandardCharsets.US_ASCII).trim();
         sent.add(cmd);
         if (timeoutCmds.contains(cmd)) { clk.advance(timeoutCostMs); return; }
@@ -57,7 +61,7 @@ final class CarSim extends ElmTransport {
             a = cmd.equals("ATZ") ? "ELM327 v1.5" : cmd.equals("ATDPN") ? "A0" : "OK";
             if (cmd.equals("ATZ") && atzRestores) allNoData = false;
         } else if (allNoData) {
-            a = "NO DATA";
+            a = muteReply;
         } else {
             a = answers.get(cmd);
             if (a == null || (noDataRate > 0 && !cmd.startsWith("0100") && !cmd.startsWith("0120") && !cmd.startsWith("0140")
