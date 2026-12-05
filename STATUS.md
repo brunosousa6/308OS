@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+
+### 2026-12-05 10:10–10:45 — CAMPO (conta nova): CI corrigido, revisão, 0.5.0 → 0.5.1 instalada; causa da vaga SPP presa
+- **Instalado:** 0.5.1-alpha vc 14 (`b7139b4f…1180`) às 10:43; antes 0.5.0 vc 13 (10:25) sobre a 0.4.7 vc 11 (MD5 igual ao rollback `11_launcher_e5998b4f9d8a.apk`). Eval 0.5.0 testado antes (abre, sem crash) e removido. HOME = 308 OS.
+- **CI:** `SignalBank` faltava no `compileShellPure` (nwdsim); `:aaengine`/`:audiodsp` entraram em testes e lint; **CI verde** no GitHub (checkout limpo). Falha intermediária = rede (org.json), não código.
+- **Revisão (code-reviewer):** 0 crítico; 3 importantes corrigidos (relógio de parede no merger do CarInfo; player com vários codecs em USB lento; teardown do `:aa` na main) + 6 menores. Testes: app 1596 (eval+launcher), nwdsim 136, aaengine 29, audiodsp 60, Python 261, PowerShell 184/184, lint OK.
+- **[K2001N] Causa confirmada da vaga SPP presa:** 10:06:02 ACC acorda (`mcu_state` 0→1) → 10:06:05 GOC reinicia → 10:06:10 app conecta → `connect_spp error: sppAppInst == NULL` (SPP da GOC só pronto 10:06:13) → daí em diante `all clients are connected`. **Fechamento limpo (`ObdReleaseReceiver`) NÃO devolve a vaga (refutado 10:21).** Correção `GocSppGate` (0.5.1): fecha com `mcu_state`≠1, espera 20 s após acordar; detector de vaga presa **confirmado em campo** 10:43:36 (mensagem + backoff 30 s).
+- **AA:** recuperação após reinstalação ≈55 s (4 handshakes `Invalid cleartext handshake header`, 6,5 MB de bytes velhos drenados) — igual ao histórico; reinstalação mata o processo sem ByeBye.
+- **Não feito (usuário dirigindo, depois desligou):** bordo OBD medido, carroceria, Raise 0x33–0x35, DSP A/B, integração 30 min. **Próximo liga:** conferir no `308os.obd` "standby"/"waiting_goc" e conexão OK sem `all clients`; seguir 3f passos 2–8.
+
 ### 2026-12-05 (offline) — P0 da diretriz nova: computador de bordo/veículo + Audio DSP próprio
 - Diretriz do usuário registrada como Complemento 3 (`docs/DIRETRIZES_ESTEIRA.md`). OBD USB retirado (só ELM327 BT); parcial em `C:/308OS_ext/parked_obd_usb_20261205`.
 - **Latências reais** (logs de 2026-12-04, após ATAT0+ATST7D): ~420 ms/PID (p90 ~580), NO DATA ~25% intermitente; 0110 (MAF), 012F, 0142, 0146 nunca respondem.

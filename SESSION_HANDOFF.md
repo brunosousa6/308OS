@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## Campo 2026-12-05 10:10–10:45 (conta nova) — LER PRIMEIRO
+- Instalada **0.5.1-alpha vc 14** (`backups/apk/14_launcher_b7139b4f0dd7.apk`); rollback 0.4.7 = `11_launcher_e5998b4f9d8a.apk` (conferido), 0.5.0 = `13_launcher_3e2fa71b5066.apk`.
+- CI verde; revisão feita e corrigida. Evidências: `diagnostics/session_20261205_field050/` (logcat contínuo, telas, patches).
+- OBD: vaga SPP da GOC presa desde o acordar de 10:06 (causa no STATUS). Liberta só com reinício da GOC (ciclo de ignição/BT). 0.5.1 tem `GocSppGate` → validar no próximo liga.
+- Pendente do 3f: passos 2–8 (bordo medido, carroceria, Raise, rotas de áudio, DSP A/B, AA, integração 30 min).
+
 ## 2026-12-05 (offline) — P0 bordo + Audio DSP — LER PRIMEIRO
 - Diretriz vigente: `docs/DIRETRIZES_ESTEIRA.md` **Complemento 3** (P0: bordo/veículo e Audio DSP; OBD só Bluetooth). Fila: `TASKS.md` seção P0.
 - Feito e commitado (testes completos OK): bordo por sinal + agendador + CAN/OBD juntos + carroceria + ré imediata; `:audiodsp`; DSP no AA e no player; Audio Studio; correções AA. Detalhes no topo do Diário do `STATUS.md`.
