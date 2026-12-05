@@ -1,0 +1,14 @@
+{
+  "schema": "308os.rom-profile/1",
+  "name": "leve",
+  "applied": false,
+  "_label": "PERFIL DE CONFIGURAÇÃO — NADA APLICADO. Nenhuma imagem é gerada a partir deste arquivo sem ADR novo e lista aprovada (docs/firmware/ROM71_DEPENDENCY_MAP.md).",
+  "intent": "Perfil conservador: só o que o usuário declarou não usar e foi medido. Preferir desativação reversível na central (abordagem 1 do spec 2026-12-02) antes de qualquer remoção da imagem.",
+  "base_recipe": "rom/308os-7.1-0.2.json",
+  "keep_all_classes": ["ESSENCIAL", "NECESSARIO_308OS", "DESCONHECIDO"],
+  "candidates": [
+    {"package": "com.android.chrome", "path": "system/app/Chrome/Chrome.apk", "action": "disable_reversible", "evidence": "usuário usa só Play, Android Auto, música BT e rádio; ~241 MB RSS somado com YouTube em 2026-11-29 (spec rom-enxuta, medição de campo)", "evidence_level": "confirmado (declaração do usuário + medição); dependência de terceiros: não verificado", "gate": "teste na central com reversão testada"},
+    {"package": "com.google.android.youtube", "path": "system/app/YouTube.apk", "action": "disable_reversible", "evidence": "idem Chrome", "evidence_level": "confirmado (declaração do usuário + medição); dependência de terceiros: não verificado", "gate": "teste na central com reversão testada"}
+  ],
+  "forbidden": ["remove_app em imagem real sem ADR", "pm uninstall", "qualquer pacote REQUIRED_PACKAGES do toolkit (toolkit/fwlib/required.py)", "framework, boot, recovery, bootloader, env, carconfig, nwdprivate, MCU"]
+}

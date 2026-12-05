@@ -38,3 +38,10 @@
 - Depende de WSL ou outro Linux com e2fsprogs. Ubuntu instalado no WSL em 2026-11-30, com autorização do usuário ("pode instalar o que for necessário"); e2fsprogs 1.47.2.
 - O `e2fsck -fn` do `system.img` original acusa só "Padding at end of inode bitmap is not set" (artefato do `make_ext4fs`; estado `clean`). O script tolera esse aviso; a candidata pode ter o mesmo ou nenhum, nunca um novo.
 - Fora do alfa e em ADRs futuros: correção do GPS (driver `gps.zkwAT6558R.so` em `/dev/ttyS2`), debloat (Chrome, YouTube) e desativar o launcher NWD.
+
+## Adendo 2026-12-05 noite — candidata 0.2 (decisões do arquiteto, revisáveis)
+- **Local do app:** `/system/app` (não `priv-app`). Menor privilégio; o manifesto só pediria `READ_LOGS` (nível 0x32), que o 308 OS não precisa para operar. Substitui o item 4 deste ADR. Receita: `rom/308os-7.1-0.2.json` + `rom/inject.sh` (parametrizada por APK; restaura `security.selinux`, modos de 16 bits corretos). A alfa antiga perdia o xattr SELinux nos inodes novos: **não usar a alfa como base**.
+- **APK da candidata:** 0.5.1-alpha (vc 14), o que já rodou no carro; a 0.5.2 nunca foi instalada e misturaria o ensaio gravar/voltar com troca de app.
+- **Piso de versão:** com o app em `/system`, um `adb install -r -d` de versão menor que a do sistema (vc 14) provavelmente não sobrevive ao reboot (não verificado). A reversão de app passa a ser: versão ≥ vc 14 por `install -r`, ou restaurar o `system` original. `ROLLBACK.md` da candidata e runbook devem refletir isso antes de qualquer gravação.
+- **`persist.nwd.launcher.default=br.os308.shell`:** mantido na candidata (após limpar `/data` o Shell continua HOME); reverte com o `system` original. Reavaliar no portão de gravação.
+- Gravação continua bloqueada pelos portões 2 e 4 deste ADR (recuperação comprovada + autorização expressa).

@@ -1,0 +1,21 @@
+{
+  "schema": "308os.rom-profile/1",
+  "name": "minimo",
+  "applied": false,
+  "_label": "PERFIL DE CONFIGURAÇÃO — NADA APLICADO. TODOS OS CANDIDATOS ALÉM DO PERFIL 'leve' SÃO HIPÓTESE (lote 3 do spec 2026-12-02): sem medição e sem teste na central. Não gerar imagem a partir deste arquivo sem ADR novo, lista aprovada e reversão testada.",
+  "intent": "Perfil mais agressivo: leve + componentes NWD de entretenimento/publicidade que o usuário não relatou usar. Mantém tudo que o Shell referencia no código, GMS (Play/Android Auto), teclado e o launcher NWD como reserva de HOME.",
+  "base_recipe": "rom/308os-7.1-0.2.json",
+  "extends": "leve",
+  "keep_all_classes": ["ESSENCIAL", "NECESSARIO_308OS"],
+  "candidates": [
+    {"package": "com.nwd.dvd", "path": "system/app/com.nwd.dvd/com.nwd.dvd.apk", "action": "disable_reversible", "evidence": "hipótese do lote 3; presença de leitor de DVD na central: não verificado", "evidence_level": "não verificado", "gate": "idem"},
+    {"package": "com.nwd.tv", "path": "system/app/com.nwd.tv/com.nwd.tv.apk", "action": "disable_reversible", "evidence": "hipótese do lote 3", "evidence_level": "não verificado", "gate": "idem"},
+    {"package": "com.nwd.preview360", "path": "system/app/com.nwd.360perview/com.nwd.360perview.apk", "action": "disable_reversible", "evidence": "hipótese do lote 3; relação com a câmera de ré (com.nwd.backcar) não verificada", "evidence_level": "não verificado", "gate": "idem; NUNCA mexer em com.nwd.backcar (ré)"}
+  ],
+  "blocked_by_guard": [
+    {"package": "com.nwd.carad.service", "note": "lote 3 do spec (publicidade?) — função real não verificada; está em REQUIRED_PACKAGES (toolkit/fwlib/required.py): só entra após análise de bind e ajuste auditado da guarda"},
+    {"package": "com.nwd.carstore.service", "note": "lote 3 do spec — idem"},
+    {"package": "com.nwd.guidebookskin", "note": "lote 3 do spec (manual do veículo?) — idem"}
+  ],
+  "forbidden": ["remove_app em imagem real sem ADR", "pm uninstall", "com.nwd.backcar e qualquer pacote ligado à câmera de ré", "framework, boot, recovery, bootloader, env, carconfig, nwdprivate, MCU"]
+}
