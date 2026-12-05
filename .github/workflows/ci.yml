@@ -54,9 +54,9 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Testes JVM (eval, launcher, nwdsim)
-        run: ./gradlew --no-daemon testEvalDebugUnitTest testLauncherDebugUnitTest :nwdsim:testCanDebugUnitTest :nwdsim:testBtDebugUnitTest :nwdsim:testSettingDebugUnitTest :nwdsim:testRadioDebugUnitTest
+        run: ./gradlew --no-daemon testEvalDebugUnitTest testLauncherDebugUnitTest :nwdsim:testCanDebugUnitTest :nwdsim:testBtDebugUnitTest :nwdsim:testSettingDebugUnitTest :nwdsim:testRadioDebugUnitTest :aaengine:testDebugUnitTest :audiodsp:testDebugUnitTest
       - name: Lint (falha só em problema novo; baseline versionada)
-        run: ./gradlew --no-daemon lintEvalDebug lintLauncherDebug :nwdsim:lintCanDebug :nwdsim:lintBtDebug :nwdsim:lintSettingDebug :nwdsim:lintRadioDebug
+        run: ./gradlew --no-daemon lintEvalDebug lintLauncherDebug :nwdsim:lintCanDebug :nwdsim:lintBtDebug :nwdsim:lintSettingDebug :nwdsim:lintRadioDebug :aaengine:lintDebug :audiodsp:lintDebug
       - name: APKs debug (eval e launcher)
         run: ./gradlew --no-daemon assembleEvalDebug assembleLauncherDebug
       - name: SHA-256 dos APKs

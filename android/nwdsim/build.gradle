@@ -48,6 +48,7 @@ def shellPure = tasks.register('compileShellPure', JavaCompile) {
         include 'br/os308/shell/vehicle/NwdDoorDecode.java'
         include 'br/os308/shell/vehicle/VehicleBodyState.java'
         include 'br/os308/shell/vehicle/VehicleSnapshot.java'
+        include 'br/os308/shell/vehicle/SignalBank.java'
         include 'br/os308/shell/vehicle/Consumption.java'
         include 'br/os308/shell/vehicle/NwdCanDecode.java'
         include 'br/os308/shell/vehicle/NwdTxGuard.java'
