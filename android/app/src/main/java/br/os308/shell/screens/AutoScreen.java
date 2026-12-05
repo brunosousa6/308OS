@@ -19,6 +19,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.projection.AaMicPermission;
 import br.os308.shell.projection.AaViewport;
 import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.OpenHeadunitProjection;
@@ -66,8 +67,6 @@ public final class AutoScreen extends Screen {
             handler.postDelayed(this, 1000);
         }
     };
-
-    private static final int REQ_MIC = 3082;
 
     public AutoScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -126,9 +125,12 @@ public final class AutoScreen extends Screen {
         LinearLayout actions = ui.row();
         connectBtn = ui.button("Conectar", true, v -> {
             // motor embutido: microfone do AA precisa de RECORD_AUDIO em runtime (API 23+); negado => sessão segue sem mic
-            if (hub.active() instanceof EmbeddedAaProjection && Build.VERSION.SDK_INT >= 23
-                    && host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            if (hub.active() instanceof EmbeddedAaProjection) {
+                int sdk = Build.VERSION.SDK_INT;
+                boolean granted = sdk < 23 || host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                if (AaMicPermission.get().shouldRequestManual(sdk, granted)) {
+                    host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AaMicPermission.REQ_CODE);
+                }
             }
             if (hub.active() instanceof EmbeddedAaProjection) br.os308.shell.projection.AaAutoConnect.get().onManualConnect();
             hub.active().connect();

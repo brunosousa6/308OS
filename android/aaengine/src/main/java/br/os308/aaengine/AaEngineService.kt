@@ -116,7 +116,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
         override fun connectUsb() { scope.launch { desired = true; attempt = 0; updateForeground(); scanUsb() } }
 
-        override fun disconnect() { scope.launch { desired = false; reconnect.cancel(); comm.disconnect(isUserExit = true); updateForeground() } }
+        override fun disconnect() { scope.launch { desired = false; reconnect.cancel(); endSessionPolitely(); updateForeground() } }
 
         override fun suspendForReverse(on: Boolean) = scope.launch { setSuspend(EngineState.SUSPEND_REVERSE, on) }.let { }
 
@@ -150,11 +150,35 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         usbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         permReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         synchronized(lock) { app.videoDecoder.setSurface(null); surface = null }
-        try { comm.disconnect(isUserExit = true) } catch (_: Exception) {}
+        // Campo 2026-12-04: sessão não encerrada deixa o celular despejando vídeo velho. ByeByeRequest primeiro (janela curta),
+        // só então destroy(): ele cancela o escopo do CommManager e o processo :aa pode morrer logo após o onDestroy.
+        endSessionPolitely()
+        awaitByeBye()
         comm.destroy()
         callbacks.kill()
         scope.cancel()
         super.onDestroy()
+    }
+
+    // ---- encerramento (ByeByeRequest do AAP) ------------------------------------------------------------------------------
+
+    /**
+     * Encerra a sessão pedindo ao telefone que feche o lado dele: CommManager.disconnect(sendByeBye = true) manda o
+     * ByeByeRequest (USER_SELECTION, o único motivo que o código do OHU usa aqui; ~150 ms de espera na AapTransport.stop).
+     * Sem sessão não faz nada. Queda física (USB removido) NÃO passa por aqui: não há por onde enviar.
+     */
+    private fun endSessionPolitely() {
+        try { comm.disconnect(sendByeBye = true, isUserExit = true, honorKillOnDisconnect = false) }
+        catch (e: Exception) { AppLog.w("AaEngineService: encerrar sessão: ${e.message}") }
+    }
+
+    /** Espera curta e LIMITADA pelo ByeBye antes de destruir o CommManager (onDestroy, thread principal). */
+    private fun awaitByeBye() {
+        try {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(ByeByePolicy.WAIT_MS) { comm.awaitDisconnectComplete() }
+            }
+        } catch (e: Exception) { AppLog.w("AaEngineService: espera do ByeBye: ${e.message}") }
     }
 
     // ---- estado ----------------------------------------------------------------------------------------------------------

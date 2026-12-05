@@ -1291,6 +1291,7 @@ class AapTransport(
             var transportError = false
             var draining = isUsb
             var drained = 0
+            var lastDrainDataMs = -1L
             // Keep one reader from the pre-request drain through version retries. Even the
             // initial idle gap can split a stale packet; discarding its prefix loses alignment.
             val frames = HandshakeFrameReader(SystemClock::elapsedRealtime, if (isUsb) 100 else 1,
@@ -1299,7 +1300,7 @@ class AapTransport(
                 val started = SystemClock.elapsedRealtime()
                 val count = connection.recvBlocking(bytes, length, timeout, false)
                 if (draining) {
-                    if (count > 0) drained += count
+                    if (count > 0) { drained += count; lastDrainDataMs = SystemClock.elapsedRealtime() }
                 } else {
                     waitedForPeer = true
                     if (count > 0) peerSentBytes = true
@@ -1312,14 +1313,17 @@ class AapTransport(
                 count
             }
             if (isUsb) {
-                // Drain old frames until the first idle read, at most 500 ms. Finish any
+                // Drain old frames until the first idle read, 500 ms at least. Finish any
                 // partial stale envelope later only for alignment, not as a reply to our
                 // request. Never drain TCP: its bytes belong to the new connection.
-                val drainDeadline = SystemClock.elapsedRealtime() + 500
+                // Field 2026-12-04: a phone still streaming a dead session never goes idle, so the
+                // window stretches (StaleUsbDrain, 3 s cap) while bytes keep arriving. Sends nothing.
+                val drainWindow = StaleUsbDrain.Window(SystemClock.elapsedRealtime())
                 try {
-                    while (!retired() && frames.readFrame(drainDeadline, stopOnIdle = true) != null) {
-                        // Complete cleartext frames predate our request; encrypted frames are
-                        // skipped inside the reader using the same bounded wire lengths.
+                    // Complete cleartext frames predate our request; encrypted frames are
+                    // skipped inside the reader using the same bounded wire lengths.
+                    StaleUsbDrain.drain(drainWindow, SystemClock::elapsedRealtime, { retired() }, { lastDrainDataMs }) { deadline ->
+                        frames.readFrame(deadline, stopOnIdle = true) != null
                     }
                 } catch (e: java.io.IOException) {
                     // Reopening USB may start inside an old frame (the old connection's
@@ -1329,11 +1333,16 @@ class AapTransport(
                     AppLog.i("Handshake: Discarding unframed USB data before version request")
                     frames.discardPendingFrame()
                     val discard = ByteArray(Messages.DEF_BUFFER_LENGTH)
-                    while (!retired() && drainDeadline - SystemClock.elapsedRealtime() >= 100) {
+                    while (!retired() && drainWindow.deadlineMs - SystemClock.elapsedRealtime() >= 100) {
                         val n = try { connection.recvBlocking(discard, discard.size, 100, false) }
                             catch (_: Exception) { -1 }
                         if (n <= 0) break
                         drained += n
+                        lastDrainDataMs = SystemClock.elapsedRealtime()
+                        if (drainWindow.deadlineMs - lastDrainDataMs < 100) {
+                            drainWindow.deadlineMs = StaleUsbDrain.extendedDeadline(drainWindow.startMs, drainWindow.deadlineMs,
+                                lastDrainDataMs, lastDrainDataMs) ?: break
+                        }
                     }
                 }
                 frames.skipPendingFrame()

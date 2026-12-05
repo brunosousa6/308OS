@@ -502,7 +502,23 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         EmbeddedAaProjection e = hub.activeEmbedded();
         if (e == null) return;
         AaAutoConnect ac = AaAutoConnect.get();
-        if (AaAutoConnect.shouldConnect(true, prefs.aaAutoConnect(), ac.manualOff(), e.state(), usbEvent)) e.connect();
+        if (AaAutoConnect.shouldConnect(true, prefs.aaAutoConnect(), ac.manualOff(), e.state(), usbEvent)) {
+            ensureAaMic();
+            e.connect();
+        }
+    }
+
+    /**
+     * Microfone do AA (voz do Assistente) na autoconexão: pede RECORD_AUDIO pela Activity em primeiro plano, uma vez por
+     * sessão do Shell (AaMicPermission). Negado: não insiste; o motor segue sem microfone.
+     */
+    private void ensureAaMic() {
+        if (isFinishing() || isDestroyed()) return;
+        int sdk = android.os.Build.VERSION.SDK_INT;
+        boolean granted = sdk < 23 || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (br.os308.shell.projection.AaMicPermission.get().shouldRequestAuto(sdk, granted)) {
+            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, br.os308.shell.projection.AaMicPermission.REQ_CODE);
+        }
     }
 
     @Override

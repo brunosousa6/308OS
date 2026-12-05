@@ -32,3 +32,11 @@ object MicPermission {
 object MarginSendPolicy {
     fun shouldSend(discoveryAnnounced: Boolean, matchesAnnounced: Boolean): Boolean = discoveryAnnounced && !matchesAnnounced
 }
+
+/**
+ * Encerramento educado (campo 2026-12-04): ByeByeRequest ao encerrar o serviço/sessão. [WAIT_MS] limita a espera do
+ * onDestroy (thread principal) pelo envio: ~150 ms da AapTransport.stop + fechamento do endpoint, com folga, nunca mais que isso.
+ */
+object ByeByePolicy {
+    const val WAIT_MS = 600L
+}

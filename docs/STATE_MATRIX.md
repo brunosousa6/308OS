@@ -19,7 +19,7 @@
 | 1500 toques aleatórios sem crash/ANR | 🟡 | AVD, 2026-12-02 | Repetir na central (8 h, 50 ignições) |
 | OBD: timeout/backoff/liberação do socket | 🟣 | `ObdReleaseReceiver`, TIMEOUT isolado (JVM) | Validar reinstalação sem travar SPP |
 | Concorrência Wi-Fi × BT música × SPP OBD | ⚪ | — | Medição dirigida na visita |
-| OBD-II por USB (transporte alternativo) | ⚪ | — | Avaliar adaptador USB ELM327 |
+| OBD-II por USB (transporte alternativo) | ⚫ | fora da esteira (2026-12-05) | Usuário só tem ELM327 BT; parcial guardado fora do Git |
 
 ## B · Interface e UX
 | Item | Estado | Evidência | Próximo passo |

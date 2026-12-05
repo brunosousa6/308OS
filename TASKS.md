@@ -17,6 +17,19 @@
 > inicialização do app e do `:aa` (variante emu sem nativas no AVD API 25) [x] · APKs eval/launcher arquivados com SHA-256 [x] `4_*` · runbook passo 3e [x]. **Pronta (ffda921) — aguardando "central ligada".**
 > Na central: eval primeiro (coexiste), sem OBD duplo nem HUR × embutido no USB; launcher só com aprovação. Diagnóstico ampliado desligado.
 
+## P0 (diretriz 2026-12-05, Complemento 3) — bordo/veículo + Audio DSP
+| Onda | Agente (modelo) | Entrega | Estado |
+|---|---|---|---|
+| P0-AA | android-developer (Sonnet) | Mic na autoconexão, cartão da Home por estado do motor, ByeBye + drain de sessão velha → 0.4.9 | [~] |
+| P0-L | log-analyzer (Haiku) | Latências/NO DATA/TIMEOUT/reinit por PID dos logs de 2026-12-04 | [~] |
+| P0-B1 | android-developer (Sonnet) | Timestamp por variável (monotônico), publicação por PID, níveis rápido/médio/lento com orçamento, fusão CAN+OBD sempre ativa e independente da tela | [ ] |
+| P0-B2 | android-developer (Sonnet) | Carroceria: estado triplo, leitura inicial NWD, ré/ignição/setas/luzes/odômetro/temp. externa | [ ] |
+| P0-D1 | android-developer (Sonnet) | `:audiodsp` (RBJ, 10 bandas, paramétrico, pré-amp, bass, HPF/LPF, limitador, presets, bypass bit-exato) + testes de sinal | [~] |
+| P0-D2 | research (Haiku) | `docs/research/AUDIO_DSP.md`: bibliotecas/licenças, rotas de áudio (AA, player, apps, A2DP NWD, FM, chamadas, navegação), PT2313/HAL | [ ] |
+| P0-D3 | android-developer (Sonnet) | DSP no AA (mídia antes do mix) + player MediaCodec→DSP→AudioTrack | [ ] |
+| P0-D4 | android-developer (Sonnet, UI/UX Pro Max) | Audio Studio 1024×600 (sozinho: screens/Settings/Prefs) | [ ] |
+| P0-R | code-reviewer (Sonnet) + testes completos | Revisão → APK de campo 0.5.0-alpha + runbook (Raise passo 7 obrigatório, `dumpsys media.audio_flinger` em BT/FM, A/B DSP) | [ ] |
+
 ## ESTEIRA 0.9.0 (diretriz de 2026-12-04, Complemento 2) — fila ativa
 > Etapas = marcos internos (0.3.0 bordo · 0.4.0 Android Auto · 0.5.0 multimídia/UI · 0.9.0 integração). Só a 0.9.0 vai para a central.
 > Máx. 3 agentes simultâneos; agentes que editam `screens/`, `MainActivity`, `SettingsScreen` ou `Prefs` **nunca** em paralelo entre si.
@@ -33,7 +46,7 @@
 | 3a | Android Auto Dev (Sonnet, esforço alto) [~ ADR-016] | Compilar o OHU original; módulo Gradle incorporado (Etapa B): USB, vídeo (SurfaceView), áudio/mic, toque, volante, sessão, dia/noite, reconexão, ré/chamada com prioridade; Wi-Fi se compatível → **0.4.0** | [~] etapas 1-2 (motor + serviço :aa + Surface; foreground e microfone na etapa 3; falta validar no carro, volante, chamada) |
 | 4a | Media Dev (Sonnet) | Rádio favoritos, gerência de pareados + reconexão com backoff, player local/USB, prioridade de fontes, volume por fonte, ducking | [x] 3721833 (na 0.4.0-alpha) |
 | 4b | UI Dev (Sonnet, UI/UX Pro Max) | Home definitiva, central de notificações, configurações rápidas, atalhos, menu de apps, modo condução, 308 com portas/faróis | [ ] |
-| 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, OBD USB, recuperação automática → **0.5.0** | [ ] |
+| 4c | Performance Dev (Sonnet) | Thread principal (StrictMode no eval), animações, BT/OBD, recuperação automática → **0.5.0** (OBD USB retirado em 2026-12-05: usuário só tem ELM327 BT) | [ ] |
 | 5a | Test Runner (Haiku) + Sonnet | Injeção de falhas (CAN/OBD/BT/Wi-Fi/AA perdidos, respostas inválidas, dado velho, reinício, troca de fonte, morte de processo), AVD + Digital Twin + simulador NWD, monkey | [ ] |
 | 5b | code-reviewer (Sonnet) + Opus | Revisão completa (API 25, ARMv7, segurança, concorrência, persistência) → correções → reteste | [ ] |
 | 5c | Documentation (Haiku) | Pacote da visita: APKs 0.9.0 + eval + AA + anterior, hashes, galeria, compatibilidade, instalação, reversão, roteiro único (24 itens) → **0.9.0** | [ ] |
@@ -47,7 +60,7 @@
 ## A · Estabilidade e desempenho
 - [ ] (So) Script de medição na central (só leitura, pela guarda): `dumpsys meminfo/gfxinfo/cpuinfo`, temperatura, ANRs → relatório.
 - [ ] (O) Decidir o lote 1 de otimização (GPS NATIVE THREAD) — aprovação da lista pelo usuário.
-- [ ] (So) Avaliar OBD-II por USB (ELM327 USB-serial no API 25, sem root).
+- [-] ~~Avaliar OBD-II por USB~~ — fora da esteira (2026-12-05; parcial em `C:/308OS_ext/parked_obd_usb_20261205`).
 
 ## B · Interface e UX
 - [ ] (So) Portar o visual novo para Veículo, Apps, Ajustes e Rádio; revisão com UI/UX Pro Max em 1024×600.

@@ -51,14 +51,36 @@ public final class UsbPhone {
         return connected(m) ? TXT_CONNECTED + "\n" + TXT_TAP : TXT_TAP;
     }
 
-    /** Cartão da Home com o motor embutido ativo: estado do motor (+ telefone USB quando ainda não há sessão). */
-    public static String embeddedSubtitle(ProjectionBackend.State s, Mode m) {
+    /** Cartão da Home com o motor embutido ativo, sem o texto do motor (ver a sobrecarga com detail). */
+    public static String embeddedSubtitle(ProjectionBackend.State s, Mode m) { return embeddedSubtitle(s, "", m); }
+
+    /**
+     * Cartão da Home com o motor embutido ativo: acompanha cada mudança de estado do motor (conectando/handshake/rodando/
+     * encerrado/erro). {@code detail} é o texto do motor (ex.: "Handshake com o telefone"); vazio = só o estado.
+     */
+    public static String embeddedSubtitle(ProjectionBackend.State s, String detail, Mode m) {
+        String d = shortDetail(detail);
         switch (s) {
             case CONNECTED: return "Projetando";
-            case CONNECTING: return "Conectando" + (connected(m) ? "" : " · " + TXT_NO_PHONE.toLowerCase());
+            case CONNECTING:
+                if (!d.isEmpty()) return "Conectando · " + d;
+                return "Conectando" + (connected(m) ? "" : " · " + TXT_NO_PHONE.toLowerCase());
+            case FAILED: return d.isEmpty() ? "Erro no motor Android Auto" : "Erro · " + d;
+            case DISCONNECTED: return "Sessão encerrada · " + (connected(m) ? TXT_CONNECTED : TXT_NO_PHONE);
             case UNAVAILABLE: return "Motor embutido indisponível";
             default: return connected(m) ? "Pronto · " + TXT_CONNECTED : "Pronto · " + TXT_NO_PHONE;
         }
+    }
+
+    private static final int DETAIL_MAX = 56;
+
+    /** Texto do motor para 1-2 linhas do cartão: sem reticências finais, sem quebras, truncado. */
+    static String shortDetail(String detail) {
+        if (detail == null) return "";
+        String d = detail.replace('\n', ' ').trim();
+        while (d.endsWith(".")) d = d.substring(0, d.length() - 1).trim();
+        if (d.length() > DETAIL_MAX) d = d.substring(0, DETAIL_MAX - 1).trim() + "…";
+        return d;
     }
 
     /** Linha curta para telas de detalhe (sem o convite ao toque). */

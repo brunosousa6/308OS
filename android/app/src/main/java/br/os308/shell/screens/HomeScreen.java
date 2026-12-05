@@ -44,6 +44,15 @@ public final class HomeScreen extends Screen {
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
+    private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable autoStateTick = this::updateAutoState;
+    private boolean shown;
+    private br.os308.shell.projection.EmbeddedAaProjection watched;   // backend em que o ouvinte abaixo está registrado
+    // O estado do motor pode mudar fora da thread principal: sempre reposta no Handler principal (coalescendo)
+    private final br.os308.shell.projection.ProjectionBackend.Listener aaListener = (st, d) -> {
+        uiHandler.removeCallbacks(autoStateTick);
+        uiHandler.post(autoStateTick);
+    };
 
     public HomeScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -195,9 +204,9 @@ public final class HomeScreen extends Screen {
     }
 
     private void updateAutoState() {
-        if (autoState == null) return;
+        if (autoState == null || !shown) return;
         br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
-        autoState.setText(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), UsbPresence.get(host).mode())
+        autoState.setText(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
     }
 
@@ -214,7 +223,11 @@ public final class HomeScreen extends Screen {
         hero.onShow();
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
         Motion.cascade(cards, ui.dp(22));
+        shown = true;
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
+        watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
+        if (watched != null) watched.addListener(aaListener);   // cartão acompanha cada estado do motor; removido em onHide
+        updateAutoState();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
     }
@@ -226,6 +239,9 @@ public final class HomeScreen extends Screen {
         Motion.reset(hero);
         floor.setSpeed(null);
         UsbPresence.get(host).detach(usbListener);
+        shown = false;
+        uiHandler.removeCallbacks(autoStateTick);
+        if (watched != null) { watched.removeListener(aaListener); watched = null; }
     }
 
     @Override
