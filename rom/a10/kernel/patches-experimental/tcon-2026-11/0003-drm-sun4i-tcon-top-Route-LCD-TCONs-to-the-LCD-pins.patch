@@ -1,0 +1,22 @@
+Subject: [PATCH 05/11] drm/sun4i: tcon-top: Route LCD TCONs to the LCD pins (hunk readaptado ao 6.12)
+
+Origem (308 OS): Jernej Skrabec, serie "[PATCH 00/11] drm/sun4i: Add H616 display pipeline
+support", 2026-11-26 (base linux-next, base-commit 3dd8c790a7b7). Baixado em 2026-12-05T22:30:53Z:
+  https://lists.openwall.net/linux-kernel/2026/11/26/3096
+  Message-ID: 20261126214433.3562326-6-jernej.skrabec@gmail.com (inferido do padrao -N- = numero+1)
+O hunk original NAO aplica no 6.12.120 (contexto de linux-next); esta e a mesma linha reposicionada manualmente.
+EXPERIMENTAL: variante separada da linha de base (patches/0001+0002); NAO foi bootada.
+---
+diff --git a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+index a1ca3916f..688a5401a 100644
+--- a/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
++++ b/drivers/gpu/drm/sun4i/sun8i_tcon_top.c
+@@ -179,6 +179,8 @@ static int sun8i_tcon_top_bind(struct device *dev, struct device *master,
+ 	 * At least on H6, some registers have some bits set by default
+ 	 * which may cause issues. Clear them here.
+ 	 */
++	/* Route LCD TCONs, not TV TCONs, to the LCD pins */
++	writel(0, regs + TCON_TOP_TCON_TV_SETUP_REG);
+ 	writel(0, regs + TCON_TOP_PORT_SEL_REG);
+ 	writel(0, regs + TCON_TOP_GATE_SRC_REG);
+ 

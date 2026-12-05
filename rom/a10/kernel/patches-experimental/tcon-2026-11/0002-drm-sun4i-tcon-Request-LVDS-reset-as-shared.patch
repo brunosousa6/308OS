@@ -1,0 +1,26 @@
+Subject: [PATCH 04/11] drm/sun4i: tcon: Request LVDS reset as shared
+
+Origem (308 OS): Jernej Skrabec, serie "[PATCH 00/11] drm/sun4i: Add H616 display pipeline
+support", 2026-11-26 (base linux-next, base-commit 3dd8c790a7b7). Baixado em 2026-12-05T22:30:52Z:
+  https://lists.openwall.net/linux-kernel/2026/11/26/3091
+  Message-ID: 20261126214433.3562326-5-jernej.skrabec@gmail.com (inferido do padrao -N- = numero+1)
+Aplica limpo em v6.12.120.
+EXPERIMENTAL: variante separada da linha de base (patches/0001+0002); NAO foi bootada.
+---
+diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.c b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+index 20740fa10ce8..77b6026bc895 100644
+--- a/drivers/gpu/drm/sun4i/sun4i_tcon.c
++++ b/drivers/gpu/drm/sun4i/sun4i_tcon.c
+@@ -1170,8 +1170,11 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
+ 		 *
+ 		 * If the property is missing, just disable LVDS, and
+ 		 * print a warning.
++		 *
++		 * The reset is shared, since some SoCs have one LVDS reset
++		 * line for multiple TCONs.
+ 		 */
+-		tcon->lvds_rst = devm_reset_control_get_optional(dev, "lvds");
++		tcon->lvds_rst = devm_reset_control_get_optional_shared(dev, "lvds");
+ 		if (IS_ERR(tcon->lvds_rst)) {
+ 			dev_err(dev, "Couldn't get our reset line\n");
+ 			return PTR_ERR(tcon->lvds_rst);

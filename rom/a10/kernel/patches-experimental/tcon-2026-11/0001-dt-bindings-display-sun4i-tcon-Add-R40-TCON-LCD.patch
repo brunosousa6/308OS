@@ -1,0 +1,45 @@
+Subject: [PATCH 01/11] dt-bindings: display: sun4i-tcon: Add R40 TCON LCD
+
+Origem (308 OS): Jernej Skrabec, serie "[PATCH 00/11] drm/sun4i: Add H616 display pipeline
+support", 2026-11-26 (base linux-next, base-commit 3dd8c790a7b7). Baixado em 2026-12-05T22:30:52Z:
+  https://lists.openwall.net/linux-kernel/2026/11/26/3092
+  Message-ID: 20261126214433.3562326-2-jernej.skrabec@gmail.com
+Substitui a baseline 0002. Aplica limpo em v6.12.120 (git apply --check).
+EXPERIMENTAL: variante separada da linha de base (patches/0001+0002); NAO foi bootada.
+---
+diff --git a/Documentation/devicetree/bindings/display/allwinner,sun4i-a10-tcon.yaml b/Documentation/devicetree/bindings/display/allwinner,sun4i-a10-tcon.yaml
+index 724d93b9193b..05ed4ddcff3a 100644
+--- a/Documentation/devicetree/bindings/display/allwinner,sun4i-a10-tcon.yaml
++++ b/Documentation/devicetree/bindings/display/allwinner,sun4i-a10-tcon.yaml
+@@ -29,6 +29,7 @@ properties:
+       - const: allwinner,sun8i-a33-tcon
+       - const: allwinner,sun8i-a83t-tcon-lcd
+       - const: allwinner,sun8i-a83t-tcon-tv
++      - const: allwinner,sun8i-r40-tcon-lcd
+       - const: allwinner,sun8i-r40-tcon-tv
+       - const: allwinner,sun8i-v3s-tcon
+       - const: allwinner,sun9i-a80-tcon-lcd
+@@ -231,6 +232,7 @@ allOf:
+           contains:
+             enum:
+               - allwinner,sun8i-a83t-tcon-lcd
++              - allwinner,sun8i-r40-tcon-lcd
+               - allwinner,sun8i-v3s-tcon
+               - allwinner,sun9i-a80-tcon-lcd
+               - allwinner,sun20i-d1-tcon-lcd
+@@ -280,6 +282,7 @@ allOf:
+               - allwinner,sun9i-a80-tcon-lcd
+               - allwinner,sun4i-a10-tcon
+               - allwinner,sun8i-a83t-tcon-lcd
++              - allwinner,sun8i-r40-tcon-lcd
+               - allwinner,sun20i-d1-tcon-lcd
+ 
+     then:
+@@ -297,6 +300,7 @@ allOf:
+               - allwinner,sun8i-a23-tcon
+               - allwinner,sun8i-a33-tcon
+               - allwinner,sun8i-a83t-tcon-lcd
++              - allwinner,sun8i-r40-tcon-lcd
+               - allwinner,sun20i-d1-tcon-lcd
+ 
+     then:

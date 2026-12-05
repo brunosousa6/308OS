@@ -28,7 +28,8 @@
  * (root=/dev/mmcblk0pN do BSP = eMMC continua sendo mmcblk0).
  *
  * LACUNAS do mainline 6.12.120 (matriz K2001N_HARDWARE_MATRIX.md §13), por isso NAO
- * ha nos ativos para elas aqui: PWM do R40 (backlight), USB0 (EHCI0/OHCI0/OTG),
+ * ha nos ativos para elas aqui: PWM do R40 (driver experimental em patches/0003+0004;
+ * controlador e backlight ficam DISABLED), USB0 (EHCI0/OHCI0/OTG),
  * driver Wi-Fi XR829, CSI1/TVD/PR2000, codec interno, LRADC/GPADC, G2D.
  * TCON-LCD do R40 (painel LVDS): descrito em sun8i-r40-tcon-lcd.dtsi (fontes la) e
  * habilitado abaixo; EXIGE o patch rom/a10/kernel/patches/0001-*.patch no sun4i_tcon.c.
@@ -217,16 +218,31 @@
 	 *   lcd_bl_en = PH27 (7,0x1b, saida, DTB:3092) [prov: gpio-251 aparece reservado
 	 *   mas "in hi" ao vivo; funcao e nivel ativo nao confirmados]
 	 *
-	 * backlight: backlight {
-	 *	compatible = "pwm-backlight";
-	 *	pwms = <&pwm 0 20000 0>;		// &pwm nao existe no 6.12.120
-	 *	brightness-levels = <0 ... 255>;	// tabela do BSP: [nv]
-	 *	default-brightness-level = <197>;
-	 *	enable-gpios = <&pio 7 27 GPIO_ACTIVE_HIGH>;
-	 *	power-supply = <&reg_arm5v>;		// [nv] se arm5v alimenta o backlight
-	 * };
-	 * e, no painel: backlight = <&backlight>;
+	 * ATUALIZACAO (Frente C3.3): ha agora driver experimental (patches/0003 + dtsi
+	 * 0004, compatible "allwinner,sun8i-r40-pwm"; o layout 0x60+0x20*ch/0x64 do BSP e
+	 * o dele). O no abaixo e o controlador ficam "disabled" e SEM enable-gpios/
+	 * power-supply/pinctrl: ligar a luz do painel e decisao do arquiteto. Hipoteses:
+	 *   H1 [conf DTB]  PWM0 em PB2, pwms = <&pwm 0 20000 0> (usada abaixo).
+	 *   H2 [prov]      PWM1 em PB3 (cmdline pwm1_duty, gpio_test.ini): trocar por
+	 *                  pwms = <&pwm 1 20000 0> e declarar um grupo de pinos PB3 mux 3.
+	 *   enable-gpios = <&pio 7 27 GPIO_ACTIVE_HIGH>;   [prov, PH27]
+	 *   power-supply = <&reg_arm5v>;                   [nv]
+	 * No painel: backlight = <&backlight>; (nao ligado de proposito).
 	 */
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 0 20000 0>;		/* H1 [prov: canal em disputa] */
+		brightness-levels = <0 255>;		/* tabela do BSP: [nv]; so os extremos */
+		num-interpolated-steps = <255>;
+		default-brightness-level = <197>;	/* lcd_backlight=197 [conf DTB:3057] */
+		status = "disabled";
+	};
+};
+
+&pwm {
+	/* pinctrl-0 = <&pwm0_pb_pins>;	-- so ao habilitar (H1); muda o mux de PB2 */
+	status = "disabled";
 };
 
 &cpu0 {

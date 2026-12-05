@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * Central Peugeot 308 "K2001N" (NWD), Allwinner T3 (= R40) - DTS MINIMO DO U-BOOT.
+ *
+ * RESULTADO: BOOT EXPERIMENTAL NAO COMPROVADO NA K2001N. So compila.
+ * Nao grava nada em dispositivo algum (docs/firmware/A10_BUILD.md, secao C2).
+ *
+ * Escopo: o suficiente para console (UART0), slot SD (mmc0) e eMMC (mmc2). Nada de painel,
+ * USB, rede, backlight ou reguladores aqui: o U-Boot sunxi (SPL) programa o
+ * PMIC por CONFIG_AXP_*_VOLT, nao por este DT.
+ *
+ * Pinos e controladores, mesma origem do DTS do kernel
+ * (rom/a10/kernel/sun8i-t3-k2001n.dts): UART0 = PB22/PB23 (uart0_pb_pins do dtsi,
+ * [conf DTB do BSP + pinmux vivo]); eMMC = BSP sdc2 1c11000 = &mmc2 do mainline,
+ * 8 bits, nao removivel [conf].
+ *
+ * Instalado em arch/arm/dts/ pelo build_uboot.sh com CONFIG_OF_UPSTREAM desligado
+ * (o nome sun8i-t3-k2001n nao existe em dts/upstream). Os dtsi sao os upstream.
+ */
+
+/dts-v1/;
+#include "sun8i-r40.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "Peugeot 308 K2001N (NWD, Allwinner T3) - U-Boot EXPERIMENTAL";
+	compatible = "nwd,k2001n", "allwinner,sun8i-t3", "allwinner,sun8i-r40";
+
+	aliases {
+		serial0 = &uart0;
+		mmc0 = &mmc0;		/* SD: alvo do boot de bancada sem tocar no eMMC (A10_BUILD.md par. 7) */
+		mmc1 = &mmc2;		/* eMMC */
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pb_pins>;
+	status = "okay";
+};
+
+/*
+ * Slot SD: BSP sdc0 1c0f000 = &mmc0, 4 bits, PF0-PF5 mux 2 (pinos ja no dtsi), cd = PI19
+ * [conf pinos; polaridade "alto = sem cartao" e [prov]]. O fornecimento (vmmc/vqmmc =
+ * dcdc1, 3,3 V) e do PMIC programado pelo SPL, nao descrito aqui.
+ */
+&mmc0 {
+	bus-width = <4>;
+	cd-gpios = <&pio 8 19 GPIO_ACTIVE_LOW>;	/* PI19 */
+	status = "okay";
+};
+
+&mmc2 {
+	bus-width = <8>;
+	non-removable;
+	max-frequency = <50000000>;
+	cap-mmc-highspeed;
+	status = "okay";
+};

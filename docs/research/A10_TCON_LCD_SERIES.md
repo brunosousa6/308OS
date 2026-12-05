@@ -91,3 +91,7 @@ Provável/não verificado:
 - Mbox: obter `t.mbox.gz` ou usar `b4 am` pelo Message-ID. O Message-ID provável da capa é `20250720085047.5340-1-ryan@testtoast.com` (derivado do link de resposta da página F1, não do cabeçalho; confirmar no lore). Download bloqueado nesta sessão.
 - Confirmar se existe v3+ no lore ou patchwork.
 - Decisão para o arquiteto: o suporte ao R40 é um patch de 9 linhas dentro de uma série H616; o port para a K2001N é trabalho próprio (ADR). Compatibilidade de hardware (LVDS vs RGB na K2001N) depende de `K2001N_HARDWARE_MATRIX.md` e do firmware-engineer; não declarar compatibilidade.
+
+## Adendo 2026-12-05 (Frente C3.2): série de 2026-11-26 baixada e avaliada
+
+A série mais nova do Jernej Skrabec ("[PATCH 00/11] drm/sun4i: Add H616 display pipeline support", 2026-11-26) foi baixada de `lists.openwall.net/linux-kernel/2026/11/26/{3087,3091,3092,3093,3096}` e comparada com `rom/a10/kernel/patches/0001`/`0002`. Os patches 01, 04 e 06 aplicam limpos em v6.12.120; o 05 exige reposicionar 1 linha. Para o TCON LCD0 da K2001N a série é equivalente à baseline [inferido]; ficou como **variante experimental separada** (`rom/a10/kernel/patches-experimental/tcon-2026-11/`), compilada, nunca bootada. Detalhes em `docs/firmware/A10_BUILD.md` §11.

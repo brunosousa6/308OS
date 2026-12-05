@@ -1,0 +1,340 @@
+diff --git a/Documentation/devicetree/bindings/pwm/allwinner,sun8i-r40-pwm.yaml b/Documentation/devicetree/bindings/pwm/allwinner,sun8i-r40-pwm.yaml
+new file mode 100644
+index 000000000..99b18a035
+--- /dev/null
++++ b/Documentation/devicetree/bindings/pwm/allwinner,sun8i-r40-pwm.yaml
+@@ -0,0 +1,49 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/pwm/allwinner,sun8i-r40-pwm.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Allwinner R40/V40/T3 PWM controller
++
++maintainers:
++  - 308 OS <noreply@invalid>
++
++description:
++  PWM controller found in the Allwinner R40, V40 and T3 SoCs (same die). It has
++  eight channels in pairs that share a clock configuration register. The
++  register layout is the one later used by the D1 family, not the A10-style
++  two-channel block handled by allwinner,sun4i-a10-pwm.
++
++allOf:
++  - $ref: pwm.yaml#
++
++properties:
++  compatible:
++    const: allwinner,sun8i-r40-pwm
++
++  reg:
++    maxItems: 1
++
++  clocks:
++    items:
++      - description: 24 MHz oscillator, the only PWM clock source supported
++
++  "#pwm-cells":
++    const: 3
++
++required:
++  - compatible
++  - reg
++  - clocks
++
++additionalProperties: false
++
++examples:
++  - |
++    pwm@1c23400 {
++        compatible = "allwinner,sun8i-r40-pwm";
++        reg = <0x01c23400 0x154>;
++        clocks = <&osc24M>;
++        #pwm-cells = <3>;
++    };
+diff --git a/drivers/pwm/Kconfig b/drivers/pwm/Kconfig
+index 0915c1e7d..a88319e3b 100644
+--- a/drivers/pwm/Kconfig
++++ b/drivers/pwm/Kconfig
+@@ -652,6 +652,18 @@ config PWM_SUN4I
+ 	  To compile this driver as a module, choose M here: the module
+ 	  will be called pwm-sun4i.
+ 
++config PWM_SUN8I_R40
++	tristate "Allwinner R40/V40/T3 PWM support (experimental)"
++	depends on ARCH_SUNXI || COMPILE_TEST
++	depends on HAS_IOMEM && COMMON_CLK
++	help
++	  Generic PWM framework driver for the eight-channel PWM block of the
++	  Allwinner R40, V40 and T3 SoCs. Experimental: never run on real
++	  hardware.
++
++	  To compile this driver as a module, choose M here: the module
++	  will be called pwm-sun8i-r40.
++
+ config PWM_SUNPLUS
+ 	tristate "Sunplus PWM support"
+ 	depends on ARCH_SUNPLUS || COMPILE_TEST
+diff --git a/drivers/pwm/Makefile b/drivers/pwm/Makefile
+index 9081e0c0e..8d4cd0e88 100644
+--- a/drivers/pwm/Makefile
++++ b/drivers/pwm/Makefile
+@@ -60,6 +60,7 @@ obj-$(CONFIG_PWM_STM32)		+= pwm-stm32.o
+ obj-$(CONFIG_PWM_STM32_LP)	+= pwm-stm32-lp.o
+ obj-$(CONFIG_PWM_STMPE)		+= pwm-stmpe.o
+ obj-$(CONFIG_PWM_SUN4I)		+= pwm-sun4i.o
++obj-$(CONFIG_PWM_SUN8I_R40)	+= pwm-sun8i-r40.o
+ obj-$(CONFIG_PWM_SUNPLUS)	+= pwm-sunplus.o
+ obj-$(CONFIG_PWM_TEGRA)		+= pwm-tegra.o
+ obj-$(CONFIG_PWM_TIECAP)	+= pwm-tiecap.o
+diff --git a/drivers/pwm/pwm-sun8i-r40.c b/drivers/pwm/pwm-sun8i-r40.c
+new file mode 100644
+index 000000000..e8d0a7e4d
+--- /dev/null
++++ b/drivers/pwm/pwm-sun8i-r40.c
+@@ -0,0 +1,244 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * PWM driver for the Allwinner R40/V40/T3 (sun8i-r40) PWM controller.
++ *
++ * Reimplementation for the 6.12 PWM API. The register layout was taken from the
++ * vendor DT of the head unit (node "allwinner,sunxi-pwm", reg 0x1c23400/0x154,
++ * per-channel reg_*_offset/shift/width properties) and cross-checked against the
++ * 2018 RFC by hao_zhang (lkml 1801.1/04208, 04210); no code was copied from it.
++ *
++ * Limitations (EXPERIMENTAL, never run on real hardware):
++ *  - PWM clock source is fixed to OSC24M (CLK_CFG[8:7] = 0). The vendor driver
++ *    (Tina r40-v1.y, drivers/pwm/pwm-sunxi-new.c) also selects a 100 MHz source
++ *    (CLK_CFG[8:7] = 1) for periods <= 334 ns; that is not supported here. There
++ *    is no bus gate or reset in the vendor DT for this block.
++ *  - The pair-shared divider DIV_M is left at /1; only the per-channel
++ *    prescaler K (1..256) is used, so the longest period is 65536 * 256 / 24 MHz
++ *    (~0.7 s). Input capture and complementary/dead-zone modes are not exposed.
++ *  - Register semantics as in the vendor driver: ACT_STA = 1 for normal polarity
++ *    (pwm-sunxi-new.c:507-510), ENTIRE_CYCLE = period ticks - 1 (:688) and
++ *    ACT_CYCLE = duty ticks (:680). Not verified on the R40 itself.
++ */
++
++#include <linux/bitfield.h>
++#include <linux/bits.h>
++#include <linux/clk.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/math64.h>
++#include <linux/module.h>
++#include <linux/mod_devicetable.h>
++#include <linux/platform_device.h>
++#include <linux/pwm.h>
++#include <linux/spinlock.h>
++#include <linux/time.h>
++
++#define SUN8I_R40_PWM_NPWM		8
++
++/* Pair-shared clock configuration: one register per two channels */
++#define PWM_CLK_CFG(ch)			(0x20 + ((ch) >> 1) * 4)
++#define PWM_CLK_CFG_SRC			GENMASK(8, 7)	/* 0 = OSC24M */
++#define PWM_CLK_CFG_BYPASS(ch)		BIT(5 + ((ch) & 1))
++#define PWM_CLK_CFG_GATE		BIT(4)
++#define PWM_CLK_CFG_DIV_M		GENMASK(3, 0)	/* 0 = /1 */
++
++#define PWM_ENABLE			0x40
++#define PWM_ENABLE_CH(ch)		BIT(ch)
++
++#define PWM_CTRL(ch)			(0x60 + (ch) * 0x20)
++#define PWM_CTRL_PERIOD_RDY		BIT(11)		/* 1 = busy, do not write PWM_PERIOD */
++#define PWM_CTRL_PULSE_START		BIT(10)
++#define PWM_CTRL_MODE_PULSE		BIT(9)
++#define PWM_CTRL_ACT_STATE		BIT(8)		/* 1 = active level high */
++#define PWM_CTRL_PRESCALE_K		GENMASK(7, 0)	/* divider = K + 1 */
++
++#define PWM_PERIOD(ch)			(0x64 + (ch) * 0x20)
++#define PWM_PERIOD_ENTIRE		GENMASK(31, 16)	/* period ticks - 1 */
++#define PWM_PERIOD_ACTIVE		GENMASK(15, 0)	/* duty ticks */
++
++#define PWM_MAX_CYCLES			65536U
++#define PWM_MAX_PRESCALE		256U
++
++struct sun8i_r40_pwm {
++	void __iomem *base;
++	struct clk *clk;
++	unsigned long clk_rate;
++	spinlock_t lock;	/* serialises the pair-shared CLK_CFG and PWM_ENABLE */
++};
++
++static inline struct sun8i_r40_pwm *to_sun8i_r40_pwm(struct pwm_chip *chip)
++{
++	return pwmchip_get_drvdata(chip);
++}
++
++static void sun8i_r40_pwm_rmw(struct sun8i_r40_pwm *pc, u32 reg, u32 mask, u32 val)
++{
++	u32 tmp = readl(pc->base + reg);
++
++	tmp = (tmp & ~mask) | val;
++	writel(tmp, pc->base + reg);
++}
++
++static int sun8i_r40_pwm_apply(struct pwm_chip *chip, struct pwm_device *pwm,
++			       const struct pwm_state *state)
++{
++	struct sun8i_r40_pwm *pc = to_sun8i_r40_pwm(chip);
++	unsigned int ch = pwm->hwpwm;
++	unsigned int sibling = ch ^ 1;
++	u64 ticks, duty_ticks;
++	u32 prescale, entire, ctrl, val;
++	unsigned long flags;
++	int ret;
++
++	if (state->polarity != PWM_POLARITY_NORMAL &&
++	    state->polarity != PWM_POLARITY_INVERSED)
++		return -EINVAL;
++
++	if (!state->enabled) {
++		spin_lock_irqsave(&pc->lock, flags);
++		sun8i_r40_pwm_rmw(pc, PWM_ENABLE, PWM_ENABLE_CH(ch), 0);
++		/* The pair clock gate may only drop when both channels are off */
++		if (!(readl(pc->base + PWM_ENABLE) &
++		      (PWM_ENABLE_CH(ch) | PWM_ENABLE_CH(sibling))))
++			sun8i_r40_pwm_rmw(pc, PWM_CLK_CFG(ch), PWM_CLK_CFG_GATE, 0);
++		spin_unlock_irqrestore(&pc->lock, flags);
++		return 0;
++	}
++
++	/* Period in clock ticks, rounded down; the hardware cannot do less than 1 */
++	ticks = mul_u64_u64_div_u64(state->period, pc->clk_rate, NSEC_PER_SEC);
++	if (!ticks)
++		return -EINVAL;
++	if (ticks > (u64)PWM_MAX_CYCLES * PWM_MAX_PRESCALE)
++		ticks = (u64)PWM_MAX_CYCLES * PWM_MAX_PRESCALE;
++
++	prescale = DIV_ROUND_UP_ULL(ticks, PWM_MAX_CYCLES);	/* 1..256 */
++	entire = div_u64(ticks, prescale);			/* 1..65536 */
++	duty_ticks = mul_u64_u64_div_u64(state->duty_cycle, pc->clk_rate, NSEC_PER_SEC);
++	duty_ticks = div_u64(duty_ticks, prescale);
++	if (duty_ticks > entire)
++		duty_ticks = entire;
++
++	spin_lock_irqsave(&pc->lock, flags);
++
++	/* Pair clock: OSC24M, no bypass, DIV_M = /1, gate open */
++	sun8i_r40_pwm_rmw(pc, PWM_CLK_CFG(ch),
++			  PWM_CLK_CFG_SRC | PWM_CLK_CFG_BYPASS(ch) |
++			  PWM_CLK_CFG_DIV_M | PWM_CLK_CFG_GATE,
++			  PWM_CLK_CFG_GATE);
++
++	ctrl = readl(pc->base + PWM_CTRL(ch));
++	ctrl &= ~(PWM_CTRL_MODE_PULSE | PWM_CTRL_PRESCALE_K | PWM_CTRL_ACT_STATE);
++	ctrl |= FIELD_PREP(PWM_CTRL_PRESCALE_K, prescale - 1);
++	if (state->polarity == PWM_POLARITY_NORMAL)
++		ctrl |= PWM_CTRL_ACT_STATE;
++	writel(ctrl, pc->base + PWM_CTRL(ch));
++
++	/* PWM_PERIOD may only be written while the controller is not busy with it */
++	ret = readl_poll_timeout_atomic(pc->base + PWM_CTRL(ch), val,
++					!(val & PWM_CTRL_PERIOD_RDY), 1, 1000);
++	if (ret) {
++		spin_unlock_irqrestore(&pc->lock, flags);
++		dev_err(pwmchip_parent(chip), "PWM%u: period register busy\n", ch);
++		return ret;
++	}
++
++	writel(FIELD_PREP(PWM_PERIOD_ENTIRE, entire - 1) |
++	       FIELD_PREP(PWM_PERIOD_ACTIVE, duty_ticks),
++	       pc->base + PWM_PERIOD(ch));
++
++	sun8i_r40_pwm_rmw(pc, PWM_ENABLE, PWM_ENABLE_CH(ch), PWM_ENABLE_CH(ch));
++
++	spin_unlock_irqrestore(&pc->lock, flags);
++	return 0;
++}
++
++static int sun8i_r40_pwm_get_state(struct pwm_chip *chip, struct pwm_device *pwm,
++				   struct pwm_state *state)
++{
++	struct sun8i_r40_pwm *pc = to_sun8i_r40_pwm(chip);
++	unsigned int ch = pwm->hwpwm;
++	u32 en, clk_cfg, ctrl, period;
++	u64 prescale, entire, active;
++	unsigned long flags;
++
++	spin_lock_irqsave(&pc->lock, flags);
++	en = readl(pc->base + PWM_ENABLE);
++	clk_cfg = readl(pc->base + PWM_CLK_CFG(ch));
++	ctrl = readl(pc->base + PWM_CTRL(ch));
++	period = readl(pc->base + PWM_PERIOD(ch));
++	spin_unlock_irqrestore(&pc->lock, flags);
++
++	state->enabled = (en & PWM_ENABLE_CH(ch)) && (clk_cfg & PWM_CLK_CFG_GATE);
++	state->polarity = (ctrl & PWM_CTRL_ACT_STATE) ?
++			  PWM_POLARITY_NORMAL : PWM_POLARITY_INVERSED;
++
++	/* DIV_M is shared by the pair and left at /1 by this driver; honour it anyway */
++	prescale = (u64)(FIELD_GET(PWM_CTRL_PRESCALE_K, ctrl) + 1) <<
++		   min_t(u32, FIELD_GET(PWM_CLK_CFG_DIV_M, clk_cfg), 8);
++	entire = FIELD_GET(PWM_PERIOD_ENTIRE, period) + 1;
++	active = FIELD_GET(PWM_PERIOD_ACTIVE, period);
++
++	state->period = DIV64_U64_ROUND_UP(entire * prescale * NSEC_PER_SEC, pc->clk_rate);
++	state->duty_cycle = DIV64_U64_ROUND_UP(active * prescale * NSEC_PER_SEC, pc->clk_rate);
++	return 0;
++}
++
++static const struct pwm_ops sun8i_r40_pwm_ops = {
++	.apply = sun8i_r40_pwm_apply,
++	.get_state = sun8i_r40_pwm_get_state,
++};
++
++static int sun8i_r40_pwm_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct sun8i_r40_pwm *pc;
++	struct pwm_chip *chip;
++	int ret;
++
++	chip = devm_pwmchip_alloc(dev, SUN8I_R40_PWM_NPWM, sizeof(*pc));
++	if (IS_ERR(chip))
++		return PTR_ERR(chip);
++	pc = to_sun8i_r40_pwm(chip);
++
++	pc->base = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(pc->base))
++		return PTR_ERR(pc->base);
++
++	pc->clk = devm_clk_get_enabled(dev, NULL);
++	if (IS_ERR(pc->clk))
++		return dev_err_probe(dev, PTR_ERR(pc->clk), "cannot get/enable the PWM clock\n");
++
++	pc->clk_rate = clk_get_rate(pc->clk);
++	if (!pc->clk_rate)
++		return dev_err_probe(dev, -EINVAL, "PWM clock rate is zero\n");
++	if (pc->clk_rate != 24000000)
++		dev_warn(dev, "clock is %lu Hz, but CLK_CFG selects OSC24M\n", pc->clk_rate);
++
++	spin_lock_init(&pc->lock);
++	chip->ops = &sun8i_r40_pwm_ops;
++
++	ret = devm_pwmchip_add(dev, chip);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot register the PWM chip\n");
++
++	return 0;
++}
++
++static const struct of_device_id sun8i_r40_pwm_dt_ids[] = {
++	{ .compatible = "allwinner,sun8i-r40-pwm" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, sun8i_r40_pwm_dt_ids);
++
++static struct platform_driver sun8i_r40_pwm_driver = {
++	.driver = {
++		.name = "sun8i-r40-pwm",
++		.of_match_table = sun8i_r40_pwm_dt_ids,
++	},
++	.probe = sun8i_r40_pwm_probe,
++};
++module_platform_driver(sun8i_r40_pwm_driver);
++
++MODULE_DESCRIPTION("Allwinner R40/V40/T3 PWM driver (experimental)");
++MODULE_LICENSE("GPL");

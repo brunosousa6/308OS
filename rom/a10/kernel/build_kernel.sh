@@ -9,11 +9,15 @@ set -euo pipefail
 KERNEL_TAG="v6.12.120"
 KERNEL_COMMIT="fa3ff5a9ce6f5ada4510bda0d8b891018a0be4b7"   # commit apontado pela tag (tag anotada: 365082d7753d7bc2c5abe62252acfc50e1aaf8d7)
 KERNEL_URL="https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
-JOBS="${JOBS:-8}"
+JOBS="${JOBS:-4}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="${WORK:-/root/k2001n}"
 SRC="$WORK/linux-${KERNEL_TAG#v}"
+# TCON_VARIANT=2026-11: variante EXPERIMENTAL do TCON-LCD (serie de 2026-11-26) no lugar da linha de base
+# (patches/0001 e 0002). Saida separada; ver patches-experimental/ e docs/firmware/A10_BUILD.md.
+TCON_VARIANT="${TCON_VARIANT:-}"
+if [ -n "$TCON_VARIANT" ]; then OUT="${OUT:-$WORK/out-tcon-$TCON_VARIANT}"; fi
 OUT="${OUT:-$WORK/out}"
 # Copia final dos artefatos (pasta ignorada pelo Git). Vazio = nao copiar.
 DEST="${DEST:-/mnt/c/308OS/firmware/builds/a10-kernel}"
@@ -56,8 +60,20 @@ cleanup
 # Patches do 308 OS (rom/a10/kernel/patches/*.patch), idempotente: ja aplicado (reverso
 # confere) = pula; aplicavel = aplica no working tree (revertido ao sair); senao erro.
 PATCH_LOG=""
+PATCH_LIST=()
 for p in "$HERE"/patches/*.patch; do
   [ -e "$p" ] || continue
+  # na variante, 0001/0002 (TCON-LCD da linha de base) sao substituidos pelos do diretorio experimental
+  if [ -n "$TCON_VARIANT" ]; then case "$(basename "$p")" in 0001-*|0002-*) continue;; esac; fi
+  PATCH_LIST+=("$p")
+done
+if [ -n "$TCON_VARIANT" ]; then
+  for p in "$HERE/patches-experimental/tcon-$TCON_VARIANT"/*.patch; do
+    [ -e "$p" ] || { echo "ERRO: variante $TCON_VARIANT sem patches" >&2; exit 2; }
+    PATCH_LIST+=("$p")
+  done
+fi
+for p in "${PATCH_LIST[@]}"; do
   if git apply --check -R "$p" 2>/dev/null; then st="ja-aplicado"
   elif git apply --check "$p" 2>/dev/null; then git apply "$p"; APPLIED+=("$p"); st="aplicado-pelo-script"
   else echo "ERRO: patch nao aplica nem esta aplicado: $p" >&2; exit 6; fi
@@ -88,6 +104,18 @@ done < "$HERE/k2001n.config"
 $M -j"$JOBS" zImage dtbs
 END=$(date +%s)
 
+# Verificacoes extras (nao alteram os artefatos). Os patches so existem na arvore durante este
+# script, entao o W=1 tem de rodar aqui: driver PWM experimental (patches/0003) e o DTS da K2001N.
+W1_NOTE=""
+if [ -f drivers/pwm/pwm-sun8i-r40.c ]; then
+  touch drivers/pwm/pwm-sun8i-r40.c
+  $M W=1 drivers/pwm/pwm-sun8i-r40.o >"$OUT/pwm_w1.log" 2>&1 || { tail -30 "$OUT/pwm_w1.log" >&2; echo "ERRO: pwm-sun8i-r40.o falhou com W=1" >&2; exit 7; }
+  W1_NOTE="pwm-sun8i-r40.o W=1: $(grep -c 'warning:' "$OUT/pwm_w1.log" || true) avisos; "
+fi
+touch "$DTS_DIR/sun8i-t3-k2001n.dts"
+$M W=1 allwinner/sun8i-t3-k2001n.dtb >"$OUT/dts_w1.log" 2>&1 || { tail -30 "$OUT/dts_w1.log" >&2; echo "ERRO: sun8i-t3-k2001n.dtb falhou com W=1" >&2; exit 8; }
+W1_NOTE="${W1_NOTE}sun8i-t3-k2001n.dtb W=1: $(grep -c -i 'warning' "$OUT/dts_w1.log" || true) avisos (dtc -W; dtbs_check indisponivel: sem dtschema no apt)"
+
 # Coleta de artefatos
 A="$OUT/artifacts"; rm -rf "$A"; mkdir -p "$A"
 cp "$B/arch/arm/boot/zImage" "$A/zImage"
@@ -100,6 +128,7 @@ cp "$B/.config" "$A/config-6.12.120-k2001n"
   echo "dts_sha256=$(sha256sum "$HERE/sun8i-t3-k2001n.dts" | cut -d' ' -f1)"
   echo "tcon_lcd_dtsi_sha256=$(sha256sum "$HERE/sun8i-r40-tcon-lcd.dtsi" | cut -d' ' -f1)"
   echo "patches=$PATCH_LOG"
+  echo "w1=$W1_NOTE"
   echo "toolchain=$(dpkg-query -W gcc-arm-linux-gnueabihf 2>/dev/null | tr '\t' ' ') / $(${CROSS_COMPILE}gcc --version | head -1)"
   echo "dtc=$(dtc --version)"
   echo "jobs=$JOBS"
