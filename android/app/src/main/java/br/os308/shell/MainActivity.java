@@ -33,7 +33,7 @@ import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
 import br.os308.shell.projection.AaAutoConnect;
 import br.os308.shell.projection.UsbPresence;
-import br.os308.shell.projection.AaSignals;
+import br.os308.shell.projection.BodyBridge;
 import br.os308.shell.projection.EmbeddedAaProjection;
 import br.os308.shell.projection.ProjectionHub;
 import br.os308.shell.screens.AlertOverlay;
@@ -77,6 +77,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private View pill;   // destaque deslizante da barra inferior
     private FrameLayout content, overlay;
     private AlertOverlay alerts;
+    private BodyBridge bodyBridge;
+    private BodyBridge.BodySink bodySink;
     private Screen current, panel;
     /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
     private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
@@ -146,6 +148,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         overlay.setOnClickListener(v -> closePanel());
         root.addView(overlay, Ui.fill());
         alerts = new AlertOverlay(this, ui, root);   // popup global entre telas (acima dos painéis)
+        ProjectionHub.get(this, prefs);              // criado aqui (como antes) para a ponte de ré só consultar
+        bodyBridge = BodyBridge.install(this);       // ré do AA + alertas: vivos com a Activity pausada (Android Auto)
+        bodySink = new BodyBridge.BodySink() {
+            @Override public void onBody(VehicleSnapshot b) {
+                AlertOverlay a = alerts;
+                if (a != null) a.onVehicle(b);
+            }
+        };
+        bodyBridge.setBodySink(bodySink);
         setContentView(root);
 
         registerScreens();
@@ -453,11 +464,10 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         // BoardFeed (modelo, viagem, gráficos) é alimentado pela própria VehicleApi, independente desta Activity (pausa/Android Auto)
         outside.setText(tempText(s.outsideTempC));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
-        EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).activeEmbedded();
-        if (aa != null) aa.onReverse(AaSignals.reverseActive(s));   // ré ativa confirmada: só esconde/pausa a projeção
+        // Ré (esconde a projeção do AA) e alertas de portas NÃO passam mais por aqui: dependiam desta Activity resumida e do
+        // snapshot da fonte ativa (o do OBD-II não traz ré nem portas). Vêm de BodyBridge (processo, snapshot de carroceria).
         if (current != null) current.onVehicle(s);
         if (panel != null) panel.onVehicle(s);
-        if (alerts != null) alerts.onVehicle(s);
     }
 
     @Override
@@ -562,6 +572,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         handler.removeCallbacks(clockTick);
         br.os308.shell.vehicle.BoardFeed.get().saveTrip();
         if (current != null) current.onHide();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (bodyBridge != null) bodyBridge.clearBodySink(bodySink);   // não vaza a Activity na ponte de processo
+        bodySink = null;
+        super.onDestroy();
     }
 
     @Override

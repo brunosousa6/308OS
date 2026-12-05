@@ -101,6 +101,8 @@ public final class VehicleInteractiveView extends View {
     private final Paint amberFillP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint amberStrokeP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint unknownP = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** "?" das aberturas DESCONHECIDAS (pré-alocado; texto constante; sem alocação por quadro). */
+    private final Paint unknownMarkP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lampP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint haloP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint beamP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -344,8 +346,20 @@ public final class VehicleInteractiveView extends View {
             amberStrokeP.setColor(Palette.withAlpha(pal.warn, (int) (255 * p)));
             c.drawPath(lid, amberStrokeP);
         }
-        if (state.effective(o) == Status.UNKNOWN) c.drawPath(lid, unknownP);
+        if (state.effective(o) == Status.UNKNOWN) {
+            c.drawPath(lid, unknownP);
+            // capô que a fonte declara não monitorado (UNAVAILABLE) não ganha "?": é ausência de sensor, não dúvida
+            if (state.quality(o) != VehicleBodyState.Quality.UNAVAILABLE) {
+                drawUnknownMark(c, VehicleGeometry.CX, hood ? VehicleGeometry.HOOD_HINGE_Y * 0.5f : (VehicleGeometry.TRUNK_HINGE_Y + VehicleGeometry.CAR_L) * 0.5f);
+            }
+        }
         c.restore();
+    }
+
+    /** "?" cinza no centro da abertura desconhecida (só nas camadas completas; o popup compacto segue só com o tracejado). */
+    private void drawUnknownMark(Canvas c, float cx, float cy) {
+        if ((layers & LAYER_LIGHTS) == 0) return;
+        c.drawText("?", cx, cy + unknownMarkP.getTextSize() * 0.35f, unknownMarkP);
     }
 
     private void drawDoor(Canvas c, Opening o, int i) {
@@ -373,7 +387,10 @@ public final class VehicleInteractiveView extends View {
             amberStrokeP.setColor(Palette.withAlpha(pal.warn, (int) (255 * p)));
             c.drawPath(doorPath[i], amberStrokeP);
         }
-        if (state.effective(o) == Status.UNKNOWN) c.drawPath(doorPath[i], unknownP);
+        if (state.effective(o) == Status.UNKNOWN) {
+            c.drawPath(doorPath[i], unknownP);
+            drawUnknownMark(c, (doorX0(o) + doorX1(o)) * 0.5f, (doorY0(o) + doorY1(o)) * 0.5f);
+        }
         c.restore();
     }
 
@@ -567,6 +584,11 @@ public final class VehicleInteractiveView extends View {
         unknownP.setStrokeWidth(1.6f);
         unknownP.setColor(pal.textDim);
         unknownP.setPathEffect(new DashPathEffect(new float[]{5f, 4f}, 0f));
+        unknownMarkP.setStyle(Paint.Style.FILL);
+        unknownMarkP.setTextAlign(Paint.Align.CENTER);
+        unknownMarkP.setTextSize(30f);
+        unknownMarkP.setFakeBoldText(true);
+        unknownMarkP.setColor(Palette.withAlpha(pal.textDim, 0xCC));
 
         lampP.setStyle(Paint.Style.FILL);
         haloP.setStyle(Paint.Style.STROKE);

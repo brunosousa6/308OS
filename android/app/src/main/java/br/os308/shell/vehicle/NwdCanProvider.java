@@ -47,8 +47,9 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     private volatile NwdCanLink link;
     private volatile NwdBroadcastLink blink;
-    private final NwdBroadcastState body = new NwdBroadcastState();
-    private final NwdDoorState doors = new NwdDoorState();
+    private final NwdBroadcastState body;
+    private final NwdDoorState doors;
+    private final MonoClock clock;
     private volatile int bGen;
     private volatile boolean bOn;
     private volatile NwdCarInfo last;
@@ -58,13 +59,19 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     private volatile int legacyFrames;
     private volatile String lastLayoutError = "";
 
-    public NwdCanProvider() {}
+    public NwdCanProvider() { this(null, null, MonoClock.SYSTEM); }
 
-    public NwdCanProvider(NwdCanLink link) { this.link = link; }
+    public NwdCanProvider(NwdCanLink link) { this(link, null, MonoClock.SYSTEM); }
 
-    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts) {
+    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts) { this(link, broadcasts, MonoClock.SYSTEM); }
+
+    /** Relógio MONOTÔNICO injetável: idade da evidência de portas/ré/ILL (nunca de parede, que o GPS ajusta no boot). */
+    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts, MonoClock clock) {
         this.link = link;
         this.blink = broadcasts;
+        this.clock = clock == null ? MonoClock.SYSTEM : clock;
+        this.body = new NwdBroadcastState(this.clock);
+        this.doors = new NwdDoorState(this.clock);
     }
 
     /** Liga o canal (Android). Chamado uma vez pela VehicleApi quando há Context. */
@@ -204,6 +211,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             for (String id : NOT_DECODED) s.unavailable.add(id);
             applyDoors(s, false);
             applyBroadcastSignals(s, nowMs, st == NwdCanLink.State.ABSENT);   // broadcasts não dependem do binder do CAN
+            applyEvidence(s, nowMs, false);
             return s;
         }
         merger.flushLog(nowMs);                              // 1 Hz: não perde a última mudança (log de campo, se ligado)
@@ -215,6 +223,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             for (String id : NOT_DECODED) s.unavailable.add(id);
             applyDoors(s, true);
             applyBroadcastSignals(s, nowMs, false);
+            applyEvidence(s, nowMs, true);
             return s;
         }
         VehicleSnapshot s = blank(nowMs);
@@ -224,6 +233,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         if (nowMs - c.receivedAtMs > STALE_MS) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
             applyBoard(s, nowMs);
+            applyEvidence(s, nowMs, true);
             return s;
         }
         // Valor POR CAMPO: último valor válido entre os dois objetos CarInfo alternados (NwdCarMerger), nunca só o último quadro
@@ -254,7 +264,48 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         Float odo = s.board.odometerRaw;
         if (odo != null && odo > 0f) s.odometerKm = odo;
         mark(s, "odometer_km", NwdCarMerger.ODO, s.odometerKm != null);
+        applyEvidence(s, nowMs, true);
         return s;
+    }
+
+    static final String ORIGIN_DOORS = "NWD CAN · DoorInfo (só na mudança)";
+    static final String ORIGIN_EVENT = "broadcast da NWD";
+    static final String ORIGIN_SETTING = "Settings.System (leitura inicial)";
+    static final String ORIGIN_CARINFO = "NWD CAN · CarInfo";
+
+    /**
+     * Origem e idade (monotônica) de cada sinal de carroceria que tem valor. Sinal sem valor não ganha evidência: a UI o
+     * mostra DESCONHECIDO. {@code linked}=false: serviço fora; as portas já estão sem valor e nada é anexado a elas.
+     */
+    private void applyEvidence(VehicleSnapshot s, long nowMs, boolean linked) {
+        if (linked) {
+            long age = doors.ageMs();
+            VehicleSnapshot.Doors d = s.doors;
+            String[] ids = {"doors.front_left", "doors.front_right", "doors.rear_left", "doors.rear_right", "doors.trunk"};
+            Boolean[] v = {d.frontLeft, d.frontRight, d.rearLeft, d.rearRight, d.trunk};
+            for (int i = 0; i < ids.length; i++) if (v[i] != null) s.evidence.put(ids[i], new VehicleSnapshot.Evidence(ORIGIN_DOORS, age, true));
+        }
+        if (s.reverse != null) {
+            s.evidence.put("reverse", new VehicleSnapshot.Evidence(body.reverseFromSetting() ? ORIGIN_SETTING : ORIGIN_EVENT,
+                    body.reverseAgeMs(), true));
+        }
+        if (s.lights.illumination != null) {
+            VehicleSnapshot.Evidence e = new VehicleSnapshot.Evidence(body.illuminationFromSetting() ? ORIGIN_SETTING : ORIGIN_EVENT,
+                    body.illuminationAgeMs(), true);
+            s.evidence.put("lights.illumination", e);
+            s.evidence.put("lights.headlights", e);
+        }
+        evidenceOf(s, "lights.turn_left", s.lights.turnLeft != null, NwdCarMerger.TURN_L, nowMs);
+        evidenceOf(s, "lights.turn_right", s.lights.turnRight != null, NwdCarMerger.TURN_R, nowMs);
+        evidenceOf(s, "acc_on", s.accOn != null, NwdCarMerger.ACC, nowMs);
+        evidenceOf(s, "outside_temp_c", s.outsideTempC != null, NwdCarMerger.OUTSIDE, nowMs);
+        evidenceOf(s, "odometer_km", s.odometerKm != null, NwdCarMerger.ODO, nowMs);
+    }
+
+    private void evidenceOf(VehicleSnapshot s, String id, boolean has, int field, long nowMs) {
+        if (!has) return;
+        NwdCarMerger.Obs o = merger.observe(field, nowMs);
+        s.evidence.put(id, new VehicleSnapshot.Evidence(ORIGIN_CARINFO, o.state == NwdCarMerger.ST_ABSENT ? -1 : o.ageMs, false));
     }
 
     /**

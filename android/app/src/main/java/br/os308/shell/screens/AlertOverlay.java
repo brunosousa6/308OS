@@ -175,14 +175,26 @@ public final class AlertOverlay {
 
     // ------------------------------------------------------------------ entrada de dados
 
+    /**
+     * Snapshot de CARROCERIA (ver {@code VehicleApi.bodySnapshot()}), entregue pela ponte de processo mesmo com o Shell
+     * pausado (Android Auto). Pausado: só o controlador (parte pura) é alimentado, com o Shell fora de primeiro plano e sem
+     * tocar em View, handler nem histórico; ao retomar, {@code awaitFresh} reavalia com snapshot fresco como antes.
+     */
     public void onVehicle(VehicleSnapshot s) {
-        if (!resumed) return;
+        if (s == null) return;
         long now = System.currentTimeMillis();
+        String source = s.source != null && !s.source.isEmpty() ? s.source : VehicleApi.get().active().id();
+        if (!resumed) {
+            lastBody = VehicleBodyState.fromSnapshot(s);
+            lastCtx = VehicleAlertController.UiContext.fromSnapshot(s, false, false, true, source);
+            lastSource = source;
+            ctrl.update(lastBody, lastCtx, now);
+            return;
+        }
         if (awaitFresh) {
             if (now - s.timestampMs > 2000) return;
             awaitFresh = false;
         }
-        String source = VehicleApi.get().active().id();
         lastBody = VehicleBodyState.fromSnapshot(s);
         lastCtx = VehicleAlertController.UiContext.fromSnapshot(s, true, false, false, source);
         lastSource = source;

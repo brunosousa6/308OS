@@ -70,6 +70,8 @@ public final class NwdCanBinderLink implements NwdCanLink {
         final DoorCallback doorCallback;
         final ExecutorService exec;
         IBinder service;
+        /** Death recipient do binder ATUAL (um por registro): a morte tardia de um binder antigo não derruba a sessão religada. */
+        IBinder.DeathRecipient death;
         boolean reg17, reg27, linked;
 
         final ServiceConnection conn = new ServiceConnection() {
@@ -86,15 +88,8 @@ public final class NwdCanBinderLink implements NwdCanLink {
             }
 
             @Override public void onServiceDisconnected(ComponentName name) {
-                linkLost(Session.this, "serviço desconectado", false);
+                linkLost(Session.this, "serviço desconectado", false, null);
                 Log.d(TAG, "onServiceDisconnected");
-            }
-        };
-
-        final IBinder.DeathRecipient death = new IBinder.DeathRecipient() {
-            @Override public void binderDied() {
-                linkLost(Session.this, "binder do serviço morreu", true);
-                Log.d(TAG, "binderDied");
             }
         };
 
@@ -139,10 +134,11 @@ public final class NwdCanBinderLink implements NwdCanLink {
      * portas morreu com o serviço. forget() e o sink são chamados FORA do lock: a thread de inscrição segura o monitor
      * da inscrição durante o transact, e a main thread entra no lock por servicePresent().
      */
-    private void linkLost(Session ss, String why, boolean onlyIfLive) {
+    private void linkLost(Session ss, String why, boolean onlyIfLive, IBinder dead) {
         Sink sink;
         synchronized (lock) {
             if (cur != ss || state == State.IDLE) return;
+            if (dead != null && ss.service != dead) return;     // morte tardia de um binder antigo (já religado ou já perdido)
             if (!onlyIfLive || state == State.CONNECTED || state == State.BINDING) {
                 state = State.DISCONNECTED;
                 detail = why;
@@ -245,8 +241,14 @@ public final class NwdCanBinderLink implements NwdCanLink {
     private void register(IBinder binder, Session ss) {
         boolean attempted = false;
         try {
-            synchronized (lock) { if (cur != ss) return; ss.service = binder; }
-            binder.linkToDeath(ss.death, 0);
+            final IBinder.DeathRecipient dr = new IBinder.DeathRecipient() {
+                @Override public void binderDied() {
+                    linkLost(ss, "binder do serviço morreu", true, binder);
+                    Log.d(TAG, "binderDied");
+                }
+            };
+            synchronized (lock) { if (cur != ss) return; ss.service = binder; ss.death = dr; }
+            binder.linkToDeath(dr, 0);
             synchronized (lock) { ss.linked = true; }
             attempted = true;
             call(binder, NwdTxGuard.TX_ADD_CAR_INFO_CALLBACK, ss.callback);
@@ -317,7 +319,11 @@ public final class NwdCanBinderLink implements NwdCanLink {
             try { call(binder, NwdTxGuard.TX_REMOVE_CAR_INFO_CALLBACK, cb); } catch (RemoteException | RuntimeException e) { Log.w(TAG, "cancelamento 18: " + e); }
         }
         if (wasLinked) {
-            try { binder.unlinkToDeath(ss.death, 0); } catch (RuntimeException ignored) { /* já desfeito */ }
+            IBinder.DeathRecipient dr;
+            synchronized (lock) { dr = ss.death; }
+            if (dr != null) {
+                try { binder.unlinkToDeath(dr, 0); } catch (RuntimeException ignored) { /* já desfeito */ }
+            }
         }
         Log.d(TAG, "inscrições canceladas");
     }

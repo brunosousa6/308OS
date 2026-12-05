@@ -184,7 +184,7 @@ public final class VehicleBodyState {
     /**
      * Converte o snapshot do veículo. Boolean nulo = UNKNOWN; ids em stale/unavailable/noData reduzem a
      * qualidade; ALL_SIGNALS (fonte inteira muda) torna tudo NO_DATA. Faróis vêm de lights.headlights;
-     * freio e ré ficam UNKNOWN; setas e sensores vêm de lights.turn_* e parking.* quando válidos (o snapshot não traz freio/ré; não se infere luz de ré
+     * a luz de freio fica UNKNOWN; a ré vem de reverse (broadcast da NWD) e ausente/stale = UNKNOWN; setas e sensores vêm de lights.turn_* e parking.* quando válidos (o snapshot não traz freio/ré; não se infere luz de ré
      * a partir da marcha: isso seria apenas "provável", e não vira dado aqui).
      */
     public static VehicleBodyState fromSnapshot(VehicleSnapshot s) {
@@ -203,6 +203,7 @@ public final class VehicleBodyState {
         lightFrom(b, s, all, Light.HEADLIGHTS, s.lights.headlights, "lights.headlights");
         lightFrom(b, s, all, Light.TURN_LEFT, s.lights.turnLeft, "lights.turn_left");
         lightFrom(b, s, all, Light.TURN_RIGHT, s.lights.turnRight, "lights.turn_right");
+        lightFrom(b, s, all, Light.REVERSE, s.reverse, "reverse");   // ré por broadcast da NWD (confirmado no código); luz de ré = marcha engatada
         if (!all && s.doors.nwdNotice != null) b.doorNotice(s.doors.nwdNotice ? OnOff.ON : OnOff.OFF);
         Sector[] sec = Sector.values();
         for (int i = 0; i < SectorCount.PER_END; i++) {

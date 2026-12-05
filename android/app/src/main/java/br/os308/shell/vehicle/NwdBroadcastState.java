@@ -13,6 +13,10 @@ public final class NwdBroadcastState {
      */
     public static final long DOOR_NOTICE_TTL_MS = 15_000;
 
+    private final MonoClock clock;
+    /** Instantes MONOTÔNICOS da última evidência (evento ou leitura inicial) e se vieram de Settings.System. */
+    private long reverseAt = SignalBank.NEVER, illAt = SignalBank.NEVER;
+    private boolean reverseFromSetting, illFromSetting;
     private Boolean reverse;
     private boolean reverseSet;
     private Boolean illumination;
@@ -26,7 +30,15 @@ public final class NwdBroadcastState {
     private int forcedExit;
     private String lastAction = "";
 
+    public NwdBroadcastState() { this(MonoClock.SYSTEM); }
+
+    public NwdBroadcastState(MonoClock clock) { this.clock = clock == null ? MonoClock.SYSTEM : clock; }
+
     public synchronized void clear() {
+        reverseAt = SignalBank.NEVER;
+        illAt = SignalBank.NEVER;
+        reverseFromSetting = false;
+        illFromSetting = false;
         reverse = null;
         reverseSet = false;
         illumination = null;
@@ -45,11 +57,15 @@ public final class NwdBroadcastState {
         if (NwdBroadcastDecode.ACTION_BACKCAR.equals(action)) {
             reverse = NwdBroadcastDecode.reverse(primary, checkFrom);
             reverseSet = true;
+            reverseAt = reverse == null ? SignalBank.NEVER : clock.nowMs();
+            reverseFromSetting = false;
             if (NwdBroadcastDecode.isForcedExit(checkFrom)) forcedExit++;
             count(action, reverse != null || NwdBroadcastDecode.isForcedExit(checkFrom));
         } else if (NwdBroadcastDecode.ACTION_ILL.equals(action)) {
             illumination = NwdBroadcastDecode.illumination(primary);
             illuminationSet = true;
+            illAt = illumination == null ? SignalBank.NEVER : clock.nowMs();
+            illFromSetting = false;
             count(action, illumination != null);
         } else if (NwdBroadcastDecode.ACTION_DOOR_NOTICE.equals(action)) {
             notice = NwdBroadcastDecode.doorNotice(primary);
@@ -62,9 +78,17 @@ public final class NwdBroadcastState {
     /** Leitura inicial de Settings.System: só preenche sinais que nenhum evento definiu ainda. */
     public synchronized void onSetting(String key, int value, long nowMs) {
         if (NwdBroadcastDecode.SETTING_BACKCAR.equals(key)) {
-            if (!reverseSet) reverse = NwdBroadcastDecode.reverseFromSetting(value);
+            if (!reverseSet) {
+                reverse = NwdBroadcastDecode.reverseFromSetting(value);
+                reverseAt = reverse == null ? SignalBank.NEVER : clock.nowMs();
+                reverseFromSetting = true;
+            }
         } else if (NwdBroadcastDecode.SETTING_NO_SOURCE.equals(key)) {
-            if (!illuminationSet) illumination = NwdBroadcastDecode.illuminationFromSetting(value);
+            if (!illuminationSet) {
+                illumination = NwdBroadcastDecode.illuminationFromSetting(value);
+                illAt = illumination == null ? SignalBank.NEVER : clock.nowMs();
+                illFromSetting = true;
+            }
         } else if (NwdBroadcastDecode.SETTING_DOOR_NOTICE.equals(key)) {
             if (!noticeSet) {
                 notice = NwdBroadcastDecode.doorNoticeFromSetting(value);
@@ -81,6 +105,17 @@ public final class NwdBroadcastState {
 
     /** Ré: true/false, ou null (desconhecida). */
     public synchronized Boolean reverse() { return reverse; }
+
+    /** Idade (ms, monotônico) da evidência da ré; -1 se desconhecida. */
+    public synchronized long reverseAgeMs() { return reverseAt == SignalBank.NEVER ? -1 : Math.max(0, clock.nowMs() - reverseAt); }
+
+    /** A ré atual veio da leitura inicial de Settings.System (e não de um evento)? */
+    public synchronized boolean reverseFromSetting() { return reverseFromSetting; }
+
+    /** Idade (ms, monotônico) da evidência do ILL; -1 se desconhecida. */
+    public synchronized long illuminationAgeMs() { return illAt == SignalBank.NEVER ? -1 : Math.max(0, clock.nowMs() - illAt); }
+
+    public synchronized boolean illuminationFromSetting() { return illFromSetting; }
 
     /** Iluminação (ILL): true/false, ou null (desconhecida). */
     public synchronized Boolean illumination() { return illumination; }

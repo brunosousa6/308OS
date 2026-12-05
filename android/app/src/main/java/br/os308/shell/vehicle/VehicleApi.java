@@ -260,6 +260,25 @@ public final class VehicleApi {
     /** Último snapshot do NWD CAN: o da fonte ativa se ela for o CAN; senão o da leitura em paralelo (ou null). */
     public VehicleSnapshot lastCan() { return active == nwdCan ? last : lastCan; }
 
+    /** O NWD CAN está sendo lido (como fonte ativa ou em paralelo ao OBD-II)? */
+    public boolean nwdCanRunning() { return active == nwdCan || canOn; }
+
+    /**
+     * Snapshot de CARROCERIA/RÉ: portas, ré, setas e faróis só existem no NWD CAN. Com o OBD-II escolhido e o CAN ligado em
+     * paralelo (syncCan) o snapshot entregue aos listeners é o do OBD (sem portas nem ré); a ré e os alertas de portas
+     * devem ler ESTE. Fonte única e estável (fonte = nwd_can; sem leitura ainda = "sem dados", nunca o OBD): trocar de fonte
+     * a cada passo reiniciaria o episódio de alerta. Fonte ativa não-real (simulada/gêmeo/manual/nenhuma): o snapshot ativo.
+     */
+    public VehicleSnapshot bodySnapshot() {
+        return bodyOf(active == nwdCan, canOn, last, lastCan, System.currentTimeMillis());
+    }
+
+    /** Regra pura de {@link #bodySnapshot()} (testável na JVM, sem instanciar a VehicleApi). */
+    public static VehicleSnapshot bodyOf(boolean activeIsCan, boolean canOn, VehicleSnapshot last, VehicleSnapshot lastCan, long nowMs) {
+        if (activeIsCan || !canOn) return last;
+        return lastCan != null ? lastCan : VehicleSnapshot.noData(NwdCanProvider.ID, false, nowMs);
+    }
+
     public void start() {
         if (running) return;
         running = true;

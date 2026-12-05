@@ -47,6 +47,25 @@ public final class VehicleSnapshot {
     public final Set<String> noData = new LinkedHashSet<>();
 
     /**
+     * Origem e idade da evidência de um sinal de CARROCERIA/CAN (aditivo; só o provider nwd_can; id = id do sinal, ex.:
+     * "doors.front_left", "reverse"). {@code ageMs}: portas, ré e ILL usam relógio MONOTÔNICO; setas, ACC, odômetro e temperatura externa usam a idade do NwdCarMerger (relógio de parede, só exibição); -1 = idade desconhecida. {@code held}: o
+     * valor só chega na mudança e é MANTIDO enquanto a ligação com o serviço da NWD estiver viva (idade não é prazo).
+     */
+    public static final class Evidence {
+        public final String origin;
+        public final long ageMs;
+        public final boolean held;
+
+        public Evidence(String origin, long ageMs, boolean held) {
+            this.origin = origin == null ? "" : origin;
+            this.ageMs = ageMs < 0 ? -1 : ageMs;
+            this.held = held;
+        }
+    }
+
+    public final java.util.Map<String, Evidence> evidence = new java.util.LinkedHashMap<>();
+
+    /**
      * Leitura por variável do OBD-II (aditivo; só o provedor obd2): carimbos MONOTÔNICOS (relógio injetável, não de parede)
      * por sinal. Os campos legados acima recebem só valores LIVE; um valor vencido (STALE) aparece SÓ aqui (e em
      * {@link #stale}), nunca nos campos. Chave = id do sinal (ex.: "rpm", "coolant_temp_c").
