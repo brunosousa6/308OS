@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later (deriva em parte do hciattach_xradio.c / BlueZ)
 /*
  * Vetores dourados dos pacotes BROM do XR829 (formato do fio, hex).
  *
