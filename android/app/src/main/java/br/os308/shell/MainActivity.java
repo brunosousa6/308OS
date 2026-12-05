@@ -462,7 +462,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     @Override
     public void onVehicle(VehicleSnapshot s) {
         // BoardFeed (modelo, viagem, gráficos) é alimentado pela própria VehicleApi, independente desta Activity (pausa/Android Auto)
-        outside.setText(tempText(s.outsideTempC));
+        // temp. externa: só o CAN a traz; vem do modelo único (fusão por sinal), nunca do snapshot cru da fonte ativa (OBD-II)
+        br.os308.shell.vehicle.BoardModel.Reading ot = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.OUTSIDE);
+        outside.setText(tempText(ot.state == br.os308.shell.vehicle.BoardModel.State.LIVE && ot.value != null ? Float.valueOf(ot.value.floatValue()) : null));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         // Ré (esconde a projeção do AA) e alertas de portas NÃO passam mais por aqui: dependiam desta Activity resumida e do
         // snapshot da fonte ativa (o do OBD-II não traz ré nem portas). Vêm de BodyBridge (processo, snapshot de carroceria).

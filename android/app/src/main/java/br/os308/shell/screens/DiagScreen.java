@@ -16,6 +16,8 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.NwdCanProvider;
+import br.os308.shell.vehicle.BoardFeed;
+import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.vehicle.VehicleProvider;
@@ -89,6 +91,12 @@ public final class DiagScreen extends Screen {
         b.append(name).append(": ").append(value).append(" · ").append(DataHealth.qualityOf(s, id, has)).append('\n');
     }
 
+    /** Grandeza do motor/viagem pelo modelo único: valor (só ao vivo), unidade e origem/idade da MESMA leitura. */
+    private static void rline(StringBuilder b, String name, BoardModel.Reading r) {
+        boolean live = r.state == BoardModel.State.LIVE && r.value != null;
+        b.append(name).append(": ").append(live ? r.display() + " " + r.metric.unit : "—").append(" · ").append(r.label()).append('\n');
+    }
+
     private static String tri(Boolean v, String t, String f) { return v == null ? "—" : v ? t : f; }
 
     /**
@@ -102,7 +110,7 @@ public final class DiagScreen extends Screen {
         boolean log = api.carInfoLogEnabled();
         logBtn.setText(BuildConfig.SIM_PANEL ? "Log 308os.carinfo: ligado (eval)" : log ? "Log 308os.carinfo: LIGADO" : "Log 308os.carinfo: desligado");
         StringBuilder b = new StringBuilder();
-        if (api.active() != p) b.append("Fonte nwd_can inativa: sem quadros novos (escolha a fonte em Ajustes).\n");
+        if (!api.nwdCanRunning()) b.append("Fonte nwd_can inativa: sem quadros novos (escolha a fonte em Ajustes).\n");
         b.append(p.merger().dump(System.currentTimeMillis(), showDefaults));
         dump.setText(b.toString());
     }
@@ -110,39 +118,49 @@ public final class DiagScreen extends Screen {
     @Override
     public void onVehicle(VehicleSnapshot s) {
         refreshDump();
-        top.setBodyState(VehicleBodyState.fromSnapshot(s));
+        // carroceria (portas/ré/luzes/sensores): snapshot do CAN mesmo com o OBD-II ativo; motor/viagem: modelo único (BoardModel)
+        VehicleSnapshot b = VehicleApi.get().bodyOr(s);
+        top.setBodyState(VehicleBodyState.fromSnapshot(b));
+        BoardModel bm = BoardFeed.get().model();
         StringBuilder g = new StringBuilder();
-        g.append("Origem: ").append(s.source).append(s.simulated ? " (SIMULADO)" : "").append("\n");
-        line(g, s, "Velocidade", "speed_kmh", num(s.speedKmh, 0, "km/h"), s.speedKmh != null);
-        line(g, s, "RPM", "rpm", num(s.rpm, 0, "rpm"), s.rpm != null);
-        line(g, s, "Ré", "reverse", tri(s.reverse, "engatada", "inativa"), s.reverse != null);
-        line(g, s, "Motor", "coolant_temp_c", num(s.coolantTempC, 0, "°C"), s.coolantTempC != null);
+        g.append("Origem (ativa): ").append(s.source).append(s.simulated ? " (SIMULADO)" : "").append("\n");
+        if (b != s) g.append("Origem (carroceria): ").append(b.source).append(b.simulated ? " (SIMULADO)" : "").append("\n");
+        rline(g, "Velocidade", bm.reading(BoardModel.Metric.SPEED));
+        rline(g, "RPM", bm.reading(BoardModel.Metric.RPM));
+        line(g, b, "Ré", "reverse", tri(b.reverse, "engatada", "inativa"), b.reverse != null);
+        rline(g, "Motor", bm.reading(BoardModel.Metric.COOLANT));
         line(g, s, "Combustível", "fuel_level_pct", num(s.fuelLevelPct, 0, "%"), s.fuelLevelPct != null);
-        line(g, s, "Aviso de porta (NWD)", "doors.nwd_notice", tri(s.doors.nwdNotice, "ATIVO (qual: desconhecida)", "sem aviso (≠ fechadas)"), s.doors.nwdNotice != null);
-        line(g, s, "Porta motorista", "doors.front_left", tri(s.doors.frontLeft, "ABERTA", "fechada"), s.doors.frontLeft != null);
-        line(g, s, "Porta passageiro", "doors.front_right", tri(s.doors.frontRight, "ABERTA", "fechada"), s.doors.frontRight != null);
-        line(g, s, "Porta tras. esq.", "doors.rear_left", tri(s.doors.rearLeft, "ABERTA", "fechada"), s.doors.rearLeft != null);
-        line(g, s, "Porta tras. dir.", "doors.rear_right", tri(s.doors.rearRight, "ABERTA", "fechada"), s.doors.rearRight != null);
-        line(g, s, "Tampa traseira", "doors.trunk", tri(s.doors.trunk, "ABERTA", "fechada"), s.doors.trunk != null);
-        line(g, s, "Capô", "doors.hood", tri(s.doors.hood, "ABERTO", "fechado"), s.doors.hood != null);
-        line(g, s, "Temp. externa", "outside_temp_c", num(s.outsideTempC, 1, "°C"), s.outsideTempC != null);
-        line(g, s, "Tensão", "battery_v", num(s.batteryV, 1, "V"), s.batteryV != null);
-        line(g, s, "Freio de mão", "parking_brake", tri(s.parkingBrake, "ACIONADO", "livre"), s.parkingBrake != null);
-        line(g, s, "ACC", "acc_on", tri(s.accOn, "ligado", "desligado"), s.accOn != null);
-        line(g, s, "Faróis", "lights.headlights", tri(s.lights.headlights, "ligados", "apagados"), s.lights.headlights != null);
-        line(g, s, "Seta esquerda", "lights.turn_left", tri(s.lights.turnLeft, "ligada", "apagada"), s.lights.turnLeft != null);
-        line(g, s, "Seta direita", "lights.turn_right", tri(s.lights.turnRight, "ligada", "apagada"), s.lights.turnRight != null);
+        line(g, b, "Aviso de porta (NWD)", "doors.nwd_notice", tri(b.doors.nwdNotice, "ATIVO (qual: desconhecida)", "sem aviso (≠ fechadas)"), b.doors.nwdNotice != null);
+        line(g, b, "Porta motorista", "doors.front_left", tri(b.doors.frontLeft, "ABERTA", "fechada"), b.doors.frontLeft != null);
+        line(g, b, "Porta passageiro", "doors.front_right", tri(b.doors.frontRight, "ABERTA", "fechada"), b.doors.frontRight != null);
+        line(g, b, "Porta tras. esq.", "doors.rear_left", tri(b.doors.rearLeft, "ABERTA", "fechada"), b.doors.rearLeft != null);
+        line(g, b, "Porta tras. dir.", "doors.rear_right", tri(b.doors.rearRight, "ABERTA", "fechada"), b.doors.rearRight != null);
+        line(g, b, "Tampa traseira", "doors.trunk", tri(b.doors.trunk, "ABERTA", "fechada"), b.doors.trunk != null);
+        line(g, b, "Capô", "doors.hood", tri(b.doors.hood, "ABERTO", "fechado"), b.doors.hood != null);
+        rline(g, "Temp. externa", bm.reading(BoardModel.Metric.OUTSIDE));
+        VehicleSnapshot bv = b.batteryV != null ? b : s;   // tensão: CAN se houver, senão a fonte ativa
+        line(g, bv, "Tensão", "battery_v", num(bv.batteryV, 1, "V"), bv.batteryV != null);
+        line(g, b, "Freio de mão", "parking_brake", tri(b.parkingBrake, "ACIONADO", "livre"), b.parkingBrake != null);
+        line(g, b, "ACC", "acc_on", tri(b.accOn, "ligado", "desligado"), b.accOn != null);
+        line(g, b, "Faróis", "lights.headlights", tri(b.lights.headlights, "ligados", "apagados"), b.lights.headlights != null);
+        line(g, b, "Seta esquerda", "lights.turn_left", tri(b.lights.turnLeft, "ligada", "apagada"), b.lights.turnLeft != null);
+        line(g, b, "Seta direita", "lights.turn_right", tri(b.lights.turnRight, "ligada", "apagada"), b.lights.turnRight != null);
         int known = 0;
         for (int i = 0; i < VehicleSnapshot.Parking.SECTORS; i++) {
-            if (s.parking.front[i] != null) known++;
-            if (s.parking.rear[i] != null) known++;
+            if (b.parking.front[i] != null) known++;
+            if (b.parking.rear[i] != null) known++;
         }
         g.append("Sensores de estacionamento: ").append(known).append(" de 8 setores com dado (níveis; sem dado ≠ livre)");
         signals.setText(g.toString());
 
         StringBuilder a = new StringBuilder();
         for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
+        if (b != s) for (VehicleSnapshot.Alert al : b.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
         String health = DataHealth.describe(s);
+        if (b != s) {
+            String hb = DataHealth.describe(b);
+            if (!hb.isEmpty()) health = health.isEmpty() ? hb : health + "\n" + hb;
+        }
         if (!health.isEmpty()) a.append("ℹ ").append(health.replace("\n", "\nℹ ")).append('\n');
         if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não é garantia de ausência de falhas).");
         a.append("\nCódigos de falha (DTC): ").append(s.dtcCount == null ? "— (sem dado)" : s.dtcCount);
@@ -152,7 +170,7 @@ public final class DiagScreen extends Screen {
             p.append(VehicleApi.get().active() == vp ? "● " : "○ ").append(vp.description()).append("  [").append(vp.status()).append("]\n");
         }
         VehicleProvider act = VehicleApi.get().active();
-        if (act instanceof NwdCanProvider) p.append('\n').append(((NwdCanProvider) act).detail(System.currentTimeMillis()));
+        if (VehicleApi.get().nwdCanRunning()) p.append('\n').append(VehicleApi.get().nwdCan().detail(System.currentTimeMillis()));   // também em paralelo ao OBD-II
         providers.setText(p.toString().trim());
         ActivityManager am = (ActivityManager) host.getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();

@@ -137,13 +137,36 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         bOn = true;
         b.start(new NwdBroadcastLink.Sink() {
             @Override public void onBroadcast(String action, Object primary, Object checkFrom, long nowMs) {
-                if (bOn && g == bGen) body.onBroadcast(action, primary, checkFrom, nowMs);
+                if (bOn && g == bGen) {
+                    Boolean before = body.reverse();
+                    body.onBroadcast(action, primary, checkFrom, nowMs);
+                    reverseMaybeChanged(before);
+                }
             }
 
             @Override public void onSetting(String key, int value, long nowMs) {
-                if (bOn && g == bGen) body.onSetting(key, value, nowMs);
+                if (bOn && g == bGen) {
+                    Boolean before = body.reverse();
+                    body.onSetting(key, value, nowMs);
+                    reverseMaybeChanged(before);
+                }
             }
         });
+    }
+
+    private volatile Runnable reverseListener;
+
+    /**
+     * Aviso IMEDIATO de mudança do sinal de ré (evento backcar/setting), na thread que entregou o evento: a VehicleApi o
+     * leva à ponte de carroceria sem esperar o tick de 1 s. Só dispara quando o valor muda (evento repetido não conta) e
+     * só para eventos da sessão atual (sessão antiga/desativada é descartada antes). Só leitura.
+     */
+    public void setReverseListener(Runnable l) { reverseListener = l; }
+
+    private void reverseMaybeChanged(Boolean before) {
+        Boolean after = body.reverse();
+        Runnable l = reverseListener;
+        if (l != null && (before == null ? after != null : !before.equals(after))) l.run();
     }
 
     @Override public void deactivate() {

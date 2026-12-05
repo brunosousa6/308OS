@@ -26,7 +26,7 @@ public final class VehicleApi {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private VehicleProvider active;
     private VehicleSnapshot last;
-    private boolean running;
+    private volatile boolean running;
     private ManualSimSource manual;
     private final NwdCanProvider nwdCan = new NwdCanProvider();
     private boolean attached;
@@ -90,7 +90,45 @@ public final class VehicleApi {
         }
     }
 
+    /**
+     * Aviso imediato de ré (evento backcar do NWD CAN): coalescido, entregue na thread principal, relê SÓ o CAN e vai direto
+     * aos {@link BodyKick.Listener} (BodyBridge). Não passa por step(): não realimenta BoardFeed/telas nem muda o laço de 1 s.
+     */
+    private final BodyKick bodyKick = new BodyKick(new java.util.concurrent.Executor() {
+        @Override public void execute(Runnable r) { handler.post(r); }
+    }, new BodyKick.Fresh() {
+        @Override public VehicleSnapshot read() { return refreshBody(); }
+    });
+
+    public void addBodyListener(BodyKick.Listener l) { bodyKick.addListener(l); }
+
+    public void removeBodyListener(BodyKick.Listener l) { bodyKick.removeListener(l); }
+
+    /**
+     * Roda na thread principal. Releitura do NWD CAN (só leitura; efeito colateral = o mesmo de um passo: flush do log de
+     * campo e limpeza de estado se o serviço caiu). Fonte ativa = CAN: o snapshot de carroceria é o novo (e vira {@code last});
+     * CAN em paralelo ao OBD-II: atualiza {@code lastCan}. Sem CAN em uso: null (a ponte usa o snapshot da fonte ativa).
+     */
+    private VehicleSnapshot refreshBody() {
+        if (!running) return null;
+        long now = System.currentTimeMillis();
+        if (active == nwdCan) {
+            VehicleSnapshot c = nwdCan.read(now);
+            if (c == null) return last;
+            last = c;
+            return c;
+        }
+        if (canOn) {
+            lastCan = nwdCan.read(now);
+            return bodyOf(false, true, last, lastCan, now);
+        }
+        return null;
+    }
+
     private VehicleApi() {
+        nwdCan.setReverseListener(new Runnable() {
+            @Override public void run() { if (running) bodyKick.request(); }
+        });
         VehicleProvider sim = new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000);
         providers.add(sim);
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
@@ -271,6 +309,12 @@ public final class VehicleApi {
      */
     public VehicleSnapshot bodySnapshot() {
         return bodyOf(active == nwdCan, canOn, last, lastCan, System.currentTimeMillis());
+    }
+
+    /** Carroceria para as telas: {@link #bodySnapshot()}, ou {@code fallback} (o snapshot recebido) se ainda não há nenhum. */
+    public VehicleSnapshot bodyOr(VehicleSnapshot fallback) {
+        VehicleSnapshot b = bodySnapshot();
+        return b != null ? b : fallback;
     }
 
     /** Regra pura de {@link #bodySnapshot()} (testável na JVM, sem instanciar a VehicleApi). */

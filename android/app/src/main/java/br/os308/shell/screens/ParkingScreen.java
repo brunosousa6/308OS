@@ -91,7 +91,8 @@ public final class ParkingScreen extends Screen {
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        VehicleBodyState b = VehicleBodyState.fromSnapshot(s);
+        VehicleSnapshot bs = VehicleApi.get().bodyOr(s);   // sensores vêm do CAN mesmo com o OBD-II ativo
+        VehicleBodyState b = VehicleBodyState.fromSnapshot(bs);
         car.setBodyState(b);
         front.setText(line(b, 0));
         rear.setText(line(b, 4));
@@ -101,7 +102,9 @@ public final class ParkingScreen extends Screen {
         note.setText(!any ? "Sem dados dos sensores nesta fonte: não é possível afirmar que está livre."
                 : allKnown ? "" : "Alguns setores sem dado: desconhecido não significa livre.");
         note.setVisibility(note.length() == 0 ? View.GONE : View.VISIBLE);
-        sim.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
-        source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
+        sim.setVisibility(bs.simulated ? View.VISIBLE : View.GONE);
+        String src = bs.source == null || bs.source.isEmpty() ? VehicleApi.get().active().description()
+                : bs.source.startsWith("nwd_can") ? VehicleApi.get().nwdCan().description() : VehicleApi.get().active().description();
+        source.setText("Fonte: " + src + (bs.simulated ? "  ·  DADOS SIMULADOS" : ""));
     }
 }

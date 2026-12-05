@@ -327,7 +327,8 @@ public final class TripScreen extends Screen {
     @Override
     public void onVehicle(VehicleSnapshot s) {
         lastShown = s;
-        VehicleBodyState b = VehicleBodyState.fromSnapshot(s);
+        VehicleSnapshot bs = VehicleApi.get().bodyOr(s);   // portas/ré/luzes: CAN mesmo com o OBD-II ativo
+        VehicleBodyState b = VehicleBodyState.fromSnapshot(bs);
         car.setBodyState(b);
         subtitle.setText("");
         simChip.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
@@ -343,10 +344,10 @@ public final class TripScreen extends Screen {
                 openTxt[o.ordinal()].setTextColor(col);
                 ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
             }
-            lights.setText(lightsWithConfidence(s, b));
+            lights.setText(lightsWithConfidence(bs, b));
             engine.setText("Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
                     + " · fonte ativa " + s.source + (s.simulated ? " (SIMULADO)" : ""));
-            String h = DataHealth.describe(s);
+            String h = DataHealth.describe(bs);
             health.setText(h);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
             boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
@@ -361,17 +362,23 @@ public final class TripScreen extends Screen {
             range.setText(rg.value != null && rg.estimated ? rg.display() + " (est.)" : rg.display());
             trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
             coolant.setText(Ui.fmt(liveF(bm.reading(BoardModel.Metric.COOLANT)), 0));
-            battery.setText(Ui.fmt(s.batteryV, 1));
+            battery.setText(Ui.fmt(bs.batteryV != null ? bs.batteryV : s.batteryV, 1));
             Double vm = bm.localTrip().avgSpeedKmh();                  // ESTIMADO: viagem local, paradas contam (como o painel)
             avgSpeed.setText(Ui.fmt(vm == null ? null : vm.floatValue(), 0));
             Double odoNow = bm.odometerKm(System.currentTimeMillis());   // hodômetro real e atual (CAN); senão "—"
             odo.setText(Ui.fmt(odoNow == null ? null : odoNow.floatValue(), 0));
-            fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
-            fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");
+            Float fuelPct = s.fuelLevelPct != null ? s.fuelLevelPct : bs.fuelLevelPct;
+            fuelBar.setProgress(fuelPct == null ? 0 : Math.round(fuelPct));
+            fuelTxt.setText("  " + Ui.fmt(fuelPct, 0) + "%");
         } else {
             StringBuilder a = new StringBuilder();
             for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
+            if (bs != s) for (VehicleSnapshot.Alert al : bs.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
             String h = DataHealth.describe(s);
+            if (bs != s) {
+                String hb = DataHealth.describe(bs);
+                if (!hb.isEmpty()) h = h.isEmpty() ? hb : h + "\n" + hb;
+            }
             if (!h.isEmpty()) a.append("ℹ ").append(h.replace("\n", "\nℹ ")).append('\n');
             if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não garante ausência de falhas).");
             alertsNow.setText(a.toString().trim());

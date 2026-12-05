@@ -258,26 +258,29 @@ public final class HomeScreen extends Screen {
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
         br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas
-        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), board, s, obd, now));
+        // carroceria (portas/ré/luzes) vem do CAN mesmo com o OBD-II ativo; motor/viagem, do modelo único (BoardModel)
+        VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
+        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), board, bs, obd, now));
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
-        floor.setSpeed(sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null ? Float.valueOf(sp.value.floatValue()) : null);
-        VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
+        boolean spLive = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
+        floor.setSpeed(spLive ? Float.valueOf(sp.value.floatValue()) : null);
+        VehicleBodyState body = VehicleBodyState.fromSnapshot(bs);
         miniCar.setBodyState(body);
         hero.setBodyState(body);
-        String health = DataHealth.describe(s);
+        String health = DataHealth.describe(bs);
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
         String h1 = cut < 0 ? health : health.substring(0, cut);
         int open = body.openMask();
         if (open != 0) {                   // aberturas confirmadas por dado válido
             alert.setText("⚠ " + VehicleBodyState.title(open));
-            alert.setTextColor(s.speedKmh != null && s.speedKmh > 5 ? ui.p.bad : ui.p.warn);
+            alert.setTextColor(spLive && sp.value > 5 ? ui.p.bad : ui.p.warn);
             alertSub.setText(h1.isEmpty() ? "Toque para ver o veículo" : h1);
         } else if (body.allClosedConfirmed()) {
             boolean hood = body.hoodMonitored();            // capô não monitorado (nwd_can): nunca afirma o capô
             String note = VehicleBodyState.closedNote(hood);
             alert.setText(VehicleBodyState.closedTitleShort(hood));
             alert.setTextColor(ui.p.ok);
-            String tail = s.alerts.isEmpty() ? "Dado atual" : "⚠ " + s.alerts.get(0).text;
+            String tail = bs.alerts.isEmpty() ? "Dado atual" : "⚠ " + bs.alerts.get(0).text;
             alertSub.setText(note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
             alert.setText(body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");

@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import br.os308.shell.core.Prefs;
+import br.os308.shell.vehicle.BodyKick;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
@@ -22,7 +23,7 @@ import java.util.concurrent.Executor;
  * ({@link VehicleApi#bodySnapshot()}: o do NWD CAN, não o do OBD-II, que nunca traz ré nem portas), com a regra
  * conservadora de {@link AaSignals#reverseActive}. SOMENTE LEITURA: nada é enviado ao veículo.
  */
-public final class BodyBridge implements VehicleApi.Listener {
+public final class BodyBridge implements VehicleApi.Listener, BodyKick.Listener {
     /** Fonte do snapshot de carroceria (na app: {@link VehicleApi#bodySnapshot()}). */
     public interface Source { VehicleSnapshot body(); }
 
@@ -61,6 +62,26 @@ public final class BodyBridge implements VehicleApi.Listener {
         });
     }
 
+    /**
+     * Aviso IMEDIATO de mudança de ré ({@link VehicleApi#addBodyListener}): só a ré, direto do snapshot de carroceria já
+     * relido pela VehicleApi ({@code fresh}; null = o atual), sem esperar o tick de 1 s. Os alertas de porta seguem o tick.
+     */
+    @Override public void onBodyChanged(final VehicleSnapshot fresh) {
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                VehicleSnapshot b = fresh != null ? fresh : source == null ? null : source.body();
+                if (b == null) return;
+                immediate++;
+                if (reverse != null) reverse.onReverse(AaSignals.reverseActive(b));
+            }
+        });
+    }
+
+    private volatile int immediate;
+
+    /** Quantas entregas imediatas de ré ocorreram (diagnóstico/testes). */
+    public int immediateDeliveries() { return immediate; }
+
     private void deliver(VehicleSnapshot active) {
         VehicleSnapshot b = source == null ? null : source.body();
         if (b == null) b = active;
@@ -96,6 +117,7 @@ public final class BodyBridge implements VehicleApi.Listener {
             }
         });
         VehicleApi.get().addListener(instance);
+        VehicleApi.get().addBodyListener(instance);   // ré imediata (evento backcar), sem esperar o tick de 1 s
         return instance;
     }
 }

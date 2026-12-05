@@ -166,8 +166,14 @@ public final class SplitScreen extends Screen {
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        if (avg != null) avg.setText(Consumption.format(s.avgKmPerL()));
-        if (fuel != null) fuel.setText(Ui.fmt(s.fuelLevelPct, 0));
-        if (car != null) car.setBodyState(VehicleBodyState.fromSnapshot(s));
+        // base única: consumo médio do BoardModel; nível de combustível do CAN, senão do OBD-II (o que houver de real); carroceria do CAN
+        VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
+        if (avg != null) avg.setText(br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.AVG).display());
+        if (fuel != null) {
+            VehicleSnapshot obd = VehicleApi.get().lastObd();
+            Float lvl = bs.fuelLevelPct != null ? bs.fuelLevelPct : (obd != null && obd.simulated == bs.simulated ? obd.fuelLevelPct : null);
+            fuel.setText(Ui.fmt(lvl, 0));
+        }
+        if (car != null) car.setBodyState(VehicleBodyState.fromSnapshot(bs));
     }
 }
