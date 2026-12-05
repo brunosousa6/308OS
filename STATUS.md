@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-05 (offline: P0 bordo + Audio DSP implementados e testados; falta revisão, bump 0.5.0 e APK)
+**Última atualização:** 2026-12-05 noite (offline, instrução mestra: M0 concluído; frentes A/B/C em execução)
 
 ---
 
@@ -36,7 +36,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
-| Disco C: | 77 GB livres (84%) |
+| Disco C: | **30 GB livres (94%)** · medido 2026-12-05 noite · piso de trabalho pesado: 15 GB |
 
 ## Decisões pendentes do usuário (para o plano)
 
@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-05 noite (offline) — Instrução mestra (frentes A/B/C), marco M0
+- **Estado:** `main` = `origin/main` = `6ac4a2a`, árvore limpa. Worktrees antigos `agent-a7ae…`/`agent-aa92…` (base `a3d436d`) conferidos com `git apply --check -R`: trabalho **já integrado** (2 trechos só deslocados); mantidos, não apagados. `C:/308OS_ext/wt040` = worktree destacado da 0.4.0.
+- **Linha de base local:** JVM 1602/1602 (eval + launcher + `:aaengine` + `:audiodsp`), Python 261 OK (2 pulados), PowerShell 184/184.
+- **APK 0.5.2 (vc 15):** `backups/apk/15_launcher_912ad2087b17.apk` presente, SHA-256 `912ad2087b17afc6f9948d9ce14ce2d265c370d9435099a2c57fa310dc6fd4ec` confere com `15_SHA256SUMS.txt`.
+- **Recursos:** C: 30 GB livres (era 47 GB no registro anterior) · RAM 15,7 GB (5,7 livres) · WSL Ubuntu 7 GB, `.vhdx` não encolhe (952 GB "livres" são virtuais) · presentes: `arm-linux-gnueabihf-gcc`, `dtc`, `mkimage`, `e2fsck`, `debugfs`, `bison`/`flex`; ausentes: QEMU, `genimage`, `ccache`, `swig` · árvore `linux-6.12.120` em `/root/k2001n`, BSP Tina 3.10 em `/root/src/tina310`.
+- **AOSP completo:** bloqueado por disco (≈400 GB de referência contra 30 GB livres) — frente C segue por kernel/U-Boot/drivers/device tree sem sync.
+- **Distribuição (3 agentes, worktrees isolados):** A1+A2 conexão GOC/ELM (android-developer, Sonnet) · B1 candidata 7.1-0.2 (firmware-engineer, Sonnet) · C2/C3 U-Boot + PWM R40 + TCON (firmware-engineer, Sonnet). Regras passadas: piso de 15 GB, `-j4`, clones rasos, sem commit pelos agentes.
 
 ### 2026-12-05 14:30–14:50 — CAMPO (dirigindo, AA+Waze): OBD na estrada, crash do BT da NWD, 0.5.2 pronta
 - Central 0.5.1 (vc 14), conectada por ADB Wi-Fi (10.170.112.34); usuário dirigindo → só coleta passiva. Logcat contínuo e tombstone em `diagnostics/session_20261205_field050b/` (fora do Git; contém nome do celular/MAC).

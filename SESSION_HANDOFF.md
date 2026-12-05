@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-05 noite (offline) — INSTRUÇÃO MESTRA A/B/C — LER PRIMEIRO
+- Missão: esteira offline nas frentes A (app 0.9.0), B (ROM 7.1 otimizada) e C (port mainline/Android moderno). Central indisponível: não conectar.
+- M0 concluído (STATUS, Diário). Em execução: A1+A2 (máquina de estados GOC/ELM, TDD), B1 (candidata `system_308os-7.1-0.2.img`), C2/C3 (U-Boot K2001N, PWM R40, TCON).
+- Disco é a restrição: 30 GB livres; piso de 15 GB para trabalho pesado. AOSP completo bloqueado por disco.
+- Ao retomar: ver o Diário do STATUS; integrar o que os worktrees dos agentes deixaram (`git worktree list`), testar, commit + push.
+
 ## Campo 2026-12-05 14:30–14:50 (dirigindo) — LER PRIMEIRO
 - Pronta e NÃO instalada: **0.5.2-alpha vc 15** `backups/apk/15_launcher_912ad2087b17.apk` (OBD: reinit em UNABLE TO CONNECT; graça 15 s após Broken pipe). Instalar com o carro parado (`adb install -r`), depois retomar o 3f passos 2–8.
 - Crash do `gocsdk_xr829` da NWD numa ligação HFP com SPP aberto (tombstone em `diagnostics/session_20261205_field050b/`). Vaga SPP presa desde 14:41 → libera com ciclo de ignição.
