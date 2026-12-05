@@ -3,6 +3,16 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
+### Adicionado (P0, 2026-12-05 — vira 0.5.0-alpha)
+- Bordo: modelo por sinal com relógio monotônico; publicação por PID; agendador OBD rápido/médio/lento com orçamento; PIDs não suportados com reteste; CAN+OBD simultâneos; carroceria em estado triplo; ré imediata e alertas vivos durante o AA.
+- Áudio: módulo `:audiodsp` (EQ 10 bandas, paramétrico, pré-amp, bass, HPF/LPF, limitador, presets, bypass bit-exato); DSP na mídia do Android Auto (AIDL v3); player local MediaCodec→DSP→AudioTrack; tela Audio Studio.
+- AA: pedido de microfone na autoconexão; cartão da Home por estado do motor; ByeBye no encerramento e descarte estendido de sessão velha.
+- Docs: `docs/research/AUDIO_DSP.md`, diretriz Complemento 3, runbook passo 3f.
+### Alterado
+- Reinit do ELM327 só por falha real (3 passadas sem dado ou com timeout), cooldown 60 s. EQ do framework não é mais aberto na sessão do player próprio.
+### Removido
+- OBD-II USB da esteira (usuário só tem ELM327 BT; parcial fora do Git).
+
 
 ## [0.2.0] — 2026-12-04 (versionCode 2) · launcher `10def7a411ae2762a5ee7ce5f9eed09f84f331a81d93bcca8d051c47d59c02ba` · eval `6fff5aae21b843b3a7bb3fd4c9070ae228445a43b9f5100ddb5c3702c5e2ec66`
 ### Adicionado

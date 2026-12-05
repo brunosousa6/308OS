@@ -4,7 +4,7 @@
 > a fila de trabalho. Versão anterior (2026-11-27, com itens já concluídos em campo marcados como pendentes) no histórico do Git.
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.
 
-## PRÓXIMA SESSÃO NA CENTRAL (após o campo de 2026-12-04; ver SESSION_HANDOFF)
+## PRÓXIMA SESSÃO NA CENTRAL — roteiro único: `docs/RUNBOOK_CENTRAL.md` passo 3f (0.5.0-alpha). Itens abaixo de 2026-12-04 estão cobertos por ele.
 - [ ] Integrar/testar a fusão CAN+OBD (agente em andamento ao desligar) → 0.4.8; conferir aba Carro e Home contra o painel.
 - [ ] Passo 7 Raise com dados móveis do celular desligados; comparar com Trip A/B anotados (125 km/5,2/17 · 1444 km/6,0/21).
 - [ ] AA: toque nas bordas, Maps, voz (pedir RECORD_AUDIO também na autoconexão), dia/noite, ré, replug, boot frio com celular plugado.
@@ -20,15 +20,15 @@
 ## P0 (diretriz 2026-12-05, Complemento 3) — bordo/veículo + Audio DSP
 | Onda | Agente (modelo) | Entrega | Estado |
 |---|---|---|---|
-| P0-AA | android-developer (Sonnet) | Mic na autoconexão, cartão da Home por estado do motor, ByeBye + drain de sessão velha → 0.4.9 | [~] |
-| P0-L | log-analyzer (Haiku) | Latências/NO DATA/TIMEOUT/reinit por PID dos logs de 2026-12-04 | [~] |
-| P0-B1 | android-developer (Sonnet) | Timestamp por variável (monotônico), publicação por PID, níveis rápido/médio/lento com orçamento, fusão CAN+OBD sempre ativa e independente da tela | [ ] |
-| P0-B2 | android-developer (Sonnet) | Carroceria: estado triplo, leitura inicial NWD, ré/ignição/setas/luzes/odômetro/temp. externa | [ ] |
-| P0-D1 | android-developer (Sonnet) | `:audiodsp` (RBJ, 10 bandas, paramétrico, pré-amp, bass, HPF/LPF, limitador, presets, bypass bit-exato) + testes de sinal | [~] |
-| P0-D2 | research (Haiku) | `docs/research/AUDIO_DSP.md`: bibliotecas/licenças, rotas de áudio (AA, player, apps, A2DP NWD, FM, chamadas, navegação), PT2313/HAL | [ ] |
-| P0-D3 | android-developer (Sonnet) | DSP no AA (mídia antes do mix) + player MediaCodec→DSP→AudioTrack | [ ] |
-| P0-D4 | android-developer (Sonnet, UI/UX Pro Max) | Audio Studio 1024×600 (sozinho: screens/Settings/Prefs) | [ ] |
-| P0-R | code-reviewer (Sonnet) + testes completos | Revisão → APK de campo 0.5.0-alpha + runbook (Raise passo 7 obrigatório, `dumpsys media.audio_flinger` em BT/FM, A/B DSP) | [ ] |
+| P0-AA | android-developer (Sonnet) | Mic na autoconexão, cartão da Home por estado do motor, ByeBye + drain de sessão velha → 0.4.9 | [x] 0f9519d |
+| P0-L | log-analyzer (Haiku) | Latências/NO DATA/TIMEOUT/reinit por PID dos logs de 2026-12-04 | [x] (~420 ms/PID; 0110/012F/0142/0146 nunca respondem) |
+| P0-B1 | android-developer (Sonnet) | Timestamp por variável (monotônico), publicação por PID, níveis rápido/médio/lento com orçamento, fusão CAN+OBD sempre ativa e independente da tela | [x] 12e2c82 + 8d29a7f |
+| P0-B2 | android-developer (Sonnet) | Carroceria: estado triplo, leitura inicial NWD, ré/ignição/setas/luzes/odômetro/temp. externa | [x] b1f4eec + 8d29a7f (ré imediata) |
+| P0-D1 | android-developer (Sonnet) | `:audiodsp` (RBJ, 10 bandas, paramétrico, pré-amp, bass, HPF/LPF, limitador, presets, bypass bit-exato) + testes de sinal | [x] a197cce |
+| P0-D2 | research (Haiku) | `docs/research/AUDIO_DSP.md`: bibliotecas/licenças, rotas de áudio (AA, player, apps, A2DP NWD, FM, chamadas, navegação), PT2313/HAL | [x] 416a982 |
+| P0-D3 | android-developer (Sonnet) | DSP no AA (mídia antes do mix) + player MediaCodec→DSP→AudioTrack | [x] ed1d1d6 + 79b34d6 |
+| P0-D4 | android-developer (Sonnet, UI/UX Pro Max) | Audio Studio 1024×600 (sozinho: screens/Settings/Prefs) | [x] 01767ad |
+| P0-R | code-reviewer (Sonnet) + testes completos | Revisão → APK de campo 0.5.0-alpha + runbook (Raise passo 7 obrigatório, `dumpsys media.audio_flinger` em BT/FM, A/B DSP) | [~] testes completos OK (776 JVM, 261 Py, 184 PS, lint); runbook 3f escrito; **falta: revisão code-reviewer (interrompida), bump 0.5.0, APK + hashes** |
 
 ## ESTEIRA 0.9.0 (diretriz de 2026-12-04, Complemento 2) — fila ativa
 > Etapas = marcos internos (0.3.0 bordo · 0.4.0 Android Auto · 0.5.0 multimídia/UI · 0.9.0 integração). Só a 0.9.0 vai para a central.

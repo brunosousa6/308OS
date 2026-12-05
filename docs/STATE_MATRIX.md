@@ -10,6 +10,20 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## P0 (2026-12-05) — bordo/veículo e Audio DSP (🔵 = implementado e testado offline, NÃO validado no carro)
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Modelo por sinal (relógio monotônico, carimbo só pela resposta do próprio PID; LIVE/STALE/UNAVAILABLE) | 🔵 | `12e2c82`; simulação JVM 20 min (420 ms/PID, 25% NO DATA): rpm não-vivo 6,9%, 0 reinit | Runbook 3f.2 |
+| Agendador OBD rápido/médio/lento + orçamento 2,2 s + PIDs não suportados com reteste 5 min + reinit com cooldown 60 s + reconexão BT em fundo | 🔵 | `12e2c82`; latências reais medidas nos logs de 2026-12-04 | Runbook 3f.2 |
+| CAN + OBD juntos (escolher OBD liga o CAN; obd2 restaurado no boot); BoardFeed vivo durante o AA | 🔵 | `12e2c82`, `8d29a7f` (telas leem carroceria do CAN e motor do BoardModel) | Comparar com o painel |
+| Carroceria em estado triplo (13 itens, origem/idade), ré e alertas pela VehicleApi (BodyBridge) + ré imediata (BodyKick) | 🔵 | `b1f4eec`, `8d29a7f`; portas sem leitura inicial (ficam "?" até o 1º evento) | Runbook 3e.4/3f.3 |
+| Audio DSP `:audiodsp` (RBJ, EQ 10 bandas, paramétrico, pré-amp auto, bass, HPF/LPF, limitador, bypass bit-exato) | 🔵 | `a197cce`, 30 testes de sinal | Benchmark no T3 |
+| DSP na mídia do AA (antes da soma; navegação/voz sem DSP; AIDL v3; bypass até configurar) | 🔵 | `ed1d1d6`, 11 testes | A/B + CPU do `:aa` (3f.6) |
+| Player local MediaCodec→DSP→AudioTrack (sessão real; fallback MediaPlayer marcado) | 🔵 | `79b34d6`, 31 testes | A/B, underruns, codecs do R40 |
+| Audio Studio (curva, 10 bandas, paramétrico, A/B, medidor, fonte atual honesta, hardware NWD) | 🔵 | `01767ad`, 37 testes | Legibilidade/toque 1024×600 |
+| BT A2DP da NWD e rádio FM com DSP | ⚪ provável fora do mixer | `docs/research/AUDIO_DSP.md` | `dumpsys media.audio_flinger` (3f.5) |
+| AA: mic na autoconexão, cartão da Home por estado, ByeBye + drain de sessão velha | 🔵 | `0f9519d` | Runbook 3f.7 |
+
 ## A · Estabilidade e desempenho
 | Item | Estado | Evidência | Próximo passo |
 |---|---|---|---|

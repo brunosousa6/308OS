@@ -1,4 +1,12 @@
 # SESSION_HANDOFF
+
+## 2026-12-05 (offline) — P0 bordo + Audio DSP — LER PRIMEIRO
+- Diretriz vigente: `docs/DIRETRIZES_ESTEIRA.md` **Complemento 3** (P0: bordo/veículo e Audio DSP; OBD só Bluetooth). Fila: `TASKS.md` seção P0.
+- Feito e commitado (testes completos OK): bordo por sinal + agendador + CAN/OBD juntos + carroceria + ré imediata; `:audiodsp`; DSP no AA e no player; Audio Studio; correções AA. Detalhes no topo do Diário do `STATUS.md`.
+- **Retomar daqui (em ordem):** (1) rodar `code-reviewer` (Sonnet) no diff `bb90a09..HEAD -- android/` (foco: thread de áudio, PlaybackSession/AudioTrack, SignalBank/ObdScheduler/VehicleApi, BodyKick, onDestroy 600 ms do `:aa`) e corrigir críticos/importantes; (2) `gradlew bumpVersionCode -Ppart=minor` → **0.5.0-alpha** (v13); (3) `assembleEvalDebug assembleLauncherDebug` + testes + lint; (4) arquivar APKs em `backups/apk/13_*` com `13_SHA256SUMS.txt`, preencher hashes no runbook **3f** e no CHANGELOG; (5) commit + push; (6) seguir a esteira (4b UI, 4c desempenho, 5a–5c até a 0.9.0).
+- **Central instalada:** ainda **0.4.7-alpha** (v11). A 0.4.8 nunca foi instalada (superada pela 0.5.0). Na próxima "central ligada": runbook **passo 3f** (inclui Raise 0x33–0x35 obrigatório com dados móveis do celular desligados, `dumpsys media.audio_flinger` por fonte, A/B do DSP, 30 min de integração).
+- Decisões tomadas pelo arquiteto (revisáveis): validade 5/15/45 s e orçamento 2,2 s (simulação); escolher OBD liga o CAN junto (desvio do ADR-006, pedido do usuário "sem escolher fonte"); DSP do AA em bypass até o usuário mexer; capô "não monitorado".
+
 ## Campo 2026-12-04 noite (CENTRAL LIGADA, 17:20–18:27) — LER PRIMEIRO
 **Instalado e HOME padrão na central:** `br.os308.shell` **0.4.7-alpha** (versionCode 11, SHA-256 `E5998B4F9D8A…`, cópia `backups/apk/11_launcher_e5998b4f9d8a.apk`).
 Eval e HUR desinstalados (HUR a pedido do usuário; APK em `backups/apk/hur_9.0.1/`). `canapp_debug` nunca ligado. Reversão total: `adb install -r -d backups/apk/1_launcher_instalado_a78f6b3f76e5.apk` (era 0.1.0/v1, não 0.2.0).

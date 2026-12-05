@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-04 noite (offline: esteira 0.9.0 retomada após troca de conta; onda 1a PSA-RE fechada)
+**Última atualização:** 2026-12-05 (offline: P0 bordo + Audio DSP implementados e testados; falta revisão, bump 0.5.0 e APK)
 
 ---
 
@@ -93,6 +93,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-05 (offline) — P0 da diretriz nova: computador de bordo/veículo + Audio DSP próprio
+- Diretriz do usuário registrada como Complemento 3 (`docs/DIRETRIZES_ESTEIRA.md`). OBD USB retirado (só ELM327 BT); parcial em `C:/308OS_ext/parked_obd_usb_20261205`.
+- **Latências reais** (logs de 2026-12-04, após ATAT0+ATST7D): ~420 ms/PID (p90 ~580), NO DATA ~25% intermitente; 0110 (MAF), 012F, 0142, 0146 nunca respondem.
+- **Bordo** (`12e2c82`, `b1f4eec`, `8d29a7f`): carimbo por sinal em relógio monotônico, publicação por PID, níveis rápido (010C/010D/010B) · médio (010F/0104/0111) · lento, orçamento 2,2 s, validade 5/15/45 s, reinit com cooldown 60 s, reconexão BT em fundo; CAN+OBD juntos; carroceria em estado triplo; ré e alertas vivos durante o AA; telas leem carroceria do CAN mesmo com OBD ativo.
+- **Áudio** (`a197cce`, `ed1d1d6`, `79b34d6`, `01767ad`, `416a982`): `:audiodsp` próprio (RBJ; iir1 só referência; GPL não copiado), DSP só na mídia do AA (navegação/voz intactas; bypass até o usuário configurar), player MediaCodec→DSP→AudioTrack com sessão real, tela Audio Studio com "fonte atual" honesta (BT/FM: DSP indisponível).
+- **AA** (`0f9519d`): mic na autoconexão, cartão da Home por estado, ByeBye + drain estendido.
+- Testes no marco: JVM **776/776** (app eval) + `:aaengine` + `:audiodsp` 30 ✅ · Python 261 ✅ · PowerShell 184/184 ✅ · lint eval/launcher ✅ (baseline). Nada validado no carro.
+- Agentes: android-developer Sonnet ×8, log-analyzer Haiku, research-assistant Haiku, code-reviewer Sonnet (interrompido ao desligar). Um agente teve o `./gradlew` barrado pelo hook do Context Mode e parou sem contornar; build feito pela sessão principal.
+- **Pendente (próxima sessão, offline):** revisão code-reviewer do diff `bb90a09..HEAD`, correções, `gradlew bumpVersionCode -Ppart=minor` → 0.5.0-alpha, APK eval+launcher em `backups/apk/13_*` + SHA-256, preencher hashes no runbook 3f e CHANGELOG.
+
 
 ### 2026-12-04 noite (CENTRAL LIGADA) — campo 0.4.x: Android Auto embutido funcionando no T3
 - **AA embutido validado:** AOA, TLS, discovery, H.264 por hardware 28–41 fps sem perdas, áudio (Spotify), toque, Waze com instruções, em tela cheia 1024×600 (0.4.2).
