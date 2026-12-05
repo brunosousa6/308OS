@@ -81,6 +81,7 @@ public final class AutoScreen extends Screen {
         stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (aaFullscreen && !aaWaitingLayout && (r - l != or - ol || b - t != ob - ot)) applyAaViewport(); });
         stack.addView(root, Ui.fill());
         aaView = new AaSurfaceView(host);
+        aaView.setOnSurface(host::onAaSurface);
         aaView.setVisibility(View.GONE);
         stack.addView(aaView, Ui.fill());
         aaHome = ui.button("308 OS", false, v -> host.show("home"));   // onHide da tela devolve as barras; a sessão segue no :aa

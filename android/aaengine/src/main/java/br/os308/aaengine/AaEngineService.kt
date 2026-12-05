@@ -69,6 +69,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     @Volatile private var destroyed = false
     @Volatile private var night = false
     @Volatile private var suspendMask = 0
+    private val updateHold = UpdateHold()
+    /** Durante prepareForUpdate o serviço NÃO pode dar stopSelf: um bind sem AUTO_CREATE não o mantém vivo e o onDestroy correria com o teardown. */
+    @Volatile private var preparing = false
     @Volatile private var engineState = EngineState.IDLE
     @Volatile private var engineReason = ""
     private var attempt = 0
@@ -115,7 +118,13 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
         override fun setNightMode(mode: String?) { night = mode == "night"; sendNight() }
 
-        override fun connectUsb() { scope.launch { desired = true; attempt = 0; updateForeground(); scanUsb() } }
+        override fun connectUsb() {
+            scope.launch {
+                // 308 OS: preparação para atualização ativa => nada reabre o USB (o Shell pode pedir connectUsb de novo)
+                if (updateHold.isHeld(SystemClock.elapsedRealtime())) { AppLog.i("$TAG: connectUsb ignorado (preparação para atualização)"); return@launch }
+                desired = true; attempt = 0; updateForeground(); scanUsb()
+            }
+        }
 
         override fun disconnect() { scope.launch { desired = false; reconnect.cancel(); endSessionPolitely(); updateForeground() } }
 
@@ -132,6 +141,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun getDspStats(): String = MediaDsp.shared.statsJson()
 
         override fun resetDspStats() = MediaDsp.shared.resetMeters()
+
+        override fun prepareForUpdate(hold: Boolean, timeoutMs: Long): String = doPrepareForUpdate(hold, timeoutMs)
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -197,6 +208,85 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         } catch (e: Exception) { AppLog.w("AaEngineService: espera do ByeBye: ${e.message}") }
     }
 
+    // ---- preparação para atualização (308 OS) ------------------------------------------------------------------------------
+
+    /**
+     * Binder (thread do pool, nunca a main do Shell). hold=true: ver [UpdatePrepare]. Não depende de onDestroy: a atualização
+     * mata o processo :aa sem passar por ele. Quem chama é o [br.os308.shell.PrepareUpdateReceiver] (não exportado: só o próprio
+     * app e root pelo `am broadcast -n`); o serviço em si não é exportado, então nenhum app de terceiros alcança este método.
+     */
+    private fun doPrepareForUpdate(hold: Boolean, timeoutMs: Long): String {
+        if (!hold) {
+            updateHold.release()
+            val line = "aa=resumed;hold=off"
+            android.util.Log.i(DIAG_TAG, "prepareForUpdate: $line")
+            AppLog.i("$TAG: $line")
+            return line
+        }
+        preparing = true
+        val report = try {
+            UpdatePrepare.prepare(
+                timeoutMs = timeoutMs,
+                now = SystemClock::elapsedRealtime,
+                wasActive = { comm.connectionState.value !is CommManager.ConnectionState.Disconnected || connectPending },
+                holdAutoConnect = {
+                    updateHold.hold(SystemClock.elapsedRealtime())
+                    // desired/reconnect são da thread principal (como no resto do serviço); espera curta e limitada.
+                    // SEM updateForeground aqui: ele daria stopSelf no meio da preparação.
+                    runOnMain(500) { desired = false; reconnect.cancel() }
+                },
+                endSession = { endSessionPolitely() },
+                awaitEnded = { ms -> awaitTeardown(ms) },
+                isDisconnected = { !connectPending && comm.connectionState.value is CommManager.ConnectionState.Disconnected },
+                stateName = { comm.connectionState.value.javaClass.simpleName + "/" + stateLabel(engineState) },
+            )
+        } finally {
+            preparing = false
+            // devolve ao serviço a decisão normal de primeiro plano/stopSelf (suprimida durante a preparação)
+            runOnMain(500) { updateForeground(); if (!foreground && !destroyed) try { stopSelf() } catch (_: Exception) {} }
+        }
+        val line = report.line()
+        android.util.Log.i(DIAG_TAG, "prepareForUpdate: $line")
+        AppLog.i("$TAG: $line")
+        return line
+    }
+
+    /**
+     * Espera LIMITADA ([ms]) o teardown do CommManager. Uma conexão USB em andamento ([connectPending], iniciada antes da
+     * retenção) ainda não aparece no estado e o disconnect() inicial seria no-op: espera ela assentar e encerra de novo.
+     * true só se terminou dentro do prazo (o estado final é conferido por UpdatePrepare via isDisconnected).
+     */
+    private fun awaitTeardown(ms: Long): Boolean {
+        val end = SystemClock.elapsedRealtime() + ms
+        fun left() = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        fun awaitJob(): Boolean = try {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(left()) { comm.awaitDisconnectComplete(); true }
+            } == true
+        } catch (e: Exception) { AppLog.w("$TAG: espera do teardown: ${e.message}"); false }
+        var ok = awaitJob()
+        while (ok && left() > 0L) {
+            val disconnected = comm.connectionState.value is CommManager.ConnectionState.Disconnected
+            if (!connectPending && disconnected) break
+            if (!connectPending) { endSessionPolitely(); ok = awaitJob() } else SystemClock.sleep(50)
+        }
+        return ok
+    }
+
+    private fun runOnMain(timeoutMs: Long, block: () -> Unit) {
+        val done = java.util.concurrent.CountDownLatch(1)
+        android.os.Handler(android.os.Looper.getMainLooper()).post { try { block() } finally { done.countDown() } }
+        try { done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+    }
+
+    private fun stateLabel(state: Int) = when (state) {
+        EngineState.IDLE -> "IDLE"
+        EngineState.CONNECTING -> "CONNECTING"
+        EngineState.RUNNING -> "RUNNING"
+        EngineState.ERROR -> "ERROR"
+        else -> "UNKNOWN($state)"
+    }
+
     // ---- estado ----------------------------------------------------------------------------------------------------------
 
     private fun setState(state: Int, reason: String) {
@@ -223,7 +313,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                 startForeground(NOTIF_ID, buildNotification())
             } else {
                 stopForeground(true)
-                stopSelf()
+                if (!preparing) stopSelf()
             }
         } catch (e: Exception) {
             // ex.: ROM que recuse startForeground; a sessão segue sem proteção contra o LMK
@@ -323,7 +413,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     @Volatile private var connectPending = false
 
     private fun scanUsb() {
-        if (!desired || destroyed) return
+        if (!desired || destroyed || updateHold.isHeld(SystemClock.elapsedRealtime())) return
         val st = comm.connectionState.value
         if (st !is CommManager.ConnectionState.Disconnected && st !is CommManager.ConnectionState.Error) return
         // campo 2026-12-04: onResume + ATTACHED quase juntos abriam dois handshakes no mesmo USB (Invalid cleartext header)
@@ -421,11 +511,19 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     }
 
     /** Síncrono: o Shell chama dentro de surfaceDestroyed; a Surface não pode ser tocada depois de retornar. */
-    private fun doDetach() = synchronized(lock) {
-        val s = surface ?: return@synchronized
-        if (comm.connectionState.value is CommManager.ConnectionState.TransportStarted) comm.send(VideoFocusEvent(gain = false, unsolicited = false))
-        app.videoDecoder.detachSurfaceIfCurrent(s, "shell-surface-destroyed")
-        surface = null
+    private fun doDetach() {
+        // Seção síncrona mínima: o Shell está BLOQUEADO na thread principal (surfaceDestroyed) até aqui retornar. O que o contrato da
+        // Surface exige é soltá-la do decodificador e do `surface`. O aviso de perda de foco de vídeo ao telefone sai FORA do `lock`
+        // (que doTouch segura enquanto monta e envia o toque), mas ainda ANTES de retornar: o attachSurface seguinte (oneway) só
+        // existe depois deste retorno, então um ganho de foco nunca é ultrapassado por uma perda atrasada (tela preta).
+        val sendFocusLoss = synchronized(lock) {
+            val s = surface ?: return
+            val wasStreaming = comm.connectionState.value is CommManager.ConnectionState.TransportStarted
+            app.videoDecoder.detachSurfaceIfCurrent(s, "shell-surface-destroyed")
+            surface = null
+            wasStreaming
+        }
+        if (sendFocusLoss) comm.send(VideoFocusEvent(gain = false, unsolicited = false))
     }
 
     // ---- entrada ---------------------------------------------------------------------------------------------------------
@@ -487,6 +585,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     }
 
     private companion object {
+        const val TAG = "AaEngineService"
+        const val DIAG_TAG = "308os.aa"
         const val NOTIF_ID = 3081
         const val CHANNEL_ID = "aa_engine"
     }

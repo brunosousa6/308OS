@@ -55,6 +55,12 @@
             android:name=".ObdReleaseReceiver"
             android:exported="false" />
 
+        <!-- Preparação para atualizar (encerra o AA com ByeBye, libera USB/áudio e OBD, confirma). Não exportado e sem intent-filter:
+             só o próprio app e root/system (am broadcast -n). Nenhuma permissão nova. -->
+        <receiver
+            android:name=".PrepareUpdateReceiver"
+            android:exported="false" />
+
         <service
             android:name=".media.NotificationService"
             android:exported="true"

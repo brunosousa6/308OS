@@ -1,0 +1,76 @@
+package br.os308.shell;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.os.SystemClock;
+import android.util.Log;
+
+import br.os308.shell.projection.AaImmersive;
+import br.os308.shell.projection.AaUpdateHold;
+import br.os308.shell.projection.AaUpdatePrepare;
+
+/**
+ * Preparação explícita para atualizar o APK (308 OS), SEM depender de onDestroy (a atualização mata os processos sem passar por
+ * ele). Comandos do PC (runbook), ANTES de {@code pm install -r}:
+ * <pre>
+ *   am broadcast -n br.os308.shell/.PrepareUpdateReceiver -a br.os308.shell.action.PREPARE_UPDATE
+ *   am broadcast -n br.os308.shell/.PrepareUpdateReceiver -a br.os308.shell.action.PREPARE_UPDATE --el timeout_ms 5000
+ *   am broadcast -n br.os308.shell/.PrepareUpdateReceiver -a br.os308.shell.action.CANCEL_UPDATE      (retoma, se não atualizar)
+ * </pre>
+ * O resultado aparece no {@code data=} do am broadcast e no logcat (tags 308os.aa e 308os.obd), por exemplo
+ * {@code aa=prepared;hold=on;session=ended;was_active=true;state=Disconnected/IDLE;usb=released;audio=released;ms=410;obd=released}.
+ * Em {@code aa=timeout} USB/áudio NÃO estão confirmados.
+ *
+ * <p>Passos, todos limitados no tempo: (1) suspende a autoconexão no Shell ({@link AaUpdateHold}, expira em 10 min) e no :aa;
+ * (2) encerra a sessão do AA com ByeByeRequest e espera o teardown do motor (USB e áudio liberados); (3) libera o adaptador OBD pelo
+ * MESMO caminho do {@link ObdReleaseReceiver} (não duplicado); (4) devolve o estado confirmado.
+ *
+ * <p>Segurança: componente NÃO exportado (manifesto) e sem intent-filter: só o próprio app e uid root/system o alcançam (o ADB desta
+ * central é root); apps de terceiros não. Nenhuma permissão nova.
+ */
+public final class PrepareUpdateReceiver extends BroadcastReceiver {
+    public static final String ACTION_PREPARE = "br.os308.shell.action.PREPARE_UPDATE";
+    public static final String ACTION_CANCEL = "br.os308.shell.action.CANCEL_UPDATE";
+    public static final String EXTRA_TIMEOUT_MS = "timeout_ms";
+
+    /** Teto da espera pela liberação do OBD (a liberação bloqueia); o total do comando fica abaixo de ~8 s. */
+    static final long OBD_WAIT_MS = 3500L;
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        final String action = intent == null ? null : intent.getAction();
+        final boolean prepare = ACTION_PREPARE.equals(action);
+        if (!prepare && !ACTION_CANCEL.equals(action)) return;
+        final long timeout = intent.getLongExtra(EXTRA_TIMEOUT_MS, 0L);
+        final Context app = context.getApplicationContext();
+        final PendingResult pending = goAsync();
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                String result;
+                try { result = execute(app, prepare, timeout); }
+                catch (RuntimeException e) { result = "prepare=error;detail=" + e.getClass().getSimpleName(); }
+                Log.i(AaImmersive.TAG, "PrepareUpdateReceiver " + (prepare ? "PREPARE" : "CANCEL") + ": " + result);
+                try { pending.setResultData(result); } finally { pending.finish(); }
+            }
+        }, "prepare-update");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** AA e OBD em paralelo (cada um com seu limite); devolve a linha única. */
+    static String execute(final Context app, final boolean prepare, final long timeoutMs) {
+        if (prepare) AaUpdateHold.hold(SystemClock.elapsedRealtime()); else AaUpdateHold.release();
+        final String[] obd = new String[1];
+        Thread o = new Thread(new Runnable() {
+            @Override public void run() { obd[0] = ObdReleaseReceiver.applyObd(prepare); }
+        }, "prepare-update-obd");
+        o.setDaemon(true);
+        o.start();
+        final String aa = AaUpdatePrepare.run(app, prepare, timeoutMs);
+        try { o.join(OBD_WAIT_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        String obdLine = obd[0];
+        if (obdLine == null) obdLine = prepare ? "obd=timeout(liberando)" : "obd=timeout(retomando)";
+        return AaUpdatePrepare.merge(aa, obdLine);
+    }
+}

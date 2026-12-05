@@ -2,6 +2,9 @@ package com.andrerinas.openheadunit.aap
 
 import java.io.IOException
 
+/** Fronteira de quadro perdida (cabeçalho em claro inválido). Subclasse própria: só ela autoriza [HandshakeFrameReader.resyncVersionResponse]. */
+internal class InvalidCleartextHeaderException : IOException("Invalid cleartext handshake header")
+
 /**
  * Cleartext handshake envelope: channel(1), flags(1), body length(2), type(2), payload.
  * Length includes type, but excludes the four-byte transport header. Version and TLS handshake
@@ -38,6 +41,42 @@ internal class HandshakeFrameReader(
         skipPending = false
     }
 
+    /** Bytes ([resyncScanned]/[resyncDiscarded]) da última [resyncVersionResponse]; só para log. */
+    var resyncScanned = 0L
+        private set
+    var resyncDiscarded = 0L
+        private set
+
+    /**
+     * 308 OS: fronteira perdida depois do VersionRequest (readFrame lançou "Invalid cleartext handshake header"). Em vez de
+     * falhar e reabrir o USB, varre o fluxo até o VERSION_RESPONSE ([VersionResponseResync]), até [deadline] ou [maxBytes].
+     * Semeia com os bytes que o leitor já consumiu ao lançar. Lê só [VersionResponseResync.wanted] bytes por vez para não
+     * passar do fim do quadro (a fase TLS usa outro leitor). Devolve o quadro completo ou null (prazo, limite ou erro de leitura).
+     */
+    fun resyncVersionResponse(deadline: Long, maxBytes: Long = VersionResponseResync.DEFAULT_MAX_BYTES): ByteArray? {
+        val sync = VersionResponseResync(maxBytes)
+        val seed = frame.copyOf(used)
+        discardPendingFrame()
+        try {
+            if (seed.isNotEmpty()) sync.feed(seed, 0, seed.size)?.let { return it }
+            while (now() < deadline && !sync.exhausted) {
+                val remaining = deadline - now()
+                if (remaining < minimumReadTimeoutMs) return null
+                val want = sync.wanted()
+                if (scratch.size < want) scratch = ByteArray(want)
+                val count = receive(scratch, want, remaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                if (count < 0) return null
+                if (count == 0) continue
+                if (count > want) throw IOException("Handshake read exceeded requested length")
+                sync.feed(scratch, 0, count)?.let { return it }
+            }
+            return null
+        } finally {
+            resyncScanned = sync.scanned
+            resyncDiscarded = sync.discarded
+        }
+    }
+
     /** Null means no complete frame yet; partial bytes survive the caller's retry deadline. */
     fun readFrame(deadline: Long, stopOnIdle: Boolean = false): ByteArray? {
         while (now() < deadline) {
@@ -66,7 +105,7 @@ internal class HandshakeFrameReader(
                 val length = ((frame[2].toInt() and 0xff) shl 8) or (frame[3].toInt() and 0xff)
                 encrypted = skipEncryptedFrames && flags in 0x08..0x0f
                 if (!encrypted && (flags != 3 || length < 2)) {
-                    throw IOException("Invalid cleartext handshake header")
+                    throw InvalidCleartextHeaderException()
                 }
                 // A dongle can still relay old encrypted traffic after the USB drain goes quiet.
                 // Only version negotiation may discard it; TLS negotiation remains strict.

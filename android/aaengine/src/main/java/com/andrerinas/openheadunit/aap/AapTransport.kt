@@ -1348,6 +1348,10 @@ class AapTransport(
                 frames.skipPendingFrame()
                 if (drained > 0) {
                     AppLog.i("Handshake: Read $drained stale USB bytes before version request")
+                    // Diagnóstico de campo: o telefone ainda despejava ao fim do teto (a resposta pode vir fora de fronteira)
+                    if (lastDrainDataMs >= 0 && SystemClock.elapsedRealtime() - lastDrainDataMs <= StaleUsbDrain.FLOWING_MS) {
+                        AppLog.w("Handshake: stale-session drain hit its cap (${StaleUsbDrain.MAX_MS} ms) while bytes were still flowing")
+                    }
                 }
             }
             draining = false
@@ -1368,6 +1372,7 @@ class AapTransport(
                 val remaining = versionDeadline - SystemClock.elapsedRealtime()
                 if (remaining <= 0) break
                 attempt++
+                var resynced = false   // uma re-sincronização por tentativa: as tentativas 2 e 3 do OHU (USB perde pedidos) seguem valendo
                 ret = connection.sendBlocking(version, version.size, minOf(2000L, remaining).toInt())
                 AppLog.d("Handshake: Version request sent. ret: $ret. attempt: $attempt. TS: ${SystemClock.elapsedRealtime()}")
                 if (ret != version.size) {
@@ -1406,8 +1411,30 @@ class AapTransport(
                     } catch (e: java.io.IOException) {
                         // Known encrypted envelopes were consumed by length. An unknown header
                         // has no safe skip boundary; let recovery reopen the transport.
-                        lastHandshakeFailure = HandshakeFailure.TRANSPORT_ERROR
-                        throw e
+                        // 308 OS (campo 2026-12-05): o telefone ainda despeja vídeo da sessão antiga e o descarte terminou no
+                        // meio de um quadro. Só USB, só a abertura da versão, uma vez por tentativa: varre o fluxo até o
+                        // VERSION_RESPONSE (validado por AapVersionNegotiation.parse), limitado pela janela desta tentativa e
+                        // por bytes. Janela esgotada sem achar: segue para a próxima tentativa do OHU (novo VersionRequest);
+                        // qualquer outro fim (erro de leitura, limite de bytes, retirado) mantém a falha fechada do OHU.
+                        if (!isUsb || resynced || e !is InvalidCleartextHeaderException) {
+                            lastHandshakeFailure = HandshakeFailure.TRANSPORT_ERROR
+                            throw e
+                        }
+                        resynced = true
+                        AppLog.w("Handshake: stream misaligned after VersionRequest; scanning for VERSION_RESPONSE")
+                        val t0 = SystemClock.elapsedRealtime()
+                        val found = try { frames.resyncVersionResponse(recvDeadline) } catch (_: java.io.IOException) { null }
+                        AppLog.w("Handshake: resync ${if (found != null) "found VERSION_RESPONSE" else "gave up"} after " +
+                            "${SystemClock.elapsedRealtime() - t0} ms, scanned=${frames.resyncScanned} B, discarded=${frames.resyncDiscarded} B")
+                        when {
+                            found != null && !retired() -> found
+                            !retired() && frames.resyncScanned < VersionResponseResync.DEFAULT_MAX_BYTES &&
+                                SystemClock.elapsedRealtime() >= recvDeadline - RESYNC_WINDOW_SLACK_MS -> null   // janela esgotada
+                            else -> {
+                                lastHandshakeFailure = HandshakeFailure.TRANSPORT_ERROR
+                                throw e
+                            }
+                        }
                     } ?: break
                     if (retired()) return false
                     // A blocking read can return its last bytes after its allowance. The
@@ -1736,6 +1763,8 @@ class AapTransport(
         private val galVersionPolicy = GalVersionPolicy()
         // Each version exchange has its own wall-clock budget; retries do not extend it.
         private const val HANDSHAKE_TIMEOUT_MS = 10_000L
+        /** Folga do leitor USB (janela mínima de leitura de 100 ms): resync que termina a menos disto do prazo = janela esgotada. */
+        private const val RESYNC_WINDOW_SLACK_MS = 150L
         private const val SENSOR_DROP_LOG_INTERVAL_MS = 30_000L
     }
 }

@@ -55,4 +55,13 @@ interface IAaEngine {
     String getDspStats();
     /** Zera pico e contadores de clipping do DSP de mídia. */
     oneway void resetDspStats();
+
+    // ---- v4 (308 OS: preparação para atualização). Método NOVO ao FIM (códigos antigos intactos); EngineState.PROTOCOL_VERSION = 4. ----
+    /**
+     * Preparação explícita para atualizar o APK, SEM depender de onDestroy. hold=true: suspende a autoconexão (retenção expira em
+     * 10 min), encerra a sessão com ByeByeRequest, espera o teardown (USB/áudio liberados) por até timeoutMs (500..6000; <=0 = 4000)
+     * e devolve uma linha "aa=prepared;hold=on;session=ended;state=IDLE;usb=released;audio=released;ms=..." (timeout => "unconfirmed").
+     * hold=false: cancela a retenção ("aa=resumed;hold=off"). SÍNCRONO e LENTO: chamar fora da thread principal.
+     */
+    String prepareForUpdate(boolean hold, long timeoutMs);
 }

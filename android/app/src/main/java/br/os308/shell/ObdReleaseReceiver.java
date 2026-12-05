@@ -21,20 +21,33 @@ public final class ObdReleaseReceiver extends BroadcastReceiver {
     public static final String ACTION_RELEASE = "br.os308.shell.action.OBD_RELEASE";
     public static final String ACTION_RESUME = "br.os308.shell.action.OBD_RESUME";
 
+    /**
+     * Corpo compartilhado com o {@link PrepareUpdateReceiver} (um só caminho de liberação do OBD). BLOQUEIA ao liberar: chamar
+     * em fundo. Devolve "obd=released" / "obd=resumed" / "obd=not-started" (VehicleApi ainda não criada: nenhum socket aberto).
+     */
+    static String applyObd(boolean release) {
+        final VehicleApi api = VehicleApi.peek();
+        if (api == null) {
+            Log.i(Obd2VehicleProvider.LOG_TAG, "liberação ignorada: VehicleApi não iniciada (sem socket aberto)");
+            return "obd=not-started";
+        }
+        api.setObdReleased(release);
+        return release ? "obd=released" : "obd=resumed";
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         final String action = intent == null ? null : intent.getAction();
         final boolean release = ACTION_RELEASE.equals(action);
         if (!release && !ACTION_RESUME.equals(action)) return;
-        final VehicleApi api = VehicleApi.peek();
-        if (api == null) {
-            Log.i(Obd2VehicleProvider.LOG_TAG, "liberação ignorada: VehicleApi não iniciada (sem socket aberto)");
+        if (VehicleApi.peek() == null) {
+            applyObd(release);   // só registra: nada a fazer, nenhuma thread
             return;
         }
         final PendingResult pending = goAsync();
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
-                try { api.setObdReleased(release); } finally { pending.finish(); }
+                try { pending.setResultData(applyObd(release)); } finally { pending.finish(); }
             }
         }, "obd-release");
         t.setDaemon(true);

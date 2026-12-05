@@ -68,6 +68,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private static boolean bootShown;
 
     private Prefs prefs;
+    private final br.os308.shell.projection.AaImmersive immersive = new br.os308.shell.projection.AaImmersive(this);
     private Ui ui;
     private Palette pal;
     private ThemeSpec theme;
@@ -158,6 +159,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         };
         bodyBridge.setBodySink(bodySink);
         setContentView(root);
+        immersive.install();
 
         registerScreens();
         show(currentKey);
@@ -397,28 +399,28 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     public void setAaFullscreen(boolean on) {
         setChromeVisible(!on);
         applyImmersive();
+        immersive.setProjecting(on);
     }
 
     /**
      * Campo 2026-12-04 (pedido do usuário): o Shell ocupa a tela inteira, sem a barra do Android (status + voltar/home/recentes
      * da NWD, que ficam no topo). Imersivo "sticky": um deslize na borda mostra a barra por instantes e ela some sozinha.
      */
-    void applyImmersive() {
-        if (android.os.Build.VERSION.SDK_INT < 19) return;
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-    }
+    public void applyImmersive() { immersive.apply(); }
+
+    /** A Surface do AA foi criada/alterada (AaSurfaceView): reaplica o imersivo e registra o estado (tag 308os.aa). */
+    public void onAaSurface() { immersive.onSurface(); }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) applyImmersive();
+        immersive.onFocus(hasFocus);   // com foco reaplica (inclui a volta de diálogos/permissões); na projeção registra o foco
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        applyImmersive();   // o diálogo de permissão devolve a janela com a barra possivelmente visível
         if (requestCode == MapScreen.REQ_PERMS) {
             Screen s = screens.get("nav");
             if (s instanceof MapScreen) ((MapScreen) s).onPermissionsResult();
@@ -537,6 +539,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     @Override
     protected void onResume() {
         super.onResume();
+        applyImmersive();
         alerts.onResume();
         VehicleApi.get().addListener(this);
         VehicleApi.get().start();

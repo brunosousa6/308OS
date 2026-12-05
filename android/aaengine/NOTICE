@@ -31,3 +31,9 @@ Edições pontuais: MediaSessionStatePolicy (PlaybackStateCompat -> android.medi
   (ComponentName por string; classes da UI do OHU fora do módulo), CommManager (LaunchApp ignorado; ramo NearbySocket neutralizado), AppLog.
 res/values/strings.xml: 43 strings do OHU (values-pt-rBR) usadas pelo motor.
 Wi-Fi/Nearby: caminho de código do OHU permanece em CommManager mas inalcançável sem os modos Wi-Fi (indisponível por ADR-016).
+
+Acréscimos do 308 OS (não vêm do OHU; detalhes em docs/research/OPEN_HEADUNIT_DIFF.md)
+-------------------------------------------------------------------------------------
+  aap/StaleUsbDrain (descarte estendido de sessão velha, campo 2026-12-04), aap/VersionResponseResync + HandshakeFrameReader.resyncVersionResponse
+  e InvalidCleartextHeaderException (re-sincronização por assinatura do VERSION_RESPONSE, só USB/abertura da versão), AapTransport (uso dos dois),
+  br/os308/aaengine/UpdatePrepare + UpdateHold e IAaEngine.prepareForUpdate (preparação para atualização), AaEngineService.doDetach (seção síncrona mínima).

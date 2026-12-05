@@ -18,6 +18,7 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
     private final int[][] ids = new int[MAX_POINTERS + 1][];
     private final float[][] xs = new float[MAX_POINTERS + 1][], ys = new float[MAX_POINTERS + 1][];
     private EmbeddedAaProjection target;
+    private Runnable onSurface;
     // área visível (contêiner) e deslocamento da view dentro dela: o motor, o mapa de toque e as margens usam estas, não o tamanho do buffer
     private int boxW, boxH, offX, offY;
 
@@ -29,6 +30,9 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
 
     public void bind(EmbeddedAaProjection t) { target = t; }
 
+    /** Chamado na thread principal depois de a Surface ser entregue ao motor (reaplica o imersivo e registra o diagnóstico). */
+    public void setOnSurface(Runnable r) { onSurface = r; }
+
     /** Define a área visível (tela) e o deslocamento desta view (<= 0) dentro dela; chamado antes de a view ficar visível. */
     public void setViewport(AaViewport v) { boxW = v.boxW; boxH = v.boxH; offX = v.left; offY = v.top; }
 
@@ -39,6 +43,7 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
         // ao motor vai a área visível (1024x600), nunca o buffer 1280x720: é ela que define as margens anunciadas
         int vw = boxW > 0 ? boxW : w, vh = boxH > 0 ? boxH : hgt;
         if (target != null) target.engine().attachSurface(h.getSurface(), vw, vh, getResources().getDisplayMetrics().densityDpi);
+        if (onSurface != null) onSurface.run();
     }
 
     /** Síncrono: o motor precisa soltar a Surface antes de este método retornar. */

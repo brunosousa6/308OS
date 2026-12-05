@@ -5,8 +5,8 @@ package br.os308.aaengine
  * inlina, então o processo principal não carrega esta classe (nem Kotlin) em execução.
  */
 object EngineState {
-    /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). */
-    const val PROTOCOL_VERSION = 3
+    /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). */
+    const val PROTOCOL_VERSION = 4
 
     const val IDLE = 0
     const val CONNECTING = 1

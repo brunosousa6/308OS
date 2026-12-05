@@ -82,6 +82,11 @@ public final class EmbeddedAaProjection extends BaseProjection {
     @Override
     public synchronized void connect() {
         if (!refresh()) return;
+        // preparação para atualização (PrepareUpdateReceiver): nada reabre o USB nem o :aa até a retomada (ou o TTL)
+        if (AaUpdateHold.isHeld(android.os.SystemClock.elapsedRealtime())) {
+            android.util.Log.i(AaImmersive.TAG, "connect() ignorado: preparação para atualização ativa");
+            return;
+        }
         desired = true;
         State s = state();
         if (s == State.CONNECTED) return;
