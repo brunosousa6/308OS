@@ -42,6 +42,9 @@ public final class AudioEngine {
         if (eq != null) return true;
         AudioPolicy.EqMode m = mode();
         if (!AudioPolicy.eqAvailable(m)) { error = null; return false; }   // indisponível por política: nada é criado
+        // Sessão do player próprio: o DspChain (308 OS Audio DSP) já processa essa faixa; um Equalizer do framework aqui
+        // ficaria em CASCATA (EQ duplo). Nunca abrir; o Audio Studio (EqScreen) também não usa mais esta classe.
+        if (m == AudioPolicy.EqMode.OWN_SESSION) { error = null; return false; }
         int session = AudioPolicy.targetSession(m, ownSessionId());
         try {
             eq = new Equalizer(0, session);

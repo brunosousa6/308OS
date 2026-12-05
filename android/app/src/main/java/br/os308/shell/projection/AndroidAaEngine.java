@@ -78,6 +78,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
         IAaEngine s = svc;
         svc = null;
         live = null;
+        br.os308.shell.audio.AaDspTelemetry.set(null);
         if (s != null) {
             try { s.unregisterCallback(cb); } catch (RemoteException | RuntimeException ignored) { }
             try { s.asBinder().unlinkToDeath(death, 0); } catch (RuntimeException ignored) { }
@@ -91,6 +92,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     private final IBinder.DeathRecipient death = () -> main.post(this::died);
 
     private void died() {
+        br.os308.shell.audio.AaDspTelemetry.set(null);
         if (!binding && svc == null) return;   // já tratado (morte reportada por dois caminhos)
         EmbeddedAaProjection t = target;
         if (t != null) t.onEngineDied();   // o backend chama unbind() (limpa conexão) e volta à Home
@@ -110,6 +112,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             svc = s;
             live = s;
             sendDsp(DspSettings.get(ctx).config());   // estado inicial do DSP de mídia a cada (re)conexão
+            br.os308.shell.audio.AaDspTelemetry.set(telemetry);   // Audio Studio: pico/clipping da mídia do AA
             EmbeddedAaProjection t = target;
             if (t != null) t.onBound();
         }
@@ -133,6 +136,16 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     private void post(Call c) {
         main.post(() -> { EmbeddedAaProjection t = target; if (t != null && live != null) c.run(t); });
     }
+
+    /** Telemetria do DSP de mídia para o Audio Studio (chamada ≤ 4 Hz com a tela visível; null se o motor não responder). */
+    private final br.os308.shell.audio.AaDspTelemetry.Provider telemetry = new br.os308.shell.audio.AaDspTelemetry.Provider() {
+        @Override public String dspStatsJson() {
+            IAaEngine s = live;
+            if (s == null) return null;
+            try { return s.getDspStats(); } catch (RemoteException | RuntimeException e) { return null; }
+        }
+        @Override public void resetDspStats() { rpc(IAaEngine::resetDspStats); }
+    };
 
     private interface Rpc { void run(IAaEngine s) throws RemoteException; }
 

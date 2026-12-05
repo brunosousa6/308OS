@@ -8,13 +8,17 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import br.os308.audiodsp.DspConfig;
+import br.os308.audiodsp.DspDesign;
 import br.os308.shell.MainActivity;
-import br.os308.shell.audio.AudioEngine;
+import br.os308.shell.audio.AaDspTelemetry;
 import br.os308.shell.audio.AudioPolicy;
-import br.os308.shell.audio.EqPresets;
+import br.os308.shell.audio.DspSettings;
 import br.os308.shell.audio.EqQueue;
 import br.os308.shell.audio.EqScene;
 import br.os308.shell.core.Apps;
@@ -24,57 +28,176 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NwdEqBaseline;
 import br.os308.shell.media.NwdMediaControl;
+import br.os308.shell.media.NwdMediaDecode;
 import br.os308.shell.media.NwdMediaGuard;
 import br.os308.shell.media.NwdMediaOutcome;
+import br.os308.shell.player.LocalPlayer;
+import br.os308.shell.player.PlayerStateMachine;
+import br.os308.shell.player.PlayerTelemetry;
+import br.os308.shell.screens.audio.AaStats;
+import br.os308.shell.screens.audio.AbModel;
+import br.os308.shell.screens.audio.CurveCalc;
+import br.os308.shell.screens.audio.GraphicPane;
+import br.os308.shell.screens.audio.ParamPane;
+import br.os308.shell.screens.audio.SourcePane;
+import br.os308.shell.screens.audio.StudioMath;
+import br.os308.shell.screens.audio.TuningPane;
+import br.os308.shell.screens.audio.MeterModel;
+import br.os308.shell.screens.audio.SourceStatus;
+import br.os308.shell.screens.audio.StudioHost;
+import br.os308.shell.widget.DspCurveView;
 import br.os308.shell.widget.EqCurveView;
 import br.os308.shell.widget.FaderView;
+import br.os308.shell.widget.LevelMeterView;
 import br.os308.shell.widget.SoundStageView;
 
 /**
- * 308 Audio — EQ de software por ID de sessão do próprio app (hoje sem sessão: indisponível), sessão global 0 só como
- * opção experimental desligada por padrão, e os controles do processador NWD como INDISPONÍVEIS (AudioPolicy).
+ * Audio Studio — interface do 308 OS Audio DSP (EQ gráfico de 10 bandas, paramétrico, pré-amp, bass boost, HPF/LPF,
+ * limitador, presets, A/B, medidor de pico/clipping e "Fonte atual") mais a seção "Hardware (NWD/PT2313)" com os controles
+ * do processador da central (agudos/médios/graves/balanço/fader/loudness; ADR-008, só com arm_ctrl_ic = 1).
+ *
+ * <p>O EQ do framework (android.media.audiofx.Equalizer) NÃO é mais aberto na sessão do player próprio: o DspChain já
+ * processa essa faixa e um segundo EQ ficaria em cascata. Config gravada só ao soltar o controle (a rampa do DSP evita
+ * estalos); durante o arraste só a curva e os rótulos mudam. Medidor e fontes atualizam a 4 Hz, só com a tela visível.
  */
-public final class EqScreen extends Screen {
-    private AudioEngine engine;
-    private LinearLayout eqBody, bands;
-    private LinearLayout sessionBox;   // efeitos de sessão (graves): no card da direita, para não apertar as bandas
-    private TextView status, expBtn, nwdNote, nwdStatusView;
+public final class EqScreen extends Screen implements StudioHost {
+    private static final String[] TABS = {"Gráfico", "Paramétrico", "Ajustes", "Fonte atual", "Hardware"};
+    private static final int TAB_HW = 4;
+    private static final long POLL_MS = 250;
+    private static final long AA_STALE_MS = 1500;
+
+    // ---- Audio Studio (DSP)
+    private DspSettings dsp;
+    private DspConfig working = DspConfig.defaults();
+    private boolean previewing, refreshPending, shown;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final ExecutorService bg = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "studio-bg"); t.setDaemon(true); return t; });
+    private LinearLayout page;
+    private GraphicPane graphic;
+    private ParamPane param;
+    private TuningPane tuning;
+    private SourcePane sources;
+    private final View[] tabViews = new View[5];
+    private final TextView[] tabBtns = new TextView[5];
+    private LinearLayout meterBox;
+    private String lastPeakText = "", lastSrcText = "";
+    private int tab;
+    private TextView abBtn, peakText, clipChip, srcLine, abLine;
+    private LevelMeterView meterBar;
+    private final MeterModel meter = new MeterModel();
+    private int meterSrc = -1;
+    private final double[] curveBuf = new double[DspCurveView.freqs().length];
+    private DspConfig exactFor;
+    private double exactTotal, exactAuto;
+    private volatile AaStats lastAa;
+    private volatile long lastAaAt;
+    private volatile boolean aaBusy;
+    private static final ExecutorService aaExec = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "studio-aa"); t.setDaemon(true); return t; });
+    private int pollN;
+    private NwdMediaDecode.Pick lastPick = NwdMediaDecode.Pick.NONE;
+    private SourceStatus[] lastSources = new SourceStatus[0];
+
+    // ---- Hardware (NWD)
     private LinearLayout nwdBox;
+    private TextView nwdNote, nwdStatusView;
     private NwdMediaControl nwdControl;
 
     public EqScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Equalizador"; }
+    @Override public String title() { return "Audio Studio"; }
 
     @Override
     protected View build() {
-        engine = new AudioEngine(host.prefs());
-        LinearLayout page = ui.col();
-        final FrameLayout panes = new FrameLayout(ui.ctx());
-        page.addView(panes, Ui.vweight(1));
-        nwdBox = ui.col();   // console
-        panes.addView(nwdBox, Ui.fill());
-        LinearLayout root = ui.row();
-        root.setGravity(Gravity.NO_GRAVITY);
-        root.setVisibility(View.GONE);
-        panes.addView(root, Ui.fill());
-        advPane = root;
-        LinearLayout eq = ui.card();
-        eq.addView(ui.title("Equalizador (software)"));
-        status = ui.text("", 15, ui.p.textDim, false);
-        eq.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 8));
-        expBtn = ui.button("", false, v -> {
-            engine.setExperimentalGlobal(!engine.experimentalGlobal());
-            refresh();
-        });
-        expBtn.setTextSize(15);
-        expBtn.setMinHeight(ui.dp(44));
-        expBtn.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
-        eq.addView(expBtn, ui.matchW());
-        eqBody = ui.col();    // controles reais do EQ: só existem quando há sessão-alvo
-        eq.addView(eqBody, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
-        root.addView(eq, ui.margins(Ui.weight(1f), 0, 0, 12, 0));
+        dsp = DspSettings.get(host);
+        working = dsp.config();
+        page = ui.col();
 
+        // cabeçalho: abas + A/B + medidor
+        LinearLayout header = ui.row();
+        for (int i = 0; i < TABS.length; i++) {
+            final int k = i;
+            TextView b = ui.button(TABS[i], i == 0, v -> selectTab(k));
+            b.setTextSize(15);
+            b.setMinHeight(ui.dp(48));
+            b.setPadding(ui.dp(2), 0, ui.dp(2), 0);
+            b.setSingleLine(true);
+            tabBtns[i] = b;
+            header.addView(b, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(48), 1f), 0, 0, 6, 0));
+        }
+        abBtn = ui.button(AbModel.buttonText(false), true, v -> commit(AbModel.toggle(working)));
+        abBtn.setTextSize(15);
+        abBtn.setMinHeight(ui.dp(48));
+        abBtn.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        abBtn.setSingleLine(true);
+        header.addView(abBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(176), ui.dp(48)), 4, 0, 10, 0));
+        meterBox = ui.col();
+        meterBox.setClickable(true);
+        meterBox.setOnClickListener(v -> resetMeter());
+        LinearLayout mt = ui.row();
+        peakText = ui.text("Sem áudio no DSP", 14, ui.p.textDim, true);
+        peakText.setSingleLine(true);
+        mt.addView(peakText, Ui.weight(1));
+        clipChip = ui.chip("CLIP", ui.p.accentText, ui.p.bad);
+        clipChip.setVisibility(View.GONE);
+        mt.addView(clipChip, ui.wrap());
+        meterBox.addView(mt, ui.matchW());
+        meterBar = new LevelMeterView(ui.ctx(), ui.p);
+        meterBox.addView(meterBar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(10)), 0, 6, 0, 0));
+        header.addView(meterBox, new LinearLayout.LayoutParams(ui.dp(190), LinearLayout.LayoutParams.MATCH_PARENT));
+        page.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)));
+
+        // linha de estado: fonte atual (resumo) e aviso do A/B
+        LinearLayout status = ui.row();
+        srcLine = ui.text("", 14, ui.p.textDim, false);
+        srcLine.setSingleLine(true);
+        srcLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.addView(srcLine, Ui.weight(1));
+        abLine = ui.text("", 14, ui.p.warn, false);
+        abLine.setSingleLine(true);
+        abLine.setGravity(Gravity.RIGHT);
+        abLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.addView(abLine, Ui.weight(1.2f));
+        page.addView(status, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(22)));
+        statusRow = status;
+
+        FrameLayout frame = new FrameLayout(ui.ctx());
+        page.addView(frame, ui.margins(Ui.vweight(1), 0, 4, 0, 0));
+        graphic = new GraphicPane(ui, this);
+        param = new ParamPane(ui, this);
+        tuning = new TuningPane(ui, this);
+        sources = new SourcePane(ui);
+        tabViews[0] = graphic.view();
+        tabViews[1] = param.view();
+        tabViews[2] = tuning.view();
+        tabViews[3] = sources.view();
+        tabViews[TAB_HW] = buildHardware();
+        for (View v : tabViews) { v.setVisibility(View.GONE); frame.addView(v, Ui.fill()); }
+        selectTab(0);
+        bindAll();
+        return page;
+    }
+
+    private LinearLayout statusRow;
+
+    private void selectTab(int k) {
+        tab = k;
+        for (int i = 0; i < tabViews.length; i++) {
+            tabViews[i].setVisibility(i == k ? View.VISIBLE : View.GONE);
+            ui.setPrimary(tabBtns[i], i == k);
+        }
+        statusRow.setVisibility(k == TAB_HW ? View.GONE : View.VISIBLE);   // Hardware: mais altura para os faders da NWD
+        if (k == 3 && lastSources.length > 0) sources.update(lastSources);
+    }
+
+    /** Aba Hardware: controles reais do processador da central (NWD); sem o EQ do framework (ele ficaria em cascata com o DSP). */
+    private View buildHardware() {
+        LinearLayout col = ui.col();
+        col.addView(ui.text("Hardware (NWD/PT2313): controles do chip da central, independentes do DSP do 308 OS (só com arm_ctrl_ic = 1).",
+                13, ui.p.textDim, false), ui.margins(ui.matchW(), 2, 0, 2, 4));
+        FrameLayout panes = new FrameLayout(ui.ctx());
+        col.addView(panes, Ui.vweight(1));
+        nwdBox = ui.col();
+        panes.addView(nwdBox, Ui.fill());
         LinearLayout amp = ui.card();
         amp.addView(ui.button("‹ Voltar ao som", true, v -> advanced(false)), ui.margins(ui.matchW(), 0, 0, 0, 8));
         amp.addView(ui.title("Processador de áudio NWD"));
@@ -83,14 +206,172 @@ public final class EqScreen extends Screen {
         nwdStatusView = ui.text(AudioPolicy.nwdStatus(), 13, ui.p.textDim, false);
         amp.addView(nwdStatusView, ui.margins(ui.matchW(), 0, 12, 0, 12));
         amp.addView(ui.button("Abrir áudio NWD", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.matchW());
-        sessionBox = ui.col();
-        amp.addView(sessionBox, ui.margins(ui.matchW(), 0, 10, 0, 0));
         if (Apps.installed(host, Apps.VIPER)) amp.addView(ui.button("ViPER4Android", false, v -> Apps.launch(host, Apps.VIPER)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(amp);
-        root.addView(sv, Ui.weight(1f));
-        return page;
+        sv.setVisibility(View.GONE);
+        panes.addView(sv, Ui.fill());
+        advPane = sv;
+        return col;
     }
+
+    // ---- Audio Studio: estado, curva, A/B
+
+    @Override public DspConfig cfg() { return working; }
+
+    @Override public void preview(DspConfig c) {
+        working = c;
+        previewing = true;
+        if (!refreshPending) { refreshPending = true; page.postOnAnimation(refreshRun); }
+    }
+
+    @Override public void commit(DspConfig c) {
+        working = c;
+        previewing = false;
+        if (c != dsp.config()) dsp.save(c);   // soltar sem mudar nada não regrava
+        bindAll();
+        computeExact(c);
+    }
+
+    private final Runnable refreshRun = new Runnable() {
+        @Override public void run() { refreshPending = false; refreshCurves(); }
+    };
+
+    private final DspSettings.Listener dspListener = new DspSettings.Listener() {
+        @Override public void onDspConfig(DspConfig cfg) {
+            main.post(() -> {
+                if (!shown || previewing) return;          // o próprio save() e mudanças durante o arraste não reconstroem os controles
+                DspConfig latest = dsp.config();
+                if (latest == working) return;
+                working = latest;
+                bindAll();
+                computeExact(latest);
+            });
+        }
+    };
+
+    private void bindAll() {
+        graphic.bind(working);
+        param.bind(working);
+        tuning.bind(working);
+        abBtn.setText(AbModel.buttonText(working.bypass()));
+        ui.setPrimary(abBtn, !working.bypass());
+        refreshCurves();
+    }
+
+    private void refreshCurves() {
+        CurveCalc.shape(working, DspCurveView.freqs(), curveBuf);
+        boolean exact = exactFor == working;
+        double total = exact ? exactTotal : AbModel.approxTotalGainDb(working, curveBuf);
+        String gt = "ganho geral " + StudioMath.db(total);
+        String dim = working.bypass() ? "DSP DESLIGADO (A): som original" : "";
+        for (DspCurveView cv : new DspCurveView[] {graphic.curve(), param.curve()}) {
+            cv.setCurve(curveBuf);
+            cv.setGain(total, gt);
+            cv.setDimmed(working.bypass(), dim);
+        }
+        tuning.setAutoDb(exact ? Double.valueOf(exactAuto) : Double.valueOf(total - working.preampDb()));
+        abLine.setText(AbModel.levelNote(working.bypass(), total));
+    }
+
+    /** Projeta o filtro completo (pré-amp automática exata) fora da main e atualiza os textos. */
+    private void computeExact(final DspConfig c) {
+        bg.execute(() -> {
+            try {
+                DspDesign d = DspDesign.of(c, 48000);
+                final double t = d.totalGainDb(), a = d.autoPreampDb();
+                main.post(() -> {
+                    if (!shown || working != c) return;
+                    exactFor = c; exactTotal = t; exactAuto = a;
+                    refreshCurves();
+                });
+            } catch (RuntimeException ignored) { /* mantém a estimativa */ }
+        });
+    }
+
+    // ---- medidor e "Fonte atual" (4 Hz, só com a tela visível)
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (!shown) return;
+            pollOnce();
+            main.postDelayed(this, POLL_MS);
+        }
+    };
+
+    private void resetMeter() {
+        meter.rebase();
+        final AaDspTelemetry.Provider p = AaDspTelemetry.get();
+        if (p != null) aaExec.execute(() -> { try { p.resetDspStats(); } catch (RuntimeException ignored) { } });
+    }
+
+    private void requestAa() {
+        final AaDspTelemetry.Provider p = AaDspTelemetry.get();
+        if (p == null) { lastAa = null; return; }
+        if (aaBusy) return;
+        aaBusy = true;
+        aaExec.execute(() -> {
+            try {
+                lastAa = AaStats.parse(p.dspStatsJson());
+                lastAaAt = SystemClock.elapsedRealtime();
+            } catch (RuntimeException e) {
+                lastAa = null;
+            } finally {
+                aaBusy = false;
+            }
+        });
+    }
+
+    private void pollOnce() {
+        long now = SystemClock.elapsedRealtime();
+        LocalPlayer lp = LocalPlayer.get(host);
+        PlayerTelemetry t = lp.telemetry();
+        MediaHub hub = MediaHub.get(host);
+        if ((pollN++ & 3) == 0) {
+            try { lastPick = hub.current().pick; } catch (RuntimeException e) { lastPick = NwdMediaDecode.Pick.NONE; }
+        }
+        requestAa();
+        AaStats aa = now - lastAaAt <= AA_STALE_MS ? lastAa : null;
+        boolean playing = lp.isPlaying();
+        boolean dspPath = lp.dspActive();
+        SourceStatus[] all = {
+            SourceStatus.player(dspPath, t.engine == PlayerStateMachine.Engine.FALLBACK, lp.dspNote(), playing, working.bypass()),
+            SourceStatus.androidAuto(aa),
+            SourceStatus.bluetooth(lastPick == NwdMediaDecode.Pick.BLUETOOTH),
+            SourceStatus.radio(hub.radioIsSource())
+        };
+        lastSources = all;
+        String sum = SourceStatus.summary(all);
+        if (!sum.equals(lastSrcText)) { lastSrcText = sum; srcLine.setText(sum); }
+        if (tab == 3) sources.update(all);
+
+        // medidor: só mede o que realmente passa pelo DSP
+        String prefix;
+        int src;
+        if (playing && dspPath && t.dspActive) {
+            src = 0;
+            prefix = "Pico da faixa: ";
+            if (meterSrc != 0) meter.clear();
+            meter.update(t.peak, t.clipCount, now);
+        } else if (aa != null && aa.streams > 0) {
+            src = 1;
+            prefix = "Pico (AA): ";
+            if (meterSrc != 1) meter.clear();
+            meter.update(aa.peak, aa.clip, now);
+        } else {
+            src = -1;
+            prefix = "";
+            meter.clear();
+        }
+        meterSrc = src;
+        String pt = src < 0 ? "Sem áudio no DSP" : prefix + meter.value();
+        if (!pt.equals(lastPeakText)) { lastPeakText = pt; peakText.setText(pt); }
+        boolean clip = meter.clipping(now);
+        meterBar.set(meter.fraction(), clip);
+        clipChip.setVisibility(clip ? View.VISIBLE : View.GONE);
+    }
+
+    // ---- Hardware (NWD): inalterado em comportamento; sem o EQ do framework
 
     private void advanced(boolean on) {
         advPane.setVisibility(on ? View.VISIBLE : View.GONE);
@@ -195,7 +476,7 @@ public final class EqScreen extends Screen {
         // esquerda: curva + mesa de quatro faders
         LinearLayout desk = ui.card();
         curve = new EqCurveView(ui.ctx(), ui.p);
-        desk.addView(curve, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(60)));
+        desk.addView(curve, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)));
         LinearLayout strip = ui.row();
         strip.setGravity(Gravity.NO_GRAVITY);
         for (int i = 0; i < 4; i++) {
@@ -248,7 +529,7 @@ public final class EqScreen extends Screen {
         side.addView(stageCard, Ui.vweight(1));
         loud = settingValue(cur, 17) == 1;
         loudBtn = ui.button("", loud, v -> { loud = !loud; paintDesk(); send(17, loud ? 1 : 0); });
-        side.addView(loudBtn, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
+        side.addView(loudBtn, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 8, 0, 0));
         line.addView(side, Ui.weight(1));
         nwdBox.addView(line, Ui.vweight(1));
 
@@ -264,7 +545,7 @@ public final class EqScreen extends Screen {
         more.setTextSize(16);
         more.setPadding(ui.dp(4), 0, ui.dp(4), 0);
         scenes.addView(more, ui.margins(Ui.weight(1), 8, 0, 0, 0));
-        nwdBox.addView(scenes, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
+        nwdBox.addView(scenes, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)), 0, 8, 0, 0));
         nwdNote = ui.text("", 13, ui.p.textDim, false);
         nwdNote.setSingleLine(true);
         nwdBox.addView(nwdNote, ui.margins(ui.matchW(), 4, 4, 0, 0));
@@ -328,107 +609,28 @@ public final class EqScreen extends Screen {
         send(5, preset[0]);
     }
 
-    private interface IntSink { void set(int v); }
-
-    private View slider(String label, int min, int max, int value, IntSink sink) {
-        LinearLayout box = ui.col();
-        final TextView t = ui.label(label + ": " + value);
-        box.addView(t);
-        SeekBar sb = new SeekBar(ui.ctx());
-        sb.setMax(max - min);
-        sb.setProgress(value - min);
-        sb.setMinimumHeight(ui.dp(40));
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                t.setText(label + ": " + (p + min));
-                if (fromUser) sink.set(p + min);
-            }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
-        });
-        box.addView(sb, ui.matchW());
-        box.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        return box;
-    }
-
-    private void refresh() {
-        AudioPolicy.EqMode mode = engine.mode();
-        boolean exp = mode == AudioPolicy.EqMode.EXPERIMENTAL_GLOBAL;
-        status.setText(AudioPolicy.eqStatus(mode));
-        status.setTextColor(exp || !AudioPolicy.eqAvailable(mode) ? ui.p.warn : ui.p.textDim);
-        expBtn.setText("Sessão global 0 (experimental): " + (exp ? "LIGADA" : "desligada"));
-        expBtn.setBackground(ui.round(exp ? ui.p.warn : ui.p.surface2, 14));
-        expBtn.setTextColor(exp ? ui.p.accentText : ui.p.text);
-        eqBody.removeAllViews();
-        sessionBox.removeAllViews();
-        if (!AudioPolicy.eqAvailable(mode)) return;
-        if (!engine.open()) {
-            eqBody.addView(ui.text("EQ de software indisponível neste dispositivo" + (engine.error() == null ? "." : ": " + engine.error()), 15, ui.p.warn, false));
-            return;
-        }
-        LinearLayout head = ui.row();
-        head.addView(ui.label("Preset: " + engine.preset() + " · " + engine.bands() + " bandas"), Ui.weight(1));
-        head.addView(ui.button(engine.enabled() ? "Ligado" : "Desligado", engine.enabled(), v -> {
-            engine.setEnabled(!engine.enabled());
-            ((TextView) v).setText(engine.enabled() ? "Ligado" : "Desligado");
-            v.setBackground(ui.round(engine.enabled() ? ui.p.accent : ui.p.surface2, 14));
-            ((TextView) v).setTextColor(engine.enabled() ? ui.p.accentText : ui.p.text);
-        }));
-        eqBody.addView(head, ui.matchW());
-        LinearLayout presets = null;
-        int i = 0;
-        for (String name : EqPresets.PRESETS.keySet()) {
-            if (i++ % 4 == 0) {
-                presets = ui.row();
-                eqBody.addView(presets, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 6, 0, 4));
-            }
-            TextView b = ui.button(name, false, v -> { engine.applyPreset(name); refresh(); });
-            b.setTextSize(16);
-            b.setMinHeight(ui.dp(44));
-            presets.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        }
-        if (i % 4 != 0) presets.addView(new View(ui.ctx()), Ui.weight(4 - i % 4));
-        bands = ui.row();
-        bands.setGravity(Gravity.CENTER);
-        eqBody.addView(bands, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
-        short[] range = engine.range();
-        for (short k = 0; k < engine.bands(); k++) {
-            final short band = k;
-            LinearLayout col = ui.col();
-            col.setGravity(Gravity.CENTER_HORIZONTAL);
-            final TextView db = ui.label(String.format(java.util.Locale.US, "%+.0f dB", engine.level(band) / 100f));
-            col.addView(db);
-            SeekBar sb = new SeekBar(ui.ctx());
-            sb.setMax(range[1] - range[0]);
-            sb.setProgress(engine.level(band) - range[0]);
-            sb.setRotation(270);
-            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                    if (!fromUser) return;
-                    short mb = (short) (p + range[0]);
-                    engine.setLevel(band, mb);
-                    db.setText(String.format(java.util.Locale.US, "%+.0f dB", mb / 100f));
-                }
-                @Override public void onStartTrackingTouch(SeekBar s) {}
-                @Override public void onStopTrackingTouch(SeekBar s) {}
-            });
-            col.addView(sb, new LinearLayout.LayoutParams(ui.dp(200), 0, 1));
-            int hz = engine.centerHz(band);
-            col.addView(ui.label(hz >= 1000 ? (hz / 1000) + "k" : String.valueOf(hz)));
-            bands.addView(col, Ui.weight(1));
-        }
-        sessionBox.addView(slider("Graves (efeito de sessão)", 0, 1000, engine.bassStrength(), v -> engine.setBass(v)), ui.matchW());
-    }
 
     @Override public void onShow() {
-        refresh();
+        shown = true;
+        previewing = false;
+        LocalPlayer.get(host);   // cria/adota a sessão de áudio real do player antes de qualquer consulta de estado
+        working = dsp.config();
+        exactFor = null;
+        dsp.addListener(dspListener);
+        bindAll();
+        computeExact(working);
+        selectTab(tab);
         buildNwd();
         nwdControl.addListener(nwdListener);
+        main.removeCallbacks(poll);
+        main.post(poll);
     }
 
     @Override public void onHide() {
+        shown = false;
+        main.removeCallbacks(poll);
+        dsp.removeListener(dspListener);
         stopSending();
         if (nwdControl != null) nwdControl.removeListener(nwdListener);
-        if (!engine.enabled()) engine.close();
     }
 }
