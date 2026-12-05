@@ -84,6 +84,34 @@ public final class Obd2Decoder {
         return null;
     }
 
+    /** Id do sinal de um PID do modo 01 (mesmo id que {@link Value#signal}); null = PID não decodificado. */
+    public static String signalId(int pid) {
+        switch (pid) {
+            case 0x01: return "monitor_status";
+            case 0x04: return "engine_load_pct";
+            case 0x05: return "coolant_temp_c";
+            case 0x06: return "fuel_trim_short_pct";
+            case 0x07: return "fuel_trim_long_pct";
+            case 0x0B: return "map_kpa";
+            case 0x0C: return "rpm";
+            case 0x0D: return "speed_kmh";
+            case 0x0E: return "timing_advance_deg";
+            case 0x0F: return "intake_temp_c";
+            case 0x10: return "maf_gs";
+            case 0x11: return "throttle_pct";
+            case 0x1F: return "engine_runtime_s";
+            case 0x21: return "mil_distance_km";
+            case 0x2F: return "fuel_level_pct";
+            case 0x31: return "clear_distance_km";
+            case 0x33: return "baro_kpa";
+            case 0x42: return "battery_v";
+            case 0x46: return "outside_temp_c";
+            case 0x52: return "ethanol_pct";
+            case 0x5C: return "oil_temp_c";
+            default: return null;
+        }
+    }
+
     /** Bytes de dados por PID de SINAL (SAE J1979); 0 = não decodificado. Bitmaps de suporte ficam fora (ver SUPPORT_PIDS). */
     public static int pidLen(int pid) {
         switch (pid) {

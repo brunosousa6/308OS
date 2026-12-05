@@ -295,6 +295,17 @@ public final class TripScreen extends Screen {
                 : q == VehicleBodyState.Quality.UNAVAILABLE ? "desconhecida (indisponível)" : "desconhecida (sem dado)";
     }
 
+    /** Valor só de leitura AO VIVO (vencida/sem fonte = null, que a tela mostra como "—"). */
+    private static Float liveF(BoardModel.Reading r) {
+        return r.state == BoardModel.State.LIVE && r.value != null ? Float.valueOf(r.value.floatValue()) : null;
+    }
+
+    /** "1850 rpm · OBD-II • ao vivo" / "— · sem fonte": valor e origem/idade da MESMA leitura (nunca inventa). */
+    private static String readingText(BoardModel.Reading r, int dec) {
+        Float v = liveF(r);
+        return (v == null ? "—" : Ui.fmt(v, dec) + " " + r.metric.unit) + " · " + r.label();
+    }
+
     /** "1850 rpm · válido" / "— · desatualizado": valor só com dado atual, qualidade sempre explícita (nunca inventa). */
     private static String engineValue(VehicleSnapshot s, String id, Float v, int dec, String unit) {
         return (v == null ? "—" : Ui.fmt(v, dec) + " " + unit) + " · " + DataHealth.qualityOf(s, id, v != null);
@@ -320,8 +331,9 @@ public final class TripScreen extends Screen {
         car.setBodyState(b);
         subtitle.setText("");
         simChip.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
-        speed.setText(Ui.fmt(s.speedKmh, 0));
-        rpm.setText(Ui.fmt(s.rpm, 0));
+        BoardModel fused = BoardFeed.get().model();   // mesma base de Início/Bordo/Gráficos: fusão CAN+OBD por sinal, só leitura ao vivo
+        speed.setText(Ui.fmt(liveF(fused.reading(BoardModel.Metric.SPEED)), 0));
+        rpm.setText(Ui.fmt(liveF(fused.reading(BoardModel.Metric.RPM)), 0));
         source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
         if (tab == 0) {
             for (Opening o : Opening.values()) {
@@ -332,8 +344,8 @@ public final class TripScreen extends Screen {
                 ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
             }
             lights.setText(lightsWithConfidence(s, b));
-            engine.setText("Rotação: " + engineValue(s, "rpm", s.rpm, 0, "rpm") + "\nLíquido: " + engineValue(s, "coolant_temp_c", s.coolantTempC, 0, "°C")
-                    + " · origem " + s.source + (s.simulated ? " (SIMULADO)" : ""));
+            engine.setText("Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
+                    + " · fonte ativa " + s.source + (s.simulated ? " (SIMULADO)" : ""));
             String h = DataHealth.describe(s);
             health.setText(h);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
@@ -348,11 +360,12 @@ public final class TripScreen extends Screen {
             BoardModel.Reading rg = bm.rangeBest();   // original (painel) ou, na falta, a estimada (indicada como "est.")
             range.setText(rg.value != null && rg.estimated ? rg.display() + " (est.)" : rg.display());
             trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
-            coolant.setText(Ui.fmt(s.coolantTempC, 0));
+            coolant.setText(Ui.fmt(liveF(bm.reading(BoardModel.Metric.COOLANT)), 0));
             battery.setText(Ui.fmt(s.batteryV, 1));
             Double vm = bm.localTrip().avgSpeedKmh();                  // ESTIMADO: viagem local, paradas contam (como o painel)
             avgSpeed.setText(Ui.fmt(vm == null ? null : vm.floatValue(), 0));
-            odo.setText(Ui.fmt(s.odometerKm, 0));
+            Double odoNow = bm.odometerKm(System.currentTimeMillis());   // hodômetro real e atual (CAN); senão "—"
+            odo.setText(Ui.fmt(odoNow == null ? null : odoNow.floatValue(), 0));
             fuelBar.setProgress(s.fuelLevelPct == null ? 0 : Math.round(s.fuelLevelPct));
             fuelTxt.setText("  " + Ui.fmt(s.fuelLevelPct, 0) + "%");
         } else {

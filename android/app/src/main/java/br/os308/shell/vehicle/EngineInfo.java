@@ -58,8 +58,23 @@ public final class EngineInfo {
                 VehicleSnapshot s = sources.get(k);
                 if (s == null) continue;
                 ObdMetrics.Row r = per.get(k).get(i);
-                if (r.tone == ObdMetrics.Tone.NONE || "—".equals(r.value)) continue;
                 String key = i < KEYS.length ? KEYS[i] : null;
+                if (key != null && !s.signals.isEmpty()) {                     // OBD por sinal: estado e idade DO SINAL
+                    VehicleSnapshot.Signal g = s.signals.get(key);
+                    if (g == null || g.ageMs < 0) continue;
+                    long sigAge = g.ageMs + Math.max(0, nowMs - s.timestampMs);
+                    String org = originText(s);
+                    if (g.state == SignalBank.State.LIVE && r.tone != ObdMetrics.Tone.NONE && !"—".equals(r.value)) {
+                        best = new Row(r.label, r.value, r.unit, org, org + " • ao vivo", State.LIVE, r.tone);
+                    } else if (g.state == SignalBank.State.STALE && s.heldView != null) {
+                        ObdMetrics.Row hr = ObdMetrics.rows(s.heldView).get(i);
+                        if (hr.tone != ObdMetrics.Tone.NONE && !"—".equals(hr.value))
+                            best = new Row(hr.label, hr.value, hr.unit, org, org + " • vencido há " + BoardModel.ageText(sigAge),
+                                    State.STALE, ObdMetrics.Tone.NONE);
+                    }
+                    continue;
+                }
+                if (r.tone == ObdMetrics.Tone.NONE || "—".equals(r.value)) continue;
                 boolean held = key != null && s.stale.contains(key);        // valor segurado pelo provedor (OBD)
                 Long readAt = held ? s.readAtMs.get(key) : null;
                 long age = nowMs - (readAt != null ? readAt : s.timestampMs);

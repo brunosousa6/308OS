@@ -7,65 +7,38 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
-import br.os308.shell.vehicle.ElmTransport;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
-import br.os308.shell.vehicle.ObdPollPlan;
+import br.os308.shell.vehicle.ObdScheduler;
+import br.os308.shell.vehicle.SignalBank;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
-/** Extras do OBD com adaptador "real" (transporte não simulado, falso): descoberta, rodízio, MIL e modo 03. */
+/**
+ * Provedor com adaptador "real" (transporte não simulado, falso): descoberta, níveis, MIL e modo 03, validade POR SINAL.
+ * ELM sintético (não é captura) com relógio monotônico falso; 420 ms por comando.
+ */
 public class ObdExtrasProviderTest {
-    /** ELM falso: responde por comando; desconhecido = NO DATA. Registra o que foi enviado. */
-    static final class FakeElm extends ElmTransport {
-        /** Resposta especial: nada chega (sem prompt) = TIMEOUT na sessão. */
-        static final String TIMEOUT = "__TIMEOUT__";
-        final Map<String, String> answers = new HashMap<>();
-        final List<String> sent = new ArrayList<>();
-        private final Deque<byte[]> out = new ArrayDeque<>();
-
-        @Override public boolean isSimulated() { return false; }
-        @Override public String kind() { return "fake"; }
-        @Override public void open() { }
-        @Override public void close() { }
-        @Override protected void writeRaw(byte[] data) {
-            String cmd = new String(data, StandardCharsets.US_ASCII).trim();
-            sent.add(cmd);
-            String a = cmd.startsWith("AT") ? (cmd.equals("ATZ") ? "ELM327 v1.5" : "OK") : answers.getOrDefault(cmd, "NO DATA");
-            if (!TIMEOUT.equals(a)) out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
-        }
-        @Override protected byte[] readRaw(long timeoutMs) { return out.isEmpty() ? new byte[0] : out.poll(); }
-    }
-
-    private static FakeElm car() {
-        FakeElm f = new FakeElm();
-        f.answers.put("010C", "41 0C 0C 80");      // 800 rpm
-        f.answers.put("010D", "41 0D 00");
-        f.answers.put("0105", "41 05 82");         // 90 °C
-        f.answers.put("0100", "41 00 98 3B 80 03"); // 01,04,05,0B,0C,0D,0F,10,11,1F,20
-        f.answers.put("0120", "41 20 80 00 00 01"); // 21, 40
-        f.answers.put("0140", "41 40 00 00 40 00"); // 52
-        f.answers.put("0101", "41 01 82 07 65 04"); // MIL acesa, 2 códigos
-        f.answers.put("010B", "41 0B 23");
-        f.answers.put("0152", "41 52 FF");         // 100 % etanol
+    private static CarSim car(FakeMono clk) {
+        CarSim f = CarSim.car308(clk);
+        f.answers.put("0100", "41 00 98 3B 80 03");        // 01,04,05,0B,0C,0D,0F,10,11,1F,20
+        f.answers.put("0120", "41 20 80 00 00 01");        // 21, 40
+        f.answers.put("0140", "41 40 00 00 40 00");        // 52
+        f.answers.put("0101", "41 01 82 07 65 04");        // MIL acesa, 2 códigos
+        f.answers.put("0152", "41 52 FF");                 // 100 % etanol
         f.answers.put("011F", "41 1F 00 3C");
-        f.answers.put("0121", "41 21 00 0A");
         f.answers.put("03", "43 02 01 33 03 00");
         return f;
     }
 
+    private static Obd2VehicleProvider prov(CarSim f, FakeMono clk) { return new Obd2VehicleProvider(f, 50, 0, clk); }
+
     @Test public void descobreLeExtrasEMilComCodigos() {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
         VehicleSnapshot s = null;
-        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);   // ciclos de 1 s (realista; extras vencem em EXTRA_HOLD_MS), suficientes para o rodízio lento
+        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);   // fundo: rápidos toda passada; médios e lentos entram aos poucos
         assertEquals(800f, s.rpm, 0.01f);
         assertEquals(35f, s.mapKpa, 0f);
         assertEquals(100f, s.ethanolPct, 0.5f);
@@ -75,33 +48,37 @@ public class ObdExtrasProviderTest {
         assertTrue(f.sent.contains("0100"));
         assertEquals(1, java.util.Collections.frequency(f.sent, "0100"));   // descoberta uma vez por conexão
         for (String c : f.sent) assertFalse("nunca apagar DTC: " + c, c.equals("04"));
-        assertEquals("partial", p.lastInfo().status);   // o falso não responde a todo o conjunto básico; extras não mudam o status
+        assertTrue(p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));   // NO DATA de PID não declarado não é falha
     }
 
-    @Test public void timeoutIsoladoNaoAbortaOCiclo() {
-        FakeElm f = car();
-        f.answers.put("0104", FakeElm.TIMEOUT);              // campo: 0104 (1º do ciclo) dava TIMEOUT e abortava tudo
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+    @Test public void timeoutIsoladoNaoAbortaAPassada() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.timeoutCmds.add("0104");                          // campo 2026-12-01: um PID lento derrubava a coleta inteira
+        Obd2VehicleProvider p = prov(f, clk);
         VehicleSnapshot s = p.snapshot(0);
         assertEquals(800f, s.rpm, 0.01f);
-        assertEquals(90f, s.coolantTempC, 0.01f);
         assertEquals("partial", p.lastInfo().status);
         assertEquals("TIMEOUT", p.lastInfo().pidsFailed.get("0104"));
+        for (int i = 0; i < 6; i++) s = p.snapshot(0);
+        assertEquals(90f, s.coolantTempC, 0.01f);           // lento (0105) lido nas passadas seguintes: a coleta seguiu
     }
 
-    @Test public void doisTimeoutsSeguidosEncerramOCiclo() {
-        FakeElm f = car();
-        f.answers.put("0104", FakeElm.TIMEOUT);
-        f.answers.put("0105", FakeElm.TIMEOUT);
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+    @Test public void doisTimeoutsSeguidosEncerramAPassada() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.timeoutCmds.add("010C");
+        f.timeoutCmds.add("010D");
+        Obd2VehicleProvider p = prov(f, clk);
         p.snapshot(0);
-        assertFalse(f.sent.contains("010C"));
+        assertFalse("a passada parou nos dois timeouts seguidos", f.sent.contains("010B"));
         assertEquals("no_response", p.lastInfo().status);
     }
 
     @Test public void liberadoNaoReconectaAteRetomar() throws Exception {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
         p.release();
         assertTrue(p.isReleased());
         assertNull(p.read(0));
@@ -114,100 +91,97 @@ public class ObdExtrasProviderTest {
         p.close();
     }
 
-    @Test public void basicosNaoDeclaradosOuMudosSaemDaConsulta() {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        for (int i = 0; i < ObdPollPlan.NEVER_MISSES + 2; i++) p.snapshot(i * 1000L);
+    @Test public void naoSuportadosSaemDaConsultaEVoltamNoReteste() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.answers.put("0100", "41 00 9E 3E 80 01");         // declara 0B 0C 0D 0E 0F, 11, mas 0104 e 0110 mudos
+        f.answers.remove("0104");
+        Obd2VehicleProvider p = prov(f, clk);
+        // 0104 (médio, a cada 3 passadas) precisa de 10 NO DATA seguidos com a ECU viva: ~35 passadas
+        for (int i = 0; i < 60; i++) p.snapshot(i);
+        assertTrue("0104 virou 'não suportado nesta sessão'", p.scheduler().unsupported(clk.nowMs()).contains(0x04));
         f.sent.clear();
-        p.snapshot(100_000);
-        for (String c : new String[]{"012F", "0142", "0146"}) assertFalse("não declarado: " + c, f.sent.contains(c));
-        for (String c : new String[]{"0104", "0110"}) assertFalse("nunca respondeu: " + c, f.sent.contains(c));
-        for (String c : new String[]{"010C", "010D", "0105"}) assertTrue(c, f.sent.contains(c));
+        for (int i = 0; i < 6; i++) p.snapshot(i);
+        assertFalse("0104 não é mais pedido", f.sent.contains("0104"));
+        assertTrue(f.sent.contains("010C"));
+        assertTrue(f.sent.contains("010D"));
+        clk.advance(ObdScheduler.REPROBE_MS + 1_000);       // ~5 min: reteste; uma única falha silencia de novo
+        f.sent.clear();
+        for (int i = 0; i < 12 && !f.sent.contains("0104"); i++) p.snapshot(i);
+        assertTrue("0104 retestado depois de ~5 min", f.sent.contains("0104"));
+        assertTrue("uma falha no reteste silencia de novo", p.scheduler().unsupported(clk.nowMs()).contains(0x04));
+        clk.advance(ObdScheduler.REPROBE_MS + 1_000);
+        f.answers.put("0104", "41 04 33");                  // agora o carro responde
+        for (int i = 0; i < 12 && !f.sent.contains("0104"); i++) p.snapshot(i);
+        for (int i = 0; i < 4; i++) p.snapshot(i);
+        assertFalse("respondeu no reteste: volta ao plano", p.scheduler().unsupported(clk.nowMs()).contains(0x04));
+        assertEquals(20f, p.view(0).engineLoadPct, 0.5f);
     }
 
-    @Test public void semSuporteDeclaradoNaoPedeExtras() {
-        FakeElm f = car();
-        f.answers.remove("0100");
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        VehicleSnapshot s = p.snapshot(0);
-        s = p.snapshot(1000);
-        assertNull(s.mapKpa);
-        assertNull(s.dtcCodes);
-        assertFalse(f.sent.contains("010B"));
-        assertFalse(f.sent.contains("03"));
+    @Test public void semSuporteDeclaradoNaoPedeOsExtrasSoDeclarados() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.answers.remove("0100");                           // o carro não declara nada: suporte desconhecido
+        Obd2VehicleProvider p = prov(f, clk);
+        p.snapshot(0);
+        p.snapshot(1000);
+        for (String c : new String[]{"0152", "015C", "011F", "0133", "0131"}) assertFalse("só se declarado: " + c, f.sent.contains(c));
+        assertTrue(f.sent.contains("010B"));                // rápido: sempre
+        assertTrue(f.sent.contains("0105"));                // lento padrão: sempre
     }
 
-    @Test public void planoRodaUmLentoPorCiclo() {
-        java.util.Set<Integer> sup = new java.util.HashSet<>(Arrays.asList(0x0B, 0x0E, 0x01, 0x52, 0x5C));
-        ObdPollPlan plan = new ObdPollPlan(sup);
-        assertEquals(Arrays.asList(0x0E, 0x0B, 0x01).size(), plan.extrasForCycle().size());
-        List<Integer> second = plan.extrasForCycle();
-        assertTrue(second.contains(0x52));
-        assertTrue(plan.extrasForCycle().contains(0x5C));
-        assertTrue(plan.extrasForCycle().contains(0x01));
-        assertFalse(new ObdPollPlan(null).hasExtras());
-    }
+    // ------------------------------------------------------------------ validade por sinal (honestidade)
 
-    // ------------------------------------------------------------------ onda 2c: extras/holdRecent expiram e marcam stale
-    private static VehicleSnapshot warm(FakeElm f, Obd2VehicleProvider p, int cycles) {
-        VehicleSnapshot s = null;
-        for (int i = 0; i < cycles; i++) s = p.snapshot(i * 1_000L);
-        return s;
-    }
-
-    @Test public void extraQuePararDeResponderExpiraEFicaStaleAntes() {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        VehicleSnapshot s = warm(f, p, 12);
+    @Test public void sinalQuePararDeResponderVenceNoSeuNivelENaoVoltaComCarimboNovo() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
+        for (int i = 0; i < 4; i++) p.snapshot(i);
+        VehicleSnapshot s = p.view(0);
         assertEquals(35f, s.mapKpa, 0f);
-        assertFalse(s.stale.contains("map_kpa"));                 // lido neste ciclo (fast): atual
+        long validAt = s.signals.get("map_kpa").lastValidAtElapsed;
         f.answers.remove("010B");
         f.answers.remove("0152");
-        VehicleSnapshot a = p.snapshot(15_000L);                  // 4+ s depois da última leitura: segurado, NÃO atual
-        assertEquals(35f, a.mapKpa, 0f);
-        assertTrue(a.stale.contains("map_kpa"));
-        assertTrue(a.readAtMs.get("map_kpa") <= 11_000L);
-        VehicleSnapshot b = p.snapshot(11_000L + Obd2VehicleProvider.EXTRA_HOLD_MS + 1);
-        assertNull(b.mapKpa);                                     // expirou: não volta com timestamp novo
-        assertFalse(b.stale.contains("map_kpa"));
-        assertNull(b.ethanolPct);
+        for (int i = 0; i < 4; i++) p.snapshot(i);          // outros PIDs seguem respondendo (renovam SÓ os seus carimbos)
+        VehicleSnapshot a = p.view(0);
+        assertEquals("o carimbo do MAP não muda", validAt, a.signals.get("map_kpa").lastValidAtElapsed);
+        clk.advance(SignalBank.Level.FAST.limitMs);         // passou o limite rápido desde a última resposta do MAP
+        for (int i = 0; i < 2; i++) p.snapshot(i);
+        VehicleSnapshot b = p.view(0);
+        assertNull("vencido não vai ao campo legado", b.mapKpa);
+        assertTrue(b.stale.contains("map_kpa"));
+        assertEquals(35f, b.heldView.mapKpa, 0f);
+        assertEquals(SignalBank.State.STALE, b.signals.get("map_kpa").state);
+        assertEquals(800f, b.rpm, 0.01f);                   // o rpm segue vivo
+        clk.advance(SignalBank.Level.FAST.limitMs + SignalBank.STALE_HOLD_MS);
+        VehicleSnapshot c = p.view(0);
+        assertNull(c.mapKpa);
+        assertFalse(c.stale.contains("map_kpa"));
+        assertEquals(SignalBank.State.UNAVAILABLE, c.signals.get("map_kpa").state);
+        assertNull(c.heldView == null ? null : c.heldView.mapKpa);
     }
 
-    @Test public void holdRecentDoNucleoMarcaStaleEExpiraEmHoldMs() {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        VehicleSnapshot s = warm(f, p, 6);                        // última leitura em t = 5000
-        assertEquals(800f, s.rpm, 0.01f);
-        assertFalse(s.stale.contains("rpm"));
-        f.answers.remove("010C");
-        VehicleSnapshot a = p.snapshot(9_000L);                   // 4 s: segurado
+    @Test public void semFonteNaoHaDadoFicticio() {
+        FakeMono clk = new FakeMono();
+        CarSim f = new CarSim(clk);                         // não responde nada além de AT
+        Obd2VehicleProvider p = prov(f, clk);
+        p.snapshot(0);
+        VehicleSnapshot s = p.view(0);
+        assertNull(s.rpm);
+        assertNull(s.speedKmh);
+        assertNull(s.coolantTempC);
+        assertTrue(s.stale.isEmpty());
+        for (VehicleSnapshot.Signal g : s.signals.values()) assertEquals(SignalBank.State.UNAVAILABLE, g.state);
+    }
+
+    @Test public void relogioDeParedeNaoMudaAValidade() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
+        p.snapshot(0);
+        VehicleSnapshot a = p.view(5_000_000_000L);         // relógio de parede qualquer (ex.: ajuste de hora do GPS)
+        VehicleSnapshot b = p.view(1L);                     // parede voltou no tempo
         assertEquals(800f, a.rpm, 0.01f);
-        assertTrue(a.stale.contains("rpm"));
-        assertEquals(5_000L, (long) a.readAtMs.get("rpm"));
-        // EngineInfo e BoardModel respeitam: "vencido", nunca "ao vivo"
-        java.util.List<VehicleSnapshot> src = new java.util.ArrayList<>();
-        src.add(a);
-        br.os308.shell.vehicle.EngineInfo.Row row = br.os308.shell.vehicle.EngineInfo.rows(src, 9_000L, null).get(0);
-        assertEquals(br.os308.shell.vehicle.EngineInfo.State.STALE, row.state);
-        assertTrue(row.status, row.status.contains("vencido") && !row.status.contains("ao vivo"));
-        br.os308.shell.vehicle.BoardModel m = new br.os308.shell.vehicle.BoardModel();
-        m.update(9_000L, a);
-        br.os308.shell.vehicle.SensorCharts c = new br.os308.shell.vehicle.SensorCharts();
-        c.feed(9_000L, m, a);
-        assertTrue(Float.isNaN(c.series(br.os308.shell.vehicle.SensorCharts.Kind.RPM).latest(9_000L, 3)));   // não vira amostra atual
-        assertTrue(Float.isNaN(c.series(br.os308.shell.vehicle.SensorCharts.Kind.MAP).latest(9_000L, 3)) == !f.answers.containsKey("010B"));
-        VehicleSnapshot b = p.snapshot(5_000L + Obd2VehicleProvider.HOLD_MS + 1);
-        assertNull(b.rpm);
-        assertFalse(b.stale.contains("rpm"));
-    }
-
-    @Test public void extrasSaoLimposNaReconexao() {
-        FakeElm f = car();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(f, 50, 0);
-        warm(f, p, 12);
-        f.answers.remove("010B");
-        p.close();                                                // força nova conexão (ready=false)
-        VehicleSnapshot s = p.snapshot(13_000L);
-        assertNull(s.mapKpa);                                     // extra da conexão anterior não sobrevive
+        assertEquals(800f, b.rpm, 0.01f);
     }
 }

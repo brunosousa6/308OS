@@ -74,6 +74,7 @@ public final class SensorCharts {
     }
 
     private static boolean fresh(VehicleSnapshot s, long nowMs) {
+        if (!s.signals.isEmpty()) return s.timestampMs > 0;   // OBD por sinal: campo null = não LIVE (validade do sinal)
         return s.timestampMs > 0 && nowMs - s.timestampMs >= 0 && nowMs - s.timestampMs <= BoardModel.SNAPSHOT_MAX_AGE_MS;
     }
 

@@ -1,0 +1,93 @@
+package br.os308.shell;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import br.os308.shell.vehicle.ElmTransport;
+
+/**
+ * ELM327 falso dos testes de campo (SINTÉTICO, não é captura): cada comando consome {@code latencyMs} do relógio falso
+ * (campo 2026-12-04: ~420 ms de mediana, também no NO DATA), responde por tabela e pode falhar de forma determinística:
+ * NO DATA intermitente (semente fixa), mudo total, timeout (sem prompt) e queda de socket.
+ */
+final class CarSim extends ElmTransport {
+    final FakeMono clk;
+    long latencyMs = 420;
+    long timeoutCostMs = 2000;
+    final Map<String, String> answers = new HashMap<>();
+    final Set<String> timeoutCmds = new HashSet<>();
+    final List<String> sent = new ArrayList<>();
+    /** Probabilidade de NO DATA nos PIDs que respondem (0 = nunca). */
+    double noDataRate;
+    /** Tudo NO DATA (ELM/ECU mudo); ATZ restaura se {@link #atzRestores}. */
+    volatile boolean allNoData;
+    boolean atzRestores = true;
+    /** Próximas aberturas/envios lançam erro de transporte enquanto true. */
+    volatile boolean linkDown;
+    volatile int closes, opens;
+    private final Random rnd = new Random(308);
+    private final Deque<byte[]> out = new ArrayDeque<>();
+
+    CarSim(FakeMono clk) { this.clk = clk; }
+
+    @Override public boolean isSimulated() { return false; }
+    @Override public String kind() { return "carsim"; }
+    @Override public void open() {
+        if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport("socket fechado (teste)");
+        opens++;
+    }
+    @Override public void close() { closes++; }
+
+    @Override protected void writeRaw(byte[] data) {
+        if (linkDown) throw new br.os308.shell.vehicle.ObdException.Transport("socket caiu (teste)");
+        String cmd = new String(data, StandardCharsets.US_ASCII).trim();
+        sent.add(cmd);
+        if (timeoutCmds.contains(cmd)) { clk.advance(timeoutCostMs); return; }
+        clk.advance(latencyMs);
+        String a;
+        if (cmd.startsWith("AT")) {
+            a = cmd.equals("ATZ") ? "ELM327 v1.5" : cmd.equals("ATDPN") ? "A0" : "OK";
+            if (cmd.equals("ATZ") && atzRestores) allNoData = false;
+        } else if (allNoData) {
+            a = "NO DATA";
+        } else {
+            a = answers.get(cmd);
+            if (a == null || (noDataRate > 0 && !cmd.startsWith("0100") && !cmd.startsWith("0120") && !cmd.startsWith("0140")
+                    && rnd.nextDouble() < noDataRate)) a = "NO DATA";
+        }
+        out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
+    }
+
+    @Override protected byte[] readRaw(long timeoutMs) { return out.isEmpty() ? new byte[0] : out.poll(); }
+
+    int count(String c) { int n = 0; for (String s : sent) if (s.equals(c)) n++; return n; }
+
+    /** O carro do 308 como medido: responde 0C 0D 0B 0F 04 11 05 06 07 0E 01 21 (e o bitmap); nunca 10 2F 42 46. */
+    static CarSim car308(FakeMono clk) {
+        CarSim f = new CarSim(clk);
+        f.answers.put("0100", "41 00 9E 3E 80 01");        // 01 04 05 | 0B 0C 0D 0E 0F | 11 | 20 (sem 10)
+        f.answers.put("0120", "41 20 80 00 00 01");        // 21 | 40
+        f.answers.put("0140", "41 40 00 00 00 00");
+        f.answers.put("010C", "41 0C 0C 80");              // 800 rpm
+        f.answers.put("010D", "41 0D 28");                 // 40 km/h
+        f.answers.put("010B", "41 0B 23");                 // 35 kPa
+        f.answers.put("010F", "41 0F 3C");                 // 20 C
+        f.answers.put("0104", "41 04 33");                 // ~20 %
+        f.answers.put("0111", "41 11 26");                 // ~15 %
+        f.answers.put("0105", "41 05 82");                 // 90 C
+        f.answers.put("0106", "41 06 80");
+        f.answers.put("0107", "41 07 80");
+        f.answers.put("010E", "41 0E 90");
+        f.answers.put("0101", "41 01 00 07 65 04");        // MIL apagada, sem códigos
+        f.answers.put("0121", "41 21 00 0A");
+        return f;
+    }
+}

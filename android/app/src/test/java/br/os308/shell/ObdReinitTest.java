@@ -1,81 +1,146 @@
 package br.os308.shell;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
 
 import org.junit.Test;
 
-import br.os308.shell.vehicle.ElmTransport;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
+import br.os308.shell.vehicle.VehicleSnapshot;
 
-/** Recuperação do ELM que passa a responder só NO DATA (campo 2026-12-04). Transporte FALSO: sintético, não é captura. */
+/**
+ * Reinit do ELM só por FALHA REAL (campo 2026-12-04: 13 reinits em 10 min com NO DATA intermitente). Relógio monotônico
+ * falso e ELM sintético (não é captura): cada comando consome 420 ms, como medido.
+ */
 public class ObdReinitTest {
-    static final class Elm extends ElmTransport {
-        volatile boolean data = true;
-        int closes;
-        final List<String> sent = new ArrayList<>();
-        private final Deque<byte[]> out = new ArrayDeque<>();
-        @Override public boolean isSimulated() { return false; }
-        @Override public String kind() { return "fake"; }
-        @Override public void open() { }
-        @Override public void close() { closes++; }
-        @Override protected void writeRaw(byte[] d) {
-            String c = new String(d, StandardCharsets.US_ASCII).trim();
-            sent.add(c);
-            String a;
-            if (c.equals("ATZ")) { a = "ELM327 v2.1"; data = true; }   // init devolve dados (comportamento medido)
-            else if (c.equals("ATDPN")) a = "A0";
-            else if (c.startsWith("AT")) a = "OK";
-            else if (c.equals("010C") && data) a = "41 0C 0C 80";
-            else a = "NO DATA";
-            out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
+    private static Obd2VehicleProvider provider(CarSim car, FakeMono clk) {
+        return new Obd2VehicleProvider(car, 100, 0, clk);
+    }
+
+    @Test
+    public void reinitAfterKPassesWithoutAnyDataKeepsSocket() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);                                   // conecta, descobre, varredura
+        assertEquals(1, car.count("ATZ"));
+        car.allNoData = true;                            // ELM mudo; só o ATZ o recupera
+        for (int i = 1; i < Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT; i++) {
+            p.snapshot(0);
+            assertEquals("ainda não: " + i + " passada(s) sem dado", 0, p.reinitCount());
         }
-        @Override protected byte[] readRaw(long t) { return out.isEmpty() ? new byte[0] : out.poll(); }
-        int count(String c) { int n = 0; for (String s : sent) if (s.equals(c)) n++; return n; }
-    }
-
-    @Test
-    public void reinitAfterTwoNoDataCyclesKeepsSocket() {
-        Elm e = new Elm();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(e, 100, 0);
-        long t = 1000;
-        p.snapshot(t);                       // D: dado, init #1
-        assertEquals(1, e.count("ATZ"));
-        e.data = false;                      // a partir daqui: NO DATA para sempre
-        p.snapshot(t += 1000);               // n1
-        assertEquals(0, p.reinitCount());
-        p.snapshot(t += 1000);               // n2 -> reinit
+        p.snapshot(0);                                   // K-ésima passada sem NENHUM dado
         assertEquals(1, p.reinitCount());
-        assertEquals(2, e.count("ATZ"));
-        assertEquals(1, e.count("ATDPN"));
-        assertEquals(0, e.closes);           // socket mantido
-        p.snapshot(t += 1000);               // dados voltam após ATZ (data=true)
-        assertEquals("ok".equals(p.lastInfo().status) || "partial".equals(p.lastInfo().status), true);
+        assertEquals(2, car.count("ATZ"));
+        assertEquals(1, car.count("ATDPN"));             // só o adaptador
+        assertEquals(0, car.closes);                     // socket mantido
+        p.snapshot(0);                                   // dado de volta após o ATZ
+        assertTrue(p.lastInfo().status, p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));
         assertEquals(1, p.reinitCount());
     }
 
     @Test
-    public void backoffBetweenReinitsWithoutData() {
-        Elm e = new Elm();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(e, 100, 0);
-        long t = 0;
-        p.snapshot(t);
-        e.data = false;
-        p.snapshot(t += 100); p.snapshot(t += 100);          // reinit #1 (backoff 0)
+    public void cooldownOf60sBetweenReinits() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        car.allNoData = true;
+        car.atzRestores = false;                         // o ELM continua mudo depois do reinit
+        for (int i = 0; i < Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT; i++) p.snapshot(0);
         assertEquals(1, p.reinitCount());
-        // o fake volta a dar dados no ATZ; força silêncio de novo logo após o reinit
-        e.data = false;
-        p.snapshot(t += 100); p.snapshot(t += 100);          // 2 ciclos sem dado, mas < 2 s: sem reinit
-        assertEquals(1, p.reinitCount());
-        p.snapshot(t += 2500);                               // passou o backoff
-        assertTrue(p.reinitCount() >= 1);
-        p.snapshot(t += 2500);
+        long t0 = clk.nowMs();
+        int passes = 0;
+        while (clk.nowMs() - t0 < Obd2VehicleProvider.REINIT_COOLDOWN_MS - 15_000 && passes++ < 200) p.snapshot(0);
+        assertTrue("passadas suficientes sem dado", passes > Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT);
+        assertEquals("sem segundo reinit dentro do cooldown", 1, p.reinitCount());
+        clk.advance(20_000);                             // passou de 60 s
+        p.snapshot(0);
         assertEquals(2, p.reinitCount());
+    }
+
+    @Test
+    public void intermittentNoDataNeverTriggersReinit() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        car.noDataRate = 0.25;                           // medido: ~25% mesmo nos PIDs que respondem
+        Obd2VehicleProvider p = provider(car, clk);
+        long t0 = clk.nowMs();
+        while (clk.nowMs() - t0 < 600_000) p.snapshot(0);   // 10 min simulados
+        assertEquals(0, p.reinitCount());
+        assertEquals(1, car.count("ATZ"));
+        assertEquals(0, car.closes);
+    }
+
+    @Test
+    public void timeoutsReopenOnlyAfterKPassesAndRespectCooldown() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        car.timeoutCmds.add("010C");
+        car.timeoutCmds.add("010D");                     // dois PIDs seguidos sem resposta = link/ELM travado
+        for (int i = 0; i < Obd2VehicleProvider.TIMEOUT_PASSES_BEFORE_REINIT; i++) {
+            p.snapshot(0);
+            assertEquals("no_response", p.lastInfo().status);
+        }
+        assertEquals("a reabertura só acontece na passada seguinte", 1, car.count("ATZ"));
+        p.snapshot(0);
+        assertEquals(2, car.count("ATZ"));
+        for (int i = 0; i < 4; i++) p.snapshot(0);       // ~16 s de timeouts: dentro do cooldown
+        assertEquals(2, car.count("ATZ"));
+        clk.advance(Obd2VehicleProvider.REINIT_COOLDOWN_MS);
+        for (int i = 0; i < Obd2VehicleProvider.TIMEOUT_PASSES_BEFORE_REINIT + 1; i++) p.snapshot(0);
+        assertEquals(3, car.count("ATZ"));
+    }
+
+    @Test
+    public void transportLossReconnectsOnNextPassAndSignalsKeepAging() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = provider(car, clk);
+        p.snapshot(0);
+        VehicleSnapshot ok = p.view(0);
+        assertNotNull(ok.rpm);
+        long validAt = ok.signals.get("rpm").lastValidAtElapsed;
+        car.linkDown = true;                             // socket caiu
+        p.snapshot(0);
+        assertEquals("transport_error", p.lastInfo().status);
+        clk.advance(20_000);
+        p.snapshot(0);                                   // ainda caído: tenta abrir de novo, sem lançar
+        assertEquals("transport_error", p.lastInfo().status);
+        VehicleSnapshot during = p.view(0);
+        assertEquals("o carimbo do rpm não é renovado por nada", validAt, during.signals.get("rpm").lastValidAtElapsed);
+        assertEquals(br.os308.shell.vehicle.SignalBank.State.STALE, during.signals.get("rpm").state);
+        car.linkDown = false;                            // voltou
+        p.snapshot(0);
+        VehicleSnapshot back = p.view(0);
+        assertNotNull(back.rpm);
+        assertTrue(back.signals.get("rpm").lastValidAtElapsed > validAt);
+    }
+
+    /** Laço de fundo (thread própria): queda do socket -> reconexão automática com backoff, sem travar o chamador. */
+    @Test
+    public void backgroundLoopReconnectsAfterSocketLoss() throws Exception {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        car.latencyMs = 0;
+        Obd2VehicleProvider p = provider(car, clk);
+        try {
+            long t0 = System.nanoTime();
+            p.read(1);                                   // não bloqueia
+            assertTrue("read() não pode bloquear", (System.nanoTime() - t0) / 1_000_000 < 200);
+            for (int i = 0; i < 100 && car.sent.size() < 20; i++) Thread.sleep(20);
+            assertTrue("laço de fundo consultando", car.sent.size() >= 20);
+            car.linkDown = true;
+            Thread.sleep(300);
+            int opensBefore = car.opens;
+            car.linkDown = false;
+            for (int i = 0; i < 300 && car.opens == opensBefore; i++) Thread.sleep(20);   // backoff de 1 s
+            assertTrue("reconectou sozinho", car.opens > opensBefore);
+        } finally {
+            p.close();
+        }
     }
 }

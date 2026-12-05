@@ -66,13 +66,13 @@ public class VehicleProfileTest {
         assertFalse(t.contains("placa\":"));
     }
 
-    @Test public void pidsReaproveitaOQueOObdPollPlanSabe() throws Exception {
+    @Test public void pidsReaproveitaOQueOObdSchedulerSabe() throws Exception {
         VehicleProfile p = VehicleProfile.parse(asset());
         Set<Integer> never = new HashSet<>(p.pidsWithStatus("nunca_responde"));
         assertEquals(new HashSet<>(Arrays.asList(0x10, 0x2F, 0x42, 0x46)), never);   // STATUS.md, campo 2026-12-01
         for (int pid : never) {
-            assertTrue(ObdPollPlan.isCore(pid));
-            assertFalse(ObdPollPlan.isProtected(pid));                              // 05/0C/0D nunca saem da consulta
+            assertEquals(SignalBank.Level.SLOW, new ObdScheduler().levelOf(pid));   // nível lento, sujeito à regra de 'não suportado'
+            assertFalse(ObdScheduler.isProtected(pid));                              // 05/0C/0D nunca saem da consulta
         }
         for (int pid : p.pidsWithStatus("responde")) assertFalse(never.contains(pid));
     }

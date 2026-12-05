@@ -15,14 +15,20 @@ import br.os308.shell.core.KeyValueStore;
 /**
  * Provedor OBD-II (ELM327), SOMENTE LEITURA (ADR-004), paridade com toolkit/obd_elm.py (ElmObdProvider).
  * Sem transporte (construtor padrão) fica UNAVAILABLE. Com {@link ReplayTransport} o snapshot sai com simulated=true.
- * {@link #read} nunca bloqueia: devolve o último snapshot e dispara a coleta em thread de fundo.
- * Estado de verificação: fórmulas e guarda confirmadas; qualquer comportamento em hardware NÃO VERIFICADO.
+ *
+ * <p>Modelo (2026-12-05, campo 2026-12-04): cada resposta VÁLIDA é carimbada no {@link SignalBank} (relógio monotônico
+ * injetável) no instante em que chega e publicada na hora (coalescida a no máximo 4 Hz); um PID novo nunca renova o carimbo
+ * de outro. Os PIDs são consultados por NÍVEIS ({@link ObdScheduler}) numa thread própria, em passadas contínuas, com
+ * reconexão automática e backoff quando o socket cai. {@link #read} nunca bloqueia: monta o snapshot a partir do banco de
+ * sinais com o relógio de agora, então um sinal sem resposta nova envelhece (LIVE, STALE, UNAVAILABLE) mesmo se a coleta
+ * travar. Estado de verificação: fórmulas e guarda confirmadas; comportamento em hardware medido em campo, ajuste fino
+ * NÃO VERIFICADO.
  */
 public final class Obd2VehicleProvider implements VehicleProvider {
     public static final String SOURCE_REAL = "obd2_elm327";
     public static final String SOURCE_REPLAY = "obd2_elm327_replay";
 
-    /** Detalhes da última coleta (equivalente ao bloco "obd" do snapshot Python). */
+    /** Detalhes da última passada (equivalente ao bloco "obd" do snapshot Python). */
     public static final class ObdInfo {
         public final String transport, status, detail, adapter;
         public final List<String> pidsOk, initWarnings;
@@ -46,31 +52,59 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public static final String TRANSPORT_TCP = "tcp";
     public static final String TRANSPORT_BT = "bt";
 
+    public static final String RAW_TAG = "308os.obdraw";
+    public static final String LOG_TAG = "308os.obd";
+    static final long DTC_EVERY_MS = 60_000;
+    /** Menor intervalo entre duas publicações para a UI (4 Hz). */
+    public static final long PUBLISH_MIN_MS = 250;
+
+    /**
+     * Reinit do ELM (ATZ..ATSP0, sem fechar o socket) só por falha REAL: {@link #NO_DATA_PASSES_BEFORE_REINIT} passadas
+     * seguidas sem NENHUM DATA em PID nenhum, ou {@link #TIMEOUT_PASSES_BEFORE_REINIT} passadas seguidas com timeout.
+     * NO DATA intermitente (campo 2026-12-04: ~25% mesmo nos PIDs que respondem) NÃO conta: uma passada com um DATA zera.
+     * Campo: 13 reinits em 10 min com a regra antiga (2 ciclos). Agora há um cooldown de {@link #REINIT_COOLDOWN_MS}
+     * entre reinits; o backoff anterior ({@link #REINIT_BACKOFF_MS}) fica como piso.
+     */
+    public static final int NO_DATA_PASSES_BEFORE_REINIT = 3;
+    public static final int TIMEOUT_PASSES_BEFORE_REINIT = 3;
+    public static final long REINIT_COOLDOWN_MS = 60_000;
+    static final long[] REINIT_BACKOFF_MS = {0, 2000, 5000, 10000};
+    /** Espera entre tentativas de reconectar o socket (índice = falhas seguidas; o último vale daí em diante). */
+    static final long[] RECONNECT_BACKOFF_MS = {1000, 2000, 5000, 10000, 30000};
+
     private final ElmTransport transport;
     private final String unavailableReason;
     private final ElmSession session;
+    private final boolean replay;
+    private final MonoClock clock;
+    private final SignalBank bank = new SignalBank();
+    private final ObdScheduler scheduler;
     private final Object lock = new Object();
     private final AtomicBoolean polling = new AtomicBoolean(false);
+    private final AtomicBoolean looping = new AtomicBoolean(false);
     private ExecutorService executor;
     private boolean ready;
     private volatile VehicleSnapshot last;
     private volatile ObdInfo lastInfo;
-    /** Extras (só adaptador real): PIDs suportados descobertos, plano de rodízio, últimos valores e DTC. */
+    private volatile List<String> dtcCodes;
+    private long seq;
+    private volatile Runnable updateListener;
+    private long lastPublishAt = SignalBank.NEVER;
+    private boolean dirty;
+    private long passWall;
+
+    // descoberta de PIDs suportados, DTC e diagnóstico ampliado (só adaptador real)
     private boolean discoveryDone;
-    private final ObdPollPlan plan = new ObdPollPlan(null);
+    private long discoveryRetryAt = SignalBank.NEVER;
+    private long lastDtcAt = SignalBank.NEVER;
     private java.util.Set<Integer> lastMuted = java.util.Collections.emptySet();
-    private final Map<String, Float> extra = new LinkedHashMap<>();
-    private final Map<String, Long> extraAt = new LinkedHashMap<>();
-    /**
-     * Validade de um extra (PID do rodízio lento é lido a cada N ciclos, então é maior que {@link #HOLD_MS}); acima disso
-     * o valor some em vez de voltar em todo snapshot com timestamp novo.
-     */
-    public static final long EXTRA_HOLD_MS = 30_000;
-    private List<String> dtcCodes;
-    private long lastDtcMs = Long.MIN_VALUE / 2;
-    static final long DTC_EVERY_MS = 60_000;
     /** Diagnóstico ampliado (experimental, chave desligada por padrão); null = recurso ausente (comportamento original). */
     private ExtendedDiag ext;
+
+    // reinit / reconexão
+    private int noDataPasses, timeoutPasses, reinitStreak, reinitCount, connFailures;
+    private long nextReinitAt = SignalBank.NEVER, lastDataAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
+
     public void attachExtendedDiag(ExtendedDiag e) { ext = e; }
 
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
@@ -79,12 +113,20 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public Obd2VehicleProvider(ElmTransport transport) { this(transport, 2000, 2); }
 
     public Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries) {
-        this(transport, timeoutMs, retries, null);
+        this(transport, timeoutMs, retries, null, MonoClock.SYSTEM);
     }
 
-    private Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries, String reason) {
+    /** Relógio monotônico injetável (testes com relógio falso). */
+    public Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries, MonoClock clock) {
+        this(transport, timeoutMs, retries, null, clock);
+    }
+
+    private Obd2VehicleProvider(ElmTransport transport, long timeoutMs, int retries, String reason, MonoClock clock) {
         this.transport = transport;
         this.unavailableReason = reason;
+        this.clock = clock == null ? MonoClock.SYSTEM : clock;
+        this.replay = transport != null && transport.isSimulated();
+        this.scheduler = new ObdScheduler(replay);
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);
         if (session != null && !transport.isSimulated()) {
             session.setTracer(new ElmSession.Tracer() {
@@ -95,87 +137,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
-    /**
-     * Em campo (2026-12-01) a ECU alterna DATA/NO DATA no mesmo PID entre ciclos, e a tela piscava "—". Um valor lido
-     * há até HOLD_MS continua valendo; mais velho que isso some (nunca congela um valor antigo).
-     */
-    public static final long HOLD_MS = 10_000;
-    private final Map<String, Float> coreLast = new LinkedHashMap<>();
-    private final Map<String, Long> coreAt = new LinkedHashMap<>();
-
-    /** Remove extras vencidos (ou "do futuro" se o relógio voltou) e limpa tudo numa reconexão/queda do enlace. */
-    private void expireExtra(long nowMs) {
-        java.util.Iterator<Map.Entry<String, Long>> it = extraAt.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, Long> e = it.next();
-            long age = nowMs - e.getValue();
-            if (age < 0 || age > EXTRA_HOLD_MS) { extra.remove(e.getKey()); it.remove(); }
-        }
-    }
-
-    private void clearExtras() { extra.clear(); extraAt.clear(); }
-
-    private void holdRecent(Map<String, Float> values, long nowMs, Map<String, Long> staleAt) {
-        for (Map.Entry<String, Float> e : values.entrySet()) {
-            coreLast.put(e.getKey(), e.getValue());
-            coreAt.put(e.getKey(), nowMs);
-        }
-        for (Map.Entry<String, Float> e : coreLast.entrySet()) {
-            String k = e.getKey();
-            if (values.containsKey(k)) continue;
-            Long at = coreAt.get(k);
-            if (at != null && nowMs - at >= 0 && nowMs - at <= HOLD_MS) {
-                values.put(k, e.getValue());
-                if (nowMs - at > BoardModel.SNAPSHOT_MAX_AGE_MS) staleAt.put(k, at);   // segurado: não é leitura atual
-            }
-        }
-    }
-
-    public static final String RAW_TAG = "308os.obdraw";
-    /**
-     * Ciclos seguidos com timeout antes de reinicializar o ELM (ATZ). Em campo (2026-12-01), reinicializar a cada
-     * timeout coincidia com a queda do link SPP ~4 s depois; um PID lento isolado não justifica reset.
-     */
-    public static final int TIMEOUT_CYCLES_BEFORE_REINIT = 3;
-    private int timeoutCycles;
-
-    /**
-     * Campo 2026-12-04 (ELM327 clone, PSA): após cada init o adaptador responde 2-3 PIDs e depois só NO DATA. Se já
-     * houve dado nesta conexão e N ciclos completos seguidos vierem sem nenhum valor, refaz o init do adaptador
-     * (ATZ..ATSP0) SEM fechar o socket, com backoff 0/2/5/10 s entre reinits sem dado, e lê ATDPN (só do adaptador).
-     */
-    public static final int NO_DATA_CYCLES_BEFORE_REINIT = 2;
-    static final long[] REINIT_BACKOFF_MS = {0, 2000, 5000, 10000};
-    private boolean hadData;
-    private int noDataCycles, reinitStreak, reinitCount;
-    private long nextReinitAtMs;
-
-    public int reinitCount() { return reinitCount; }
-
-    private void reinitAdapter(long nowMs) {
-        noDataCycles = 0;
-        reinitCount++;
-        long wait = REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
-        reinitStreak++;
-        nextReinitAtMs = nowMs + REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
-        android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (sem dado ha " + NO_DATA_CYCLES_BEFORE_REINIT
-                + " ciclos; espera " + wait + " ms)");
-        session.init();
-        ElmSession.Reply r = session.send("ATDPN");
-        android.util.Log.i(LOG_TAG, "ATDPN apos reinit #" + reinitCount + ": " + r.status + " " + r.lines);
-    }
-
-    /** Conta um ciclo com timeout; só pede reinicialização (ready=false) depois de N seguidos. */
-    private void onTimeoutCycle() {
-        if (++timeoutCycles >= TIMEOUT_CYCLES_BEFORE_REINIT) {
-            timeoutCycles = 0;
-            ready = false;
-        }
-    }
-
     /** Sem transporte, com o motivo exibido na descrição (ex.: nenhum adaptador Bluetooth escolhido). Nenhuma E/S. */
     public static Obd2VehicleProvider unavailable(String reason) {
-        return new Obd2VehicleProvider(null, 2000, 2, reason);
+        return new Obd2VehicleProvider(null, 2000, 2, reason, MonoClock.SYSTEM);
     }
 
     public String unavailableReason() { return unavailableReason; }
@@ -233,26 +197,61 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public ObdInfo lastInfo() { return lastInfo; }
 
-    /** Não bloqueia: dispara coleta em thread de fundo (se não houver uma em curso) e devolve o último snapshot. */
+    public int reinitCount() { return reinitCount; }
+
+    /** Banco de sinais (leitura por variável); para diagnóstico e testes. */
+    public SignalBank signals() { return bank; }
+
+    public ObdScheduler scheduler() { return scheduler; }
+
+    /**
+     * Chamado (na thread de coleta) a cada publicação, no máximo a cada {@link #PUBLISH_MIN_MS}. Deve só agendar
+     * trabalho na UI, nunca bloquear.
+     */
+    public void setUpdateListener(Runnable r) { updateListener = r; }
+
+    // ------------------------------------------------------------------ leitura (não bloqueia)
+
+    /**
+     * Não bloqueia. Adaptador real: garante a thread de passadas contínuas e devolve o snapshot montado AGORA a partir do
+     * banco de sinais (null até a primeira passada terminar). Replay (simulado): uma passada por chamada, em fundo.
+     */
     @Override public VehicleSnapshot read(final long nowMs) {
         if (transport == null) return null;
-        if (released) return last;               // liberado (antes de reinstalar): não reconecta até resume()
-        if (polling.compareAndSet(false, true)) {
+        if (released) return view(nowMs);        // liberado (antes de reinstalar): não reconecta até resume(); os sinais só envelhecem
+        if (replay) {
+            if (polling.compareAndSet(false, true)) {
+                try {
+                    executor().execute(new Runnable() {
+                        @Override public void run() {
+                            try { snapshot(nowMs); } finally { polling.set(false); }
+                        }
+                    });
+                } catch (RuntimeException ex) { // executor encerrado (close)
+                    polling.set(false);
+                }
+            }
+            return last;
+        }
+        if (looping.compareAndSet(false, true)) {
             try {
                 executor().execute(new Runnable() {
-                    @Override public void run() {
-                        try {
-                            VehicleSnapshot done = snapshot(nowMs);
-                            // Carimbo = FIM da coleta (o ciclo leva ~5 s; com o carimbo do disparo o snapshot nascia "velho"
-                            // para a regra de validade e o OBD nunca entrava na fusão com a CAN). Só adaptador real.
-                            if (done != null && !transport.isSimulated()) done.timestampMs = Math.max(nowMs, System.currentTimeMillis());
-                        } finally { polling.set(false); }
-                    }
+                    @Override public void run() { pollLoop(); }
                 });
-            } catch (RuntimeException ex) { // executor encerrado (close)
-                polling.set(false);
+            } catch (RuntimeException ex) {
+                looping.set(false);
             }
         }
+        return view(nowMs);
+    }
+
+    /**
+     * Snapshot montado AGORA a partir do banco de sinais (relógio monotônico de agora: sinal sem resposta nova envelhece),
+     * sem iniciar nem tocar a coleta; null até a primeira passada terminar. {@code wallNowMs}: só para exibir.
+     */
+    public VehicleSnapshot view(long wallNowMs) {
+        if (transport == null || last == null) return null;
+        last = build(wallNowMs);
         return last;
     }
 
@@ -294,109 +293,163 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         synchronized (lock) { ready = false; }
     }
 
+    // ------------------------------------------------------------------ laço de passadas (thread obd2-poll)
+
+    /** Passadas contínuas com reconexão e backoff; termina em close()/release(). Nunca roda na thread principal. */
+    private void pollLoop() {
+        try {
+            while (!Thread.currentThread().isInterrupted() && !released) {
+                String st;
+                try {
+                    snapshot(System.currentTimeMillis());
+                    ObdInfo i = lastInfo;
+                    st = i == null ? "" : i.status;
+                } catch (RuntimeException ex) {   // defesa: nada derruba o laço
+                    android.util.Log.w(LOG_TAG, "passada falhou: " + ex);
+                    st = "transport_error";
+                }
+                long wait = 50;                   // passada sem E/S (resposta instantânea): não girar a CPU
+                if ("transport_error".equals(st) || ("no_response".equals(st) && !ready))
+                    wait = RECONNECT_BACKOFF_MS[Math.min(Math.max(connFailures - 1, 0), RECONNECT_BACKOFF_MS.length - 1)];
+                else if ("no_ecu".equals(st)) wait = 1000;
+                else if ("no_response".equals(st)) wait = 500;
+                try {
+                    Thread.sleep(wait);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        } finally {
+            looping.set(false);
+        }
+    }
+
     private void ensureReady() {
         if (ready) return;
-        hadData = false; noDataCycles = 0; reinitStreak = 0; nextReinitAtMs = 0;
-        discoveryDone = false;                 // nova conexão: redescobre os PIDs suportados
-        clearExtras();                         // extras da conexão anterior não valem na nova
-        if (ext != null) ext.newConnection();
+        resetConnectionState();
         transport.open();
         session.init();
+        lastInitAt = clock.nowMs();
         ready = true;
     }
 
+    private void resetConnectionState() {
+        noDataPasses = 0;
+        timeoutPasses = 0;
+        reinitStreak = 0;
+        discoveryDone = false;
+        discoveryRetryAt = SignalBank.NEVER;
+        if (ext != null) ext.newConnection();
+    }
+
+    private void reinitAdapter(long nowElapsed) {
+        noDataPasses = 0;
+        timeoutPasses = 0;
+        reinitCount++;
+        long wait = REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
+        reinitStreak++;
+        android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
+                + REINIT_COOLDOWN_MS / 1000 + " s)");
+        session.init();
+        lastInitAt = clock.nowMs();
+        nextReinitAt = lastInitAt + Math.max(REINIT_COOLDOWN_MS, wait);   // cooldown conta do FIM do init
+        ElmSession.Reply r = session.send("ATDPN");
+        android.util.Log.i(LOG_TAG, "ATDPN apos reinit #" + reinitCount + ": " + r.status + " " + r.lines);
+    }
+
+    private boolean reinitAllowed(long nowElapsed) {
+        return nextReinitAt == SignalBank.NEVER || nowElapsed >= nextReinitAt;
+    }
+
+    private boolean ecuAlive(long nowElapsed) {
+        return lastDataAt != SignalBank.NEVER && nowElapsed - lastDataAt <= ObdScheduler.ALIVE_WINDOW_MS;
+    }
+
+    // ------------------------------------------------------------------ uma passada
+
     /**
-     * Coleta síncrona (BLOQUEIA: nunca chamar na UI thread). Nunca lança por falha de transporte: o motivo vai em
-     * {@link #lastInfo()}. Campos não lidos ficam null / gear "?" (não verificado). Sem transporte devolve null.
+     * Uma passada do agendador (BLOQUEIA: nunca chamar na UI thread). Cada resposta válida é carimbada e publicada ao
+     * chegar. Nunca lança por falha de transporte: o motivo vai em {@link #lastInfo()}. Campos não lidos ficam null /
+     * gear "?" (não verificado). {@code nowMs}: relógio de PAREDE, só para exibir/registrar. Sem transporte devolve null.
      */
     public VehicleSnapshot snapshot(long nowMs) {
         if (transport == null) return null;
         synchronized (lock) {
-            Map<String, Float> values = new LinkedHashMap<>();
+            passWall = nowMs;
             List<String> okPids = new ArrayList<>();
             Map<String, String> failed = new LinkedHashMap<>();
             String status = "ok", detail = null;
-            java.util.Set<Integer> answered = new java.util.HashSet<>(), missed = new java.util.HashSet<>();
-            Map<String, Long> staleAt = new LinkedHashMap<>();
+            int dataCount = 0, attempts = 0;
             try {
                 ensureReady();
-                int timeoutsInRow = 0;
-                for (int pid : plan.coreForCycle()) {
+                if (!replay) discoverIfNeeded();
+                long passStart = clock.nowMs();
+                int extrasDone = 0, timeoutsInRow = 0;
+                for (int pid : scheduler.nextPass(passStart)) {
+                    boolean fast = scheduler.isFast(pid);
+                    if (!replay && !fast && extrasDone >= 1 && clock.nowMs() - passStart >= ObdScheduler.PASS_BUDGET_MS)
+                        break;                   // orçamento estourado: o resto continua devido e vai primeiro na próxima
+                    if (!fast) extrasDone++;
                     String key = ObdGuard.cmdFor(pid);
+                    String sig = Obd2Decoder.signalId(pid);
+                    SignalBank.Level lv = scheduler.levelOf(pid);
+                    scheduler.attempted(pid);
+                    attempts++;
                     ElmSession.Reply reply;
                     try {
                         reply = session.send(key);
                     } catch (ObdException.Timeout ex) {
                         failed.put(key, "TIMEOUT");
-                        missed.add(pid);
                         detail = ex.getMessage();
-                        // Um PID lento isolado não derruba o ciclo (campo 2026-12-01: 0104, o 1º do ciclo, deu TIMEOUT
-                        // 84 vezes e abortava a leitura de todos os outros). Dois seguidos = link/ECU sem resposta.
+                        scheduler.onTimeout(pid);
+                        if (sig != null) bank.miss(sig, lv, clock.nowMs(), SignalBank.Q_TIMEOUT, SignalBank.Origin.OBD);
+                        // Um PID lento isolado não derruba a passada (campo 2026-12-01). Dois seguidos = link/ECU sem resposta.
                         if (++timeoutsInRow < 2) continue;
                         status = "no_response";
-                        onTimeoutCycle(); // reinicializa só depois de N ciclos seguidos
                         break;
                     }
                     timeoutsInRow = 0;
+                    long tr = clock.nowMs();       // carimbo = instante da RESPOSTA, não do disparo da passada
                     Obd2Decoder.Value v = ElmSession.decodeReply(reply);
                     if (v != null) {
-                        values.put(v.signal, v.value);
+                        bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
+                        scheduler.onData(pid, tr);
+                        lastDataAt = tr;
                         okPids.add(key);
-                        answered.add(pid);
+                        dataCount++;
+                        publish(false);
                         continue;
                     }
                     failed.put(key, reply.status);
-                    missed.add(pid);
+                    if (sig != null) bank.miss(sig, lv, tr, "NO DATA".equals(reply.status) ? SignalBank.Q_NO_DATA : SignalBank.Q_ERROR,
+                            SignalBank.Origin.OBD);
+                    scheduler.onNoData(pid, tr, ecuAlive(tr));
                     if (reply.status.equals("UNABLE TO CONNECT")) {
                         status = "no_ecu";
                         break; // barramento sem ECU: não insistir
                     }
                 }
-                plan.recordCore(answered, missed);
-                java.util.Set<Integer> muted = plan.muted();
-                if (!muted.equals(lastMuted)) {
-                    lastMuted = muted;
-                    android.util.Log.i(LOG_TAG, "PIDs básicos fora da consulta (nunca responderam; novo teste a cada "
-                            + ObdPollPlan.REPROBE_CYCLES + " ciclos): " + muted);
-                }
+                logMuted();
             } catch (ObdException.Timeout ex) { // init sem resposta
                 status = "no_response";
                 detail = ex.getMessage();
                 ready = false;
+                onConnFailure();
             } catch (ObdException.Transport ex) {
                 status = "transport_error";
                 detail = ex.getMessage();
                 ready = false;
-                clearExtras();
                 transport.close();
+                onConnFailure();
             }
-            if (!values.isEmpty()) { timeoutCycles = 0; hadData = true; noDataCycles = 0; reinitStreak = 0; }
-            if (status.equals("ok") && !failed.isEmpty()) status = values.isEmpty() ? "no_data" : "partial";
-            // campo 2026-12-04: também sem dado algum nesta conexão (o adaptador às vezes nem chega a responder); backoff até 10 s
-            // sem dado prévio, só NO DATA explícito (timeouts seguem a regra própria, TIMEOUT_CYCLES_BEFORE_REINIT)
-            if (values.isEmpty() && ready && !transport.isSimulated()
-                    && (status.equals("no_data") || (hadData && status.equals("no_response")))) {
-                if (++noDataCycles >= NO_DATA_CYCLES_BEFORE_REINIT && nowMs >= nextReinitAtMs) {
-                    try {
-                        reinitAdapter(nowMs);
-                    } catch (ObdException.Timeout ex) {
-                        detail = ex.getMessage();
-                    } catch (ObdException.Transport ex) {
-                        status = "transport_error";
-                        detail = ex.getMessage();
-                        ready = false;
-                        clearExtras();
-                        transport.close();
-                    }
-                }
-            }
-            holdRecent(values, nowMs, staleAt);
-            expireExtra(nowMs);
-            if (!transport.isSimulated() && (status.equals("ok") || status.equals("partial"))) {
+            if (dataCount > 0) connFailures = 0;
+            if (status.equals("ok") && !failed.isEmpty()) status = dataCount == 0 ? "no_data" : "partial";
+            if (!replay && ready) {
                 try {
-                    pollExtras(nowMs);
+                    afterPass(status, dataCount, attempts);
                 } catch (ObdException.Timeout ex) {
-                    onTimeoutCycle();                    // extras nunca derrubam o status do conjunto básico
+                    // extras/diagnóstico nunca derrubam o status do conjunto básico
                 } catch (ObdException.Blocked ex) {      // defesa em profundidade: a guarda recusou; nunca derruba o polling
                     transport.setExtendedDiag(false);
                     ExtendedDiag.clearLatest();
@@ -404,34 +457,147 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     status = "transport_error";
                     detail = ex.getMessage();
                     ready = false;
-                    clearExtras();
                     transport.close();
+                    onConnFailure();
                 }
             }
-            for (Map.Entry<String, Float> e : extra.entrySet()) {
-                values.put(e.getKey(), e.getValue());
-                Long at = extraAt.get(e.getKey());
-                if (at != null && nowMs - at > BoardModel.SNAPSHOT_MAX_AGE_MS) staleAt.put(e.getKey(), at);
-            }
-
-            VehicleSnapshot s = new VehicleSnapshot();
-            s.timestampMs = nowMs;
-            s.simulated = transport.isSimulated();
-            s.source = s.simulated ? SOURCE_REPLAY : SOURCE_REAL;
-            apply(s, values);
-            for (Map.Entry<String, Long> e : staleAt.entrySet()) {   // valores segurados: não "ao vivo" (HOLD_MS > 3 s)
-                s.stale.add(e.getKey());
-                s.readAtMs.put(e.getKey(), e.getValue());
-            }
-            if (dtcCodes != null) s.dtcCodes = new ArrayList<>(dtcCodes);
-            Alerts.evaluate(s);
             Collections.sort(okPids);
             lastInfo = new ObdInfo(transport.describe(), status, detail, session.adapterId(), okPids, failed,
                     new ArrayList<>(session.initWarnings()));
             logTransition(status, detail);
-            last = s;
-            return s;
+            publish(true);
+            return last;
         }
+    }
+
+    /** Socket perdido/sem init: a próxima conexão tem direito a um reinit imediato (sem cooldown herdado). */
+    private void onConnFailure() {
+        connFailures++;
+        nextReinitAt = SignalBank.NEVER;
+    }
+
+    /** Reinit/reabertura por falha real, DTC (modo 03) e diagnóstico ampliado. */
+    private void afterPass(String status, int dataCount, int attempts) {
+        long now = clock.nowMs();
+        if (dataCount > 0) {
+            noDataPasses = 0;
+            timeoutPasses = 0;
+            reinitStreak = 0;
+        } else if (attempts > 0) {
+            if (status.equals("no_data")) noDataPasses++;                 // NO DATA em tudo: ECU/ELM mudo
+            else if (status.equals("no_response")) timeoutPasses++;       // timeouts seguidos: link/ELM travado
+        }
+        if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && reinitAllowed(now)) {
+            reinitAdapter(now);                                           // sem fechar o socket
+        } else if (timeoutPasses >= TIMEOUT_PASSES_BEFORE_REINIT && reinitAllowed(now)) {
+            timeoutPasses = 0;
+            nextReinitAt = now + REINIT_COOLDOWN_MS;
+            ready = false;                                                // reabre e reinicializa na próxima passada
+            return;
+        }
+        SignalBank.Sig mon = bank.get("monitor_status");
+        boolean hasCodes = false;
+        if (mon != null && mon.value != null && mon.state(now) != SignalBank.State.UNAVAILABLE) {
+            hasCodes = Obd2Decoder.dtcCount(mon.value.intValue()) > 0;
+            if (!hasCodes) dtcCodes = new ArrayList<>();
+        }
+        if (hasCodes && (lastDtcAt == SignalBank.NEVER || now - lastDtcAt >= DTC_EVERY_MS)) {
+            lastDtcAt = now;
+            ElmSession.Reply r = session.send(ObdGuard.READ_DTC);
+            List<String> codes = Obd2Decoder.parseDtcs(r.lines);
+            dtcCodes = codes;
+            if (ext != null) ext.recordStored(codes, passWall, transport.isSimulated());   // histórico: só com a chave ligada
+        }
+        if (ext != null && dataCount > 0) {
+            boolean on = ext.enabled();
+            transport.setExtendedDiag(on);          // a guarda só aceita 09/07/0A/ATDPN com a chave ligada
+            if (on) ext.poll(session, passWall, transport.isSimulated(), true, ExtendedDiag.MAX_CMDS_PER_STEP);
+            else ExtendedDiag.clearLatest();
+        }
+    }
+
+    /**
+     * Descobre os PIDs suportados (0100/0120/0140...), pela {@link ObdGuard}. Uma vez por conexão; sem resposta
+     * (ECU dormindo) tenta de novo no máximo a cada minuto.
+     */
+    private void discoverIfNeeded() {
+        long now = clock.nowMs();
+        if (discoveryDone || (discoveryRetryAt != SignalBank.NEVER && now < discoveryRetryAt)) return;
+        java.util.Set<Integer> sup = new java.util.LinkedHashSet<>();
+        try {
+            for (int base : Obd2Decoder.SUPPORT_PIDS) {
+                ElmSession.Reply r = session.send(ObdGuard.cmdFor(base));
+                if (!"DATA".equals(r.status)) break;
+                StringBuilder all = new StringBuilder();
+                for (String ln : r.lines) all.append(' ').append(ln);
+                java.util.Set<Integer> got = Obd2Decoder.supported(base, all.toString());
+                sup.addAll(got);
+                if (!got.contains(base + 0x20)) break;    // sem o próximo bloco
+            }
+        } catch (ObdException.Timeout ex) {               // ECU lenta/dormindo: não derruba a passada, tenta de novo depois
+            discoveryRetryAt = clock.nowMs() + 60_000;
+            return;
+        }
+        scheduler.setSupported(sup);                  // vazio = desconhecido
+        if (sup.isEmpty()) discoveryRetryAt = clock.nowMs() + 60_000; else discoveryDone = true;
+    }
+
+    private void logMuted() {
+        java.util.Set<Integer> muted = scheduler.unsupported(clock.nowMs());
+        if (!muted.equals(lastMuted)) {
+            lastMuted = muted;
+            android.util.Log.i(LOG_TAG, "PIDs 'não suportados nesta sessão' (sem resposta; reteste a cada "
+                    + ObdScheduler.REPROBE_MS / 60000 + " min): " + muted);
+        }
+    }
+
+    // ------------------------------------------------------------------ publicação
+
+    /** Publica o snapshot atual (coalescido a no máximo {@link #PUBLISH_MIN_MS}); {@code force} ignora a coalescência. */
+    private void publish(boolean force) {
+        long n = clock.nowMs();
+        if (!force && lastPublishAt != SignalBank.NEVER && n - lastPublishAt < PUBLISH_MIN_MS) { dirty = true; return; }
+        if (force && !dirty && last != null && lastPublishAt != SignalBank.NEVER && n - lastPublishAt < PUBLISH_MIN_MS) return;   // nada novo desde a última
+        last = build(passWall);
+        lastPublishAt = n;
+        dirty = false;
+        Runnable l = updateListener;
+        if (l != null && !replay) {          // replay: cada read() dispara uma passada; avisar a UI criaria laço
+            try { l.run(); } catch (RuntimeException ex) { android.util.Log.w(LOG_TAG, "listener: " + ex); }
+        }
+    }
+
+    /** Monta o snapshot a partir do banco de sinais com o relógio de AGORA (LIVE nos campos; STALE só em stale/heldView). */
+    VehicleSnapshot build(long wallNowMs) {
+        long now = clock.nowMs();
+        VehicleSnapshot s = new VehicleSnapshot();
+        s.timestampMs = wallNowMs;
+        s.seq = ++seq;
+        s.simulated = transport.isSimulated();
+        s.source = s.simulated ? SOURCE_REPLAY : SOURCE_REAL;
+        Map<String, Float> live = new LinkedHashMap<>(), held = new LinkedHashMap<>();
+        for (SignalBank.Sig g : bank.all()) {
+            SignalBank.State st = g.state(now);
+            long age = g.ageMs(now);
+            s.signals.put(g.id, new VehicleSnapshot.Signal(g.id, g.value, g.readAtElapsed, g.lastValidAtElapsed,
+                    age == Long.MAX_VALUE ? -1 : age, g.level.limitMs, g.origin.name(), g.quality, st));
+            if (st == SignalBank.State.LIVE) live.put(g.id, g.value);
+            else if (st == SignalBank.State.STALE) {
+                held.put(g.id, g.value);
+                s.stale.add(g.id);
+                s.readAtMs.put(g.id, wallNowMs - age);   // instante de PAREDE aproximado, só para exibir "vencido há N s"
+            }
+        }
+        apply(s, live);
+        if (!held.isEmpty()) {
+            VehicleSnapshot h = new VehicleSnapshot();
+            apply(h, held);
+            s.heldView = h;
+        }
+        List<String> d = dtcCodes;
+        if (d != null) s.dtcCodes = new ArrayList<>(d);
+        Alerts.evaluate(s);
+        return s;
     }
 
     private String loggedKey;
@@ -449,50 +615,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         else android.util.Log.w(LOG_TAG, msg);
     }
 
-    public static final String LOG_TAG = "308os.obd";
-
-    /**
-     * Só adaptador real: descobre os PIDs suportados (uma vez por conexão), lê os extras do ciclo e, se o status do
-     * monitor indicar códigos, lê o modo 03 a cada {@link #DTC_EVERY_MS}. Tudo pela {@link ObdGuard} (somente leitura).
-     */
-    private void pollExtras(long nowMs) {
-        if (!discoveryDone) {
-            discoveryDone = true;
-            java.util.Set<Integer> sup = new java.util.LinkedHashSet<>();
-            for (int base : Obd2Decoder.SUPPORT_PIDS) {
-                ElmSession.Reply r = session.send(ObdGuard.cmdFor(base));
-                if (!"DATA".equals(r.status)) break;
-                StringBuilder all = new StringBuilder();
-                for (String ln : r.lines) all.append(' ').append(ln);
-                java.util.Set<Integer> got = Obd2Decoder.supported(base, all.toString());
-                sup.addAll(got);
-                if (!got.contains(base + 0x20)) break;    // sem o próximo bloco
-            }
-            plan.setSupported(sup);                       // vazio = desconhecido; mantém o aprendizado de silêncio
-        }
-        for (int pid : plan.extrasForCycle()) {
-            ElmSession.Reply r = session.send(ObdGuard.cmdFor(pid));
-            Obd2Decoder.Value v = ElmSession.decodeReply(r);
-            if (v != null) { extra.put(v.signal, v.value); extraAt.put(v.signal, nowMs); }
-        }
-        Float mon = extra.get("monitor_status");
-        boolean hasCodes = mon != null && Obd2Decoder.dtcCount(mon.intValue()) > 0;
-        if (mon != null && !hasCodes) dtcCodes = new ArrayList<>();
-        if (hasCodes && nowMs - lastDtcMs >= DTC_EVERY_MS) {
-            lastDtcMs = nowMs;
-            ElmSession.Reply r = session.send(ObdGuard.READ_DTC);
-            dtcCodes = Obd2Decoder.parseDtcs(r.lines);
-            if (ext != null) ext.recordStored(dtcCodes, nowMs, transport.isSimulated());   // histórico: só com a chave ligada
-        }
-        if (ext != null) {
-            boolean on = ext.enabled();
-            transport.setExtendedDiag(on);          // a guarda só aceita 09/07/0A/ATDPN com a chave ligada
-            if (on) ext.poll(session, nowMs, transport.isSimulated(), true, ExtendedDiag.MAX_CMDS_PER_STEP);
-            else ExtendedDiag.clearLatest();
-        }
-    }
-
-    private static void apply(VehicleSnapshot s, Map<String, Float> v) {
+    static void apply(VehicleSnapshot s, Map<String, Float> v) {
         s.engineLoadPct = v.get("engine_load_pct");
         s.coolantTempC = v.get("coolant_temp_c");
         s.rpm = v.get("rpm");

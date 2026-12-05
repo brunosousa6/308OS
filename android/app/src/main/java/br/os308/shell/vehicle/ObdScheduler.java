@@ -1,0 +1,213 @@
+package br.os308.shell.vehicle;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Agendador de PIDs do OBD por NÍVEIS (2026-12-05; substitui o ObdPollPlan de ciclo único). Puro (testado na JVM).
+ *
+ * <p>Medido em campo (ELM327 BT, ATAT0+ATST7D): ~420 ms por requisição, até NO DATA; ~2,3 PIDs/s; ~25% de NO DATA
+ * intermitente mesmo nos PIDs que respondem. Um ciclo único de 11-14 PIDs levava 5-6 s e tudo aparecia "vencido".
+ * <ul>
+ *   <li>RÁPIDO (010C rotação, 010D velocidade, 010B MAP): TODA passada, sempre completo.</li>
+ *   <li>MÉDIO (010F admissão, 0104 carga, 0111 borboleta): a cada {@link #MEDIUM_EVERY} passadas.</li>
+ *   <li>LENTO (0105 temp. do motor, 0106/0107 correções, 010E avanço, 0101 status, 0121 distância com MIL e, só se o
+ *   carro os declarar suportados ou o suporte for desconhecido, 0110/012F/0142/0146): a cada {@link #SLOW_EVERY}.
+ *   Extras (0152, 015C, 011F, 0133, 0131) entram só se declarados suportados.</li>
+ * </ul>
+ * Os não rápidos devidos são ordenados por urgência (idade do valor / limite do nível). Orçamento: o provedor mede o tempo da passada; depois dos rápidos só começa um PID não rápido enquanto o tempo gasto for
+ * menor que {@link #PASS_BUDGET_MS}; o resto continua DEVIDO e é o primeiro (mais atrasado) da passada seguinte.
+ * PID com ao menos {@link #NEVER_MISSES} NO DATA seguidos, ECU viva e nenhuma resposta desde o início vira "não suportado
+ * nesta sessão" e só é retestado a cada {@link #REPROBE_MS} (uma falha no reteste silencia de novo). 0105, 010C e 010D
+ * nunca são silenciados. A lista de PIDs é a da {@link ObdGuard} (nada novo é consultado).
+ */
+public final class ObdScheduler {
+    public static final int[] FAST = {0x0C, 0x0D, 0x0B};
+    public static final int[] MEDIUM = {0x0F, 0x04, 0x11};
+    /** Lentos que o carro costuma declarar (0105..0121) e os que nunca responderam em campo (MAF/nível/bateria/externa). */
+    public static final int[] SLOW = {0x05, 0x06, 0x07, 0x0E, 0x01, 0x21, 0x10, 0x2F, 0x42, 0x46};
+    /** Só com suporte declarado (como antes): etanol, óleo, tempo de motor, pressão atmosférica, distância desde limpar. */
+    public static final int[] SLOW_DECLARED_ONLY = {0x52, 0x5C, 0x1F, 0x33, 0x31};
+    /** Paridade com toolkit/obd_elm.py POLL_PIDS e com os transcritos de replay (simulado): tudo a cada passada. */
+    public static final int[] REPLAY_CORE = {0x04, 0x05, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x46};
+
+    public static final int MEDIUM_EVERY = 3, SLOW_EVERY = 10;
+    /** Tempo de passada até o qual ainda se inicia um PID não rápido (dois PIDs além dos 3 rápidos a ~420 ms cada). */
+    public static final long PASS_BUDGET_MS = 2_200;
+    /** NO DATA seguidos (sem nenhuma resposta na sessão, ECU viva) até "não suportado nesta sessão". */
+    public static final int NEVER_MISSES = 10;
+    public static final long REPROBE_MS = 300_000;
+    /** ECU "viva" = algum PID respondeu DATA nesta janela; sem isso nada é aprendido (ECU dormindo/link caído). */
+    public static final long ALIVE_WINDOW_MS = 10_000;
+    /** Nunca silenciados: rotação, velocidade e temp. do motor (só o OBD a entrega). */
+    public static final int[] PROTECTED = {0x05, 0x0C, 0x0D};
+
+    private static final class St {
+        final int pid;
+        final int every;
+        final SignalBank.Level level;
+        int lastPass = Integer.MIN_VALUE;
+        long lastDataAt = SignalBank.NEVER;
+        int misses;
+        int streak;
+        boolean ever, retry;
+        long unsupportedUntil;
+
+        St(int pid, int every, SignalBank.Level level) {
+            this.pid = pid;
+            this.every = every;
+            this.level = level;
+        }
+    }
+
+    private final List<St> items = new ArrayList<>();
+    private final Map<Integer, St> byPid = new HashMap<>();
+    private final boolean replay;
+    private Set<Integer> supported;
+    private int pass;
+
+    /** Modo normal (adaptador real). */
+    public ObdScheduler() { this(false); }
+
+    /** {@code replay}: todos os PIDs de {@link #REPLAY_CORE} a cada passada, sem orçamento (transporte simulado). */
+    public ObdScheduler(boolean replay) {
+        this.replay = replay;
+        if (replay) {
+            for (int p : REPLAY_CORE) add(p, 1, SignalBank.Level.FAST);
+        } else {
+            for (int p : FAST) add(p, 1, SignalBank.Level.FAST);
+            for (int p : MEDIUM) add(p, MEDIUM_EVERY, SignalBank.Level.MEDIUM);
+            for (int p : SLOW) add(p, SLOW_EVERY, SignalBank.Level.SLOW);
+            for (int p : SLOW_DECLARED_ONLY) add(p, SLOW_EVERY, SignalBank.Level.SLOW);
+        }
+    }
+
+    private void add(int pid, int every, SignalBank.Level lv) {
+        St s = new St(pid, every, lv);
+        items.add(s);
+        byPid.put(pid, s);
+    }
+
+    /** Declaração de suporte da conexão (null/vazio = desconhecida: os extras declarados-apenas ficam de fora). */
+    public synchronized void setSupported(Set<Integer> sup) {
+        supported = sup == null || sup.isEmpty() ? null : new HashSet<>(sup);
+    }
+
+    private boolean wanted(St s) {
+        if (replay) return true;
+        boolean declaredOnly = false;
+        for (int p : SLOW_DECLARED_ONLY) if (p == s.pid) declaredOnly = true;
+        if (supported == null) return !declaredOnly;
+        return supported.contains(s.pid);
+    }
+
+    public boolean isFast(int pid) {
+        St s = byPid.get(pid);
+        return s != null && s.level == SignalBank.Level.FAST;
+    }
+
+    public SignalBank.Level levelOf(int pid) {
+        St s = byPid.get(pid);
+        return s == null ? SignalBank.Level.SLOW : s.level;
+    }
+
+    public boolean replayMode() { return replay; }
+
+    /**
+     * PIDs devidos nesta passada, na ordem de consulta: os RÁPIDOS primeiro (ordem fixa), depois os demais do mais
+     * atrasado para o menos atrasado (PID nunca consultado conta como muito atrasado; médio antes de lento).
+     */
+    public synchronized List<Integer> nextPass(long nowElapsed) {
+        pass++;
+        List<St> fast = new ArrayList<>(), others = new ArrayList<>();
+        for (St s : items) {
+            if (!wanted(s)) continue;
+            if (s.unsupportedUntil != 0 && nowElapsed < s.unsupportedUntil) continue;   // "não suportado nesta sessão"
+            boolean never = s.lastPass == Integer.MIN_VALUE;
+            if (!never && !s.retry && pass - s.lastPass < s.every) continue;
+            if (s.level == SignalBank.Level.FAST) fast.add(s); else others.add(s);
+        }
+        final long now = nowElapsed;
+        Collections.sort(others, new Comparator<St>() {
+            @Override public int compare(St a, St b) { return Double.compare(urgency(b, now), urgency(a, now)); }
+        });
+        List<Integer> out = new ArrayList<>();
+        for (St s : fast) out.add(s.pid);
+        for (St s : others) out.add(s.pid);
+        return out;
+    }
+
+    /**
+     * Quão perto da validade o último valor está (idade / limite do nível): ordena os não rápidos para que, quando a vazão
+     * (~2,3 PIDs/s medidos) não der para todos, o que está prestes a vencer seja lido primeiro e o desgaste se espalhe
+     * por igual. PID nunca lido conta como o mais urgente (médio antes de lento).
+     */
+    private static double urgency(St s, long now) {
+        if (s.lastDataAt == SignalBank.NEVER) return 1_000_000.0 - s.every;
+        return (double) Math.max(0, now - s.lastDataAt) / s.level.limitMs;
+    }
+
+    /** O provedor vai consultar o PID agora (só os realmente consultados contam; os adiados continuam devidos). */
+    public synchronized void attempted(int pid) {
+        St s = byPid.get(pid);
+        if (s == null) return;
+        s.lastPass = pass;
+        s.retry = false;
+    }
+
+    /** DATA válido: o PID responde; limpa silêncio e contagem de falhas. */
+    public synchronized void onData(int pid, long nowElapsed) {
+        St s = byPid.get(pid);
+        if (s == null) return;
+        s.ever = true;
+        s.lastDataAt = nowElapsed;
+        s.misses = 0;
+        s.streak = 0;
+        s.retry = false;
+        s.unsupportedUntil = 0;
+    }
+
+    /**
+     * NO DATA/erro de um PID (nunca TIMEOUT). {@code ecuAlive}: algum outro PID respondeu há pouco (sem isso nada é
+     * aprendido). PID que já respondeu alguma vez: apenas uma nova tentativa na passada seguinte (a ECU alterna
+     * DATA/NO DATA); nunca é silenciado.
+     */
+    public synchronized void onNoData(int pid, long nowElapsed, boolean ecuAlive) {
+        St s = byPid.get(pid);
+        if (s == null) return;
+        s.streak++;
+        if (s.ever) {
+            s.retry = s.streak == 1;   // 1ª falha seguida: tenta de novo já na próxima passada; depois volta à cadência
+            return;
+        }
+        if (!ecuAlive || isProtected(pid)) return;
+        if (++s.misses >= NEVER_MISSES) {
+            s.unsupportedUntil = nowElapsed + REPROBE_MS;
+            s.misses = NEVER_MISSES - 1;   // no reteste, uma única falha silencia de novo
+        }
+    }
+
+    /** TIMEOUT não conta para o silêncio (não é "o carro não suporta"; é link/ECU lento). */
+    public synchronized void onTimeout(int pid) {
+        St s = byPid.get(pid);
+        if (s != null) s.streak++;
+    }
+
+    /** PIDs "não suportados nesta sessão" agora (para o Diagnóstico e o log). */
+    public synchronized Set<Integer> unsupported(long nowElapsed) {
+        Set<Integer> out = new HashSet<>();
+        for (St s : items) if (s.unsupportedUntil != 0 && nowElapsed < s.unsupportedUntil) out.add(s.pid);
+        return out;
+    }
+
+    public static boolean isProtected(int pid) {
+        for (int p : PROTECTED) if (p == pid) return true;
+        return false;
+    }
+}

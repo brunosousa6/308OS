@@ -11,6 +11,7 @@ import br.os308.shell.core.Prefs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 308 Vehicle API — ponto único de acesso aos dados do carro dentro do app.
@@ -32,31 +33,70 @@ public final class VehicleApi {
     private Prefs prefs;
     private final VehicleProvider none = new NoSourceProvider();
 
+    /** Menor intervalo entre duas entregas à UI/BoardFeed (4 Hz): o tick de 1 s e os avisos do OBD dividem este teto. */
+    static final long MIN_STEP_MS = 250;
+    private long lastStepAt = Long.MIN_VALUE;
+    private boolean forceNext;
+
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            long now = System.currentTimeMillis();
-            VehicleSnapshot s = active != null ? active.read(now) : null;
-            // OBD-II em paralelo (2026-12-01): com adaptador configurado e outra fonte ativa (ex.: NWD CAN), o OBD é lido
-            // também, para o computador de bordo combinar (CAN primeiro; OBD onde a caixa não entrega) e a tela Motor.
-            Obd2VehicleProvider obd = obdProvider();
-            if (obd != null && obd != active && obd.status() == VehicleProvider.Status.AVAILABLE) lastObd = obd.read(now);
-            else if (obd != active) lastObd = null;
-            // fonte sem resposta: notifica "sem dados" em vez de deixar a UI congelada no último valor (honestidade)
-            if (s == null && active != null) s = VehicleSnapshot.noData(active.id(), active.isSimulated(), now);
-            if (s != null) {
-                last = s;
-                for (Listener l : listeners) l.onVehicle(s);
-            }
+            long n = MonoClock.SYSTEM.nowMs();
+            if (forceNext || lastStepAt == Long.MIN_VALUE || n - lastStepAt >= MIN_STEP_MS) step();   // um aviso do OBD acabou de entregar
+            forceNext = false;
             handler.postDelayed(this, 1000);
         }
     };
+
+    /** Publicação do OBD (thread de coleta, no máximo 4 Hz): leva o dado novo à UI sem esperar o tick de 1 s. */
+    private final AtomicBoolean obdKickPending = new AtomicBoolean(false);
+    private final Runnable obdKickRun = new Runnable() {
+        @Override public void run() {
+            long wait = lastStepAt == Long.MIN_VALUE ? 0 : MIN_STEP_MS - (MonoClock.SYSTEM.nowMs() - lastStepAt);
+            if (wait > 0) { handler.postDelayed(this, wait); return; }   // ainda dentro dos 250 ms: o aviso fica pendente
+            obdKickPending.set(false);
+            if (running) step();
+        }
+    };
+    private final Runnable obdUpdate = new Runnable() {
+        @Override public void run() {
+            if (running && obdKickPending.compareAndSet(false, true)) handler.post(obdKickRun);
+        }
+    };
+
+    /**
+     * Um passo: lê a fonte ativa e as fontes reais em paralelo (OBD-II e NWD CAN, sempre juntos quando a fonte escolhida é
+     * real) e entrega ao BoardFeed (modelo/viagem/gráficos, independente de Activity) e às telas.
+     */
+    private void step() {
+        lastStepAt = MonoClock.SYSTEM.nowMs();
+        long now = System.currentTimeMillis();
+        VehicleSnapshot s = active != null ? active.read(now) : null;
+        syncCan();
+        // OBD-II em paralelo (2026-12-01): com adaptador configurado e outra fonte ativa (ex.: NWD CAN), o OBD é lido
+        // também, para o computador de bordo combinar por sinal (rpm/temp. motor do OBD; velocidade/odômetro/externa do CAN).
+        Obd2VehicleProvider obd = obdProvider();
+        if (obd != null && obd != active && obd.status() == VehicleProvider.Status.AVAILABLE) lastObd = obd.read(now);
+        else if (obd != active) lastObd = null;
+        // CAN em paralelo quando a fonte escolhida é o OBD-II (a ativa já é lida acima quando é o CAN)
+        if (canOn && active != nwdCan) lastCan = nwdCan.read(now);
+        else if (active != nwdCan) lastCan = null;
+        // fonte sem resposta: notifica "sem dados" em vez de deixar a UI congelada no último valor (honestidade)
+        if (s == null && active != null) s = VehicleSnapshot.noData(active.id(), active.isSimulated(), now);
+        if (s != null) {
+            last = s;
+            BoardFeed.get().onVehicle(s);                    // antes das telas; não depende de Activity nem de tela aberta
+            for (Listener l : listeners) l.onVehicle(s);
+        }
+    }
 
     private VehicleApi() {
         VehicleProvider sim = new SimulatedVehicleProvider(System.currentTimeMillis() - 30_000);
         providers.add(sim);
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
-        providers.add(new Obd2VehicleProvider());
+        Obd2VehicleProvider obd0 = new Obd2VehicleProvider();
+        obd0.setUpdateListener(obdUpdate);
+        providers.add(obd0);
         providers.add(new NwdVehicleProvider());
         providers.add(nwdCan);                                 // NWD CAN, somente leitura: só liga se o usuário escolher (ADR-006)
         providers.add(none);
@@ -95,6 +135,7 @@ public final class VehicleApi {
     public void refreshNow() {
         if (!running) return;
         handler.removeCallbacks(tick);
+        forceNext = true;
         handler.post(tick);
     }
 
@@ -107,6 +148,7 @@ public final class VehicleApi {
         prefs = new Prefs(ctx);
         applyCarInfoLog();
         reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2
+        start();       // os provedores e o BoardFeed rodam independentes de Activity/tela (pausa, Android Auto)
     }
 
     /**
@@ -122,6 +164,8 @@ public final class VehicleApi {
         if (idx < 0) return;
         final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
         Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
+        fresh.setUpdateListener(obdUpdate);
+        old.setUpdateListener(null);
         providers.set(idx, fresh);
         if (active == old) active = fresh.status() == VehicleProvider.Status.AVAILABLE ? fresh : none;
         Thread t = new Thread(new Runnable() {
@@ -162,12 +206,32 @@ public final class VehicleApi {
                 if (active == p) return true;
                 VehicleProvider prev = active;
                 active = p;
-                if (prev instanceof ManagedProvider) ((ManagedProvider) prev).deactivate();
-                if (p instanceof ManagedProvider) ((ManagedProvider) p).activate();
+                if (prev instanceof ManagedProvider && prev != nwdCan) ((ManagedProvider) prev).deactivate();
+                if (p instanceof ManagedProvider && p != nwdCan) ((ManagedProvider) p).activate();
+                syncCan();
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean canOn;
+
+    /**
+     * Fusão CAN+OBD: o NWD CAN (somente leitura) fica ligado quando a fonte escolhida é ELE ou o OBD-II, ou seja, escolher
+     * qualquer fonte REAL liga as duas e uma não derruba a outra. Simulado/manual/gêmeo/nenhuma continuam exclusivos (o
+     * CAN só liga por escolha explícita, ADR-006). Idempotente; chamado em cada passo (o serviço NWD pode aparecer depois).
+     */
+    private void syncCan() {
+        boolean want = active == nwdCan || (active instanceof Obd2VehicleProvider && nwdCan.status() == VehicleProvider.Status.AVAILABLE);
+        if (want && !canOn) {
+            nwdCan.activate();
+            canOn = true;
+        } else if (!want && canOn) {
+            nwdCan.deactivate();
+            canOn = false;
+            lastCan = null;
+        }
     }
 
     public void resetTrip() {
@@ -190,6 +254,11 @@ public final class VehicleApi {
 
     /** Último snapshot do OBD-II: o da fonte ativa se ela for o OBD; senão o da leitura em paralelo (ou null). */
     public VehicleSnapshot lastObd() { return active instanceof Obd2VehicleProvider ? last : lastObd; }
+
+    private volatile VehicleSnapshot lastCan;
+
+    /** Último snapshot do NWD CAN: o da fonte ativa se ela for o CAN; senão o da leitura em paralelo (ou null). */
+    public VehicleSnapshot lastCan() { return active == nwdCan ? last : lastCan; }
 
     public void start() {
         if (running) return;

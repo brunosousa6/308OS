@@ -1,13 +1,12 @@
 package br.os308.shell.vehicle;
 
 /**
- * Ponto único que alimenta o {@link BoardModel} do app: a MainActivity chama {@link #onVehicle} a cada snapshot da
- * Vehicle API (~1 Hz, antes das telas), então a viagem local e a memória de "vencido" não dependem de qual tela está
+ * Ponto único que alimenta o {@link BoardModel} do app: a VehicleApi chama {@link #onVehicle} a cada snapshot
+ * (~1 Hz e a cada publicação do OBD, antes das telas), então a viagem local e a memória de "vencido" não dependem de qual tela está
  * aberta. Só leitura; não liga nem desliga nenhum provider.
  *
- * <p>Fontes: hoje a VehicleApi mantém UM provider ativo, então o modelo recebe esse snapshot (CAN, OBD-II ou simulado,
- * classificado pelo campo {@code source}). Quando a VehicleApi puder manter CAN e OBD ativos juntos, basta passar os
- * dois snapshots a {@link BoardModel#update}: a seleção por métrica já trata os dois (testes em BoardModelTest).
+ * <p>Fontes: a VehicleApi mantém a fonte ativa e, em paralelo, o OBD-II e o NWD CAN (escolher qualquer fonte real liga as
+ * duas); o modelo recebe os três snapshots (classificados pelo campo {@code source}) e funde por sinal.
  */
 public final class BoardFeed {
     private static BoardFeed instance;
@@ -174,14 +173,28 @@ public final class BoardFeed {
         if (store != null) store.putString(KEY_TRIP, "");
     }
 
-    /** Chamado na thread principal. */
+    private long chartAt = Long.MIN_VALUE;
+
+    /**
+     * Chamado na thread principal pela {@link VehicleApi} (a cada tick de 1 s e a cada publicação do OBD, no máximo 4 Hz),
+     * independente de Activity/tela. {@code s} = fonte ativa; o OBD-II e o NWD CAN lidos em paralelo entram como as outras
+     * fontes (fusão por sinal no {@link BoardModel}). Gráficos: no máximo 1 amostra por segundo.
+     */
     public void onVehicle(VehicleSnapshot s) {
-        VehicleSnapshot obd = VehicleApi.get().lastObd();
+        VehicleApi api = VehicleApi.get();
+        VehicleSnapshot obd = api.lastObd(), can = api.lastCan();
+        if (obd == s) obd = null;
+        if (can == s) can = null;
         long now = System.currentTimeMillis();
         if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
-        model.update(now, s, obd == s ? null : obd);   // OBD em paralelo como fonte secundária
-        SensorCharts.get().feed(now, model, s, obd == s ? null : obd);   // séries dos gráficos: só dado real e atual
+        model.update(now, s, obd, can);
+        if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
+            chartAt = now;
+            SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
+        }
     }
+
+    private static final long CHART_MS = 1000;
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */
     public void refresh() { onVehicle(VehicleApi.get().last()); }

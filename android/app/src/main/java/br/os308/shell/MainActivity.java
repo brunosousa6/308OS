@@ -115,6 +115,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.NwdTripLog.apply(getApplicationContext(), prefs.getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false));
         // NWD CAN (somente leitura) só liga se o usuário já o escolheu em Ajustes; nenhuma outra fonte é restaurada aqui
         if (br.os308.shell.vehicle.NwdCanProvider.ID.equals(prefs.vehicleSource())) VehicleApi.get().select(br.os308.shell.vehicle.NwdCanProvider.ID);
+        else if ("obd2".equals(prefs.vehicleSource())) VehicleApi.get().select("obd2");   // escolha real restaurada: OBD-II + CAN juntos (fusão)
         theme = ThemeStore.load(prefs);
         nightApplied = prefs.isNight();
         pal = Palette.of(theme, nightApplied);
@@ -449,7 +450,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        br.os308.shell.vehicle.BoardFeed.get().onVehicle(s);   // antes das telas: seleção de fonte por métrica atualizada
+        // BoardFeed (modelo, viagem, gráficos) é alimentado pela própria VehicleApi, independente desta Activity (pausa/Android Auto)
         outside.setText(tempText(s.outsideTempC));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).activeEmbedded();

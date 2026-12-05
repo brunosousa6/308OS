@@ -244,7 +244,7 @@ public class ObdProviderTest {
         assertTrue(rt(p).unmatched().isEmpty());
         assertEquals(Arrays.asList(ObdGuard.INIT_SEQUENCE), rt(p).sent().subList(0, ObdGuard.INIT_SEQUENCE.length));
         for (String c : rt(p).sent()) assertTrue(c, ObdGuard.ALLOWED.contains(c));
-        assertEquals(br.os308.shell.vehicle.ObdPollPlan.CORE.length, i.pidsOk.size());
+        assertEquals(br.os308.shell.vehicle.ObdScheduler.REPLAY_CORE.length, i.pidsOk.size());
         assertTrue(i.pidsFailed.isEmpty());
         // não lidos: null / "?" (não verificado)
         assertNull(s.dtcCount);
@@ -315,7 +315,7 @@ public class ObdProviderTest {
         p.snapshot(0);
         int n = rt(p).sent().size();
         p.snapshot(0);
-        assertEquals(n + br.os308.shell.vehicle.ObdPollPlan.CORE.length, rt(p).sent().size());
+        assertEquals(n + br.os308.shell.vehicle.ObdScheduler.REPLAY_CORE.length, rt(p).sent().size());
     }
 
     // ------------------------------------------------------------------ provider / configuração
@@ -422,7 +422,7 @@ public class ObdProviderTest {
         one.start();
         Obd2VehicleProvider p1 = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", one.port(), 1000), 150, 0);
         try {
-            for (int i = 1; i <= Obd2VehicleProvider.TIMEOUT_CYCLES_BEFORE_REINIT + 2; i++) {
+            for (int i = 1; i <= Obd2VehicleProvider.TIMEOUT_PASSES_BEFORE_REINIT + 2; i++) {
                 p1.snapshot(i);
                 assertEquals("partial", p1.lastInfo().status);
             }
@@ -433,12 +433,12 @@ public class ObdProviderTest {
         }
         // dois seguidos sem resposta = ECU/link mudo: no_response e reinicialização só depois de N ciclos
         FakeElm srv = new FakeElm();
-        srv.silent.add("0104");
-        srv.silent.add("0105");
+        srv.silent.add("010C");
+        srv.silent.add("010D");   // dois PIDs rápidos seguidos mudos = link/ECU sem resposta
         srv.start();
         Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 150, 0);
         try {
-            for (int i = 1; i < Obd2VehicleProvider.TIMEOUT_CYCLES_BEFORE_REINIT; i++) {
+            for (int i = 1; i < Obd2VehicleProvider.TIMEOUT_PASSES_BEFORE_REINIT; i++) {
                 p.snapshot(i);
                 assertEquals("no_response", p.lastInfo().status);
             }
@@ -453,24 +453,41 @@ public class ObdProviderTest {
         }
     }
 
-    /** Campo 2026-12-01: NO DATA intermitente não apaga o valor por até HOLD_MS; depois disso some. */
+    /**
+     * Campo 2026-12-01/12-04: NO DATA intermitente não apaga o valor de imediato; o valor vale até o limite do nível do
+     * sinal (rápido 5 s), depois fica VENCIDO (fora do campo legado, só em stale/heldView) e some depois do período de
+     * retenção. Relógio monotônico falso: o carimbo nunca é renovado por tentativa sem resposta válida.
+     */
     @Test
-    public void intermittentNoDataHoldsLastValueBriefly() throws Exception {
+    public void intermittentNoDataKeepsValueUntilSignalLimitThenStaleThenGone() throws Exception {
         FakeElm srv = new FakeElm();
         srv.start();
-        Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 1000, 0);
+        FakeMono clk = new FakeMono();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(new TcpTransport("127.0.0.1", srv.port(), 1000), 1000, 0, clk);
         try {
             assertNotNull(p.snapshot(1_000L).rpm);
             srv.noData.add("010C");
-            VehicleSnapshot held = p.snapshot(1_000L + Obd2VehicleProvider.HOLD_MS);
+            clk.advance(SignalBank_FAST_LIMIT - 100);
+            VehicleSnapshot held = p.snapshot(2_000L);
             assertNotNull("valor recente mantido", held.rpm);
-            VehicleSnapshot gone = p.snapshot(1_000L + Obd2VehicleProvider.HOLD_MS + 1);
+            clk.advance(200);                                     // passou do limite do nível rápido
+            VehicleSnapshot stale = p.snapshot(3_000L);
+            assertNull("vencido não vai ao campo legado", stale.rpm);
+            assertTrue(stale.stale.contains("rpm"));
+            assertNotNull(stale.heldView.rpm);
+            assertEquals(br.os308.shell.vehicle.SignalBank.State.STALE, stale.signals.get("rpm").state);
+            clk.advance(br.os308.shell.vehicle.SignalBank.STALE_HOLD_MS + 1);
+            VehicleSnapshot gone = p.snapshot(4_000L);
             assertNull("valor velho não congela", gone.rpm);
+            assertFalse(gone.stale.contains("rpm"));
+            assertEquals(br.os308.shell.vehicle.SignalBank.State.UNAVAILABLE, gone.signals.get("rpm").state);
         } finally {
             p.close();
             srv.srv.close();
         }
     }
+
+    private static final long SignalBank_FAST_LIMIT = br.os308.shell.vehicle.SignalBank.Level.FAST.limitMs;
 
     /** Campo 2026-12-01: SEARCHING... estende o prazo; o comando não é reenviado no meio da busca. */
     @Test

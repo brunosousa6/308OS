@@ -77,6 +77,43 @@ public final class HeroMetrics {
         return usable(raw(id, obd)) && !heldStale(id, obd) ? value(id, obd) : value(id, s);
     }
 
+    /** Métrica do {@link BoardModel} que sustenta o item do hero; null = o item não vem do modelo (nível, bateria). */
+    static BoardModel.Metric metricOf(String id) {
+        switch (id) {
+            case "speed": return BoardModel.Metric.SPEED;
+            case "rpm": return BoardModel.Metric.RPM;
+            case "coolant": return BoardModel.Metric.COOLANT;
+            case "outside_temp": return BoardModel.Metric.OUTSIDE;
+            case "consumption_avg": return BoardModel.Metric.AVG;
+            case "trip": return BoardModel.Metric.TRIP;
+            case "range": return BoardModel.Metric.RANGE;
+            default: return null;
+        }
+    }
+
+    /**
+     * Início lendo a MESMA base das demais telas (BoardModel: fusão CAN+OBD por sinal, validade por sinal): só leitura AO
+     * VIVO (vencida vira "—"). Hodômetro: o real e atual do modelo. Nível e bateria seguem o caminho por snapshot.
+     */
+    public static String value(String id, BoardModel model, VehicleSnapshot s, VehicleSnapshot obd, long nowMs) {
+        if (model == null) return value(id, s, obd, nowMs);
+        BoardModel.Metric m = metricOf(id);
+        if (m != null) {
+            BoardModel.Reading r = model.reading(m);
+            return r.state == BoardModel.State.LIVE && r.value != null ? fmt(id, r.value) : "—";
+        }
+        if ("odometer".equals(id)) {
+            Double o = model.odometerKm(nowMs);
+            return o == null ? "—" : fmt(id, o);
+        }
+        return value(id, s, obd, nowMs);
+    }
+
+    private static String fmt(String id, double f) {
+        int d = decimals(id);
+        return d == 0 ? String.valueOf(Math.round(f)) : String.format(Locale.US, "%." + d + "f", f).replace('.', ',');
+    }
+
     /** Valor do OBD segurado pelo provedor (velho, não atual): não vale como leitura ao vivo. */
     private static boolean heldStale(String id, VehicleSnapshot o) {
         String sig;

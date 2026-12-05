@@ -257,9 +257,10 @@ public final class HomeScreen extends Screen {
         subtitle.setText(s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
-        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), s, obd, now));
-        Float v = s.speedKmh;
-        floor.setSpeed("—".equals(HeroMetrics.value("speed", s, obd, now)) ? null : v);
+        br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas
+        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), board, s, obd, now));
+        br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
+        floor.setSpeed(sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null ? Float.valueOf(sp.value.floatValue()) : null);
         VehicleBodyState body = VehicleBodyState.fromSnapshot(s);
         miniCar.setBodyState(body);
         hero.setBodyState(body);

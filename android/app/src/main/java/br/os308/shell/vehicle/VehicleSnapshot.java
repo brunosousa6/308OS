@@ -46,6 +46,38 @@ public final class VehicleSnapshot {
     public final Set<String> unavailable = new LinkedHashSet<>();
     public final Set<String> noData = new LinkedHashSet<>();
 
+    /**
+     * Leitura por variável do OBD-II (aditivo; só o provedor obd2): carimbos MONOTÔNICOS (relógio injetável, não de parede)
+     * por sinal. Os campos legados acima recebem só valores LIVE; um valor vencido (STALE) aparece SÓ aqui (e em
+     * {@link #stale}), nunca nos campos. Chave = id do sinal (ex.: "rpm", "coolant_temp_c").
+     */
+    public static final class Signal {
+        public final String id;
+        public final Float value;
+        public final long readAtElapsed, lastValidAtElapsed, ageMs, limitMs;
+        public final String origin, quality;
+        public final SignalBank.State state;
+
+        public Signal(String id, Float value, long readAtElapsed, long lastValidAtElapsed, long ageMs, long limitMs,
+                      String origin, String quality, SignalBank.State state) {
+            this.id = id;
+            this.value = value;
+            this.readAtElapsed = readAtElapsed;
+            this.lastValidAtElapsed = lastValidAtElapsed;
+            this.ageMs = ageMs;
+            this.limitMs = limitMs;
+            this.origin = origin;
+            this.quality = quality;
+            this.state = state;
+        }
+    }
+
+    public final java.util.Map<String, Signal> signals = new java.util.LinkedHashMap<>();
+    /** Só os valores VENCIDOS (STALE) aplicados aos mesmos campos, para exibição "vencido há N s"; null = nenhum. */
+    public VehicleSnapshot heldView;
+    /** Contador de montagem (diferencia snapshots do mesmo provedor; não é relógio). */
+    public long seq;
+
     public static final class Doors {
         public Boolean frontLeft, frontRight, rearLeft, rearRight, trunk, hood;
         /**

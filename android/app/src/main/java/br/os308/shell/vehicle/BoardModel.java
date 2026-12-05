@@ -31,7 +31,11 @@ import java.util.List;
 public final class BoardModel {
     /** Idade máxima do snapshot de uma fonte (contrato rules.staleness_ms). */
     public static final long SNAPSHOT_MAX_AGE_MS = 3000;
-    /** Validade do snapshot OBD-II (ciclo de ~5 s); igual ao HOLD do provedor. */
+    /**
+     * Só para snapshots OBD-II SEM carimbos por sinal (legado/teste): validade do snapshot inteiro. Com carimbos
+     * ({@link VehicleSnapshot#signals}) vale a validade POR SINAL do {@link SignalBank} (rápido/médio/lento); o carimbo de
+     * um sinal nunca é renovado por outro.
+     */
     public static final long OBD_SNAPSHOT_MAX_AGE_MS = 10_000;
     /** Por quanto tempo o último valor continua visível, marcado como vencido. */
     public static final long HOLD_MS = 30_000;
@@ -184,6 +188,17 @@ public final class BoardModel {
             this.fresh = fresh;
             this.simulated = s.simulated;
         }
+
+        /**
+         * Idade do dado de UM sinal: com carimbo por sinal é a dele (+ o tempo desde a montagem do snapshot); senão a do
+         * snapshot.
+         */
+        long ageOf(String signalId, long nowMs) {
+            VehicleSnapshot.Signal g = signalId == null ? null : s.signals.get(signalId);
+            long sinceBuild = Math.max(0, nowMs - s.timestampMs);
+            if (g != null && g.ageMs >= 0) return g.ageMs + sinceBuild;
+            return sinceBuild;
+        }
     }
 
     private static final class Held {
@@ -224,6 +239,20 @@ public final class BoardModel {
 
     public Reading reading(Metric m) { return out[m.ordinal()]; }
 
+    private List<Src> lastSrcs = new ArrayList<>();
+
+    /**
+     * Leitura por variável de um sinal do OBD-II (valor, carimbos monotônicos de tentativa e de resposta válida, origem,
+     * qualidade e estado LIVE/STALE/UNAVAILABLE) como vista no último {@link #update}; null = nenhuma fonte o carimba.
+     */
+    public VehicleSnapshot.Signal signal(String signalId) {
+        for (Src s : lastSrcs) {
+            VehicleSnapshot.Signal g = s.s.signals.get(signalId);
+            if (g != null) return g;
+        }
+        return null;
+    }
+
     /** Classifica pelo campo source do snapshot (contrato: nwd_can, obd2_*; o resto só vale se simulado). */
     static Kind kindOf(VehicleSnapshot s) {
         String src = s.source == null ? "" : s.source;
@@ -247,7 +276,9 @@ public final class BoardModel {
                 // OBD: ciclo de coleta de ~5 s (carimbo = fim da coleta), então a janela é maior que a da CAN (3 s); o valor
                 // individual segurado há mais de 3 s já vem em stale (por sinal), então não vira "ao vivo".
                 long maxAge = k == Kind.OBD ? OBD_SNAPSHOT_MAX_AGE_MS : SNAPSHOT_MAX_AGE_MS;
-                boolean fresh = s.timestampMs > 0 && age <= maxAge;
+                // OBD com carimbos por sinal: a validade é DO SINAL (campo null = não LIVE), não do snapshot inteiro
+                boolean perSignal = k == Kind.OBD && !s.signals.isEmpty();
+                boolean fresh = s.timestampMs > 0 && (perSignal || age <= maxAge);
                 Src src = new Src(s, k, fresh);
                 (k == Kind.OBD ? secondary : primary).add(src);
             }
@@ -255,6 +286,7 @@ public final class BoardModel {
         List<Src> srcs = new ArrayList<>(primary);
         srcs.addAll(secondary);
         anySource = !srcs.isEmpty();
+        lastSrcs = srcs;
 
         // 1) sinais diretos (velocidade primeiro: o consumo instantâneo depende dela)
         Reading speed = direct(Metric.SPEED, nowMs, srcs, null);
@@ -293,7 +325,9 @@ public final class BoardModel {
             Reading x = r[m.ordinal()];
             int i = m.ordinal();
             if (x.state == State.LIVE) {
-                held[i] = new Held(x.value, x.origin, x.kind, x.estimated, nowMs);
+                // OBD: o "vencido há N s" conta desde a última RESPOSTA do sinal, não desde esta atualização do modelo
+                long at = x.kind == Kind.OBD && x.ageMs > 0 && x.ageMs <= SNAPSHOT_MAX_AGE_MS * 20 ? nowMs - x.ageMs : nowMs;
+                held[i] = new Held(x.value, x.origin, x.kind, x.estimated, at);
                 out[i] = x;
             } else if (m.hold && held[i] != null && nowMs - held[i].atMs <= HOLD_MS && nowMs >= held[i].atMs) {
                 Held h = held[i];
@@ -404,7 +438,7 @@ public final class BoardModel {
 
     private static Reading live(Metric m, Src s, double v, boolean estimated, long nowMs) {
         Origin o = s.simulated ? Origin.SIMULATED : estimated ? Origin.ESTIMATED : s.kind == Kind.OBD ? Origin.OBD : Origin.CAN;
-        return new Reading(m, v, o, s.kind, estimated, State.LIVE, Math.max(0, nowMs - s.s.timestampMs), null, null);
+        return new Reading(m, v, o, s.kind, estimated, State.LIVE, s.ageOf(m.signalId, nowMs), null, null);
     }
 
     private static boolean inRange(Metric m, Double v) {
@@ -437,8 +471,25 @@ public final class BoardModel {
         return inRange(m, x) ? x : null;
     }
 
-    private Reading direct(Metric m, long nowMs, List<Src> srcs, Double speedLive) {
+    /**
+     * Prioridade POR SINAL na fusão CAN+OBD (sempre simultâneas): rotação e temperatura do motor vêm do OBD (0C/05, o
+     * carro os entrega nativamente); velocidade, odômetro e temperatura externa, do CAN; o outro serve de reserva quando o
+     * preferido não está LIVE. Com fonte SIMULADA presente, ela manda em tudo (nunca mistura real com simulado).
+     */
+    static boolean obdFirst(Metric m) { return m == Metric.RPM || m == Metric.COOLANT; }
+
+    private static List<Src> orderFor(Metric m, List<Src> srcs) {
+        if (!obdFirst(m)) return srcs;
+        for (Src s : srcs) if (s.simulated || s.kind == Kind.SIM) return srcs;
+        List<Src> out = new ArrayList<>(srcs.size());
+        for (Src s : srcs) if (s.kind == Kind.OBD) out.add(s);
+        for (Src s : srcs) if (s.kind != Kind.OBD) out.add(s);
+        return out;
+    }
+
+    private Reading direct(Metric m, long nowMs, List<Src> all, Double speedLive) {
         boolean sawStale = false;
+        List<Src> srcs = orderFor(m, all);
         for (Src s : srcs) {
             if (!s.fresh) { sawStale = true; continue; }
             Double v = directValue(m, s, speedLive);
@@ -508,7 +559,7 @@ public final class BoardModel {
     }
 
     // snapshots anteriores (por timestamp) só para detectar desaceleração sem borboleta
-    private long decelPrevTs = -1, decelLastTs = -1;
+    private long decelPrevTs = Long.MIN_VALUE, decelLastTs = Long.MIN_VALUE;
     private Double decelPrevSpeed, decelLastSpeed;
 
     private FuelNow fuelNow(List<Src> srcs, Double speedLive, long nowMs) {
@@ -523,13 +574,15 @@ public final class BoardModel {
             if (!inRange(Metric.SPEED, sp)) sp = speedLive;
             // histórico de 2 snapshots distintos (o refresh da tela reaplica o mesmo snapshot: não conta)
             long ts = s.s.timestampMs;
+            VehicleSnapshot.Signal sg = s.s.signals.get("speed_kmh");
+            if (sg != null && sg.lastValidAtElapsed != SignalBank.NEVER) ts = sg.lastValidAtElapsed;   // 1 amostra por LEITURA de velocidade
             if (ts != decelLastTs) {
                 decelPrevTs = decelLastTs;
                 decelPrevSpeed = decelLastSpeed;
                 decelLastTs = ts;
                 decelLastSpeed = sp;
             }
-            long dt = decelPrevTs < 0 ? 0 : decelLastTs - decelPrevTs;
+            long dt = decelPrevTs == Long.MIN_VALUE ? 0 : decelLastTs - decelPrevTs;
             boolean cut = FuelCutoff.detect(Consumption.d(s.s.rpm), Consumption.d(s.s.mapKpa), Consumption.d(s.s.throttlePct),
                     sp, decelPrevSpeed, dt, prof);
             return new FuelNow(s, air, lh, s.s.mafGs == null, cut, eth, sp, Consumption.d(s.s.rpm));
