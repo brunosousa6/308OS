@@ -10,7 +10,7 @@ import hashlib
 import zipfile
 from pathlib import Path
 
-from .fwlib import awimage, bootimg, detect, ext4, sparse
+from .fwlib import awimage, bootimg, detect, ext4, pathguard, sparse
 from .fwlib import props as propslib
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +58,7 @@ def extract(path: str | Path, outdir: str | Path | None = None) -> dict:
     p = Path(path)
     info = identify(p)
     out = Path(outdir) if outdir else EXTRACTED / p.stem
+    pathguard.check_output(out, need_bytes=p.stat().st_size, input_path=p)   # guarda B3: antes de criar qualquer diretório
     out.mkdir(parents=True, exist_ok=True)
     fmt = info["format"]
     if fmt == "allwinner-imagewty":

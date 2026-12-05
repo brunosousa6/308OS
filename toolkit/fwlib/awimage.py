@@ -12,8 +12,11 @@ uma imagem real antes de qualquer uso para reconstrução.
 """
 from __future__ import annotations
 
+import hashlib
 import struct
 from pathlib import Path
+
+from . import pathguard
 
 MAGIC = b"IMAGEWTY"
 IMG_HDR_SIZE = 1024
@@ -35,8 +38,11 @@ _V1 = struct.Struct("<8sIIIIII IIIIII I")
 
 def parse(path: str | Path) -> dict:
     p = Path(path)
+    file_size = p.stat().st_size
     with p.open("rb") as f:
         hdr = f.read(IMG_HDR_SIZE)
+        if len(hdr) < IMG_HDR_SIZE:
+            raise ValueError(f"arquivo truncado: {len(hdr)} bytes < cabeçalho IMAGEWTY de {IMG_HDR_SIZE}")
         if not hdr.startswith(MAGIC):
             return {"path": str(p), "format": "allwinner-imagewty", "encrypted": True,
                     "note": "magic IMAGEWTY ausente em claro: imagem provavelmente criptografada (RC6) — use OpenixCard"}
@@ -48,11 +54,16 @@ def parse(path: str | Path) -> dict:
             "path": str(p), "format": "allwinner-imagewty", "encrypted": False,
             "header_version": hex(header_version), "header_size": header_size, "version": hex(version),
             "image_size": image_size, "pid": hex(pid), "vid": hex(vid), "hardware_id": hex(hw_id),
-            "firmware_id": hex(fw_id), "num_files": num_files, "files": [],
+            "firmware_id": hex(fw_id), "num_files": num_files, "files": [], "file_size": file_size,
+            "image_size_matches_file": image_size == file_size,
         }
         if num_files > 4096:
             info["error"] = "num_files implausível — layout diferente do esperado"
             return info
+        table_end = IMG_HDR_SIZE + num_files * FILE_HDR_SIZE
+        if table_end > file_size:
+            raise ValueError(f"tabela de {num_files} arquivos ({table_end} bytes) ultrapassa o arquivo ({file_size}): imagem truncada")
+        info["table_end"] = table_end
         for i in range(num_files):
             f.seek(IMG_HDR_SIZE + i * FILE_HDR_SIZE)
             fh = f.read(FILE_HDR_SIZE)
@@ -77,31 +88,44 @@ def _parse_file_header(fh: bytes, header_version: int) -> dict:
             "stored_length": stored, "original_length": original, "offset": offset}
 
 
-def extract(path: str | Path, outdir: str | Path) -> list[dict]:
+def extract(path: str | Path, outdir: str | Path, *, roots=None, input_sha256: str | None = None) -> list[dict]:
+    """Extrai os arquivos em claro. Entrada fora dos limites do arquivo (offset+tamanho), sobreposta à tabela de
+    cabeçalhos ou de nome inválido NÃO é extraída (status explícito). Cada entrada ok traz o SHA-256 do conteúdo extraído.
+    O checksum interno da IMAGEWTY não é verificado (formato real não validado)."""
     info = parse(path)
     if info.get("encrypted") or info.get("error"):
         raise ValueError(info.get("note") or info.get("error"))
+    size = Path(path).stat().st_size
+    table_end = info.get("table_end", IMG_HDR_SIZE)
+    need = sum(e["original_length"] for e in info["files"] if e["offset"] + max(e["original_length"], e["stored_length"]) <= size)
+    pathguard.check_output(outdir, need_bytes=need, roots=roots, input_path=path, input_sha256=input_sha256)
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
-    size = Path(path).stat().st_size
-    written = []
+    written, used = [], set()
     with open(path, "rb") as f:
         for e in info["files"]:
-            if e["offset"] + e["original_length"] > size:
+            if e["offset"] < table_end:
+                e["status"] = "sobrepoe-cabecalho"
+                written.append(e)
+                continue
+            if e["offset"] + max(e["original_length"], e["stored_length"]) > size:
                 e["status"] = "fora-dos-limites"
                 written.append(e)
                 continue
-            safe = (e["subtype"] or e["filename"] or "file").replace("/", "_").replace("\\", "_").replace("..", "_")
+            safe = pathguard.safe_member_name(e["subtype"] or e["filename"], used)
             f.seek(e["offset"])
-            (out / safe).write_bytes(f.read(e["original_length"]))
+            data = f.read(e["original_length"])
+            (out / safe).write_bytes(data)
             e["status"] = "ok"
             e["extracted_as"] = safe
+            e["sha256"] = hashlib.sha256(data).hexdigest()
             written.append(e)
     return written
 
 
-def build_synthetic(dst: str | Path, files: list[tuple[str, str, bytes]]) -> None:
+def build_synthetic(dst: str | Path, files: list[tuple[str, str, bytes]], *, roots=None) -> None:
     """Gera uma IMAGEWTY v1 NÃO criptografada (apenas para testes do parser)."""
+    pathguard.check_output(dst, need_bytes=sum(len(c) + 512 for _, _, c in files) + IMG_HDR_SIZE * (len(files) + 1), roots=roots)
     n = len(files)
     data_off = IMG_HDR_SIZE + n * FILE_HDR_SIZE
     hdr = bytearray(IMG_HDR_SIZE)

@@ -22,7 +22,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .fwlib import fsmanifest
+from .fwlib import fsmanifest, pathguard
 from .fwlib.required import REQUIRED_PACKAGES, FRAMEWORK_PATH_PREFIXES, norm_path, touches_framework
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -268,6 +268,8 @@ def apply(recipe: Recipe, workdir: str | Path | None = None) -> dict:
         raise ValueError("receita inválida: " + "; ".join(v["errors"]))
     base = Path(recipe.base)
     work = Path(workdir) if workdir else MODIFIED / f"{recipe.name}_{time.strftime('%Y%m%d_%H%M%S')}"
+    need = sum(f.stat().st_size for f in base.rglob("*") if f.is_file() and not f.is_symlink()) if base.is_dir() else 0
+    pathguard.check_output(work, need_bytes=need)   # guarda única de saída (B3): dispositivos, .., fora do laboratório, espaço
     if work.exists():
         raise FileExistsError(work)
     shutil.copytree(base, work, symlinks=True)

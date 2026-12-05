@@ -11,6 +11,9 @@ import shutil
 import sys
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from toolkit.fwlib import pathguard  # noqa: E402  (guarda única de saída; destino externo: sem restrição de raiz, demais recusas valem)
+
 CHUNK = 4 * 1024 * 1024
 
 
@@ -25,7 +28,10 @@ def sha256(path):
 
 
 def main(src, dst):
-    manifest = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+    with open(os.path.join(src, "manifest.json"), encoding="utf-8") as mf:
+        manifest = json.load(mf)
+    need = sum(os.path.getsize(os.path.join(src, n + ".img")) for n in manifest["items"] if os.path.isfile(os.path.join(src, n + ".img")))
+    pathguard.check_output(dst, need_bytes=need, roots=pathguard.ANY_ROOT, input_path=src)
     os.makedirs(dst, exist_ok=True)
     results, sums, ok = [], [], True
     for name, item in sorted(manifest["items"].items()):

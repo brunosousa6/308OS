@@ -7,6 +7,7 @@
   python -m toolkit fw identify|extract|tree|android|compare <caminho> [outro]
   python -m toolkit backups [verify <nome>]
   python -m toolkit recovery                      # instruções de recuperação (sem flash)
+  python -m toolkit recovery lab-check <dir_backup> [--candidate DIR] [--copy DIR ...] [--json]   # R0-R4, SOMENTE LEITURA
   python -m toolkit rom validate|plan|apply <receita.json>
   python -m toolkit vehicle [--count N]
   python -m toolkit --obd-replay simulation/obd/happy_path.txt vehicle   # OBD-II ELM327 via transcrição SIMULADA
@@ -55,7 +56,12 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
     s.add_argument("path"); s.add_argument("other", nargs="?")
     s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
-    sub.add_parser("recovery")
+    s = sub.add_parser("recovery")
+    s.add_argument("action", nargs="?", default="instructions", choices=["instructions", "lab-check"])
+    s.add_argument("backup_dir", nargs="?", help="lab-check: pasta do backup (backups/<sessão>)")
+    s.add_argument("--candidate", default=None, help="lab-check: pasta da candidata (padrão firmware/builds/308os-7.1-0.2)")
+    s.add_argument("--copy", action="append", default=[], metavar="DIR", help="lab-check: cópia adicional do backup (repetível)")
+    s.add_argument("--json", action="store_true", help="lab-check: saída JSON")
     s = sub.add_parser("rom"); s.add_argument("action", choices=["validate", "plan", "apply"]); s.add_argument("recipe")
     s = sub.add_parser("vehicle"); s.add_argument("--count", type=int, default=5)
     a = ap.parse_args(argv)
@@ -101,6 +107,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if r["all_ok"] else 1
         _print(backup.catalog())
     elif a.cmd == "recovery":
+        if a.action == "lab-check":
+            if not a.backup_dir:
+                ap.error("recovery lab-check exige <dir_backup>")
+            from . import recovery_lab
+            r = recovery_lab.lab_check(a.backup_dir, a.candidate, a.copy)
+            print(json.dumps(r, indent=2, ensure_ascii=False) if a.json else recovery_lab.format_text(r))
+            return 0 if r["ok"] else 1
         print(recovery.instructions())
     elif a.cmd == "rom":
         rc = rombuilder.Recipe.load(a.recipe)

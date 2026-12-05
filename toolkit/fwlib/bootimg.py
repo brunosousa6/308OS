@@ -10,6 +10,8 @@ import json
 import struct
 from pathlib import Path
 
+from . import pathguard
+
 MAGIC = b"ANDROID!"
 V0 = struct.Struct("<8s10I16s512s32s1024s")   # até extra_cmdline
 # magic, kernel_size, kernel_addr, ramdisk_size, ramdisk_addr, second_size, second_addr,
@@ -23,6 +25,8 @@ def _pad(n: int, page: int) -> int:
 def parse_header(data: bytes) -> dict:
     if not data.startswith(MAGIC):
         raise ValueError("não é Android boot image")
+    if len(data) < V0.size:
+        raise ValueError(f"cabeçalho truncado: {len(data)} < {V0.size} bytes")
     f = V0.unpack_from(data, 0)
     h = {
         "kernel_size": f[1], "kernel_addr": f[2], "ramdisk_size": f[3], "ramdisk_addr": f[4],
@@ -40,6 +44,12 @@ def parse_header(data: bytes) -> dict:
     if h["header_version"] >= 0x1000:   # imagens antigas usavam o campo como dt_size (Qualcomm); tratar como v0
         h["legacy_dt_size"] = h["header_version"]
         h["header_version"] = 0
+    need = V0.size + (16 if h["header_version"] >= 1 else 0) + (12 if h["header_version"] >= 2 else 0)
+    if len(data) < need:
+        raise ValueError(f"cabeçalho v{h['header_version']} truncado: {len(data)} < {need} bytes")
+    page = h["page_size"]
+    if page < need or page & (page - 1) or page > (1 << 20):
+        raise ValueError(f"page_size inválido: {page} (esperado potência de 2 >= {need} e <= 1 MiB)")
     if h["header_version"] >= 1:
         h["recovery_dtbo_size"], h["recovery_dtbo_offset"], h["header_size"] = struct.unpack_from("<IQI", data, off)
         off += 16
@@ -53,40 +63,60 @@ def parse_header(data: bytes) -> dict:
     return h
 
 
-def unpack(path: str | Path, outdir: str | Path) -> dict:
-    data = Path(path).read_bytes()
-    h = parse_header(data)
-    out = Path(outdir)
-    out.mkdir(parents=True, exist_ok=True)
+def layout(data: bytes, h: dict) -> tuple[list[tuple[str, int, int]], int]:
+    """[(componente, offset, tamanho)] e offset do fim do último componente alinhado a página.
+
+    Levanta ValueError se algum componente não vazio ultrapassar o arquivo (truncamento ou tamanho forjado).
+    O preenchimento final de página pode faltar (tolerado); o conteúdo, não."""
     page = h["page_size"]
-    off = page   # header ocupa 1 página
     parts = [("kernel", h["kernel_size"]), ("ramdisk", h["ramdisk_size"]), ("second", h["second_size"])]
     if h["header_version"] >= 1:
         parts.append(("recovery_dtbo", h["recovery_dtbo_size"]))
     if h["header_version"] >= 2:
         parts.append(("dtb", h["dtb_size"]))
-    files = {}
+    off, out = page, []
+    if len(data) < page:
+        raise ValueError(f"arquivo menor que a página do cabeçalho ({len(data)} < {page})")
     for name, size in parts:
+        if size and off + size > len(data):
+            raise ValueError(f"componente {name} fora dos limites: offset {off} + {size} > {len(data)} bytes")
+        out.append((name, off, size))
+        off += size + _pad(size, page)
+    return out, off
+
+
+def unpack(path: str | Path, outdir: str | Path, *, roots=None, input_sha256: str | None = None) -> dict:
+    data = Path(path).read_bytes()
+    h = parse_header(data)
+    comps, end = layout(data, h)                      # valida TUDO antes de criar qualquer arquivo
+    pathguard.check_output(outdir, need_bytes=len(data) + (1 << 16), roots=roots, input_path=path, input_sha256=input_sha256)
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for name, off, size in comps:
         if size:
             (out / name).write_bytes(data[off:off + size])
             files[name] = size
-        off += size + _pad(size, page)
+    off = end
     h["files"] = files
-    h["tail_bytes"] = len(data) - off
+    h["tail_bytes"] = max(0, len(data) - off)
     if h["tail_bytes"] > 0:
         (out / "tail").write_bytes(data[off:])   # assinatura/verity/padding após o conteúdo
     (out / "bootimg.json").write_text(json.dumps(h, indent=2), encoding="utf-8")
     return h
 
 
-def repack(outdir: str | Path, dst: str | Path) -> dict:
+def repack(outdir: str | Path, dst: str | Path, *, roots=None) -> dict:
     d = Path(outdir)
     h = json.loads((d / "bootimg.json").read_text(encoding="utf-8"))
     page = h["page_size"]
+    if not isinstance(page, int) or page < V0.size or page & (page - 1) or page > (1 << 20):
+        raise ValueError(f"page_size inválido em bootimg.json: {page!r}")
     comp = {}
     for name in ("kernel", "ramdisk", "second", "recovery_dtbo", "dtb"):
         p = d / name
         comp[name] = p.read_bytes() if p.exists() else b""
+    pathguard.check_output(dst, need_bytes=sum(len(b) for b in comp.values()) + 4 * page, roots=roots)
     hv = h["header_version"]
     header = V0.pack(
         MAGIC, len(comp["kernel"]), h["kernel_addr"], len(comp["ramdisk"]), h["ramdisk_addr"],
@@ -138,14 +168,8 @@ def inspect(path: str | Path) -> dict:
     data = Path(path).read_bytes()
     h = parse_header(data)
     page = h["page_size"]
-    off = page
-    names = ["kernel", "ramdisk", "second"] + (["recovery_dtbo"] if h["header_version"] >= 1 else []) + (["dtb"] if h["header_version"] >= 2 else [])
-    sizes = {"kernel": h["kernel_size"], "ramdisk": h["ramdisk_size"], "second": h["second_size"],
-             "recovery_dtbo": h.get("recovery_dtbo_size", 0), "dtb": h.get("dtb_size", 0)}
-    comps: dict[str, bytes] = {}
-    for n in names:
-        comps[n] = data[off:off + sizes[n]]
-        off += sizes[n] + _pad(sizes[n], page)
+    layout_, off = layout(data, h)           # ValueError se truncada / componente fora dos limites
+    comps: dict[str, bytes] = {n: data[o:o + sz] for n, o, sz in layout_}
     tail = data[off:]
     recomputed = compute_id(h["header_version"], comps["kernel"], comps["ramdisk"], comps["second"],
                             comps.get("recovery_dtbo", b""), comps.get("dtb", b""))

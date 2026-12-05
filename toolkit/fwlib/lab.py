@@ -14,7 +14,7 @@ import json
 import shutil
 from pathlib import Path
 
-from . import awimage, bootimg, detect, ext4, fixtures, fsmanifest, sparse
+from . import awimage, bootimg, detect, ext4, fixtures, fsmanifest, pathguard, sparse
 
 SCHEMA = "308os.romlab/1"
 
@@ -299,6 +299,7 @@ def lab_overlay_refusals(d: Path, base: Path, inv: dict, apk: Path) -> list[dict
 
 
 def run_lab(workdir: str | Path) -> dict:
+    pathguard.check_output(workdir, need_bytes=64 << 20)
     root = Path(workdir)
     if root.exists() and any(root.iterdir()):
         raise FileExistsError(f"workdir do laboratório precisa estar vazio: {root}")
