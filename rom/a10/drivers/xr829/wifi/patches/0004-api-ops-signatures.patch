@@ -1,0 +1,122 @@
+Subject: API: assinaturas de ops do mac80211 6.12 (stop, prepare_multicast, configure_filter, conf_tx)
+
+prepare_multicast/configure_filter perdem o argumento vif: wrappers percorrem os vifs ativos e chamam o corpo original (por vif). conf_tx ganha link_id (ignorado, sem MLO). stop ganha suspend (ignorado).
+
+diff -ruN a/wlan/sta.c b/wlan/sta.c
+--- a/wlan/sta.c
++++ b/wlan/sta.c
+@@ -199,8 +199,9 @@
+ 	return ret;
+ }
+ 
+-void xradio_stop(struct ieee80211_hw *dev)
++void xradio_stop(struct ieee80211_hw *dev, bool suspend)
+ {
++	(void)suspend; /* 308OS: argumento novo do mac80211 >= 6.x, ignorado */
+ 	struct xradio_common *hw_priv = dev->priv;
+ 	struct xradio_vif *priv = NULL;
+ 	LIST_HEAD(list);
+@@ -869,7 +870,7 @@
+ #endif
+ }
+ 
+-u64 xradio_prepare_multicast(struct ieee80211_hw *hw,
++static u64 __xradio_prepare_multicast_vif(struct ieee80211_hw *hw,
+ 			     struct ieee80211_vif *vif,
+ 			     struct netdev_hw_addr_list *mc_list)
+ {
+@@ -922,7 +923,7 @@
+ 	return netdev_hw_addr_list_count(mc_list);
+ }
+ 
+-void xradio_configure_filter(struct ieee80211_hw *hw,
++static void __xradio_configure_filter_vif(struct ieee80211_hw *hw,
+ 			     struct ieee80211_vif *vif,
+ 			     unsigned int changed_flags,
+ 			     unsigned int *total_flags,
+@@ -997,9 +998,48 @@
+ 	up(&hw_priv->scan.lock);
+ }
+ 
++/* 308OS: o mac80211 >= 5.x/6.x removeu o argumento vif de prepare_multicast e
++ * configure_filter (o fork do XR829 filtrava por vif). Aplica a cada vif ativo. */
++u64 xradio_prepare_multicast(struct ieee80211_hw *hw,
++			     struct netdev_hw_addr_list *mc_list)
++{
++	struct xradio_common *hw_priv = hw->priv;
++	struct xradio_vif *priv;
++	int i;
++
++	xradio_for_each_vif(hw_priv, priv, i) {
++		if (!priv)
++			continue;
++		__xradio_prepare_multicast_vif(hw, priv->vif, mc_list);
++	}
++	return netdev_hw_addr_list_count(mc_list);
++}
++
++void xradio_configure_filter(struct ieee80211_hw *hw,
++			     unsigned int changed_flags,
++			     unsigned int *total_flags,
++			     u64 multicast)
++{
++	struct xradio_common *hw_priv = hw->priv;
++	struct xradio_vif *priv;
++	unsigned int tf = *total_flags;
++	int i;
++
++	xradio_for_each_vif(hw_priv, priv, i) {
++		if (!priv)
++			continue;
++		tf = *total_flags;
++		__xradio_configure_filter_vif(hw, priv->vif, changed_flags, &tf, multicast);
++	}
++	*total_flags = tf & (FIF_OTHER_BSS | FIF_FCSFAIL |
++			     FIF_BCN_PRBRESP_PROMISC | FIF_PROBE_REQ);
++}
++
+ int xradio_conf_tx(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
+-		   u16 queue, const struct ieee80211_tx_queue_params *params)
++		   unsigned int link_id, u16 queue,
++		   const struct ieee80211_tx_queue_params *params)
+ {
++	(void)link_id; /* 308OS: sem MLO, sempre link 0 */
+ 	struct xradio_common *hw_priv = dev->priv;
+ 	struct xradio_vif *priv = xrwl_get_vif_from_ieee80211(vif);
+ 	int ret = 0;
+diff -ruN a/wlan/sta.h b/wlan/sta.h
+--- a/wlan/sta.h
++++ b/wlan/sta.h
+@@ -26,7 +26,7 @@
+ /* mac80211 API								*/
+ 
+ int xradio_start(struct ieee80211_hw *dev);
+-void xradio_stop(struct ieee80211_hw *dev);
++void xradio_stop(struct ieee80211_hw *dev, bool suspend);
+ int xradio_add_interface(struct ieee80211_hw *dev, struct ieee80211_vif *vif);
+ void xradio_remove_interface(struct ieee80211_hw *dev,
+ 							struct ieee80211_vif *vif);
+@@ -40,13 +40,13 @@
+ 							enum nl80211_iftype new_type,
+ 							bool p2p);
+ void xradio_configure_filter(struct ieee80211_hw *dev,
+-							struct ieee80211_vif *vif,
+ 							unsigned int changed_flags,
+ 							unsigned int *total_flags,
+ 							u64 multicast);
+ 
+ int xradio_conf_tx(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
+-				   u16 queue, const struct ieee80211_tx_queue_params *params);
++				   unsigned int link_id, u16 queue,
++				   const struct ieee80211_tx_queue_params *params);
+ int xradio_get_stats(struct ieee80211_hw *dev,
+ 					 struct ieee80211_low_level_stats *stats);
+ /* Not more a part of interface?
+@@ -68,7 +68,6 @@
+ int xradio_cancel_remain_on_channel(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+ int xradio_set_arpreply(struct ieee80211_hw *hw, struct ieee80211_vif *vif);
+ u64 xradio_prepare_multicast(struct ieee80211_hw *hw,
+-							 struct ieee80211_vif *vif,
+ 							 struct netdev_hw_addr_list *mc_list);
+ int xradio_set_pm(struct xradio_vif *priv, const struct wsm_set_pm *arg);
+ void xradio_set_data_filter(struct ieee80211_hw *hw,

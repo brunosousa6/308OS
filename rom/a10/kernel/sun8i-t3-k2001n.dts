@@ -647,19 +647,45 @@
 };
 
 /*
- * SDIO do Wi-Fi: BSP "sdc3" 1c12000 (wlan_busnum=3, DTB:7347) = &mmc3 (BSP mmc2)
- * [conf: LIVE:550,552]. Chip XR829 (SDIO ID 0a9e:2282). NAO HA DRIVER xradio/xr829
- * no mainline: este no so energiza e enumera o cartao SDIO.
- * vcc-wifi = dldo2 (vmmc), vcc-io-wifi = dldo1 (vqmmc) [conf DTB:2402-2403 + 3,3 V ao vivo].
- * wlan_hostwake = PH18 (7,18, mux 6 = EINT18; DTB:7356; gpio-242 in lo [conf]) e
- * irq "xradio_irq" (LIVE:143): a ligar ao driver quando existir.
- * Pinos PI4-PI9 mux 2 = mmc3_pins do dtsi (pinctrl-0 ja definido la).
+ * SDIO do Wi-Fi XR829 (&mmc3) -- BSP "sdc3" 1c12000 (wlan_busnum=3, DTB:7347) [conf: LIVE:550,552].
+ *
+ * TODO/NAO CONFIRMADO NA PLACA; o no fica "disabled" (nenhum driver XR829 esta no kernel;
+ * o xr829.ko de rom/a10/drivers/xr829/wifi e out-of-tree e so compilado).
+ *
+ * Fatos [conf] (docs/firmware/K2001N_HARDWARE_MATRIX.md §0.2, §6):
+ *   - SDIO ID 0A9E:2282, controlador BSP "sdc3" = 1c12000 = &mmc3, 4 bits, 50 MHz, PI4-PI9 mux 2
+ *     (mmc3_pins do dtsi do R40, mesmos pinos);
+ *   - wlan_regon (enable) = PA4, gpio-4 "wlan_regon" out hi com o Wi-Fi ativo (LIVE:293);
+ *   - wlan_hostwake = PH18, mux 6 (EINT18), gpio-242 in (LIVE:325);
+ *   - vcc-wifi = dldo2 3,3 V, vcc-io-wifi = dldo1 3,3 V, wlan_power_ext = dldo3 3,3 V (ao vivo).
+ * Fatos NAO CONFIRMADOS [nv]:
+ *   - polaridade/ordem: wifi_pwrseq usa reset-gpios ACTIVE_LOW em PA4 (reset = pino em 0), de
+ *     modo que o pino fica em 1 com o chip habilitado, o que bate com "out hi" ao vivo; o
+ *     tempo de reset (post-power-on/power-off-delay) e o clock de 32 kHz (LPO) NAO sao
+ *     conhecidos; sem eles a sequencia pode nao ser suficiente;
+ *   - a interrupcao de host-wake (PH18) so e usada se o driver for compilado com
+ *     CONFIG_XRADIO_USE_GPIO_IRQ (desligado em wifi/patches); o no filho "wifi@1" abaixo
+ *     registra o dado, mas o xr829.ko nao le DT;
+ *   - dldo1/dldo2/dldo3 como vmmc/vqmmc do Wi-Fi: atribuicao por nome do BSP, nao medida.
+ * Sem regulator-always-on novo, sem alterar nenhum regulador existente.
  */
 &mmc3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&mmc3_pins>;
 	vmmc-supply = <&reg_dldo2>;
 	vqmmc-supply = <&reg_dldo1>;
 	mmc-pwrseq = <&wifi_pwrseq>;
 	bus-width = <4>;
 	non-removable;
-	status = "okay";
+	cap-sdio-irq;
+	max-frequency = <50000000>;
+	status = "disabled";	/* 308OS 2026-12-05: desabilitado ate haver driver e sequencia de energia validados */
+
+	xr829: wifi@1 {
+		reg = <1>;
+		/* PH18 = banco H (7), pino 18; EINT18. Polaridade do wake: NAO CONFIRMADA. */
+		interrupt-parent = <&pio>;
+		interrupts = <7 18 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "host-wake";
+	};
 };

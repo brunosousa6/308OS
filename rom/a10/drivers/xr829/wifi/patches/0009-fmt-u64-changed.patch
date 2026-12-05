@@ -1,0 +1,25 @@
+Subject: fmt: changed agora e u64 (printk com %llx)
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -516,8 +516,8 @@
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+ 	if (hw_priv->bh_error) {
+-		ap_printk(XRADIO_DBG_ERROR, "%s bh_error occurs, changed=0x%0x\n",
+-			__func__, changed);
++		ap_printk(XRADIO_DBG_ERROR, "%s bh_error occurs, changed=0x%llx\n",
++			__func__, (unsigned long long)changed);
+ 		return;
+ 	}
+ 
+@@ -565,7 +565,7 @@
+ 	if (!atomic_read(&priv->enabled)) {
+ 		if (changed & ~IEEE80211_CONF_CHANGE_RETRY_LIMITS)
+ 			ap_printk(XRADIO_DBG_WARN, "%s vif(type=%d) is not enable!" \
+-					"changed=0x%x\n", __func__, vif->type, changed);
++					"changed=0x%llx\n", __func__, vif->type, (unsigned long long)changed);
+ 		up(&hw_priv->conf_lock);
+ 		return ;
+ 	}

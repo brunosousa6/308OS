@@ -1,0 +1,181 @@
+Subject: API: bss_info_changed -> vif_cfg_changed + link_info_changed (mac80211 >= 6.0)
+
+Corpo original preservado como helper comum; campos movidos para vif->cfg (aid, assoc, ssid, arp_*, ps, ibss_joined); chandef -> chanreq.oper; bloco BSS_CHANGED_NDP_FILTER (extensao do fork) desativado; .change_mac removido da tabela de ops (extensao do fork).
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -502,14 +502,14 @@
+ 	return ret;
+ }
+ 
+-void xradio_bss_info_changed(struct ieee80211_hw *dev,
++static void __xradio_bss_info_changed(struct ieee80211_hw *dev,
+ 			     struct ieee80211_vif *vif,
+-			     struct ieee80211_bss_conf *info, u32 changed)
++			     struct ieee80211_bss_conf *info, u64 changed)
+ {
+ 	struct xradio_common *hw_priv = dev->priv;
+ 	struct xradio_vif *priv = xrwl_get_vif_from_ieee80211(vif);
+ 
+-	enum nl80211_channel_type chan_type = cfg80211_get_chandef_type(&info->chandef);
++	enum nl80211_channel_type chan_type = cfg80211_get_chandef_type(&info->chanreq.oper);
+ 
+ 	int suspend_lock_state;
+ 
+@@ -594,10 +594,10 @@
+ 		int i;
+ 		ap_printk(XRADIO_DBG_MSG,
+ 			  "[STA] BSS_CHANGED_ARP_FILTER enabled: , cnt: %d\n",
+-			  info->arp_addr_cnt);
++			  vif->cfg.arp_addr_cnt);
+ 
+ 		//if (info->arp_filter_enabled) {
+-		if (info->arp_addr_cnt) {
++		if (vif->cfg.arp_addr_cnt) {
+ 			if (vif->type == NL80211_IFTYPE_STATION ||
+ 				vif->type == NL80211_IFTYPE_P2P_DEVICE)
+ 				filter.enable =
+@@ -610,10 +610,10 @@
+ 
+ 		/* Currently only one IP address is supported by firmware.
+ 		 * In case of more IPs arp filtering will be disabled. */
+-		if (info->arp_addr_cnt > 0 &&
+-		    info->arp_addr_cnt <= WSM_MAX_ARP_IP_ADDRTABLE_ENTRIES) {
+-			for (i = 0; i < info->arp_addr_cnt; i++) {
+-				filter.ipv4Address[i] = info->arp_addr_list[i];
++		if (vif->cfg.arp_addr_cnt > 0 &&
++		    vif->cfg.arp_addr_cnt <= WSM_MAX_ARP_IP_ADDRTABLE_ENTRIES) {
++			for (i = 0; i < vif->cfg.arp_addr_cnt; i++) {
++				filter.ipv4Address[i] = vif->cfg.arp_addr_list[i];
+ 				ap_printk(XRADIO_DBG_NIY,
+ 					  "[STA]addr[%d]: 0x%X\n", i,
+ 					  filter.ipv4Address[i]);
+@@ -666,6 +666,7 @@
+ 	}
+ 
+ #if IPV6_FILTERING
++#if 0 /* 308OS: BSS_CHANGED_NDP_FILTER e extensao do fork; inexistente no mac80211 do kernel */
+ 	if (changed & BSS_CHANGED_NDP_FILTER) {
+ 		int i;
+ 		struct wsm_ndp_ipv6_filter filter = { 0 };
+@@ -752,6 +753,7 @@
+ 		}
+ #endif
+ 	}
++#endif
+ #endif /*IPV6_FILTERING */
+ 
+ 	if (changed & BSS_CHANGED_BEACON_ENABLED) {
+@@ -767,12 +769,12 @@
+ #ifdef HIDDEN_SSID
+ 			if (priv->join_status != XRADIO_JOIN_STATUS_AP) {
+ 				priv->hidden_ssid = info->hidden_ssid;
+-				priv->ssid_length = info->ssid_len;
++				priv->ssid_length = vif->cfg.ssid_len;
+ 				ap_printk(XRADIO_DBG_NIY, "hidden_ssid=%d, ssid_len=%zu\n",
+-					  info->hidden_ssid, info->ssid_len);
+-				if (info->ssid_len) {
+-					memcpy(priv->ssid, info->ssid, info->ssid_len);
+-					ap_printk(XRADIO_DBG_NIY, "ssid=%s\n", info->ssid);
++					  info->hidden_ssid, vif->cfg.ssid_len);
++				if (vif->cfg.ssid_len) {
++					memcpy(priv->ssid, vif->cfg.ssid, vif->cfg.ssid_len);
++					ap_printk(XRADIO_DBG_NIY, "ssid=%s\n", vif->cfg.ssid);
+ 				}
+ 			} else
+ 				ap_printk(XRADIO_DBG_NIY, "priv->join_status=%d\n",
+@@ -796,7 +798,7 @@
+ 		priv->wep_default_key_id = -1;
+ 		wsm_unlock_tx(hw_priv);
+ 
+-		if (!info->assoc /* && !info->ibss_joined */) {
++		if (!vif->cfg.assoc /* && !vif->cfg.ibss_joined */) {
+ 			priv->cqm_link_loss_count = XRADIO_LINK_LOSS_THOLD_DEF;
+ 			priv->cqm_beacon_loss_count = XRADIO_BSS_LOSS_THOLD_DEF;
+ 			priv->cqm_tx_failure_thold = 0;
+@@ -822,7 +824,7 @@
+ 			ieee80211_connection_loss(priv->vif);
+ 		}
+ 		/* TODO: ibss_joined */
+-		if (info->assoc && priv->join_status != XRADIO_JOIN_STATUS_PASSIVE) {
++		if (vif->cfg.assoc && priv->join_status != XRADIO_JOIN_STATUS_PASSIVE) {
+ 			struct ieee80211_sta *sta = NULL;
+ 
+ #ifdef SUPPORT_HT40
+@@ -1000,7 +1002,7 @@
+ 			priv->bss_params.beaconLostCount = (priv->cqm_beacon_loss_count ?
+ 			  priv->cqm_beacon_loss_count : priv->cqm_link_loss_count);
+ 
+-			priv->bss_params.aid = info->aid;
++			priv->bss_params.aid = vif->cfg.aid;
+ 
+ 			if (priv->join_dtim_period < 1)
+ 				priv->join_dtim_period = 1;
+@@ -1237,7 +1239,7 @@
+ 	if (changed & BSS_CHANGED_PS) {
+ 		//if (info->ps_enabled == false)
+ 		//if ((dev->conf.flags & IEEE80211_CONF_PS) == 0)
+-		if (vif->bss_conf.ps == false)
++		if (vif->cfg.ps == false)
+ 			priv->powersave_mode.pmMode = WSM_PSM_ACTIVE;
+ 		//else if (info->dynamic_ps_timeout <= 0)
+ 		else if (dev->conf.dynamic_ps_timeout <= 0)
+@@ -1365,6 +1367,19 @@
+ 	up(&hw_priv->conf_lock);
+ }
+ 
++/* 308OS: o mac80211 >= 6.0 separou bss_info_changed em dois callbacks. */
++void xradio_vif_cfg_changed(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
++			    u64 changed)
++{
++	__xradio_bss_info_changed(dev, vif, &vif->bss_conf, changed);
++}
++
++void xradio_link_info_changed(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
++			      struct ieee80211_bss_conf *info, u64 changed)
++{
++	__xradio_bss_info_changed(dev, vif, info, changed);
++}
++
+ void xradio_multicast_start_work(struct work_struct *work)
+ {
+ 	struct xradio_vif *priv =
+diff -ruN a/wlan/ap.h b/wlan/ap.h
+--- a/wlan/ap.h
++++ b/wlan/ap.h
+@@ -29,9 +29,10 @@
+ void xradio_sta_notify(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
+ 		       enum sta_notify_cmd notify_cmd,
+ 		       struct ieee80211_sta *sta);
+-void xradio_bss_info_changed(struct ieee80211_hw *dev,
+-			     struct ieee80211_vif *vif,
+-			     struct ieee80211_bss_conf *info, u32 changed);
++void xradio_vif_cfg_changed(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
++			    u64 changed);
++void xradio_link_info_changed(struct ieee80211_hw *dev, struct ieee80211_vif *vif,
++			      struct ieee80211_bss_conf *info, u64 changed);
+ int xradio_ampdu_action(struct ieee80211_hw *hw,
+ 			struct ieee80211_vif *vif,
+ 			struct ieee80211_ampdu_params *params);
+diff -ruN a/wlan/main.c b/wlan/main.c
+--- a/wlan/main.c
++++ b/wlan/main.c
+@@ -283,7 +283,8 @@
+ 	.set_key           = xradio_set_key,
+ 	.set_rts_threshold = xradio_set_rts_thresholds,
+ 	.config            = xradio_config,
+-	.bss_info_changed  = xradio_bss_info_changed,
++	.vif_cfg_changed   = xradio_vif_cfg_changed,
++	.link_info_changed = xradio_link_info_changed,
+ 	.prepare_multicast = xradio_prepare_multicast,
+ 	.configure_filter  = xradio_configure_filter,
+ 	.conf_tx           = xradio_conf_tx,
+@@ -304,7 +305,6 @@
+ #ifdef CONFIG_XRADIO_TESTMODE
+ 	.testmode_cmd      = xradio_testmode_cmd,
+ #endif /* CONFIG_XRADIO_TESTMODE */
+-	.change_mac        = xradio_change_mac,
+ };
+ 
+ struct xradio_common *g_hw_priv;

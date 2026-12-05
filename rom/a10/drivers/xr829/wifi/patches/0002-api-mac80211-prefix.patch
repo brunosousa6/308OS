@@ -1,0 +1,470 @@
+Subject: API: mac80211_* (fork privado) -> ieee80211_* (mac80211 do kernel)
+
+Renomeia as chamadas ao mac80211 em wlan/ (prefixo do fork privado removido). Simbolos sem equivalente no kernel sao tratados nos patches seguintes.
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -87,7 +87,7 @@
+ 	}
+ 	entry->status = XRADIO_LINK_HARD;
+ 	while ((skb = skb_dequeue(&entry->rx_queue)))
+-		mac80211_rx_irqsafe(priv->hw, skb);
++		ieee80211_rx_irqsafe(priv->hw, skb);
+ 	spin_unlock_bh(&priv->ps_state_lock);
+ 
+ #ifdef AP_AGGREGATE_FW_FIX
+@@ -274,7 +274,7 @@
+ 	ap_printk(XRADIO_DBG_MSG, "%s mcast: %s.\n", __func__,
+ 		      aid0_bit_set ? "ena" : "dis");
+ 
+-	skb = mac80211_beacon_get_tim(priv->hw, priv->vif, &tim_offset,
++	skb = ieee80211_beacon_get_tim(priv->hw, priv->vif, &tim_offset,
+ 				&tim_length);
+ 	if (!skb) {
+ 		__xradio_flush(hw_priv, true, priv->if_id);
+@@ -819,7 +819,7 @@
+ 			priv->join_status == XRADIO_JOIN_STATUS_PASSIVE) {
+ 			changed &= ~BSS_CHANGED_ASSOC;
+ 			ap_printk(XRADIO_DBG_WARN, "BSS_CHANGED_ASSOC but driver is unjoined.\n");
+-			mac80211_connection_loss(priv->vif);
++			ieee80211_connection_loss(priv->vif);
+ 		}
+ 		/* TODO: ibss_joined */
+ 		if (info->assoc && priv->join_status != XRADIO_JOIN_STATUS_PASSIVE) {
+@@ -837,7 +837,7 @@
+ 
+ 			rcu_read_lock();
+ 			if (info->bssid)
+-				sta = mac80211_find_sta(vif, info->bssid);
++				sta = ieee80211_find_sta(vif, info->bssid);
+ 			if (sta) {
+ 				/* TODO:COMBO:Change this once
+ 				 * mac80211 changes are available */
+@@ -1630,11 +1630,11 @@
+ 
+ #endif
+ 
+-	frame.skb = mac80211_proberesp_get(priv->hw, priv->vif);
++	frame.skb = ieee80211_proberesp_get(priv->hw, priv->vif);
+ 	if (frame.skb == NULL) {
+-		frame.skb = mac80211_proberesp_ext_get(priv->hw, priv->vif);
++		frame.skb = ieee80211_proberesp_ext_get(priv->hw, priv->vif);
+ 		if (frame.skb == NULL) {
+-			ap_printk(XRADIO_DBG_ERROR, "mac80211_proberesp_ext_get frame.skb is null");
++			ap_printk(XRADIO_DBG_ERROR, "ieee80211_proberesp_ext_get frame.skb is null");
+ 			return -ENOMEM;
+ 		}
+ 	}
+@@ -1723,7 +1723,7 @@
+ 	};
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+-	frame.skb = mac80211_pspoll_get(priv->hw, priv->vif);
++	frame.skb = ieee80211_pspoll_get(priv->hw, priv->vif);
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+ 	ret = wsm_set_template_frame(xrwl_vifpriv_to_hwpriv(priv),
+@@ -1741,7 +1741,7 @@
+ 	};
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+-	frame.skb = mac80211_nullfunc_get(priv->hw, priv->vif, false);
++	frame.skb = ieee80211_nullfunc_get(priv->hw, priv->vif, false);
+ 
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+diff -ruN a/wlan/main.c b/wlan/main.c
+--- a/wlan/main.c
++++ b/wlan/main.c
+@@ -755,7 +755,7 @@
+ 	xradio_dbg(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+ 	/* Alloc ieee_802.11 hw and xradio_common struct. */
+-	hw = mac80211_alloc_hw(hw_priv_data_len, &xradio_ops);
++	hw = ieee80211_alloc_hw(hw_priv_data_len, &xradio_ops);
+ 	if (!hw)
+ 		return NULL;
+ 	hw_priv = hw->priv;
+@@ -937,7 +937,7 @@
+ 
+ 	if (unlikely(xradio_queue_stats_init(&hw_priv->tx_queue_stats,
+ 			WLAN_LINK_ID_MAX, xradio_skb_dtor, hw_priv))) {
+-		mac80211_free_hw(hw);
++		ieee80211_free_hw(hw);
+ 		return NULL;
+ 	}
+ 	for (i = 0; i < AC_QUEUE_NUM; ++i) {
+@@ -947,7 +947,7 @@
+ 			for (; i > 0; i--)
+ 				xradio_queue_deinit(&hw_priv->tx_queue[i - 1]);
+ 			xradio_queue_stats_deinit(&hw_priv->tx_queue_stats);
+-			mac80211_free_hw(hw);
++			ieee80211_free_hw(hw);
+ 			return NULL;
+ 		}
+ 	}
+@@ -1015,7 +1015,7 @@
+ 		g_hw_priv = hw_priv;
+ 		return hw;
+ 	} else {		/*error:didn't release hw_priv last time. */
+-		mac80211_free_hw(hw);
++		ieee80211_free_hw(hw);
+ 		xradio_dbg(XRADIO_DBG_ERROR, "g_hw_priv is not NULL @ %p!\n", g_hw_priv);
+ 		return NULL;
+ 	}
+@@ -1064,7 +1064,7 @@
+ 	wsm_deinit_release_buffer(hw_priv);
+ #endif
+ 	/* unsigned int i; */
+-	mac80211_free_hw(dev);
++	ieee80211_free_hw(dev);
+ 	g_hw_priv = NULL;
+ }
+ 
+@@ -1075,7 +1075,7 @@
+ 	xradio_dbg(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+ 	SET_IEEE80211_DEV(dev, hw_priv->pdev);
+-	err = mac80211_register_hw(dev);
++	err = ieee80211_register_hw(dev);
+ 	if (err) {
+ 		xradio_dbg(XRADIO_DBG_ERROR, "Cannot register device (%d).\n", err);
+ 		return err;
+@@ -1106,7 +1106,7 @@
+ #endif
+ 
+ 	if (wiphy_dev(dev->wiphy)) {
+-		mac80211_unregister_hw(dev);
++		ieee80211_unregister_hw(dev);
+ 		SET_IEEE80211_DEV(dev, NULL);
+ 		xradio_debug_release_common(hw_priv);
+ 	}
+@@ -1150,7 +1150,7 @@
+ 		if (!priv)
+ 			continue;
+ 		if (priv->join_status == XRADIO_JOIN_STATUS_STA) {
+-			mac80211_connection_loss(priv->vif);
++			ieee80211_connection_loss(priv->vif);
+ 			msleep(200);
+ 		} else if (priv->join_status == XRADIO_JOIN_STATUS_AP) {
+ 			wsm_send_disassoc_to_self(hw_priv, priv);
+@@ -1208,7 +1208,7 @@
+ 			"to plat_device failed\n", __func__);
+ 		goto exit;
+ 	}
+-	ret = mac80211_ifdev_move(hw_priv->hw, &hw_priv->plat_device->dev, 0);
++	ret = ieee80211_ifdev_move(hw_priv->hw, &hw_priv->plat_device->dev, 0);
+ 	if (ret < 0) {
+ 		xradio_dbg(XRADIO_DBG_ERROR,
+ 			"%s:net_device move parent"
+@@ -1241,7 +1241,7 @@
+ 		goto exit;
+ 	}
+ 	SET_IEEE80211_DEV(hw_priv->hw, hw_priv->pdev);
+-	ret = mac80211_ifdev_move(hw_priv->hw, hw_priv->pdev, 1);
++	ret = ieee80211_ifdev_move(hw_priv->hw, hw_priv->pdev, 1);
+ 	if (ret < 0) {
+ 		xradio_dbg(XRADIO_DBG_ERROR,
+ 			"%s:net_device move parent to sdio failed\n", __func__);
+@@ -1342,11 +1342,11 @@
+ 	hw_priv->hw->wiphy->max_scan_ie_len = IEEE80211_MAX_DATA_LEN;
+ #endif
+ 	/*
+-	 * Restart umac, use mac80211_restart_hw.
++	 * Restart umac, use ieee80211_restart_hw.
+ 	 * Use xradio_register_common may cause umac scan sync problems.
+ 	 */
+ 	if (!ret) {
+-		mac80211_restart_hw(hw_priv->hw);
++		ieee80211_restart_hw(hw_priv->hw);
+ 	}
+ 
+ 	/*
+@@ -1358,7 +1358,7 @@
+ 		spin_lock_bh(&queue->lock);
+ 		if (queue->tx_locked_cnt > 0) {
+ 			queue->tx_locked_cnt = 0;
+-			mac80211_wake_queue(hw_priv->hw, queue->queue_id);
++			ieee80211_wake_queue(hw_priv->hw, queue->queue_id);
+ 		}
+ 		spin_unlock_bh(&queue->lock);
+ 	}
+diff -ruN a/wlan/pm.c b/wlan/pm.c
+--- a/wlan/pm.c
++++ b/wlan/pm.c
+@@ -800,7 +800,7 @@
+ 				__func__, atomic_read(&hw_priv->suspend_state));
+ 		/*
+ 		 * xradio_wow_suspend failed last time, and xradio_wow_resume is called
+-		 * by mac80211_reconfig in umac. return 1 to do hw restart.
++		 * by ieee80211_reconfig in umac. return 1 to do hw restart.
+ 		 */
+ 		return 1;
+ 	}
+diff -ruN a/wlan/queue.c b/wlan/queue.c
+--- a/wlan/queue.c
++++ b/wlan/queue.c
+@@ -24,7 +24,7 @@
+ 	if (queue->tx_locked_cnt++ == 0) {
+ 		txrx_printk(XRADIO_DBG_MSG, "[TX] Queue %d is locked.\n",
+ 				queue->queue_id);
+-		mac80211_stop_queue(stats->hw_priv->hw, queue->queue_id);
++		ieee80211_stop_queue(stats->hw_priv->hw, queue->queue_id);
+ 		DBG_INT_ADD(queue_lock_cnt);
+ 	}
+ }
+@@ -36,7 +36,7 @@
+ 	if (--queue->tx_locked_cnt == 0) {
+ 		txrx_printk(XRADIO_DBG_MSG, "[TX] Queue %d is unlocked.\n",
+ 				queue->queue_id);
+-		mac80211_wake_queue(stats->hw_priv->hw, queue->queue_id);
++		ieee80211_wake_queue(stats->hw_priv->hw, queue->queue_id);
+ 	}
+ }
+ 
+diff -ruN a/wlan/scan.c b/wlan/scan.c
+--- a/wlan/scan.c
++++ b/wlan/scan.c
+@@ -240,9 +240,9 @@
+ 		return -EBUSY;
+ 	}
+ 
+-	frame.skb = mac80211_probereq_data_get(hw, vif, NULL, 0, req->ie, req->ie_len);
++	frame.skb = ieee80211_probereq_data_get(hw, vif, NULL, 0, req->ie, req->ie_len);
+ 	if (!frame.skb) {
+-		scan_printk(XRADIO_DBG_ERROR, "%s: mac80211_probereq_get failed!\n",
++		scan_printk(XRADIO_DBG_ERROR, "%s: ieee80211_probereq_get failed!\n",
+ 			__func__);
+ 		atomic_set(&hw_priv->suspend_lock_state, XRADIO_SUSPEND_LOCK_IDEL);
+ 		return -ENOMEM;
+@@ -439,10 +439,10 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	frame.skb = mac80211_probereq_data_get(hw, priv->vif, NULL, 0,
++	frame.skb = ieee80211_probereq_data_get(hw, priv->vif, NULL, 0,
+ 			ies->ie[0], ies->len[0]);
+ 	if (!frame.skb) {
+-		scan_printk(XRADIO_DBG_ERROR, "%s: mac80211_probereq_get failed!\n",
++		scan_printk(XRADIO_DBG_ERROR, "%s: ieee80211_probereq_get failed!\n",
+ 			__func__);
+ 		return -ENOMEM;
+ 	}
+@@ -706,9 +706,9 @@
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 0))
+ 		memset(&info, 0, sizeof(info));
+ 		info.aborted = hw_priv->scan.status ? 1 : 0;
+-		mac80211_scan_completed(hw_priv->hw, &info);
++		ieee80211_scan_completed(hw_priv->hw, &info);
+ #else
+-		mac80211_scan_completed(hw_priv->hw, hw_priv->scan.status ? 1 : 0);
++		ieee80211_scan_completed(hw_priv->hw, hw_priv->scan.status ? 1 : 0);
+ #endif
+ 		up(&hw_priv->scan.lock);
+ #ifdef SCAN_FAILED_WORKAROUND_OF_FW_EXCEPTION
+@@ -1170,7 +1170,7 @@
+ #ifdef ROAM_OFFLOAD
+ 	} else if (hw_priv->auto_scanning) {
+ 		hw_priv->auto_scanning = 0;
+-		mac80211_sched_scan_results(hw_priv->hw);
++		ieee80211_sched_scan_results(hw_priv->hw);
+ #endif /*ROAM_OFFLOAD*/
+ 	}
+ }
+@@ -1210,7 +1210,7 @@
+ 		hw_priv->enable_advance_scan = false;
+ 		wsm_unlock_tx(hw_priv);
+ 		up(&hw_priv->conf_lock);
+-		mac80211_scan_completed(hw_priv->hw,
++		ieee80211_scan_completed(hw_priv->hw,
+ 				 hw_priv->scan.status ? true : false);
+ 		up(&hw_priv->scan.lock);
+ 	}
+diff -ruN a/wlan/sta.c b/wlan/sta.c
+--- a/wlan/sta.c
++++ b/wlan/sta.c
+@@ -306,7 +306,7 @@
+ 	if (XRADIO_POWEROFF_SUSP == atomic_read(&hw_priv->suspend_state)) {
+ 		sta_printk(XRADIO_DBG_WARN, "%s: driver has not finish resume "
+ 			"from poweroff standby\n", __func__);
+-		/*we do nothing because mac80211_restart_hw will do it again.*/
++		/*we do nothing because ieee80211_restart_hw will do it again.*/
+ 		return 0;
+ 	}
+ #endif
+@@ -1418,7 +1418,7 @@
+ {
+ #if 0
+ 	int err;
+-	err = mac80211_set_rts_thresholds(hw, value);
++	err = ieee80211_set_rts_thresholds(hw, value);
+ 	return err;
+ #endif
+ 
+@@ -1692,7 +1692,7 @@
+ 		queue_delayed_work(hw_priv->spare_workqueue, &hw_priv->rem_chan_timeout,
+ 				   duration * HZ / 1000);
+ 		priv->join_status = XRADIO_JOIN_STATUS_MONITOR;
+-		mac80211_ready_on_channel(hw);
++		ieee80211_ready_on_channel(hw);
+ 	} else {
+ 		hw_priv->roc_if_id = -1;
+ 		up(&hw_priv->conf_lock);
+@@ -1903,7 +1903,7 @@
+ 					NL80211_CQM_RSSI_THRESHOLD_EVENT_LOW :
+ 					NL80211_CQM_RSSI_THRESHOLD_EVENT_HIGH;
+ 				sta_printk(XRADIO_DBG_NIY, "[CQM] RSSI event: %d", rcpiRssi);
+-				mac80211_cqm_rssi_notify(priv->vif, cqm_evt, rcpiRssi, GFP_KERNEL);
++				ieee80211_cqm_rssi_notify(priv->vif, cqm_evt, rcpiRssi, GFP_KERNEL);
+ 				break;
+ 			}
+ 		case WSM_EVENT_BT_INACTIVE:
+@@ -1991,7 +1991,7 @@
+ 								    IEEE80211_STYPE_DEAUTH);
+ 				deauth->u.deauth.reason_code = WLAN_REASON_DEAUTH_LEAVING;
+ 				deauth->seq_ctrl = 0;
+-				mac80211_rx_irqsafe(priv->hw, skb);
++				ieee80211_rx_irqsafe(priv->hw, skb);
+ 				sta_printk(XRADIO_DBG_WARN, "Inactivity Deauth Frame sent" \
+ 					   " for MAC SA %pM and DA %pM\n",
+ 					   deauth->sa, deauth->da);
+@@ -2081,7 +2081,7 @@
+ 	  container_of(work, struct xradio_vif, connection_loss_work.work);
+ 	sta_printk(XRADIO_DBG_ERROR, "[CQM] if%d Reporting connection loss.\n",
+ 		   priv->if_id);
+-	mac80211_connection_loss(priv->vif);
++	ieee80211_connection_loss(priv->vif);
+ }
+ 
+ void xradio_tx_failure_work(struct work_struct *work)
+@@ -2289,7 +2289,7 @@
+ 		wsm_unlock_tx(hw_priv);
+ 		LOG_FILE(1, "xradio_offchannel_work error\n");
+ 		/*up(&hw_priv->scan.lock);*/
+-		mac80211_connection_loss(priv->vif);
++		ieee80211_connection_loss(priv->vif);
+ 		sta_printk(XRADIO_DBG_ERROR, "lock %d\n", hw_priv->scan.lock.count);
+ 
+ 		return;
+@@ -3190,7 +3190,7 @@
+ 	struct xradio_common *hw_priv =
+ 		container_of(work, struct xradio_common, rem_chan_timeout.work);
+ 	xradio_cancel_rem_chan(hw_priv);
+-	mac80211_remain_on_channel_expired(hw_priv->hw);
++	ieee80211_remain_on_channel_expired(hw_priv->hw);
+ }
+ 
+ const u8 *xradio_get_ie(u8 *start, size_t len, u8 ie)
+diff -ruN a/wlan/txrx.c b/wlan/txrx.c
+--- a/wlan/txrx.c
++++ b/wlan/txrx.c
+@@ -1830,7 +1830,7 @@
+ 
+ #if defined(CONFIG_XRADIO_USE_EXTENSIONS)
+ 	if (tid_update && sta)
+-		mac80211_sta_set_buffered(sta,
++		ieee80211_sta_set_buffered(sta,
+ 				t.txpriv.tid, true);
+ #endif /* CONFIG_XRADIO_USE_EXTENSIONS */
+ 
+@@ -1871,7 +1871,7 @@
+ 		goto done;
+ 
+ 	rcu_read_lock();
+-	sta = mac80211_find_sta(priv->vif, pspoll->ta);
++	sta = ieee80211_find_sta(priv->vif, pspoll->ta);
+ 	if (sta) {
+ 		struct xradio_sta_priv *sta_priv;
+ 		sta_priv = (struct xradio_sta_priv *)&sta->drv_priv;
+@@ -2531,9 +2531,9 @@
+ 		if (!still_buffered && tid < XRADIO_MAX_TID) {
+ 			hdr = (struct ieee80211_hdr *) skb->data;
+ 			rcu_read_lock();
+-			sta = mac80211_find_sta(priv->vif, hdr->addr1);
++			sta = ieee80211_find_sta(priv->vif, hdr->addr1);
+ 			if (sta) {
+-				mac80211_sta_set_buffered(sta, tid, false);
++				ieee80211_sta_set_buffered(sta, tid, false);
+ 				xradio_set_skb_eosp(skb);
+ 			}
+ 			rcu_read_unlock();
+@@ -2558,7 +2558,7 @@
+ 	}
+ 	if (likely(!xradio_is_itp(hw_priv))) {
+ 		down(&hw_priv->dtor_lock);
+-		mac80211_tx_status(hw_priv->hw, skb);
++		ieee80211_tx_status(hw_priv->hw, skb);
+ 		up(&hw_priv->dtor_lock);
+ 	}
+ }
+@@ -3211,10 +3211,10 @@
+ 			skb_queue_tail(&entry->rx_queue, skb);
+ 			txrx_printk(XRADIO_DBG_WARN, "***skb_queue_tail\n");
+ 		} else
+-			mac80211_rx_irqsafe(priv->hw, skb);
++			ieee80211_rx_irqsafe(priv->hw, skb);
+ 		spin_unlock_bh(&priv->ps_state_lock);
+ 	} else {
+-		mac80211_rx_irqsafe(priv->hw, skb);
++		ieee80211_rx_irqsafe(priv->hw, skb);
+ 	}
+ 	*skb_p = NULL;
+ 	PERF_INFO_STAMP(&upper_rx_time, &mac_rx, upper_rx_size);
+diff -ruN a/wlan/wsm.c b/wlan/wsm.c
+--- a/wlan/wsm.c
++++ b/wlan/wsm.c
+@@ -1390,7 +1390,7 @@
+ 					   (sta_asleep_mask & mask) ? 1 : 0,
+ 					    priv->link_id_db[i].mac);
+ 				rcu_read_lock();
+-				sta = mac80211_find_sta(priv->vif, priv->link_id_db[i].mac);
++				sta = ieee80211_find_sta(priv->vif, priv->link_id_db[i].mac);
+ 				if (!sta) {
+ 					wsm_printk(XRADIO_DBG_MSG,
+ 						   "WRBC - could not find sta %pM\n",
+@@ -1561,7 +1561,7 @@
+ 				memcpy(deauth->bssid, priv->vif->addr, ETH_ALEN);
+ 				deauth->seq_ctrl = 0;
+ 				deauth->u.deauth.reason_code = WLAN_REASON_DEAUTH_LEAVING;
+-				mac80211_rx_irqsafe(priv->hw, skb);
++				ieee80211_rx_irqsafe(priv->hw, skb);
+ 			}
+ 		}
+ 	} else if (priv->join_status == XRADIO_JOIN_STATUS_STA) {
+@@ -1584,7 +1584,7 @@
+ 		memcpy(deauth->bssid, priv->join_bssid, ETH_ALEN);
+ 		deauth->seq_ctrl = 0;
+ 		deauth->u.deauth.reason_code = WLAN_REASON_DEAUTH_LEAVING;
+-		mac80211_rx_irqsafe(priv->hw, skb);
++		ieee80211_rx_irqsafe(priv->hw, skb);
+ 		priv->setbssparams_done = false;
+ 	}
+ }
+@@ -1618,7 +1618,7 @@
+ 				disassoc->seq_ctrl = 0;
+ 				disassoc->u.disassoc.reason_code =
+ 				      WLAN_REASON_DISASSOC_STA_HAS_LEFT;
+-				mac80211_rx_irqsafe(priv->hw, skb);
++				ieee80211_rx_irqsafe(priv->hw, skb);
+ 			}
+ 		}
+ 	} else if (priv->join_status == XRADIO_JOIN_STATUS_STA) {
+@@ -1642,7 +1642,7 @@
+ 		disassoc->seq_ctrl = 0;
+ 		disassoc->u.disassoc.reason_code =
+ 		     WLAN_REASON_DISASSOC_DUE_TO_INACTIVITY;
+-		mac80211_rx_irqsafe(priv->hw, skb);
++		ieee80211_rx_irqsafe(priv->hw, skb);
+ 		priv->setbssparams_done = false;
+ 	}
+ }
+@@ -2974,7 +2974,7 @@
+ 					if (!hw_priv->beacon_bkp)
+ 						hw_priv->beacon_bkp = \
+ 						skb_copy(hw_priv->beacon, GFP_ATOMIC);
+-					mac80211_rx_irqsafe(hw_priv->hw, hw_priv->beacon);
++					ieee80211_rx_irqsafe(hw_priv->hw, hw_priv->beacon);
+ 					hw_priv->beacon = hw_priv->beacon_bkp;
+ 
+ 					hw_priv->beacon_bkp = NULL;

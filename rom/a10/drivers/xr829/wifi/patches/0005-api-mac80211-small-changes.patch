@@ -1,0 +1,159 @@
+Subject: API: pequenas mudancas do mac80211/cfg80211 (HT_OPERATION, get_random_u32, tx_status_ni, beacon_get link_id, sta->deflink, nullfunc link_id, chanreq)
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -844,13 +844,13 @@
+ 				/* TODO:COMBO:Change this once
+ 				 * mac80211 changes are available */
+ 				SYS_BUG(!hw_priv->channel);
+-				hw_priv->ht_info.ht_cap = sta->ht_cap;
++				hw_priv->ht_info.ht_cap = sta->deflink.ht_cap;
+ 				priv->bss_params.operationalRateSet =
+ 				  __cpu_to_le32(xradio_rate_mask_to_wsm(hw_priv,
+-						sta->supp_rates[hw_priv->channel->band]));
++						sta->deflink.supp_rates[hw_priv->channel->band]));
+ 				hw_priv->ht_info.channel_type   = chan_type;
+ 				hw_priv->ht_info.operation_mode = info->ht_operation_mode;
+-				priv->oper_rates = sta->supp_rates[hw_priv->channel->band];
++				priv->oper_rates = sta->deflink.supp_rates[hw_priv->channel->band];
+ 			} else {
+ 				ap_printk(XRADIO_DBG_NIY, "BSS_CHANGED_ASSOC no sta.\n");
+ 				memset(&hw_priv->ht_info, 0, sizeof(hw_priv->ht_info));
+@@ -1530,7 +1530,7 @@
+ 
+ #endif
+ 
+-	frame.skb = ieee80211_beacon_get(priv->hw, priv->vif);
++	frame.skb = ieee80211_beacon_get(priv->hw, priv->vif, 0);
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+ 
+@@ -1538,7 +1538,7 @@
+ 	ies = mgmt->u.beacon.variable;
+ 	ies_len = frame.skb->len - (u32) (ies - (u8 *) mgmt);
+ 
+-	ht_info = (u8 *)cfg80211_find_ie(WLAN_EID_HT_INFORMATION, ies, ies_len);
++	ht_info = (u8 *)cfg80211_find_ie(WLAN_EID_HT_OPERATION, ies, ies_len);
+ 	if (ht_info) {
+ 		/* Enable RIFS */
+ 		ht_info[3] |= 8;
+@@ -1756,7 +1756,7 @@
+ 	};
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+-	frame.skb = ieee80211_nullfunc_get(priv->hw, priv->vif, false);
++	frame.skb = ieee80211_nullfunc_get(priv->hw, priv->vif, -1, false);
+ 
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+@@ -1811,7 +1811,7 @@
+ 	struct ieee80211_bss_conf *conf = &priv->vif->bss_conf;
+ 	struct xradio_common *hw_priv = xrwl_vifpriv_to_hwpriv(priv);
+ 
+-	enum nl80211_channel_type chan_type = cfg80211_get_chandef_type(&conf->chandef);
++	enum nl80211_channel_type chan_type = cfg80211_get_chandef_type(&conf->chanreq.oper);
+ #ifdef SUPPORT_HT40
+ 
+ 	struct ieee80211_supported_band *sband;
+@@ -1936,7 +1936,7 @@
+ 
+ #ifndef HIDDEN_SSID
+ 	/* Get SSID */
+-	skb = ieee80211_beacon_get(priv->hw, priv->vif);
++	skb = ieee80211_beacon_get(priv->hw, priv->vif, 0);
+ 	if (SYS_WARN(!skb)) {
+ 		ap_printk(XRADIO_DBG_ERROR, "%s, ieee80211_beacon_get failed\n",
+ 			  __func__);
+@@ -2299,14 +2299,14 @@
+ 	};
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+-	skb = ieee80211_beacon_get(priv->hw, priv->vif);
++	skb = ieee80211_beacon_get(priv->hw, priv->vif, 0);
+ 	if (SYS_WARN(!skb))
+ 		return;
+ 
+ 	mgmt = (void *)skb->data;
+ 	ies = mgmt->u.beacon.variable;
+ 	ies_len = skb->len - (u32)(ies - (u8 *)mgmt);
+-	ht_info = (u8 *)cfg80211_find_ie(WLAN_EID_HT_INFORMATION, ies, ies_len);
++	ht_info = (u8 *)cfg80211_find_ie(WLAN_EID_HT_OPERATION, ies, ies_len);
+ 	if (ht_info && priv->ht_info == HT_INFO_MASK) {
+ 		ht_info[HT_INFO_OFFSET] |= 0x11;
+ 		update_ie.ies = ht_info;
+diff -ruN a/wlan/sta.c b/wlan/sta.c
+--- a/wlan/sta.c
++++ b/wlan/sta.c
+@@ -135,7 +135,7 @@
+ 	    WSM_BEACON_FILTER_IE_NO_LONGER_PRESENT |
+ 	    WSM_BEACON_FILTER_IE_HAS_APPEARED;
+ 
+-	priv->bf_table.entry[2].ieId = WLAN_EID_HT_INFORMATION;
++	priv->bf_table.entry[2].ieId = WLAN_EID_HT_OPERATION;
+ 	priv->bf_table.entry[2].actionFlags =
+ 	    WSM_BEACON_FILTER_IE_HAS_CHANGED |
+ 	    WSM_BEACON_FILTER_IE_NO_LONGER_PRESENT |
+@@ -315,7 +315,7 @@
+ 	/*
+ 	sta_printk(XRADIO_DBG_NIY, "%s: vif_type=%d, p2p=%d, ch=%d, addr=%pM\n",
+ 		   __func__, vif->type, vif->p2p,
+-		   vif->bss_conf.chandef.chan->hw_value, vif->addr);
++		   vif->bss_conf.chanreq.oper.chan->hw_value, vif->addr);
+ 	*/
+ 	suspend_lock_state = atomic_cmpxchg(&hw_priv->suspend_lock_state,
+ 								XRADIO_SUSPEND_LOCK_IDEL, XRADIO_SUSPEND_LOCK_OTHERS);
+@@ -742,7 +742,7 @@
+ 		.entry[0].oui[1] = 0x6F,
+ 		.entry[0].oui[2] = 0x9A,
+ 
+-		.entry[1].ieId = WLAN_EID_HT_INFORMATION,
++		.entry[1].ieId = WLAN_EID_HT_OPERATION,
+ 		.entry[1].actionFlags = WSM_BEACON_FILTER_IE_HAS_CHANGED |
+ 		    WSM_BEACON_FILTER_IE_NO_LONGER_PRESENT |
+ 		    WSM_BEACON_FILTER_IE_HAS_APPEARED,
+@@ -2480,9 +2480,9 @@
+ 		join.PhyModeCfg.Reserved    = 0;
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 10, 0))
+-			bss_ht_info_ie = ieee80211_bss_get_ie(bss, WLAN_EID_HT_INFORMATION);
++			bss_ht_info_ie = ieee80211_bss_get_ie(bss, WLAN_EID_HT_OPERATION);
+ #else
+-			bss_ht_info_ie = cfg80211_find_ie(WLAN_EID_HT_INFORMATION,
++			bss_ht_info_ie = cfg80211_find_ie(WLAN_EID_HT_OPERATION,
+ 			bss->information_elements,
+ 			bss->len_information_elements);
+ #endif
+diff -ruN a/wlan/txrx.c b/wlan/txrx.c
+--- a/wlan/txrx.c
++++ b/wlan/txrx.c
+@@ -279,7 +279,7 @@
+ 		memmove(ht_ie, (ht_ie + ht_len), move_len);
+ 		skb_trim(skb, skb->len - ht_len);
+ 		ies_len = skb->len - (ies - (u8 *)(skb->data));
+-		ht_ie = (u8 *)xradio_get_ie(ies, ies_len, WLAN_EID_HT_INFORMATION);
++		ht_ie = (u8 *)xradio_get_ie(ies, ies_len, WLAN_EID_HT_OPERATION);
+ 		if (ht_ie) {
+ 			ht_len   = *(ht_ie + 1) + 2;
+ 			move_len = (ies + ies_len) - (ht_ie + ht_len);
+@@ -2558,7 +2558,7 @@
+ 	}
+ 	if (likely(!xradio_is_itp(hw_priv))) {
+ 		down(&hw_priv->dtor_lock);
+-		ieee80211_tx_status(hw_priv->hw, skb);
++		ieee80211_tx_status_ni(hw_priv->hw, skb);
+ 		up(&hw_priv->dtor_lock);
+ 	}
+ }
+diff -ruN a/wlan/wsm.c b/wlan/wsm.c
+--- a/wlan/wsm.c
++++ b/wlan/wsm.c
+@@ -3314,7 +3314,7 @@
+ #if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 10, 0))
+ 				(random32() & 0xFFFF);
+ #else
+-				(get_random_int() & 0xFFFF);
++				(get_random_u32() & 0xFFFF);
+ #endif
+ 		if (score < best && (winner < 0 || i != 3)) {
+ 			best = score;

@@ -1,0 +1,65 @@
+Subject: plat: remove dependencias do BSP Allwinner e do fork umac/ (get_custom_mac_address, ieee80211_init/exit)
+
+get_custom_mac_address (sunxi_addr) vira stub -ENODEV; ieee80211_init/exit (fork umac/) removidos de wlan_init.c.
+
+diff -ruN a/wlan/main.c b/wlan/main.c
+--- a/wlan/main.c
++++ b/wlan/main.c
+@@ -611,7 +611,14 @@
+ }
+ 
+ 
+-extern int get_custom_mac_address(int fmt, char *name, char *addr);
++/* 308OS: get_custom_mac_address() e do modulo sunxi_addr (BSP Allwinner 3.10/5.15 "addr_mgt"),
++ * inexistente no kernel mainline. Stub: sem MAC do sistema; o driver cai no MAC do efuse do
++ * chip e, na falta, no MAC aleatorio. (MAC via DT/NVMEM: nao implementado.) */
++static inline int get_custom_mac_address(int fmt, char *name, char *addr)
++{
++	(void)fmt; (void)name; (void)addr;
++	return -ENODEV;
++}
+ 
+ static void xradio_get_mac_addrs(struct xradio_common *hw_priv, u8 *macaddr)
+ {
+diff -ruN a/wlan/wlan_init.c b/wlan/wlan_init.c
+--- a/wlan/wlan_init.c
++++ b/wlan/wlan_init.c
+@@ -24,8 +24,7 @@
+ extern int  xradio_core_init(void);
+ extern void xradio_core_deinit(void);
+ 
+-extern int  __init ieee80211_init(void);
+-extern void ieee80211_exit(void);
++/* 308OS: ieee80211_init/exit eram do fork umac/; o mac80211 do kernel se inicializa sozinho. */
+ extern int  __init xradio_core_entry(void);
+ extern void xradio_core_exit(void);
+ 
+@@ -41,12 +40,6 @@
+ {
+ 	int ret = 0;
+ 	printk(KERN_ERR "======== XRADIO WIFI OPEN ========\n");
+-	ret = ieee80211_init();
+-	if (ret) {
+-		printk(KERN_ERR "ieee80211_init failed (%d)!\n", ret);
+-		goto ieee80211_fail;
+-	}
+-
+ 	ret = xradio_core_entry();
+ 	if (ret) {
+ 		printk(KERN_ERR "xradio_core_entry failed (%d)!\n", ret);
+@@ -72,7 +65,6 @@
+ core_init_fail:
+ 	xradio_core_exit();
+ core_entry_fail:
+-	ieee80211_exit();
+ ieee80211_fail:
+ 	return ret;
+ }
+@@ -89,7 +81,6 @@
+ #endif
+ exit_end:
+ 	xradio_core_exit();
+-	ieee80211_exit();
+ 	printk(KERN_ERR "======== XRADIO WIFI CLOSE ========\n");
+ }
+ 

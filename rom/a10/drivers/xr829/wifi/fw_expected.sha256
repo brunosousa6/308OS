@@ -1,0 +1,9 @@
+# SHA-256 dos blobs XR829 da firmware NWD K2001N_LTDZ_S212101.20230220.092923
+# (copia local extraida: C:/308OS/firmware/extracted/S212101/system/etc/firmware/, fora do Git).
+# So os HASHES sao versionados; os blobs NUNCA. Medidos em 2026-12-05.
+4912ad59f8fcdadba8c10f2ace82f5dce3a4ac37d5e03e5cb814656ce53efff5  boot_xr829.bin
+6dd2af4e57dd5471033b12e19a4c88aa0bb78e0933bf2e273b40505a581ec0e4  etf_xr829.bin
+f54044a0878a4cf5cc2198e23fb8e071af2460bb49e9b5a77d99c8299d087536  fw_xr829.bin
+ff6d4bbc387c4c3430d3d066aed11c593c73034306a2af5cba4507a938a5b303  fw_xr829_bt.bin
+219462466f3202b0f978bc6bb85141ddb1b00e10d5e7cd997a9ec83c4d25df63  fw_xr829_bt_sco_hci_uart.bin
+a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd  sdd_xr829.bin

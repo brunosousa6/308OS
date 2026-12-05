@@ -1,0 +1,189 @@
+Subject: API: substitui APIs privadas do fork umac/ (ifdev_move, probereq_data_get, proberesp_ext_get, qosnullfunc_get, wdev->sdata, keep-alive)
+
+ifdev_move vira stub (recuperacao NAO VERIFICADA); probereq_data_get = ieee80211_probereq_get + IEs anexados; proberesp_ext_get (S1G) removido; qosnullfunc_get = nullfunc_get(qos_ok=true); vendor.c usa wdev_to_ieee80211_vif()/wiphy_to_ieee80211_hw()/dev_queue_xmit().
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -275,7 +275,7 @@
+ 		      aid0_bit_set ? "ena" : "dis");
+ 
+ 	skb = ieee80211_beacon_get_tim(priv->hw, priv->vif, &tim_offset,
+-				&tim_length);
++				&tim_length, 0);
+ 	if (!skb) {
+ 		__xradio_flush(hw_priv, true, priv->if_id);
+ 		return -ENOENT;
+@@ -1645,13 +1645,12 @@
+ 
+ #endif
+ 
++	/* 308OS: o fork tinha fallback ieee80211_proberesp_ext_get() (S1G); o
++	 * XR829 e 2,4/5 GHz, entao so ieee80211_proberesp_get(). */
+ 	frame.skb = ieee80211_proberesp_get(priv->hw, priv->vif);
+ 	if (frame.skb == NULL) {
+-		frame.skb = ieee80211_proberesp_ext_get(priv->hw, priv->vif);
+-		if (frame.skb == NULL) {
+-			ap_printk(XRADIO_DBG_ERROR, "ieee80211_proberesp_ext_get frame.skb is null");
+-			return -ENOMEM;
+-		}
++		ap_printk(XRADIO_DBG_ERROR, "ieee80211_proberesp_get frame.skb is null");
++		return -ENOMEM;
+ 	}
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+@@ -1777,7 +1776,7 @@
+ 	};
+ 	ap_printk(XRADIO_DBG_TRC, "%s\n", __func__);
+ 
+-	frame.skb = ieee80211_qosnullfunc_get(priv->hw, priv->vif);
++	frame.skb = ieee80211_nullfunc_get(priv->hw, priv->vif, -1, true);
+ 	if (SYS_WARN(!frame.skb))
+ 		return -ENOMEM;
+ 
+diff -ruN a/wlan/main.c b/wlan/main.c
+--- a/wlan/main.c
++++ b/wlan/main.c
+@@ -309,6 +309,18 @@
+ 
+ struct xradio_common *g_hw_priv;
+ 
++/* 308OS: ieee80211_ifdev_move() existe so no fork umac/ (reparenta os net_device
++ * quando o dispositivo SDIO e reiniciado). O mac80211 do kernel nao oferece
++ * equivalente: stub que nao faz nada. Caminho de recuperacao (restart apos
++ * falha do barramento) NAO VERIFICADO. */
++static inline int xradio_ifdev_move(struct ieee80211_hw *hw, struct device *dev, int type)
++{
++	(void)hw; (void)dev; (void)type;
++	return 0;
++}
++#define ieee80211_ifdev_move xradio_ifdev_move
++
++
+ #ifdef CONFIG_PM
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0))
+ static const struct wiphy_wowlan_support xradio_wowlan = {
+@@ -1158,7 +1170,7 @@
+ 		}
+ 		xradio_remove_interface(hw_priv->hw, priv->vif);
+ 	}
+-	xradio_stop(hw_priv->hw);
++	xradio_stop(hw_priv->hw, false);
+ 	/* lock queue of network. */
+ 	xradio_tx_queues_lock(hw_priv);
+ 
+diff -ruN a/wlan/scan.c b/wlan/scan.c
+--- a/wlan/scan.c
++++ b/wlan/scan.c
+@@ -152,6 +152,19 @@
+ }
+ #endif /*ROAM_OFFLOAD*/
+ 
++/* 308OS: xradio_probereq_data_get() e do fork umac/. O mac80211 do kernel so monta o
++ * cabecalho + SSID (ieee80211_probereq_get); os IEs do usuario sao anexados aqui. */
++static struct sk_buff *xradio_probereq_data_get(struct ieee80211_hw *hw,
++		struct ieee80211_vif *vif, const u8 *ssid, size_t ssid_len,
++		const u8 *ie, size_t ie_len)
++{
++	struct sk_buff *skb = ieee80211_probereq_get(hw, vif->addr, ssid, ssid_len, ie_len);
++
++	if (skb && ie && ie_len)
++		skb_put_data(skb, ie, ie_len);
++	return skb;
++}
++
+ int xradio_hw_scan(struct ieee80211_hw *hw,
+ 		   struct ieee80211_vif *vif,
+ 		   struct ieee80211_scan_request *reqs)
+@@ -240,7 +253,7 @@
+ 		return -EBUSY;
+ 	}
+ 
+-	frame.skb = ieee80211_probereq_data_get(hw, vif, NULL, 0, req->ie, req->ie_len);
++	frame.skb = xradio_probereq_data_get(hw, vif, NULL, 0, req->ie, req->ie_len);
+ 	if (!frame.skb) {
+ 		scan_printk(XRADIO_DBG_ERROR, "%s: ieee80211_probereq_get failed!\n",
+ 			__func__);
+@@ -439,7 +452,7 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	frame.skb = ieee80211_probereq_data_get(hw, priv->vif, NULL, 0,
++	frame.skb = xradio_probereq_data_get(hw, priv->vif, NULL, 0,
+ 			ies->ie[0], ies->len[0]);
+ 	if (!frame.skb) {
+ 		scan_printk(XRADIO_DBG_ERROR, "%s: ieee80211_probereq_get failed!\n",
+diff -ruN a/wlan/vendor.c b/wlan/vendor.c
+--- a/wlan/vendor.c
++++ b/wlan/vendor.c
+@@ -17,7 +17,6 @@
+ #include <linux/timer.h>
+ 
+ #include "vendor.h"
+-#include "../umac/ieee80211_i.h"
+ #include "xradio.h"
+ 
+ 
+@@ -339,26 +338,28 @@
+ static struct list_head keepalivelist;
+ 
+ struct keepalive_timer {
+-struct ieee80211_local *local;
++struct ieee80211_hw *local;
+ 	struct timer_list kalive_timer;
+ };
+ 
+ struct keepalive_timer *keepalivetimer;
+ 
+-static void keep_alive_send(struct ieee80211_local *local, struct net_device *dev, u8 *frame_8023,
++static void keep_alive_send(struct ieee80211_hw *local, struct net_device *dev, u8 *frame_8023,
+ 						u16 pkt_len)
+ {
+ 	struct sk_buff *skb;
+-	skb = dev_alloc_skb(local->hw.extra_tx_headroom + pkt_len);
++	skb = dev_alloc_skb(local->extra_tx_headroom + pkt_len);
+ 	if (!skb)
+ 		return;
+ 
+-	skb_reserve(skb, local->hw.extra_tx_headroom);
++	skb_reserve(skb, local->extra_tx_headroom);
+ 
+ 	skb_put(skb, pkt_len);
+ 	memcpy(skb->data, frame_8023, pkt_len);
+ 
+-	ieee80211_subif_start_xmit(skb, dev);
++	/* 308OS: ieee80211_subif_start_xmit() e interno do mac80211; passa pelo ndo_start_xmit */
++	skb->dev = dev;
++	dev_queue_xmit(skb);
+ 
+ }
+ 
+@@ -387,7 +388,7 @@
+ {
+ 	struct keepalivenode *node;
+ 	struct keepalive_timer *k_timer = from_timer(k_timer, t, kalive_timer);
+-	struct ieee80211_local *local = k_timer->local;
++	struct ieee80211_hw *local = k_timer->local;
+ 
+ 	if (list_empty(&keepalivelist))
+ 		return;
+@@ -527,8 +528,8 @@
+ 	u8 dst_mac[ETH_ALEN];
+ 	u32 period_msec = 0;
+ 	const struct nlattr *iter;
+-	struct ieee80211_sub_if_data *sdata = IEEE80211_WDEV_TO_SUB_IF(wdev);
+-	struct xradio_vif *priv = xrwl_get_vif_from_ieee80211(&sdata->vif);
++	/* 308OS: wdev -> vif pelo helper do mac80211 do kernel (antes: internos do umac/) */
++	struct xradio_vif *priv = xrwl_get_vif_from_ieee80211(wdev_to_ieee80211_vif(wdev));
+ 
+ 	nla_for_each_attr(iter, data, data_len, rem) {
+ 		type = nla_type(iter);
+@@ -646,7 +647,7 @@
+ 
+ void xradio_vendor_init(struct wiphy *wiphy)
+ {
+-	struct ieee80211_local *local = wiphy_priv(wiphy);
++	struct ieee80211_hw *local = wiphy_to_ieee80211_hw(wiphy);
+ 	/*int i = 0;
+ 	int *llocal = &i;*/
+ 

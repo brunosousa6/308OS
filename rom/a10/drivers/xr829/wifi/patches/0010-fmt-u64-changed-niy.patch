@@ -1,0 +1,14 @@
+Subject: fmt: %08x com u64 changed em ap.c (BSS_CHANGED_ASSOC not assoc)
+
+diff -ruN a/wlan/ap.c b/wlan/ap.c
+--- a/wlan/ap.c
++++ b/wlan/ap.c
+@@ -1137,7 +1137,7 @@
+ 				 &internal_tx_rate, sizeof(internal_tx_rate)));
+ #endif
+ 		} else {
+-			ap_printk(XRADIO_DBG_NIY, "BSS_CHANGED_ASSOC not assoc, change=0x%08x.\n", changed);
++			ap_printk(XRADIO_DBG_NIY, "BSS_CHANGED_ASSOC not assoc, change=0x%08llx.\n", (unsigned long long)changed);
+ 			memset(&priv->association_mode, 0, sizeof(priv->association_mode));
+ 			memset(&priv->bss_params, 0, sizeof(priv->bss_params));
+ 			priv->base_rates = -1;

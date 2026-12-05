@@ -1,0 +1,15 @@
+Subject: sdio: MODULE_DEVICE_TABLE(sdio, xradio_sdio_ids) (alias sdio:c*v0A9Ed2282*)
+
+diff -ruN a/wlan/sdio.c b/wlan/sdio.c
+--- a/wlan/sdio.c
++++ b/wlan/sdio.c
+@@ -38,6 +38,9 @@
+ 	/*{ SDIO_DEVICE(SDIO_ANY_ID, SDIO_ANY_ID) }, */
+ 	{ /* end: all zeroes */ },
+ };
++/* 308OS: faltava o MODULE_DEVICE_TABLE; sem ele nao ha alias sdio:c*v0A9Ed2282* e o modulo
++ * nao carrega por hotplug/modprobe. 0A9E:2282 = XR829 (confirmado no dmesg da NWD). */
++MODULE_DEVICE_TABLE(sdio, xradio_sdio_ids);
+ 
+ /* sbus_ops implemetation */
+ static int sdio_data_read(struct sbus_priv *self, unsigned int addr,

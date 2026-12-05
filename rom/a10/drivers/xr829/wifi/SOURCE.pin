@@ -1,0 +1,16 @@
+# Fonte pinada do driver Wi-Fi XR829 (lida por build.sh; formato shell).
+# Fonte escolhida: Sakura-Pi/Xradio-XR829, branch 5.15 (GPL-2.0; fork de YuzukiHD/Xradio-XR829).
+# Alternativas avaliadas: ver docs/firmware/XR829_PORT.md.
+XR829_REPO="Sakura-Pi/Xradio-XR829"
+XR829_BRANCH="5.15"
+XR829_COMMIT="b7a426f0b95bf07831186e99441c6a90f5a58b8f"
+XR829_TARBALL_URL="https://codeload.github.com/Sakura-Pi/Xradio-XR829/tar.gz/b7a426f0b95bf07831186e99441c6a90f5a58b8f"
+# Informativo: o tar.gz gerado pelo GitHub pode variar entre downloads; NAO e fatal.
+XR829_TARBALL_SHA256="4653cac66ff2607991eedf1e6aec5fff8719afe983bc7de06dc83036530a987b"
+# FATAL se divergir: sha256 de "sha256sum" de todos os arquivos (ordenados, LC_ALL=C), depois de
+# remover firmware/ (blobs de terceiros: nunca usados nem versionados aqui) e README.md.
+XR829_TREE_FILES=127
+XR829_TREE_SHA256="bd97a3815c179484cc8f127666075411445c2c07ddd33eb0d2ae598c56e2dedd"
+# Kernel alvo
+KERNEL_RELEASE_EXPECTED="6.12.120"
+VERMAGIC_EXPECTED="6.12.120 SMP mod_unload ARMv7 p2v8"
