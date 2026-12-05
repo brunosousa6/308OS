@@ -2,7 +2,8 @@ package br.os308.shell.audio;
 
 /**
  * Política de áudio do 308 OS (docs/architecture/AUDIO_SYSTEM.md §4), sem dependência de Android (testável em JVM):
- *  - o EQ de software fica ligado ao ID de sessão do áudio que O PRÓPRIO app controla; sem sessão própria, indisponível;
+ *  - o EQ de software fica ligado ao ID de sessão do áudio que O PRÓPRIO app controla (player local, ID estável);
+ *    sem sessão própria, indisponível;
  *  - a sessão global 0 é depreciada: só como opção experimental, DESLIGADA por padrão;
  *  - os controles do processador NWD (balanço, fader, graves/agudos do chip, loudness, preset) só existem com
  *    arm_ctrl_ic == 1 e passam pelo NwdMediaGuard (ADR-008); sem isso ficam INDISPONÍVEIS e nada é enviado.
@@ -10,7 +11,7 @@ package br.os308.shell.audio;
 public final class AudioPolicy {
     public enum EqMode { NO_OWN_SESSION, OWN_SESSION, EXPERIMENTAL_GLOBAL }
 
-    /** Sem sessão própria (o Shell hoje não reproduz áudio: só controla players externos). */
+    /** Sem sessão própria (o LocalPlayer ainda não gerou o ID; players externos não são controlados). */
     public static final int NO_SESSION = -1;
     /** Sessão de áudio global do Android (depreciada). */
     public static final int GLOBAL_SESSION = 0;
@@ -38,9 +39,9 @@ public final class AudioPolicy {
 
     public static String eqStatus(EqMode m) {
         switch (m) {
-            case OWN_SESSION: return "EQ ligado à sessão de áudio do 308 Shell.";
+            case OWN_SESSION: return "EQ do framework ligado à sessão do player do 308 Shell (cascata com o 308 OS Audio DSP do player).";
             case EXPERIMENTAL_GLOBAL: return "EXPERIMENTAL: sessão global 0 (depreciada, não validada na central). Pode não ter efeito ou conflitar com outros efeitos.";
-            default: return "EQ INDISPONÍVEL: o 308 Shell não reproduz áudio próprio (sem ID de sessão), então não há onde aplicar o EQ.";
+            default: return "EQ INDISPONÍVEL: o player do 308 Shell ainda não criou a sessão de áudio (abra o Player uma vez); players externos não são controlados.";
         }
     }
 

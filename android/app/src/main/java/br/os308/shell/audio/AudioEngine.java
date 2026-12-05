@@ -7,7 +7,9 @@ import br.os308.shell.core.Prefs;
 
 /**
  * 308 Audio — EQ em software (android.media.audiofx) ligado a UM ID de sessão decidido por AudioPolicy:
- * sessão do próprio app (hoje não existe) ou, só como opção experimental desligada por padrão, a sessão global 0.
+ * sessão do player próprio (LocalPlayer, via {@link OwnAudioSession}) ou, só como opção experimental desligada por
+ * padrão, a sessão global 0. ATENÇÃO: o player já passa o som pelo 308 OS Audio DSP (DspChain); o Equalizer do framework
+ * nesta sessão é OUTRO estágio, em cascata (EQ duplo se os dois estiverem ajustados).
  * Controles do amplificador/processador NWD NÃO existem aqui (indisponíveis; ver AudioPolicy).
  * O EQ de software pode conflitar com ViPER4Android: o usuário escolhe um dos dois (AUDIO_SYSTEM.md).
  */
@@ -20,8 +22,11 @@ public final class AudioEngine {
 
     public AudioEngine(Prefs prefs) { this.prefs = prefs; }
 
-    /** ID de sessão do áudio que o app controla; o Shell só controla players externos, então não há. */
-    public int ownSessionId() { return AudioPolicy.NO_SESSION; }
+    /**
+     * ID de sessão (estável) dos AudioTrack/MediaPlayer do player próprio; {@link AudioPolicy#NO_SESSION} enquanto o
+     * LocalPlayer não foi criado (ele gera o ID uma vez). Nunca a sessão global 0.
+     */
+    public int ownSessionId() { return OwnAudioSession.id(); }
 
     public boolean experimentalGlobal() { return prefs.getBool(PREF_EXPERIMENTAL, false); }
 
