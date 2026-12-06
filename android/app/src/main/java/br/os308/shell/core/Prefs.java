@@ -43,6 +43,14 @@ public final class Prefs implements KeyValueStore.Writable {
     public boolean lightEffects() { return getBool("effects_light", false); }
     public void setLightEffects(boolean l) { putBool("effects_light", l); }
 
+    // Modo condução (onda 4b): padrão seguro = automático, esconde texto de notificações, bloqueia Ajustes/Tema ao dirigir
+    public int driveMode() { return DriveMode.sanitizeMode(getInt(DriveMode.KEY_MODE, DriveMode.AUTO)); }
+    public void setDriveMode(int m) { putInt(DriveMode.KEY_MODE, DriveMode.sanitizeMode(m)); }
+    public boolean driveHideNotif() { return getBool(DriveMode.KEY_HIDE_NOTIF, true); }
+    public boolean driveBlockConfig() { return getBool(DriveMode.KEY_BLOCK_CONFIG, true); }
+    public java.util.List<String> shortcuts() { return Shortcuts.load(this); }
+    public void setShortcuts(java.util.List<String> ids) { Shortcuts.save(this, ids); }
+
     public String theme() { return getString("theme", THEME_NIGHT); }
     public void setTheme(String t) { putString("theme", t); }
 

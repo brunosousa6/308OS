@@ -17,6 +17,7 @@ import java.util.List;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
+import br.os308.shell.core.Shortcuts;
 import br.os308.shell.core.Ui;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
@@ -85,6 +86,7 @@ public final class AppsScreen extends Screen {
                     t.setOnClickListener(v -> Apps.start(host, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                             .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
                             .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)));
+                    t.setOnLongClickListener(v -> { pinShortcut(ri.activityInfo.packageName); return true; });   // segurar = fixar na Início
                     GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                     lp.width = cell - ui.dp(12);
                     lp.setMargins(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
@@ -114,9 +116,20 @@ public final class AppsScreen extends Screen {
         t.addView(autoSub, ui.matchW());
         style(t);
         t.setClickable(true);
-        t.setOnClickListener(v -> Apps.launch(host, Apps.HUR));
+        t.setOnClickListener(v -> host.show("auto"));   // campo 2026-12-04: abrir o HUR roubava o USB do motor embutido
         updateAuto();
         return t;
+    }
+
+    /** Segurar um app o fixa nos atalhos da Início (máx. {@link Shortcuts#MAX}); a edição completa fica em Ajustes. */
+    private void pinShortcut(String pkg) {
+        java.util.List<String> cur = host.prefs().shortcuts();
+        String id = Shortcuts.appId(pkg);
+        String msg;
+        if (cur.contains(id)) msg = "Já está nos atalhos da Início";
+        else if (cur.size() >= Shortcuts.MAX) msg = "Atalhos cheios (máx. " + Shortcuts.MAX + "): remova um em Ajustes";
+        else { host.prefs().setShortcuts(Shortcuts.add(cur, id)); msg = "Fixado nos atalhos da Início"; }
+        android.widget.Toast.makeText(host, msg, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void style(LinearLayout t) {

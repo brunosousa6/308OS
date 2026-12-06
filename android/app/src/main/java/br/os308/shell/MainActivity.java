@@ -22,6 +22,8 @@ import java.util.Map;
 
 import br.os308.shell.core.BgDrawable;
 import br.os308.shell.core.BrandPack;
+import br.os308.shell.core.DriveMode;
+import br.os308.shell.core.OverlayPolicy;
 import br.os308.shell.core.Motion;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Prefs;
@@ -94,6 +96,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private TextView clock, outside, simBadge, notifCount, brand;
     private ImageView logo;
     private boolean nightApplied;
+    private final DriveMode drive = new DriveMode();   // modo condução (onda 4b); só UI, nunca toca a ré/câmera
+    private TextView driveChip;
+    private boolean reverseConfirmed;                  // ré confirmada ativa (carroceria): painéis do usuário recuam
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final SimpleDateFormat clockFmt = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private final Date now = new Date();
@@ -155,6 +160,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             @Override public void onBody(VehicleSnapshot b) {
                 AlertOverlay a = alerts;
                 if (a != null) a.onVehicle(b);
+                final boolean rev = br.os308.shell.projection.AaSignals.reverseActive(b);
+                handler.post(() -> onReverseState(rev));   // painéis fecham com a ré (prioridade da câmera)
             }
         };
         bodyBridge.setBodySink(bodySink);
@@ -221,12 +228,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         outside = ui.text("— °C", 20, pal.text, false);
         outside.setPadding(0, 0, ui.dp(10), 0);
         right.addView(outside);
-        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+        driveChip = ui.chip("CONDUÇÃO", pal.accentText, pal.accent);
+        driveChip.setVisibility(View.GONE);
+        right.addView(driveChip, ui.margins(ui.wrap(), 0, 0, 10, 0));
+        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
         notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
         notifCount.setVisibility(View.GONE);
         right.addView(notifCount);
-        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
-        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));   // fixa: o tema não a remove
+        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
+        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));   // fixa: o tema não a remove
         bar.addView(right, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
         return bar;
     }
@@ -351,6 +361,10 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if ("split".equals(key)) key = "nav";   // alias antigo
         Screen next = screens.get(key);
         if (next == null) return;
+        if (DriveMode.screenBlocked(drive.active(), prefs.driveBlockConfig(), key)) {   // dirigindo: sem edição; Rápidas segue acessível
+            android.widget.Toast.makeText(this, "Disponível com o veículo parado", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         boolean changed = next != current;
         int dir = current == null ? 0 : Motion.direction(tabIndex(currentKey), tabIndex(key));
         if (current != null) { current.onHide(); Motion.reset(current.view()); }
@@ -362,13 +376,36 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         currentKey = key;
         placePill();
         segments.bind(key, this::show);
-        if (changed) Motion.enter(v, dir, ui.dp(44));
+        if (changed && DriveMode.allowEntryAnimation(drive.active())) Motion.enter(v, dir, ui.dp(44));
         next.onShow();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) next.onVehicle(s);
     }
 
+    /** Modo condução ativo agora (consultado por painéis e telas). */
+    public boolean driveActive() { return drive.active(); }
+
+    /** Atualiza o modo condução (chip do topo) com a velocidade do modelo único; chamado a cada snapshot e ao trocar o modo. */
+    public void refreshDriveMode() {
+        br.os308.shell.vehicle.BoardModel.Reading sp = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
+        boolean live = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
+        drive.update(prefs.driveMode(), live ? Float.valueOf(sp.value.floatValue()) : null, live, System.currentTimeMillis());
+        if (driveChip != null) driveChip.setVisibility(drive.active() ? View.VISIBLE : View.GONE);
+    }
+
+    private br.os308.shell.vehicle.VehicleAlertController.Reverse reverseState() {
+        return reverseConfirmed ? br.os308.shell.vehicle.VehicleAlertController.Reverse.ACTIVE
+                : br.os308.shell.vehicle.VehicleAlertController.Reverse.INACTIVE;   // só ré CONFIRMADA recua os painéis
+    }
+
+    /** Ré confirmada: fecha qualquer painel do usuário. Não traz nada para a frente; a câmera é do sistema da central. */
+    void onReverseState(boolean confirmed) {
+        reverseConfirmed = confirmed;
+        if (OverlayPolicy.mustClosePanels(reverseState(), false) && panel != null) closePanel();
+    }
+
     public void openPanel(Screen p) {
+        if (!OverlayPolicy.panelAllowed(reverseState(), false)) return;   // ré tem prioridade
         closePanel();
         panel = p;
         View v = p.view();
@@ -468,6 +505,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.BoardModel.Reading ot = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.OUTSIDE);
         outside.setText(tempText(ot.state == br.os308.shell.vehicle.BoardModel.State.LIVE && ot.value != null ? Float.valueOf(ot.value.floatValue()) : null));
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
+        refreshDriveMode();
         // Ré (esconde a projeção do AA) e alertas de portas NÃO passam mais por aqui: dependiam desta Activity resumida e do
         // snapshot da fonte ativa (o do OBD-II não traz ré nem portas). Vêm de BodyBridge (processo, snapshot de carroceria).
         if (current != null) current.onVehicle(s);

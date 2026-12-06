@@ -12,6 +12,7 @@ import java.util.Locale;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
+import br.os308.shell.core.NotificationPolicy;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
@@ -21,6 +22,7 @@ import br.os308.shell.vehicle.AlertHistory;
 /** Central de notificações (painel lateral). Lista simples; toque abre o app de origem. */
 public final class NotificationsPanel extends Screen implements NotificationService.Listener {
     private LinearLayout list;
+    private boolean lastCollapsed;
 
     public NotificationsPanel(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -59,6 +61,7 @@ public final class NotificationsPanel extends Screen implements NotificationServ
 
     private void render() {
         list.removeAllViews();
+        lastCollapsed = NotificationPolicy.collapsed(host.driveActive(), host.prefs().driveHideNotif());
         renderVehicleAlerts();
         if (!MediaHub.get(host).hasNotificationAccess()) {
             list.addView(ui.body("O 308 OS precisa de acesso às notificações para mostrá-las aqui e para ler o player de mídia."));
@@ -71,11 +74,20 @@ public final class NotificationsPanel extends Screen implements NotificationServ
             list.addView(ui.label("Nenhuma notificação"));
             return;
         }
+        if (lastCollapsed) {   // modo condução: só resumo por app, sem texto nem abrir apps; volta com o veículo parado
+            list.addView(ui.title("Modo condução"), ui.margins(ui.matchW(), 0, 6, 0, 0));
+            list.addView(ui.body(NotificationPolicy.summary(items.size())));
+            java.util.List<String> pk = new java.util.ArrayList<>();
+            for (NotificationService.Item it : items) pk.add(it.pkg);
+            for (java.util.Map.Entry<String, Integer> e : NotificationPolicy.countByPackage(pk).entrySet())
+                list.addView(ui.label(e.getKey() + " · " + e.getValue()), ui.margins(ui.matchW(), 0, 4, 0, 0));
+            return;
+        }
         SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.getDefault());
         for (NotificationService.Item it : items) {
             LinearLayout c = ui.card();
             c.addView(ui.label(f.format(new Date(it.when)) + " · " + it.pkg));
-            c.addView(ui.text(it.title, 17, ui.p.text, true));
+            c.addView(ui.text(NotificationPolicy.shortTitle(it.title), 17, ui.p.text, true));
             if (!it.text.isEmpty()) c.addView(ui.body(it.text));
             c.setClickable(true);
             c.setOnClickListener(v -> { host.closePanel(); Apps.launch(host, it.pkg); });
@@ -84,6 +96,9 @@ public final class NotificationsPanel extends Screen implements NotificationServ
     }
 
     @Override public void onShow() { NotificationService.addListener(this); render(); }
+    @Override public void onVehicle(br.os308.shell.vehicle.VehicleSnapshot s) {
+        if (list != null && NotificationPolicy.collapsed(host.driveActive(), host.prefs().driveHideNotif()) != lastCollapsed) render();
+    }
     @Override public void onHide() { NotificationService.removeListener(this); }
     @Override public void onNotificationsChanged() { host.runOnUiThread(this::render); }
 }

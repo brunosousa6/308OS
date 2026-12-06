@@ -173,6 +173,8 @@ public final class SettingsScreen extends Screen {
         aacPaint.run();
         left.addView(aac, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Ao abrir o Shell e ao plugar o telefone por USB. Desconectar manualmente pausa até replugar."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        buildDriveSection(left);
+        buildShortcutsSection(left);
         if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
             left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
@@ -209,6 +211,119 @@ public final class SettingsScreen extends Screen {
         sr.addView(right);
         root.addView(sr, Ui.weight(1));
         return root;
+    }
+
+    /** Modo condução (onda 4b): modo, esconder notificações e bloquear edição ao dirigir. Padrões seguros. */
+    private void buildDriveSection(LinearLayout left) {
+        left.addView(ui.title("Modo condução"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView mode = ui.button("", true, null);
+        Runnable paint = () -> { String t = "Modo: " + br.os308.shell.core.DriveMode.modeLabel(host.prefs().driveMode()); mode.setText(t); };
+        mode.setOnClickListener(v -> {
+            host.prefs().setDriveMode(br.os308.shell.core.DriveMode.nextMode(host.prefs().driveMode()));
+            host.refreshDriveMode();
+            paint.run();
+        });
+        paint.run();
+        left.addView(mode, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(boolToggle("Esconder texto das notificações ao dirigir", br.os308.shell.core.DriveMode.KEY_HIDE_NOTIF, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(boolToggle("Bloquear Ajustes e Tema ao dirigir", br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Nunca afeta a câmera de ré nem os alertas de portas. Sem leitura de velocidade confiável, mantém o estado atual. "
+                + "O modo também pode ser trocado nas Configurações rápidas."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+    }
+
+    private TextView boolToggle(String label, String key, boolean def) {
+        TextView b = ui.button("", host.prefs().getBool(key, def), null);
+        Runnable paint = () -> {
+            boolean on = host.prefs().getBool(key, def);
+            String t = label + ": " + (on ? "ligado" : "desligado");
+            b.setText(t);
+            ui.setPrimary(b, on);
+        };
+        b.setOnClickListener(v -> { host.prefs().putBool(key, !host.prefs().getBool(key, def)); paint.run(); });
+        paint.run();
+        return b;
+    }
+
+    private LinearLayout shortcutsBox;
+
+    /** Atalhos da Início: ordenar, remover, adicionar tela ou app. Máximo {@link br.os308.shell.core.Shortcuts#MAX}. */
+    private void buildShortcutsSection(LinearLayout left) {
+        left.addView(ui.title("Atalhos da Início"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        shortcutsBox = ui.col();
+        left.addView(shortcutsBox, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        LinearLayout row = ui.row();
+        row.addView(ui.button("+ Tela", false, v -> pickScreen()), ui.margins(Ui.weight(1), 0, 0, 8, 0));
+        row.addView(ui.button("+ App", false, v -> pickApp()), ui.margins(Ui.weight(1), 0, 0, 8, 0));
+        row.addView(ui.button("Padrão", false, v -> { host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.defaults()); renderShortcuts(); }), Ui.weight(1));
+        left.addView(row, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Segurar um app em Aplicativos também o fixa aqui. Lista vazia esconde a faixa."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        renderShortcuts();
+    }
+
+    private String shortcutLabel(String id) {
+        String t = br.os308.shell.core.Shortcuts.target(id);
+        if (!br.os308.shell.core.Shortcuts.isApp(id)) return br.os308.shell.core.Shortcuts.screenLabel(t);
+        try {
+            android.content.pm.PackageManager pm = host.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(t, 0)).toString();
+        } catch (Exception e) { return t + " (não instalado)"; }
+    }
+
+    private void renderShortcuts() {
+        shortcutsBox.removeAllViews();
+        final java.util.List<String> cur = host.prefs().shortcuts();
+        if (cur.isEmpty()) shortcutsBox.addView(ui.label("Nenhum atalho (a faixa fica oculta)"));
+        for (final String id : cur) {
+            LinearLayout r = ui.row();
+            r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            r.addView(ui.text(shortcutLabel(id), 18, ui.p.text, true), Ui.weight(1));
+            r.addView(ui.button("▲", false, v -> { host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.move(cur, id, -1)); renderShortcuts(); }),
+                    ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 0, 0));
+            r.addView(ui.button("▼", false, v -> { host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.move(cur, id, 1)); renderShortcuts(); }),
+                    ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 0, 0));
+            r.addView(ui.button("✕", false, v -> { host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.remove(cur, id)); renderShortcuts(); }),
+                    ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 0, 0));
+            shortcutsBox.addView(r, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        }
+    }
+
+    private boolean shortcutsFull() {
+        if (host.prefs().shortcuts().size() < br.os308.shell.core.Shortcuts.MAX) return false;
+        android.widget.Toast.makeText(host, "Atalhos cheios (máx. " + br.os308.shell.core.Shortcuts.MAX + "): remova um", android.widget.Toast.LENGTH_SHORT).show();
+        return true;
+    }
+
+    private void pickScreen() {
+        if (shortcutsFull()) return;
+        final java.util.List<String> keys = new java.util.ArrayList<>();
+        final java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<String> cur = host.prefs().shortcuts();
+        for (String k : br.os308.shell.core.Shortcuts.screenKeys()) {
+            if (cur.contains(br.os308.shell.core.Shortcuts.screenId(k))) continue;
+            keys.add(k);
+            names.add(br.os308.shell.core.Shortcuts.screenLabel(k));
+        }
+        new android.app.AlertDialog.Builder(host).setTitle("Adicionar tela")
+                .setItems(names.toArray(new String[0]), (d, i) -> {
+                    host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(), br.os308.shell.core.Shortcuts.screenId(keys.get(i))));
+                    renderShortcuts();
+                }).show();
+    }
+
+    private void pickApp() {
+        if (shortcutsFull()) return;
+        final android.content.pm.PackageManager pm = host.getPackageManager();
+        android.content.Intent q = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        final java.util.List<android.content.pm.ResolveInfo> apps = pm.queryIntentActivities(q, 0);
+        java.util.Collections.sort(apps, new android.content.pm.ResolveInfo.DisplayNameComparator(pm));
+        final String[] names = new String[apps.size()];
+        for (int i = 0; i < names.length; i++) names[i] = apps.get(i).loadLabel(pm).toString();
+        new android.app.AlertDialog.Builder(host).setTitle("Adicionar app")
+                .setItems(names, (d, i) -> {
+                    host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(),
+                            br.os308.shell.core.Shortcuts.appId(apps.get(i).activityInfo.packageName)));
+                    renderShortcuts();
+                }).show();
     }
 
     private EditText numField(String hint) {

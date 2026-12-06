@@ -19,6 +19,7 @@ import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.HeroMetrics;
+import br.os308.shell.vehicle.LightsChip;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.vehicle.VehicleBodyState;
@@ -40,7 +41,8 @@ public final class HomeScreen extends Screen {
     private ImageView logo;
     private CarHero hero;
     private StageView floor;
-    private LinearLayout cards;
+    private LinearLayout cards, strip;
+    private TextView lightsChip;
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
@@ -110,6 +112,9 @@ public final class HomeScreen extends Screen {
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         at.addView(alertSub, ui.matchW());
         aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
+        lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
+        lightsChip.setTextSize(14);
+        aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
         LinearLayout metrics = ui.row();
         for (int i = 0; i < 4; i++) {
@@ -151,6 +156,9 @@ public final class HomeScreen extends Screen {
             right.addView(card, lp);
             first = false;
         }
+        strip = ui.row();   // atalhos configuráveis (Ajustes > Atalhos); lista vazia esconde a faixa
+        right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(68)), 0, 10, 0, 0));
+        refreshShortcuts();
         root.addView(right, Ui.weight(1));
         applyLogo();
         return root;
@@ -203,6 +211,34 @@ public final class HomeScreen extends Screen {
         return c;
     }
 
+    /** Recria a faixa de atalhos a partir da preferência (apps desinstalados são ignorados). */
+    private void refreshShortcuts() {
+        strip.removeAllViews();
+        java.util.List<String> ids = host.prefs().shortcuts();
+        android.content.pm.PackageManager pm = host.getPackageManager();
+        int n = 0;
+        for (String id : ids) {
+            String label;
+            View.OnClickListener go;
+            final String target = br.os308.shell.core.Shortcuts.target(id);
+            if (br.os308.shell.core.Shortcuts.isApp(id)) {
+                try { label = pm.getApplicationLabel(pm.getApplicationInfo(target, 0)).toString(); } catch (Exception e) { continue; }
+                go = v -> Apps.launch(host, target);
+            } else {
+                label = br.os308.shell.core.Shortcuts.screenLabel(target);
+                go = v -> host.show(target);
+            }
+            TextView b = ui.button(label, false, go);
+            b.setTextSize(16);
+            b.setSingleLine(true);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            b.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+            strip.addView(b, ui.margins(Ui.weight(1), n == 0 ? 0 : 8, 0, 0, 0));
+            n++;
+        }
+        strip.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+    }
+
     private void updateAutoState() {
         if (autoState == null || !shown) return;
         br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
@@ -220,9 +256,10 @@ public final class HomeScreen extends Screen {
     @Override
     public void onShow() {
         music.attach();
+        refreshShortcuts();
         hero.onShow();
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
-        Motion.cascade(cards, ui.dp(22));
+        if (!host.driveActive()) Motion.cascade(cards, ui.dp(22));   // modo condução: sem animação de entrada
         shown = true;
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
@@ -266,6 +303,10 @@ public final class HomeScreen extends Screen {
         floor.setSpeed(spLive ? Float.valueOf(sp.value.floatValue()) : null);
         VehicleBodyState body = VehicleBodyState.fromSnapshot(bs);
         miniCar.setBodyState(body);
+        LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));
+        lightsChip.setText(lc.text);
+        lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.p.accentText : ui.p.textDim);
+        lightsChip.setBackground(ui.round(lc.tone == LightsChip.Tone.ON ? ui.p.accent : ui.p.surface2, 20));
         hero.setBodyState(body);
         String health = DataHealth.describe(bs);
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados

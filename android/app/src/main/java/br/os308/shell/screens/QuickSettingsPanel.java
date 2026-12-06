@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
+import br.os308.shell.core.DriveMode;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
@@ -45,8 +46,24 @@ public final class QuickSettingsPanel extends Screen {
         LinearLayout r2 = ui.row();
         String next = host.prefs().isNight() ? Prefs.THEME_DAY : Prefs.THEME_NIGHT;
         r2.addView(ui.button(host.prefs().isNight() ? "Modo dia" : "Modo noite", false, v -> { host.prefs().setTheme(next); host.applyTheme(); }), ui.margins(Ui.weight(1), 0, 0, 8, 0));
-        r2.addView(ui.button("Ajustes", false, v -> { host.closePanel(); host.show("settings"); }), Ui.weight(1));
+        r2.addView(ui.button("Ajustes", false, v -> { host.closePanel(); host.show("settings"); }), Ui.weight(1));   // bloqueado ao dirigir (show)
         root.addView(r2, ui.margins(ui.matchW(), 0, 10, 0, 0));
+
+        // Modo condução: sempre acessível aqui (escape se a velocidade estiver errada); padrão automático
+        final TextView dm = ui.button("", host.prefs().driveMode() != DriveMode.OFF, null);
+        final Runnable dmPaint = () -> {
+            int m = host.prefs().driveMode();
+            String t = "Modo condução: " + DriveMode.modeLabel(m) + (host.driveActive() ? " (ativo)" : "");
+            dm.setText(t);
+            ui.setPrimary(dm, m != DriveMode.OFF);
+        };
+        dm.setOnClickListener(v -> {
+            host.prefs().setDriveMode(DriveMode.nextMode(host.prefs().driveMode()));
+            host.refreshDriveMode();
+            dmPaint.run();
+        });
+        dmPaint.run();
+        root.addView(dm, ui.margins(ui.matchW(), 0, 10, 0, 0));
 
         final AudioManager am = (AudioManager) host.getSystemService(Context.AUDIO_SERVICE);
         root.addView(ui.label("Volume de mídia"), ui.margins(ui.matchW(), 0, 18, 0, 0));
@@ -54,7 +71,7 @@ public final class QuickSettingsPanel extends Screen {
         vol.setMax(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         vol.setProgress(am.getStreamVolume(AudioManager.STREAM_MUSIC));
         vol.setOnSeekBarChangeListener(simple(p -> am.setStreamVolume(AudioManager.STREAM_MUSIC, p, 0)));
-        root.addView(vol, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        root.addView(vol, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)));
 
         root.addView(ui.label("Brilho"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         SeekBar br = new SeekBar(ui.ctx());
@@ -71,7 +88,7 @@ public final class QuickSettingsPanel extends Screen {
                 host.getWindow().setAttributes(lp);
             }
         }));
-        root.addView(br, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        root.addView(br, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)));
         if (!Settings.System.canWrite(host)) {
             root.addView(ui.button("Permitir ajuste de brilho do sistema", false, v -> Apps.start(host,
                     new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + host.getPackageName())))), ui.margins(ui.matchW(), 0, 8, 0, 0));
