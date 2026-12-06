@@ -193,6 +193,9 @@ public final class VehicleApi {
         start();       // os provedores e o BoardFeed rodam independentes de Activity/tela (pausa, Android Auto)
     }
 
+    /** Há provedor OBD Bluetooth ativo (o CallMonitor só lê o estado de chamada nesse caso). */
+    private volatile boolean obdCallWatch;
+
     /**
      * Reconstrói o provedor OBD-II a partir das prefs (obd_transport/obd_bt_addr/...) e o coloca no mesmo lugar da lista.
      * O antigo é fechado em thread de fundo (fechar socket pode bloquear). Se era o ativo, o novo assume; se o novo
@@ -206,6 +209,7 @@ public final class VehicleApi {
         if (idx < 0) return;
         final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
         Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
+        obdCallWatch = false;   // religado abaixo só se o novo provedor for Bluetooth
         if (fresh.transport() instanceof BluetoothTransport) fresh.setMcuStateSource(mcuState);   // GOC: não conectar cedo (campo 2026-12-05)
         if (fresh.transport() instanceof BluetoothTransport) {   // HFP + SPP abertos juntos derrubam a GOC (campo 2026-12-06)
             final SettingsCallState call = new SettingsCallState(appCtx);
@@ -218,8 +222,12 @@ public final class VehicleApi {
 
                 @Override public boolean enabled() { return prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true); }
             });
+            fresh.setCancelExecutor(Obd2VehicleProvider.ASYNC_CANCEL);
             fresh.setCallGuard(CallGuard.shared());   // política única do processo: sobrevive a este reloadObd
-            CallMonitor.start(appCtx);                // observer + polling em HandlerThread própria (idempotente)
+            obdCallWatch = true;
+            CallMonitor.start(appCtx, new CallMonitor.Needed() {   // observer + polling em HandlerThread própria (idempotente)
+                @Override public boolean needed() { return obdCallWatch && prefs != null && prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true); }
+            });
         }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);

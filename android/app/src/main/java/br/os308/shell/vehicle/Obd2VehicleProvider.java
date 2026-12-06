@@ -213,7 +213,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private final java.util.concurrent.atomic.AtomicLong callEpoch = new java.util.concurrent.atomic.AtomicLong();
     private long passEpoch;   // só na thread de coleta
     /** Política de chamada: o singleton do processo em produção ({@link CallGuard#shared()}); um próprio por padrão (testes). */
-    private volatile CallGuard guard = new CallGuard();
+    private volatile CallGuard guard;   // criado no construtor com o relógio do provedor
     private final CallGuard.Listener callListener = new CallGuard.Listener() {
         @Override public void onCallStart() { cancelForCall(); }
 
@@ -244,18 +244,73 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         try { return c.enabled(); } catch (RuntimeException ex) { return true; }
     }
 
+    /** Executa o fechamento do socket (pode bloquear na GOC): thread curta dedicada em produção; direto nos testes. */
+    public interface CancelExecutor { void execute(Runnable r); }
+
+    /** Produção ({@code VehicleApi}): thread curta dedicada, para o close() bloqueante da GOC não parar observer/polling. */
+    public static final CancelExecutor ASYNC_CANCEL = new CancelExecutor() {
+        @Override public void execute(Runnable r) {
+            Thread t = new Thread(r, "obd-call-cancel");
+            t.setDaemon(true);
+            t.start();
+        }
+    };
+
+    /** Padrão: inline (determinístico nos testes). A produção liga {@link #ASYNC_CANCEL}. */
+    private volatile CancelExecutor cancelExec = new CancelExecutor() {
+        @Override public void execute(Runnable r) { r.run(); }
+    };
+
+    public void setCancelExecutor(CancelExecutor e) { if (e != null) cancelExec = e; }
+
+    private final Object abortLock = new Object();
+    private final java.util.concurrent.ConcurrentLinkedQueue<java.io.Closeable> pendingSocks = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final AtomicBoolean closerRunning = new AtomicBoolean(false), closeRequested = new AtomicBoolean(false);
+    private volatile int cancelledEpisode = -1;
+    private volatile long lastCancelMs;   // duração do último fechamento por chamada (diagnóstico)
+
+    public long lastCancelMs() { return lastCancelMs; }
+
     /**
-     * Chamada começou (thread do observer/polling, NUNCA a de coleta; não pega o lock da passada, que segura a E/S): incrementa
-     * a época, marca o enlace como não pronto e fecha o socket SPP, a única forma real de desbloquear uma leitura da GOC. Um
-     * connect/escrita pendente é cancelado sem criar operação nova (single-flight preservado).
+     * Chamada começou (thread do observer/polling, NUNCA a de coleta; não pega o lock da passada, que segura a E/S). Parte RÁPIDA,
+     * inline: época++, ready=false e aborto PEGAJOSO no transporte (nenhum connect/escrita novo nasce, nem o que ainda está no
+     * preflight sem Flight). Parte que pode BLOQUEAR (BluetoothSocket.close() na GOC) roda numa thread curta dedicada, com
+     * single-flight, para não parar o observer/polling. Deduplicado por episódio: religar a chave no meio da chamada reaplica.
      */
     private void cancelForCall() {
         if (transport == null || !callEnabled()) return;
-        callEpoch.incrementAndGet();
-        ready = false;
-        if (transport instanceof BluetoothTransport) ((BluetoothTransport) transport).abortForCall();
-        closeTransport();
-        android.util.Log.i(LOG_TAG, "chamada detectada: socket SPP fechado de forma assincrona");
+        int ep = guard.episodes();
+        synchronized (abortLock) {
+            if (ep == cancelledEpisode) return;
+            cancelledEpisode = ep;
+            callEpoch.incrementAndGet();
+            ready = false;
+            if (transport instanceof BluetoothTransport) {
+                java.io.Closeable c = ((BluetoothTransport) transport).armAbortForCall();
+                if (c != null) pendingSocks.add(c);
+            }
+        }
+        closeRequested.set(true);
+        if (closerRunning.compareAndSet(false, true)) {
+            cancelExec.execute(new Runnable() {
+                @Override public void run() { closerLoop(); }
+            });
+        }
+    }
+
+    private void closerLoop() {
+        while (true) {
+            closeRequested.set(false);
+            long t0 = System.nanoTime();
+            java.io.Closeable c;
+            while ((c = pendingSocks.poll()) != null) TimedConnect.quietClose(c);
+            closeTransport();
+            lastCancelMs = (System.nanoTime() - t0) / 1_000_000L;
+            android.util.Log.i(LOG_TAG, "chamada detectada: socket SPP fechado (" + lastCancelMs + " ms)");
+            closerRunning.set(false);
+            if (!closeRequested.get() && pendingSocks.isEmpty()) return;
+            if (!closerRunning.compareAndSet(false, true)) return;   // outro fechador já assumiu
+        }
     }
 
     /** O nosso fechamento por chamada derrubou a E/S desta passada (não é falha de enlace)? */
@@ -289,7 +344,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
      * Mitigação HFP (padrão LIGADA; chave "Pausar OBD durante chamadas"): com chamada ativa o socket SPP é LIBERADO (fechado
      * de forma limpa, sem escrever no ELM) e só reabre {@link #CALL_SETTLE_MS} depois do fim da chamada. Nunca toca a chamada.
      */
-    public void setSuspendOnCall(boolean on) { suspendOnCall = on; }
+    public void setSuspendOnCall(boolean on) {
+        suspendOnCall = on;
+        if (on && guard.paused(clock.nowMs())) cancelForCall();   // religada no meio da chamada: solta o socket já
+    }
 
     /**
      * Liga a porta do SPP da GOC (só adaptador Bluetooth real; ignorada em replay). Sem fonte (padrão) nada é bloqueado.
@@ -544,6 +602,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         this.unavailableReason = reason;
         this.clock = clock == null ? MonoClock.SYSTEM : clock;
         this.replay = transport != null && transport.isSimulated();
+        this.guard = new CallGuard(this.clock);
         this.guard.addListener(callListener);
         this.scheduler = new ObdScheduler(replay);
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);   // prazos de E/S em tempo real (a leitura bloqueia de verdade)
@@ -764,9 +823,18 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         session.resetLink();                // socket novo: parser limpo, adaptador ainda não verificado
         link.to(ObdLinkState.CONNECTING, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = false;
-        if (!replay && callEnabled() && (cancelledByCall() || guard.paused(clock.nowMs()))) {   // corrida: chamada logo antes do connect
-            callSeenInPass = true;
-            throw new ObdException.Transport("chamada ativa: connect cancelado", ObdCause.CANCELLED);
+        if (!replay && callEnabled()) {
+            // confere e REARMA o transporte sob o mesmo lock do aborto: chamada que chega depois desta decisão arma o aborto de
+            // novo (e o open() recusa); a que chegou antes é vista aqui (época/guarda)
+            synchronized (abortLock) {
+                if (cancelledByCall() || guard.paused(clock.nowMs())) {
+                    callSeenInPass = true;
+                    throw new ObdException.Transport("chamada ativa: connect cancelado", ObdCause.CANCELLED);
+                }
+                if (transport instanceof BluetoothTransport) ((BluetoothTransport) transport).rearmAfterCall();
+            }
+        } else if (transport instanceof BluetoothTransport) {
+            ((BluetoothTransport) transport).rearmAfterCall();
         }
         transport.open();
         sockOpen = true;

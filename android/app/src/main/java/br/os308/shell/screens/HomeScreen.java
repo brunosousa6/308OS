@@ -74,6 +74,8 @@ public final class HomeScreen extends Screen {
         // saudação do perfil ativo (ADR-013); tocar abre Perfis. O título do tema ("Meu 308") vira a linha de baixo.
         greet = ui.text(th.text("home_title"), 34, ui.p.text, true);
         greet.setSingleLine(true);
+        greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp
+        greet.setGravity(Gravity.CENTER_VERTICAL);
         greet.setOnClickListener(v -> host.show("profiles"));
         titles.addView(greet, ui.wrap());
         subtitle = ui.text("", 17, ui.p.textDim, false);
@@ -309,7 +311,7 @@ public final class HomeScreen extends Screen {
         lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.p.accentText : ui.p.textDim);
         lightsChip.setBackground(ui.round(lc.tone == LightsChip.Tone.ON ? ui.p.accent : ui.p.surface2, 20));
         hero.setBodyState(body);
-        String health = DataHealth.describe(bs);
+        String health = ObdPause.apply(DataHealth.describe(bs), bs);   // OBD pausado por chamada não vira erro
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
         String h1 = shortHealth(cut < 0 ? health : health.substring(0, cut));
         int open = body.openMask();
@@ -327,8 +329,20 @@ public final class HomeScreen extends Screen {
         } else {                           // nunca "tudo certo" sem evidência
             alert.setText(body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);
-            alertSub.setText(h1.isEmpty() ? "Fonte sem informação de portas" : h1);
+            alertSub.setText(doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }
+    }
+
+    /** Nota curta do estado das portas sem leitura utilizável: nunca esconde a indisponibilidade (detalhe no toque). */
+    static String doorsNote(VehicleBodyState b) {
+        boolean stale = false, unavailable = false;
+        for (VehicleBodyState.Opening o : VehicleBodyState.Opening.values()) {
+            if (b.effective(o) != VehicleBodyState.Status.UNKNOWN) continue;
+            VehicleBodyState.Quality q = b.quality(o);
+            if (q == VehicleBodyState.Quality.UNAVAILABLE) unavailable = true;
+            else if (q == VehicleBodyState.Quality.STALE) stale = true;
+        }
+        return unavailable ? "Portas: indisponível" : stale ? "Portas: sem leitura recente" : "Portas: sem dado";
     }
 
     /** Resumo de saúde dos dados em texto curto para a faixa Aberturas (o texto longo continua nas telas Carro/Diagnóstico). */
@@ -336,6 +350,7 @@ public final class HomeScreen extends Screen {
         if (h == null || h.isEmpty()) return "";
         if (h.startsWith("DESATUALIZADO")) return "Portas: sem leitura recente";
         if (h.startsWith("SEM DADOS") || h.startsWith("SEM DADO")) return "Portas: sem dados";
+        if (h.startsWith("INDISPON")) return "Dados: indisponível na fonte";
         return h.length() > 40 ? h.substring(0, 39).trim() + "…" : h;
     }
 

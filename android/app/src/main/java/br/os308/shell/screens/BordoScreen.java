@@ -53,12 +53,12 @@ public final class BordoScreen extends Screen {
         source.setTextSize(13);
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
-        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 12, 0, 0, 0));
+        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 12, 0, 0, 0));
         head.addView(footButton("Zerar viagem", v -> {
             BoardFeed.get().resetTrip();
             refresh();
-        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)), 8, 0, 0, 0));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)));
+        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 8, 0, 0, 0));
+        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
 
         LinearLayout body = ui.row();
         body.setGravity(Gravity.NO_GRAVITY);
@@ -90,7 +90,7 @@ public final class BordoScreen extends Screen {
 
     private TextView footButton(String label, View.OnClickListener l) {
         TextView b = ui.button(label, false, l);
-        b.setMinHeight(ui.dp(44));
+        b.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp
         b.setTextSize(15);
         return b;
     }
@@ -159,7 +159,7 @@ public final class BordoScreen extends Screen {
     private void bindText(TextView value, TextView origin, BoardModel.Reading r) {
         value.setText(r.display());
         value.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
-        origin.setText(r.label());
+        origin.setText(br.os308.shell.widget.RaiseNote.label(r, BoardFeed.get().model().raise()));
         origin.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
     }
 
@@ -170,7 +170,7 @@ public final class BordoScreen extends Screen {
         boolean sim = false;
         for (int i = 0; i < TILES.length; i++) {
             BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeBest() : model.reading(TILES[i]);   // original ou estimada (rótulo mostra a origem)
-            tiles[i].bind(r);
+            tiles[i].bind(r, model.raise());
             sim |= r.isSimulated();
         }
         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);

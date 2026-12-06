@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * VARIANTE DE BANCADA (nao e a padrao): backlight no PWM0 / PB2 (hipotese H1).
+ * H1 [conf DTB:1927-1938, 3064-3068]: lcd_pwm_ch=0, PB2 mux 3, 50 kHz => 20000 ns.
+ * Eletrica NAO confirmada (canal em disputa com H2, enable PH27 [prov], alimentacao [nv]):
+ * por isso NAO e o DTB padrao; este arquivo so existe para compilar/emular a hipotese.
+ * Sem enable-gpios e sem power-supply (mesma restricao da base). NUNCA gravar na central
+ * sem ADR. Escolha entre H1 e H2: decisao do arquiteto.
+ */
+#include "sun8i-t3-k2001n.dts"
+
+&pwm {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm0_pb_pins>;
+	status = "okay";
+};
+
+&backlight {
+	pwms = <&pwm 0 20000 0>;
+	status = "okay";
+};
+
+&panel {
+	backlight = <&backlight>;
+};

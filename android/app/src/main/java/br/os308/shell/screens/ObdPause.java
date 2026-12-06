@@ -1,0 +1,55 @@
+package br.os308.shell.screens;
+
+import br.os308.shell.vehicle.Obd2VehicleProvider;
+import br.os308.shell.vehicle.ObdCause;
+import br.os308.shell.vehicle.ObdLinkState;
+import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleProvider;
+import br.os308.shell.vehicle.VehicleSnapshot;
+
+/**
+ * Texto de UI para o OBD pausado por chamada (HFP): o provedor libera o SPP de propósito, então a tela mostra
+ * "OBD pausado (chamada)" e não "sem dados/erro". Só leitura de {@link Obd2VehicleProvider#lastInfo()}; nada é alterado.
+ */
+final class ObdPause {
+    static final String PAUSED = "OBD pausado (chamada)";
+    static final String RESUMING = "OBD retomando após a chamada";
+
+    private ObdPause() { }
+
+    /** Nota para o estado do enlace; null = não é pausa por chamada. */
+    static String note(ObdLinkState state, ObdCause cause) {
+        if (state == ObdLinkState.CALL_ACTIVE || cause == ObdCause.CALL_ACTIVE) return PAUSED;
+        if (cause == ObdCause.SETTLING) return RESUMING;
+        return null;
+    }
+
+    /** Nota atual do provedor OBD-II do VehicleApi (sem criá-lo); null = sem pausa. */
+    static String current() {
+        VehicleApi api = VehicleApi.peek();
+        if (api == null) return null;
+        for (VehicleProvider p : api.providers()) {
+            if (p instanceof Obd2VehicleProvider) {
+                Obd2VehicleProvider.ObdInfo i = ((Obd2VehicleProvider) p).lastInfo();
+                return i == null ? null : note(i.linkState, i.cause);
+            }
+        }
+        return null;
+    }
+
+    /** Fonte OBD-II (real ou replay)? */
+    static boolean isObdSource(VehicleSnapshot s) {
+        return s != null && s.source != null && s.source.startsWith("obd2");
+    }
+
+    /** Com pausa por chamada: a nota substitui o erro do OBD (fonte OBD) ou é anexada (outra fonte ativa). */
+    static String apply(String health, VehicleSnapshot s) {
+        return merge(health, s, current());
+    }
+
+    static String merge(String health, VehicleSnapshot s, String note) {
+        if (note == null) return health;
+        if (isObdSource(s) || health == null || health.isEmpty()) return note;
+        return health + "\n" + note;
+    }
+}

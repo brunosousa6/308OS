@@ -81,14 +81,24 @@ public final class BluetoothTransport extends ElmTransport {
     public TimedConnect flight() { return flight; }
 
     /**
-     * Chamada telefônica começou (qualquer thread): cancela o connect/escrita pendente sem criar operação nova. O socket aberto
-     * é fechado por {@link #close()}; a geração nova descarta um connect que volte tarde (não adota o socket).
+     * Chamada telefônica começou (qualquer thread): ARMA o aborto pegajoso (rápido, sem I/O de socket): nenhum connect/escrita novo
+     * nasce, nem o que já passou do preflight e ainda não tem Flight; a geração nova descarta um connect que volte tarde. Devolve
+     * o socket do connect pendente para quem chama fechar em thread própria (null = nada pendente). Depois chame {@link #close()}.
      */
-    public void abortForCall() {
+    public java.io.Closeable armAbortForCall() {
         generation.incrementAndGet();
-        flight.abortPending();
+        return flight.armAbort();
+    }
+
+    /** {@link #armAbortForCall()} + fecha tudo na thread atual (pode bloquear na GOC). */
+    public void abortForCall() {
+        java.io.Closeable c = armAbortForCall();
+        if (c != null) TimedConnect.quietClose(c);
         close();
     }
+
+    /** Fim do assentamento: connects voltam a ser permitidos (só o provedor, depois de conferir que não há chamada). */
+    public void rearmAfterCall() { flight.rearm(); }
 
     /** Validação própria (BluetoothAdapter.checkBluetoothAddress devolve false na JVM de teste). */
     public static boolean isValidAddress(String a) { return a != null && MAC.matcher(a).matches(); }
@@ -119,6 +129,7 @@ public final class BluetoothTransport extends ElmTransport {
     @Override public void open() {
         assertBackground();
         if (link != null) return;
+        if (flight.isAborted()) throw new ObdException.Transport("chamada ativa: connect cancelado", ObdCause.CANCELLED);
         if (flight.isBlocked())   // nada de connect por cima de uma operação abandonada ainda viva
             throw new ObdException.Transport("operacao anterior ainda pendente (" + flight.pendingWhat() + ") em "
                     + maskAddress(address), ObdCause.PENDING_BLOCKED);
@@ -284,6 +295,8 @@ public final class BluetoothTransport extends ElmTransport {
         // API 25: BLUETOOTH/BLUETOOTH_ADMIN bastam; BLUETOOTH_CONNECT/SCAN só existem no 12+ (SecurityException é tratada)
         @SuppressLint("MissingPermission")
         @Override public Link open(String address, boolean secure, int timeoutMs) throws IOException {
+            if (flight.isAborted())   // chamada ativa: nem o preflight binder (getRemoteDevice/getBondedDevices/createRfcomm)
+                throw new TimedConnect.Failure("conexao cancelada: chamada ativa", ObdCause.CANCELLED, false);
             BluetoothAdapter ad = BluetoothAdapter.getDefaultAdapter();
             BtPreflight.Result pre;
             BluetoothSocket s;
@@ -297,6 +310,8 @@ public final class BluetoothTransport extends ElmTransport {
                 if (flight.isBlocked())   // não cria nem conecta outro socket por cima de uma operação pendente
                     throw new TimedConnect.Failure("operacao anterior ainda pendente (" + flight.pendingWhat() + ")",
                             ObdCause.PENDING_BLOCKED, true);
+                if (flight.isAborted())   // a chamada chegou durante o preflight: nenhum socket é criado nem conectado
+                    throw new TimedConnect.Failure("conexao cancelada: chamada ativa", ObdCause.CANCELLED, false);
                 if (ad.isDiscovering()) ad.cancelDiscovery(); // discovery atrapalha o connect()
                 s = secure ? dev.createRfcommSocketToServiceRecord(SPP_UUID)
                         : dev.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
@@ -304,6 +319,7 @@ public final class BluetoothTransport extends ElmTransport {
                 throw new ObdException.Transport("sem permissao Bluetooth", ex);
             } catch (IOException | RuntimeException ex) {
                 if (ex instanceof ObdException.Transport) throw (ObdException.Transport) ex;
+                if (ex instanceof TimedConnect.Failure) throw (TimedConnect.Failure) ex;
                 throw new IOException("falha ao criar socket RFCOMM: " + ex, ex);
             }
             final BluetoothSocket sock = s;

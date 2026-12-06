@@ -121,7 +121,8 @@ public final class NwdTripLog {
         static final long REAP_MS = 2000;
         private final Launcher launcher;
         private final ProcessSlot slot;
-        private Process p;
+        private volatile Process p;
+        private final Object openLock = new Object();
 
         LogcatSource() {
             this(new Launcher() {
@@ -136,16 +137,21 @@ public final class NwdTripLog {
             this.slot = slot;
         }
 
-        @Override public synchronized InputStream open() throws IOException {
-            if (!slot.reap(REAP_MS)) throw new IOException("processo logcat anterior ainda vivo: nenhum novo e iniciado");
-            p = launcher.launch(CMD);
-            slot.adopt(p);
-            return p.getInputStream();
+        @Override public InputStream open() throws IOException {
+            synchronized (openLock) {   // só open() usa este monitor: close() (UI thread, via Loop.stop) nunca espera o reap
+                if (!slot.reap(REAP_MS)) throw new IOException("processo logcat anterior ainda vivo: nenhum novo e iniciado");
+                Process q = launcher.launch(CMD);
+                slot.adopt(q);
+                p = q;
+                return q.getInputStream();
+            }
         }
 
-        @Override public synchronized void close() {
-            if (p != null) p.destroy();   // não espera: o próximo open() confirma a morte
+        /** Não bloqueante e sem monitor: só destrói (o próximo open() confirma a morte). */
+        @Override public void close() {
+            Process q = p;
             p = null;
+            if (q != null) q.destroy();
         }
     }
 
@@ -249,26 +255,39 @@ public final class NwdTripLog {
         long sessionId() { return session; }
 
         void stop() {
-            stop = true;
-            src.close();
-            synchronized (lock) { lock.notifyAll(); }
+            synchronized (lock) {
+                stop = true;
+                lock.notifyAll();
+            }
+            src.close();   // não bloqueante
         }
 
         enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED }
 
         /** Uma sessão de leitura (um processo logcat): referências de início, id e a decisão por linha (pura, testável). */
         final class Feed {
-            final long startMono, startWall, ref, sid;
+            final long startMono, startWall, ref;
+            /** 0 até {@link #activate()}: só uma sessão ATIVADA (open() bem-sucedido, leitor não parado) sobe a sessão do store. */
+            volatile long sid;
 
             Feed(long startMono, long startWall) {
                 this.startMono = startMono;
                 this.startWall = startWall;
                 this.ref = startWall - startMono;   // deslocamento civil-monotônico no início: mudou = relógio civil saltou
-                this.sid = store.beginSession();
-                session = sid;
+            }
+
+            /** Ativa a sessão (id novo no store). false se o leitor já foi parado: não mexe no store. */
+            boolean activate() {
+                synchronized (lock) {   // o mesmo monitor de stop(): leitor parado nunca sobe a sessão do store
+                    if (stop) return false;
+                    sid = store.beginSession();
+                    session = sid;
+                    return true;
+                }
             }
 
             Result onLine(String l, long nowMono, long nowWall) {
+                if (sid == 0) return Result.REFUSED;   // sessão não ativada
                 if (Math.abs((nowWall - nowMono) - ref) > CLOCK_JUMP_MS) {
                     clockJumps++;
                     return Result.CLOCK_JUMP;   // hora civil saltou: reinicia a sessão (referências novas, backlog novo descartado)
@@ -288,18 +307,23 @@ public final class NwdTripLog {
             }
         }
 
-        Feed begin(long nowMono, long nowWall) { return new Feed(nowMono, nowWall); }
+        /** Feed já ATIVADO (testes). */
+        Feed begin(long nowMono, long nowWall) {
+            Feed f = new Feed(nowMono, nowWall);
+            f.activate();
+            return f;
+        }
 
         @Override public void run() {
             long back = minBackoffMs;
             while (!stop) {
                 long t0 = System.nanoTime();
-                Feed feed = begin(clock.nowMs(), wall.nowMs());
+                Feed feed = new Feed(clock.nowMs(), wall.nowMs());
                 boolean jumped = false;
                 try {
                     InputStream in = src.open();
                     starts++;
-                    if (stop) break;
+                    if (stop || !feed.activate()) break;   // sessão nova só depois do open() e com o leitor ainda vivo
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(in))) {
                         String l;
                         while (!stop && (l = r.readLine()) != null) {

@@ -29,7 +29,9 @@ import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.vehicle.VehicleBodyState.Opening;
 import br.os308.shell.vehicle.VehicleBodyState.Status;
+import br.os308.shell.vehicle.RaiseTrip;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.RaiseNote;
 import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.VehicleInteractiveView;
 
@@ -54,6 +56,11 @@ public final class TripScreen extends Screen {
     @Override public String title() { return "Computador de bordo"; }
 
     private TextView cell(LinearLayout row, String label, String unit, float weight, boolean divider) {
+        return cell(row, label, unit, weight, divider, false);
+    }
+
+    /** {@code caption}: linha pequena sob o valor com origem, estado (ao vivo/restaurado/vencido) e grau, ligada ao valor por tag. */
+    private TextView cell(LinearLayout row, String label, String unit, float weight, boolean divider, boolean caption) {
         if (divider) {
             View d = new View(ui.ctx());
             d.setBackgroundColor(ui.p.line);
@@ -72,6 +79,14 @@ public final class TripScreen extends Screen {
             r.addView(u);
         }
         box.addView(r);
+        if (caption) {
+            TextView cap = ui.label("");
+            cap.setTextSize(11);
+            cap.setMaxLines(2);
+            cap.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            box.addView(cap);
+            v.setTag(cap);
+        }
         row.addView(box, new LinearLayout.LayoutParams(0, ViewGroupLP.WRAP, weight));
         return v;
     }
@@ -200,13 +215,13 @@ public final class TripScreen extends Screen {
     private View tripPanel() {
         LinearLayout data = ui.col();
         LinearLayout r1 = ui.row();
-        inst = cell(r1, "Consumo instantâneo", "km/L", 1, false);
-        avg = cell(r1, "Consumo médio", "km/L", 1, true);
+        inst = cell(r1, "Consumo instantâneo", "km/L", 1, false, true);
+        avg = cell(r1, "Consumo médio", "km/L", 1, true, true);
         data.addView(r1, ui.matchW());
         hline(data);
         LinearLayout r2 = ui.row();
-        trip = cell(r2, "Viagem", "km", 1, false);
-        range = cell(r2, "Autonomia", "km", 1, true);
+        trip = cell(r2, "Viagem", "km", 1, false, true);
+        range = cell(r2, "Autonomia", "km", 1, true, true);
         battery = cell(r2, "Bateria", "V", 1, true);
         data.addView(r2, ui.matchW());
         hline(data);
@@ -347,7 +362,7 @@ public final class TripScreen extends Screen {
             lights.setText(lightsWithConfidence(bs, b));
             engine.setText("Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
                     + " · fonte ativa " + s.source + (s.simulated ? " (SIMULADO)" : ""));
-            String h = DataHealth.describe(bs);
+            String h = ObdPause.apply(DataHealth.describe(bs), s);   // OBD pausado por chamada não é erro
             health.setText(h);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
             boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
@@ -356,11 +371,12 @@ public final class TripScreen extends Screen {
         } else if (tab == 1) {
             // seleção de fonte por métrica (CAN > OBD-II > Estimado > "—"); a origem de cada leitura está em "Bordo"
             BoardModel bm = BoardFeed.get().model();
-            inst.setText(bm.reading(BoardModel.Metric.INST).display());
-            avg.setText(bm.reading(BoardModel.Metric.AVG).display());
+            RaiseTrip rt = bm.raise();
             BoardModel.Reading rg = bm.rangeBest();   // original (painel) ou, na falta, a estimada (indicada como "est.")
-            range.setText(rg.value != null && rg.estimated ? rg.display() + " (est.)" : rg.display());
-            trip.setText(bm.reading(BoardModel.Metric.TRIP).display());
+            bindCell(inst, bm.reading(BoardModel.Metric.INST), null, rt);
+            bindCell(avg, bm.reading(BoardModel.Metric.AVG), null, rt);
+            bindCell(range, rg, rg.value != null && rg.estimated ? rg.display() + " (est.)" : null, rt);
+            bindCell(trip, bm.reading(BoardModel.Metric.TRIP), null, rt);
             coolant.setText(Ui.fmt(liveF(bm.reading(BoardModel.Metric.COOLANT)), 0));
             battery.setText(Ui.fmt(bs.batteryV != null ? bs.batteryV : s.batteryV, 1));
             Double vm = bm.localTrip().avgSpeedKmh();                  // ESTIMADO: viagem local, paradas contam (como o painel)
@@ -374,7 +390,7 @@ public final class TripScreen extends Screen {
             StringBuilder a = new StringBuilder();
             for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
             if (bs != s) for (VehicleSnapshot.Alert al : bs.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
-            String h = DataHealth.describe(s);
+            String h = ObdPause.apply(DataHealth.describe(s), s);   // OBD pausado por chamada não é erro
             if (bs != s) {
                 String hb = DataHealth.describe(bs);
                 if (!hb.isEmpty()) h = h.isEmpty() ? hb : h + "\n" + hb;
@@ -383,6 +399,19 @@ public final class TripScreen extends Screen {
             if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não garante ausência de falhas).");
             alertsNow.setText(a.toString().trim());
             alertsHist.setText(historyText());
+        }
+    }
+
+    /** Valor + legenda de uma leitura: fora de "ao vivo" o valor fica apagado e a legenda diz o estado e a idade (nunca parece atual). */
+    private void bindCell(TextView v, BoardModel.Reading r, String text, RaiseTrip raise) {
+        boolean live = r.state == BoardModel.State.LIVE;
+        v.setText(text != null ? text : r.display());
+        v.setTextColor(live ? ui.p.text : ui.p.textDim);
+        Object cap = v.getTag();
+        if (cap instanceof TextView) {
+            TextView c = (TextView) cap;
+            c.setText(RaiseNote.label(r, raise));
+            c.setTextColor(r.isSimulated() ? ui.p.warn : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
         }
     }
 

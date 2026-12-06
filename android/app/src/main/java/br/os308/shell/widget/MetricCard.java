@@ -48,10 +48,13 @@ public final class MetricCard {
     }
 
     /** Aplica a leitura: valor, unidade, rótulo de origem e cor (normal / vencido / SIMULADO / sem dado). */
-    public void bind(BoardModel.Reading r) {
+    public void bind(BoardModel.Reading r) { bind(r, null); }
+
+    /** Como {@link #bind(BoardModel.Reading)}; com o computador Raise, o rótulo traz estado (ao vivo/restaurado/vencido) e grau. */
+    public void bind(BoardModel.Reading r, br.os308.shell.vehicle.RaiseTrip raise) {
         valueTv.setText(r.display());
         unitTv.setText(r.unit());
-        originTv.setText(r.label());
+        originTv.setText(RaiseNote.label(r, raise));
         boolean dim = r.state != BoardModel.State.LIVE;
         valueTv.setTextColor(dim ? ui.p.textDim : ui.p.text);
         originTv.setTextColor(r.isSimulated() ? simText : r.state == BoardModel.State.LIVE ? ui.p.accent

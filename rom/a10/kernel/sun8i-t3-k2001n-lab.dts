@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * VARIANTE DE BANCADA / EMULADOR (nao e a padrao): habilita o que a base deixa
+ * DESABILITADO por eletrica nao confirmada, para ver no QEMU (bpim2u) quais drivers
+ * sao instanciados e como falham: Goodix GT911 (I2C-2 0x5d), USB0 (musb + EHCI0/OHCI0).
+ * Backlight/PWM seguem desabilitados (use os arquivos -pwm-pb2 / -pwm-pb3).
+ * Resultado de emulador NAO e evidencia de hardware. NUNCA gravar na central.
+ */
+#include "sun8i-t3-k2001n.dts"
+
+&ctp {
+	status = "okay";
+};
+
+&usb_otg {
+	status = "okay";
+};
+
+&ehci0 {
+	status = "okay";
+};
+
+&ohci0 {
+	status = "okay";
+};

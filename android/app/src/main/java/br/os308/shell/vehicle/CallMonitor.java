@@ -16,7 +16,15 @@ import android.provider.Settings;
 public final class CallMonitor {
     /** Polling de fallback (o observer dá a latência baixa; isto cobre notificação perdida). */
     public static final long POLL_MS = 2000;
+    /** Sem provedor OBD Bluetooth ativo ou com a chave desligada: só confere a necessidade (nenhuma leitura de Settings). */
+    public static final long IDLE_POLL_MS = 5000;
     private static CallMonitor instance;
+    private static volatile Needed needed = new Needed() {
+        @Override public boolean needed() { return true; }
+    };
+
+    /** O monitor só precisa ler quando há provedor OBD Bluetooth ativo E a chave "Pausar OBD durante chamadas" está ligada. */
+    public interface Needed { boolean needed(); }
 
     private final SettingsCallState reader;
     private final CallGuard guard;
@@ -28,9 +36,9 @@ public final class CallMonitor {
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
-            pollNow();
+            boolean n = pollNow();
             Handler h = handler;
-            if (h != null) h.postDelayed(this, POLL_MS);
+            if (h != null) h.postDelayed(this, n ? POLL_MS : IDLE_POLL_MS);
         }
     };
 
@@ -41,7 +49,8 @@ public final class CallMonitor {
     }
 
     /** Liga o observer + polling uma única vez por processo. */
-    public static synchronized CallMonitor start(Context ctx) {
+    public static synchronized CallMonitor start(Context ctx, Needed n) {
+        if (n != null) needed = n;
         if (instance == null) {
             instance = new CallMonitor(ctx, CallGuard.shared());
             instance.begin();
@@ -66,10 +75,15 @@ public final class CallMonitor {
         });
     }
 
-    private void pollNow() {
+    /** @return false se não era necessário (nada foi lido). */
+    private boolean pollNow() {
         try {
+            if (!needed.needed()) return false;
             long at = clock.nowMs();   // carimbo antes da leitura
             guard.onState(reader.callState(), at);
+            guard.renotify();          // chave religada no meio da chamada: o provedor (deduplicado por episódio) solta o socket
+            return true;
         } catch (RuntimeException ignored) { /* a próxima leitura corrige */ }
+        return true;
     }
 }

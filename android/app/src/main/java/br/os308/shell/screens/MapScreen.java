@@ -573,8 +573,8 @@ public final class MapScreen extends Screen implements LocationListener {
         warn.setVisibility(w.isEmpty() ? View.GONE : View.VISIBLE);
         updateMarker();
         BoardModel m = BoardFeed.get().model();
-        avg.bind(m.reading(BoardModel.Metric.AVG));
+        avg.bind(m.reading(BoardModel.Metric.AVG), m.raise());
         speed.bind(m.reading(BoardModel.Metric.SPEED));
-        range.bind(m.rangeBest());
+        range.bind(m.rangeBest(), m.raise());
     }
 }

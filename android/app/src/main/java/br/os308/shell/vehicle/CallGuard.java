@@ -6,7 +6,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Política de chamada HFP, pura (sem Android, sem relógio próprio: o chamador passa instantes MONOTÔNICOS na mesma base).
  * Uma única instância por processo ({@link #shared()}) sobrevive à recriação do provedor OBD (reloadObd); os provedores só
  * se inscrevem como {@link Listener}. Recebe estados de DUAS origens (observer/polling assíncronos e a consulta síncrona de
- * cada passada) e as serializa pelo instante de leitura: leitura mais antiga que a já aplicada é "evento tardio" e é ignorada.
+ * cada passada) e as ordena pelo instante de leitura, que é o do chamador, em ms MONOTÔNICOS (no app, {@code MonoClock.SYSTEM} =
+ * nanoTime, que NÃO conta o sono; só diferenças importam, e os prazos de reabertura vivem na mesma base do ObdLink). Um carimbo
+ * mais novo não prova leitura mais nova (carimbo antes da leitura): leitura de CHAMADA um pouco mais velha que a aplicada
+ * ({@link #LATE_CALL_WINDOW_MS}) ainda vale (conservador: pausa até o próximo IDLE); IDLE/UNKNOWN velhos são ignorados.
+ * O teto de UNKNOWN usa relógio PRÓPRIO ({@code MonoClock.ELAPSED}, conta o sono; injetável).
  *
  * <p>Política (P0: o OBD nunca pode tocar a chamada):
  * <ul>
@@ -22,6 +26,8 @@ public final class CallGuard {
     public static final long SETTLE_MS = 10_000;
     /** Teto de segurança da pausa mantida por UNKNOWN (não vale para ACTIVE). */
     public static final long UNKNOWN_CEILING_MS = 600_000;
+    /** Leitura de chamada até este tanto mais velha que a última aplicada ainda é aplicada (preferência conservadora). */
+    public static final long LATE_CALL_WINDOW_MS = 2_000;
     private static final long NONE = Long.MIN_VALUE;
 
     /** Chamadas do guarda, FORA do seu monitor (podem fechar sockets). */
@@ -33,18 +39,36 @@ public final class CallGuard {
         void onCallEnd();
     }
 
-    private static final CallGuard SHARED = new CallGuard();
+    private static final CallGuard SHARED = new CallGuard(MonoClock.ELAPSED);
 
     /** Instância única do processo. */
     public static CallGuard shared() { return SHARED; }
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final MonoClock ceilingClock;
     private boolean paused;
     private CallState last = CallState.IDLE;
     private long lastObserved = NONE;
     private long unknownSince = NONE;
     private long settleUntil = NONE;
     private int episodes, lateEvents, ceilingReleases;
+
+    /** {@code ceilingClock}: base do teto de UNKNOWN (produção: ELAPSED, que conta o sono; testes: relógio falso). */
+    public CallGuard(MonoClock ceilingClock) { this.ceilingClock = ceilingClock == null ? MonoClock.ELAPSED : ceilingClock; }
+
+    public CallGuard() { this(MonoClock.ELAPSED); }
+
+    public boolean hasListeners() { return !listeners.isEmpty(); }
+
+    /**
+     * Reanuncia o início da chamada a quem ouve, se ainda há pausa (idempotente no ouvinte, que deduplica por episódio):
+     * cobre quem religou a chave "Pausar OBD durante chamadas" no meio da chamada.
+     */
+    public void renotify() {
+        boolean p;
+        synchronized (this) { p = paused; }
+        if (p) fire(true, false);
+    }
 
     public void addListener(Listener l) { if (l != null) listeners.addIfAbsent(l); }
 
@@ -57,12 +81,14 @@ public final class CallGuard {
     public boolean onState(CallState s, long observedAtMs) {
         boolean start = false, end = false;
         synchronized (this) {
+            CallState st = s == null ? CallState.UNKNOWN : s;
             if (lastObserved != NONE && observedAtMs < lastObserved) {
                 lateEvents++;
-                return false;
+                // leitura de chamada só um pouco mais velha que a vencedora (ex.: IDLE de carimbo próximo): chamada vence
+                if (!(st.isCall() && lastObserved - observedAtMs <= LATE_CALL_WINDOW_MS)) return false;
+                observedAtMs = lastObserved;
             }
             lastObserved = observedAtMs;
-            CallState st = s == null ? CallState.UNKNOWN : s;
             last = st;
             if (st.isCall()) {
                 unknownSince = NONE;
@@ -80,7 +106,7 @@ public final class CallGuard {
                     end = true;
                 }
             } else if (paused) {   // UNKNOWN depois de chamada: mantém a pausa até IDLE ou o teto
-                if (unknownSince == NONE) unknownSince = observedAtMs;
+                if (unknownSince == NONE) unknownSince = ceilingClock.nowMs();
                 end = expireLocked(observedAtMs);
             }
         }
@@ -89,7 +115,8 @@ public final class CallGuard {
     }
 
     private boolean expireLocked(long now) {
-        if (paused && unknownSince != NONE && now - unknownSince >= UNKNOWN_CEILING_MS) {
+        long ce = ceilingClock.nowMs();
+        if (paused && unknownSince != NONE && ce - unknownSince >= UNKNOWN_CEILING_MS) {
             paused = false;
             ceilingReleases++;
             settleUntil = now + SETTLE_MS;

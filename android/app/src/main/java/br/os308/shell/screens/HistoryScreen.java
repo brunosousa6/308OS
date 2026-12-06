@@ -17,6 +17,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.RaiseTrip;
+import br.os308.shell.widget.RaiseNote;
 import br.os308.shell.vehicle.TripHistory;
 import br.os308.shell.vehicle.TripRecorder;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -60,9 +61,9 @@ public final class HistoryScreen extends Screen {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(ui.text("Viagens gravadas", 20, ui.p.text, true), Ui.weight(1));
         clearBtn = ui.button("Apagar histórico", false, v -> clear());
-        clearBtn.setMinHeight(ui.dp(44));
-        head.addView(clearBtn, new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)));
-        right.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(46)));
+        clearBtn.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp
+        head.addView(clearBtn, new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)));
+        right.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(50)));
         summary = ui.label("");
         summary.setTextSize(13);
         right.addView(summary, ui.margins(ui.matchW(), 0, 2, 0, 0));
@@ -173,10 +174,11 @@ public final class HistoryScreen extends Screen {
             LinearLayout box = (LinearLayout) raiseBox.getChildAt(i);
             TextView v = (TextView) box.getChildAt(0), lab = (TextView) box.getChildAt(1);
             String unit = it.unitText();
-            v.setText(it.name + ": " + it.display() + (unit.isEmpty() ? "" : " " + unit));
+            boolean old = RaiseNote.isOld(it);   // valor antigo: marcado e apagado, nunca como atual
+            v.setText(it.name + ": " + it.display() + (unit.isEmpty() ? "" : " " + unit) + (old ? " (antigo)" : ""));
             v.setTextColor(it.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
-            lab.setText(it.label());
-            lab.setTextColor(it.simulated ? ui.p.warn : ui.p.textDim);
+            lab.setText(RaiseNote.itemLabel(it));
+            lab.setTextColor(it.simulated || old ? ui.p.warn : ui.p.textDim);
         }
     }
 }

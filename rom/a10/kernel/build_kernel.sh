@@ -21,6 +21,9 @@ if [ -n "$TCON_VARIANT" ]; then OUT="${OUT:-$WORK/out-tcon-$TCON_VARIANT}"; fi
 OUT="${OUT:-$WORK/out}"
 # Copia final dos artefatos (pasta ignorada pelo Git). Vazio = nao copiar.
 DEST="${DEST:-/mnt/c/308OS/firmware/builds/a10-kernel}"
+# INCREMENTAL=1: reaproveita $OUT/build (.config e objetos) em vez de recriar; so aplica os
+# fragmentos e recompila o que mudou (Marco C). Exige que $OUT/build/.config ja exista.
+INCREMENTAL="${INCREMENTAL:-0}"
 
 case "$WORK" in /mnt/*) echo "ERRO: WORK deve estar no disco do WSL, nao em /mnt/*" >&2; exit 2;; esac
 
@@ -50,7 +53,7 @@ DTS_DIR=arch/arm/boot/dts/allwinner
 APPLIED=()   # patches aplicados POR ESTE script (so estes sao revertidos ao sair)
 cleanup() {
   git checkout -q -- "$DTS_DIR/Makefile" 2>/dev/null || true
-  rm -f "$DTS_DIR/sun8i-t3-k2001n.dts" "$DTS_DIR/sun8i-r40-tcon-lcd.dtsi"
+  rm -f "$DTS_DIR"/sun8i-t3-k2001n*.dts "$DTS_DIR/sun8i-r40-tcon-lcd.dtsi"
   local i
   for ((i=${#APPLIED[@]}-1; i>=0; i--)); do git apply -R "${APPLIED[$i]}" 2>/dev/null || true; done
   APPLIED=()
@@ -80,28 +83,42 @@ for p in "${PATCH_LIST[@]}"; do
   PATCH_LOG="$PATCH_LOG$(basename "$p")=$(sha256sum "$p" | cut -d' ' -f1)($st);"
 done
 # Instala o DTS da placa e o dtsi do TCON-LCD na arvore (revertidos ao sair) e registra o dtb no Makefile.
-cp "$HERE/sun8i-t3-k2001n.dts" "$HERE/sun8i-r40-tcon-lcd.dtsi" "$DTS_DIR/"
-awk '{print} /sun8i-t3-cqa3t-bv3\.dtb/ {print "	sun8i-t3-k2001n.dtb \\"}' "$DTS_DIR/Makefile" > "$DTS_DIR/Makefile.new" && mv "$DTS_DIR/Makefile.new" "$DTS_DIR/Makefile"
-grep -q 'sun8i-t3-k2001n.dtb' "$DTS_DIR/Makefile" || { echo "ERRO: nao registrou o dtb no Makefile" >&2; exit 4; }
+# sun8i-t3-k2001n.dts = DTB padrao; sun8i-t3-k2001n-*.dts = variantes de bancada/emulador (incluem o padrao).
+cp "$HERE"/sun8i-t3-k2001n*.dts "$HERE/sun8i-r40-tcon-lcd.dtsi" "$DTS_DIR/"
+DTB_NAMES=()
+for f in "$HERE"/sun8i-t3-k2001n*.dts; do DTB_NAMES+=("$(basename "$f" .dts).dtb"); done
+awk -v list="${DTB_NAMES[*]}" '{print} /sun8i-t3-cqa3t-bv3\.dtb/ {n=split(list, a, " "); for (i=1;i<=n;i++) print "	" a[i] " \\"}' "$DTS_DIR/Makefile" > "$DTS_DIR/Makefile.new" && mv "$DTS_DIR/Makefile.new" "$DTS_DIR/Makefile"
+for d in "${DTB_NAMES[@]}"; do grep -q "$d" "$DTS_DIR/Makefile" || { echo "ERRO: nao registrou $d no Makefile" >&2; exit 4; }; done
 
 B="$OUT/build"
-rm -rf "$B"; mkdir -p "$B"
+if [ "$INCREMENTAL" = 1 ]; then
+  [ -f "$B/.config" ] || { echo "ERRO: INCREMENTAL=1 sem $B/.config" >&2; exit 2; }
+else
+  rm -rf "$B"; mkdir -p "$B"
+fi
 M="make -C $SRC O=$B"
+# Fragmentos (ordem importa): k2001n.config e, se existir, k2001n_drivers.config (Marco C).
+FRAGS=("$HERE/k2001n.config")
+[ -f "$HERE/k2001n_drivers.config" ] && FRAGS+=("$HERE/k2001n_drivers.config")
 
 START=$(date +%s)
-$M sunxi_defconfig
-KCONFIG_CONFIG="$B/.config" "$SRC/scripts/kconfig/merge_config.sh" -m -O "$B" "$B/.config" "$HERE/k2001n.config" >/dev/null
+if [ "$INCREMENTAL" != 1 ]; then $M sunxi_defconfig; fi
+KCONFIG_CONFIG="$B/.config" "$SRC/scripts/kconfig/merge_config.sh" -m -O "$B" "$B/.config" "${FRAGS[@]}" >/dev/null
 $M olddefconfig
 
 # Falha se o merge descartou qualquer simbolo do fragmento (dependencia nao satisfeita).
 missing=0
-while IFS= read -r line; do
-  case "$line" in ''|\#*) continue;; esac
-  grep -qxF "$line" "$B/.config" || { echo "SIMBOLO DESCARTADO/ALTERADO: $line" >&2; missing=1; }
-done < "$HERE/k2001n.config"
+for frag in "${FRAGS[@]}"; do
+  while IFS= read -r line; do
+    case "$line" in ''|\#*) continue;; esac
+    grep -qxF "$line" "$B/.config" || { echo "SIMBOLO DESCARTADO/ALTERADO ($(basename "$frag")): $line" >&2; missing=1; }
+  done < "$frag"
+done
 [ "$missing" = 0 ] || { echo "ERRO: .config final nao contem todo o fragmento" >&2; exit 5; }
 
 $M -j"$JOBS" zImage dtbs
+# Modulos (CONFIG_*=m, se houver): compilados, nao instalados. Os fragmentos atuais sao todos =y.
+$M -j"$JOBS" modules
 END=$(date +%s)
 
 # Verificacoes extras (nao alteram os artefatos). Os patches so existem na arvore durante este
@@ -112,9 +129,12 @@ if [ -f drivers/pwm/pwm-sun8i-r40.c ]; then
   $M W=1 drivers/pwm/pwm-sun8i-r40.o >"$OUT/pwm_w1.log" 2>&1 || { tail -30 "$OUT/pwm_w1.log" >&2; echo "ERRO: pwm-sun8i-r40.o falhou com W=1" >&2; exit 7; }
   W1_NOTE="pwm-sun8i-r40.o W=1: $(grep -c 'warning:' "$OUT/pwm_w1.log" || true) avisos; "
 fi
-touch "$DTS_DIR/sun8i-t3-k2001n.dts"
-$M W=1 allwinner/sun8i-t3-k2001n.dtb >"$OUT/dts_w1.log" 2>&1 || { tail -30 "$OUT/dts_w1.log" >&2; echo "ERRO: sun8i-t3-k2001n.dtb falhou com W=1" >&2; exit 8; }
-W1_NOTE="${W1_NOTE}sun8i-t3-k2001n.dtb W=1: $(grep -c -i 'warning' "$OUT/dts_w1.log" || true) avisos (dtc -W; dtbs_check indisponivel: sem dtschema no apt)"
+: > "$OUT/dts_w1.log"
+for d in "${DTB_NAMES[@]}"; do
+  touch "$DTS_DIR/${d%.dtb}.dts"
+  $M W=1 "allwinner/$d" >>"$OUT/dts_w1.log" 2>&1 || { tail -30 "$OUT/dts_w1.log" >&2; echo "ERRO: $d falhou com W=1" >&2; exit 8; }
+done
+W1_NOTE="${W1_NOTE}sun8i-t3-k2001n*.dtb W=1: $(grep -c -i 'warning' "$OUT/dts_w1.log" || true) avisos (dtc -W; dtbs_check indisponivel: sem dtschema no apt)"
 
 # Coleta de artefatos
 A="$OUT/artifacts"; rm -rf "$A"; mkdir -p "$A"
@@ -125,6 +145,9 @@ cp "$B/.config" "$A/config-6.12.120-k2001n"
   echo "kernel_tag=$KERNEL_TAG"
   echo "kernel_commit=$HEAD_SHA"
   echo "fragment_sha256=$(sha256sum "$HERE/k2001n.config" | cut -d' ' -f1)"
+  [ -f "$HERE/k2001n_drivers.config" ] && echo "drivers_fragment_sha256=$(sha256sum "$HERE/k2001n_drivers.config" | cut -d' ' -f1)"
+  echo "incremental=$INCREMENTAL"
+  echo "dtbs=${DTB_NAMES[*]}"
   echo "dts_sha256=$(sha256sum "$HERE/sun8i-t3-k2001n.dts" | cut -d' ' -f1)"
   echo "tcon_lcd_dtsi_sha256=$(sha256sum "$HERE/sun8i-r40-tcon-lcd.dtsi" | cut -d' ' -f1)"
   echo "patches=$PATCH_LOG"

@@ -185,24 +185,44 @@ public final class TimedConnect {
     /** Descrição da operação pendente (ex.: "conectar"); null se livre. */
     public synchronized String pendingWhat() { return isBlocked() ? pending.what : null; }
 
+    private volatile boolean aborted;   // protegido por this na escrita; lido sem lock pelo Action (antes do connect)
+
     /**
-     * Cancela, de OUTRA thread, a operação pendente (chamada telefônica começou): fecha o socket dela (única forma de abortar)
-     * e acorda quem espera, que recebe {@link Failure} CANCELLED na hora (sem esperar o prazo). NÃO limpa a pendente: o
-     * single-flight continua valendo até a thread da operação voltar (nenhum connect concorrente). true = havia operação viva.
+     * ABORTO PEGAJOSO por chamada telefônica: a partir daqui nenhuma operação nova nasce ({@link #call} recusa com CANCELLED,
+     * atômico com o registro da pendente) e quem espera a pendente acorda na hora. Vale até {@link #rearm()}. Cobre a corrida em
+     * que a chamada chega ANTES de existir Flight (preflight binder do connect): o connect nunca é chamado depois dela.
+     * Rápido e sem fechar socket: devolve o socket da pendente para o chamador fechar em thread própria (close() na GOC pode
+     * bloquear). null = não havia operação viva. NÃO limpa a pendente (o single-flight continua até a thread voltar).
      */
-    public boolean abortPending() {
+    public Closeable armAbort() {
         Flight f;
-        synchronized (this) { f = pending; }
-        if (f == null) return false;
+        synchronized (this) {
+            aborted = true;
+            f = pending;
+        }
+        if (f == null) return null;
         synchronized (f.mon) {
-            if (f.finished) return false;
+            if (f.finished) return null;
             f.cancelled = true;
             f.abandoned = true;      // se voltar tarde, a própria operação fecha o socket
             f.mon.notifyAll();
         }
-        quietClose(f.socket);
+        return f.socket;
+    }
+
+    /** Aborta de forma pegajosa e fecha o socket da pendente na thread atual (use {@link #armAbort()} se close() puder bloquear). */
+    public boolean abortPending() {
+        Closeable c = armAbort();
+        if (c == null) return false;
+        quietClose(c);
         return true;
     }
+
+    /** O aborto por chamada está armado? (conferido pelo Action imediatamente antes do connect). */
+    public boolean isAborted() { return aborted; }
+
+    /** Fim do assentamento pós-chamada: operações novas voltam a ser permitidas. */
+    public synchronized void rearm() { aborted = false; }
 
     /** Quantas operações foram realmente iniciadas / recusadas por já haver uma pendente (diagnóstico e testes). */
     public synchronized int startedCount() { return started; }
@@ -224,6 +244,10 @@ public final class TimedConnect {
             throws IOException {
         final Flight f = new Flight(what, socket);
         synchronized (this) {
+            if (aborted) {   // chamada ativa: nada novo nasce (atômico com o registro da pendente)
+                refused++;
+                throw new Failure("operacao cancelada (" + what + "): chamada ativa", ObdCause.CANCELLED, false);
+            }
             if (pending != null && !pending.isDone()) {
                 refused++;
                 throw new Failure("operacao anterior ainda pendente (" + pending.what + "): nada novo iniciado",
@@ -236,6 +260,7 @@ public final class TimedConnect {
             @Override public void run() {
                 IOException e = null;
                 try {
+                    if (aborted) throw new Failure("operacao cancelada (" + what + "): chamada ativa", ObdCause.CANCELLED, false);
                     op.run();
                 } catch (IOException ex) {
                     e = ex;

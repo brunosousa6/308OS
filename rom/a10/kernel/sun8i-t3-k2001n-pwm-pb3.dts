@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * VARIANTE DE BANCADA (nao e a padrao): backlight no PWM1 / PB3 (hipotese H2).
+ * H2 [prov: cmdline pwm1_duty=212, pwm1_para.pwm1_duty (DTB:6926-6932), gpio_test.ini]:
+ * PWM1, PB3 mux 3 (pinctrl-sun4i-a10.c:215 lista "pwm" PWM1 para o R40), 50 kHz.
+ * Eletrica NAO confirmada; ver sun8i-t3-k2001n-pwm-pb2.dts. NUNCA gravar sem ADR.
+ */
+#include "sun8i-t3-k2001n.dts"
+
+&pwm {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm1_pb_pins>;
+	status = "okay";
+};
+
+&backlight {
+	pwms = <&pwm 1 20000 0>;
+	status = "okay";
+};
+
+&panel {
+	backlight = <&backlight>;
+};

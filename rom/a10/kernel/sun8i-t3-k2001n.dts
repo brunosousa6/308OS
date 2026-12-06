@@ -29,7 +29,7 @@
  *
  * LACUNAS do mainline 6.12.120 (matriz K2001N_HARDWARE_MATRIX.md §13), por isso NAO
  * ha nos ativos para elas aqui: PWM do R40 (driver experimental em patches/0003+0004;
- * controlador e backlight ficam DISABLED), USB0 (EHCI0/OHCI0/OTG),
+ * controlador e backlight ficam DISABLED), USB0 (EHCI0/OHCI0/OTG: nos DISABLED abaixo, Marco C),
  * driver Wi-Fi XR829, CSI1/TVD/PR2000, codec interno, LRADC/GPADC, G2D.
  * TCON-LCD do R40 (painel LVDS): descrito em sun8i-r40-tcon-lcd.dtsi (fontes la) e
  * habilitado abaixo; EXIGE o patch rom/a10/kernel/patches/0001-*.patch no sun4i_tcon.c.
@@ -246,8 +246,13 @@
 };
 
 &cpu0 {
-	/* vdd-cpua = axp221s_dcdc2 (PMU abaixo) [conf: DTB:2394]. OPP do mainline [prov]. */
-	cpu-supply = <&reg_dcdc2>;
+	/*
+	 * vdd-cpua = axp221s_dcdc2 (PMU abaixo) [conf: DTB:2394]. DELIBERADAMENTE SEM
+	 * cpu-supply (308 OS, Marco C / D-01): com cpu-supply o cpufreq-dt gravaria no AXP as
+	 * tensoes do OPP do mainline (1,0-1,3 V), diferentes da lida ao vivo (1,3 V). Sem o
+	 * supply, so a frequencia muda e dcdc2 fica em 1,3 V (= maximo do dvfs_table do BSP).
+	 * Reativar o DVFS de tensao e decisao do arquiteto (DRIVERS_GROUP1.md).
+	 */
 };
 
 /*
@@ -280,6 +285,52 @@
  */
 &usbphy {
 	status = "okay";
+};
+
+/*
+ * USB0 (OTG + host dedicado), AUSENTES no sun8i-r40.dtsi 6.12.120. Enderecos/IRQs do DTB do
+ * BSP (DTB:2658-2682) [conf DTB]; clocks/resets pelos headers do CCU do R40. Todos DISABLED:
+ * VBUS/ID nao confirmados (PI18 = otg_id/det_vbus "in lo" ao vivo; VBUS do host PI15 mux 0 /
+ * "nocare" contraditorio) e a escolha do compatible do musb e do arquiteto: o musb/sunxi.c
+ * do 6.12 nao tem "sun8i-r40-musb"; "allwinner,sun8i-a33-musb" abaixo e [prov] (mesma familia).
+ * Variante de bancada que os habilita: sun8i-t3-k2001n-lab.dts.
+ */
+&{/soc} {
+	usb_otg: usb@1c13000 {
+		compatible = "allwinner,sun8i-a33-musb";		/* [prov] */
+		reg = <0x01c13000 0x0400>;
+		interrupts = <GIC_SPI 38 IRQ_TYPE_LEVEL_HIGH>;	/* BSP: <0 0x26 4> */
+		interrupt-names = "mc";
+		clocks = <&ccu CLK_BUS_OTG>;
+		resets = <&ccu RST_BUS_OTG>;
+		phys = <&usbphy 0>;
+		phy-names = "usb";
+		extcon = <&usbphy 0>;
+		dr_mode = "otg";
+		status = "disabled";
+	};
+
+	ehci0: usb@1c14000 {
+		compatible = "allwinner,sun8i-r40-ehci", "generic-ehci";
+		reg = <0x01c14000 0x100>;
+		interrupts = <GIC_SPI 39 IRQ_TYPE_LEVEL_HIGH>;	/* BSP: <0 0x27 4> */
+		clocks = <&ccu CLK_BUS_EHCI0>;
+		resets = <&ccu RST_BUS_EHCI0>;
+		phys = <&usbphy 0>;
+		phy-names = "usb";
+		status = "disabled";
+	};
+
+	ohci0: usb@1c14400 {
+		compatible = "allwinner,sun8i-r40-ohci", "generic-ohci";
+		reg = <0x01c14400 0x100>;
+		interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;	/* BSP: <0 0x28 4> */
+		clocks = <&ccu CLK_BUS_OHCI0>, <&ccu CLK_USB_OHCI0>;
+		resets = <&ccu RST_BUS_OHCI0>;
+		phys = <&usbphy 0>;
+		phy-names = "usb";
+		status = "disabled";
+	};
 };
 
 &ehci1 {
@@ -345,7 +396,7 @@
 	clock-frequency = <200000>;
 	status = "okay";
 
-	touchscreen@5d {
+	ctp: touchscreen@5d {
 		/*
 		 * Goodix "gt9xx_ts" 0x5d, driver ligado ao vivo [conf: LIVE:29].
 		 * Variante exata do chip: NAO VERIFICADA (gt911 e um palpite da familia
@@ -365,6 +416,14 @@
 		AVDD28-supply = <&reg_ldo_io0>;
 		touchscreen-size-x = <1024>;
 		touchscreen-size-y = <600>;
+		/*
+		 * 308 OS Marco C: DESABILITADO por padrao. Pinos IRQ/reset vem so do DTB do BSP
+		 * [prov] e o chip exato e [nv]. Sem "irq-gpios" o goodix.c NAO pulsa reset/INT na
+		 * probe (irq_pin_access_method = NONE; so le I2C 0x5d e usa a IRQ PH21), mas o
+		 * criterio do projeto e "eletrica nao confirmada = disabled". Variante de bancada
+		 * que o habilita: sun8i-t3-k2001n-lab.dts.
+		 */
+		status = "disabled";
 	};
 };
 
@@ -397,9 +456,9 @@
 	regulator-name = "vcc-io";
 };
 
-&reg_dcdc2 {			/* vdd-cpua; faixa do dvfs_table do DTB (1,0-1,3 V, DTB:7294-7302) */
+&reg_dcdc2 {			/* vdd-cpua; ao vivo 1,3 V (LIVE:538); faixa do BSP (1,0-1,3 V) NAO usada (D-01) */
 	regulator-always-on;
-	regulator-min-microvolt = <1000000>;
+	regulator-min-microvolt = <1300000>;
 	regulator-max-microvolt = <1300000>;
 	regulator-name = "vdd-cpua";
 };
@@ -490,9 +549,25 @@
 };
 
 /*
- * ldo_io1 (vcc-i2s-18): ao vivo 3,3 V ligado, mas o nome sugere 1,8 V: conflito,
- * deixado sem configurar [nv]. rtc_ldo fica como no axp22x.dtsi.
+ * ldo_io1 (vcc-i2s-18 no DTB): ao vivo 3,3 V LIGADO (LIVE:536, axp22_ldoio1). O nome
+ * sugere 1,8 V (conflito [nv]), mas o valor medido manda: descrito como always-on 3,3 V
+ * so para o kernel NUNCA desliga-lo nem muda-lo (D-01). Sem consumidor.
  */
+&reg_ldo_io1 {
+	regulator-always-on;
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-name = "ldo_io1";
+	status = "okay";
+};
+
+/* rtc_ldo: 3,0 V ligado ao vivo (LIVE:543); repetido aqui (ja e assim no axp22x.dtsi) para o checker ver. */
+&reg_rtc_ldo {
+	regulator-always-on;
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+	regulator-name = "rtc_ldo";
+};
 
 /*
  * ---- Banco de pinos (alimentacao por banco, conforme o DTB) ------------------
@@ -559,6 +634,12 @@
 	/* PWM0 do backlight: PB2 mux 3 [conf: DTB:1927; pinmux vivo pin 34]. Sem consumidor. */
 	pwm0_pb_pins: pwm0-pb-pins {
 		pins = "PB2";
+		function = "pwm";
+	};
+
+	/* PWM1 do backlight (hipotese H2): PB3 mux 3 [prov: cmdline pwm1_duty; pinctrl-sun4i-a10.c:215]. Sem consumidor. */
+	pwm1_pb_pins: pwm1-pb-pins {
+		pins = "PB3";
 		function = "pwm";
 	};
 };
