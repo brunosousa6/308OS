@@ -17,7 +17,7 @@ public final class SegmentBar extends FrameLayout {
     public interface Nav { void go(String key); }
 
     private static final String[][] CAR = {{"bordo", "Viagem"}, {"obd", "Motor"}, {"trip", "Veículo"},
-            {"history", "Histórico"}, {"charts", "Gráficos"}, {"maint", "Manutenção"}};
+            {"history", "Viagens"}, {"charts", "Gráficos"}, {"maint", "Manutenção"}};
     private static final String[][] MEDIA = {{"music", "Música"}, {"radio", "Rádio"}, {"bluetooth", "Telefone"}, {"eq", "Som"}, {"player", "Arquivos"}};
     private final Ui ui;
     private final View pill;

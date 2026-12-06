@@ -191,6 +191,7 @@ public final class BoardFeed {
         long now = System.currentTimeMillis();
         if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
         model.update(now, s, obd, can);
+        feedMyTrips(now, s, obd, can);
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;
             SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
@@ -198,6 +199,34 @@ public final class BoardFeed {
     }
 
     private static final long CHART_MS = 1000;
+
+    // ---- "Minha viagem" (SQLite; ver MyTripService). Só adições: a viagem local e o gravador antigo seguem iguais.
+
+    /** Liga o banco de "Minha viagem" (idempotente; precisa de {@link #persistTo} antes). Chamar com o Context da aplicação. */
+    public void attachMyTrips(android.content.Context ctx) {
+        if (store != null) MyTripService.get().attach(ctx, store);
+    }
+
+    private void feedMyTrips(long now, VehicleSnapshot s, VehicleSnapshot obd, VehicleSnapshot can) {
+        MyTripService svc = MyTripService.get();
+        if (!svc.ready()) return;
+        BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED);
+        boolean live = sp.state == BoardModel.State.LIVE && sp.value != null;
+        boolean sim = sp.isSimulated() || (s != null && s.simulated) || (obd != null && obd.simulated) || (can != null && can.simulated);
+        String src = !live ? null : sp.kind == BoardModel.Kind.CAN ? TripHistory.SRC_CAN
+                : sp.kind == BoardModel.Kind.OBD ? TripHistory.SRC_OBD : TripHistory.SRC_OTHER;
+        svc.onTick(now, live ? sp.value : null, sim, realAcc(now, s, can, obd), model.localTrip(), model.raise(), src, lastPricePerL());
+    }
+
+    /** ACC/ignição REAL e atual (não simulada, snapshot com até 10 s) de qualquer fonte; null = desconhecida. */
+    private static Boolean realAcc(long now, VehicleSnapshot... snaps) {
+        for (VehicleSnapshot v : snaps) {
+            if (v != null && !v.simulated && BoardModel.kindOf(v) != BoardModel.Kind.OTHER && v.accOn != null && v.timestampMs > 0 && now - v.timestampMs <= BoardModel.OBD_SNAPSHOT_MAX_AGE_MS) {
+                return v.accOn;
+            }
+        }
+        return null;
+    }
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */
     public void refresh() { onVehicle(VehicleApi.get().last()); }

@@ -1,0 +1,139 @@
+package br.os308.shell.vehicle;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Esquema do banco de "Minha viagem" (SQLite, versão em {@code PRAGMA user_version}) e o mapeamento linha &lt;-&gt; {@link MyTrip},
+ * sem nenhuma chamada Android: é a parte testável na JVM. O {@link SqliteTripRepository} só executa estes textos.
+ *
+ * <p>Esquema v1: {@code trips} (uma linha por viagem; aberta = {@code closed=0}, é o checkpoint) e {@code trip_segments}
+ * (trechos de ~1 km para o gráfico). Migração futura: incremente {@link #VERSION} e acrescente o ALTER em {@link #upgrade}.
+ */
+public final class TripDbSchema {
+    public static final String DB_NAME = "mytrips.db";
+    public static final int VERSION = 1;
+
+    public static final String T_TRIPS = "trips", T_SEGS = "trip_segments";
+
+    /** Colunas de {@code trips}, na ordem do DDL. */
+    public static final String[] TRIP_COLS = {
+        "id", "start_ms", "end_ms", "closed", "reason", "checkpoint_ms", "last_speed", "dist_km", "moving_ms", "stopped_ms",
+        "gap_ms", "obd_fuel_l", "obd_fuel_km", "raise_l", "raise_km", "raise_obd_l", "raise_obd_km", "raise_trip", "price_per_l",
+        "price_src", "simulated", "speed_src", "resumes", "origin", "ignition_seen", "no_ign_start"};
+
+    public static final String[] SEG_COLS = {"trip_id", "idx", "start_ms", "km", "fuel_l", "fuel_km"};
+
+    public static final String DDL_TRIPS = "CREATE TABLE trips ("
+            + "id TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0, "
+            + "reason TEXT, checkpoint_ms INTEGER NOT NULL DEFAULT 0, last_speed REAL NOT NULL DEFAULT 0, dist_km REAL NOT NULL DEFAULT 0, "
+            + "moving_ms INTEGER NOT NULL DEFAULT 0, stopped_ms INTEGER NOT NULL DEFAULT 0, gap_ms INTEGER NOT NULL DEFAULT 0, "
+            + "obd_fuel_l REAL NOT NULL DEFAULT 0, obd_fuel_km REAL NOT NULL DEFAULT 0, raise_l REAL NOT NULL DEFAULT 0, "
+            + "raise_km REAL NOT NULL DEFAULT 0, raise_obd_l REAL NOT NULL DEFAULT 0, raise_obd_km REAL NOT NULL DEFAULT 0, "
+            + "raise_trip TEXT NOT NULL DEFAULT '', price_per_l REAL, price_src TEXT NOT NULL DEFAULT '', simulated INTEGER NOT NULL DEFAULT 0, speed_src TEXT, "
+            + "resumes INTEGER NOT NULL DEFAULT 0, origin TEXT NOT NULL DEFAULT 'auto', ignition_seen INTEGER NOT NULL DEFAULT 0, "
+            + "no_ign_start INTEGER NOT NULL DEFAULT 0)";
+    public static final String DDL_SEGS = "CREATE TABLE trip_segments ("
+            + "trip_id TEXT NOT NULL, idx INTEGER NOT NULL, start_ms INTEGER NOT NULL, km REAL NOT NULL, fuel_l REAL NOT NULL, "
+            + "fuel_km REAL NOT NULL, PRIMARY KEY (trip_id, idx))";
+    public static final String DDL_INDEX = "CREATE INDEX idx_trips_closed_start ON trips (closed, start_ms)";
+
+    private TripDbSchema() { }
+
+    /** Instruções de criação (executar em transação). */
+    public static String[] create() { return new String[] {DDL_TRIPS, DDL_SEGS, DDL_INDEX}; }
+
+    /** Instruções para ir de {@code from} até {@link #VERSION}; vazio na v1. */
+    public static String[] upgrade(int from) {
+        // v1 é a primeira versão: nada a migrar. Futuro: if (from < 2) -> "ALTER TABLE trips ADD COLUMN ..."
+        return new String[0];
+    }
+
+    // ---- mapeamento (valores Long, Double, String ou null; booleanos como 0/1)
+
+    public static Map<String, Object> toRow(MyTrip t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", t.id);
+        m.put("start_ms", t.startMs);
+        m.put("end_ms", t.endMs);
+        m.put("closed", t.closed ? 1L : 0L);
+        m.put("reason", t.reason.name());
+        m.put("checkpoint_ms", t.checkpointMs);
+        m.put("last_speed", t.lastSpeed);
+        m.put("dist_km", t.distKm);
+        m.put("moving_ms", t.movingMs);
+        m.put("stopped_ms", t.stoppedMs);
+        m.put("gap_ms", t.gapMs);
+        m.put("obd_fuel_l", t.obdFuelL);
+        m.put("obd_fuel_km", t.obdFuelKm);
+        m.put("raise_l", t.raiseL);
+        m.put("raise_km", t.raiseKm);
+        m.put("raise_obd_l", t.raiseObdL);
+        m.put("raise_obd_km", t.raiseObdKm);
+        m.put("raise_trip", t.raiseTrip == null ? "" : t.raiseTrip);
+        m.put("price_per_l", t.pricePerL);
+        m.put("price_src", t.priceSrc == null ? "" : t.priceSrc);
+        m.put("simulated", t.simulated ? 1L : 0L);
+        m.put("speed_src", t.speedSrc);
+        m.put("resumes", (long) t.resumes);
+        m.put("origin", t.origin);
+        m.put("ignition_seen", t.ignitionSeen ? 1L : 0L);
+        m.put("no_ign_start", t.startedWithoutIgnition ? 1L : 0L);
+        return m;
+    }
+
+    private static long l(Object o) { return o instanceof Number ? ((Number) o).longValue() : 0; }
+
+    private static double d(Object o) { return o instanceof Number ? ((Number) o).doubleValue() : 0; }
+
+    public static MyTrip fromRow(Map<String, Object> m) {
+        MyTrip t = new MyTrip();
+        t.id = (String) m.get("id");
+        t.startMs = l(m.get("start_ms"));
+        t.endMs = l(m.get("end_ms"));
+        t.closed = l(m.get("closed")) != 0;
+        t.reason = MyTrip.CloseReason.of((String) m.get("reason"));
+        t.checkpointMs = l(m.get("checkpoint_ms"));
+        t.lastSpeed = d(m.get("last_speed"));
+        t.distKm = d(m.get("dist_km"));
+        t.movingMs = l(m.get("moving_ms"));
+        t.stoppedMs = l(m.get("stopped_ms"));
+        t.gapMs = l(m.get("gap_ms"));
+        t.obdFuelL = d(m.get("obd_fuel_l"));
+        t.obdFuelKm = d(m.get("obd_fuel_km"));
+        t.raiseL = d(m.get("raise_l"));
+        t.raiseKm = d(m.get("raise_km"));
+        t.raiseObdL = d(m.get("raise_obd_l"));
+        t.raiseObdKm = d(m.get("raise_obd_km"));
+        String rt = (String) m.get("raise_trip");
+        t.raiseTrip = rt == null ? "" : rt;
+        Object p = m.get("price_per_l");
+        t.pricePerL = p instanceof Number ? Double.valueOf(((Number) p).doubleValue()) : null;
+        String ps = (String) m.get("price_src");
+        t.priceSrc = ps == null ? "" : ps;
+        t.simulated = l(m.get("simulated")) != 0;
+        String ss = (String) m.get("speed_src");
+        t.speedSrc = ss == null ? TripHistory.SRC_OTHER : ss;
+        t.resumes = (int) l(m.get("resumes"));
+        String o = (String) m.get("origin");
+        t.origin = o == null ? MyTrip.ORIGIN_AUTO : o;
+        t.ignitionSeen = l(m.get("ignition_seen")) != 0;
+        t.startedWithoutIgnition = l(m.get("no_ign_start")) != 0;
+        return t;
+    }
+
+    public static Map<String, Object> segToRow(String tripId, TripSegment s) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("trip_id", tripId);
+        m.put("idx", (long) s.idx);
+        m.put("start_ms", s.startMs);
+        m.put("km", s.km);
+        m.put("fuel_l", s.fuelL);
+        m.put("fuel_km", s.fuelKm);
+        return m;
+    }
+
+    public static TripSegment segFromRow(Map<String, Object> m) {
+        return new TripSegment((int) l(m.get("idx")), l(m.get("start_ms")), d(m.get("km")), d(m.get("fuel_l")), d(m.get("fuel_km")));
+    }
+}

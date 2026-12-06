@@ -1,0 +1,388 @@
+package br.os308.shell.vehicle;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Gravador de "Minha viagem". Lógica pura (relógio e dados entram por {@link #feed}; o armazenamento é um
+ * {@link TripRepository}). Alimentado ~1 Hz com os MESMOS acumulados da viagem local ({@link TripEstimator}); aqui só se
+ * calculam as diferenças entre ticks (um reset do acumulado apenas reinicia a base).
+ *
+ * <p>Regras de início/fim:
+ * <ul>
+ *   <li>Início: ACC real ligada (a viagem fica "armada" e só é gravada depois de andar) ou, sem ACC, velocidade &gt;
+ *       {@link #START_KMH}. ACC desligada com movimento sustentado ({@link #NO_ACC_MOVE_MS}) também inicia, marcada
+ *       "sem ignição confiável".</li>
+ *   <li>Fim PRINCIPAL = ACC desligada por {@link #IGN_OFF_CONFIRM_MS} com o carro parado (ou sem velocidade).
+ *       Parar no trânsito e perder o OBD NUNCA encerram. A central perde a energia junto com a ignição: o fim mais comum é a
+ *       viagem aberta fechada no início seguinte como "queda de energia" no último checkpoint.</li>
+ *   <li>Sem ignição confiável (ACC nunca vista nesta viagem ou sumiu por mais de {@link #ACC_FRESH_MS}): timeout longo de
+ *       inatividade (configurável, padrão 30 min) e confiança baixa. Com ignição confiável só há o limite de segurança
+ *       {@link #IGN_MAX_IDLE_MS}.</li>
+ *   <li>Dado simulado: nada é gravado nem toca a viagem real aberta.</li>
+ *   <li>Checkpoint em transação a cada {@link #CHECKPOINT_MS} ou {@link #CHECKPOINT_KM}, só depois de a viagem ser
+ *       "de verdade" (&gt;= 0,2 km ou 30 s em movimento).</li>
+ * </ul>
+ */
+public final class MyTripRecorder {
+    public static final double START_KMH = 5.0, MOVING_KMH = 1.0, MIN_KM = 0.3, SEG_KM = 1.0, CHECKPOINT_KM = 0.2;
+    public static final long MIN_MOVING_MS = 30_000, CHECKPOINT_MS = 15_000, IGN_OFF_CONFIRM_MS = 3_000, ACC_FRESH_MS = 10_000,
+            MAX_DT_MS = 600_000, MAX_STEP_MS = TripEstimator.MAX_GAP_MS, RESUME_MS = 180_000, IGN_MAX_IDLE_MS = 6L * 3_600_000,
+            DEFAULT_IDLE_TIMEOUT_MS = 30L * 60_000, NO_ACC_MOVE_MS = 30_000, RAISE_FRESH_MS = 5_000;
+
+    public interface Listener { void onClosed(MyTrip t); }
+
+    private final TripRepository repo;
+    private Listener listener;
+    private long idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS;
+    private Double price;
+    private String priceSrc = "";
+    private boolean prevMoving;
+
+    // ---- estado da viagem aberta
+    private boolean open, persisted;
+    private MyTrip t;
+    private long lastTick = -1, lastMovingMs, lastAccMs = -1, accFalseSince = -1, lastCheckpoint;
+    private long tailStopped, tailGap;
+    private boolean hasPrev, wasMovingForCp;
+    private double prevKm, prevFuel, prevBase, cpKm;
+    private long noAccMoveMs;
+    private double segKm, segFuel, segBase;
+    private long segStart;
+    private int segIdx;
+    private final List<TripSegment> pending = new ArrayList<>(), all = new ArrayList<>();
+    // ---- Raise
+    private final TripRaiseDelta[] raise = {new TripRaiseDelta(), new TripRaiseDelta()};
+    private final long[] raiseArr = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2};
+    private double baseRaiseL, baseRaiseKm, baseRaiseObdL, baseRaiseObdKm;
+    // ---- órfãs
+    private List<MyTrip> orphans;
+    private MyTrip lastClosed;
+
+    public MyTripRecorder(TripRepository repo) { this.repo = repo; }
+
+    public void setListener(Listener l) { listener = l; }
+
+    /** Preço por litro (R$) gravado na viagem ao fechar; null = sem preço. */
+    public void setPrice(Double p) { price = p; priceSrc = p == null ? "" : "usuario"; }
+
+    /** Preço e sua origem ("usuario", "abastecimento" ou "padrao"), gravados na viagem ao fechar. */
+    public void setPrice(Double p, String src) { price = p; priceSrc = p == null || src == null ? "" : src; }
+
+    public void setIdleTimeoutMs(long ms) { idleTimeoutMs = Math.max(60_000, ms); }
+
+    public long idleTimeoutMs() { return idleTimeoutMs; }
+
+    public boolean active() { return open; }
+
+    /** Última viagem fechada nesta execução (null = nenhuma); ao fechar descartada por curta também fica null. */
+    public MyTrip lastClosed() { return lastClosed; }
+
+    /** Viagens abertas encontradas no banco ao iniciar: serão fechadas (queda de energia) ou retomadas no 1º {@link #feed}. */
+    public void loadOrphans(List<MyTrip> opens) { orphans = opens == null || opens.isEmpty() ? null : new ArrayList<>(opens); }
+
+    /** Cópia da viagem aberta com os totais até agora; null sem viagem. */
+    public MyTrip current() { return open ? snapshot(lastTick) : null; }
+
+    public List<TripSegment> currentSegments() { return new ArrayList<>(all); }
+
+    // ---- entrada
+
+    /**
+     * @param speed velocidade válida e atual (km/h) ou null; @param sim dado simulado neste instante; @param acc ACC/ignição
+     * REAL e atual (null = desconhecida); @param cumKm/cumFuelL/cumBaseKm acumulados do {@link TripEstimator} da viagem
+     * local (distância, litros estimados, km com vazão válida); @param raise computador original (pode ser null);
+     * @param speedSrc origem da velocidade ({@link TripHistory#SRC_CAN}/OBD/OTHER)
+     */
+    public void feed(long now, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm,
+                     RaiseTrip raiseTrip, String speedSrc) {
+        if (sim) {
+            hasPrev = false;   // o dado simulado não entra nem fecha: só interrompe a integração
+            return;
+        }
+        if (orphans != null) resolveOrphans(now, acc);
+        long dt = lastTick < 0 ? 0 : now - lastTick;
+        if (lastTick >= 0 && dt < 0) {   // relógio andou para trás (sem RTC): só ressincroniza
+            lastTick = now;
+            dt = 0;
+            hasPrev = false;
+        }
+        if (open && dt > MAX_DT_MS) {
+            closeAt(lastTick, MyTrip.CloseReason.CLOCK_GAP);
+            dt = 0;
+        }
+        if (acc != null) {
+            lastAccMs = now;
+            if (acc) {
+                accFalseSince = -1;
+                if (open) t.ignitionSeen = true;
+            } else if (accFalseSince < 0) {
+                accFalseSince = now;
+            }
+        } else {
+            accFalseSince = -1;
+        }
+        boolean moving = speed != null && speed > START_KMH;
+        boolean justOpened = false;
+        if (!open) {
+            boolean start = false, noIgn = false;
+            if (Boolean.TRUE.equals(acc) || (acc == null && moving)) {
+                start = true;
+                noIgn = acc == null;
+            } else if (Boolean.FALSE.equals(acc) && moving) {
+                noAccMoveMs += Math.max(0, Math.min(dt, MAX_STEP_MS));
+                if (noAccMoveMs >= NO_ACC_MOVE_MS) { start = true; noIgn = true; }
+            } else {
+                noAccMoveMs = 0;
+            }
+            if (start) {
+                openTrip(now, noIgn, acc);
+                justOpened = true;
+            }
+        }
+        if (open) {
+            if (speedSrc != null && !justOpened && speed != null && speed > MOVING_KMH && !speedSrc.equals(t.speedSrc)) {
+                t.speedSrc = TripHistory.SRC_OTHER.equals(t.speedSrc) ? speedSrc : TripHistory.SRC_MIXED;
+            }
+            if (justOpened && speedSrc != null) t.speedSrc = speedSrc;
+            if (!justOpened) account(now, dt, speed, cumKm, cumFuelL, cumBaseKm);
+            else markBase(cumKm, cumFuelL, cumBaseKm);
+            if (speed != null) t.lastSpeed = speed;
+            if (raiseTrip != null) observeRaise(now, raiseTrip);
+            if (checkEnd(now, speed, acc)) {
+                lastTick = now;
+                return;
+            }
+            boolean stopped = speed != null && speed <= MOVING_KMH;
+            boolean justStopped = prevMoving && stopped;
+            prevMoving = speed != null && speed > MOVING_KMH;
+            checkpointIfDue(now, justStopped);   // ao parar: o último checkpoint tem de mostrar "parado" (fim da queda de energia e retomada)
+        }
+        lastTick = now;
+    }
+
+    /** Encerra a viagem aberta agora (botão "Encerrar viagem"). */
+    public void finish(long now) {
+        if (open) closeAt(Math.max(now, t.startMs + 1), MyTrip.CloseReason.MANUAL);
+    }
+
+    // ---- internos
+
+    private void openTrip(long now, boolean noIgn, Boolean acc) {
+        open = true;
+        persisted = false;
+        prevMoving = false;
+        t = new MyTrip();
+        t.id = UUID.randomUUID().toString();
+        t.startMs = now;
+        t.startedWithoutIgnition = noIgn;
+        t.ignitionSeen = Boolean.TRUE.equals(acc);
+        resetCounters();
+        lastMovingMs = now;
+        lastCheckpoint = now;
+        segStart = now;
+    }
+
+    private void resetCounters() {
+        t.movingMs = t.stoppedMs = t.gapMs = 0;
+        tailStopped = tailGap = 0;
+        hasPrev = false;
+        cpKm = 0;
+        segKm = segFuel = segBase = 0;
+        segIdx = 0;
+        pending.clear();
+        all.clear();
+        raise[0] = new TripRaiseDelta();
+        raise[1] = new TripRaiseDelta();
+        raiseArr[0] = raiseArr[1] = Long.MIN_VALUE / 2;
+        baseRaiseL = baseRaiseKm = baseRaiseObdL = baseRaiseObdKm = 0;
+    }
+
+    private void markBase(double km, double fuel, double base) {
+        prevKm = km; prevFuel = fuel; prevBase = base;
+        hasPrev = true;
+    }
+
+    private void account(long now, long dt, Double speed, double cumKm, double cumFuelL, double cumBaseKm) {
+        if (dt > 0) {
+            if (speed == null || dt > MAX_STEP_MS) {
+                t.gapMs += dt;
+                tailGap += dt;
+            } else if (speed > MOVING_KMH) {
+                t.movingMs += dt;
+            } else {
+                t.stoppedMs += dt;
+                tailStopped += dt;
+            }
+        }
+        if (speed != null && speed > MOVING_KMH) {
+            lastMovingMs = now;
+            tailStopped = tailGap = 0;
+        }
+        if (hasPrev && cumKm >= prevKm && cumFuelL >= prevFuel && cumBaseKm >= prevBase) {
+            double dk = cumKm - prevKm, df = cumFuelL - prevFuel, db = cumBaseKm - prevBase;
+            t.distKm += dk;
+            t.obdFuelL += df;
+            t.obdFuelKm += db;
+            segKm += dk; segFuel += df; segBase += db;
+            if (segKm >= SEG_KM) closeSegment(now);
+        }
+        markBase(cumKm, cumFuelL, cumBaseKm);
+    }
+
+    private void closeSegment(long now) {
+        TripSegment s = new TripSegment(segIdx++, segStart, segKm, segFuel, Math.min(segBase, segKm));
+        pending.add(s);
+        all.add(s);
+        segKm = segFuel = segBase = 0;
+        segStart = now;
+    }
+
+    private void observeRaise(long now, RaiseTrip r) {
+        obs(now, 0, r.aKm, r.aAvg);
+        obs(now, 1, r.bKm, r.bAvg);
+    }
+
+    private void obs(long now, int i, RaiseTrip.Item km, RaiseTrip.Item avg) {
+        if (km.value == null || avg.raw == null || km.simulated || avg.simulated || !avg.fd || !km.fd) return;
+        if (km.state == BoardModel.State.MISSING || avg.state == BoardModel.State.MISSING) return;
+        long age = Math.max(km.ageMs, avg.ageMs);
+        long arrival = now - age;
+        if (arrival <= raiseArr[i] + 1000) return;
+        raiseArr[i] = arrival;
+        if (age > RAISE_FRESH_MS && t.distKm > 0.2) return;   // quadro velho visto no meio da viagem: sem acumulado próprio do instante
+        raise[i].observe(km.value, Double.valueOf(avg.raw), t.distKm, t.obdFuelL, t.obdFuelKm, t.gapMs);
+    }
+
+    private boolean checkEnd(long now, Double speed, Boolean acc) {
+        if (accFalseSince >= 0 && now - accFalseSince >= IGN_OFF_CONFIRM_MS && (speed == null || speed <= MOVING_KMH)) {
+            closeAt(accFalseSince, MyTrip.CloseReason.IGNITION);
+            return true;
+        }
+        boolean reliable = t.ignitionSeen && lastAccMs >= 0 && now - lastAccMs <= ACC_FRESH_MS;
+        long idle = now - lastMovingMs;
+        if ((!reliable && idle >= idleTimeoutMs) || (reliable && idle >= IGN_MAX_IDLE_MS)) {
+            t.stoppedMs = Math.max(0, t.stoppedMs - tailStopped);
+            t.gapMs = Math.max(0, t.gapMs - tailGap);
+            tailStopped = tailGap = 0;
+            closeAt(lastMovingMs, MyTrip.CloseReason.IDLE_TIMEOUT);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean worthKeeping() { return t.distKm >= 0.2 || t.movingMs >= MIN_MOVING_MS; }
+
+    private void checkpointIfDue(long now, boolean force) {
+        if (!worthKeeping()) return;
+        boolean due = force || !persisted || now - lastCheckpoint >= CHECKPOINT_MS || t.distKm - cpKm >= CHECKPOINT_KM || now < lastCheckpoint;
+        if (!due) return;
+        MyTrip s = snapshot(now);
+        s.checkpointMs = now;
+        repo.commit(s, new ArrayList<>(pending));
+        pending.clear();
+        persisted = true;
+        lastCheckpoint = now;
+        cpKm = t.distKm;
+    }
+
+    /** Cópia da viagem com o Raise aplicado (base restaurada + janelas desta execução). */
+    private MyTrip snapshot(long now) {
+        MyTrip s = t.copy();
+        TripRaiseDelta.Result a = raise[0].result(), b = raise[1].result();
+        TripRaiseDelta.Result best = b.any() && (!a.any() || b.km > a.km) ? b : a;
+        s.raiseL = baseRaiseL;
+        s.raiseKm = baseRaiseKm;
+        s.raiseObdL = baseRaiseObdL;
+        s.raiseObdKm = baseRaiseObdKm;
+        if (best.any()) {
+            s.raiseL += best.liters;
+            s.raiseKm += best.km;
+            s.raiseObdL += best.obdLiters;
+            s.raiseObdKm += best.obdBaseKm;
+            s.raiseTrip = best == b ? "B" : "A";
+        }
+        s.pricePerL = price;
+        s.priceSrc = priceSrc;
+        s.endMs = 0;
+        s.closed = false;
+        return s;
+    }
+
+    private void closeAt(long endMs, MyTrip.CloseReason reason) {
+        if (!open) return;
+        if (segKm >= 0.2) closeSegment(endMs);
+        MyTrip s = snapshot(endMs);
+        s.endMs = Math.max(endMs, t.startMs + 1);
+        s.closed = true;
+        s.reason = reason;
+        s.checkpointMs = s.endMs;
+        finalizeClose(s, persisted);
+        open = false;
+        persisted = false;
+        t = null;
+        hasPrev = false;
+        accFalseSince = -1;
+        noAccMoveMs = 0;
+        pending.clear();
+        all.clear();
+    }
+
+    private void finalizeClose(MyTrip s, boolean wasPersisted) {
+        if (s.distKm < MIN_KM || (s.movingMs >= 0 && s.movingMs < MIN_MOVING_MS && s.distKm < 1.0)) {
+            if (wasPersisted) repo.delete(s.id);   // curta demais para ser viagem
+            lastClosed = null;
+            return;
+        }
+        repo.commit(s, new ArrayList<>(pending));
+        lastClosed = s;
+        if (listener != null) listener.onClosed(s);
+    }
+
+    // ---- órfãs (queda de energia)
+
+    private void resolveOrphans(long now, Boolean acc) {
+        List<MyTrip> list = orphans;
+        orphans = null;
+        for (int i = 0; i < list.size(); i++) {
+            MyTrip o = list.get(i);
+            boolean newest = i == list.size() - 1;
+            if (newest && canResume(o, now, acc)) {
+                resume(o, now);
+            } else {
+                o.closed = true;
+                o.reason = MyTrip.CloseReason.POWER_LOSS;
+                o.endMs = Math.max(o.checkpointMs, o.startMs + 1);
+                o.checkpointMs = o.endMs;
+                finalizeClose(o, true);
+            }
+        }
+    }
+
+    /** Retoma só se a central caiu RODANDO e voltou rápido (reboot no meio da viagem); parado no último checkpoint = carro desligado. */
+    static boolean canResume(MyTrip o, long now, Boolean acc) {
+        return now >= o.checkpointMs && now - o.checkpointMs <= RESUME_MS && o.lastSpeed > START_KMH && !Boolean.FALSE.equals(acc);
+    }
+
+    private void resume(MyTrip o, long now) {
+        long moving = o.movingMs, stopped = o.stoppedMs, gap = o.gapMs + Math.max(0, now - o.checkpointMs);   // a queda é tempo sem dado
+        double rl = o.raiseL, rk = o.raiseKm, rol = o.raiseObdL, rok = o.raiseObdKm;
+        open = true;
+        persisted = true;
+        t = o;
+        t.closed = false;
+        t.endMs = 0;
+        t.resumes++;
+        resetCounters();
+        t.movingMs = moving;
+        t.stoppedMs = stopped;
+        t.gapMs = gap;
+        baseRaiseL = rl; baseRaiseKm = rk; baseRaiseObdL = rol; baseRaiseObdKm = rok;
+        segIdx = repo.segments(o.id).size();
+        lastMovingMs = now;
+        lastCheckpoint = now;
+        segStart = now;
+        cpKm = t.distKm;
+    }
+}
