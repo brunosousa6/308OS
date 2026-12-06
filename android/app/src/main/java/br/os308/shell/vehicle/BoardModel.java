@@ -397,7 +397,7 @@ public final class BoardModel {
      * {@code signals.raise_trip.validated} (perfil, 2E); o consumo ainda exige a unidade conhecida. Experimental NUNCA sobrescreve nada (fica em {@link #raise()}).
      */
     private void promoteRaise(Reading[] r, Double speedLive, long nowMs) {
-        raise = RaiseTrip.compute(raiseStore, RaiseTrip.Cfg.fromProfile(VehicleProfile.get()), nowMs);
+        raise = RaiseTrip.compute(raiseStore, RaiseTrip.Cfg.fromProfile(VehicleProfile.get()), raiseStore == null ? nowMs : raiseStore.nowMs());   // validade na base monotônica do store, não na hora civil
         promote(r, Metric.INST, raise.inst, speedLive != null && speedLive > Consumption.STOPPED_KMH);
         promote(r, Metric.AVG, raise.aAvg, true);
         promote(r, Metric.RANGE, raise.range, true);

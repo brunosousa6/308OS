@@ -7,6 +7,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.Calendar;
+import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import br.os308.shell.core.KeyValueStore;
 
@@ -14,6 +18,13 @@ import br.os308.shell.core.KeyValueStore;
  * Lê do logcat SÓ a tag CAN da NWD: os quadros do computador de bordo original (Raise, formato FD, ver {@link NwdTripFrame}).
  * Somente leitura: não envia nada à caixa CAN nem muda configuração. Liga por padrão quando READ_LOGS está concedida (pm grant)
  * e o log da NWD está ligado (canapp_debug=1). Thread própria; se o logcat morrer, reinicia com recuo (1 s até 30 s).
+ *
+ * <p>Ciclo de vida (revisão externa 2026-12-06): UMA instância do leitor e UM processo logcat por vez ({@link ProcessSlot}: o
+ * anterior é destruído e confirmado morto antes de iniciar outro; processo abandonado é detectado). O logcat roda com
+ * {@code -v time} (suportado: o binário do firmware K2001N lista time/epoch/year/UTC/usec; {@code -c} NÃO é usado) e cada linha
+ * traz a hora do log: linhas anteriores ao início da sessão (backlog que o {@code -T 1} repete) são {@code pre_sessao} e
+ * descartadas, nunca ganham hora nova. A validade do quadro é monotônica (store); a hora civil só persiste/rotula. Salto do
+ * relógio civil durante a sessão reinicia a sessão (id novo; quadros da sessão antiga são recusados pelo store).
  */
 public final class NwdTripLog {
     public static final String KEY = "nwd_trip_log";
@@ -36,7 +47,7 @@ public final class NwdTripLog {
             stopLocked();
             return;
         }
-        if (loop != null) return;
+        if (loop != null) return;   // instância única do leitor
         loop = new Loop(new LogcatSource(), NwdTripStore.get(), br.os308.shell.core.Emulator.is());
         thread = new Thread(loop, "nwd-trip-log");
         thread.setDaemon(true);
@@ -44,10 +55,13 @@ public final class NwdTripLog {
     }
 
     private static void stopLocked() {
-        if (loop != null) loop.stop();
+        if (loop != null) loop.stop();   // só sinaliza e destrói o processo (rápido); quem espera a morte é o próximo open(), em fundo
         loop = null;
         thread = null;
     }
+
+    /** Há um processo logcat nosso ainda vivo (diagnóstico: detecta processo abandonado depois de parar o leitor). */
+    public static boolean logcatAlive() { return ProcessSlot.SHARED.alive(); }
 
     /** Fonte de linhas (o logcat); abstraída para teste. */
     interface Source {
@@ -57,18 +71,138 @@ public final class NwdTripLog {
         void close();
     }
 
+    /** Cria o processo (injetável nos testes; produção usa ProcessBuilder). */
+    interface Launcher {
+        Process launch(String[] cmd) throws IOException;
+    }
+
+    /**
+     * No máximo UM processo logcat do app. {@link #reap} destrói o anterior e espera (limitado, só API 25: {@code destroy()} +
+     * polling de {@code exitValue()}; waitFor com prazo/isAlive/destroyForcibly são API 26+).
+     */
+    static final class ProcessSlot {
+        static final ProcessSlot SHARED = new ProcessSlot();
+        private Process live;
+
+        synchronized void adopt(Process p) { live = p; }
+
+        synchronized boolean alive() { return live != null && !exited(live); }
+
+        /** Destrói o processo anterior e confirma a morte em até {@code waitMs}; false = ainda vivo (nada novo deve iniciar). */
+        synchronized boolean reap(long waitMs) {
+            if (live == null) return true;
+            live.destroy();
+            long end = System.nanoTime() + waitMs * 1_000_000L;
+            while (!exited(live)) {
+                if (System.nanoTime() >= end) return false;
+                try {
+                    Thread.sleep(20);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return exited(live);
+                }
+            }
+            live = null;
+            return true;
+        }
+
+        static boolean exited(Process p) {
+            try {
+                p.exitValue();
+                return true;
+            } catch (IllegalThreadStateException stillRunning) {
+                return false;
+            }
+        }
+    }
+
     static final class LogcatSource implements Source {
+        static final String[] CMD = {"logcat", "-v", "time", "-T", "1", "-s", "CAN:V"};
+        static final long REAP_MS = 2000;
+        private final Launcher launcher;
+        private final ProcessSlot slot;
         private Process p;
 
+        LogcatSource() {
+            this(new Launcher() {
+                @Override public Process launch(String[] cmd) throws IOException {
+                    return new ProcessBuilder(cmd).redirectErrorStream(true).start();
+                }
+            }, ProcessSlot.SHARED);
+        }
+
+        LogcatSource(Launcher launcher, ProcessSlot slot) {
+            this.launcher = launcher;
+            this.slot = slot;
+        }
+
         @Override public synchronized InputStream open() throws IOException {
-            p = new ProcessBuilder("logcat", "-v", "brief", "-T", "1", "-s", "CAN:V").redirectErrorStream(true).start();
+            if (!slot.reap(REAP_MS)) throw new IOException("processo logcat anterior ainda vivo: nenhum novo e iniciado");
+            p = launcher.launch(CMD);
+            slot.adopt(p);
             return p.getInputStream();
         }
 
         @Override public synchronized void close() {
-            if (p != null) p.destroy();
+            if (p != null) p.destroy();   // não espera: o próximo open() confirma a morte
             p = null;
         }
+    }
+
+    /** Hora civil em ms. */
+    interface WallClock {
+        long nowMs();
+    }
+
+    static final WallClock SYSTEM_WALL = new WallClock() {
+        @Override public long nowMs() { return System.currentTimeMillis(); }
+    };
+
+    private static final Pattern STAMP = Pattern.compile("^(?:(\\d{4})-)?(\\d{2})-(\\d{2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\.(\\d{3})");
+
+    /**
+     * Hora civil (ms) da linha do {@code logcat -v time} ("MM-dd HH:mm:ss.SSS", com ou sem "yyyy-" na frente); null se a linha
+     * não tem hora. Sem ano, usa o de {@code nowWallMs}; resultado mais de 1 dia no futuro = ano anterior (virada dez/jan).
+     */
+    static Long parseWall(String line, long nowWallMs, TimeZone tz) {
+        if (line == null) return null;
+        Matcher m = STAMP.matcher(line);
+        if (!m.find()) return null;
+        try {
+            Calendar c = Calendar.getInstance(tz);
+            c.setLenient(false);
+            c.setTimeInMillis(nowWallMs);
+            int year = m.group(1) != null ? Integer.parseInt(m.group(1)) : c.get(Calendar.YEAR);
+            long t = at(tz, year, m);
+            if (m.group(1) == null && t > nowWallMs + 86_400_000L) t = at(tz, year - 1, m);
+            return t;
+        } catch (RuntimeException e) {
+            return null;   // data impossível (ex.: 02-30)
+        }
+    }
+
+    private static long at(TimeZone tz, int year, Matcher m) {
+        Calendar c = Calendar.getInstance(tz);
+        c.setLenient(false);
+        c.clear();
+        c.set(year, Integer.parseInt(m.group(2)) - 1, Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)),
+                Integer.parseInt(m.group(5)), Integer.parseInt(m.group(6)));
+        c.set(Calendar.MILLISECOND, Integer.parseInt(m.group(7)));
+        return c.getTimeInMillis();
+    }
+
+    /** Aquecimento: só nele a hora da linha decide se é backlog. Depois, o fluxo é ao vivo (o salto de relógio reinicia a sessão). */
+    static final long WARMUP_MS = 3000;
+    /** Folga entre a hora do log e o início da sessão (relógio civil e logcat têm a mesma fonte, mas há ms de corrida). */
+    static final long PRE_SESSION_TOL_MS = 1500;
+    /** Diferença entre o avanço civil e o monotônico acima da qual a hora civil é considerada saltada. */
+    static final long CLOCK_JUMP_MS = 5000;
+
+    /** true = linha anterior ao início da sessão ({@code pre_sessao}): descartar. */
+    static boolean preSessao(Long lineWall, long startWall, long sinceStartMono) {
+        if (sinceStartMono > WARMUP_MS) return false;
+        if (lineWall == null) return true;   // sem hora no aquecimento: não dá para provar que é nova
+        return lineWall < startWall - PRE_SESSION_TOL_MS;
     }
 
     /** Laço de leitura com reinício e recuo exponencial. */
@@ -77,21 +211,42 @@ public final class NwdTripLog {
         private final NwdTripStore store;
         private final boolean simulated;
         private final long minBackoffMs, maxBackoffMs;
+        private final MonoClock clock;
+        private final WallClock wall;
+        private final TimeZone tz;
         private final Object lock = new Object();
         private volatile boolean stop;
-        private volatile int starts;
+        private volatile int starts, accepted, preSession, clockJumps;
+        private volatile long session;
 
         Loop(Source src, NwdTripStore store, boolean simulated) { this(src, store, simulated, 1000, 30_000); }
 
         Loop(Source src, NwdTripStore store, boolean simulated, long minBackoffMs, long maxBackoffMs) {
+            this(src, store, simulated, minBackoffMs, maxBackoffMs, MonoClock.ELAPSED, SYSTEM_WALL, TimeZone.getDefault());
+        }
+
+        Loop(Source src, NwdTripStore store, boolean simulated, long minBackoffMs, long maxBackoffMs, MonoClock clock,
+             WallClock wall, TimeZone tz) {
             this.src = src;
             this.store = store;
             this.simulated = simulated;
             this.minBackoffMs = minBackoffMs;
             this.maxBackoffMs = maxBackoffMs;
+            this.clock = clock;
+            this.wall = wall;
+            this.tz = tz;
         }
 
         int starts() { return starts; }
+
+        /** Linhas de quadro aceitas / descartadas como pre_sessao / sessões reiniciadas por salto do relógio civil. */
+        int accepted() { return accepted; }
+
+        int preSession() { return preSession; }
+
+        int clockJumps() { return clockJumps; }
+
+        long sessionId() { return session; }
 
         void stop() {
             stop = true;
@@ -99,10 +254,48 @@ public final class NwdTripLog {
             synchronized (lock) { lock.notifyAll(); }
         }
 
+        enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED }
+
+        /** Uma sessão de leitura (um processo logcat): referências de início, id e a decisão por linha (pura, testável). */
+        final class Feed {
+            final long startMono, startWall, ref, sid;
+
+            Feed(long startMono, long startWall) {
+                this.startMono = startMono;
+                this.startWall = startWall;
+                this.ref = startWall - startMono;   // deslocamento civil-monotônico no início: mudou = relógio civil saltou
+                this.sid = store.beginSession();
+                session = sid;
+            }
+
+            Result onLine(String l, long nowMono, long nowWall) {
+                if (Math.abs((nowWall - nowMono) - ref) > CLOCK_JUMP_MS) {
+                    clockJumps++;
+                    return Result.CLOCK_JUMP;   // hora civil saltou: reinicia a sessão (referências novas, backlog novo descartado)
+                }
+                NwdTripFrame f = NwdTripFrame.fromLog(l);
+                if (f == null) return Result.NOT_FRAME;
+                if (preSessao(parseWall(l, nowWall, tz), startWall, nowMono - startMono)) {
+                    preSession++;
+                    return Result.PRE_SESSAO;
+                }
+                // emulador: o "logcat da NWD" só pode vir do simulador (regra 3) => quadro marcado simulado
+                if (store.put(f, nowMono, nowWall, sid, simulated)) {
+                    accepted++;
+                    return Result.ACCEPTED;
+                }
+                return Result.REFUSED;   // sessão antiga (leitor/processo abandonado)
+            }
+        }
+
+        Feed begin(long nowMono, long nowWall) { return new Feed(nowMono, nowWall); }
+
         @Override public void run() {
             long back = minBackoffMs;
             while (!stop) {
-                long t0 = System.currentTimeMillis();
+                long t0 = System.nanoTime();
+                Feed feed = begin(clock.nowMs(), wall.nowMs());
+                boolean jumped = false;
                 try {
                     InputStream in = src.open();
                     starts++;
@@ -110,9 +303,10 @@ public final class NwdTripLog {
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(in))) {
                         String l;
                         while (!stop && (l = r.readLine()) != null) {
-                            NwdTripFrame f = NwdTripFrame.fromLog(l);
-                            // emulador: o "logcat da NWD" só pode vir do simulador (regra 3) => quadro marcado simulado
-                            if (f != null) store.put(f, System.currentTimeMillis(), simulated);
+                            if (feed.onLine(l, clock.nowMs(), wall.nowMs()) == Result.CLOCK_JUMP) {
+                                jumped = true;
+                                break;
+                            }
                         }
                     }
                 } catch (IOException | RuntimeException ignored) {
@@ -121,7 +315,8 @@ public final class NwdTripLog {
                     src.close();
                 }
                 if (stop) break;
-                if (System.currentTimeMillis() - t0 > 60_000) back = minBackoffMs;   // rodou bem: recomeça o recuo
+                if (jumped) continue;   // reinício imediato, sem recuo (não foi falha do processo)
+                if ((System.nanoTime() - t0) / 1_000_000L > 60_000) back = minBackoffMs;   // rodou bem: recomeça o recuo
                 synchronized (lock) {
                     long until = System.currentTimeMillis() + back;
                     long left;

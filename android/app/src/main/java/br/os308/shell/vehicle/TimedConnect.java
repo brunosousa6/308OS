@@ -34,7 +34,7 @@ public final class TimedConnect {
         final String what;
         final Closeable socket;
         IOException err;
-        boolean finished, abandoned;
+        boolean finished, abandoned, cancelled;
 
         Flight(String what, Closeable socket) {
             this.what = what;
@@ -42,6 +42,8 @@ public final class TimedConnect {
         }
 
         public boolean isDone() { synchronized (mon) { return finished; } }
+
+        public boolean isCancelled() { synchronized (mon) { return cancelled; } }
 
         public String what() { return what; }
     }
@@ -70,7 +72,7 @@ public final class TimedConnect {
     static boolean awaitFlight(Flight f, long ms) {
         long end = System.nanoTime() + Math.max(ms, 0L) * 1_000_000L;
         synchronized (f.mon) {
-            while (!f.finished) {
+            while (!f.finished && !f.cancelled) {
                 long rem = (end - System.nanoTime()) / 1_000_000L;
                 if (rem <= 0) return false;
                 try {
@@ -80,7 +82,7 @@ public final class TimedConnect {
                     return f.finished;
                 }
             }
-            return true;
+            return f.finished;   // cancelada (abortPending) sai do laço sem ter terminado
         }
     }
 
@@ -183,6 +185,25 @@ public final class TimedConnect {
     /** Descrição da operação pendente (ex.: "conectar"); null se livre. */
     public synchronized String pendingWhat() { return isBlocked() ? pending.what : null; }
 
+    /**
+     * Cancela, de OUTRA thread, a operação pendente (chamada telefônica começou): fecha o socket dela (única forma de abortar)
+     * e acorda quem espera, que recebe {@link Failure} CANCELLED na hora (sem esperar o prazo). NÃO limpa a pendente: o
+     * single-flight continua valendo até a thread da operação voltar (nenhum connect concorrente). true = havia operação viva.
+     */
+    public boolean abortPending() {
+        Flight f;
+        synchronized (this) { f = pending; }
+        if (f == null) return false;
+        synchronized (f.mon) {
+            if (f.finished) return false;
+            f.cancelled = true;
+            f.abandoned = true;      // se voltar tarde, a própria operação fecha o socket
+            f.mon.notifyAll();
+        }
+        quietClose(f.socket);
+        return true;
+    }
+
     /** Quantas operações foram realmente iniciadas / recusadas por já haver uma pendente (diagnóstico e testes). */
     public synchronized int startedCount() { return started; }
 
@@ -244,7 +265,7 @@ public final class TimedConnect {
         }
         boolean done = env.await(f, Math.max(timeoutMs, 1L));
         if (!done) {
-            boolean cancelled = Thread.currentThread().isInterrupted();   // reloadObd/close: não é prazo esgotado
+            boolean cancelled = Thread.currentThread().isInterrupted() || f.isCancelled();   // reloadObd/close/chamada: não é prazo esgotado
             synchronized (f.mon) { f.abandoned = !f.finished; }
             if (f.abandoned) {
                 quietClose(socket);                         // a única forma de abortar vem de outra thread

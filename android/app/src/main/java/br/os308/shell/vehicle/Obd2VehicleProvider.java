@@ -189,15 +189,90 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private final ObdPidMetrics metrics = new ObdPidMetrics();
 
     /** Fonte do estado de chamada (HFP). A mitigação age com {@link #setSuspendOnCall(boolean)} ligada (padrão: LIGADA; sem fonte, nada muda). */
-    public interface CallStateSource { boolean inCall(); }
+    public interface CallStateSource {
+        /** Compatibilidade: há chamada? (RINGING/DIALING/ACTIVE). */
+        boolean inCall();
+
+        /** Estado fino (a política UNKNOWN/IDLE é do {@link CallGuard}). Padrão: deriva de {@link #inCall()}. */
+        default CallState callState() { return inCall() ? CallState.ACTIVE : CallState.IDLE; }
+
+        /** A pausa em chamada está habilitada (chave de Ajustes)? Lida também pelo cancelamento assíncrono. */
+        default boolean enabled() { return true; }
+    }
 
     private volatile CallStateSource callSource;
     private volatile boolean suspendOnCall = true;
     /** Assentamento depois do fim da chamada: a GOC leva alguns segundos para devolver a vaga SPP/HFP (campo 2026-12-06). */
-    public static final long CALL_SETTLE_MS = 10_000;
+    public static final long CALL_SETTLE_MS = CallGuard.SETTLE_MS;
     private boolean callActive, callAbort;   // só na thread de coleta (sob o lock do snapshot)
+    /**
+     * Época de cancelamento por chamada: o observer/polling (outra thread) a incrementa ANTES de fechar o socket. A passada
+     * compara com a época capturada no início: se mudou, a falha de E/S é consequência do NOSSO fechamento e não cobra nenhuma
+     * penalidade (nem reopenStreak, nem hold de PEER_CLOSED, nem onConnFailure).
+     */
+    private final java.util.concurrent.atomic.AtomicLong callEpoch = new java.util.concurrent.atomic.AtomicLong();
+    private long passEpoch;   // só na thread de coleta
+    /** Política de chamada: o singleton do processo em produção ({@link CallGuard#shared()}); um próprio por padrão (testes). */
+    private volatile CallGuard guard = new CallGuard();
+    private final CallGuard.Listener callListener = new CallGuard.Listener() {
+        @Override public void onCallStart() { cancelForCall(); }
+
+        @Override public void onCallEnd() { /* o prazo de reabertura vem do guarda a cada passada (CallGuard.settleRemainingMs) */ }
+    };
 
     public void setCallStateSource(CallStateSource s) { callSource = s; }
+
+    /** Troca a política de chamada (produção: {@link CallGuard#shared()}, que sobrevive à recriação do provedor). */
+    public void setCallGuard(CallGuard g) {
+        CallGuard old = guard;
+        if (g == null || g == old) return;
+        old.removeListener(callListener);
+        guard = g;
+        g.addListener(callListener);
+    }
+
+    /** Fecha e deixa de ouvir chamadas (provedor substituído por reloadObd; diferente de {@link #close()}, que permite reuso). */
+    public void retire() {
+        guard.removeListener(callListener);
+        close();
+    }
+
+    /** A pausa em chamada vale para este provedor agora? */
+    private boolean callEnabled() {
+        CallStateSource c = callSource;
+        if (!suspendOnCall || c == null || replay) return false;
+        try { return c.enabled(); } catch (RuntimeException ex) { return true; }
+    }
+
+    /**
+     * Chamada começou (thread do observer/polling, NUNCA a de coleta; não pega o lock da passada, que segura a E/S): incrementa
+     * a época, marca o enlace como não pronto e fecha o socket SPP, a única forma real de desbloquear uma leitura da GOC. Um
+     * connect/escrita pendente é cancelado sem criar operação nova (single-flight preservado).
+     */
+    private void cancelForCall() {
+        if (transport == null || !callEnabled()) return;
+        callEpoch.incrementAndGet();
+        ready = false;
+        if (transport instanceof BluetoothTransport) ((BluetoothTransport) transport).abortForCall();
+        closeTransport();
+        android.util.Log.i(LOG_TAG, "chamada detectada: socket SPP fechado de forma assincrona");
+    }
+
+    /** O nosso fechamento por chamada derrubou a E/S desta passada (não é falha de enlace)? */
+    private boolean cancelledByCall() { return callSeenInPass || callEpoch.get() != passEpoch; }
+
+    /** O guarda já mostrava chamada quando a passada ia abrir o socket (a época ainda não mudou): mesma regra, sem penalidade. */
+    private boolean callSeenInPass;
+
+    private static String callCancelDetail() { return "chamada ativa: socket SPP fechado (E/S interrompida sem penalidade)"; }
+
+    /** Consequência de um cancelamento por chamada na thread de coleta: nada de penalidade; o socket já está fechado. */
+    private void callCancelled() {
+        callAbort = true;
+        ready = false;
+        closeTransport();
+        link.to(ObdLinkState.CALL_ACTIVE, ObdCause.CALL_ACTIVE, clock.nowMs());
+    }
 
     /** Espera do laço de coleta (injetável: os testes avançam o relógio falso em vez de dormir). */
     public interface Sleeper { void sleep(long ms) throws InterruptedException; }
@@ -385,8 +460,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Chamada em curso e mitigação ligada? Lê a fonte (leitura barata); falha da fonte = sem chamada. */
     private boolean callNow() {
         CallStateSource c = callSource;
-        if (!suspendOnCall || c == null || replay) return false;
-        try { return c.inCall(); } catch (RuntimeException ex) { return false; }
+        if (!callEnabled()) return false;
+        CallGuard g = guard;
+        long at = clock.nowMs();   // carimbo ANTES da leitura: a leitura é pelo menos tão nova quanto o carimbo
+        CallState st;
+        try { st = c.callState(); } catch (RuntimeException ex) { st = CallState.UNKNOWN; }
+        g.onState(st, at);
+        return g.paused(clock.nowMs());
     }
 
     /**
@@ -398,11 +478,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         boolean in = callNow();
         long now = clock.nowMs();
         if (!in) {
+            // o prazo vem do guarda (instante do IDLE confirmado, mesmo detectado por outra thread ou antes de o provedor existir)
+            long rem = callEnabled() ? guard.settleRemainingMs(now) : 0;
+            if (rem > 0) link.holdConnectUntil(now + rem, ObdCause.SETTLING);
             if (!callActive) return false;
             callActive = false;
-            link.holdConnectUntil(now + CALL_SETTLE_MS, ObdCause.SETTLING);
-            android.util.Log.i(LOG_TAG, "chamada encerrada: reabrindo em " + CALL_SETTLE_MS / 1000 + " s");
-            lastInfo = info("waiting_goc", "chamada encerrada: reabrindo em " + CALL_SETTLE_MS / 1000 + " s",
+            android.util.Log.i(LOG_TAG, "chamada encerrada: reabrindo em " + (rem + 999) / 1000 + " s");
+            lastInfo = info("waiting_goc", "chamada encerrada: reabrindo em " + (rem + 999) / 1000 + " s",
                     new ArrayList<String>(), new LinkedHashMap<String, String>(), ObdCause.SETTLING);
             publish(true);
             return false;   // holdBlocked() segura o connect pelo prazo
@@ -462,6 +544,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         this.unavailableReason = reason;
         this.clock = clock == null ? MonoClock.SYSTEM : clock;
         this.replay = transport != null && transport.isSimulated();
+        this.guard.addListener(callListener);
         this.scheduler = new ObdScheduler(replay);
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);   // prazos de E/S em tempo real (a leitura bloqueia de verdade)
         if (session != null && transport.isSimulated()) session.setStrictPrompt(false);   // replay: sem fluxo de bytes real
@@ -681,8 +764,16 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         session.resetLink();                // socket novo: parser limpo, adaptador ainda não verificado
         link.to(ObdLinkState.CONNECTING, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = false;
+        if (!replay && callEnabled() && (cancelledByCall() || guard.paused(clock.nowMs()))) {   // corrida: chamada logo antes do connect
+            callSeenInPass = true;
+            throw new ObdException.Transport("chamada ativa: connect cancelado", ObdCause.CANCELLED);
+        }
         transport.open();
         sockOpen = true;
+        if (!replay && cancelledByCall()) {   // chamada começou durante o connect: não segue para o ATZ
+            closeTransport();
+            throw new ObdException.Transport("chamada ativa: connect descartado", ObdCause.CANCELLED);
+        }
         link.to(ObdLinkState.VERIFYING_ELM, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = true;          // connect confirmado: a 1ª escrita (ATZ) revela vaga SPP presa na GOC
         session.init();
@@ -771,6 +862,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (!session.adapterVerified())
                 throw new ObdException.Timeout("adaptador nao confirmado apos reinit");
         } catch (ObdException.Timeout ex) {
+            if (cancelledByCall()) {   // o nosso fechamento por chamada interrompeu o reinit: sem penalidade
+                callCancelled();
+                return;
+            }
             android.util.Log.w(LOG_TAG, "reinit #" + reinitCount + " sem resposta: " + ex.getMessage());
             reinitFailed = ex.getMessage();
             closeForReopen();
@@ -813,6 +908,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (transport == null) return null;
         synchronized (lock) {
             passWall = nowMs;
+            passEpoch = callEpoch.get();   // ANTES de qualquer decisão: chamada que começa depois muda a época
+            callSeenInPass = false;
             if (gateBlocked()) return last;
             if (callBlocked()) return last;
             if (holdBlocked()) return last;
@@ -829,7 +926,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 long passStart = clock.nowMs();
                 int extrasDone = 0, timeoutsInRow = 0;
                 for (int pid : scheduler.nextPass(passStart)) {
-                    if (!replay && attempts > 0 && callNow()) { callAbort = true; break; }   // chamada começou no meio da passada
+                    if (!replay && attempts > 0 && (cancelledByCall() || callNow())) { callAbort = true; break; }   // chamada começou no meio da passada
                     boolean fast = scheduler.isFast(pid);
                     // Deadline GLOBAL da passada, checado antes de CADA comando (inclusive os rápidos): nada novo é iniciado
                     // depois dele; o comando em curso nunca é interrompido (transação ELM ativa vai até o '>' ou o prazo dele).
@@ -904,21 +1001,35 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 }
                 logMuted();
             } catch (ObdException.Timeout ex) { // init sem resposta ou adaptador não confirmado
-                status = "no_response";
-                detail = ex.getMessage();
-                cause = session.adapterVerified() ? ObdCause.ADAPTER_TIMEOUT : ObdCause.ADAPTER_NOT_VERIFIED;
-                firstWritePending = false;
-                stuckStreak = 0;                 // a escrita passou: não é vaga presa
-                link.to(ObdLinkState.RECOVERING, cause, clock.nowMs());
-                closeForReopen();                // ready=false E socket fechado: consistente
-                onConnFailure();
+                if (cancelledByCall()) {
+                    status = "call_active";
+                    detail = callCancelDetail();
+                    cause = ObdCause.CALL_ACTIVE;
+                    callCancelled();
+                } else {
+                    status = "no_response";
+                    detail = ex.getMessage();
+                    cause = session.adapterVerified() ? ObdCause.ADAPTER_TIMEOUT : ObdCause.ADAPTER_NOT_VERIFIED;
+                    firstWritePending = false;
+                    stuckStreak = 0;                 // a escrita passou: não é vaga presa
+                    link.to(ObdLinkState.RECOVERING, cause, clock.nowMs());
+                    closeForReopen();                // ready=false E socket fechado: consistente
+                    onConnFailure();
+                }
             } catch (ObdException.Transport ex) {
-                status = "transport_error";
-                detail = onTransportFailure(ex);
-                cause = ex.obdCause();
-                ready = false;
-                closeTransport();
-                onConnFailure();
+                if (cancelledByCall()) {
+                    status = "call_active";
+                    detail = callCancelDetail();
+                    cause = ObdCause.CALL_ACTIVE;
+                    callCancelled();
+                } else {
+                    status = "transport_error";
+                    detail = onTransportFailure(ex);
+                    cause = ex.obdCause();
+                    ready = false;
+                    closeTransport();
+                    onConnFailure();
+                }
             }
             if (dataCount > 0) connFailures = 0;
             if (dataCount > 0) quietPasses = 0; else if (attempts > 0) quietPasses++;
@@ -933,14 +1044,21 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     transport.setExtendedDiag(false);
                     ExtendedDiag.clearLatest();
                 } catch (ObdException.Transport ex) {
-                    status = "transport_error";
-                    detail = onTransportFailure(ex);
-                    cause = ex.obdCause();
-                    ready = false;
-                    closeTransport();
-                    onConnFailure();
+                    if (cancelledByCall()) {
+                        status = "call_active";
+                        detail = callCancelDetail();
+                        cause = ObdCause.CALL_ACTIVE;
+                        callCancelled();
+                    } else {
+                        status = "transport_error";
+                        detail = onTransportFailure(ex);
+                        cause = ex.obdCause();
+                        ready = false;
+                        closeTransport();
+                        onConnFailure();
+                    }
                 }
-                if (!ready && reinitFailed != null) {     // reinit sem resposta: socket já fechado por reinitAdapter
+                if (!ready && reinitFailed != null && !callAbort) {     // reinit sem resposta: socket já fechado por reinitAdapter
                     status = "no_response";
                     detail = reinitFailed;
                     cause = ObdCause.ADAPTER_TIMEOUT;

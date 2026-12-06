@@ -211,9 +211,15 @@ public final class VehicleApi {
             final SettingsCallState call = new SettingsCallState(appCtx);
             fresh.setCallStateSource(new Obd2VehicleProvider.CallStateSource() {
                 @Override public boolean inCall() {   // chave de Ajustes lida a cada consulta (mudança vale na hora)
-                    return prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true) && call.inCall();
+                    return enabled() && call.inCall();
                 }
+
+                @Override public CallState callState() { return call.callState(); }
+
+                @Override public boolean enabled() { return prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true); }
             });
+            fresh.setCallGuard(CallGuard.shared());   // política única do processo: sobrevive a este reloadObd
+            CallMonitor.start(appCtx);                // observer + polling em HandlerThread própria (idempotente)
         }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
@@ -221,7 +227,7 @@ public final class VehicleApi {
         providers.set(idx, fresh);
         if (active == old) active = fresh.status() == VehicleProvider.Status.AVAILABLE ? fresh : none;
         Thread t = new Thread(new Runnable() {
-            @Override public void run() { old.close(); }
+            @Override public void run() { old.retire(); }
         }, "obd-close");
         t.setDaemon(true);
         t.start();

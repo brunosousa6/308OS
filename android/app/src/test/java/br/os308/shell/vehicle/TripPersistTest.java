@@ -54,13 +54,16 @@ public class TripPersistTest {
     }
 
     @Test public void nwdStoreExpires() {
-        NwdTripStore s = new NwdTripStore();
-        assertNull(s.summary(0));
+        br.os308.shell.FakeMono clk = new br.os308.shell.FakeMono(1000);
+        NwdTripStore s = new NwdTripStore(clk);
+        assertNull(s.summary());
         s.put(null, 0);
         assertEquals(0, s.count());
-        s.put(NwdTripFrame.parse(frame(0x33, 0, 81, 1, 24, 0, 12)), 1000);
-        assertEquals("NWD (bruto): inst 8,1 · auton 280", s.summary(2000));
-        assertNull(s.summary(1000 + NwdTripStore.TTL_MS + 1));
+        s.put(NwdTripFrame.parse(frame(0x33, 0, 81, 1, 24, 0, 12)), clk.nowMs());
+        clk.advance(1000);
+        assertEquals("NWD (bruto): inst 8,1 · auton 280", s.summary());
+        clk.advance(NwdTripStore.TTL_MS);
+        assertNull(s.summary());
     }
 
     private static String frame(int type, int... d) {

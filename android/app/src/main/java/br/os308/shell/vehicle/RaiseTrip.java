@@ -24,6 +24,13 @@ public final class RaiseTrip {
 
     public enum Unit { UNKNOWN, L100, KMPL }
 
+    /**
+     * Frescor do dado, mais fino que {@link State} (que as telas usam em switch e não ganha constante nova): LIVE = chegou nesta
+     * execução e está dentro do TTL (relógio monotônico); STALE = chegou nesta execução e venceu (mostrar com a idade);
+     * RESTORED = veio de execução anterior (idade aproximada pelo relógio civil), NUNCA ao vivo; MISSING = sem dado utilizável.
+     */
+    public enum Freshness { LIVE, STALE, RESTORED, MISSING }
+
     /** Configuração do perfil. */
     public static final class Cfg {
         public final boolean validated;
@@ -54,13 +61,29 @@ public final class RaiseTrip {
         /** true enquanto o sinal não foi validado no carro (perfil: signals.raise_trip.validated=false). */
         public final boolean experimental;
         public final boolean simulated;
+        /** Frescor (LIVE/STALE/RESTORED/MISSING); {@link #state} = LIVE só se LIVE, STALE para STALE e RESTORED, MISSING sem dado. */
+        public final Freshness freshness;
+        /** Grau de confiança DESTA variável (ver {@link RaiseConfidence}); UNVERIFIED sem quadro. */
+        public final RaiseConfidence.Grade grade;
+        /** Valores de painel distintos que sustentam o grau (0 = nenhum valor válido visto). */
+        public final int samples;
+        /** O quadro de origem é do formato FD (o 2E segue experimental e separado). */
+        public final boolean fd;
+        /** Sessão do leitor que produziu o quadro (0 = legado/restaurado). */
+        public final long sessionId;
         /** A unidade deste valor é conhecida (consumo: declarada no perfil; km e km/h: assumidas, prováveis). */
         public final boolean unitKnown;
         public final String why;
         private final int decimals;
 
         Item(String name, String unit, int decimals, Double value, Float raw, State state, long ageMs, boolean experimental,
-             boolean simulated, boolean unitKnown, String why) {
+             boolean simulated, boolean unitKnown, String why, Freshness freshness, RaiseConfidence.Grade grade, int samples,
+             boolean fd, long sessionId) {
+            this.freshness = freshness;
+            this.grade = grade;
+            this.samples = samples;
+            this.fd = fd;
+            this.sessionId = sessionId;
             this.name = name;
             this.unit = unit;
             this.decimals = decimals;
@@ -92,7 +115,9 @@ public final class RaiseTrip {
         /** "Original (Raise) • experimental • ao vivo" / "... • vencido há 3 min" / motivo. */
         public String label() {
             if (state == State.MISSING) return why == null ? "sem quadro Raise" : why;
-            String st = state == State.LIVE ? "ao vivo" : "vencido há " + BoardModel.ageText(ageMs);
+            String st = state == State.LIVE ? "ao vivo"
+                    : freshness == Freshness.RESTORED ? "restaurado há " + BoardModel.ageText(ageMs) + " (idade aproximada)"
+                    : "vencido há " + BoardModel.ageText(ageMs);
             return originText() + (experimental ? " • experimental" : "") + " • " + st + (value == null && raw != null ? " • unidade a confirmar" : "");
         }
     }
@@ -116,50 +141,74 @@ public final class RaiseTrip {
         this.everReceived = ever;
     }
 
-    /** Sem fonte Raise (store null ou vazio): tudo "sem quadro". */
+    /** Sem fonte Raise (store null ou vazio): tudo "sem quadro". {@code nowMs} = base monotônica do store ({@link NwdTripStore#nowMs()}). */
     public static RaiseTrip compute(NwdTripStore store, Cfg cfg, long nowMs) {
         Item[] it = new Item[8];
         boolean ever = store != null && store.count() > 0;
         NwdTripStore.Stamped f = store == null ? null : store.latest(NwdTripFrame.INSTANT);
         NwdTripStore.Stamped a = store == null ? null : store.latest(NwdTripFrame.TRIP_A);
         NwdTripStore.Stamped b = store == null ? null : store.latest(NwdTripFrame.TRIP_B);
-        it[0] = cons("Consumo instantâneo", f, f == null ? null : f.frame.oil, false, cfg, nowMs);
-        it[1] = phys("Autonomia", "km", 0, f, f == null ? null : f.frame.second, true, cfg, nowMs);
-        it[2] = cons("Consumo médio A", a, a == null ? null : a.frame.oil, true, cfg, nowMs);
-        it[3] = phys("Velocidade média A", "km/h", 0, a, a == null ? null : a.frame.second, true, cfg, nowMs);
-        it[4] = phys("Distância A", "km", 0, a, a == null ? null : a.frame.third, true, cfg, nowMs);
-        it[5] = cons("Consumo médio B", b, b == null ? null : b.frame.oil, true, cfg, nowMs);
-        it[6] = phys("Velocidade média B", "km/h", 0, b, b == null ? null : b.frame.second, true, cfg, nowMs);
-        it[7] = phys("Distância B", "km", 0, b, b == null ? null : b.frame.third, true, cfg, nowMs);
+        it[0] = cons("Consumo instantâneo", f, 0, false, cfg, nowMs);
+        it[1] = phys("Autonomia", "km", 0, f, 1, true, cfg, nowMs);
+        it[2] = cons("Consumo médio A", a, 0, true, cfg, nowMs);
+        it[3] = phys("Velocidade média A", "km/h", 0, a, 1, true, cfg, nowMs);
+        it[4] = phys("Distância A", "km", 0, a, 2, true, cfg, nowMs);
+        it[5] = cons("Consumo médio B", b, 0, true, cfg, nowMs);
+        it[6] = phys("Velocidade média B", "km/h", 0, b, 1, true, cfg, nowMs);
+        it[7] = phys("Distância B", "km", 0, b, 2, true, cfg, nowMs);
         return new RaiseTrip(cfg, it, ever);
     }
 
-    /** Estado pela idade: LIVE até o TTL; STALE até TTL+HOLD (só se {@code hold}); senão MISSING (relógio para trás também). */
-    private static State stateOf(long age, boolean hold, boolean fd) {
+    private static Float rawOf(NwdTripFrame fr, int slot) { return slot == 0 ? fr.oil : slot == 1 ? fr.second : fr.third; }
+
+    /**
+     * Estado pela idade: LIVE até o TTL; STALE até TTL+HOLD (só se {@code hold}); senão MISSING (relógio para trás também).
+     * RESTORED nunca é LIVE: STALE (com a idade) se {@code hold}, senão MISSING (consumo instantâneo velho não existe).
+     */
+    private static State stateOf(long age, boolean hold, boolean fd, boolean restored) {
         if (age < 0) return State.MISSING;
+        if (restored) return hold && age <= NwdTripStore.TTL_MS + (fd ? HOLD_FD_MS : HOLD_MS) ? State.STALE : State.MISSING;
         if (age <= NwdTripStore.TTL_MS) return State.LIVE;
         return hold && age <= NwdTripStore.TTL_MS + (fd ? HOLD_FD_MS : HOLD_MS) ? State.STALE : State.MISSING;
     }
 
-    private static Item missing(String name, String unit, int dec, String why, boolean exp, boolean sim) {
-        return new Item(name, unit, dec, null, null, State.MISSING, 0, exp, sim, true, why);
+    private static Freshness freshnessOf(State st, boolean restored) {
+        return st == State.MISSING ? Freshness.MISSING : st == State.LIVE ? Freshness.LIVE : restored ? Freshness.RESTORED : Freshness.STALE;
     }
 
-    private static Item phys(String name, String unit, int dec, NwdTripStore.Stamped s, Float raw, boolean hold, Cfg cfg, long now) {
-        boolean exp = s == null ? !cfg.validated : !cfg.validated && !s.frame.fd;
+    private static Item missing(String name, String unit, int dec, String why, boolean exp, boolean sim) {
+        return new Item(name, unit, dec, null, null, State.MISSING, 0, exp, sim, true, why, Freshness.MISSING,
+                RaiseConfidence.Grade.UNVERIFIED, 0, false, 0);
+    }
+
+    /**
+     * Experimental = não validado no perfil E a variável está NÃO VERIFICADA (FD sozinho não basta).
+     * Decisão do arquiteto (2026-12-06): PROVÁVEL com casamento exato com o painel (N=1, ex. autonomia 140,
+     * Trip B 1521 km) pode ocupar o lugar da estimativa, mantendo o grau visível em {@code Item.grade};
+     * exigir 2ª amostra regrediria o que a 0.5.5 já mostrou em campo. NÃO VERIFICADO nunca promove.
+     */
+    private static boolean experimental(NwdTripStore.Stamped s, int slot, Cfg cfg) {
+        return !cfg.validated && (s == null || s.frame.grade(slot) == RaiseConfidence.Grade.UNVERIFIED);
+    }
+
+    private static Item phys(String name, String unit, int dec, NwdTripStore.Stamped s, int slot, boolean hold, Cfg cfg, long now) {
+        boolean exp = experimental(s, slot, cfg);
         if (s == null) return missing(name, unit, dec, "sem quadro Raise", exp, false);
+        Float raw = rawOf(s.frame, slot);
         long age = now - s.atMs;
-        State st = stateOf(age, hold, s.frame.fd);
+        State st = stateOf(age, hold, s.frame.fd, s.restored);
         if (st == State.MISSING) return missing(name, unit, dec, age < 0 ? "relógio inconsistente" : "vencido", exp, s.simulated);
         if (raw == null || raw.isNaN() || raw.isInfinite()) return missing(name, unit, dec, "valor inválido no quadro", exp, s.simulated);
-        return new Item(name, unit, dec, Double.valueOf(raw), raw, st, age, exp, s.simulated, true, null);
+        return new Item(name, unit, dec, Double.valueOf(raw), raw, st, age, exp, s.simulated, true, null, freshnessOf(st, s.restored),
+                s.frame.grade(slot), s.frame.samples(slot), s.frame.fd, s.sessionId);
     }
 
-    private static Item cons(String name, NwdTripStore.Stamped s, Float raw, boolean hold, Cfg cfg, long now) {
-        boolean exp = s == null ? !cfg.validated : !cfg.validated && !s.frame.fd;
+    private static Item cons(String name, NwdTripStore.Stamped s, int slot, boolean hold, Cfg cfg, long now) {
+        boolean exp = experimental(s, slot, cfg);
         if (s == null) return missing(name, "km/L", 1, "sem quadro Raise", exp, false);
+        Float raw = rawOf(s.frame, slot);
         long age = now - s.atMs;
-        State st = stateOf(age, hold, s.frame.fd);
+        State st = stateOf(age, hold, s.frame.fd, s.restored);
         Unit unit = s.frame.fd ? Unit.L100 : cfg.unit;   // FD: L/100 km confirmado em campo; 2E: o perfil declara
         if (st == State.MISSING) return missing(name, "km/L", 1, age < 0 ? "relógio inconsistente" : "vencido", exp, s.simulated);
         if (raw == null || raw.isNaN() || raw.isInfinite()) return missing(name, "km/L", 1, "valor inválido no quadro", exp, s.simulated);
@@ -167,7 +216,8 @@ public final class RaiseTrip {
         Double v = null;
         if (unit == Unit.L100) v = Consumption.kmPerL(Double.valueOf(raw));
         else if (unit == Unit.KMPL) v = Double.valueOf(raw);
-        return new Item(name, "km/L", 1, v, raw, st, age, exp, s.simulated, unit != Unit.UNKNOWN, null);
+        return new Item(name, "km/L", 1, v, raw, st, age, exp, s.simulated, unit != Unit.UNKNOWN, null, freshnessOf(st, s.restored),
+                s.frame.grade(slot), s.frame.samples(slot), s.frame.fd, s.sessionId);
     }
 
     /** O sinal foi marcado como validado no perfil. */
@@ -175,7 +225,7 @@ public final class RaiseTrip {
 
     /** Algum valor deste conjunto vem de quadro FD (confirmado em campo). */
     public boolean anyFd() {
-        for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) if (i.state != State.MISSING && !i.experimental) return true;
+        for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) if (i.state != State.MISSING && i.fd) return true;
         return false;
     }
 
@@ -195,8 +245,19 @@ public final class RaiseTrip {
         trip(b, "B", bAvg, bSpeed, bKm);
         long age = -1;
         for (Item i : new Item[] {range, aAvg, bAvg}) if (i.state != State.MISSING) age = age < 0 ? i.ageMs : Math.min(age, i.ageMs);
-        if (age > NwdTripStore.TTL_MS) b.append(" · vencido há ").append(BoardModel.ageText(age));
+        if (age > NwdTripStore.TTL_MS) b.append(restoredOnly() ? " · restaurado há " : " · vencido há ").append(BoardModel.ageText(age));
         return b.toString();
+    }
+
+    /** Todo valor visível veio de execução anterior (nenhum quadro chegou ao vivo nesta). */
+    private boolean restoredOnly() {
+        boolean any = false;
+        for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) {
+            if (i.state == State.MISSING) continue;
+            if (i.freshness != Freshness.RESTORED) return false;
+            any = true;
+        }
+        return any;
     }
 
     private boolean simulatedAny() {

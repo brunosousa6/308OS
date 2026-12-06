@@ -12,4 +12,16 @@ public interface MonoClock {
     MonoClock SYSTEM = new MonoClock() {
         @Override public long nowMs() { return System.nanoTime() / 1_000_000L; }
     };
+
+    /**
+     * Tempo desde o boot INCLUINDO suspensão profunda (SystemClock.elapsedRealtime). Para validade de dado que não pode
+     * "rejuvenescer" depois de a central dormir (o nanoTime não conta o sono). Se o SystemClock devolver 0 (JVM de teste com
+     * returnDefaultValues) cai no nanoTime. Não misturar com prazos já armados em {@link #SYSTEM}.
+     */
+    MonoClock ELAPSED = new MonoClock() {
+        @Override public long nowMs() {
+            long t = android.os.SystemClock.elapsedRealtime();
+            return t > 0 ? t : System.nanoTime() / 1_000_000L;
+        }
+    };
 }

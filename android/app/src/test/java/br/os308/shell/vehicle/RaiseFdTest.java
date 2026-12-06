@@ -90,10 +90,11 @@ public class RaiseFdTest {
     }
 
     @Test public void boardModelPromotesOriginalOverEstimate() {
-        NwdTripStore s = new NwdTripStore();
+        br.os308.shell.FakeMono clk = new br.os308.shell.FakeMono(5_000_000L);
+        NwdTripStore s = new NwdTripStore(clk);
         long now = System.currentTimeMillis();
-        s.put(NwdTripFrame.fromLog(L33), now);
-        s.put(NwdTripFrame.fromLog(L34), now);
+        s.put(NwdTripFrame.fromLog(L33), clk.nowMs());
+        s.put(NwdTripFrame.fromLog(L34), clk.nowMs());
         BoardModel m = new BoardModel();
         m.setRaiseStore(s);
         VehicleSnapshot v = new VehicleSnapshot();
@@ -101,11 +102,15 @@ public class RaiseFdTest {
         v.timestampMs = now;
         v.speedKmh = 0f;
         m.update(now, v);
-        assertEquals(BoardModel.Origin.RAISE, m.reading(BoardModel.Metric.RANGE).origin);
-        assertEquals(140.0, m.reading(BoardModel.Metric.RANGE).value, 0);
+        // consumo médio A CONFIRMADO (2 amostras) promove; autonomia e distância A PROVÁVEIS (N=1, casadas com o painel) também.
+        // O grau segue visível em Item.grade; NÃO VERIFICADO nunca promove.
         assertEquals(BoardModel.Origin.RAISE, m.reading(BoardModel.Metric.AVG).origin);
         assertEquals(10.3, m.reading(BoardModel.Metric.AVG).value, 0.05);
-        assertEquals(61.0, m.reading(BoardModel.Metric.TRIP).value, 0);
+        // autonomia e distância A são PROVÁVEIS (casaram com o painel): promovem, com o grau visível
+        assertEquals(BoardModel.Origin.RAISE, m.reading(BoardModel.Metric.RANGE).origin);
+        assertEquals(BoardModel.Origin.RAISE, m.reading(BoardModel.Metric.TRIP).origin);
+        assertEquals(140.0, m.raise().range.value, 0);
+        assertEquals(61.0, m.raise().aKm.value, 0);
     }
 
     @Test public void storePersistsRealOnly() {
@@ -117,7 +122,9 @@ public class RaiseFdTest {
         assertFalse(saved.contains(",6000,"));
         NwdTripStore b = new NwdTripStore();
         assertEquals(2, b.restore(saved, 10_000));
-        assertEquals(5000, b.latest(0x33).atMs);
+        assertTrue(b.latest(0x33).restored);
+        assertEquals("hora civil original preservada", 5000, b.latest(0x33).wallMs);
+        assertEquals("idade = agora civil - gravada", b.nowMs() - 5000, b.latest(0x33).atMs);
         assertNull(b.latest(0x34));
         assertEquals(0, new NwdTripStore().restore("x;1,2;51,5,ZZ;51,99999,FD093400610032003D0D", 10_000));   // lixo / futuro
     }
@@ -130,7 +137,8 @@ public class RaiseFdTest {
         @Override public synchronized InputStream open() throws IOException {
             opens++;
             if (opens == 1) throw new IOException("sem logcat");
-            String body = (opens == 2 ? L34 : L35) + "\n";
+            String stamp = new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS").format(new java.util.Date());
+            String body = stamp + " " + (opens == 2 ? L34 : L35) + "\n";
             return new ByteArrayInputStream(body.getBytes());   // acaba logo: simula o logcat morrer
         }
         @Override public void close() { closed = true; }

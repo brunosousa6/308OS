@@ -80,6 +80,16 @@ public final class BluetoothTransport extends ElmTransport {
 
     public TimedConnect flight() { return flight; }
 
+    /**
+     * Chamada telefônica começou (qualquer thread): cancela o connect/escrita pendente sem criar operação nova. O socket aberto
+     * é fechado por {@link #close()}; a geração nova descarta um connect que volte tarde (não adota o socket).
+     */
+    public void abortForCall() {
+        generation.incrementAndGet();
+        flight.abortPending();
+        close();
+    }
+
     /** Validação própria (BluetoothAdapter.checkBluetoothAddress devolve false na JVM de teste). */
     public static boolean isValidAddress(String a) { return a != null && MAC.matcher(a).matches(); }
 

@@ -42,6 +42,12 @@ public final class NwdTripFrame {
         this.third = third;
     }
 
+    /** Grau de confiança da variável {@code slot} (0 = consumo, 1 = autonomia/velocidade média, 2 = distância) deste quadro. */
+    public RaiseConfidence.Grade grade(int slot) { return RaiseConfidence.grade(RaiseConfidence.fieldOf(type, slot), fd); }
+
+    /** Valores de painel distintos que sustentam {@link #grade(int)}. */
+    public int samples(int slot) { return RaiseConfidence.samples(RaiseConfidence.fieldOf(type, slot), fd); }
+
     private static Float upTo(float v, float max) { return v > max ? null : Float.valueOf(v); }
 
     /**

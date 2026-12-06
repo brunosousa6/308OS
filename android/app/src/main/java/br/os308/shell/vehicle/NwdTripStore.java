@@ -1,42 +1,86 @@
 package br.os308.shell.vehicle;
 
 /**
- * Últimos quadros de viagem da NWD (Raise 0x33/0x34/0x35). Valores BRUTOS (unidade do consumo a conferir com o painel);
- * valem como "atuais" por {@link #TTL_MS}. Cada quadro guarda o instante de chegada e se veio de fonte simulada (emulador:
- * regra 3, simulado nunca é real). {@link #get()} é o repositório do app; os testes criam instâncias próprias.
+ * Últimos quadros de viagem da NWD (Raise 0x33/0x34/0x35). Valores BRUTOS. A VALIDADE vale em relógio MONOTÔNICO
+ * ({@link MonoClock#ELAPSED}, que conta o sono da central): {@link Stamped#atMs} é a chegada na base do store ({@link #nowMs()}),
+ * por isso mudança do relógio civil (RTC/GPS/NTP) nunca torna dado velho em novo. A hora civil ({@link Stamped#wallMs}) só serve
+ * para persistir e para a idade de quadro {@link Stamped#restored restaurado}, que NUNCA é "ao vivo". Cada quadro carrega o id da
+ * sessão do leitor que o produziu: sessão antiga (processo destruído, leitor reiniciado) é rejeitada. Quadro de fonte simulada
+ * (emulador) nunca é gravado (regra 3). {@link #get()} é o repositório do app; os testes criam instâncias próprias.
  */
 public final class NwdTripStore {
     public static final long TTL_MS = 60_000;
     private static final NwdTripStore I = new NwdTripStore();
 
-    /** Quadro + instante de chegada + marca de simulado. */
+    /** Quadro + instantes + origem. */
     public static final class Stamped {
         public final NwdTripFrame frame;
+        /** Chegada, base monotônica do store ({@link NwdTripStore#nowMs()}); para restaurado = agora menos a idade civil na restauração. */
         public final long atMs;
+        /** Hora civil da chegada (só persistência/exibição); para restaurado = a gravada. */
+        public final long wallMs;
+        /** Sessão do leitor que o produziu (0 = legado/teste ou restaurado). */
+        public final long sessionId;
         public final boolean simulated;
+        /** Veio de {@link #restore}: dado de uma execução anterior, jamais ao vivo (idade aproximada, por relógio civil). */
+        public final boolean restored;
 
-        Stamped(NwdTripFrame frame, long atMs, boolean simulated) {
+        Stamped(NwdTripFrame frame, long atMs, long wallMs, long sessionId, boolean simulated, boolean restored) {
             this.frame = frame;
             this.atMs = atMs;
+            this.wallMs = wallMs;
+            this.sessionId = sessionId;
             this.simulated = simulated;
+            this.restored = restored;
         }
     }
 
+    private final MonoClock clock;
     private final Stamped[] last = new Stamped[3];
-    private int count;
+    private int count, duplicates;
+    private long minSession, nextSession;
+
+    public NwdTripStore() { this(MonoClock.ELAPSED); }
+
+    public NwdTripStore(MonoClock clock) { this.clock = clock == null ? MonoClock.ELAPSED : clock; }
 
     public static NwdTripStore get() { return I; }
 
+    /** Agora, na base monotônica do store (a mesma de {@link Stamped#atMs} e do {@code nowMs} de {@link RaiseTrip#compute}). */
+    public long nowMs() { return clock.nowMs(); }
+
+    /** Nova sessão do leitor: ids crescentes; quadros de sessões anteriores passam a ser recusados. */
+    public synchronized long beginSession() {
+        minSession = ++nextSession;
+        return minSession;
+    }
+
+    /** Legado/teste: {@code nowMs} na base do store, hora civil = nowMs, sessão 0 (sempre aceita). */
     public synchronized void put(NwdTripFrame f, long nowMs) { put(f, nowMs, false); }
 
     /** {@code simulated}: o quadro veio de fonte simulada (emulador); nunca vira dado real. */
-    public synchronized void put(NwdTripFrame f, long nowMs, boolean simulated) {
-        if (f == null) return;
-        last[f.type - NwdTripFrame.INSTANT] = new Stamped(f, nowMs, simulated);
+    public synchronized void put(NwdTripFrame f, long nowMs, boolean simulated) { put(f, nowMs, nowMs, 0, simulated); }
+
+    /**
+     * Quadro recebido ao vivo. {@code atMono} na base do store; {@code wallMs} só para persistir. Sessão menor que a vigente
+     * (leitor antigo, processo abandonado) é recusada. Quadro idêntico ao anterior (duplicado) renova a chegada: o valor
+     * continua confirmado pelo carro. @return false se recusado.
+     */
+    public synchronized boolean put(NwdTripFrame f, long atMono, long wallMs, long sessionId, boolean simulated) {
+        if (f == null) return false;
+        if (sessionId != 0 && sessionId < minSession) return false;
+        int i = f.type - NwdTripFrame.INSTANT;
+        Stamped old = last[i];
+        if (old != null && !old.restored && old.frame.hex.equals(f.hex) && old.simulated == simulated) duplicates++;
+        last[i] = new Stamped(f, atMono, wallMs, sessionId, simulated, false);
         count++;
+        return true;
     }
 
     public synchronized int count() { return count; }
+
+    /** Quadros idênticos ao anterior (renovaram a chegada sem mudar o valor). */
+    public synchronized int duplicates() { return duplicates; }
 
     /** Último quadro do tipo (0x33/0x34/0x35) SEM prazo de validade; quem usa decide o que é atual/vencido. null = nunca chegou. */
     public synchronized Stamped latest(int type) {
@@ -44,31 +88,36 @@ public final class NwdTripStore {
         return i < 0 || i >= last.length ? null : last[i];
     }
 
-    /** Serializa os últimos quadros REAIS (simulado nunca é gravado): "tipo,instanteMs,hex;..."; null = nada a gravar. */
+    /** Serializa os últimos quadros REAIS (simulado nunca é gravado): "tipo,horaCivilMs,hex;..."; restaurado mantém a hora original. null = nada a gravar. */
     public synchronized String save() {
         StringBuilder b = new StringBuilder();
         for (Stamped s : last) {
             if (s == null || s.simulated) continue;
             if (b.length() > 0) b.append(';');
-            b.append(s.frame.type).append(',').append(s.atMs).append(',').append(s.frame.hex);
+            b.append(s.frame.type).append(',').append(s.wallMs).append(',').append(s.frame.hex);
         }
         return b.length() == 0 ? null : b.toString();
     }
 
-    /** Restaura de {@link #save()} só em posições ainda vazias (não sobrescreve quadro novo); ignora lixo. @return quantos quadros voltaram. */
-    public synchronized int restore(String saved, long nowMs) {
+    /**
+     * Restaura de {@link #save()} (formato "tipo,horaCivilMs,hex"; também o antigo, que é o mesmo) só em posições ainda vazias;
+     * ignora lixo. O quadro volta RESTAURADO: idade = {@code nowWallMs} - hora gravada, convertida para a base monotônica agora;
+     * hora gravada no futuro (relógio civil voltou) = descartado. @return quantos quadros voltaram.
+     */
+    public synchronized int restore(String saved, long nowWallMs) {
         if (saved == null || saved.isEmpty()) return 0;
         int n = 0;
+        long nowMono = clock.nowMs();
         for (String part : saved.split(";")) {
             String[] f = part.split(",");
             if (f.length != 3) continue;
             try {
                 long at = Long.parseLong(f[1]);
                 NwdTripFrame fr = NwdTripFrame.parse(f[2]);
-                if (fr == null || at <= 0 || at > nowMs || fr.type != Integer.parseInt(f[0])) continue;
+                if (fr == null || at <= 0 || at > nowWallMs || fr.type != Integer.parseInt(f[0])) continue;
                 int i = fr.type - NwdTripFrame.INSTANT;
                 if (last[i] != null) continue;
-                last[i] = new Stamped(fr, at, false);
+                last[i] = new Stamped(fr, nowMono - (nowWallMs - at), at, 0, false, true);
                 n++;
             } catch (NumberFormatException ignored) {
                 // entrada corrompida
@@ -81,16 +130,23 @@ public final class NwdTripStore {
     public synchronized void clear() {
         java.util.Arrays.fill(last, null);
         count = 0;
+        duplicates = 0;
     }
 
-    private NwdTripFrame fresh(int type, long now) {
+    private NwdTripFrame fresh(int type) {
         Stamped s = latest(type);
-        return s != null && now - s.atMs >= 0 && now - s.atMs <= TTL_MS ? s.frame : null;
+        long age = s == null ? -1 : clock.nowMs() - s.atMs;
+        return s != null && !s.restored && age >= 0 && age <= TTL_MS ? s.frame : null;
     }
 
-    /** Resumo bruto para a tela Viagem; null sem quadro atual. */
-    public synchronized String summary(long now) {
-        NwdTripFrame f = fresh(NwdTripFrame.INSTANT, now), a = fresh(NwdTripFrame.TRIP_A, now), b = fresh(NwdTripFrame.TRIP_B, now);
+    /**
+     * Resumo bruto para a tela Viagem: só quadros AO VIVO (restaurado/vencido não entra); null sem quadro atual. O argumento é
+     * ignorado (a idade é medida no relógio monotônico do store; mantido por compatibilidade com quem passa a hora civil).
+     */
+    public synchronized String summary(long ignored) { return summary(); }
+
+    public synchronized String summary() {
+        NwdTripFrame f = fresh(NwdTripFrame.INSTANT), a = fresh(NwdTripFrame.TRIP_A), b = fresh(NwdTripFrame.TRIP_B);
         if (f == null && a == null && b == null) return null;
         StringBuilder s = new StringBuilder("NWD (bruto):");
         if (f != null) s.append(" inst ").append(n(f.oil, 1)).append(" · auton ").append(n(f.second, 0));

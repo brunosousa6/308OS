@@ -28,7 +28,7 @@ public class RaiseTripTest {
     }
 
     private static NwdTripStore store(boolean sim) {
-        NwdTripStore s = new NwdTripStore();
+        NwdTripStore s = new NwdTripStore(new br.os308.shell.FakeMono(T0));
         s.put(frame(NwdTripFrame.INSTANT, 85, 540, 1200), T0, sim);   // 8,5 (bruto), autonomia 540, distância
         s.put(frame(NwdTripFrame.TRIP_A, 92, 41, 123), T0, sim);      // 9,2 médio, 41 km/h, 123 km
         return s;
