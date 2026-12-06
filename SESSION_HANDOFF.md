@@ -1,5 +1,15 @@
 # SESSION_HANDOFF
 
+## 2026-12-06 noite (offline) — LER PRIMEIRO
+- Central: continua **0.5.5 (vc 18)**. **Pronta para instalar: 0.6.2-alpha (vc 23)** `backups/apk/23_launcher_482694394cbf.apk` (`23_SHA256SUMS.txt`), que substitui 0.5.6/0.5.7/0.6.0/0.6.1 (todas não instaladas). Na próxima "central ligada": runbook + fila `docs/PHYSICAL_VALIDATION_QUEUE.md` **C-00d primeiro** (OBD: `mcu_state` real, ACC→1º DATA, logcat `obd2`), depois C-00b/e/f/g.
+- OBD: provável causa do "não conectou" = `GocSppGate` bloqueava qualquer `mcu_state` ≠ 1 (só 0/1 vistos); corrigido. ATDPN após 1º DATA; `obd_fixed_proto` desligado.
+- UI aprovada pelo usuário no emulador `tools/ui_emulator/index.html` (Home sem chips OBD; dados OBD extras só em Carro > Motor; leão + foto real do pacote local `assets_local/marca`). AA: Minimizado padrão / Dividido 65% / Tela cheia. Minha viagem em SQLite.
+- ROM 7.1-0.4: imagem conservador gerada (cópia, fora do Git) `firmware/builds/system_308os-7.1-0.4-conservador.img` sha `c9ab8118…2a2e`; gravação só após recuperação física comprovada (C-00i).
+- ROM moderna: Grupo 1 verificado, kernel regenerado (`firmware/builds/a10-kernel-drivers1`), QEMU BOOT_OK, Wi-Fi XR829 só em variante lab, BT XR829 simulado, avaliação Android 10 (PROVÁVEL, fontes não consultadas).
+- Decisões pendentes do usuário: alvo Android 10 (sem suporte de segurança) × outro; GSI de terceiros; layout de partições; ligar `obd_fixed_proto` após C-00e.
+- Worktrees antigos `.claude/worktrees/agent-*`: auditados, nenhum arquivo exclusivo (só versões antigas); mantidos.
+- Próximos offline: 0.9.0 RC (consolidação), Bridge POC (contingência OBD), DSP, verificação de fontes do Android moderno, HCI XR829 real.
+
 ## 2026-12-06 tarde (offline) — SESSÃO INTERROMPIDA PELO USUÁRIO (desligar PC) — LER PRIMEIRO
 - Central: continua **0.5.5 (vc 18)** instalada; **0.5.6 (vc 19)** pronta não instalada. **0.5.7 NÃO gerada ainda.**
 - Commitado em `main`: `8de8593` (ELM timeline/fixtures Raise/RE can.setting), `d1a3ebc` (Marco B QEMU lab: BOOT_OK, bpim2u máx 1 GiB, XR829 194 verificações), `d4c810b` (CallState/CallGuard/CallMonitor + ciclo de vida Raise; 1004 testes OK), `8d23ace` (perfis ROM 7.1-0.4 + `com.nwd.update` protegido).

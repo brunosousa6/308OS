@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-06 noite (offline: 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
+**Última atualização:** 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, ROM, DTS, OBD…) | 518 ✅ (2 pulados) · Windows · 2026-12-06 noite |
 | Testes PowerShell (scripts) | 184/184 ✅ · worktree limpo · 2026-12-04 |
-| Testes Android JVM | 1058 ✅ app + 65 ✅ aaengine · 2026-12-06 noite |
+| Testes Android JVM | 1121 ✅ app + 65 ✅ aaengine · 2026-12-06 noite |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -100,7 +100,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **AA 0.6.0 (no main, sem APK ainda):** Minimizado padrão (sessão sem Surface, foco NATIVE + supressão, sem decodificar, cartão de mídia/navegação), Dividido 65% + bordo, Tela cheia; revisão Sonnet (5 importantes) corrigida (`cf9ee43`).
 - **ROM 7.1-0.4:** checklist de essenciais, Shell em /system/app, inject.sh remove_app/add_file (ADR-017), 3 perfis construíveis; imagem aguarda o APK 0.6.0.
 - **ROM moderna:** 4 DTS compilam (dtc 6.12.120), checker D-01, `wifi_pwrseq` desabilitado (puxaria PA4 a 0), orquestrador BT XR829 simulado (194+79).
-- **Emulador web da UI:** `tools/ui_emulator/index.html` (abrir no navegador; `#mode=split`, `#tab=car&car=mine&view=hist`…).
+- **0.6.1/0.6.2:** mais dados OBD (Carro > Motor: 16 PIDs, adaptador/protocolo, gráfico, MIL/DTC); Home voltou ao layout aprovado (usuário). 1121 testes JVM. Imagem `system_308os-7.1-0.4-conservador.img` (sha c9ab8118…, e2fsck limpo) com o APK 0.6.2.
+- **Emulador web da UI (aprovado pelo usuário):** `tools/ui_emulator/index.html` (abrir no navegador; `#mode=split`, `#tab=car&car=mine&view=hist`…).
 - Agentes: A1/A2/A3 android-developer, B/C firmware-engineer, revisão code-reviewer — todos Sonnet médio. Opus só arquitetura/integração. Fila física: C-00d..C-00i.
 
 ### 2026-12-06 tarde (offline) — esteira pós-campo: ELM, Raise, privacidade NWD
