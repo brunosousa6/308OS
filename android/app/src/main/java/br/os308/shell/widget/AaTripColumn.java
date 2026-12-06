@@ -5,9 +5,13 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.List;
+
+import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.ObdEngineView;
 
 /**
  * Computador de bordo da tela dividida do Android Auto (0.6.0): velocidade, consumo médio, instantâneo, distância, autonomia e
@@ -24,18 +28,37 @@ public final class AaTripColumn {
     private final TextView[] tags = new TextView[ROWS.length + 1];
     private final String[] last = new String[ROWS.length + 1];
     private final String[] lastTag = new String[ROWS.length + 1];
+    private final TextView[] names = new TextView[ROWS.length + 1];
+    private final View[] cards = new View[ROWS.length + 1];
+    private final TextView tabBordo, tabMotor;
+    private final Prefs prefs;
+    private final Ui ui;
+    private boolean motor;          // alternância Bordo | Motor (OBD); guardada em Prefs (aa_tc_view)
+    private boolean shownMotor;     // modo cujos rótulos estão aplicados agora
 
-    public AaTripColumn(Ui ui, Actions a) {
+    public AaTripColumn(Ui ui, Actions a, Prefs prefs) {
+        this.ui = ui;
+        this.prefs = prefs;
+        motor = prefs != null && prefs.aaTcMotor();
         view = ui.col();
         view.setBackgroundColor(ui.p.bg);   // opaco: o excesso do vídeo recortado nunca aparece por trás
         view.setPadding(ui.dp(10), ui.dp(4), 0, 0);
+        LinearLayout tabs = ui.row();   // Bordo | Motor (OBD): alvos >= 48 dp
+        tabBordo = ui.button("Bordo", false, v -> setMotor(false));
+        tabMotor = ui.button("Motor (OBD)", false, v -> setMotor(true));
+        for (TextView b : new TextView[] {tabBordo, tabMotor}) { b.setTextSize(15); b.setMinHeight(ui.dp(48)); b.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6)); b.setSingleLine(true); }
+        tabs.addView(tabBordo, ui.margins(Ui.weight(1), 0, 0, 0, 0));
+        tabs.addView(tabMotor, ui.margins(Ui.weight(1), 6, 0, 0, 0));
+        view.addView(tabs, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 0, 0, 0));
         for (int i = 0; i <= ROWS.length; i++) {
             LinearLayout card = ui.row();
+            cards[i] = card;
             card.setBackground(ui.cardBg(ui.p.surface));
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(ui.dp(14), 0, ui.dp(14), 0);
             LinearLayout left = ui.col();
             TextView name = ui.label(i < ROWS.length ? ROWS[i].label : "Duração da viagem");
+            names[i] = name;
             name.setSingleLine(true);
             tags[i] = ui.text("", 11, ui.p.warn, true);
             tags[i].setSingleLine(true);
@@ -45,7 +68,7 @@ public final class AaTripColumn {
             values[i] = ui.text("—", 26, ui.p.text, true);
             values[i].setSingleLine(true);
             card.addView(values[i]);
-            view.addView(card, ui.margins(Ui.vweight(1), 0, i == 0 ? 0 : 6, 0, 0));
+            view.addView(card, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         }
         LinearLayout btns = ui.row();
         TextView swap = ui.button("Inverter", false, v -> a.swap());
@@ -56,6 +79,37 @@ public final class AaTripColumn {
         btns.addView(expand, ui.margins(Ui.weight(1), 6, 0, 0, 0));
         btns.addView(min, ui.margins(Ui.weight(1), 6, 0, 0, 0));
         view.addView(btns, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
+        styleTabs();
+        applyLabels();
+    }
+
+    private void setMotor(boolean m) {
+        if (m == motor) return;
+        motor = m;
+        if (prefs != null) prefs.setAaTcMotor(m);
+        styleTabs();
+        update(System.currentTimeMillis());
+    }
+
+    private void styleTabs() {
+        ui.setPrimary(tabBordo, !motor);
+        ui.setPrimary(tabMotor, motor);
+    }
+
+    /** Rótulos de cada linha conforme o modo; Motor usa 5 linhas e esconde a 6ª. Zera o cache para repintar. */
+    private void applyLabels() {
+        shownMotor = motor;
+        for (int i = 0; i <= ROWS.length; i++) {
+            last[i] = null;
+            lastTag[i] = null;
+            if (motor) {
+                if (i < ObdEngineView.tcSize()) names[i].setText(ObdEngineView.tcColumn(null, false).get(i).label);
+                cards[i].setVisibility(i < ObdEngineView.tcSize() ? View.VISIBLE : View.GONE);
+            } else {
+                names[i].setText(i < ROWS.length ? ROWS[i].label : "Duração da viagem");
+                cards[i].setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     public View view() { return view; }
@@ -75,6 +129,12 @@ public final class AaTripColumn {
 
     /** Repinta só o que mudou. Chamar na main (snapshot do veículo e tique de 1 s). */
     public void update(long nowMs) {
+        if (shownMotor != motor) applyLabels();
+        if (motor) {
+            List<ObdEngineView.Item> it = ObdEngineView.tcColumn(ObdEngineView.currentRows(), ObdEngineView.paused());
+            for (int i = 0; i < it.size(); i++) set(i, it.get(i).value + (it.get(i).unit.isEmpty() ? "" : " " + it.get(i).unit), it.get(i).note);
+            return;
+        }
         BoardModel m = BoardFeed.get().model();
         for (int i = 0; i < ROWS.length; i++) {
             BoardModel.Reading r = m.reading(ROWS[i]);

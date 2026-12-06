@@ -28,6 +28,7 @@ public final class SensorCharts {
 
     private static final SensorCharts I = new SensorCharts();
     private final SeriesBuffer[] series = new SeriesBuffer[Kind.values().length];
+    private final SeriesBuffer load = new SeriesBuffer();   // carga do motor (PID 04): só a tela Motor, fora do enum Kind
     private boolean lastSim;
     private boolean simSeen;
 
@@ -39,11 +40,15 @@ public final class SensorCharts {
 
     public SeriesBuffer series(Kind k) { return series[k.ordinal()]; }
 
+    /** Carga do motor (%), 1 amostra/s; mesmas regras de série: só real, atual e não simulada. */
+    public SeriesBuffer loadSeries() { return load; }
+
     /** A fonte ativa está simulada (nada foi gravado): a aba explica a ausência de linha. */
     public synchronized boolean simulatedSeen() { return simSeen; }
 
     public synchronized void clear() {
         for (SeriesBuffer s : series) s.clear();
+        load.clear();
         simSeen = false;
     }
 
@@ -55,6 +60,7 @@ public final class SensorCharts {
         boolean sim = model.reading(Metric.SPEED).isSimulated() || model.reading(Metric.RPM).isSimulated();
         if (snaps != null) for (VehicleSnapshot s : snaps) if (s != null && s.simulated && fresh(s, nowMs)) sim = true;
         if (sim != lastSim) {
+            load.clear();
             for (SeriesBuffer b : series) b.clear();   // nunca juntar dado real com simulado no mesmo gráfico
             lastSim = sim;
         }
@@ -70,6 +76,7 @@ public final class SensorCharts {
             pushIfOk(Kind.MAP, nowMs, s.mapKpa, s.stale.contains("map_kpa"));
             pushIfOk(Kind.INTAKE, nowMs, s.intakeTempC, s.stale.contains("intake_temp_c"));
             pushIfOk(Kind.VOLT, nowMs, s.batteryV, s.stale.contains("battery_v"));
+            if (s.engineLoadPct != null && !s.stale.contains("engine_load_pct")) load.push(nowMs, s.engineLoadPct);
         }
     }
 

@@ -17,7 +17,7 @@ public class ObdMetricsTest {
 
     @Test public void semLeituraViraTracoSemCor() {
         List<ObdMetrics.Row> rows = ObdMetrics.rows(new VehicleSnapshot());
-        assertEquals(18, rows.size());
+        assertEquals(19, rows.size());
         for (ObdMetrics.Row r : rows) {
             assertEquals(r.label, "—", r.value);
             assertEquals(ObdMetrics.Tone.NONE, r.tone);

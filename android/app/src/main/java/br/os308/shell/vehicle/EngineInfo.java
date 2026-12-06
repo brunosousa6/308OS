@@ -17,12 +17,12 @@ public final class EngineInfo {
 
     /** PID OBD-II de cada linha de {@link ObdMetrics#rows} (null = sem PID simples). */
     static final String[] PIDS = {"0x0C", "0x04", "0x05", "0x5C", "0x0F", "0x0B", "0x10", "0x11", "0x0E", "0x06", "0x07",
-            "0x52", "0x42", "0x2F", "0x33", "0x1F", "0x21", "0x31"};
+            "0x52", "0x42", "0x2F", "0x33", "0x1F", "0x21", "0x31", "0x46"};
 
     /** Id de sinal (chave do VehicleSnapshot.stale) de cada linha de {@link ObdMetrics#rows}, na mesma ordem. */
     static final String[] KEYS = {"rpm", "engine_load_pct", "coolant_temp_c", "oil_temp_c", "intake_temp_c", "map_kpa", "maf_gs",
             "throttle_pct", "timing_advance_deg", "fuel_trim_short_pct", "fuel_trim_long_pct", "ethanol_pct", "battery_v",
-            "fuel_level_pct", "baro_kpa", "engine_runtime_s", "mil_distance_km", "clear_distance_km"};
+            "fuel_level_pct", "baro_kpa", "engine_runtime_s", "mil_distance_km", "clear_distance_km", "outside_temp_c"};
 
     public static final class Row {
         public final String label, value, unit, origin, status;

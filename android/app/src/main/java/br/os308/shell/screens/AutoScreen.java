@@ -105,7 +105,7 @@ public final class AutoScreen extends Screen {
             }
             @Override public void expand() { host.setAaMode(AaMode.FULL); }
             @Override public void minimize() { host.setAaMode(AaMode.MINIMIZED); }
-        });
+        }, host.prefs());
         aaLayer = new LinearLayout(host);
         aaLayer.setOrientation(LinearLayout.HORIZONTAL);
         aaLayer.setBackgroundColor(ui.p.bg);   // opaco: o excesso (recorte 1:1) da SurfaceView e os cartões de baixo nunca aparecem

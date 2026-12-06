@@ -605,6 +605,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public int protocolConfirmations() { return protoConfirmations; }
 
+    /** Memória do protocolo confirmado (SÓ LEITURA para a UI; null = recurso desligado/sem adaptador real). */
+    public ObdProtocolMemory protocolMemory() { return protoMem; }
+
     /** Protocolo a usar no init desta conexão: fixo SÓ com a chave ligada e confiança suficiente; senão null (ATSP0). */
     private String chooseFixedProto() {
         ObdProtocolMemory m = protoMem;

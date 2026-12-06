@@ -63,6 +63,7 @@ public final class ObdMetrics {
         r.add(new Row("Motor ligado há", duration(s.engineRuntimeS), "", s.engineRuntimeS == null ? Tone.NONE : Tone.NORMAL));
         r.add(row("Km com luz de injeção", s.milDistanceKm, 0, "km", s.milDistanceKm != null && s.milDistanceKm > 0));
         r.add(row("Km desde limpar códigos", s.clearDistanceKm, 0, "km", false));
+        r.add(row("Temp. externa", s.outsideTempC, 0, "°C", false));   // PID 0x46 (19ª linha; as 18 primeiras não mudam de lugar)
         return r;
     }
 

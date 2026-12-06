@@ -45,6 +45,10 @@ public final class HomeScreen extends Screen {
     private TextView lightsChip;
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
+    private final TextView[] chipV = new TextView[6], chipU = new TextView[6];   // faixa de chips OBD (RPM, Carga, Borboleta, Bateria, Ar adm., Comb.)
+    private final String[] chipLast = new String[6];
+    private TextView chipTag;
+    private long chipMs = Long.MIN_VALUE / 2;
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable autoStateTick = this::updateAutoState;
@@ -122,6 +126,7 @@ public final class HomeScreen extends Screen {
         lightsChip.setTextSize(14);
         aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
+        left.addView(obdChips(), ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(54)), 10, 0, 0, 2));
         LinearLayout metrics = ui.row();
         for (int i = 0; i < 4; i++) {
             if (i > 0) {
@@ -168,6 +173,63 @@ public final class HomeScreen extends Screen {
         root.addView(right, Ui.weight(1));
         applyLogo();
         return root;
+    }
+
+    /**
+     * Faixa de 6 chips do OBD-II (somente leitura): valor só com leitura VIVA do OBD-II; sem dado, OBD desligado, pausado por
+     * chamada ou vencido = "—". Dado simulado leva o selo SIMULADO. Tocar abre a tela Motor. Alvo de toque >= 48 dp (alto 54 dp).
+     */
+    private View obdChips() {
+        LinearLayout box = ui.col();
+        box.setClickable(true);
+        box.setOnClickListener(v -> host.show("obd"));
+        chipTag = ui.text("SIMULADO", 10, ui.p.warn, true);
+        chipTag.setVisibility(View.GONE);
+        box.addView(chipTag, ui.wrap());
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        java.util.List<br.os308.shell.vehicle.ObdEngineView.Item> base = br.os308.shell.vehicle.ObdEngineView.chips(null, false);
+        for (int i = 0; i < 6; i++) {
+            LinearLayout chip = ui.col();
+            chip.setBackground(ui.round(ui.p.surface, 12));
+            chip.setGravity(Gravity.CENTER_VERTICAL);
+            chip.setPadding(ui.dp(8), ui.dp(2), ui.dp(4), ui.dp(2));
+            TextView lb = ui.label(base.get(i).label);
+            lb.setTextSize(11);
+            lb.setSingleLine(true);
+            chip.addView(lb, ui.matchW());
+            LinearLayout vr = ui.row();
+            vr.setGravity(Gravity.BOTTOM);
+            chipV[i] = ui.text("—", 18, ui.p.textDim, true);
+            chipV[i].setSingleLine(true);
+            vr.addView(chipV[i]);
+            chipU[i] = ui.label("");
+            chipU[i].setTextSize(11);
+            chipU[i].setPadding(ui.dp(2), 0, 0, ui.dp(2));
+            vr.addView(chipU[i]);
+            chip.addView(vr, ui.matchW());
+            row.addView(chip, ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, 0, 0));
+        }
+        box.addView(row, Ui.vweight(1));
+        return box;
+    }
+
+    private void updateObdChips() {
+        long mono = android.os.SystemClock.elapsedRealtime();
+        if (mono - chipMs < 500) return;
+        chipMs = mono;
+        java.util.List<br.os308.shell.vehicle.ObdEngineView.Item> c =
+                br.os308.shell.vehicle.ObdEngineView.chips(br.os308.shell.vehicle.ObdEngineView.currentRows(), br.os308.shell.vehicle.ObdEngineView.paused());
+        for (int i = 0; i < 6; i++) {
+            br.os308.shell.vehicle.ObdEngineView.Item it = c.get(i);
+            if (!it.value.equals(chipLast[i])) {
+                chipLast[i] = it.value;
+                chipV[i].setText(it.value);
+                chipV[i].setTextColor(it.live ? (it.tone == br.os308.shell.vehicle.ObdMetrics.Tone.WARN ? ui.p.warn : ui.p.text) : ui.p.textDim);
+                chipU[i].setText(it.unit);
+            }
+        }
+        chipTag.setVisibility(br.os308.shell.vehicle.ObdEngineView.anySimulated(c) ? View.VISIBLE : View.GONE);
     }
 
     private View navCard() {
@@ -266,6 +328,7 @@ public final class HomeScreen extends Screen {
 
     @Override
     public void onShow() {
+        chipMs = Long.MIN_VALUE / 2;
         music.attach();
         refreshShortcuts();
         hero.onShow();
@@ -303,6 +366,7 @@ public final class HomeScreen extends Screen {
         String who = host.prefs().profiles().active().name;
         greet.setText(br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
         subtitle.setText(s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
+        updateObdChips();
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
         br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas

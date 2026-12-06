@@ -50,7 +50,7 @@ public class EngineBodyInfoTest {
 
     @Test public void semFonteTudoSemLeituraENaoZero() throws Exception {
         List<EngineInfo.Row> rows = EngineInfo.rows(new ArrayList<VehicleSnapshot>(), T0, profile());
-        assertEquals(18, rows.size());
+        assertEquals(19, rows.size());
         for (EngineInfo.Row r : rows) {
             assertEquals("—", r.value);
             assertTrue(r.state == EngineInfo.State.MISSING || r.state == EngineInfo.State.UNSUPPORTED);
