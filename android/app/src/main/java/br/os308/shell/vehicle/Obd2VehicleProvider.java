@@ -346,6 +346,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
      */
     public void setSuspendOnCall(boolean on) {
         suspendOnCall = on;
+        // Desligada no meio da chamada, a coleta pode reconectar (o usuário pediu): o cancelamento deste episódio deixa de valer.
+        // Sem zerar, religar a chave no MESMO episódio seria deduplicado em cancelForCall e o socket novo ficaria aberto.
+        if (!on) synchronized (abortLock) { cancelledEpisode = -1; }
         if (on && guard.paused(clock.nowMs())) cancelForCall();   // religada no meio da chamada: solta o socket já
     }
 
@@ -583,6 +586,78 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public void attachExtendedDiag(ExtendedDiag e) { ext = e; }
 
+    // ------------------------------------------------------------------ protocolo OBD (0.5.8)
+    /** Memória do protocolo confirmado deste adaptador (null = recurso desligado: nada é lido nem gravado). */
+    private volatile ObdProtocolMemory protoMem;
+    private boolean protoChecked;       // já confirmou (ou desistiu) nesta CONEXÃO: no máximo uma confirmação por conexão
+    private int protoTries;
+    private boolean fixedActive;        // esta conexão iniciou com ATSPn (experimental)
+    private boolean fixedGotData;       // protocolo fixo já teve DATA nesta conexão
+    private boolean fixedBusFailure;    // UNABLE TO CONNECT / BUS INIT nesta passada (vale a qualquer momento)
+    private int protoConfirmations;     // diagnóstico/testes: confirmações gravadas por este provedor
+    private static final int PROTO_MAX_TRIES = 3;
+
+    /** Liga a memória de protocolo (só adaptador real; ignorada em replay). */
+    public void attachProtocolMemory(ObdProtocolMemory m) { protoMem = m; }
+
+    /** Esta conexão está usando protocolo fixo (experimental)? */
+    public boolean fixedProtoActive() { return fixedActive; }
+
+    public int protocolConfirmations() { return protoConfirmations; }
+
+    /** Protocolo a usar no init desta conexão: fixo SÓ com a chave ligada e confiança suficiente; senão null (ATSP0). */
+    private String chooseFixedProto() {
+        ObdProtocolMemory m = protoMem;
+        fixedActive = false;
+        transport.setFixedProto(false);
+        if (m == null || replay || !m.fixedEnabled()) return null;
+        String fp = m.fixedCandidate();
+        if (fp == null) return null;
+        fixedActive = true;
+        fixedGotData = false;
+        transport.setFixedProto(true);
+        android.util.Log.i(LOG_TAG, "protocolo fixo EXPERIMENTAL: ATSP" + fp + " (" + m.count() + " confirmacoes)");
+        return fp;
+    }
+
+    /** Volta ao automático: zera a confiança e manda só ATSP0 (sem ATZ). */
+    private void fallbackToAuto(String why) {
+        ObdProtocolMemory m = protoMem;
+        if (m != null) m.reset();
+        fixedActive = false;
+        protoChecked = false;
+        protoTries = 0;
+        android.util.Log.w(LOG_TAG, "protocolo fixo falhou (" + why + "): voltando ao automatico (ATSP0), confianca zerada");
+        try {
+            session.send("ATSP0");
+        } catch (ObdException.Timeout ex) {
+            android.util.Log.w(LOG_TAG, "ATSP0 de fallback sem resposta");
+        } finally {
+            transport.setFixedProto(false);
+        }
+    }
+
+    /** Depois do 1º DATA da conexão: ATDPN uma vez (até {@link #PROTO_MAX_TRIES} se vier "A0"/lixo) e grava a confirmação. */
+    private void identifyProtocol() {
+        ObdProtocolMemory m = protoMem;
+        if (m == null || replay || protoChecked) return;
+        String id = null;
+        try {
+            ElmSession.Reply r = session.send("ATDPN");
+            id = ObdProtocol.identify(r);
+            android.util.Log.i(LOG_TAG, "ATDPN apos o 1o DATA: " + r.status + " " + r.lines + (id == null ? " (nao identificado)" : ""));
+        } catch (ObdException.Timeout ex) {
+            android.util.Log.w(LOG_TAG, "ATDPN apos o 1o DATA sem resposta");
+        }
+        if (id != null) {
+            protoChecked = true;
+            protoConfirmations++;
+            m.confirm(id);
+        } else if (++protoTries >= PROTO_MAX_TRIES) {
+            protoChecked = true;   // desiste nesta conexão (sem confirmar nada)
+        }
+    }
+
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
     public Obd2VehicleProvider() { this(null); }
 
@@ -655,6 +730,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
                 prefs.getInt("obd_tcp_port", TcpTransport.DEFAULT_PORT));
         p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
+        if (p.transport instanceof BluetoothTransport)   // protocolo confirmado por adaptador (só leitura do ATDPN; fixo = chave experimental)
+            p.attachProtocolMemory(new ObdProtocolMemory(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null,
+                    BluetoothTransport.maskAddress(prefs.getString(KEY_BT_ADDR, "").trim())));
         return p;
     }
 
@@ -844,7 +922,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         link.to(ObdLinkState.VERIFYING_ELM, ObdCause.UNKNOWN, clock.nowMs());
         firstWritePending = true;          // connect confirmado: a 1ª escrita (ATZ) revela vaga SPP presa na GOC
-        session.init();
+        session.init(false, chooseFixedProto());
         firstWritePending = false;
         // CONNECTED só com o adaptador confirmado (prompt + identificação ELM ou OK nos AT). connect() sem E/S não basta.
         if (!session.adapterVerified())
@@ -903,6 +981,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         reinitStreak = 0;
         discoveryDone = false;
         discoveryRetryAt = SignalBank.NEVER;
+        protoChecked = false;
+        protoTries = 0;
+        fixedBusFailure = false;
         if (ext != null) ext.newConnection();
     }
 
@@ -924,8 +1005,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, clock.nowMs());
         android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
                 + cooldown / 1000 + " s)");
+        if (fixedActive) {   // falha real em modo fixo: reinit sempre volta ao automático (ATSP0) e zera a confiança
+            if (protoMem != null) protoMem.reset();
+            fixedActive = false;
+            transport.setFixedProto(false);
+            android.util.Log.w(LOG_TAG, "reinit com protocolo fixo: voltando ao automatico, confianca zerada");
+        }
         try {
-            session.init(atzWhileDesync);
+            session.init(atzWhileDesync, null);
             desyncSince = SignalBank.NEVER;
             if (!session.adapterVerified())
                 throw new ObdException.Timeout("adaptador nao confirmado apos reinit");
@@ -942,12 +1029,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         lastInitAt = clock.nowMs();
         link.to(ObdLinkState.CONNECTED, ObdCause.UNKNOWN, lastInitAt);
         if (callNow()) { callAbort = true; return; }   // chamada começou durante o reinit: nenhuma escrita a mais
-        try {
-            ElmSession.Reply r = session.send("ATDPN");
-            android.util.Log.i(LOG_TAG, "ATDPN apos reinit #" + reinitCount + ": " + r.status + " " + r.lines);
-        } catch (ObdException.Timeout ex) {
-            android.util.Log.w(LOG_TAG, "ATDPN apos reinit sem resposta");
-        }
+        // Sem ATDPN aqui: logo depois do reinit o ELM ainda devolve "A0" (campo 2026-12-06: 21/21); o protocolo só é lido depois do
+        // 1º DATA da ECU (identifyProtocol, em afterPass). Uma nova identificação após reinit não conta como outra confirmação.
     }
 
     private String reinitFailed;
@@ -1056,6 +1139,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         continue;
                     }
                     failed.put(key, reply.status);
+                    if (fixedActive && ObdProtocol.isBusFailure(reply)) fixedBusFailure = true;
                     metrics.record(key, ObdPidMetrics.outcomeOf(reply.status), tr - c0, tr);
                     if (sig != null) bank.miss(sig, lv, tr, "NO DATA".equals(reply.status) ? SignalBank.Q_NO_DATA : SignalBank.Q_ERROR,
                             SignalBank.Origin.OBD);
@@ -1208,6 +1292,18 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             }
         }
         if (callAbort) return;   // chamada começou durante o reinit: sem DTC/diagnóstico (nenhuma escrita)
+        if (fixedActive) {
+            if (dataCount > 0) fixedGotData = true;
+            // falha do protocolo fixo: UNABLE TO CONNECT/BUS INIT a qualquer momento; NO DATA só ANTES do 1º DATA da conexão
+            // (metade das respostas de PID em campo é NO DATA legítimo: PID não suportado não invalida o protocolo)
+            boolean bus = fixedBusFailure;
+            if (bus || (!fixedGotData && dataCount == 0 && attempts > 0
+                    && (status.equals("no_data") || status.equals("no_ecu")))) {
+                fallbackToAuto(bus ? "UNABLE TO CONNECT/BUS INIT" : "sem DATA antes do 1o DATA");
+            }
+        }
+        fixedBusFailure = false;
+        if (dataCount > 0 && !protoChecked && !replay) identifyProtocol();
         SignalBank.Sig mon = bank.get("monitor_status");
         boolean hasCodes = false;
         if (mon != null && mon.value != null && mon.state(now) != SignalBank.State.UNAVAILABLE) {

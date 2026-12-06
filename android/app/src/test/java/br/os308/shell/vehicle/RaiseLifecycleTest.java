@@ -447,4 +447,39 @@ public class RaiseLifecycleTest {
         r.loop.stop();
         assertTrue((System.nanoTime() - t0) / 1_000_000L < 500);
     }
+
+    /** Item 2 da revisão: close() (UI thread, via Loop.stop) não espera o reap que open() segura (até REAP_MS). */
+    @Test public void closeNaoEsperaOReapQueOOpenSegura() throws Exception {
+        NwdTripLog.ProcessSlot slot = new NwdTripLog.ProcessSlot();
+        final FakeProc teimoso = new FakeProc(false);                  // não morre: o reap do 2º open() espera o prazo todo
+        final NwdTripLog.LogcatSource src = new NwdTripLog.LogcatSource(new NwdTripLog.Launcher() {
+            @Override public Process launch(String[] cmd) { return teimoso; }
+        }, slot);
+        src.open();
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() { try { src.open(); } catch (IOException expected) { /* reap falhou */ } }
+        }, "reap-test");
+        t.setDaemon(true);
+        t.start();
+        Thread.sleep(150);                                             // o 2º open() já está dentro do reap
+        long t0 = System.nanoTime();
+        src.close();
+        assertTrue("close() não bloqueia no reap (" + (System.nanoTime() - t0) / 1_000_000L + " ms)",
+                (System.nanoTime() - t0) / 1_000_000L < 300);
+        t.join(5000);
+    }
+
+    /** Item 5: Loop parado antes de ativar a sessão não sobe a sessão do store (não faz o Loop novo recusar quadros). */
+    @Test public void leitorParadoAntesDeAtivarNaoSobeASessaoDoStore() {
+        Rig r = new Rig();
+        NwdTripLog.Loop.Feed vivo = r.begin();                         // sessão corrente do store
+        long antes = r.loop.sessionId();
+        NwdTripLog.Loop.Feed velho = r.loop.new Feed(r.mono.nowMs(), r.wall[0]);
+        r.loop.stop();                                                 // parado entre o open() e a ativação
+        assertFalse("leitor parado não ativa", velho.activate());
+        assertEquals(0, velho.sid);
+        assertEquals("sessão do store intocada", antes, r.loop.sessionId());
+        assertEquals(NwdTripLog.Loop.Result.REFUSED, velho.onLine(line("12-06 10:40:00.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertTrue("o Feed vivo continua válido", vivo.sid > 0);
+    }
 }

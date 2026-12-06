@@ -52,15 +52,26 @@ public class CallGuardTest {
         assertEquals(1, g.episodes());
     }
 
+    /** Relógio de teto falso: o teto de UNKNOWN lê ESTE relógio, não o tempo passado a onState/paused. */
+    private static final class FakeClock implements br.os308.shell.vehicle.MonoClock {
+        long now = T;
+        @Override public long nowMs() { return now; }
+    }
+
     @Test public void activeNaoTemTetoMasUnknownTem() {
-        CallGuard g = new CallGuard();
+        FakeClock clk = new FakeClock();
+        CallGuard g = new CallGuard(clk);
+        final long h3 = 3 * 3_600_000L;
         g.onState(CallState.ACTIVE, T);
-        assertTrue("chamada longa é legítima", g.paused(T + 3 * 3_600_000L));
-        g.onState(CallState.UNKNOWN, T + 3 * 3_600_000L);            // leitura falhou depois da chamada: mantém
-        assertTrue(g.paused(T + 3 * 3_600_000L + 599_999));
-        assertFalse("teto de 10 min contado da entrada em UNKNOWN", g.paused(T + 3 * 3_600_000L + 600_000));
+        clk.now = T + h3;
+        assertTrue("chamada longa é legítima (ACTIVE sem teto, mesmo com o relógio do teto adiantado)", g.paused(T + h3));
+        g.onState(CallState.UNKNOWN, T + h3);                        // leitura falhou depois da chamada: mantém
+        clk.now = T + h3 + 599_999;
+        assertTrue(g.paused(T + h3 + 599_999));
+        clk.now = T + h3 + 600_000;
+        assertFalse("teto de 10 min contado da entrada em UNKNOWN", g.paused(T + h3 + 600_000));
         assertEquals(1, g.ceilingReleases());
-        assertEquals(10_000, g.settleRemainingMs(T + 3 * 3_600_000L + 600_000));
+        assertEquals(10_000, g.settleRemainingMs(T + h3 + 600_000));
     }
 
     @Test public void unknownSemChamadaPreviaNaoBloqueia() {
@@ -87,11 +98,35 @@ public class CallGuardTest {
     @Test public void eventoTardioNaoDesfazEstadoMaisNovo() {
         CallGuard g = new CallGuard();
         g.onState(CallState.ACTIVE, 100);
-        g.onState(CallState.IDLE, 200);
-        assertFalse("leitura antiga (150) chegou depois da de 200: ignorada", g.onState(CallState.ACTIVE, 150));
-        assertFalse(g.paused(300));
+        long idleAt = 100 + CallGuard.LATE_CALL_WINDOW_MS + 1_000;
+        g.onState(CallState.IDLE, idleAt);
+        long old = idleAt - CallGuard.LATE_CALL_WINDOW_MS - 1;       // mais velha que a janela: ignorada
+        assertFalse("leitura de chamada fora da janela chegou depois do IDLE: ignorada", g.onState(CallState.ACTIVE, old));
+        assertFalse(g.paused(idleAt + 100));
         assertEquals(1, g.lateEvents());
         assertEquals(CallState.IDLE, g.lastState());
+    }
+
+    @Test public void leituraDeChamadaDentroDaJanelaTardiaEAceitaConservadoramente() {
+        CallGuard g = new CallGuard();
+        g.onState(CallState.ACTIVE, 100);
+        long idleAt = 5_000;
+        g.onState(CallState.IDLE, idleAt);
+        assertFalse(g.paused(idleAt));
+        assertTrue("ACTIVE 1 s mais velho que o IDLE (dentro da janela): pausa de novo (pior caso = pausa a mais)",
+                g.onState(CallState.ACTIVE, idleAt - 1_000));
+        assertTrue(g.paused(idleAt + 1));
+        assertEquals(CallState.ACTIVE, g.lastState());
+        g.onState(CallState.IDLE, idleAt + 2_000);                   // o próximo IDLE confirmado libera
+        assertFalse(g.paused(idleAt + 2_000));
+        assertEquals(CallGuard.SETTLE_MS, g.settleRemainingMs(idleAt + 2_000));
+    }
+
+    @Test public void leituraDeChamadaMaisVelhaQueAJanelaNaoPausa() {
+        CallGuard g = new CallGuard();
+        g.onState(CallState.IDLE, 50_000);
+        assertFalse(g.onState(CallState.RINGING, 50_000 - CallGuard.LATE_CALL_WINDOW_MS - 1));
+        assertFalse(g.paused(50_001));
     }
 
     @Test public void duasChamadasSeguidasCadaUmaCobraOPrazoDoSeuFim() {

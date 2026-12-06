@@ -17,14 +17,28 @@ public class GocSppGateTest {
         assertFalse(g.mustClose());
     }
 
-    @Test public void mcuStateDiferenteDeUmBloqueiaEPedeFechar() {
+    @Test public void mcuStateZeroBloqueiaEPedeFechar() {
         GocSppGate g = new GocSppGate();
         g.onMcuState(0, T0, LONG_UPTIME);
         assertFalse(g.canConnect(T0));
         assertTrue(g.mustClose());
         assertTrue(g.reason(), g.reason().contains("central em espera"));
-        g.onMcuState(2, T0 + 5000, LONG_UPTIME);   // qualquer valor != 1
-        assertFalse(g.canConnect(T0 + 5000));
+    }
+
+    /** 2026-12-06: o OBD não conectou numa viagem; valor não observado (só 0/1 vistos) não pode bloquear para sempre. */
+    @Test public void valorNuncaObservadoNaoBloqueiaParaSempre() {
+        GocSppGate g = new GocSppGate();
+        g.onMcuState(0, T0, LONG_UPTIME);
+        g.onMcuState(2, T0 + 5000, LONG_UPTIME);    // saiu da espera para um valor desconhecido: trata como acordar
+        assertFalse(g.mustClose());
+        assertFalse("graça como num acordar", g.canConnect(T0 + 5000));
+        assertTrue(g.canConnect(T0 + 5000 + GocSppGate.WAKE_GRACE_MS));
+        assertTrue(g.reason(), g.reason().contains("nunca observado"));
+
+        GocSppGate h = new GocSppGate();            // 1ª leitura já desconhecida, longe do boot: conecta já
+        h.onMcuState(7, T0, LONG_UPTIME);
+        assertTrue(h.canConnect(T0));
+        assertFalse(h.mustClose());
     }
 
     @Test public void transicaoParaUmAbreGracaDeVinteSegundos() {

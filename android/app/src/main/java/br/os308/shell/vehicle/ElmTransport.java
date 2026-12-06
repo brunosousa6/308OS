@@ -32,8 +32,13 @@ public abstract class ElmTransport {
     public final void setExtendedDiag(boolean on) { extendedDiag = on; }
     public final boolean isExtendedDiag() { return extendedDiag; }
 
+    /** Protocolo fixo experimental (ATSP1..ATSP9): desligado por padrão; só o provedor liga (chave "obd_fixed_proto" + confiança). */
+    private volatile boolean fixedProto;
+    public final void setFixedProto(boolean on) { fixedProto = on; }
+    public final boolean isFixedProto() { return fixedProto; }
+
     public final String sendLine(String cmd) {
-        String norm = ObdGuard.check(cmd, extendedDiag);
+        String norm = ObdGuard.check(cmd, extendedDiag, fixedProto);
         drain();
         writeRaw((norm + "\r").getBytes(StandardCharsets.US_ASCII));
         return norm;

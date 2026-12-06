@@ -13,3 +13,21 @@ Revisor: code-reviewer (Sonnet), somente leitura. Sem críticos. Correções par
 6. `CallGuard`: carimbo mais novo ≠ leitura mais nova; chamada pode ser descartada como "tardia" por ≤2 s.
 7. Religar "Pausar OBD durante chamadas" no meio da chamada não fecha o socket.
 8. Relógios: CallGuard usa nanoTime (não conta sono); polling de 2 s roda mesmo com a chave desligada.
+
+## Mapa item -> código -> teste (verificado em 2026-12-06, suíte JVM verde)
+| # | Código | Teste |
+|---|--------|-------|
+| 1 | `TimedConnect.armAbort/call` (aborted checado em `call` e no corpo), `BluetoothTransport.armAbortForCall/open`, `SppConnector.connect` (fecha o socket novo também em CANCELLED) | `CallAbortConnectTest.chamadaDuranteOPreflightDoConnectSeguroNuncaChamaConnect` e `...InseguroNuncaChamaConnect` (BluetoothTransport real + SppConnector, latch no preflight; connect nunca chamado; o 2º connect passa por `flight.call`); `connectPresoCancelaMantemSingleFlight` (CANCELLED com aborto armado; após `rearmAfterCall` o single-flight dá PENDING_BLOCKED) |
+| 2 | `NwdTripLog.LogcatSource.open/close` (monitor só no open; close sem monitor, `p` volatile) | `RaiseLifecycleTest.closeNaoEsperaOReapQueOOpenSegura` |
+| 3 | `Obd2VehicleProvider.cancelForCall/closerLoop/ASYNC_CANCEL`, `lastCancelMs` | `ObdCallAsyncTest.fechamentoPorChamadaVaiParaOExecutorDedicadoEAParteRapidaEInline` |
+| 4 | `Obd2VehicleProvider.cancelForCall` (ramo `BluetoothTransport`: `armAbortForCall` + `pendingSocks` + `closerLoop`); `TimedConnect.call` agora devolve CANCELLED também quando o aborto perde a corrida contra o fim da operação | `CallAbortConnectTest.provedorComBluetoothTransportRealCancelaConnectPresoEFechaPeloExecutor` (provedor real + BluetoothTransport real; aborto armado, socket pendente ao executor, nenhum connect novo) |
+| 5 | `NwdTripLog.Loop.Feed.activate()` (sob o monitor de `stop()`), `run()` ativa só depois do `open()` | `RaiseLifecycleTest.leitorParadoAntesDeAtivarNaoSobeASessaoDoStore` |
+| 6 | `CallGuard.onState` + `LATE_CALL_WINDOW_MS` | `CallGuardTest.eventoTardioNaoDesfazEstadoMaisNovo` (fora da janela: ignorada), `leituraDeChamadaDentroDaJanelaTardiaEAceitaConservadoramente`, `ObdCallAsyncTest.eventoTardioDeChamadaDentroDaJanelaRepausaMasRecuperaNoProximoIdle` |
+| 7 | `Obd2VehicleProvider.setSuspendOnCall` (chave OFF zera `cancelledEpisode`; ON na chamada reaplica) | `ObdCallAsyncTest.religarAChaveNoMesmoEpisodioFechaOSocketQueSeAbriuComAChaveDesligada`, `religarSemTerDesligadoNaoRepeteOCancelamento` |
+| 8 | `CallGuard(MonoClock)` com `MonoClock.ELAPSED` no teto de UNKNOWN; `CallMonitor.IDLE_POLL_MS` (sem leitura de Settings com chave OFF) | `CallGuardTest.activeNaoTemTetoMasUnknownTem` (relógio falso injetado), `ObdCallAsyncTest.estadoDesconhecidoDepoisDeChamadaMantemPausaAteIdleOuTeto` (Rig usa `new CallGuard(clk)`). O polling de 2 s do `CallMonitor` exige Android: NÃO coberto em JVM. |
+
+### Trade-off aceito do item 6
+Uma leitura de CHAMADA até 2 s mais velha que o IDLE já aplicado ainda é aplicada. Custo: um ACTIVE antigo que chega atrasado re-pausa o OBD brevemente. Recuperação limitada: o próximo IDLE confirmado libera e o OBD reabre após `SETTLE_MS` (10 s). Leitura de chamada mais velha que a janela, e IDLE/UNKNOWN velhos, continuam ignorados. Preferimos pausa a mais a tocar uma chamada real (P0).
+
+### Achado extra (corrida em TimedConnect, corrigida)
+`CallAbortConnectTest.abortPendingAcordaQuemEsperaESocketFecha` era intermitente: o close do socket pendente podia concluir a operação antes de o chamador acordar, e `call()` devolvia sucesso apesar do aborto. Agora `call()` fecha o socket e lança `Failure(CANCELLED)` se o aborto estava armado (em produção a geração do transporte já descartava o socket; o ganho é não depender disso e não cair no connect inseguro).

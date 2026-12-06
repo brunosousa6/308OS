@@ -42,6 +42,21 @@ class CarSim extends ElmTransport {
     private final Deque<byte[]> late = new ArrayDeque<>();
     private boolean lateGate;
 
+    // ---- modelo de protocolo do ELM (Digital Twin; desligado por padrão: ATDPN = "A0", AT* = "OK" como antes)
+    /** Liga o modelo: ATDPN = A0 até o 1º DATA, depois "A"+realProto (automático) ou o dígito (ATSPn fixo). */
+    boolean dpnModel;
+    /** Protocolo real da ECU (só fixture de teste; o código de produção nunca presume um). */
+    String realProto = "6";
+    /** Protocolo do ELM: "0" = automático; "1".."9" = fixo (ATSPn). Volta a "0" no ATZ. */
+    String curProto = "0";
+    boolean dataServed;
+    /** Eco ligado mesmo depois do ATE0 (clone ruim): a resposta repete o comando. */
+    boolean echo;
+    /** Busca de protocolo: o 1º DATA em modo automático custa isto (SEARCHING...). 0 = sem busca. */
+    long firstDataSearchMs;
+    /** Resposta de PID quando o protocolo fixo não é o real. */
+    String wrongProtoReply = "UNABLE TO CONNECT";
+
     CarSim(FakeMono clk) { this.clk = clk; }
 
     @Override public boolean isSimulated() { return false; }
@@ -81,6 +96,13 @@ class CarSim extends ElmTransport {
         if (cmd.startsWith("AT")) {
             a = cmd.equals("ATZ") ? "ELM327 v1.5" : cmd.equals("ATDPN") ? "A0" : "OK";
             if (cmd.equals("ATZ") && atzRestores) allNoData = false;
+            if (dpnModel) {
+                if (cmd.equals("ATZ")) { curProto = "0"; dataServed = false; }
+                else if (cmd.startsWith("ATSP") && cmd.length() == 5) curProto = cmd.substring(4);
+                else if (cmd.equals("ATDPN")) a = curProto.equals("0") ? (dataServed ? "A" + realProto : "A0") : curProto;
+            }
+        } else if (dpnModel && !curProto.equals("0") && !curProto.equals(realProto)) {
+            a = wrongProtoReply;                                    // protocolo fixo errado: a ECU não entende
         } else if (allNoData) {
             a = muteReply;
         } else {
@@ -88,7 +110,14 @@ class CarSim extends ElmTransport {
             if (a == null || (noDataRate > 0 && !cmd.startsWith("0100") && !cmd.startsWith("0120") && !cmd.startsWith("0140")
                     && rnd.nextDouble() < noDataRate)) a = "NO DATA";
         }
-        out.add((a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
+        if (dpnModel && !cmd.startsWith("AT") && a.startsWith("41")) {
+            if (curProto.equals("0") && !dataServed && firstDataSearchMs > 0) {
+                clk.advance(firstDataSearchMs);
+                a = "SEARCHING..."+"\r" + a;
+            }
+            dataServed = true;
+        }
+        out.add(((echo ? cmd + "\r" : "") + a + "\r\r>").getBytes(StandardCharsets.US_ASCII));
     }
 
     @Override protected byte[] readRaw(long timeoutMs) {

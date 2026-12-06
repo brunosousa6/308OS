@@ -95,7 +95,7 @@ public class ObdCallAsyncTest {
     private static final class Rig {
         final FakeMono clk = new FakeMono();
         final Sim car = new Sim(clk);
-        final CallGuard guard = new CallGuard();
+        final CallGuard guard = new CallGuard(clk);   // o teto de UNKNOWN lê o MESMO relógio que o teste avança
         final Src src = new Src();
         final Obd2VehicleProvider p;
 
@@ -359,13 +359,38 @@ public class ObdCallAsyncTest {
         assertFalse(r.car.sent.isEmpty());
     }
 
-    @Test public void eventoTardioDeChamadaNaoReabreEstadoJaEncerrado() {
+    /**
+     * Trade-off aceito (item 6 da revisão): uma leitura de CHAMADA só um pouco mais velha que o IDLE já aplicado (dentro de
+     * LATE_CALL_WINDOW_MS) é aplicada, porque ignorá-la arriscaria tocar uma chamada real. Custo: um ACTIVE antigo que chega
+     * atrasado re-pausa o OBD por pouco tempo. A recuperação é LIMITADA: o próximo IDLE confirmado libera e o OBD reabre
+     * depois de SETTLE_MS. Fora da janela a leitura continua ignorada (ver CallGuardTest).
+     */
+    @Test public void eventoTardioDeChamadaDentroDaJanelaRepausaMasRecuperaNoProximoIdle() {
+        Rig r = new Rig();
+        r.p.snapshot(0);
+        assertEquals(1, r.car.opens);
+        long t0 = r.clk.nowMs();
+        int closes = r.car.closes;
+        r.clk.advance(100);
+        r.guard.onState(CallState.IDLE, r.clk.nowMs());
+        assertTrue("ACTIVE antigo (90 ms mais velho) chega atrasado e é aceito", r.guard.onState(CallState.ACTIVE, t0 + 10));
+        assertEquals(1, r.guard.lateEvents());
+        assertTrue("re-pausa conservadora", r.guard.paused(r.clk.nowMs()));
+        r.p.snapshot(0);                                               // a passada vê a pausa: devolve o socket sem escrever
+        r.event(CallState.IDLE);                                       // próximo IDLE confirmado
+        assertFalse(r.guard.paused(r.clk.nowMs()));
+        assertEquals("a re-pausa fechou o socket", closes + 1, r.car.closes);
+        assertEquals(CallGuard.SETTLE_MS, r.guard.settleRemainingMs(r.clk.nowMs()));
+        r.assertReopensExactlyAfter(CallGuard.SETTLE_MS);              // reabre exatamente no SETTLE_MS, não antes
+    }
+
+    @Test public void eventoTardioDeChamadaForaDaJanelaNaoReabreEstadoJaEncerrado() {
         Rig r = new Rig();
         r.p.snapshot(0);
         long t0 = r.clk.nowMs();
-        r.clk.advance(100);
+        r.clk.advance(CallGuard.LATE_CALL_WINDOW_MS + 500);
         r.guard.onState(CallState.IDLE, r.clk.nowMs());
-        r.guard.onState(CallState.ACTIVE, t0 + 10);                   // leitura antiga que chega atrasada
+        assertFalse(r.guard.onState(CallState.ACTIVE, t0 + 10));      // mais velha que a janela: ignorada
         assertEquals(1, r.guard.lateEvents());
         r.p.snapshot(0);
         assertTrue("sem pausa indevida", r.ok());
@@ -422,5 +447,55 @@ public class ObdCallAsyncTest {
         assertEquals(0, r.car.closes);
         r.p.snapshot(0);
         assertTrue(r.ok());
+    }
+
+    /** Item 7: chave ON na chamada (cancela) -> OFF (conecta no meio da chamada) -> ON de novo, MESMO episódio: tem de fechar. */
+    @Test public void religarAChaveNoMesmoEpisodioFechaOSocketQueSeAbriuComAChaveDesligada() {
+        Rig r = new Rig();
+        r.p.snapshot(0);
+        assertEquals(1, r.car.opens);
+        r.event(CallState.ACTIVE);                                    // chave ON: cancela
+        assertEquals(1, r.car.closes);
+        r.p.snapshot(0);
+        assertEquals(ObdLinkState.CALL_ACTIVE, r.p.linkState());
+        r.p.setSuspendOnCall(false);                                  // usuário desliga a chave: a coleta reconecta mesmo em chamada
+        r.p.snapshot(0);
+        assertEquals("conectou no meio da chamada porque o usuário pediu", 2, r.car.opens);
+        assertTrue(r.ok());
+        assertEquals(1, r.guard.episodes());
+        int closes = r.car.closes;
+        r.p.setSuspendOnCall(true);                                   // religa no MESMO episódio
+        assertEquals("o socket aberto na chamada é fechado de novo", closes + 1, r.car.closes);
+        r.p.snapshot(0);
+        assertEquals(2, r.car.opens);
+        assertEquals(ObdLinkState.CALL_ACTIVE, r.p.linkState());
+    }
+
+    /** Religar a chave sem ter desligado (mesmo episódio) continua deduplicado: um único cancelamento. */
+    @Test public void religarSemTerDesligadoNaoRepeteOCancelamento() {
+        Rig r = new Rig();
+        r.p.snapshot(0);
+        r.event(CallState.ACTIVE);
+        int closes = r.car.closes;
+        r.p.setSuspendOnCall(true);
+        r.guard.renotify();
+        assertEquals(closes, r.car.closes);
+    }
+
+    /** Item 3 da revisão: o fechamento (que pode bloquear na GOC) vai para o executor dedicado; a parte rápida (época/pausa) é inline. */
+    @Test public void fechamentoPorChamadaVaiParaOExecutorDedicadoEAParteRapidaEInline() {
+        Rig r = new Rig();
+        final java.util.List<Runnable> fila = new java.util.ArrayList<>();
+        r.p.setCancelExecutor(new Obd2VehicleProvider.CancelExecutor() {
+            @Override public void execute(Runnable x) { fila.add(x); }
+        });
+        r.p.snapshot(0);
+        r.event(CallState.ACTIVE);                                    // thread do observer: não fecha socket aqui
+        assertEquals("fechamento adiado para o executor", 0, r.car.closes);
+        assertEquals(1, fila.size());
+        assertTrue(r.guard.paused(r.clk.nowMs()));
+        fila.get(0).run();                                            // a thread curta dedicada
+        assertEquals(1, r.car.closes);
+        assertTrue(r.p.lastCancelMs() >= 0);
     }
 }

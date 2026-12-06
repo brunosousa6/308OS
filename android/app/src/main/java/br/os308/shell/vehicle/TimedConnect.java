@@ -304,6 +304,12 @@ public final class TimedConnect {
                         + (lateDone ? "" : "; thread abandonada ainda viva"), timeoutCause, !lateDone);
             }
         }
+        if (done && f.isCancelled()) {
+            // aborto por chamada que perdeu a corrida contra o fim da operação (o close da pendente a concluiu antes de o
+            // chamador acordar): o resultado não vale (nem sucesso, nem o IOException do nosso próprio close); sempre CANCELLED
+            quietClose(socket);
+            throw new Failure("operacao cancelada (" + what + "): chamada ativa", ObdCause.CANCELLED, false);
+        }
         if (f.err != null) throw f.err;
     }
 

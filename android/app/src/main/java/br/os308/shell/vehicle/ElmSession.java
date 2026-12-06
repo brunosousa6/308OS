@@ -11,9 +11,10 @@ import java.util.regex.Pattern;
  *
  * <p>PROPOSTA (NÃO implementada, NÃO verificada em hardware, FORA do caminho real; nada disto está na lista fechada da
  * {@link ObdGuard} e exigiria decisão do arquiteto + teste de campo): (1) ATWS (warm start, reinicia sem o atraso/baud do ATZ)
- * no lugar de ATZ no reinit por falha real; (2) ATPC (fechar o protocolo) antes de reabrir uma sessão suspeita; (3) fixar o
- * protocolo com ATSPx após ler o atual com ATDPN, em vez de ATSP0 (evita a busca automática "SEARCHING..." a cada perda de
- * ECU). Hoje o caminho real usa só ATZ ... ATAT0, ATSTC8, ATSP0 e ATDPN (esta última só do adaptador).
+ * no lugar de ATZ no reinit por falha real; (2) ATPC (fechar o protocolo) antes de reabrir uma sessão suspeita.
+ * IMPLEMENTADO, EXPERIMENTAL e DESLIGADO por padrão (0.5.8): fixar o protocolo com ATSPn depois de ler o ATDPN DEPOIS do 1º DATA
+ * ({@link ObdProtocol}, {@link ObdProtocolMemory}); {@link #init(boolean, String)} troca o ATSP0 por ATSPn só com a guarda liberada
+ * ({@link ObdGuard#FIXED_PROTO_LIST}). O caminho padrão usa só ATZ ... ATAT0, ATSTC8, ATSP0 e ATDPN (esta última só do adaptador).
  */
 public final class ElmSession {
     /** Resposta limpa: sem eco/prompt/SEARCHING. status = DATA | OK | erro classificado | EMPTY | OTHER. */
@@ -174,7 +175,7 @@ public final class ElmSession {
     public Reply send(String cmd) { return send(cmd, timeoutMs, retries); }
 
     public Reply send(String cmd, long tmoMs, int nRetries) {
-        String norm = ObdGuard.check(cmd, transport.isExtendedDiag()); // guarda antes de qualquer E/S
+        String norm = ObdGuard.check(cmd, transport.isExtendedDiag(), transport.isFixedProto()); // guarda antes de qualquer E/S
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
@@ -279,20 +280,27 @@ public final class ElmSession {
      * enviado mesmo com a sessão dessincronizada (sem '>' da anterior); o resto da sequência exige o '>' normalmente. Só o
      * provedor usa, depois de ≥ 5 s sem '>' e dentro do orçamento de recuperação; nenhum comando fora da lista fechada.
      */
-    public void init(boolean atzWhileDesync) {
+    public void init(boolean atzWhileDesync) { init(atzWhileDesync, null); }
+
+    /**
+     * Como {@link #init(boolean)}, mas {@code fixedProto} ("1".."9"; null = automático) troca o ATSP0 final por ATSPn. O chamador só
+     * passa não-nulo com a guarda liberada ({@link ElmTransport#setFixedProto}); sem estado guardado na sessão (cada init decide).
+     */
+    public void init(boolean atzWhileDesync, String fixedProto) {
         atzBypass = atzWhileDesync;
         try {
-            initSequence();
+            initSequence(fixedProto);
         } finally {
             atzBypass = false;
         }
     }
 
-    private void initSequence() {
+    private void initSequence(String fixedProto) {
         initWarnings = new ArrayList<>();
         adapterVerified = false;
         boolean ident0 = false, anyOk = false;
-        for (String cmd : ObdGuard.INIT_SEQUENCE) {
+        for (String step : ObdGuard.INIT_SEQUENCE) {
+            String cmd = step.equals("ATSP0") && fixedProto != null ? "ATSP" + fixedProto : step;
             Reply r = send(cmd, initTimeoutMs, retries);
             if (cmd.equals("ATZ")) {
                 String ident = null;

@@ -37,8 +37,9 @@ public final class SppConnector {
                 @Override public void close() { s.close(); }
             }, timeoutMs, "conectar");
         } catch (TimedConnect.Failure ex) {
-            // prazo esgotado: o TimedConnect já fechou o socket; recusa por operação pendente: nada foi iniciado, fecha o novo
-            if (ex.cause == ObdCause.PENDING_BLOCKED) s.close();
+            // prazo esgotado: o TimedConnect já fechou o socket; recusa por operação pendente ou aborto por chamada: nada foi
+            // iniciado em s (close idempotente), fecha o novo para não segurar a vaga SPP
+            if (ex.cause == ObdCause.PENDING_BLOCKED || ex.cause == ObdCause.CANCELLED) s.close();
             if (warn == null || warn.isEmpty()) throw ex;
             throw new TimedConnect.Failure(ex.getMessage() + " [" + warn + "]", ex.cause, ex.blocked);
         } catch (IOException ex) {

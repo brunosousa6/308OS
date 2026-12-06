@@ -9,7 +9,8 @@ package br.os308.shell.vehicle;
  * reinicialização da GOC; nem o close limpo a devolve. Regras (janela de 20 s é margem medida no campo, não valor do
  * fabricante):
  * <ul>
- *   <li>mcu_state conhecido e diferente de 1: central em espera, NÃO conectar e o chamador deve FECHAR o transporte
+ *   <li>mcu_state = 0 (único valor de espera observado; outro valor desconhecido NÃO bloqueia para sempre: espera a graça
+ *       como num acordar e conecta, para o OBD nunca ficar preso por um número não visto em campo): central em espera, NÃO conectar e o chamador deve FECHAR o transporte
  *       ({@link #mustClose()}) para a GOC reiniciar limpa;</li>
  *   <li>transição para 1 (ou 1ª leitura com o app recém-iniciado, uptime &lt; {@link #BOOT_WINDOW_MS}): bloqueia
  *       {@link #WAKE_GRACE_MS} a partir da leitura que viu a transição;</li>
@@ -43,11 +44,13 @@ public final class GocSppGate {
         Integer prev = state;
         if (prev == null || !prev.equals(mcuState)) generation++;
         state = mcuState;
-        if (mcuState != 1) {
+        if (isStandby(mcuState)) {
             graceActive = false;
             return;
         }
-        boolean wake = !first && prev != 1;
+        // 1 = ativo (confirmado). Valor nunca observado: NÃO bloqueia para sempre (o OBD nunca conectaria); trata como acordar
+        // e espera a mesma graça, para não ocupar a vaga SPP antes da GOC iniciar se for de fato uma transição.
+        boolean wake = !first && (prev == null || isStandby(prev) || !prev.equals(mcuState));
         if (wake || (first && uptimeMs >= 0 && uptimeMs < BOOT_WINDOW_MS)) {
             graceActive = true;
             graceUntil = nowMono + WAKE_GRACE_MS;
@@ -56,7 +59,7 @@ public final class GocSppGate {
 
     /** Pode abrir o socket agora? Atualiza {@link #reason()}. */
     public synchronized boolean canConnect(long nowMono) {
-        if (!unknownNow && state != null && state != 1) {
+        if (!unknownNow && state != null && isStandby(state)) {
             reason = "central em espera (mcu_state=" + state + ")";
             reasonKey = reason;
             return false;
@@ -76,12 +79,18 @@ public final class GocSppGate {
         } else if (state == null) {
             reason = "sem leitura de mcu_state ainda (sem bloqueio)";
             reasonKey = reason;
-        } else {
+        } else if (state == 1) {
             reason = "central ativa (mcu_state=1)";
+            reasonKey = reason;
+        } else {
+            reason = "mcu_state=" + state + " nunca observado em campo: tratado como ativo (sem bloqueio permanente)";
             reasonKey = reason;
         }
         return true;
     }
+
+    /** Espera CONFIRMADA em campo: só 0 (2026-12-05). Outros valores não observados não bloqueiam para sempre. */
+    static boolean isStandby(int mcuState) { return mcuState == 0; }
 
     /** Última razão calculada por {@link #canConnect}, legível (com contagem regressiva durante a graça). */
     public synchronized String reason() { return reason; }
@@ -90,7 +99,7 @@ public final class GocSppGate {
     public synchronized String reasonKey() { return reasonKey; }
 
     /** Central em espera (mcu_state conhecido != 1): o transporte deve ser fechado. */
-    public synchronized boolean mustClose() { return !unknownNow && state != null && state != 1; }
+    public synchronized boolean mustClose() { return !unknownNow && state != null && isStandby(state); }
 
     /** Contador que muda quando o estado conhecido muda (ciclo de ACC): zera diagnósticos de vaga presa. */
     public synchronized long generation() { return generation; }

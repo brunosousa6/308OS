@@ -35,6 +35,16 @@ public final class ObdGuard {
     public static final String[] EXTENDED_LIST = {"ATDPN", "0900", "0904", "090A", "07", "0A"};
     public static final Set<String> EXTENDED = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList(EXTENDED_LIST)));
 
+    /**
+     * Protocolo FIXO experimental (decisão para o arquiteto, 2026-12-06): só ATSP1..ATSP9 (seleção de protocolo DO ADAPTADOR;
+     * não envia nada ao veículo, não é escrita OBD). Fora de {@link #ALLOWED} e fora de {@link #EXTENDED}: só passam em
+     * {@link #check(String, boolean, boolean)} com fixedProto=true, que o provedor liga apenas com a chave experimental
+     * "obd_fixed_proto" (DESLIGADA por padrão) e depois de 3 confirmações do mesmo protocolo. ATSPA..C (CAN definido pelo
+     * usuário), ATSPAn (automático com preferência) e qualquer outro AT continuam recusados. Comportamento em hardware: NÃO VERIFICADO.
+     */
+    public static final String[] FIXED_PROTO_LIST = {"ATSP1", "ATSP2", "ATSP3", "ATSP4", "ATSP5", "ATSP6", "ATSP7", "ATSP8", "ATSP9"};
+    public static final Set<String> FIXED_PROTO = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList(FIXED_PROTO_LIST)));
+
     private static int[] pollPids() {
         int n = 0;
         for (int p = 0; p < 256; p++) if (Obd2Decoder.pidLen(p) > 0) n++;
@@ -60,7 +70,10 @@ public final class ObdGuard {
     public static String check(String cmd) { return check(cmd, false); }
 
     /** Com extended=true também aceita {@link #EXTENDED}; a limpeza (04), 08, 2F, 3B, 22, 10, escrita etc. seguem recusadas. */
-    public static String check(String cmd, boolean extended) {
+    public static String check(String cmd, boolean extended) { return check(cmd, extended, false); }
+
+    /** Com fixedProto=true também aceita {@link #FIXED_PROTO} (ATSP1..ATSP9); o resto como em {@link #check(String, boolean)}. */
+    public static String check(String cmd, boolean extended, boolean fixedProto) {
         if (cmd == null || cmd.trim().isEmpty()) throw new ObdException.Blocked("comando vazio/invalido: " + cmd);
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
@@ -68,7 +81,7 @@ public final class ObdGuard {
                 throw new ObdException.Blocked("caracteres de controle no comando");
         }
         String norm = cmd.replace(" ", "").toUpperCase(Locale.ROOT);
-        if (!ALLOWED.contains(norm) && !(extended && EXTENDED.contains(norm))) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
+        if (!ALLOWED.contains(norm) && !(extended && EXTENDED.contains(norm)) && !(fixedProto && FIXED_PROTO.contains(norm))) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
         return norm;
     }
 }

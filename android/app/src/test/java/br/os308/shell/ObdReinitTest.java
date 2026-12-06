@@ -33,7 +33,7 @@ public class ObdReinitTest {
         p.snapshot(0);                                   // K-ésima passada sem NENHUM dado
         assertEquals(1, p.reinitCount());
         assertEquals(2, car.count("ATZ"));
-        assertEquals(1, car.count("ATDPN"));             // só o adaptador
+        assertEquals("ATDPN logo após o reinit devolve A0 (campo 12-06, 21/21): só depois do 1º DATA", 0, car.count("ATDPN"));
         assertEquals(0, car.closes);                     // socket mantido
         p.snapshot(0);                                   // dado de volta após o ATZ
         assertTrue(p.lastInfo().status, p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));
