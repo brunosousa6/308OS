@@ -31,6 +31,7 @@ public final class VehicleApi {
     private final NwdCanProvider nwdCan = new NwdCanProvider();
     private boolean attached;
     private Prefs prefs;
+    private Context appCtx;
     private McuStateSource mcuState;   // porta do SPP da GOC (mcu_state); só com Context
     private final VehicleProvider none = new NoSourceProvider();
 
@@ -185,6 +186,7 @@ public final class VehicleApi {
         nwdCan.attach(new NwdCanBinderLink(ctx));
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
         prefs = new Prefs(ctx);
+        appCtx = ctx;
         mcuState = new SettingsMcuState(ctx);
         applyCarInfoLog();
         reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2
@@ -205,6 +207,14 @@ public final class VehicleApi {
         final Obd2VehicleProvider old = (Obd2VehicleProvider) providers.get(idx);
         Obd2VehicleProvider fresh = Obd2VehicleProvider.fromPrefs(prefs);
         if (fresh.transport() instanceof BluetoothTransport) fresh.setMcuStateSource(mcuState);   // GOC: não conectar cedo (campo 2026-12-05)
+        if (fresh.transport() instanceof BluetoothTransport) {   // HFP + SPP abertos juntos derrubam a GOC (campo 2026-12-06)
+            final SettingsCallState call = new SettingsCallState(appCtx);
+            fresh.setCallStateSource(new Obd2VehicleProvider.CallStateSource() {
+                @Override public boolean inCall() {   // chave de Ajustes lida a cada consulta (mudança vale na hora)
+                    return prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true) && call.inCall();
+                }
+            });
+        }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
         old.setUpdateListener(null);

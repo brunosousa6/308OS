@@ -40,6 +40,15 @@ Cronologia do log: os horários são do próprio logcat (`MM-DD HH:MM:SS`).
 - Confirmado: SIGSEGV em `strlen(NULL)` na thread `spp_socket_thre` no instante da ligação HFP, com o SPP do OBD aberto.
 - Provável (STATUS.md classifica assim): crash é da NWD, disparado pela combinação HFP + SPP ativos. Ocorrência única (1x) em campo; não reproduzido.
 
+**Evidência de campo 2026-12-06 10:56-11:00 (reproduzido)**
+- Durante chamadas telefônicas (HFP pela GOC da NWD) com o OBD (ELM327 por SPP da GOC) aberto, o `gocsdk_xr829` caiu 4 vezes em 4 min (SIGSEGV `strlen(NULL)`, mesma assinatura de 12-05 14:41; a de 11:00 na thread `spp_socket_thread`). Hipótese forte (provável, não verificada por experimento controlado): SPP aberto + HFP ativo derruba a GOC. Deixa de ser ocorrência única.
+
+**Mitigação 0.5.6 (nosso lado, sem mexer na NWD)**
+- Com chamada ativa (Settings.System `key_bt_state` 3/4/5, a mesma fonte do cartão "Em chamada" e do `btInCall`) o provedor OBD LIBERA o socket SPP: fecha de forma limpa, sem escrever no ELM, e não abre nem consulta. Nunca toca a chamada.
+- Fim da chamada: reabre só após 10 s de assentamento (prazo em `ObdLink`, somado aos existentes: GocSppGate, graça pós-Broken pipe; vale o maior). Chamada que começa no meio de uma passada ou de um reinit interrompe as escritas seguintes.
+- Chave em Ajustes "Pausar OBD durante chamadas" (padrão ligada, pref `obd_pause_on_call`). Logs `308os.obd`: "chamada ativa: OBD liberado" / "chamada encerrada: reabrindo em 10 s".
+- Risco residual: o ATZ de um reinit já em curso quando a chamada começa termina antes de a liberação ocorrer (poucos segundos); `key_bt_state` precisa refletir a chamada antes do HFP conectar (a confirmar em campo: ver se o crash some).
+
 **Experimento de campo**
 - Com o OBD conectado, fazer 5 ligações (recebida e originada) e contar `Fatal signal 11` em `logcat` por `spp_socket_thre`.
 - Repetir com o OBD desconectado (mesmas 5 ligações): se zero crashes, a combinação é confirmada.

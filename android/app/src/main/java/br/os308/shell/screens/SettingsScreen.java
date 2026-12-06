@@ -142,6 +142,8 @@ public final class SettingsScreen extends Screen {
         btBox = ui.col();
         left.addView(btBox, ui.matchW());
         refreshObdStatus();
+        left.addView(boolToggle("Pausar OBD durante chamadas", Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Libera o Bluetooth do OBD enquanto há chamada e reabre 10 s depois (evita derrubar o Bluetooth da central)."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         // Diagnóstico ampliado (experimental): ATDPN, modo 09 (00/04/0A), modo 07 e 0A; só leitura; DESLIGADO por padrão
         TextView xd = ui.button("", ExtendedDiag.enabled(host.prefs()), null);
         Runnable xdPaint = () -> {

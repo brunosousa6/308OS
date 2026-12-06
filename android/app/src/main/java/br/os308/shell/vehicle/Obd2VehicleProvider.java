@@ -68,6 +68,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Chaves de prefs: tipo de transporte ("tcp" padrão | "bt") e endereço do adaptador Bluetooth já pareado. */
     public static final String KEY_TRANSPORT = "obd_transport";
     public static final String KEY_BT_ADDR = "obd_bt_addr";
+    /** Ajustes "Pausar OBD durante chamadas" (padrão ligado): libera o SPP enquanto houver chamada HFP. */
+    public static final String KEY_PAUSE_ON_CALL = "obd_pause_on_call";
     public static final String TRANSPORT_TCP = "tcp";
     public static final String TRANSPORT_BT = "bt";
 
@@ -186,11 +188,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private long lastPassMs;
     private final ObdPidMetrics metrics = new ObdPidMetrics();
 
-    /** Fonte do estado de chamada (HFP). A mitigação só age com {@link #setSuspendOnCall(boolean)} ligada (padrão: DESLIGADA). */
+    /** Fonte do estado de chamada (HFP). A mitigação age com {@link #setSuspendOnCall(boolean)} ligada (padrão: LIGADA; sem fonte, nada muda). */
     public interface CallStateSource { boolean inCall(); }
 
     private volatile CallStateSource callSource;
-    private volatile boolean suspendOnCall;
+    private volatile boolean suspendOnCall = true;
+    /** Assentamento depois do fim da chamada: a GOC leva alguns segundos para devolver a vaga SPP/HFP (campo 2026-12-06). */
+    public static final long CALL_SETTLE_MS = 10_000;
+    private boolean callActive, callAbort;   // só na thread de coleta (sob o lock do snapshot)
 
     public void setCallStateSource(CallStateSource s) { callSource = s; }
 
@@ -205,7 +210,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         @Override public void sleep(long ms) throws InterruptedException { Thread.sleep(ms); }
     } : s; }
 
-    /** Feature flag, DESLIGADA por padrão: com chamada ativa, não conecta nem consulta (socket mantido); nunca derruba a chamada. */
+    /**
+     * Mitigação HFP (padrão LIGADA; chave "Pausar OBD durante chamadas"): com chamada ativa o socket SPP é LIBERADO (fechado
+     * de forma limpa, sem escrever no ELM) e só reabre {@link #CALL_SETTLE_MS} depois do fim da chamada. Nunca toca a chamada.
+     */
     public void setSuspendOnCall(boolean on) { suspendOnCall = on; }
 
     /**
@@ -374,15 +382,41 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     private String blockedKey, holdKey;
 
-    /** Mitigação HFP (flag desligada por padrão): chamada ativa = nenhuma E/S nova; o socket é mantido. */
-    private boolean callBlocked() {
+    /** Chamada em curso e mitigação ligada? Lê a fonte (leitura barata); falha da fonte = sem chamada. */
+    private boolean callNow() {
         CallStateSource c = callSource;
         if (!suspendOnCall || c == null || replay) return false;
-        boolean in;
-        try { in = c.inCall(); } catch (RuntimeException ex) { in = false; }
-        if (!in) return false;
-        link.to(ObdLinkState.CALL_ACTIVE, ObdCause.CALL_ACTIVE, clock.nowMs());
-        lastInfo = info("call_active", "chamada ativa: consultas OBD em pausa (socket mantido)", new ArrayList<String>(),
+        try { return c.inCall(); } catch (RuntimeException ex) { return false; }
+    }
+
+    /**
+     * Mitigação HFP (campo 2026-12-06: SPP aberto + HFP ativo derrubou o gocsdk_xr829 4 vezes): chamada ativa = o socket é
+     * liberado (fechado sem escrever no ELM) e nada abre; fim da chamada = reabertura só após {@link #CALL_SETTLE_MS}
+     * (prazo em {@link ObdLink}, somado aos existentes). Chamado com o lock de {@link #snapshot}. true = bloqueado.
+     */
+    private boolean callBlocked() {
+        boolean in = callNow();
+        long now = clock.nowMs();
+        if (!in) {
+            if (!callActive) return false;
+            callActive = false;
+            link.holdConnectUntil(now + CALL_SETTLE_MS, ObdCause.SETTLING);
+            android.util.Log.i(LOG_TAG, "chamada encerrada: reabrindo em " + CALL_SETTLE_MS / 1000 + " s");
+            lastInfo = info("waiting_goc", "chamada encerrada: reabrindo em " + CALL_SETTLE_MS / 1000 + " s",
+                    new ArrayList<String>(), new LinkedHashMap<String, String>(), ObdCause.SETTLING);
+            publish(true);
+            return false;   // holdBlocked() segura o connect pelo prazo
+        }
+        if (!callActive) {
+            callActive = true;
+            android.util.Log.i(LOG_TAG, "chamada ativa: OBD liberado");
+        }
+        if (ready || sockOpen) {   // devolve a vaga SPP à GOC sem nenhuma escrita
+            ready = false;
+            closeTransport();
+        }
+        link.to(ObdLinkState.CALL_ACTIVE, ObdCause.CALL_ACTIVE, now);
+        lastInfo = info("call_active", "chamada ativa: OBD liberado (socket SPP fechado)", new ArrayList<String>(),
                 new LinkedHashMap<String, String>(), ObdCause.CALL_ACTIVE);
         logTransition("call_active", "chamada ativa");
         publish(true);
@@ -744,6 +778,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         lastInitAt = clock.nowMs();
         link.to(ObdLinkState.CONNECTED, ObdCause.UNKNOWN, lastInitAt);
+        if (callNow()) { callAbort = true; return; }   // chamada começou durante o reinit: nenhuma escrita a mais
         try {
             ElmSession.Reply r = session.send("ATDPN");
             android.util.Log.i(LOG_TAG, "ATDPN apos reinit #" + reinitCount + ": " + r.status + " " + r.lines);
@@ -787,12 +822,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             String status = "ok", detail = null;
             ObdCause cause = ObdCause.UNKNOWN;
             int dataCount = 0, attempts = 0;
+            callAbort = false;
             try {
                 ensureReady();
                 if (!replay) discoverIfNeeded();
                 long passStart = clock.nowMs();
                 int extrasDone = 0, timeoutsInRow = 0;
                 for (int pid : scheduler.nextPass(passStart)) {
+                    if (!replay && attempts > 0 && callNow()) { callAbort = true; break; }   // chamada começou no meio da passada
                     boolean fast = scheduler.isFast(pid);
                     // Deadline GLOBAL da passada, checado antes de CADA comando (inclusive os rápidos): nada novo é iniciado
                     // depois dele; o comando em curso nunca é interrompido (transação ELM ativa vai até o '>' ou o prazo dele).
@@ -886,7 +923,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (dataCount > 0) connFailures = 0;
             if (dataCount > 0) quietPasses = 0; else if (attempts > 0) quietPasses++;
             if (status.equals("ok") && !failed.isEmpty()) status = dataCount == 0 ? "no_data" : "partial";
-            if (!replay && ready) {
+            if (!replay && ready && !callAbort) {
                 try {
                     if (dataCount > 0) reopenStreak = 0;       // houve DADO: a próxima reabertura volta a esperar 15 s
                     afterPass(status, dataCount, attempts);
@@ -984,6 +1021,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 return;
             }
         }
+        if (callAbort) return;   // chamada começou durante o reinit: sem DTC/diagnóstico (nenhuma escrita)
         SignalBank.Sig mon = bank.get("monitor_status");
         boolean hasCodes = false;
         if (mon != null && mon.value != null && mon.state(now) != SignalBank.State.UNAVAILABLE) {

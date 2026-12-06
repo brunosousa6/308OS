@@ -373,43 +373,170 @@ public class ObdLinkScenariosTest {
         for (String h : p.link().history()) assertFalse(h, h.contains(":"));
     }
 
+    private static final class FakeCall implements Obd2VehicleProvider.CallStateSource {
+        volatile boolean call;
+        @Override public boolean inCall() { return call; }
+    }
+
     @Test public void chamadaHfpComFlagDesligadaNaoMudaNada() {
         FakeMono clk = new FakeMono();
         CarSim car = CarSim.car308(clk);
         Obd2VehicleProvider p = prov(car, clk);
-        p.setCallStateSource(new Obd2VehicleProvider.CallStateSource() { @Override public boolean inCall() { return true; } });
+        FakeCall c = new FakeCall();
+        c.call = true;
+        p.setCallStateSource(c);
+        p.setSuspendOnCall(false);
         p.snapshot(0);
         assertTrue("flag desligada: segue consultando", ok(p));
         assertFalse(car.sent.isEmpty());
     }
 
-    @Test public void chamadaHfpComFlagLigadaPausaSemDerrubarSocketNemConectarDuranteAChamada() {
+    @Test public void chamadaLiberaSocketSemEscritaEReabreApos10sDoFim() {
         FakeMono clk = new FakeMono();
         CarSim car = CarSim.car308(clk);
-        final boolean[] call = {true};
+        FakeCall c = new FakeCall();
         Obd2VehicleProvider p = prov(car, clk);
-        p.setCallStateSource(new Obd2VehicleProvider.CallStateSource() { @Override public boolean inCall() { return call[0]; } });
-        p.setSuspendOnCall(true);
-        p.snapshot(0);                                    // chamada durante a conexão: não conecta
-        assertEquals(ObdLinkState.CALL_ACTIVE, p.linkState());
-        assertEquals("call_active", p.lastInfo().status);
-        assertEquals(0, car.openAttempts);
-        assertTrue(car.sent.isEmpty());
-        assertEquals(1000, p.nextWaitMs("call_active"));
-        call[0] = false;
+        p.setCallStateSource(c);
         p.snapshot(0);
         assertTrue(ok(p));
         assertEquals(1, car.opens);
+        assertEquals(0, car.closes);
         int sent = car.sent.size();
-        call[0] = true;                                   // chamada com o OBD já conectado
+        c.call = true;                                    // chamada com o OBD conectado
         p.snapshot(0);
+        assertEquals(ObdLinkState.CALL_ACTIVE, p.linkState());
+        assertEquals("call_active", p.lastInfo().status);
+        assertEquals("socket liberado (fechado)", 1, car.closes);
+        assertEquals("nenhuma escrita ao liberar", sent, car.sent.size());
+        for (int i = 0; i < 5; i++) { clk.advance(20_000); p.snapshot(0); }
+        assertEquals("sem E/S nem reconexão durante a chamada", sent, car.sent.size());
+        assertEquals(1, car.opens);
+        assertEquals(1, car.closes);
+        c.call = false;
         p.snapshot(0);
-        assertEquals("sem E/S durante a chamada", sent, car.sent.size());
-        assertEquals("o socket NÃO é fechado pela mitigação", 0, car.closes);
-        call[0] = false;
+        assertEquals("fim da chamada: ainda esperando", 1, car.opens);
+        assertEquals(sent, car.sent.size());
+        clk.advance(9_999);
         p.snapshot(0);
-        assertTrue(car.sent.size() > sent);
-        assertEquals(ObdLinkState.CONNECTED, p.linkState());
+        assertEquals("1 ms antes dos 10 s", 1, car.opens);
+        clk.advance(1);
+        p.snapshot(0);
+        assertEquals("reabre após 10 s", 2, car.opens);
+        assertTrue(ok(p));
+    }
+
+    @Test public void chamadaDuranteConexaoNaoConectaECallEndRespeitaPrazoDaGoc() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        FakeCall c = new FakeCall();
+        c.call = true;
+        Obd2VehicleProvider p = prov(car, clk);
+        p.setCallStateSource(c);
+        p.snapshot(0);
+        assertEquals(ObdLinkState.CALL_ACTIVE, p.linkState());
+        assertEquals(0, car.openAttempts);
+        assertTrue(car.sent.isEmpty());
+        assertEquals(1000, p.nextWaitMs("call_active"));
+        c.call = false;
+        p.link().holdConnectUntil(clk.nowMs() + 30_000, ObdCause.PEER_CLOSED);   // hold existente maior que 10 s vence
+        p.snapshot(0);
+        clk.advance(15_000);
+        p.snapshot(0);
+        assertEquals("o hold maior da GOC continua valendo", 0, car.openAttempts);
+        clk.advance(15_001);
+        p.snapshot(0);
+        assertEquals(1, car.opens);
+    }
+
+    @Test public void chamadasRepetidasCadaUmaLiberaEReabre() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        FakeCall c = new FakeCall();
+        Obd2VehicleProvider p = prov(car, clk);
+        p.setCallStateSource(c);
+        p.snapshot(0);
+        for (int i = 1; i <= 3; i++) {
+            c.call = true;
+            p.snapshot(0);
+            p.snapshot(0);                                // várias passadas na mesma chamada: fecha uma vez só
+            assertEquals(i, car.closes);
+            c.call = false;
+            p.snapshot(0);
+            clk.advance(10_000);
+            p.snapshot(0);
+            assertEquals(i + 1, car.opens);
+            assertTrue(ok(p));
+        }
+        c.call = true;                                    // chamada curta, termina antes dos 10 s: o prazo recomeça
+        p.snapshot(0);
+        c.call = false;
+        p.snapshot(0);
+        clk.advance(5_000);
+        c.call = true;
+        p.snapshot(0);
+        c.call = false;
+        p.snapshot(0);
+        clk.advance(9_000);
+        p.snapshot(0);
+        assertEquals("10 s contam do FIM da última chamada", 4, car.opens);
+        clk.advance(1_000);
+        p.snapshot(0);
+        assertEquals(5, car.opens);
+    }
+
+    @Test public void chamadaDuranteReinitNaoEscreveMaisNada() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        final FakeCall c = new FakeCall();
+        Obd2VehicleProvider p = prov(car, clk);
+        p.setCallStateSource(c);
+        p.snapshot(0);
+        assertTrue(ok(p));
+        car.allNoData = true;                             // força passadas sem dados até o reinit
+        int guard = 0;
+        int atz = 0;
+        while (guard++ < 12) {
+            clk.advance(1_000);
+            p.snapshot(0);
+            for (String s : car.sent) if (s.startsWith("ATZ")) atz++;
+            if (atz > 1) break;
+        }
+        // chamada a partir de agora: nada novo é escrito e o socket é liberado
+        c.call = true;
+        int sent = car.sent.size();
+        int closes = car.closes;
+        p.snapshot(0);
+        assertEquals(sent, car.sent.size());
+        assertEquals(closes + 1, car.closes);
+        assertEquals(ObdLinkState.CALL_ACTIVE, p.linkState());
+    }
+
+    @Test public void chamadaSemVazamentoDeThread() throws Exception {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        FakeCall c = new FakeCall();
+        Obd2VehicleProvider p = prov(car, clk);
+        p.setCallStateSource(c);
+        p.setSleeper(new Obd2VehicleProvider.Sleeper() {
+            @Override public void sleep(long ms) throws InterruptedException { clk.advance(ms); Thread.sleep(1); }
+        });
+        int before = pollThreads();
+        p.read(0);                                        // inicia o laço real
+        Thread.sleep(100);
+        c.call = true;
+        Thread.sleep(100);
+        c.call = false;
+        Thread.sleep(100);
+        p.close();
+        long end = System.currentTimeMillis() + 3000;
+        while (pollThreads() > before && System.currentTimeMillis() < end) Thread.sleep(20);
+        assertEquals("a thread obd2-poll termina após close()", before, pollThreads());
+    }
+
+    private static int pollThreads() {
+        int n = 0;
+        for (Thread t : Thread.getAllStackTraces().keySet()) if ("obd2-poll".equals(t.getName()) && t.isAlive()) n++;
+        return n;
     }
 
     @Test public void reinitSemRespostaFechaOTransporteECooldownVemAntes() {
