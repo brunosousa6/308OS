@@ -4,6 +4,10 @@
 
 ## [Não lançado]
 
+## [0.6.2-alpha] — 2026-12-06 noite (versionCode 23)
+APK: hashes em `backups/apk/23_SHA256SUMS.txt`. **Não instalada.** Substitui a 0.6.1.
+- Home volta ao layout aprovado pelo usuário (sem chips OBD); dados OBD extras ficam em Carro > Motor (OBD). Leão e foto real seguem do pacote de marca da central.
+
 ## [0.6.1-alpha] — 2026-12-06 noite (versionCode 22)
 APK: hashes em `backups/apk/22_SHA256SUMS.txt`. **Não instalada.** Inclui 0.6.0.
 - Mais dados OBD-II (pedido do usuário): tela Motor com 16 PIDs, adaptador/protocolo/taxa, gráfico rpm+carga, MIL/DTC; chips OBD na Home; alternância Bordo|Motor no dividido do AA.
