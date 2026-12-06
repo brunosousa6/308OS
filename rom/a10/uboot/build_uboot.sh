@@ -84,11 +84,19 @@ build_one() {   # $1 = lpddr3|ddr3
   [ "$missing" = 0 ] || { echo "ERRO: .config final nao contem todo o defconfig ($cfg)" >&2; return 5; }
   make O="$o" -j"$JOBS" >"$o/build.log" 2>&1 || { tail -40 "$o/build.log" >&2; echo "FALHA no build $v" >&2; return 1; }
   grep -E '^CONFIG_(AXP[A-Z0-9_]*_VOLT|AXP[0-9]+_POWER|DRAM_[A-Z0-9_]+|SUNXI_DRAM_[A-Z0-9_]+|SPL_PAD_TO|TEXT_BASE|SPL_TEXT_BASE|SYS_TEXT_BASE|SPL_MAX_SIZE|MMC_SUNXI_SLOT_EXTRA|DEFAULT_DEVICE_TREE|OF_UPSTREAM)=' "$o/.config" | sort > "$o/effective_config.txt"
+  # Politica de PMIC contra a leitura viva (nunca aborta o build; o resultado vai para DEV_ONLY_DO_NOT_FLASH.txt)
+  local pmic_rc=0
+  python3 "$HERE/check_pmic_policy.py" "$o/.config" --live "${PMIC_LIVE:-$HERE/../../../diagnostics/session_20261130_174049/hw_a10_readonly.txt}" --out "$o/pmic_policy.txt" || pmic_rc=$?
+  {
+    echo "DEV-ONLY - NAO GRAVAR (PMIC nao validado). Variante: $v. check_pmic_policy.py rc=$pmic_rc (0=sem divergencia, 2=trilhos em risco, 3=nao verificavel, 4=config ilegivel)."
+    echo "Boot experimental NAO comprovado na K2001N; ver docs/firmware/DRAM_PMIC_REPORT.md."
+    [ -f "$o/pmic_policy.txt" ] && cat "$o/pmic_policy.txt"
+  } > "$o/DEV_ONLY_DO_NOT_FLASH.txt"
   python3 "$HERE/verify_sunxi_image.py" "$o/u-boot-sunxi-with-spl.bin" --config "$o/.config" --spl "$o/spl/sunxi-spl.bin" --spl-raw "$o/spl/u-boot-spl.bin" --uboot-img "$o/u-boot.img" | tee "$o/verify.txt"
   ( cd "$o" && sha256sum u-boot-sunxi-with-spl.bin spl/sunxi-spl.bin u-boot.img u-boot.bin spl/u-boot-spl effective_config.txt .config 2>/dev/null > SHA256SUMS ) || true
   if [ -n "$DEST" ]; then
     mkdir -p "$DEST/$v"
-    cp "$o"/u-boot-sunxi-with-spl.bin "$o"/u-boot.img "$o"/spl/sunxi-spl.bin "$o"/.config "$o"/effective_config.txt "$o"/verify.txt "$DEST/$v/"
+    cp "$o"/u-boot-sunxi-with-spl.bin "$o"/u-boot.img "$o"/spl/sunxi-spl.bin "$o"/.config "$o"/effective_config.txt "$o"/verify.txt "$o"/DEV_ONLY_DO_NOT_FLASH.txt "$DEST/$v/"
     ( cd "$DEST/$v" && sha256sum u-boot-sunxi-with-spl.bin sunxi-spl.bin u-boot.img effective_config.txt .config verify.txt > SHA256SUMS )
   fi
 }

@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from toolkit import apkinspect, backup, firmware, inspector, recovery, rombuilder  # noqa: E402
 from toolkit.device import BlockedCommand, DeviceManager, SimulatedBackend, check_command, redact  # noqa: E402
-from toolkit.fwlib import awimage, bootimg, detect, ext4, sparse  # noqa: E402
+from toolkit.fwlib import armxref, awimage, bootimg, detect, dramparams, ext4, sparse  # noqa: E402
 from toolkit.fwlib import props as propslib  # noqa: E402
 from toolkit.vehicle import Obd2Provider, SimulatedProvider, validate_snapshot  # noqa: E402
 
@@ -507,6 +507,98 @@ class TestVerificacaoParticoes(TmpCase):
         cat[0]["path"] = str(d)
         with mock.patch.object(backup, "catalog", return_value=cat):
             self.assertIn("NÃO DISPONÍVEL", recovery.instructions())
+
+
+# ---------------------------------------------------------------- dramparams / armxref (fixtures SINTÉTICAS)
+def _synth_boot0(para: dict[str, int], size: int = 0x8000) -> bytes:
+    w = [0] * (size // 4)
+    w[0] = 0xEA0000CC
+    w[1:3] = struct.unpack("<2I", b"eGON.BT0")
+    w[3] = dramparams.BOOT0_STAMP
+    w[4] = size
+    for i, f in enumerate(dramparams.FIELDS):
+        w[dramparams.DRAM_BASE // 4 + i] = para.get(f, 0)
+    w[3] = sum(w) & 0xFFFFFFFF
+    return struct.pack("<%dI" % len(w), *w)
+
+
+def _synth_fdt(props: dict[str, int]) -> bytes:
+    strs, offs = b"", {}
+    for k in props:
+        offs[k] = len(strs)
+        strs += k.encode() + b"\0"
+    st = struct.pack(">I", 1) + b"\0\0\0\0" + struct.pack(">I", 1) + b"dram\0\0\0\0"
+    for k, v in props.items():
+        st += struct.pack(">IIII", 3, 4, offs[k], v)
+    st += struct.pack(">III", 2, 2, 9)
+    hdr_len = 40
+    total = hdr_len + len(st) + len(strs)
+    hdr = struct.pack(">10I", 0xD00DFEED, total, hdr_len, hdr_len + len(st), 0, 17, 16, 0, len(strs), len(st))
+    return hdr + st + strs
+
+
+def _synth_toc1(fdt: bytes) -> bytes:
+    off = 0x400
+    pkg = bytearray(off + len(fdt) + 16)
+    pkg[0:13] = b"sunxi-package"
+    struct.pack_into("<I", pkg, 0x10, dramparams.TOC1_MAGIC)
+    struct.pack_into("<II", pkg, 0x20, 1, len(pkg))
+    struct.pack_into("<I", pkg, 0x3C, 0x3B45494D)
+    pkg[0x40:0x40 + 6] = b"u-boot"
+    struct.pack_into("<II", pkg, 0x40 + 64, off, len(fdt) + 16)
+    pkg[off + 8:off + 8 + len(fdt)] = fdt
+    return bytes(pkg)
+
+
+class DramParamsTests(unittest.TestCase):
+    PARA = {"dram_clk": 600, "dram_type": 3, "dram_zq": 0x3B3BFB, "dram_mr0": 0x1C70, "dram_tpr3": 0xB47D7D96,
+            "dram_tpr13": 0xC40989D0}
+
+    def test_boot0_parse(self):
+        r = dramparams.parse_boot0(_synth_boot0(self.PARA))
+        self.assertTrue(r["checksum_ok"])
+        self.assertEqual((r["dram_para"]["dram_clk"], r["type_name"]), (600, "DDR3"))
+        self.assertEqual(r["dcdc5_mv_by_type"], {"DDR3": 1500, "LPDDR3": 1250, "LPDDR2": 1250, "DDR2": 1800})
+        self.assertFalse(r["tpr13_skip_flags"]["skip_type_scan"])
+        self.assertTrue(r["tpr13_skip_flags"]["skip_size_scan"])
+
+    def test_boot0_bad_checksum_and_magic(self):
+        raw = bytearray(_synth_boot0(self.PARA))
+        raw[0x100] ^= 1
+        self.assertFalse(dramparams.parse_boot0(bytes(raw))["checksum_ok"])
+        with self.assertRaises(ValueError):
+            dramparams.parse_boot0(b"\0" * 0x200)
+
+    def test_image_compare_boot0_vs_dtb(self):
+        dtb = {"dram_clk": 648, "dram_type": 7, "dram_zq": 0x3B3BFB, "dram_mr0": 0x1840}
+        img = b"\0" * 0x2000 + _synth_boot0(self.PARA) + b"\0" * 0x1000
+        img += b"text eGON.BT0 inside u-boot strings\0" * 3  # falso positivo: nao fecha checksum
+        img += b"\0" * (0x1000 - len(img) % 0x1000) + _synth_toc1(_synth_fdt(dtb))
+        an = dramparams.analyze_image(img)
+        self.assertEqual([b["offset"] for b in an["boot0"]], [0x2000])
+        self.assertEqual(len(an["toc1"]), 1)
+        node = an["toc1"][0]["items"][0]["dram_node"]
+        self.assertEqual((node["dram_clk"], node["dram_type"]), (648, 7))
+        fields = {d["field"] for d in dramparams.compare(an)}
+        self.assertTrue({"dram_clk", "dram_type", "dram_mr0"} <= fields)
+        self.assertNotIn("dram_zq", fields)
+        self.assertIn("DDR3", dramparams.format_report(an))
+
+    def test_toc1_without_dram_node(self):
+        self.assertIsNone(dramparams.parse_fdt_dram(_synth_fdt({"x": 1}).replace(b"dram", b"drim")))
+
+
+class ArmXrefTests(unittest.TestCase):
+    def test_thumb_and_arm_literal_xref(self):
+        d = bytearray(0x40)
+        d[0x20:0x28] = b"hello!!\0"
+        # pool @0x30 = endereco da string (0x20); Thumb LDR r0,[pc,#imm] em 0x10 -> ((0x10+4)&~3)+imm*4 = 0x30 -> imm=7
+        struct.pack_into("<I", d, 0x30, 0x20)
+        struct.pack_into("<H", d, 0x10, 0x4800 | 7)
+        # ARM LDR r2,[pc,#imm] em 0x04: 0x04+8+imm = 0x30 -> imm = 0x24
+        struct.pack_into("<I", d, 0x04, 0xE59F2000 | 0x24)
+        self.assertEqual(armxref.xref_string(bytes(d), 0x20), [(0x04, 2), (0x10, 0)])
+        self.assertEqual(armxref.xref_all(bytes(d), ["hello"]), {"0x20:hello!!": [(0x04, 2), (0x10, 0)]})
 
 
 if __name__ == "__main__":

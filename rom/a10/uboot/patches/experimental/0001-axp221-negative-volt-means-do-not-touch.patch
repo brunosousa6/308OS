@@ -1,0 +1,112 @@
+--- a/drivers/power/axp221.c
++++ b/drivers/power/axp221.c
+@@ -30,6 +30,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 1600, 3400, 100);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_DCDC1_EN);
+@@ -52,6 +56,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 600, 1540, 20);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_DCDC2_EN);
+@@ -69,6 +77,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 600, 1860, 20);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_DCDC3_EN);
+@@ -86,6 +98,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 600, 1540, 20);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_DCDC4_EN);
+@@ -103,6 +119,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 1000, 2550, 50);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_DCDC5_EN);
+@@ -120,6 +140,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 700, 3300, 100);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_ALDO1_EN);
+@@ -137,6 +161,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 700, 3300, 100);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL1,
+ 					AXP221_OUTPUT_CTRL1_ALDO2_EN);
+@@ -154,6 +182,10 @@
+ 	int ret;
+ 	u8 cfg = axp221_mvolt_to_cfg(mvolt, 700, 3300, 100);
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL3,
+ 					AXP221_OUTPUT_CTRL3_ALDO3_EN);
+@@ -174,6 +206,10 @@
+ 	if (dldo_num < 1 || dldo_num > 4)
+ 		return -EINVAL;
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL2,
+ 				AXP221_OUTPUT_CTRL2_DLDO1_EN << (dldo_num - 1));
+@@ -194,6 +230,10 @@
+ 	if (eldo_num < 1 || eldo_num > 3)
+ 		return -EINVAL;
+ 
++	/* EXPERIMENTAL K2001N: valor negativo (-1) = nao tocar neste trilho */
++	if ((int)mvolt < 0)
++		return 0;
++
+ 	if (mvolt == 0)
+ 		return pmic_bus_clrbits(AXP221_OUTPUT_CTRL2,
+ 				AXP221_OUTPUT_CTRL2_ELDO1_EN << (eldo_num - 1));

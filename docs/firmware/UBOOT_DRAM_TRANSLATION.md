@@ -74,10 +74,29 @@ O SPL sunxi programa o AXP221s a partir de `CONFIG_AXP_*_VOLT`. O `Bananapi_M2_U
 | DCDC5 (vcc-dram) | 1500 | 1 500 000 µV | igual; **perigoso se o chip for LPDDR3** (§3) |
 | ALDO2 (VQMMC do eMMC) | 1800 | 1 800 000 µV | o padrão do Kconfig era **2500** (fora da faixa de 1,8 V do eMMC); corrigido para o vivo |
 | ALDO3 (avcc/vcc-pll) | 3000 | 3 000 000 µV | igual |
-| demais (ALDO1, DCDC4, DLDO1-4, ELDO1-3) | 0 (SPL não toca) | variam | **não programados**: o estado depende do PMIC/boot0; U-Boot proper não foi avaliado além do SPL |
+| ALDO1, DLDO1, DLDO2, DLDO3, ELDO1, ELDO3 | **0 = o SPL DESLIGA** (`axp_set_*(0)` faz `clrbits` no bit de enable, `drivers/power/axp221.c`; `board/sunxi/board.c:614-643`) | **ligados**: aldo1 3,3 V, dldo1/2/3 3,3 V, eldo1 3,0 V, eldo3 3,3 V (`hw_a10_readonly.txt:525-546`) | **RISCO (confirmado no código e nos `.config` efetivos dos dois builds)**: seis trilhos ativos seriam desligados. **ERRATA**: a versão anterior desta linha dizia "0 (SPL não toca)", o que está errado |
+| DCDC4, DLDO4, ELDO2 | 0 (desliga) | já desligados ao vivo | sem efeito |
+| DC1SW, DC5LDO, LDOIO0/1, RTC | não chamados no AXP221 (`axp_set_sw` só em AXP809/818) | variam | não tocados pelo SPL |
+
+**Bloqueio PMIC (Tipo D):** enquanto os `CONFIG_AXP_*_VOLT` dos trilhos acima forem 0, **nenhuma imagem deste diretório pode ser gravada**
+(os defconfigs levam o cabeçalho `DEV-ONLY — NÃO GRAVAR`). `rom/a10/uboot/check_pmic_policy.py` lista, para cada variante, o que seria
+desligado/alterado contra a leitura viva e sai com código ≠ 0 se houver risco; `build_uboot.sh` o executa e grava `DEV_ONLY_DO_NOT_FLASH.txt`
+na saída. Proposta **experimental, não aplicada**: `patches/experimental/0001-axp221-negative-volt-means-do-not-touch.patch`
+(valor negativo = "não tocar"). Sem esse patch, `-1` **não** é "não tocar": `axp221_mvolt_to_cfg` o prende ao mínimo e o trilho é **ligado**.
 
 Estes são valores para **leitura/comparação**, não uma autorização de gravar. Se o arquiteto não confirmar §3, o bloco "BLOQUEIO DE BOOT"
 permanece: nenhuma imagem deste diretório pode ser usada na central.
+
+## 4b. Errata e extensão (2026-12-06) — análise do boot0
+
+Análise estática do boot0 real (`docs/firmware/DRAM_PMIC_REPORT.md`) corrige/estende este documento:
+
+- **§2, parágrafo "Observação-chave" (linhas 47-51):** o bloco `dram_para` do boot0 começa em **+0x38** (não +0x40) e o boot0 **não**
+  "sobrepõe" nada com o DTB: o DTB está no TOC1, carregado depois da init da DRAM. O boot0 escolhe parâmetros por dois straps de GPIO
+  (PB17, PH8), por tabelas fixas no código ou por autodetecção; ver o relatório.
+- **§3:** o boot0 escolhe a tensão do DCDC5 **pelo tipo de DRAM** (tpr3: DDR3 1500 mV, LPDDR3/LPDDR2 1250 mV, DDR2 1800 mV; provável). O DCDC5 vivo
+  em 1,5 V é, portanto, coerente com DDR3 (provável, não confirmado). A tabela LPDDR3 do boot0 roda a **576 MHz**, o defconfig usa 648.
+- **§4:** registrador do DCDC5 é `0x25` (`AXP221_DCDC5_CTRL`), não 0x14.
 
 ## 5. Verificação da imagem (somente leitura)
 

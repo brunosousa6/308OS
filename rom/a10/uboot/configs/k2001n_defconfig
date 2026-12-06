@@ -1,3 +1,4 @@
+# DEV-ONLY — NÃO GRAVAR (PMIC não validado)
 # K2001N (NWD, Allwinner T3/R40) - U-Boot EXPERIMENTAL: BOOT NAO COMPROVADO NA K2001N.
 # Base: Bananapi_M2_Ultra_defconfig (v2026.10). Variante LPDDR3 = leitura literal do DTB do BSP
 # (dram_type=7, dram_clk=648, dram_zq=0x3b3bfb). Veja docs/firmware/UBOOT_DRAM_TRANSLATION.md:

@@ -1,3 +1,4 @@
+# DEV-ONLY — NÃO GRAVAR (PMIC não validado)
 # K2001N (NWD, Allwinner T3/R40) - U-Boot EXPERIMENTAL: BOOT NAO COMPROVADO NA K2001N.
 # Variante DDR3 (temporizacao DDR3-1333 do mainline; padrao do R40 = 648 MHz/ZQ 3881979/ODT).
 # Alternativa coerente com dcdc5=1,5 V ao vivo (DDR3) mas CONTRARIA o dram_type=7 do DTB do BSP.
