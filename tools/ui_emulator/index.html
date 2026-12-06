@@ -99,6 +99,15 @@ svg.i{flex:none;width:24px;height:24px;stroke:currentColor;fill:none;stroke-widt
 .bars div{flex:1;background:var(--accent);border-radius:4px 4px 0 0;position:relative;min-height:2px}
 .bars div.est{background:repeating-linear-gradient(45deg,var(--warn) 0 4px,rgba(255,162,26,.4) 4px 8px)}
 .bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+/* OBD */
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.chip{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;font-size:12px}
+.chip b{font-size:18px}.chip small{font-size:11px;color:var(--muted);margin-left:2px;font-weight:500}
+.obdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ob{padding:8px 10px}.ob .big{font-size:22px}.ob .h{font-size:11px;margin-bottom:2px}
+.pid{font-family:Consolas,monospace;color:var(--accent);text-transform:none;font-size:11px}
+.tiny{font-size:10px;color:var(--warn);margin-top:2px}
+.spark{width:100%;height:46px;display:block}
 /* Painel de simulação */
 .panel{width:330px;background:#23272e;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;color:#e8eaed}
 .panel h2{font-size:15px}.panel h3{font-size:12px;color:#9aa0a6;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
@@ -248,21 +257,70 @@ function tripVals(){
   return {dur, avg, avgSpd:t.km/(dur/3600), range:Math.round(48*0.42*avg*0.9)};
 }
 const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h${String(m).padStart(2,'0')}`:`${m} min`};
+// ---------------- OBD-II (PIDs que o app realmente lê: ObdScheduler FAST/MEDIUM/SLOW + declarados) ----------------
+const O={rpm:1850,load:34,thr:18,map:52,iat:38,cool:88,maf:6.4,stft:1.6,ltft:-2.3,adv:14,volt:14.1,fuel:42,amb:27,mil:false,dtc:0,kmMil:0,hist:[]};
+function obdLive(){return S.ign&&S.obd==='live'&&!S.call}
+// cada item: rótulo, valor, unidade, PID, faixa/observação
+function obdItems(){
+  const L=obdLive(), v=x=>L?x:'—';
+  return [
+    ['Rotação',v(O.rpm),'rpm','0C'],['Carga do motor',v(O.load),'%','04'],['Borboleta',v(O.thr),'%','11'],['Pressão coletor',v(O.map),'kPa','0B'],
+    ['Arrefecimento',v(O.cool),'°C','05'],['Ar admitido',v(O.iat),'°C','0F'],['Fluxo de ar (MAF)',L?f1(O.maf):'—','g/s','10'],['Avanço ignição',v(O.adv),'°','0E'],
+    ['Correção curta',L?(O.stft>0?'+':'')+f1(O.stft):'—','%','06'],['Correção longa',L?(O.ltft>0?'+':'')+f1(O.ltft):'—','%','07'],['Tensão módulo',L?f1(O.volt):'—','V','42'],['Nível combustível',v(O.fuel),'%','2F'],
+    ['Temp. externa',v(O.amb),'°C','46'],['Etanol no tanque','—','%','52',true],['Temp. do óleo','—','°C','5C',true],['Tempo de motor','—','min','1F',true],
+  ];
+}
+function obdChips(){
+  const L=obdLive(), it=[['RPM',L?O.rpm:'—',''],['Carga',L?O.load:'—','%'],['Borboleta',L?O.thr:'—','%'],['Bateria',L?f1(O.volt):'—','V'],['Ar adm.',L?O.iat:'—','°C'],['Comb.',L?O.fuel:'—','%']];
+  return `<div class="chips">${it.map(([l,v,u])=>`<div class="chip"><span class="muted">${l}</span><b>${v}<small>${v==='—'?'':u}</small></b></div>`).join('')}</div>`;
+}
+function spark(key,max,color){
+  const h=O.hist, n=h.length; if(n<2) return '<svg class="spark"></svg>';
+  const pts=h.map((p,i)=>`${(i/(59))*100},${40-Math.min(1,p[key]/max)*38}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function motor(){
+  const L=obdLive();
+  const st=!S.ign?'<span class="q none">ignição desligada</span>':S.call?'<span class="q est">pausado (chamada)</span>':S.obd==='live'?'<span class="q real">ao vivo</span>':S.obd==='search'?'<span class="q est">buscando protocolo</span>':'<span class="q est">sem comunicação</span>';
+  return `<div class="row" style="height:100%;gap:12px"><div class="col" style="flex:1.6;gap:10px;min-width:0">
+      <div class="obdgrid">${obdItems().map(([l,v,u,p,decl])=>`<div class="card ob"><div class="h"><span>${l}</span><span class="pid">${p}</span></div>
+        <span class="big">${v}</span><span class="unit">${v==='—'?'':u}</span>${decl?'<div class="tiny">só se a ECU declarar suporte</div>':''}</div>`).join('')}</div></div>
+    <div class="col" style="flex:1;gap:10px;min-width:0">
+      <div class="card"><div class="h">Adaptador ELM327 (BT) ${st}</div>
+        <p style="font-size:13px">Protocolo: <b>${L?'ISO 15765-4 CAN 11/500 (6)':'—'}</b> <span class="muted">${L?'· confirmado por ATDPN após o 1º DATA':''}</span></p>
+        <p class="muted" style="font-size:13px">Respostas válidas: ${L?'91%':'—'} · ciclo rápido ${L?'0,8 s':'—'} · protocolo fixo: desligado</p></div>
+      <div class="card"><div class="h">Últimos 60 s <span><b style="color:#2EA8FF">rpm ${L?O.rpm:'—'}</b> · <b style="color:#37D39A">carga ${L?O.load+'%':'—'}</b></span></div>
+        <div style="position:relative">${spark('rpm',6000,'#2EA8FF')}<div style="position:absolute;inset:0">${spark('load',100,'#37D39A')}</div></div></div>
+      <div class="card"><div class="h">Diagnóstico (PID 01 / 21)</div>
+        <p style="font-size:14px">Luz de injeção (MIL): <b>${L?(O.mil?'ACESA':'apagada'):'—'}</b> · códigos armazenados: <b>${L?O.dtc:'—'}</b></p>
+        <p class="muted" style="font-size:12px">Só leitura: o 308 OS não apaga códigos.</p></div>
+    </div></div>`;
+}
+
 function tcColumn(){
   const v=tripVals(), live=S.ign&&S.obd==='live'&&!S.call;
+  if(S.tcView==='motor'){
+    const row=(l,val,u)=>`<div class="card m"><span class="muted">${l}</span><span><b>${val}</b><span class="unit">${val==='—'?'':u}</span></span></div>`;
+    const L=obdLive();
+    return `<div class="tc">${tcToggle()}
+      ${row('Rotação',L?O.rpm:'—','rpm')}${row('Carga',L?O.load:'—','%')}${row('Arrefecimento',L?O.cool:'—','°C')}
+      ${row('Ar admitido',L?O.iat:'—','°C')}${row('Bateria',L?f1(O.volt):'—','V')}
+      ${tcButtons()}</div>`;
+  }
   const sp=live&&S.move?S.speed:live?0:null;
   const row=(l,val,u,q)=>`<div class="card m"><span class="muted">${l} ${q||''}</span><span><b>${val}</b><span class="unit">${u}</span></span></div>`;
-  return `<div class="tc">
+  return `<div class="tc">${tcToggle()}
     ${row('Velocidade',sp==null?'—':sp,'km/h',sp==null?'<span class="q none">sem dado</span>':'')}
     ${row('Consumo médio',f1(v.avg),'km/L','<span class="q real">viagem</span>')}
     ${row('Instantâneo',live&&S.move?f1(S.inst):'—','km/L')}
-    ${row('Distância',f1(S.trip.km),'km')}
+    ${row('Distância · Duração',f1(S.trip.km)+' km · '+fmtDur(v.dur),'')}
     ${row('Autonomia',v.range,'km','<span class="q est">est.</span>')}
-    ${row('Duração',fmtDur(v.dur),'')}
-    <div class="row"><button class="btn sm" data-act="swap" style="flex:1">${ic('swap',18)} Inverter</button>
-    <button class="btn sm" data-mode="full" style="flex:1">${ic('open',18)} Expandir</button>
-    <button class="btn sm" data-mode="min" aria-label="Minimizar">${ic('min',18)}</button></div></div>`;
+    ${tcButtons()}</div>`;
 }
+function tcToggle(){return `<div class="seg" style="align-self:stretch;display:flex">${[['bordo','Bordo'],['motor','Motor (OBD)']].map(([k,l])=>`<button style="flex:1;min-height:40px" class="${(S.tcView||'bordo')===k?'on':''}" data-tc="${k}">${l}</button>`).join('')}</div>`}
+function tcButtons(){return `<div class="row"><button class="btn sm" data-act="swap" style="flex:1">${ic('swap',18)} Inverter</button>
+    <button class="btn sm" data-mode="full" style="flex:1">${ic('open',18)} Expandir</button>
+    <button class="btn sm" data-mode="min" aria-label="Minimizar">${ic('min',18)}</button></div>`}
 
 // ---------------- telas ----------------
 function home(){
@@ -273,12 +331,13 @@ function home(){
   const v=tripVals(), live=S.ign&&S.obd==='live'&&!S.call;
   return `<div class="home"><div class="hero">
      <div><h1>Meu 308</h1><span class="muted">Simulação</span></div>
-     <div class="car"><svg viewBox="0 0 520 200" width="480" aria-label="Silhueta do carro"><path d="M30 140 Q40 95 120 88 L190 50 Q260 30 340 48 L420 88 Q490 96 495 140 Z" fill="#dfe6ee" opacity=".92"/><circle cx="130" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><circle cx="400" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><path d="M200 58 L250 44 L330 52 L390 88 L180 88 Z" fill="#4b6584"/></svg></div>
+     <div class="car"><svg viewBox="0 0 520 200" width="400" aria-label="Silhueta do carro"><path d="M30 140 Q40 95 120 88 L190 50 Q260 30 340 48 L420 88 Q490 96 495 140 Z" fill="#dfe6ee" opacity=".92"/><circle cx="130" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><circle cx="400" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><path d="M200 58 L250 44 L330 52 L390 88 L180 88 Z" fill="#4b6584"/></svg></div>
+     ${obdChips()}
      <div class="metrics">
        <div class="card"><div class="h">Velocidade</div><span class="big">${live?(S.move?S.speed:0):'—'}</span><span class="unit">km/h</span></div>
        <div class="card"><div class="h">Autonomia <span class="q est">est.</span></div><span class="big">${v.range}</span><span class="unit">km</span></div>
        <div class="card"><div class="h">Média viagem</div><span class="big">${f1(v.avg)}</span><span class="unit">km/L</span></div>
-       <div class="card"><div class="h">Motor</div><span class="big">${live?'88':'—'}</span><span class="unit">°C</span></div>
+       <div class="card"><div class="h">Motor</div><span class="big">${live?O.cool:'—'}</span><span class="unit">°C</span></div>
      </div></div>
    <div class="col">${aaCard()}
      <div class="card"><div class="h">Minha viagem <span class="q ${S.ign?'real':'none'}">${S.ign?'gravando':'aguardando ignição'}</span></div>
@@ -289,9 +348,10 @@ function home(){
      </div></div></div>`;
 }
 function car(){
-  const seg=`<div class="seg" role="tablist">${[['a','Trip A'],['b','Trip B'],['mine','Minha viagem']].map(([k,l])=>`<button role="tab" class="${S.carTab===k?'on':''}" data-car="${k}">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg" role="tablist">${[['a','Trip A'],['b','Trip B'],['mine','Minha viagem'],['motor','Motor (OBD)']].map(([k,l])=>`<button role="tab" class="${S.carTab===k?'on':''}" data-car="${k}">${l}</button>`).join('')}</div>`;
   let body='';
-  if(S.carTab!=='mine'){
+  if(S.carTab==='motor') body=motor();
+  else if(S.carTab!=='mine'){
     const a=S.carTab==='a'?{km:'125',c:'5,2',v:'17'}:{km:'1.444',c:'6,0',v:'21'};
     body=`<div class="tiles" style="margin-top:12px">
       <div class="card"><div class="h">Distância</div><span class="big">${a.km}</span><span class="unit">km</span></div>
@@ -378,6 +438,7 @@ document.addEventListener('click',e=>{
     toast(d.mode==='min'?'AA minimizado: vídeo pausado, áudio e navegação continuam':d.mode==='split'?'Tela dividida: AA 65% + computador de bordo':'Projeção em tela cheia')}
   if(d.go==='mine'){S.tab='car';S.carTab='mine';S.mineView='current';S.detail=null}
   if(d.car){S.carTab=d.car;S.detail=null}
+  if(d.tc)S.tcView=d.tc;
   if(d.mine){S.mineView=d.mine;S.detail=null}
   if(d.trip)S.detail=d.trip;
   if(d.period)S.period=d.period;
@@ -407,16 +468,22 @@ setInterval(()=>{
   if(S.ign){
     if(S.move){S.speed=Math.max(20,Math.min(80,S.speed+Math.round((Math.random()-.5)*8)));S.inst=Math.max(6,Math.min(19,S.inst+(Math.random()-.5)*1.5));
       const km=S.speed/3600*2;S.trip.km+=km;S.trip.fuelL+=km/S.inst}
+    // OBD simulado coerente com a velocidade (3ª marcha ~ 35 rpm por km/h); parado = marcha lenta
+    const sp=S.move?S.speed:0, j=()=>Math.random()-.5;
+    O.rpm=Math.round(sp?900+sp*28+j()*150:820+j()*40); O.load=Math.round(sp?22+sp*.25+j()*8:18+j()*3);
+    O.thr=Math.round(sp?10+sp*.18+j()*5:4); O.map=Math.round(sp?38+sp*.35+j()*6:32); O.maf=O.rpm*O.load/7800;
+    O.stft=Math.max(-9,Math.min(9,O.stft+j()*1.2)); O.cool=Math.min(91,O.cool+(O.cool<88?1:0)); O.volt=14+j()*.2;
+    O.adv=Math.round(sp?12+sp*.12+j()*3:8); O.hist.push({rpm:O.rpm,load:O.load}); if(O.hist.length>60)O.hist.shift();
     else S.trip.stopS+=2;
   }
   // só telas ao vivo redesenham (lista/detalhe/resumos mantêm a rolagem)
-  const live=S.tab==='home'||(S.tab==='car'&&S.carTab==='mine'&&S.mineView==='current'&&!S.detail);
+  const live=S.tab==='home'||(S.tab==='car'&&(S.carTab==='motor'||(S.carTab==='mine'&&S.mineView==='current'&&!S.detail)));
   if(live)render();else topBar();
 },2000);
 // estado inicial pela URL: #mode=split&tab=car&car=mine&view=hist&trip=T-0005&rev=1
 new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{
   if(k==='mode'){S.mode=v;$('#sMode').value=v} if(k==='tab')S.tab=v; if(k==='car')S.carTab=v; if(k==='view')S.mineView=v;
-  if(k==='trip')S.detail=v; if(k==='period')S.period=v; if(k==='rev')S.rev=v==='1'; if(k==='inv')S.inv=v==='1';
+  if(k==='trip')S.detail=v; if(k==='period')S.period=v; if(k==='rev')S.rev=v==='1'; if(k==='inv')S.inv=v==='1'; if(k==='tc')S.tcView=v;
 });
 render();
 </script>
