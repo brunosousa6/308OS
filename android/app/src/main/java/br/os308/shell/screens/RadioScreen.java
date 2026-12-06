@@ -6,6 +6,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.RadioServiceStarter;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
@@ -180,8 +181,29 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         selected = -1;
         favSig = "";
         hub().addListener(this);
+        ensureRadioService();
         if (hub().radioIsSource() && hub().radioFrequency() == null) ctl().radioRequestFrequency();
         refresh();
+    }
+
+    /**
+     * Ação explícita do usuário (abrir a tela): se o serviço da NWD não roda (a troca de fonte não o inicia), inicia-o UMA vez por
+     * abertura (campo 12-06: com o 308 OS como HOME ninguém o iniciava). Depois o bind normal do controle o encontra.
+     */
+    private void ensureRadioService() {
+        final android.content.Context app = host.getApplicationContext();
+        new Thread(() -> {
+            RadioServiceStarter.Decision d = RadioServiceStarter.decide(true, RadioServiceStarter.isRunning(app), false);
+            if (d != RadioServiceStarter.Decision.START) return;
+            host.runOnUiThread(() -> say("Iniciando o serviço do rádio da NWD…"));
+            String err = RadioServiceStarter.start(app);
+            if (err == null) {
+                try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                if (!RadioServiceStarter.isRunning(app)) err = "o serviço do rádio da NWD não iniciou";
+            }
+            final String msg = err == null ? "Serviço do rádio da NWD iniciado." : err + ". Toque em Ligar rádio ou use o rádio da NWD.";
+            host.runOnUiThread(() -> say(msg));
+        }, "radio-start").start();
     }
 
     @Override public void onHide() { hub().removeListener(this); }

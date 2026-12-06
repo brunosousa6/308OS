@@ -429,6 +429,37 @@ public class ObdLinkScenariosTest {
         assertEquals(ObdLinkState.RECOVERING, p.linkState());
     }
 
+    /** Campo 2026-12-06: ECU lenta (DATA em 450-700 ms) com prazo ATSTC8 (800 ms): sem queda e sem reinit em 30 passadas. */
+    @Test public void ecuLenta450a700msNaoDerrubaNemReinicia() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        car.latencyMs = 650;
+        Obd2VehicleProvider p = prov(car, clk);
+        for (int i = 0; i < 30; i++) {
+            p.snapshot(0);
+            assertTrue("passada " + i + ": " + p.lastInfo().status, ok(p));
+            clk.advance(p.nextWaitMs(p.lastInfo().status));
+        }
+        assertEquals(0, p.reinitCount());
+        assertEquals(ObdLinkState.CONNECTED, p.linkState());
+        assertTrue("init com ATSTC8 (800 ms)", car.count("ATSTC8") >= 1);
+        assertEquals("o prazo antigo de 500 ms não é mais enviado", 0, car.count("ATST7D"));
+    }
+
+    /** Rajada de NO DATA logo após DATA (motor girando): um reteste curto 010C antes do reinit completo; depois reinit normal. */
+    @Test public void rajadaDeNoDataComMotorGirandoFazRetesteCurtoAntesDoReinit() {
+        FakeMono clk = new FakeMono();
+        CarSim car = CarSim.car308(clk);
+        Obd2VehicleProvider p = prov(car, clk);
+        p.snapshot(0);
+        car.atzRestores = false;
+        car.allNoData = true;
+        int before = car.count("010C");
+        for (int i = 0; i < Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT; i++) p.snapshot(0);
+        assertEquals("reinit só depois do reteste falhar", 1, p.reinitCount());
+        assertTrue("010C extra do reteste", car.count("010C") > before + Obd2VehicleProvider.NO_DATA_PASSES_BEFORE_REINIT - 1);
+    }
+
     /** Recuperação limitada: orçamento de reinit por janela, mesmo com o cooldown de 60 s vencendo. */
     @Test public void orcamentoDeRecuperacaoLimitaReinitsEmDezMinutos() {
         FakeMono clk = new FakeMono();

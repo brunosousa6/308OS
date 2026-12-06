@@ -121,6 +121,19 @@ public final class SettingsScreen extends Screen {
         }
         left.addView(fuel, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Usado só quando o carro não informa a mistura."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        TextView cs = ui.button("", true, null);
+        Runnable csPaint = () -> {
+            boolean avgPref = host.prefs().getBool(br.os308.shell.vehicle.ConsumptionDisplay.KEY_STOPPED_AVG, true);
+            cs.setText("Consumo parado: " + (avgPref ? "média km/L" : "L/h"));
+            ui.setPrimary(cs, avgPref);
+        };
+        cs.setOnClickListener(v -> {
+            host.prefs().putBool(br.os308.shell.vehicle.ConsumptionDisplay.KEY_STOPPED_AVG,
+                    !host.prefs().getBool(br.os308.shell.vehicle.ConsumptionDisplay.KEY_STOPPED_AVG, true));
+            csPaint.run();
+        });
+        csPaint.run();
+        left.addView(cs, ui.margins(ui.matchW(), 0, 8, 0, 0));
         // Adaptador OBD-II (ELM327) por Bluetooth: só dispositivos JÁ pareados; nunca pareia nem mexe no Bluetooth do sistema
         left.addView(ui.title("Adaptador OBD-II (ELM327)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         obdStatus = ui.label("");

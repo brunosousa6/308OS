@@ -15,9 +15,11 @@ import java.util.Set;
 public final class ObdGuard {
     private ObdGuard() {}
 
-    public static final String[] INIT_SEQUENCE = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT0", "ATST7D", "ATSP0"};
-    // ATAT0 + ATST7D (campo 2026-12-04): só do adaptador; desliga o tempo adaptativo e espera 500 ms pela ECU (via BSI),
-    // em vez de desistir em ~200 ms com NO DATA
+    public static final String[] INIT_SEQUENCE = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATAT0", "ATSTC8", "ATSP0"};
+    // ATAT0 + ATSTC8 (campo 2026-12-04): só do adaptador; desliga o tempo adaptativo e espera pela ECU (via BSI).
+    // 0x7D = 500 ms (campo 12-04) era curto: log 0.5.3 (12-06) mostrou DATA em 400-700 ms e NO DATA chegando exatamente
+    // no prazo de 500 ms, com rajadas que derrubavam a sessão. 0xC8 = 200 x 4 ms = 800 ms: ~100 ms de folga sobre o pior DATA
+    // medido (700 ms); o custo é o NO DATA legítimo (PID não suportado) levar 800 ms em vez de 500 ms. Timeout do host: 2000 ms.
     /** PIDs do modo 01 consultados, em ordem crescente (os mesmos do decodificador). */
     public static final int[] POLL_PIDS = pollPids();
     /** Modo 03: leitura dos códigos de falha armazenados (somente leitura; o 04, que apaga, fica fora). */

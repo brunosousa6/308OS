@@ -378,7 +378,7 @@ public class ObdProviderTest {
         static String reply(String cmd) {
             switch (cmd) {
                 case "ATZ": return "ELM327 v1.5";
-                case "ATE0": case "ATL0": case "ATS0": case "ATH0": case "ATAT0": case "ATST7D": case "ATSP0": return "OK";
+                case "ATE0": case "ATL0": case "ATS0": case "ATH0": case "ATAT0": case "ATSTC8": case "ATSP0": return "OK";
                 case "010D": return "SEARCHING...\r410D3C";
                 case "010C": return "410C1AF8";
                 default: return "NO DATA";

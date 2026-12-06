@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * Agendador de PIDs do OBD por NÍVEIS (2026-12-05; substitui o ObdPollPlan de ciclo único). Puro (testado na JVM).
  *
- * <p>Medido em campo (ELM327 BT, ATAT0+ATST7D): ~420 ms por requisição, até NO DATA; ~2,3 PIDs/s; ~25% de NO DATA
+ * <p>Medido em campo (ELM327 BT, ATAT0+ATST7D, 500 ms; desde 12-06 ATSTC8 = 800 ms, ECU lenta 400-700 ms): ~420 ms por requisição, até NO DATA; ~2,3 PIDs/s; ~25% de NO DATA
  * intermitente mesmo nos PIDs que respondem. Um ciclo único de 11-14 PIDs levava 5-6 s e tudo aparecia "vencido".
  * <ul>
  *   <li>RÁPIDO (010C rotação, 010D velocidade, 010B MAP): TODA passada, sempre completo.</li>

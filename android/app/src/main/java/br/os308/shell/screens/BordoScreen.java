@@ -181,12 +181,17 @@ public final class BordoScreen extends Screen {
         bindText(avgValue, avgOrigin, avg);
         if (avgHint) avgOrigin.setText("Escolha o motor em Ajustes");
         BoardModel.Reading lph = model.reading(BoardModel.Metric.FUEL_LH);
-        if (inst.value == null && lph.value != null) {   // parado: L/h (km/L não existe a 0 km/h); "cut-off" = 0,0 legítimo
-            instValue.setText(lph.display() + " L/h");
+        // km/L é a leitura principal; parado usa a média (ou o L/h, por preferência) e o outro vira linha pequena
+        br.os308.shell.vehicle.ConsumptionDisplay.Result cd = br.os308.shell.vehicle.ConsumptionDisplay.choose(
+                host.prefs().getBool(br.os308.shell.vehicle.ConsumptionDisplay.KEY_STOPPED_AVG, true),
+                inst.value == null ? null : inst.value, avg.value == null ? null : avg.value, lph.value == null ? null : lph.value);
+        if (inst.value == null && (lph.value != null || avg.value != null)) {   // parado: "cut-off" = 0,0 L/h legítimo
+            instValue.setText(cd.primary);
             instValue.setTextColor(ui.p.text);
-            instOrigin.setText(lph.label());
+            String o = cd.fromLph ? lph.label() : avg.label();
+            instOrigin.setText((cd.tag.isEmpty() ? "" : cd.tag + " • ") + (cd.secondary.isEmpty() ? o : cd.secondary + " • " + o));
             instOrigin.setTextColor(ui.p.accent);
-            sim |= lph.isSimulated();
+            sim |= lph.isSimulated() || avg.isSimulated();
         } else {
             bindText(instValue, instOrigin, inst);
         }

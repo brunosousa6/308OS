@@ -180,7 +180,7 @@ class TestTranscripts(unittest.TestCase):
 
 class FakeElm(threading.Thread):
     """Servidor ELM327 falso em 127.0.0.1 (loopback) — não é hardware nem rede externa."""
-    REPLIES = {"ATZ": "ELM327 v1.5", "ATE0": "OK", "ATL0": "OK", "ATS0": "OK", "ATH0": "OK", "ATAT0": "OK", "ATST7D": "OK", "ATSP0": "OK",
+    REPLIES = {"ATZ": "ELM327 v1.5", "ATE0": "OK", "ATL0": "OK", "ATS0": "OK", "ATH0": "OK", "ATAT0": "OK", "ATSTC8": "OK", "ATSP0": "OK",
                "010D": "SEARCHING...\r410D3C", "010C": "410C1AF8"}
 
     def __init__(self):

@@ -95,7 +95,7 @@ public class ObdDesyncProviderTest {
         List<String> after = m.sent.subList(before, m.sent.size());
         int z = after.indexOf("ATZ");
         assertTrue("ATZ enviado: " + after, z >= 0);
-        assertEquals("ATZ seguido da sequência de init completa (ATAT0/ATST7D inclusos)",
+        assertEquals("ATZ seguido da sequência de init completa (ATAT0/ATSTC8 inclusos)",
                 Arrays.asList(ObdGuard.INIT_SEQUENCE), after.subList(z, z + ObdGuard.INIT_SEQUENCE.length));
         for (String c : after) ObdGuard.check(c, false);   // nada fora da lista fechada
         p.snapshot(0);                                    // o adaptador voltou: dados de novo

@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * {@link ObdGuard} e exigiria decisão do arquiteto + teste de campo): (1) ATWS (warm start, reinicia sem o atraso/baud do ATZ)
  * no lugar de ATZ no reinit por falha real; (2) ATPC (fechar o protocolo) antes de reabrir uma sessão suspeita; (3) fixar o
  * protocolo com ATSPx após ler o atual com ATDPN, em vez de ATSP0 (evita a busca automática "SEARCHING..." a cada perda de
- * ECU). Hoje o caminho real usa só ATZ ... ATAT0, ATST7D, ATSP0 e ATDPN (esta última só do adaptador).
+ * ECU). Hoje o caminho real usa só ATZ ... ATAT0, ATSTC8, ATSP0 e ATDPN (esta última só do adaptador).
  */
 public final class ElmSession {
     /** Resposta limpa: sem eco/prompt/SEARCHING. status = DATA | OK | erro classificado | EMPTY | OTHER. */
@@ -275,7 +275,7 @@ public final class ElmSession {
     public void init() { init(false); }
 
     /**
-     * Init completo (ObdGuard.INIT_SEQUENCE: ATZ, ATAT0, ATST7D...). {@code atzWhileDesync}: o PRIMEIRO comando (ATZ) pode ser
+     * Init completo (ObdGuard.INIT_SEQUENCE: ATZ, ATAT0, ATSTC8...). {@code atzWhileDesync}: o PRIMEIRO comando (ATZ) pode ser
      * enviado mesmo com a sessão dessincronizada (sem '>' da anterior); o resto da sequência exige o '>' normalmente. Só o
      * provedor usa, depois de ≥ 5 s sem '>' e dentro do orçamento de recuperação; nenhum comando fora da lista fechada.
      */

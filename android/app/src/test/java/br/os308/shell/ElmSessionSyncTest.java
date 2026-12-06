@@ -211,7 +211,7 @@ public class ElmSessionSyncTest {
         assertEquals(Arrays.asList("010C"), t.written);
     }
 
-    /** M1: ATZ isolado como 1º passo de um init completo (ATAT0/ATST7D inclusos), só com init(true); sem isso nada é enviado. */
+    /** M1: ATZ isolado como 1º passo de um init completo (ATAT0/ATSTC8 inclusos), só com init(true); sem isso nada é enviado. */
     @Test public void atzIsoladoSoNoInitDeRecuperacaoEComASequenciaCompleta() {
         Script t = new Script();
         t.respond("41 0C 1A F8\r", "");                 // o '>' nunca chega
@@ -226,9 +226,9 @@ public class ElmSessionSyncTest {
         List<String> expected = new ArrayList<>();
         expected.add("010C");
         expected.addAll(Arrays.asList(br.os308.shell.vehicle.ObdGuard.INIT_SEQUENCE));
-        assertEquals("ATZ isolado + ATE0..ATAT0..ATST7D..ATSP0, nada fora da lista fechada", expected, t.written);
+        assertEquals("ATZ isolado + ATE0..ATAT0..ATSTC8..ATSP0, nada fora da lista fechada", expected, t.written);
         assertTrue(t.written.contains("ATAT0"));
-        assertTrue(t.written.contains("ATST7D"));
+        assertTrue(t.written.contains("ATSTC8"));
         assertTrue(s.adapterVerified());
         assertEquals(ElmSession.State.IDLE, s.state());
     }

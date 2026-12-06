@@ -117,3 +117,25 @@ Hoje (`peugeot_308_t71_ec5_flex_br_2015.json`, `signals.raise_trip.*`): `validat
 - O painel pode **truncar** em vez de arredondar (ex.: real 125,9 mostrado 125): com k=1 a tolerância de ±0,5 pode reprovar um ajuste
   correto; se um campo falhar por ~1 unidade, comparar com a tendência (sempre abaixo) antes de descartar a hipótese.
 - `isAutoUpload` da NWD é true por padrão: capturar sem internet e apagar o log gerado pela NWD depois.
+
+## Resultado de campo — 2026-12-06 10:33 (carro parado, motor ligado, `canapp_debug=1`)
+Linha no logcat (`-v time`): `D/CAN (<pid de com.nwd.can.setting>): SourceFile--distribution--1------FD<len><tipo><6 bytes><cksum>`.
+Pedido do host ao abrir a tela de viagem: `nwdapp_UartCommunication: FD048F33C6 / FD048F34C7 / FD048F35C8` (+ `FD048F38CB`).
+O 0x34 também chega **sem pedido** quando o valor muda (10:33:23 e 10:33:25, antes do pedido de 10:33:32).
+
+| Painel (usuário) | Quadro | Bruto | Decodificação | Grau |
+|---|---|---|---|---|
+| Autonomia 140 km | 0x33 u16[1] | 140 | km | confirmado (1 amostra) |
+| Consumo instantâneo "--" | 0x33 u16[0] | 0xFFFF | inválido | confirmado (sentinela) |
+| Distância "--" | 0x33 u16[2] | 0x1999 (6553) | inválido | provável (sentinela) |
+| Trip A 61 km | 0x34 u16[2] | 61 | km | confirmado |
+| Trip A 10,3 km/L | 0x34 u16[0] | 97 → 98 | **km/L = 1000 / bruto** (bruto = L/100 km × 10) | confirmado (2 valores) |
+| Trip A 52 → **49 km/h** (releitura do usuário) | 0x34 u16[1] | 50 | km/h (média cai com o carro parado) | provável (diferença de 1 km/h no tempo) |
+| Trip B 1521 km | 0x35 u16[2] | 1521 | km | confirmado |
+| Trip B 6,2 km/L | 0x35 u16[0] | 161 | 1000/161 = 6,21 km/L | confirmado |
+| Trip B 21 km/h | 0x35 u16[1] | 21 | km/h | confirmado |
+
+- Big-endian, 3 × u16 por quadro. Hodômetro não está nestes quadros.
+- **Correção histórica:** os consumos de 2026-12-04 (Trip A 5,2 / Trip B 6,0) eram **km/L**, não L/100 km.
+- Lacuna da ferramenta (Tipo A): `raise-correlate` não reconhece o formato `SourceFile--distribution`; adaptar o parser e reprocessar `diagnostics/session_20261206_101445/raise_logcat.txt` (fora do Git).
+- Caminho para o app (a decidir em ADR): os quadros só saem do processo `com.nwd.can.setting` pelo log com `canapp_debug=1`, que faz a NWD gravar log no armazenamento. A chave foi **apagada** às 10:35 e a central reiniciada.

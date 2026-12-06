@@ -126,6 +126,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private ExtendedDiag ext;
 
     // reinit / reconexão
+    private boolean softRetested;   // um reteste curto (010C) por sequência de NO DATA, antes do reinit completo
+    /** Janela em que um DATA recente (motor girando) justifica o reteste curto antes do reinit (campo 12-06). */
+    static final long SOFT_RETEST_WINDOW_MS = 60_000;
     private int noDataPasses, timeoutPasses, reinitStreak, reinitCount, connFailures;
     private long nextReinitAt = SignalBank.NEVER, lastDataAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
 
@@ -921,11 +924,31 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             noDataPasses = 0;
             timeoutPasses = 0;
             reinitStreak = 0;
+            softRetested = false;
         } else if (attempts > 0) {
             // NO DATA em tudo ou UNABLE TO CONNECT: ECU/ELM mudo. Campo 2026-12-05: no_ecu não contava e o ELM ficou
             // 2,5 min em UNABLE TO CONNECT com o motor ligado; o primeiro ATZ trouxe os dados na hora.
             if (status.equals("no_data") || status.equals("no_ecu")) noDataPasses++;
             else if (status.equals("no_response")) timeoutPasses++;       // timeouts seguidos: link/ELM travado
+        }
+        if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && !softRetested && !replay && lastDataAt != SignalBank.NEVER
+                && now - lastDataAt <= SOFT_RETEST_WINDOW_MS && status.equals("no_data")) {
+            // Campo 12-06: ECU lenta (DATA em 400-700 ms) soltava rajadas de NO DATA no prazo; motor girando há pouco =
+            // um reteste curto (010C, leitura, lista fechada) antes do ATZ+busca de protocolo. Uma vez por sequência.
+            softRetested = true;
+            try {
+                ElmSession.Reply r = session.send(ObdGuard.cmdFor(0x0C));
+                if (ElmSession.decodeReply(r) != null) {
+                    android.util.Log.i(LOG_TAG, "reteste curto 010C respondeu: sem reinit");
+                    lastDataAt = clock.nowMs();
+                    noDataPasses = 0;
+                    timeoutPasses = 0;
+                    softRetested = false;
+                    return;
+                }
+            } catch (ObdException.Timeout ex) {
+                android.util.Log.w(LOG_TAG, "reteste curto 010C sem resposta");
+            }
         }
         if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && reinitAllowed(now) && recoveryAllowed(now)) {
             reinitAdapter(now, false);                                           // sem fechar o socket (fecha só se o init falhar)
@@ -934,7 +957,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (desyncSince != SignalBank.NEVER && now - desyncSince >= DESYNC_ATZ_AFTER_MS
                     && session.state() == ElmSession.State.DESYNCHRONIZED) {
                 // sem '>' há >= 5 s: antes de fechar o socket (e esperar 15 s+), um ATZ isolado como 1º passo de um init
-                // completo (ATZ + ATAT0 + ATST7D...), dentro do orçamento/cooldown de recuperação
+                // completo (ATZ + ATAT0 + ATSTC8...), dentro do orçamento/cooldown de recuperação
                 reinitAdapter(now, true);
                 if (!ready) return;
             } else {
