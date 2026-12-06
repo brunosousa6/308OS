@@ -34,6 +34,7 @@ PROTECTED = {
     "com.nwd.radio", "com.nwd.radio.service", "com.nwd.bt.music", "com.nwd.android.phone", "com.bt.bc03",
     "com.nwd.backcar", "com.nwd.setting.service", "com.nwd.factory.setting", "com.nwd.whole.machine",
     "com.android.car.setting", "com.android.settings", "com.android.systemui", "android",
+    "com.nwd.update",   # atualizador do fabricante: único caminho de update oficial (2026-12-06)
 } | set(REQUIRED_PACKAGES)   # superconjunto: lista histórica ∪ 28 pacotes coletados + framework
 # Remoção permitida só com evidência registrada ("comprovadamente dispensáveis")
 OPERATIONS = {"add_app", "remove_app", "set_bootanimation", "set_prop", "add_service", "add_file", "add_branding"}

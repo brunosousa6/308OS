@@ -68,6 +68,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--lib-dir", action="append", default=[], help="diretório com lib*.so da ROM")
     s.add_argument("--known", action="append", default=[], help="nome de pacote extra a procurar nas referências")
     s.add_argument("--out-json", default=None); s.add_argument("--out-md", default=None)
+    s = sub.add_parser("rom-profiles", help="perfis de otimização da ROM 7.1 (minimo/conservador/experimental) a partir de evidências (offline; não gera imagem)")
+    s.add_argument("--write", action="store_true", help="grava rom/308os-7.1-0.4-*.json, rom/overlay/hosts_308os-0.4 e rom/profiles/rom71_0.4_profiles.json")
+    s.add_argument("--shell-apk", default="backups/apk/19_launcher_23aa1e2542c1.apk", help="APK do Shell (provisório até o 0.5.7)")
+    s.add_argument("--strict-weak", action="store_true", help="referência de catálogo por essencial também tira o item do conservador")
+    s.add_argument("--json", action="store_true", help="relatório JSON no stdout")
+    s.add_argument("--md", action="store_true", help="tabela Markdown de itens no stdout")
     s = sub.add_parser("dram-params", help="extrai/compara dram_para do boot0 e do DTB do boot_package (somente leitura, offline)")
     s.add_argument("image", help="imagem com boot0 (eGON.BT0) e/ou TOC1 (ex.: mmcblk0_head_64MiB.img)")
     s.add_argument("--json", action="store_true")
@@ -122,6 +128,18 @@ def main(argv: list[str] | None = None) -> int:
             Path(a.out_md).parent.mkdir(parents=True, exist_ok=True)
             Path(a.out_md).write_text(nwddeps.to_markdown(g, rows), encoding="utf-8")
         print(f"nós {sm['nodes']} | arestas {sm['edges']} | pacotes {len(rows)}")
+    elif a.cmd == "rom-profiles":
+        from . import romprofiles
+        res = romprofiles.generate(shell_apk=a.shell_apk, strict_weak=a.strict_weak)
+        if a.write:
+            for f in romprofiles.write_all(res):
+                print(f"-> {f}", file=sys.stderr)
+        if a.json:
+            _print({k: v for k, v in res["report"].items() if k != "hosts_overlay_text"})
+        elif a.md:
+            print(romprofiles.to_markdown(res["report"]))
+        else:
+            print(romprofiles.summary_text(res))
     elif a.cmd == "dram-params":
         from .fwlib import dramparams
         an = dramparams.analyze_image(Path(a.image).read_bytes())

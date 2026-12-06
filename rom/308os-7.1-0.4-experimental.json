@@ -1,0 +1,213 @@
+{
+  "name": "308os-7.1-0.4-experimental",
+  "base": "firmware/extracted/S212101",
+  "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
+  "_comment": "Perfil experimental da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. APK = provisório até o 0.5.7 consolidado (o versionCode do APK do system vira piso de versão).",
+  "image": {
+    "orig_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "orig_manifest": "backups/session_20261127_175531/manifest.json",
+    "build_dir": "firmware/builds/308os-7.1-0.4-experimental",
+    "output": "system_308os-7.1-0.4-experimental.img"
+  },
+  "inventory": {
+    "com.android.chrome": "system/app/Chrome/Chrome.apk",
+    "com.google.android.youtube": "system/app/YouTube.apk",
+    "com.nwd.dvd": "system/app/com.nwd.dvd/com.nwd.dvd.apk",
+    "com.nwd.hdback.catchpic": "system/app/com.nwd.360back.switch.catchpic/com.nwd.360back.switch.catchpic.apk",
+    "com.nwd.preview360": "system/app/com.nwd.360perview/com.nwd.360perview.apk"
+  },
+  "operations": [
+    {
+      "op": "add_app",
+      "name": "Os308Shell",
+      "priv": false,
+      "package": "br.os308.shell",
+      "src": "backups/apk/19_launcher_23aa1e2542c1.apk",
+      "sha256": "23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae",
+      "versionCode": 19,
+      "versionName": "0.5.6-alpha",
+      "minSdk": 25,
+      "abi": "armeabi-v7a",
+      "signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "signer_note": "medido: apksigner verify --print-certs (build-tools 36.0.0) em 2026-12-06"
+    },
+    {
+      "op": "set_prop",
+      "key": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    {
+      "op": "set_prop",
+      "key": "ro.308os.rom",
+      "value": "7.1-0.4-experimental"
+    },
+    {
+      "op": "remove_app",
+      "package": "com.android.chrome",
+      "apk_path": "system/app/Chrome/Chrome.apk",
+      "mode": "disable",
+      "profile": "conservador",
+      "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:167; docs/firmware/ROM71_DEPENDENCY_MAP.md:20; firmware/extracted/S212101/system/framework/framework-res.apk!res/xml/config_webview_packages.xml:0 | declarado como não usado pelo usuário + risco baixo no grafo; só referências de catálogo do fabricante (FactorySettingManager/SourceConstant), sem bind/broadcast/iface/uid",
+      "risk": "baixo",
+      "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+    },
+    {
+      "op": "remove_app",
+      "package": "com.google.android.youtube",
+      "apk_path": "system/app/YouTube.apk",
+      "mode": "disable",
+      "profile": "experimental",
+      "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:135; docs/firmware/ROM71_DEPENDENCY_MAP.md:38 | referência/broadcast NÃO-catálogo de essencial(is): br.os308.shell, com.bt.bc03, com.nwd.android.phone, com.nwd.backcar, com.nwd.bt.music, com.nwd.can.setting, com.nwd.radio, com.nwd.radio.service; exige análise e teste na central",
+      "risk": "médio",
+      "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+    },
+    {
+      "op": "remove_app",
+      "package": "com.nwd.dvd",
+      "apk_path": "system/app/com.nwd.dvd/com.nwd.dvd.apk",
+      "mode": "disable",
+      "profile": "experimental",
+      "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+      "risk": "médio",
+      "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+    },
+    {
+      "op": "remove_app",
+      "package": "com.nwd.hdback.catchpic",
+      "apk_path": "system/app/com.nwd.360back.switch.catchpic/com.nwd.360back.switch.catchpic.apk",
+      "mode": "disable",
+      "profile": "experimental",
+      "evidence": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:15; diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:18; diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+      "risk": "médio",
+      "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+    },
+    {
+      "op": "remove_app",
+      "package": "com.nwd.preview360",
+      "apk_path": "system/app/com.nwd.360perview/com.nwd.360perview.apk",
+      "mode": "disable",
+      "profile": "experimental",
+      "evidence": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:16; diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:17; diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+      "risk": "médio",
+      "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+    },
+    {
+      "op": "add_file",
+      "src": "rom/overlay/hosts_308os-0.4",
+      "to": "system/etc/hosts",
+      "optional": true,
+      "sha256": "dddaf5fd68fc26a42d9bfecc9d7445b4ca67736d267c0a207fbdc6a4a63fb324",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "evidence": "docs/research/NWD_CANSETTING_RE_2.md:94,101",
+      "risk": "baixo-médio (desliga recursos online da NWD: não usados pelo usuário)",
+      "reversal": "restaurar o hosts original (2 linhas; sha256 em inputs_sha256.hosts_original); gate: decisão D do arquiteto"
+    }
+  ],
+  "inputs_sha256": {
+    "system_img_original": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "recipe_0.3": "90baa033a6aa3bc55861bfaf41c30854dcc52f0af9490de6fed6116910975dd5",
+    "shell_apk": "23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae",
+    "carkit_uninstall_ini": "1639713cc8e98144e12ac5214a3e8acb56bcefe5b1398ac8b87f2d6f86b0d1bb",
+    "factory_rule_config_xml": "e1e21e8f553089bb0a4cda6ce09e64d4d487d4411fbd7a7800ea9fca34bcbe75",
+    "graph_doc": "df74a39e72a5a396083a446e984537e9c23ec2f8b403484bc09f90b3daf3d6f7",
+    "hosts_original": "425c3e713d5bae19b031bc8639c20c6a23e311a54647ba1824cbf45969a11ff4",
+    "hosts_overlay": "dddaf5fd68fc26a42d9bfecc9d7445b4ca67736d267c0a207fbdc6a4a63fb324"
+  },
+  "inject_sh_compat": false,
+  "diff_vs_0.3": {
+    "base": "308os-7.1-0.3",
+    "adicionadas": [
+      {
+        "op": "add_file",
+        "alvo": "system/etc/hosts"
+      },
+      {
+        "op": "remove_app",
+        "alvo": "com.android.chrome"
+      },
+      {
+        "op": "remove_app",
+        "alvo": "com.google.android.youtube"
+      },
+      {
+        "op": "remove_app",
+        "alvo": "com.nwd.dvd"
+      },
+      {
+        "op": "remove_app",
+        "alvo": "com.nwd.hdback.catchpic"
+      },
+      {
+        "op": "remove_app",
+        "alvo": "com.nwd.preview360"
+      }
+    ],
+    "removidas": [],
+    "alteradas": [
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "sha256",
+        "de": "dad8ce6dfa85bd040340c653158197befb869d0f9815b1983bed0d4328e1da4b",
+        "para": "23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae"
+      },
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "signer_note",
+        "de": null,
+        "para": "medido: apksigner verify --print-certs (build-tools 36.0.0) em 2026-12-06"
+      },
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "src",
+        "de": "backups/apk/16_launcher_dad8ce6dfa85.apk",
+        "para": "backups/apk/19_launcher_23aa1e2542c1.apk"
+      },
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "versionCode",
+        "de": 16,
+        "para": 19
+      },
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "versionName",
+        "de": "0.5.3-alpha",
+        "para": "0.5.6-alpha"
+      },
+      {
+        "op": "set_prop",
+        "alvo": "ro.308os.rom",
+        "campo": "value",
+        "de": "7.1-0.3",
+        "para": "7.1-0.4-experimental"
+      }
+    ]
+  },
+  "consistencia": {
+    "rombuilder_validate_ok": true,
+    "errors": [],
+    "warnings": [],
+    "plan_passos": 9,
+    "base_existe": true,
+    "remove_app_essencial": []
+  }
+}

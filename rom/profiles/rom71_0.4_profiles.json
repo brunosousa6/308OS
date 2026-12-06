@@ -1,0 +1,1737 @@
+{
+ "schema": "308os.rom-profiles/1",
+ "offline": true,
+ "aplicado": false,
+ "_label": "PERFIS OFFLINE — NADA APLICADO, NENHUMA IMAGEM GERADA, NENHUMA INSTALAÇÃO AUTORIZADA",
+ "itens": [
+  {
+   "package": "com.android.chrome",
+   "perfil": "conservador",
+   "motivo": "declarado como não usado pelo usuário + risco baixo no grafo; só referências de catálogo do fabricante (FactorySettingManager/SourceConstant), sem bind/broadcast/iface/uid",
+   "risco": "baixo",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 167,
+     "grau": "confirmado",
+     "nota": "processo ativo, RSS 83392 kB (+ sandboxed_process1 linha 121: 44520 kB) em 2026-11-29"
+    },
+    {
+     "fonte": "docs/firmware/ROM71_DEPENDENCY_MAP.md",
+     "linha": 20,
+     "grau": "confirmado",
+     "nota": "usuário declara não usar"
+    },
+    {
+     "fonte": "firmware/extracted/S212101/system/framework/framework-res.apk!res/xml/config_webview_packages.xml",
+     "linha": 0,
+     "grau": "confirmado",
+     "nota": "provedores de WebView declarados: com.android.webview; Chrome NÃO é provedor; sem overlay em system/vendor/overlay"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": true,
+   "na_rom": true,
+   "apk_path": "system/app/Chrome/Chrome.apk",
+   "apk_sha256": "0f742f1a33c11e6e4389a1e526b962866c72fa953b70c01759989efcb106a9c9",
+   "versionCode": 394509305,
+   "sharedUserId": null,
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": [
+    "`pm path` na central: se houver cópia em /data (atualização), o remove_app do system NÃO remove o app (ver pesquisa PackageManager)"
+   ]
+  },
+  {
+   "package": "com.android.ipod",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 3,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.android.vending",
+   "perfil": "excluido",
+   "motivo": "necessário ao 308 OS por decisão do usuário: Play Store",
+   "risco": "alto",
+   "grau": "provável",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "br.os308.shell",
+      "relacoes": [
+       "references-package[soft]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell"
+    ],
+    "essenciais_catalogo": [
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/priv-app/Phonesky/Phonesky.apk",
+   "apk_sha256": "550590c67b1e078547529040e8df46043e751a2c08598dd2388acbdf0c634db7",
+   "versionCode": 82522210,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.estrongs.android.pop",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 13,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.google.android.gms",
+   "perfil": "excluido",
+   "motivo": "essencial: grafo: função protegida (Google Play services (base do Android Auto)) (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "provável",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk",
+   "apk_sha256": "f6fb05d3ff8874e759bdd4d95199154601266d31ebebc529fb6f704900c2c825",
+   "versionCode": 211515015,
+   "sharedUserId": "com.google.uid.shared",
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.google.android.gsf",
+   "perfil": "excluido",
+   "motivo": "necessário ao 308 OS por decisão do usuário: Google Services Framework",
+   "risco": "alto",
+   "grau": "provável",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk",
+   "apk_sha256": "520002175fcd99fc96c7f7515d612f168061fc50ce39f83498263fa5ac0fd9bd",
+   "versionCode": 24,
+   "sharedUserId": "com.google.uid.shared",
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.google.android.youtube",
+   "perfil": "experimental",
+   "motivo": "referência/broadcast NÃO-catálogo de essencial(is): br.os308.shell, com.bt.bc03, com.nwd.android.phone, com.nwd.backcar, com.nwd.bt.music, com.nwd.can.setting, com.nwd.radio, com.nwd.radio.service; exige análise e teste na central",
+   "risco": "médio",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 135,
+     "grau": "confirmado",
+     "nota": "processo ativo, RSS 120008 kB em 2026-11-29"
+    },
+    {
+     "fonte": "docs/firmware/ROM71_DEPENDENCY_MAP.md",
+     "linha": 38,
+     "grau": "confirmado",
+     "nota": "único elo: can.setting pergunta se o YouTube está no topo (DeviceManager.java:151/274/523); efeito não verificado"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[soft]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.bt.bc03",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": true,
+   "na_rom": true,
+   "apk_path": "system/app/YouTube.apk",
+   "apk_sha256": "a509f6f65256484850ad9f6b7365e55f93d44639dbc5d06e242235d7a2ba5cfb",
+   "versionCode": 1520164288,
+   "sharedUserId": null,
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": [
+    "teste em tempo de execução (pm disable-user) com CAN/rádio/BT/ré/MCU conferidos",
+    "decisão do arquiteto"
+   ]
+  },
+  {
+   "package": "com.movon.fcw",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 8,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.360perview",
+   "perfil": "excluido",
+   "motivo": "nome de pasta, não é pacote (pasta system/app/com.nwd.360perview; o pacote real é com.nwd.preview360 (apkinspect))",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.android.tmpsservice",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 10,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.auxin",
+   "perfil": "excluido",
+   "motivo": "essencial: guarda do toolkit (REQUIRED_PACKAGES/PROTECTED) (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "confirmado",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/com.nwd.auxin/com.nwd.auxin.apk",
+   "apk_sha256": "ba6d5a590d0980ced9c02c14d3154589bfc4521701e59c643a26f54ba21f0725",
+   "versionCode": 1000,
+   "sharedUserId": "android.uid.systemui",
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.backcar",
+   "perfil": "excluido",
+   "motivo": "essencial: câmera de ré (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "confirmado",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "broadcast-to[soft]",
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "broadcast-to[soft]",
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "relacoes": [
+       "broadcast-to[soft]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "broadcast-to[soft]",
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "broadcast-to[soft]",
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "broadcast-to[soft]",
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/A20CarkitBackcarService_VP1.6.9/A20CarkitBackcarService_VP1.6.9.apk",
+   "apk_sha256": "f59aeb363795fdaf25842e90618ada7c24add7452767ff9383163ddadd51546a",
+   "versionCode": 169,
+   "sharedUserId": "android.uid.system",
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.dvd",
+   "perfil": "experimental",
+   "motivo": "sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+   "risco": "médio",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 0,
+     "grau": "confirmado",
+     "nota": "nenhum processo deste pacote na captura de 175 linhas de 2026-11-29: remover não libera RAM medida"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/com.nwd.dvd/com.nwd.dvd.apk",
+   "apk_sha256": "10d711678237a76a6232aca76430f41c0bbb22779ae674c8118d47c08ffd10b2",
+   "versionCode": 1003,
+   "sharedUserId": null,
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": [
+    "coletar FEATURE_SWITCH (Tipo B) e conferir a feature do item",
+    "teste em tempo de execução reversível",
+    "decisão do arquiteto"
+   ]
+  },
+  {
+   "package": "com.nwd.dvr",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 5,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.dvr.front",
+   "perfil": "excluido",
+   "motivo": "essencial: câmera frontal (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "confirmado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 14,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/FrontView/FrontView.apk",
+   "apk_sha256": "6072585d5ef47b13cd86c3adba6261c4f44eaf1f27d1624534d13d324cc1fc96",
+   "versionCode": 102,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.dvr.nomal",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 6,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.dvr.service",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 7,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.hdback.catchpic",
+   "perfil": "experimental",
+   "motivo": "sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+   "risco": "médio",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 15,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    },
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 18,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    },
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 0,
+     "grau": "confirmado",
+     "nota": "nenhum processo deste pacote na captura de 175 linhas de 2026-11-29: remover não libera RAM medida"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/com.nwd.360back.switch.catchpic/com.nwd.360back.switch.catchpic.apk",
+   "apk_sha256": "5c0e66fdd5fadcaf3e846e17f359afd8d56ca4e964d83331bcbb303f777cee25",
+   "versionCode": 200731,
+   "sharedUserId": null,
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": [
+    "coletar FEATURE_SWITCH (Tipo B) e conferir a feature do item",
+    "teste em tempo de execução reversível",
+    "decisão do arquiteto"
+   ]
+  },
+  {
+   "package": "com.nwd.preview360",
+   "perfil": "experimental",
+   "motivo": "sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
+   "risco": "médio",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 16,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    },
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 17,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    },
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 0,
+     "grau": "confirmado",
+     "nota": "nenhum processo deste pacote na captura de 175 linhas de 2026-11-29: remover não libera RAM medida"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/com.nwd.360perview/com.nwd.360perview.apk",
+   "apk_sha256": "501a739da4156694ff3f27a4bddd8ccd9590bc1334c66e58c6e57bc8ab7d05a8",
+   "versionCode": 180530,
+   "sharedUserId": null,
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": [
+    "coletar FEATURE_SWITCH (Tipo B) e conferir a feature do item",
+    "teste em tempo de execução reversível",
+    "decisão do arquiteto"
+   ]
+  },
+  {
+   "package": "com.nwd.radarservice",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 12,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.tpms",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 9,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.tv",
+   "perfil": "excluido",
+   "motivo": "sharedUserId android.uid.systemui compartilhado com plataforma/essencial",
+   "risco": "alto",
+   "grau": "provável",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261129_122525/nwd/ps.txt",
+     "linha": 0,
+     "grau": "confirmado",
+     "nota": "nenhum processo deste pacote na captura de 175 linhas de 2026-11-29: remover não libera RAM medida"
+    }
+   ],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.bt.bc03",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "relacoes": [
+       "references-package[soft]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "relacoes": [
+       "references-package[catalog]",
+       "references-package[soft]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/com.nwd.tv/com.nwd.tv.apk",
+   "apk_sha256": "7d572b45e08facce6b8fc7304a0b5bbe18c4321751f725e0b392a8188696aae6",
+   "versionCode": 1020,
+   "sharedUserId": "android.uid.systemui",
+   "reversao": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.tv2",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 4,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.update",
+   "perfil": "excluido",
+   "motivo": "essencial: atualização NWD (com.nwd.update) (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 11,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.usb.ipod",
+   "perfil": "excluido",
+   "motivo": "ausente de /system/app e /system/priv-app do S212101 (nada a fazer na ROM)",
+   "risco": "n/a",
+   "grau": "não verificado",
+   "evidencia": [
+    {
+     "fonte": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+     "linha": 2,
+     "grau": "confirmado",
+     "nota": "lista padrão do fabricante (pacotes que NÃO são instalados no boot); não é autorização"
+    }
+   ],
+   "dependentes": {
+    "diretos": [],
+    "indiretos": [],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": []
+   },
+   "na_lista_fabricante": true,
+   "declarado_pelo_usuario": false,
+   "na_rom": false,
+   "apk_path": null,
+   "apk_sha256": null,
+   "versionCode": null,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  },
+  {
+   "package": "com.nwd.voice.analyze",
+   "perfil": "excluido",
+   "motivo": "essencial: guarda do toolkit (REQUIRED_PACKAGES/PROTECTED) (a lista do fabricante não autoriza)",
+   "risco": "crítico",
+   "grau": "confirmado",
+   "evidencia": [],
+   "dependentes": {
+    "diretos": [
+     {
+      "pacote": "com.nwd.android.phone",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio",
+      "relacoes": [
+       "references-package[catalog]",
+       "vendor-uninstall-list[catalog]"
+      ],
+      "essencial": true
+     }
+    ],
+    "indiretos": [
+     {
+      "pacote": "br.os308.shell",
+      "essencial": true
+     },
+     {
+      "pacote": "com.bt.bc03",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.backcar",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.bt.music",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.can.setting",
+      "essencial": true
+     },
+     {
+      "pacote": "com.nwd.radio.service",
+      "essencial": true
+     }
+    ],
+    "essenciais_duros": [],
+    "essenciais_suaves": [],
+    "essenciais_catalogo": [
+     "br.os308.shell",
+     "com.bt.bc03",
+     "com.nwd.android.phone",
+     "com.nwd.backcar",
+     "com.nwd.bt.music",
+     "com.nwd.can.setting",
+     "com.nwd.radio",
+     "com.nwd.radio.service"
+    ]
+   },
+   "na_lista_fabricante": false,
+   "declarado_pelo_usuario": false,
+   "na_rom": true,
+   "apk_path": "system/app/CarkitVoiceAnalyze2.0ForOverser/CarkitVoiceAnalyze2.0ForOverser.apk",
+   "apk_sha256": "580093ddea76a9c49ce8a426feb61be39fb0ef585770af8c5ad13e79f32a3d77",
+   "versionCode": 125,
+   "sharedUserId": null,
+   "reversao": "",
+   "pre_condicoes": []
+  }
+ ],
+ "perfis": {
+  "minimo": {
+   "descricao": "só integração do Shell (add_app + set_prop); nada da NWD removido ou desativado",
+   "remove": [],
+   "privacidade": []
+  },
+  "conservador": {
+   "descricao": "minimo + baixo risco com evidência e reversão + privacidade por hosts (opcional)",
+   "remove": [
+    "com.android.chrome"
+   ],
+   "privacidade": [
+    "privacy:nwdcloud",
+    "privacy:nowada"
+   ]
+  },
+  "experimental": {
+   "descricao": "conservador + itens que dependem de validação na central",
+   "remove": [
+    "com.android.chrome",
+    "com.google.android.youtube",
+    "com.nwd.dvd",
+    "com.nwd.hdback.catchpic",
+    "com.nwd.preview360"
+   ],
+   "privacidade": [
+    "privacy:nwdcloud",
+    "privacy:nowada"
+   ]
+  }
+ },
+ "excluidos": [
+  "com.android.ipod",
+  "com.android.vending",
+  "com.estrongs.android.pop",
+  "com.google.android.gms",
+  "com.google.android.gsf",
+  "com.movon.fcw",
+  "com.nwd.360perview",
+  "com.nwd.android.tmpsservice",
+  "com.nwd.auxin",
+  "com.nwd.backcar",
+  "com.nwd.dvr",
+  "com.nwd.dvr.front",
+  "com.nwd.dvr.nomal",
+  "com.nwd.dvr.service",
+  "com.nwd.radarservice",
+  "com.nwd.tpms",
+  "com.nwd.tv",
+  "com.nwd.tv2",
+  "com.nwd.update",
+  "com.nwd.usb.ipod",
+  "com.nwd.voice.analyze"
+ ],
+ "fontes": {
+  "carkit_uninstall_ini": {
+   "arquivo": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini",
+   "origem_remota": "/nwdappconfig/app/Carkit_Uninstall.ini",
+   "sha256": "1639713cc8e98144e12ac5214a3e8acb56bcefe5b1398ac8b87f2d6f86b0d1bb",
+   "pacotes": 15,
+   "linhas": 17
+  },
+  "copia_cache": {
+   "encontradas": [],
+   "nota": "cópia de /cache/Carkit_Uninstall.ini NÃO coletada: comparação impossível; /cache é gerado em execução por saveUnInstallConfig (FactorySettingManager.java:268,2873) a partir de FEATURE_SWITCH; a lista de /nwdappconfig é o padrão de fábrica (linha 3023 lê /system/config/app)"
+  },
+  "feature_switch": {
+   "coletado": false,
+   "dica_nao_verificada": "FactoryRuleConfig.xml:10 feature_settings=110105 (máscara de EXIBIÇÃO de itens, não o FEATURE_SWITCH)"
+  }
+ },
+ "privacidade": [
+  {
+   "id": "privacy:nwdcloud",
+   "host": "www.nwdcloud.com",
+   "pacote": "com.nwd.can.setting",
+   "descricao": "ALog do can.setting: LogInitProvider -> NetWorkHelper.startUpload (+60 s do início do processo) -> UploadTask; envia log com DeviceId = CID do eMMC (ro.boot.emmc.cid.value) por HTTP sem TLS, no mínimo 1x/24 h",
+   "evidencia": [
+    {
+     "fonte": "docs/research/NWD_CANSETTING_RE_2.md",
+     "linha": 94,
+     "grau": "confirmado (código) / provável (execução)",
+     "nota": "A/network/UploadTask.java:56,273; A/LogInitProvider.java:43; A/utils/DevicesUtils.java:21-24"
+    }
+   ]
+  },
+  {
+   "id": "privacy:nowada",
+   "host": "www.nowada.com:8100",
+   "pacote": "com.nwd.can.help",
+   "descricao": "can.help consulta o servidor (requestReportError) com rede+ACC e ExecFunction trata comandos recebidos: envio de log, INSTALAÇÃO DE APK e reinício; receiver ACTION_OPEN_CLOSE_FEEDBACK exportado sem permissão. Fluxo servidor->comando não lido por completo",
+   "evidencia": [
+    {
+     "fonte": "docs/research/NWD_CANSETTING_RE_2.md",
+     "linha": 101,
+     "grau": "confirmado (código) / provável (só age com feedback aberto)",
+     "nota": "H/can/help/constant/NetConst.java:19; H/can/help/protocal/ExecFunction.java"
+    }
+   ]
+  }
+ ],
+ "regra_dura_violacoes": [],
+ "lacunas": [
+  "FEATURE_SWITCH desta central e a cópia de /cache/Carkit_Uninstall.ini não foram coletados (Tipo B)",
+  "nwddeps.PLATFORM cita com.google.android.webview, mas o APK da ROM (system/app/webview) é com.android.webview (apkinspect); tratado como essencial aqui",
+  "só 28 APKs NWD + Shell têm manifesto/fontes no grafo; dependências dos demais entram por nome (referência fraca)",
+  "relação MCU/CAN não reconstruída; protocolo não inventado",
+  "se Chrome/YouTube foram atualizados em /data (Play), remover o APK do system não remove o app (ver pesquisa PackageManager)"
+ ]
+}
