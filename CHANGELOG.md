@@ -4,6 +4,13 @@
 
 ## [Não lançado]
 
+## [0.5.7-alpha] — 2026-12-06 (versionCode 20)
+APK: hashes em `backups/apk/20_SHA256SUMS.txt` (preenchidos no STATUS). **Não instalada.**
+- OBD: `mcu_state` nunca observado (≠0/1) não bloqueia mais a conexão para sempre (provável causa do OBD que não conectou na viagem de 2026-12-06).
+- OBD: ATDPN só após o 1º DATA válido (antes devolvia A0 21/21); sem ATZ/ATSP0 repetidos com enlace saudável; protocolo fixo experimental atrás da chave `obd_fixed_proto` (padrão desligada).
+- Chamada: aborto pegajoso do connect RFCOMM (chamada entre preflight e `connect()` não conecta mais), fechamento do socket fora do CallMonitor, religar a chave no meio da chamada fecha o socket, corrida do TimedConnect com aborto armado.
+- UI: faixa Aberturas sem truncar, botões 48 dp, idade/grau do dado Raise, "OBD pausado (chamada)".
+
 ## [0.5.3-alpha] — 2026-12-05 noite (versionCode 16)
 APK launcher `dad8ce6dfa85bd040340c653158197befb869d0f9815b1983bed0d4328e1da4b` · eval `788f17ad146e09d005c07ea128307bf2a77284ce9eb3b439393fc142af4eeb57` (`backups/apk/16_*`; `16_SHA256SUMS.txt`). Assinante `7b38b249…b681` (mesmo da 0.5.1). **Não instalada.**
 ### Mudado — OBD Bluetooth (P0, instrução mestra frente A1/A2)
