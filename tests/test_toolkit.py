@@ -685,8 +685,7 @@ def _fdt(nodes: dict, strings_first: bool = False) -> bytes:
     st += begin("chosen")
     for k, v in nodes.get("chosen", {}).items():
         st += prop(k, v)
-    st += struct.pack(">II", 2, 2) + struct.pack(">I", 9)
-    st = st[:-8] + struct.pack(">II", 2, 9)
+    st += struct.pack(">III", 2, 2, 9)          # fecha chosen, fecha raiz, FDT_END
     off_rsv = 40
     off_st = off_rsv + 16
     off_str = off_st + len(st)
@@ -735,7 +734,7 @@ class BootchainTests(unittest.TestCase):
         r = bc.verify_bootimg(self._img(), footprint=0x1038AD0)
         self.assertTrue(r["ok"], r["findings"])
         self.assertEqual(r["header"]["kernel_addr"], 0x42000000)
-        self.assertEqual(r["zimage"]["appended_dtb_size"], len(_fdt(self.GOOD | {"chosen": {}})) if False else r["zimage"]["appended_dtb_size"])
+        self.assertGreater(r["zimage"]["appended_dtb_size"], 40)
 
     def test_sem_dtb_anexado_e_erro(self):
         self.assertIn("no-appended-dtb", self._codes(self._img(dtb=False, rd=b"")))
