@@ -1,0 +1,8 @@
+# <src> <mnt> <type> <mnt_flags> <fs_mgr_flags>
+# Nomes by-name conhecidos do projeto (nao verificado o layout 6.12): boot, system, vendor, data, cache, misc, recovery
+/dev/block/by-name/system /system ext4 ro,barrier=1 wait,first_stage_mount
+/dev/block/by-name/vendor /vendor ext4 ro,barrier=1 wait,first_stage_mount
+/dev/block/by-name/cache /cache ext4 noatime,nosuid,nodev wait,check
+/dev/block/by-name/data /data ext4 noatime,nosuid,nodev,barrier=1 wait,check,formattable,latemount
+/dev/block/by-name/misc /misc emmc defaults defaults
+/dev/block/by-name/recovery /recovery emmc defaults defaults
