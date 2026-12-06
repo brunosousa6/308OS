@@ -1,5 +1,13 @@
 # TASKS — backlog do 308 OS
 
+## AGORA (2026-12-06 tarde) — retomar do branch `wip/2026-12-06-tarde`
+- [ ] Achado 1 da revisão (P0, cancelamento pegajoso antes de `sock.connect()`) + teste com BluetoothTransport real; achados 2–8 (`docs/reviews/REVIEW_20261206_CALLSTATE.md`).
+- [ ] Revisar UI 0.5.7 (Aberturas, 48dp, idade/grau Raise, "OBD pausado (chamada)"); mesclar; **0.5.7 vc 20**; arquivar APK.
+- [ ] Drivers Grupo 1: `tools/check_k2001n_dts.py` (D-01) + `docs/firmware/DRIVERS_GROUP1.md` + boot do DTB no QEMU lab.
+- [ ] Digital Twin ELM (clones: perde após N, ECU muda, NO DATA rápido, fragmentado, prompt atrasado, SEARCHING) + variante H1 (ATDPN após 1º DATA → ATSPn) atrás de chave desligada.
+- [ ] ROM 7.1-0.4: rerodar `python -m toolkit rom-profiles --write --shell-apk <apk 0.5.7>`; imagem só depois.
+- [ ] Bridge (plano B), DSP medição, ondas 4c/5a–5c, galeria de telas, Android moderno (`device/nwd/k2001n`), recovery offline.
+
 > Reescrito em 2026-12-04 pela consolidação (diretriz §4). **Estado de cada funcionalidade: [docs/STATE_MATRIX.md](docs/STATE_MATRIX.md)** — aqui fica só
 > a fila de trabalho. Versão anterior (2026-11-27, com itens já concluídos em campo marcados como pendentes) no histórico do Git.
 > Executor: S=script · H=Haiku · So=Sonnet · O=Opus (sessão principal). Legenda: `[ ]` pendente · `[~]` em andamento · `[B]` bloqueado.

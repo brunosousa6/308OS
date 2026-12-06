@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-05 noite (offline: **0.5.3-alpha pronta para campo**; ROM 7.1-0.2 candidata; U-Boot/PWM/TCON/XR829 compilados)
+**Última atualização:** 2026-12-06 tarde (offline: Marco B QEMU lab; estado de chamada + ciclo de vida Raise; perfis ROM 7.1-0.4; 0.5.7 pendente no branch `wip/2026-12-06-tarde`)
 
 ---
 
@@ -98,7 +98,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **ELM (dados reais):** `tools/field_timeline.py` (+2 testes) → `docs/research/ELM_TIMELINE_20261206.md` e `ELM_STABILITY_ANALYSIS.md`: 30 blocos de perda, **não periódicos**; `SEARCHING` em quase todos; `ATDPN` lido antes do 1º DATA devolve sempre `A0` → protocolo nunca fixado (H1, provável). Variante só atrás de chave desligada.
 - **Fixtures Raise reais sanitizadas:** 21 quadros FD 0x33–0x35 em `android/app/src/test/resources/raise/fd_frames_20261206.txt`.
 - **RE com.nwd.can.setting (delta):** `docs/research/NWD_CANSETTING_RE_2.md`. Sem interface de leitura de viagem (confirmado). Abrir a TripFragment exportada dispara FD048F33/34/35 na UART (opção, padrão desligado, decisão do usuário). **Privacidade:** ALog envia `nwdLog` + CID do eMMC a www.nwdcloud.com a cada >24 h, independente de `canapp_debug`; `com.nwd.can.help` aceita comandos de www.nowada.com:8100 → 1ª pendência de segurança da próxima visita.
-- Em curso (agentes): estado de chamada/ciclo de vida Raise (0.5.7), laboratório QEMU, perfis ROM 7.1-0.4.
+- **Marco B** (`d1a3ebc`): laboratório QEMU R40 — BusyBox 1.36.1 fixado, initramfs de inventário, BOOT_OK em 6–8,5 s (direto, DTB BPI, boot.img da PoC); bpim2u aceita no máx. 1 GiB (central 2 GB). XR829 BT 136→194 verificações + cancelamento, ARMv7 sob qemu-arm (chip simulado). Testado em emulador ≠ validado no carro.
+- **Frente A** (`d4c810b`): CallState IDLE/RINGING/DIALING/ACTIVE/UNKNOWN, ContentObserver+polling (`putInt` confirmado no código da NWD), fechamento do SPP fora da coleta; leitor Raise com `-v time`, sessão, relógio monotônico, RESTORED, processo único, grau por variável. 1004 testes JVM OK. Revisão: 1 achado importante P0 (cancelamento não pegajoso) → correção parcial no branch `wip/2026-12-06-tarde`.
+- **Frente B** (`8d23ace`): perfis ROM 7.1-0.4 mínimo/conservador/experimental (`toolkit rom-profiles`, 21 testes), hosts de privacidade opcional, `com.nwd.update` protegido no rombuilder. Sem imagem.
+- **Interrompido pelo usuário** (desligar PC): UI 0.5.7, correções da revisão e drivers Grupo 1 parciais no branch WIP. 0.5.7 não gerada. Python: suíte completa OK.
 
 ### 2026-12-06 manhã (CENTRAL LIGADA 192.168.15.14, 10:14–10:55) — 0.5.3 → 0.5.4 → 0.5.5 em campo
 - **Instalada e HOME:** **0.5.5-alpha (vc 18)** `backups/apk/18_*` (rollback: 0.5.4 `17_launcher_1eef37adcbcf.apk`, 0.5.3 `16_launcher_dad8ce6dfa85.apk`). `canapp_debug=1` **ligado por decisão do usuário** (alimenta o computador de bordo); `READ_LOGS` concedida ao Shell. Desfazer: `settings delete system canapp_debug` + reiniciar.

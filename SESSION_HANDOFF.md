@@ -1,5 +1,16 @@
 # SESSION_HANDOFF
 
+## 2026-12-06 tarde (offline) — SESSÃO INTERROMPIDA PELO USUÁRIO (desligar PC) — LER PRIMEIRO
+- Central: continua **0.5.5 (vc 18)** instalada; **0.5.6 (vc 19)** pronta não instalada. **0.5.7 NÃO gerada ainda.**
+- Commitado em `main`: `8de8593` (ELM timeline/fixtures Raise/RE can.setting), `d1a3ebc` (Marco B QEMU lab: BOOT_OK, bpim2u máx 1 GiB, XR829 194 verificações), `d4c810b` (CallState/CallGuard/CallMonitor + ciclo de vida Raise; 1004 testes OK), `8d23ace` (perfis ROM 7.1-0.4 + `com.nwd.update` protegido).
+- **Trabalho parcial NÃO verificado** (agentes parados no meio) no branch **`wip/2026-12-06-tarde`** (push feito, não mesclado):
+  - Correções da revisão de `d4c810b` em `vehicle/` (achado 1 IMPORTANTE P0: cancelamento não pegajoso — chamada entre preflight e `sock.connect()` ainda conecta o RFCOMM; 2: `NwdTripLog.close()` bloqueia UI até 2 s; 3: cancelamento na thread do CallMonitor; 5: `beginSession` antes de checar `stop`; 6: carimbo×leitura no CallGuard; 7: religar chave no meio da chamada; 8: relógios/polling). Lista completa em `docs/reviews/REVIEW_20261206_CALLSTATE.md`.
+  - Correções visuais 0.5.7 (`screens/`, `widget/MetricCard`, novos `ObdPause`, `RaiseNote`): faixa Aberturas, botões 48dp, idade/grau do Raise, "OBD pausado (chamada)".
+  - Drivers Grupo 1 (`rom/a10/kernel/`: dts K2001N, variantes PWM PB2/PB3, `k2001n_drivers.config`, dts de lab) — sem `check_k2001n_dts.py` nem `DRIVERS_GROUP1.md`.
+- **Retomar:** `git checkout wip/2026-12-06-tarde` → `gradlew testEvalDebugUnitTest` → terminar achado 1 com teste usando BluetoothTransport real + conector falso → revisar UI → mesclar em main → `bumpVersionCode` → **0.5.7 (vc 20)** → arquivar `backups/apk/20_*` → runbook. Depois: drivers Grupo 1 (checker D-01 + doc), Digital Twin ELM (modelos de clone + variante H1 `ATDPN` após 1º DATA atrás de chave), Bridge, DSP, ondas 4c/5a–5c, Android moderno.
+- **1ª pendência de segurança da próxima visita:** NWD envia `nwdLog` + CID do eMMC a www.nwdcloud.com (>24 h, independente de `canapp_debug`); `com.nwd.can.help` aceita comandos de www.nowada.com:8100. Rever `canapp_debug`, medir `files/nwdLog`; coletar (só leitura) `/cache/Carkit_Uninstall.ini`, FEATURE_SWITCH, `pm path` Chrome/YouTube.
+- Decisão do arquiteto (revisável): campos Raise PROVÁVEIS (N=1, casados com o painel) promovem sobre estimativa; NÃO VERIFICADOS não.
+
 ## 2026-12-06 11:10 — FIM DA VISITA (CENTRAL LIGADA 192.168.15.14) — LER PRIMEIRO
 - **Instalada na central: 0.5.5-alpha (vc 18)** `backups/apk/18_*`. **0.5.6 (vc 19) `backups/apk/19_launcher_23aa1e2542c1.apk` NÃO instalada** (ADB caiu no meio). Próxima "central ligada": instalar a 0.5.6 primeiro (`PREPARE_UPDATE` + `adb install -r`) e fazer o teste de chamada curta com OBD aberto → conferir `308os.obd` "chamada ativa: OBD liberado", **nenhum tombstone novo do gocsdk_xr829**, OBD volta 10 s após o fim.
 - **`canapp_debug=1` LIGADO por decisão do usuário** (computador de bordo original via log); `READ_LOGS` concedida. Medir crescimento de `/sdcard/Logcat` (base 2924 KB) e `/sdcard/Android/data/com.nwd.can.setting` (base 4388 KB) na próxima visita. Desfazer: `settings delete system canapp_debug` + reiniciar.
