@@ -194,14 +194,14 @@ class TestDeterminismoEHashes(unittest.TestCase):
         d = rp.logical_diff(base, rec["minimo"])
         self.assertEqual(d["adicionadas"], [])
         self.assertEqual(d["removidas"], [])
-        self.assertEqual({c["campo"] for c in d["alteradas"]}, {"sha256", "src", "versionCode", "versionName", "signer_sha256", "value"})
-        self.assertEqual([x["alvo"] for x in rp.logical_diff(base, rec["conservador"])["adicionadas"]], ["system/etc/hosts", "x.a"])
+        self.assertEqual({c["campo"] for c in d["alteradas"]}, {"sha256", "src", "versionCode", "versionName", "signer_sha256", "value", "priv"})
+        self.assertEqual([x["alvo"] for x in rp.logical_diff(base, rec["conservador"])["adicionadas"]], ["system/etc/hosts", "system/etc/permissions/privapp-permissions-br.os308.shell.xml", "x.a"])
 
     def test_rombuilder_recusa_remover_essencial(self):
         r = rombuilder.Recipe("t", str(ROOT), [{"op": "remove_app", "package": MCU, "apk_path": "system/app/x/x.apk", "mode": "disable", "evidence": "x"}])
         self.assertFalse(rombuilder.validate(r)["ok"])
-        # com.nwd.update é essencial para os perfis, mas NÃO consta em rombuilder.PROTECTED (lacuna registrada para o arquiteto)
         self.assertIn(UPD, rp.essential_set([]))
+        self.assertIn(UPD, rombuilder.PROTECTED)     # guarda do rombuilder também protege o update (fechado na 0.4)
 
 
 @unittest.skipUnless((ROOT / "rom" / "308os-7.1-0.4-conservador.json").is_file(), "receitas 0.4 não geradas")

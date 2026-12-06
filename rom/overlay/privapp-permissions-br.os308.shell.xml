@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 308 OS 0.4 — whitelist de permissoes privilegiadas do Shell (br.os308.shell).
+     ATENCAO: o formato <privapp-permissions> foi introduzido no Android 8.0. O framework 7.1.1 do S212101 NAO tem
+     parser (nenhuma ocorrencia de "privapp-permissions" em services.odex) => este arquivo e INERTE no 7.1.1 (provavel).
+     No 7.1.1, app em /system/priv-app recebe as permissoes signature|privileged declaradas no manifesto sem lista.
+     Mantido por compatibilidade futura (trilha Android 10) e para documentar o MINIMO pedido: so READ_LOGS. -->
+<permissions>
+    <privapp-permissions package="br.os308.shell">
+        <permission name="android.permission.READ_LOGS"/>
+    </privapp-permissions>
+</permissions>

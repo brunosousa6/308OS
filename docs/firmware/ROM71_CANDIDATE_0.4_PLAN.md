@@ -79,7 +79,7 @@ Fonte: conhecimento do AOSP 7.1.x (`services/core/java/com/android/server/pm/Pac
 3. `pm path` de Chrome/YouTube (cópia em `/data`?) e a conferência do item 7 acima.
 4. Estender `rom/inject.sh` para `remove_app`/`add_file` **sob ADR** (hoje ele recusa); definir se `mode: disable` do rombuilder (mover para `/system/.308os-removed`) é o mecanismo aceito.
 5. Teste em tempo de execução reversível (R0) de cada item com CAN, rádio, BT, ré e MCU conferidos; ensaio de recuperação (R2/R3) antes de qualquer gravação.
-6. Acrescentar `com.nwd.update` a `rombuilder.PROTECTED`/`required.py` (hoje só os perfis o tratam como essencial; o `rombuilder.validate` aceitaria um `remove_app` dele).
+6. ~~Acrescentar `com.nwd.update` a `rombuilder.PROTECTED`~~ — **feito** (já consta em `PROTECTED`; coberto por `essential_checklist`, ver `ROM71_CANDIDATE_0.4.md`).
 
 ## Decisões para o arquiteto (Opus)
 1. Referência de **catálogo** do fabricante conta como dependência? Padrão atual: não (senão todos os candidatos caem para experimental/excluído e o conservador fica só com a privacidade). `--strict-weak` mostra o efeito oposto.

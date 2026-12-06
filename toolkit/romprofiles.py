@@ -40,6 +40,7 @@ D_ROM = "firmware/extracted/S212101"
 D_GRAPH_MD = "docs/firmware/NWD_DEPENDENCY_GRAPH.md"
 D_PS = "diagnostics/session_20261129_122525/nwd/ps.txt"
 HOSTS_OVERLAY = "rom/overlay/hosts_308os-0.4"
+PRIVAPP_XML = "rom/overlay/privapp-permissions-br.os308.shell.xml"
 HOSTS_BLOCK = ("www.nwdcloud.com", "www.nowada.com")
 
 # Tipos de aresta: dependência dura (binder/bind/start/lib/uid) × suave (broadcast/ação/referência fora do catálogo)
@@ -385,13 +386,15 @@ def _shell_ops(base: dict, shell: dict, rom_tag: str) -> list[dict]:
     ops = json.loads(json.dumps(base["operations"]))
     for o in ops:
         if o["op"] == "add_app":
+            o["priv"] = True   # 0.4: priv-app (GATE: ADR-010 emenda definiu /system/app; reversão = priv:false)
             o.update({k: shell[k] for k in ("src", "sha256", "versionCode", "versionName", "signer_sha256", "signer_note") if shell.get(k) is not None})
         elif o["op"] == "set_prop" and o["key"] == "ro.308os.rom":
             o["value"] = rom_tag
     return ops
 
 
-def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dict, hosts_sha: str | None = None) -> dict:
+def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dict, hosts_sha: str | None = None,
+                privapp_sha: str | None = None) -> dict:
     tag = f"7.1-0.4-{profile}"
     ops = _shell_ops(base, shell, tag)
     inv = {}
@@ -407,8 +410,25 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
                     "meta": {"mode": "0644", "uid": 0, "gid": 0},
                     "evidence": "docs/research/NWD_CANSETTING_RE_2.md:94,101", "risk": "baixo-médio (desliga recursos online da NWD: não usados pelo usuário)",
                     "reversal": "restaurar o hosts original (2 linhas; sha256 em inputs_sha256.hosts_original); gate: decisão D do arquiteto"})
+    if profile != "minimo":   # no minimo o add_file quebraria a compatibilidade com inject.sh; o XML é inerte no 7.1.1
+        ops.append({"op": "add_file", "src": PRIVAPP_XML, "to": "system/etc/permissions/privapp-permissions-br.os308.shell.xml", "optional": True,
+                    "sha256": privapp_sha, "meta": {"mode": "0644", "uid": 0, "gid": 0},
+                    "evidence": "framework 7.1.1 sem parser de privapp-permissions (services.odex); formato do Android 8+",
+                    "risk": "nenhum (inerte no 7.1.1, provável)", "reversal": "remover o arquivo"})
     return {
         "name": f"308os-7.1-0.4-{profile}", "base": base["base"],
+        "system_integration": {
+            "shell_package": "br.os308.shell", "install_path": "system/priv-app/Os308Shell/Os308Shell.apk", "priv": True,
+            "home_default": {"prop": "persist.nwd.launcher.default", "value": "br.os308.shell",
+                             "manifest": "APK vc19: MainActivity com category.HOME+DEFAULT (confirmado, apkinspect); launcher NWD com.android.launcher permanece instalado como contingência",
+                             "grau": "mecanismo da prop = herdado da 0.2 (provável); efeito com 2 candidatos a HOME = provável, não verificado em hardware"},
+            "privileged_permissions_requested": ["android.permission.READ_LOGS"],
+            "privapp_whitelist": {"file": PRIVAPP_XML, "grau": "inerte no 7.1.1 (provável): parser só existe no Android 8+"},
+            "reversal": {"R_a": "priv:false e regenerar (volta a /system/app, como a 0.3)",
+                         "R_b": "regravar system.img original (sha ed8562d8…bda49) ou a 0.3 pelo recovery",
+                         "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"},
+            "gate": "ADR-010 (emenda) escolheu /system/app por menor privilégio; priv-app exige decisão do arquiteto",
+        },
         "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
         "_comment": f"Perfil {profile} da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). "
                     "Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. "
@@ -524,8 +544,9 @@ def generate(root: Path = ROOT, shell_apk: str = "backups/apk/19_launcher_23aa1e
         "shell_apk": shell["sha256"], "carkit_uninstall_ini": sha256_file(root / D_CARKIT),
         "factory_rule_config_xml": sha256_file(root / D_FACTORY_RULE), "graph_doc": sha256_file(root / D_GRAPH_MD),
         "hosts_original": sha256_file(hosts_src) or sha256_text(hosts_orig), "hosts_overlay": sha256_text(hosts_text),
+        "privapp_xml": sha256_file(root / PRIVAPP_XML),
     }
-    recipes = {p: make_recipe(p, report, base, shell, inputs, inputs["hosts_overlay"]) for p in PROFILES}
+    recipes = {p: make_recipe(p, report, base, shell, inputs, inputs["hosts_overlay"], inputs["privapp_xml"]) for p in PROFILES}
     for p, r in recipes.items():
         r["diff_vs_0.3"] = logical_diff(base, r)
         r["consistencia"] = consistency(r, root, ctx)

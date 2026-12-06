@@ -1,6 +1,30 @@
 {
   "name": "308os-7.1-0.4-experimental",
   "base": "firmware/extracted/S212101",
+  "system_integration": {
+    "shell_package": "br.os308.shell",
+    "install_path": "system/priv-app/Os308Shell/Os308Shell.apk",
+    "priv": true,
+    "home_default": {
+      "prop": "persist.nwd.launcher.default",
+      "value": "br.os308.shell",
+      "manifest": "APK vc19: MainActivity com category.HOME+DEFAULT (confirmado, apkinspect); launcher NWD com.android.launcher permanece instalado como contingência",
+      "grau": "mecanismo da prop = herdado da 0.2 (provável); efeito com 2 candidatos a HOME = provável, não verificado em hardware"
+    },
+    "privileged_permissions_requested": [
+      "android.permission.READ_LOGS"
+    ],
+    "privapp_whitelist": {
+      "file": "rom/overlay/privapp-permissions-br.os308.shell.xml",
+      "grau": "inerte no 7.1.1 (provável): parser só existe no Android 8+"
+    },
+    "reversal": {
+      "R_a": "priv:false e regenerar (volta a /system/app, como a 0.3)",
+      "R_b": "regravar system.img original (sha ed8562d8…bda49) ou a 0.3 pelo recovery",
+      "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"
+    },
+    "gate": "ADR-010 (emenda) escolheu /system/app por menor privilégio; priv-app exige decisão do arquiteto"
+  },
   "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
   "_comment": "Perfil experimental da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. APK = provisório até o 0.5.7 consolidado (o versionCode do APK do system vira piso de versão).",
   "image": {
@@ -20,7 +44,7 @@
     {
       "op": "add_app",
       "name": "Os308Shell",
-      "priv": false,
+      "priv": true,
       "package": "br.os308.shell",
       "src": "backups/apk/19_launcher_23aa1e2542c1.apk",
       "sha256": "23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae",
@@ -115,6 +139,21 @@
       "evidence": "docs/research/NWD_CANSETTING_RE_2.md:94,101",
       "risk": "baixo-médio (desliga recursos online da NWD: não usados pelo usuário)",
       "reversal": "restaurar o hosts original (2 linhas; sha256 em inputs_sha256.hosts_original); gate: decisão D do arquiteto"
+    },
+    {
+      "op": "add_file",
+      "src": "rom/overlay/privapp-permissions-br.os308.shell.xml",
+      "to": "system/etc/permissions/privapp-permissions-br.os308.shell.xml",
+      "optional": true,
+      "sha256": "1a8e58a5a3915c5d346661f8efd3de122dcc0ecce02401d124a1f909d45333c7",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "evidence": "framework 7.1.1 sem parser de privapp-permissions (services.odex); formato do Android 8+",
+      "risk": "nenhum (inerte no 7.1.1, provável)",
+      "reversal": "remover o arquivo"
     }
   ],
   "inputs_sha256": {
@@ -125,7 +164,8 @@
     "factory_rule_config_xml": "e1e21e8f553089bb0a4cda6ce09e64d4d487d4411fbd7a7800ea9fca34bcbe75",
     "graph_doc": "df74a39e72a5a396083a446e984537e9c23ec2f8b403484bc09f90b3daf3d6f7",
     "hosts_original": "425c3e713d5bae19b031bc8639c20c6a23e311a54647ba1824cbf45969a11ff4",
-    "hosts_overlay": "dddaf5fd68fc26a42d9bfecc9d7445b4ca67736d267c0a207fbdc6a4a63fb324"
+    "hosts_overlay": "dddaf5fd68fc26a42d9bfecc9d7445b4ca67736d267c0a207fbdc6a4a63fb324",
+    "privapp_xml": "1a8e58a5a3915c5d346661f8efd3de122dcc0ecce02401d124a1f909d45333c7"
   },
   "inject_sh_compat": false,
   "diff_vs_0.3": {
@@ -134,6 +174,10 @@
       {
         "op": "add_file",
         "alvo": "system/etc/hosts"
+      },
+      {
+        "op": "add_file",
+        "alvo": "system/etc/permissions/privapp-permissions-br.os308.shell.xml"
       },
       {
         "op": "remove_app",
@@ -158,6 +202,13 @@
     ],
     "removidas": [],
     "alteradas": [
+      {
+        "op": "add_app",
+        "alvo": "Os308Shell",
+        "campo": "priv",
+        "de": false,
+        "para": true
+      },
       {
         "op": "add_app",
         "alvo": "Os308Shell",
@@ -206,7 +257,7 @@
     "rombuilder_validate_ok": true,
     "errors": [],
     "warnings": [],
-    "plan_passos": 9,
+    "plan_passos": 10,
     "base_existe": true,
     "remove_app_essencial": []
   }

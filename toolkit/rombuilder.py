@@ -381,6 +381,67 @@ def apply_overlay(ov: Overlay, workdir: str | Path | None = None) -> dict:
     return m
 
 
+# ---------------------------------------------------------------- checklist de essenciais (0.4)
+# Categorias que NENHUM perfil pode degradar (pacotes coletados em S212101; ver docs/firmware/ROM71_DEPENDENCY_MAP.md)
+ESSENTIAL_CATEGORIES = {
+    "bt_goc": ("com.bt.bc03", "com.nwd.bt.music", "com.nwd.android.phone"),
+    "radio": ("com.nwd.radio", "com.nwd.radio.service"),
+    "can_mcu": ("com.nwd.kernel", "com.nwd.can.setting", "com.nwd.can.help", "com.nwd.mycar", "com.nwd.setting.service"),
+    "camera_re": ("com.nwd.backcar",),
+    "audio": ("com.nwd.audioset",),
+    "update": ("com.nwd.update",),
+}
+# Arquivos de recuperação existentes na ROM S212101 (confirmado por busca em firmware/extracted/S212101)
+RECOVERY_PATHS = {"system/bin/install-recovery.sh", "system/recovery-from-boot.p", "system/etc/recovery-resource.dat"}
+_RECOVERY_WORDS = ("recovery", "boot.img", "bootloader", "misc.img")
+SHELL_PACKAGE = "br.os308.shell"
+HOME_PROP = "persist.nwd.launcher.default"
+
+
+def essential_checklist(recipe: dict, extra_essential=()) -> dict:
+    """Checklist OFFLINE (não aplica nada): FALHA se a receita tirar/tocar algo essencial ou a recuperação.
+    `recipe` = dict da receita JSON. `extra_essential` = essenciais adicionais (ex.: romprofiles.essential_set)."""
+    errors, warnings = [], []
+    ess = set(PROTECTED) | set(extra_essential)
+    for cat, pkgs in ESSENTIAL_CATEGORIES.items():
+        miss = [p for p in pkgs if p not in ess]
+        if miss:
+            errors.append(f"categoria {cat}: pacotes essenciais fora da guarda: {miss}")
+    ops = recipe.get("operations", [])
+    for i, op in enumerate(ops):
+        k = op.get("op")
+        if k in BLOCKED_OPS:
+            errors.append(f"#{i} {k}: operação bloqueada")
+        if k == "remove_app":
+            pkg = op.get("package")
+            if pkg in ess:
+                errors.append(f"#{i} remove_app {pkg}: essencial/protegido")
+            if op.get("mode", "disable") != "disable":
+                errors.append(f"#{i} remove_app {pkg}: só mode=disable (reversível)")
+            if not op.get("reversal"):
+                errors.append(f"#{i} remove_app {pkg}: sem plano de reversão")
+        for f in ("apk_path", "to", "file"):
+            v = op.get(f)
+            if v:
+                n = norm_path(v)
+                if n in RECOVERY_PATHS or any(w in n.lower() for w in _RECOVERY_WORDS) or touches_framework(v):
+                    errors.append(f"#{i} {k}: toca recuperação/boot/framework: {v}")
+    out_name = str((recipe.get("image") or {}).get("output", "")).lower()
+    if any(w in out_name for w in _RECOVERY_WORDS):
+        errors.append(f"image.output parece partição de recuperação/boot: {out_name}")
+    shell = [o for o in ops if o.get("op") == "add_app" and o.get("package") == SHELL_PACKAGE]
+    if shell:
+        if not any(o.get("op") == "set_prop" and o.get("key") == HOME_PROP and o.get("value") == SHELL_PACKAGE for o in ops):
+            errors.append(f"Shell integrado sem {HOME_PROP}={SHELL_PACKAGE} (HOME padrão)")
+        if shell[0].get("priv") and not (recipe.get("system_integration") or {}).get("reversal"):
+            errors.append("Shell em priv-app sem caminho de reversão em system_integration.reversal")
+        if shell[0].get("priv"):
+            warnings.append("Shell em priv-app: ADR-010 (emenda) escolheu /system/app; decisão do arquiteto pendente")
+    else:
+        warnings.append("receita sem add_app do Shell")
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "categorias": {c: list(p) for c, p in ESSENTIAL_CATEGORIES.items()}}
+
+
 def run_lab(workdir: str | Path) -> dict:
     """Ciclo de laboratório com fixtures ARTIFICIAIS (inventariar→extrair→modificar→reconstruir→comparar). Não aceita imagens externas."""
     from .fwlib import lab
