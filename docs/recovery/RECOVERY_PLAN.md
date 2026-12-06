@@ -3,14 +3,14 @@
 > Regra: **nenhum firmware ou modificação de partição é considerado pronto sem um procedimento de recuperação TESTADO.**
 > O acesso root **não** garante recuperação: se o bootloader ou o boot falharem, o ADB some.
 
-## Cenários e respostas
-| Falha | Exemplo | Recuperação | Status |
+## Cenários e respostas (falha → nível; **a escala R0–R4 é definida UMA vez em `RECOVERY_CHECKLIST.md`**)
+| Falha | Exemplo | Nível e recuperação | Status |
 |---|---|---|---|
-| R0 — app | 308 OS trava como HOME | `adb uninstall br.os308.shell` ou escolher outro HOME; modo seguro | ✅ disponível |
-| R1 — /system com boot ok | arquivo de sistema alterado | restaurar arquivo do backup B1 via ADB root | ⛔ proibido nesta fase (exige remount rw) |
-| R2 — boot quebrado, recovery ok | boot.img inválido | recovery NWD (`ro.recovery.mode=mcu`?) + pacote oficial | ⚪ não verificado |
-| R3 — sem boot | bootloader/boot corrompidos | **FEL** (BootROM Allwinner, USB `1f3a:efe8` — recurso da família, provável) + PhoenixSuit/sunxi-fel com imagem compatível ou backup | ⚪ não verificado: FEL depende de acesso a **USB OTG e da placa**; porta OTG **ainda não identificada** nesta central (cabo A–A falhou) |
-| R4 — MCU | atualização de MCU falhou | sem procedimento conhecido | ⛔ por isso a atualização do MCU é proibida |
+| Nível R1 — app | 308 OS trava como HOME | `adb uninstall br.os308.shell` ou escolher outro HOME; modo seguro | ✅ disponível |
+| Nível R2 — /system alterado, boot ok | arquivo de sistema alterado | restaurar a imagem `system` do backup pelo recovery; restaurar arquivo por ADB root exige remount rw | ⛔ remount proibido nesta fase; recovery não verificado |
+| Nível R2 — boot quebrado, recovery ok | boot.img inválido | recovery NWD (`ro.recovery.mode=mcu`?) + pacote oficial | ⚪ não verificado |
+| Nível R3 — sem boot | bootloader/boot corrompidos | **FEL** (BootROM Allwinner, USB `1f3a:efe8` — recurso da família, provável) + PhoenixSuit/sunxi-fel com imagem compatível ou backup | ⚪ não verificado: FEL depende de acesso a **USB OTG e da placa**; porta OTG **ainda não identificada** nesta central (cabo A–A falhou) |
+| Nível R4 / MCU | sem boot, sem recovery e sem FEL; ou atualização de MCU falhou | sem procedimento conhecido (MCU não é nível: é **proibido**) | ⛔ por isso a atualização do MCU é proibida |
 
 ## O que precisa existir antes da fase 6 (ROM)
 1. Backup B0–B3 verificado em duas cópias (BACKUP_PLAN.md).

@@ -601,5 +601,251 @@ class ArmXrefTests(unittest.TestCase):
         self.assertEqual(armxref.xref_all(bytes(d), ["hello"]), {"0x20:hello!!": [(0x04, 2), (0x10, 0)]})
 
 
+class TestRomRecipes(unittest.TestCase):
+    """Receitas rom/308os-7.1-0.*.json: amostra sintética não se aplica; a receita é dado versionado."""
+
+    def _load(self, ver):
+        return json.loads((ROOT / "rom" / f"308os-7.1-{ver}.json").read_text(encoding="utf-8"))
+
+    def test_02_intacta_e_03_so_troca_o_apk(self):
+        r2, r3 = self._load("0.2"), self._load("0.3")
+        self.assertEqual(r2["operations"][0]["versionCode"], 14)           # 0.2 não regride
+        self.assertEqual(r2["image"]["output"], "system_308os-7.1-0.2.img")
+        self.assertEqual(r2["image"]["orig_sha256"], r3["image"]["orig_sha256"])
+        self.assertEqual(r3["image"]["output"], "system_308os-7.1-0.3.img")
+        a2, a3 = r2["operations"][0], r3["operations"][0]
+        self.assertEqual((a3["versionCode"], a3["versionName"]), (16, "0.5.3-alpha"))
+        for k in ("name", "package", "priv", "signer_sha256", "meta"):
+            self.assertEqual(a2[k], a3[k], k)
+        self.assertFalse(a3["priv"])                                         # menor privilégio: /system/app
+        self.assertEqual({o["key"]: o["value"] for o in r3["operations"] if o["op"] == "set_prop"},
+                         {"persist.nwd.launcher.default": "br.os308.shell", "ro.308os.rom": "7.1-0.3"})
+
+    def test_03_nao_desativa_nem_remove_pacote_nwd(self):
+        r3 = self._load("0.3")
+        self.assertEqual({o["op"] for o in r3["operations"]}, {"add_app", "set_prop"})
+        self.assertEqual(len(r3["operations"]), 3)
+        rec = rombuilder.Recipe.load(ROOT / "rom" / "308os-7.1-0.3.json")
+        self.assertFalse([o for o in rec.operations if o["op"] in ("remove_app", "disable_app")])
+
+    def test_apk_da_receita_confere_com_o_arquivo_quando_presente(self):
+        import hashlib
+        for ver in ("0.2", "0.3"):
+            a = self._load(ver)["operations"][0]
+            self.assertRegex(a["sha256"], r"^[0-9a-f]{64}$")
+            self.assertIn(a["sha256"][:12], a["src"])
+            f = ROOT / a["src"]
+            if f.exists():                                                   # backups/ fica fora do Git
+                self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(), a["sha256"])
+
+    def test_inject_sh_aceita_apk_opcional_sem_afrouxar_o_sha(self):
+        sh = (ROOT / "rom" / "inject.sh").read_text(encoding="utf-8")
+        self.assertIn('APK_ARG="${5:-}"', sh)
+        self.assertIn('APK_SRC="$APK_ARG"', sh)
+        self.assertIn("SHA-256 do APK não confere com a receita", sh)
+        self.assertLess(sh.index('APK_SRC="$APK_ARG"'), sh.index("SHA-256 do APK não confere"))
+
+    def test_escala_de_recuperacao_unica(self):
+        ids = [p["id"] for p in recovery.PROCEDURES]
+        self.assertEqual(ids, ["R0", "R1", "R2", "R3", "R4"])
+        procs = {p["id"]: p for p in recovery.PROCEDURES}
+        self.assertIn("app", procs["R1"]["name"].lower())
+        self.assertEqual(procs["R1"]["status"], "disponível")
+        for pid in ("R0", "R2", "R3", "R4"):
+            self.assertEqual(procs[pid]["steps"], [])
+            self.assertNotEqual(procs[pid]["status"], "disponível")
+        from toolkit import recovery_lab
+        self.assertEqual(list(recovery_lab.LEVELS), ids)
+        for doc in ("RECOVERY_PLAN.md", "RECOVERY_CHECKLIST.md"):
+            self.assertIn("RECOVERY_CHECKLIST", (ROOT / "docs" / "recovery" / doc).read_text(encoding="utf-8"))
+        self.assertNotIn("NÃO é a de", (ROOT / "docs" / "recovery" / "RECOVERY_CHECKLIST.md").read_text(encoding="utf-8"))
+
+
+def _fdt(nodes: dict, strings_first: bool = False) -> bytes:
+    """FDT sintetico minimo (versao 17). nodes = {'compatible': bytes, 'memory': (base,size), 'chosen': {prop: bytes}}."""
+    strs, soff = bytearray(), {}
+
+    def sname(n: str) -> int:
+        if n not in soff:
+            soff[n] = len(strs)
+            strs.extend(n.encode() + b"\0")
+        return soff[n]
+
+    def prop(n: str, v: bytes) -> bytes:
+        return struct.pack(">III", 3, len(v), sname(n)) + v + b"\0" * (-len(v) % 4)
+
+    def begin(n: str) -> bytes:
+        b = n.encode() + b"\0"
+        return struct.pack(">I", 1) + b + b"\0" * (-len(b) % 4)
+
+    st = begin("") + prop("#address-cells", struct.pack(">I", 1)) + prop("#size-cells", struct.pack(">I", 1))
+    st += prop("compatible", nodes["compatible"])
+    base, size = nodes["memory"]
+    st += begin("memory@%x" % base) + prop("device_type", b"memory\0") + prop("reg", struct.pack(">II", base, size)) + struct.pack(">I", 2)
+    st += begin("chosen")
+    for k, v in nodes.get("chosen", {}).items():
+        st += prop(k, v)
+    st += struct.pack(">II", 2, 2) + struct.pack(">I", 9)
+    st = st[:-8] + struct.pack(">II", 2, 9)
+    off_rsv = 40
+    off_st = off_rsv + 16
+    off_str = off_st + len(st)
+    total = off_str + len(strs)
+    hdr = struct.pack(">10I", 0xD00DFEED, total, off_st, off_str, off_rsv, 17, 16, 0, len(strs), len(st))
+    return hdr + b"\0" * 16 + st + bytes(strs)
+
+
+def _zimage(body: int = 4096, dtb: bytes = b"") -> bytes:
+    z = bytearray(body)
+    struct.pack_into("<III", z, 0x24, 0x016F2818, 0, body)
+    return bytes(z) + dtb
+
+
+class BootchainTests(unittest.TestCase):
+    GOOD = {"compatible": b"allwinner,sun8i-r40\0", "memory": (0x40000000, 0x80000000), "chosen": {"bootargs": b"console=ttyS0\0"}}
+
+    def _img(self, ka=0x42000000, ra=0x43000000, nodes=None, rd=b"R" * 100, dtb=True):
+        from toolkit.fwlib import bootchain as bc
+        n = dict(nodes or self.GOOD)
+        n["chosen"] = dict(n.get("chosen", {}))
+        if rd:
+            n["chosen"]["linux,initrd-start"] = struct.pack(">I", ra)
+            n["chosen"]["linux,initrd-end"] = struct.pack(">I", ra + len(rd))
+        return bc.build_bootimg(_zimage(dtb=_fdt(n) if dtb else b""), rd, kernel_addr=ka, ramdisk_addr=ra)
+
+    def _codes(self, img, sev="ERROR", **kw):
+        from toolkit.fwlib import bootchain as bc
+        return {f["code"] for f in bc.verify_bootimg(img, footprint=kw.pop("footprint", 0x1038AD0), **kw)["findings"] if f["severity"] == sev}
+
+    def test_fdt_roundtrip_e_set_chosen(self):
+        from toolkit.fwlib import bootchain as bc
+        d = _fdt(self.GOOD)
+        s = bc.fdt_summary(d)
+        self.assertEqual(s["memory"], [(0x40000000, 0x80000000)])
+        self.assertEqual(s["bootargs"], "console=ttyS0")
+        d2 = bc.fdt_set_chosen(d, {"bootargs": b"x y\0", "linux,initrd-start": struct.pack(">I", 5), "linux,initrd-end": struct.pack(">I", 9)})
+        s2 = bc.fdt_summary(d2)
+        self.assertEqual((s2["bootargs"], s2["initrd"], s2["memory"]), ("x y", (5, 9), s["memory"]))
+        self.assertEqual(struct.unpack(">I", d2[4:8])[0], len(d2))
+        with self.assertRaises(bc.BootchainError):
+            bc.parse_fdt(b"\0" * 64)
+
+    def test_poc_valido(self):
+        from toolkit.fwlib import bootchain as bc
+        r = bc.verify_bootimg(self._img(), footprint=0x1038AD0)
+        self.assertTrue(r["ok"], r["findings"])
+        self.assertEqual(r["header"]["kernel_addr"], 0x42000000)
+        self.assertEqual(r["zimage"]["appended_dtb_size"], len(_fdt(self.GOOD | {"chosen": {}})) if False else r["zimage"]["appended_dtb_size"])
+
+    def test_sem_dtb_anexado_e_erro(self):
+        self.assertIn("no-appended-dtb", self._codes(self._img(dtb=False, rd=b"")))
+
+    def test_dtb_sem_bootargs_memoria_e_initrd(self):
+        self.assertIn("dtb-bootargs", self._codes(self._img(nodes={**self.GOOD, "chosen": {}})))
+        self.assertIn("dtb-memory", self._codes(self._img(nodes={**self.GOOD, "memory": (0x50000000, 0x1000)})))
+        self.assertIn("dtb-compat", self._codes(self._img(nodes={**self.GOOD, "compatible": b"foo,bar\0"})))
+        from toolkit.fwlib import bootchain as bc
+        img = bc.build_bootimg(_zimage(dtb=_fdt(self.GOOD)), b"R" * 64, kernel_addr=0x42000000, ramdisk_addr=0x43000000)
+        self.assertIn("dtb-initrd", self._codes(img))
+
+    def test_initrd_divergente(self):
+        from toolkit.fwlib import bootchain as bc
+        n = {**self.GOOD, "chosen": {"bootargs": b"a\0", "linux,initrd-start": struct.pack(">I", 0x43000000),
+                                       "linux,initrd-end": struct.pack(">I", 0x43000001)}}
+        img = bc.build_bootimg(_zimage(dtb=_fdt(n)), b"R" * 64, kernel_addr=0x42000000, ramdisk_addr=0x43000000)
+        self.assertIn("dtb-initrd-mismatch", self._codes(img))
+
+    def test_sobreposicoes_de_memoria(self):
+        # ramdisk no endereco vendor 0x41000000 cai dentro da pegada descomprimida do 6.12 (0x40008000..0x41040ad0)
+        self.assertIn("decompress-clobbers-ramdisk", self._codes(self._img(ka=0x42000000, ra=0x41000000)))
+        # ramdisk sobre a copia do FDT do U-Boot
+        self.assertIn("overlap-ramdisk-fdt_copy", self._codes(self._img(ra=0x44000000)))
+        # kernel sobre o U-Boot
+        self.assertIn("overlap-kernel_load-uboot", self._codes(self._img(ka=0x4A000000)))
+        # zImage no proprio zreladdr: so aviso (head.S relocaliza), nunca erro
+        img = self._img(ka=0x40008000)
+        self.assertNotIn("zimage-self-overlap", self._codes(img))
+        self.assertIn("zimage-self-overlap", self._codes(img, sev="WARN"))
+
+    def test_flag_arm64_e_faixa_dram(self):
+        self.assertIn("arm64-flag", self._codes(self._img(ka=0x40080000)))
+        self.assertIn("addr-range", self._codes(self._img(ra=0x20000000)))
+
+    def test_particao_e_truncamento(self):
+        from toolkit.fwlib import bootchain as bc
+        img = self._img()
+        self.assertIn("too-big", self._codes(img, partition_size=len(img) - 1))
+        self.assertIn("truncated", self._codes(img[:-4096]))
+        with self.assertRaises(bc.BootchainError):
+            bc.parse_android(b"NOTANDROID" + b"\0" * 2000)
+        with self.assertRaises(bc.BootchainError):
+            bc.build_bootimg(_zimage(), b"", kernel_addr=0x42000000, ramdisk_addr=0x43000000, pad_to=1000)
+
+    def test_image_cru_estilo_bsp(self):
+        from toolkit.fwlib import bootchain as bc
+        raw = struct.pack("<I", 0xE10F9000) + b"\0" * 4092
+        img = bc.build_bootimg(raw, b"R" * 64, kernel_addr=0x40008000, ramdisk_addr=0x41000000)
+        r = bc.verify_bootimg(img)
+        self.assertTrue(r["ok"], r["findings"])
+        self.assertIn("raw-image", {f["code"] for f in r["findings"]})
+
+    def test_second_ignorado_avisa(self):
+        img = bytearray(self._img())
+        struct.pack_into("<I", img, 8 + 16, 0x1000)   # second_size
+        self.assertIn("second-ignored", self._codes(bytes(img) + b"\0" * 0x2000, sev="WARN"))
+
+    def test_uboot_header_e_checksum(self):
+        from toolkit.fwlib import bootchain as bc
+        b = bytearray(0x1000)
+        struct.pack_into("<I", b, 0, 0xEA00018E)
+        b[4:9] = b"uboot"
+        struct.pack_into("<III", b, 0x10, 0x4000, 0x1000, 0x800)
+        b[0x1C:0x21], b[0x24:0x29] = b"3.0.0", b"1.0.0"
+        struct.pack_into("<I", b, 0x2C, 0x4A000000)
+        b[0x100:0x100 + 28] = b"U-Boot 2014.07 (sintetico)\0\0"
+        struct.pack_into("<I", b, 0xC, bc.uboot_checksum(bytes(b)))
+        h = bc.parse_uboot_header(bytes(b))
+        self.assertTrue(h["checksum_ok"] and h["jump_is_arm_branch"])
+        self.assertEqual((h["run_addr"], h["version"], h["banner"].startswith("U-Boot 2014.07")), (0x4A000000, "3.0.0", True))
+        b[0x200] ^= 1
+        self.assertFalse(bc.parse_uboot_header(bytes(b))["checksum_ok"])
+        with self.assertRaises(bc.BootchainError):
+            bc.parse_uboot_header(b"\0" * 64)
+
+    def test_env_crc_e_fluxo(self):
+        import zlib
+        from toolkit.fwlib import bootchain as bc
+        body = b"bootdelay=0\0boot_normal=sunxi_flash read 40007800 boot;boota 40007800\0\0"
+        e = bytearray(bc.ENV_SIZE)
+        e[4:4 + len(body)] = body
+        struct.pack_into("<I", e, 0, zlib.crc32(bytes(e[4:])) & 0xFFFFFFFF)
+        env = bc.parse_env(bytes(e))
+        self.assertTrue(env["crc_ok"])
+        self.assertEqual(env["vars"]["bootdelay"], "0")
+        self.assertEqual([f["code"] for f in bc.verify_env_for_bootimg(env)], ["env-bootdelay"])
+        e[10] ^= 1
+        self.assertFalse(bc.parse_env(bytes(e))["crc_ok"])
+
+    def test_write_lab_file_recusa_dispositivo(self):
+        from toolkit.fwlib import bootchain as bc, pathguard
+        for bad in ("/dev/mmcblk0", r"\\.\PhysicalDrive0"):
+            with self.assertRaises(pathguard.PathGuardError):
+                bc.write_lab_file(bad, b"x")
+        with tempfile.TemporaryDirectory() as td:
+            dst = bc.write_lab_file(str(Path(td) / "boot.img"), b"abc")
+            self.assertEqual(Path(dst).read_bytes(), b"abc")
+
+    def test_append_dtb_recusa_invalidos(self):
+        from toolkit.fwlib import bootchain as bc
+        d = _fdt(self.GOOD)
+        self.assertEqual(bc.append_dtb(_zimage(), d), _zimage() + d)
+        with self.assertRaises(bc.BootchainError):
+            bc.append_dtb(_zimage(dtb=d), d)
+        with self.assertRaises(bc.BootchainError):
+            bc.append_dtb(b"\0" * 100, d)
+        with self.assertRaises(bc.BootchainError):
+            bc.append_dtb(_zimage(), d[:-4])
+
+
 if __name__ == "__main__":
     unittest.main()

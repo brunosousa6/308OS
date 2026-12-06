@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ROM 308 OS 7.1 (ADR-010, injeção mínima), parametrizada por receita JSON. Roda em Linux/WSL com e2fsprogs.
-# Uso: rom/inject.sh <receita.json> <system.img original> <saida.img> [raiz_do_projeto]
+# Uso: rom/inject.sh <receita.json> <system.img original> <saida.img> [raiz_do_projeto] [apk]
+#   apk (opcional): caminho do APK que substitui o "src" da receita; o SHA-256 da receita continua obrigatório (outro APK exige outra receita).
 #   raiz_do_projeto: base para resolver "src" relativo da receita (padrão: pasta acima de rom/).
 # O que a receita fornece (nada hardcoded aqui): APK (src + sha256), destino app|priv-app (campo "priv"),
 # propriedades (set_prop) e o SHA-256 esperado do insumo (campo "image.orig_sha256").
@@ -13,6 +14,7 @@
 set -euo pipefail
 RECIPE="$1"; ORIG="$2"; OUT="$3"
 ROOT="${4:-$(cd "$(dirname "$0")/.." && pwd)}"
+APK_ARG="${5:-}"
 
 case "$OUT" in /dev/*) echo "recusado: saída é dispositivo" >&2; exit 2;; esac
 [ -e "$OUT" ] && { echo "recusado: $OUT já existe" >&2; exit 2; }
@@ -55,6 +57,7 @@ with open(os.path.join(work, "props.tsv"), "w") as f:
 PY
 # shellcheck disable=SC1091
 . "$WORK/recipe.env"
+[ -z "$APK_ARG" ] || APK_SRC="$APK_ARG"
 
 if [ "$APK_PRIV" = 1 ]; then DEST_PARENT=/priv-app; MODEL_DIR=/priv-app/Settings; MODEL_APK=/priv-app/Settings/Settings.apk
 else DEST_PARENT=/app; MODEL_DIR=/app/Bluetooth; MODEL_APK=/app/Bluetooth/Bluetooth.apk; fi

@@ -5,7 +5,7 @@ candidata (manifest.json + SHA256SUMS + <img>.sha256). Não escreve nada, não u
 
 Regra de honestidade: o validador só prova INTEGRIDADE DE ARQUIVOS. Restauração por recovery, por FEL/bancada e em unidade sem
 boot NUNCA foi comprovada (docs/recovery/RECOVERY_PLAN.md); por isso R2–R4 saem sempre como "não comprovado", mesmo com todos
-os artefatos íntegros. A numeração R0–R4 daqui (docs/recovery/RECOVERY_CHECKLIST.md) NÃO é a de `recovery.PROCEDURES`/RECOVERY_PLAN.md.
+os artefatos íntegros. A escala R0–R4 é única (definida em docs/recovery/RECOVERY_CHECKLIST.md; RECOVERY_PLAN.md e `recovery.PROCEDURES` seguem a mesma).
 """
 from __future__ import annotations
 

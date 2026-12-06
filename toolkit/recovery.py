@@ -11,19 +11,24 @@ from .fwlib import props as propslib
 
 EXPECTED = {"device": "t3-k2001-nwd", "hardware": "sun8iw11p1", "platform": "t3", "abi": "armeabi-v7a"}
 
+# Escala R0–R4 ÚNICA, definida em docs/recovery/RECOVERY_CHECKLIST.md (RECOVERY_PLAN.md só mapeia falha -> nível).
+# Atualização de MCU não é nível: é PROIBIDA (sem procedimento conhecido).
 PROCEDURES = [
-    {"id": "R0", "name": "Reinstalar APK/launcher 308 OS (camada app)", "risk": "baixo", "status": "disponível",
+    {"id": "R0", "name": "Backup B3 íntegro em 2 cópias (pré-requisito de todos os níveis)", "risk": "baixo", "status": "parcial",
+     "requires": ["backup by-name com SHA-256", "2ª cópia em outro meio (offline)"],
+     "steps": [], "note": "integridade de arquivos NÃO prova restauração"},
+    {"id": "R1", "name": "Reinstalar APK/launcher 308 OS (camada app)", "risk": "baixo", "status": "disponível",
      "requires": ["ADB"], "steps": ["adb uninstall br.os308.shell (ou desativar como HOME em Configurações)"]},
-    {"id": "R1", "name": "Restaurar arquivos de /system a partir de backup de arquivos", "risk": "médio", "status": "bloqueado",
-     "requires": ["ADB root", "backup verificado", "autorização"], "steps": ["remount rw — proibido nesta fase"]},
-    {"id": "R2", "name": "Atualização NWD por pendrive (menu Sistema → Atualização)", "risk": "alto", "status": "não verificado",
-     "requires": ["firmware oficial NWD K2001N com checksum", "procedimento confirmado pelo fabricante"], "steps": []},
-    {"id": "R3", "name": "PhoenixSuit / PhoenixCard (modo FEL ou cartão SD)", "risk": "alto", "status": "não verificado",
-     "requires": ["imagem IMAGEWTY compatível com a placa",
+    {"id": "R2", "name": "Restaurar system pelo recovery NWD (ou atualização oficial por pendrive)", "risk": "alto", "status": "não verificado",
+     "requires": ["R0 comprovado", "recovery acessível (ADB por USB/console; sem Wi-Fi)", "firmware oficial NWD K2001N com checksum ou system.img do backup",
+                  "remount rw via ADB root é PROIBIDO nesta fase (não é rota de recuperação)"], "steps": []},
+    {"id": "R3", "name": "Restaurar eMMC por bancada: FEL/sunxi-fel, PhoenixSuit/PhoenixCard", "risk": "alto", "status": "não verificado",
+     "requires": ["imagem IMAGEWTY compatível com a placa ou backup de partições verificado",
                   "FEL é recurso da família Allwinner (provável; 1f3a:efe8) e depende de acesso a USB OTG e da placa: porta OTG AINDA NÃO identificada nesta central (cabo A–A falhou)",
-                  "ou boot por SD (não verificado)"], "steps": []},
-    {"id": "R4", "name": "Restaurar partições do backup próprio via FEL/sunxi-fel", "risk": "alto", "status": "pesquisa",
-     "requires": ["backup de partições verificado", "FEL funcional (depende de OTG/placa; hoje inacessível)", "procedimento testado em bancada"], "steps": []},
+                  "ou boot por SD (não verificado)", "procedimento testado em bancada (2ª unidade/placa de mesmo SoC)"], "steps": []},
+    {"id": "R4", "name": "Unidade sem boot, sem recovery e sem FEL (inclui falha de MCU)", "risk": "alto", "status": "sem procedimento",
+     "requires": ["R3 comprovado em bancada ou unidade sobressalente idêntica", "documentação do fabricante NWD (inexistente no repositório)",
+                  "atualização de MCU permanece PROIBIDA"], "steps": []},
 ]
 
 

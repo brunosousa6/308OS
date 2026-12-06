@@ -1,0 +1,42 @@
+{
+  "name": "308os-7.1-0.3",
+  "base": "firmware/extracted/S212101",
+  "_label": "IMAGEM CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO",
+  "_comment": "ROM 0.3 (ADR-010): injeção MÍNIMA sobre o system do backup session_20261127_175531 (S212101). Igual à 0.2, mas com o APK 0.5.3-alpha (vc 16) em /system/app (menor privilégio). Nada da NWD é removido, desativado ou substituído (inject.sh recusa qualquer operação além de add_app/set_prop). Atenção: o vc 16 vira o piso de versão do app (ver docs/firmware/ROM71_CANDIDATE_0.3.md). Parâmetro opcional de APK: 5º argumento do inject.sh (o SHA-256 continua a ser conferido contra esta receita).",
+  "image": {
+    "orig_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "orig_manifest": "backups/session_20261127_175531/manifest.json",
+    "build_dir": "firmware/builds/308os-7.1-0.3",
+    "output": "system_308os-7.1-0.3.img"
+  },
+  "operations": [
+    {
+      "op": "add_app",
+      "name": "Os308Shell",
+      "priv": false,
+      "package": "br.os308.shell",
+      "src": "backups/apk/16_launcher_dad8ce6dfa85.apk",
+      "sha256": "dad8ce6dfa85bd040340c653158197befb869d0f9815b1983bed0d4328e1da4b",
+      "versionCode": 16,
+      "versionName": "0.5.3-alpha",
+      "minSdk": 25,
+      "abi": "armeabi-v7a",
+      "signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      }
+    },
+    {
+      "op": "set_prop",
+      "key": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    {
+      "op": "set_prop",
+      "key": "ro.308os.rom",
+      "value": "7.1-0.3"
+    }
+  ]
+}

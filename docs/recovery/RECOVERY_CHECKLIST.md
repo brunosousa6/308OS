@@ -4,16 +4,18 @@
 > Hoje só R0 (integridade de arquivos) e R1 (camada app) têm evidência; **R2, R3 e R4 NÃO foram comprovados**.
 > Este documento não autoriza flash, OTA, FEL, ADB contra a central, remount, setprop nem atualização de MCU.
 
-**Atenção à numeração.** Este checklist usa a escala R0–R4 do laboratório B3. Ela **não** é a de `docs/recovery/RECOVERY_PLAN.md:9-13` e
-`toolkit/recovery.py:PROCEDURES` (lá R0 = app, R1 = /system com boot ok, R2 = recovery, R3 = sem boot/FEL, R4 = MCU). Correspondência:
+**Definição única da escala (vale para RECOVERY_PLAN.md, `toolkit/recovery.py:PROCEDURES` e `toolkit/recovery_lab.py`).** O RECOVERY_PLAN só mapeia falha → nível e referencia esta tabela; as numerações antigas do PLAN (R0 app … R4 MCU) foram abandonadas em 2026-12-06.
 
-| Aqui | Significado | Equivalente no RECOVERY_PLAN |
+| Nível | Significado | Falha que cobre |
 |---|---|---|
-| R0 | backup B3 íntegro em 2 cópias (pré-requisito de tudo) | (sem equivalente; é o pré-requisito da "fase 6") |
-| R1 | reinstalar o app | R0 |
-| R2 | restaurar `system` pelo recovery | R2 (e a rota de rollback da ROM alfa, ADR-010) |
-| R3 | restaurar eMMC por bancada/FEL | R3 / R4 do PROCEDURES (FEL) |
-| R4 | unidade sem boot e sem acesso a recovery/FEL | R3 (sem boot) sem rota comprovada; R4 = MCU permanece **proibido** |
+| R0 | backup B3 íntegro em 2 cópias (pré-requisito de tudo; não é "recuperação") | — |
+| R1 | reinstalar o app (camada app, ADB) | app trava como HOME |
+| R2 | restaurar `system` pelo recovery NWD | /system alterado; boot quebrado com recovery acessível |
+| R3 | restaurar eMMC por bancada/FEL (sunxi-fel, PhoenixSuit) | sem boot |
+| R4 | unidade sem boot, sem recovery e sem FEL | sem rota comprovada |
+| (fora da escala) | atualização/restauração de MCU | **PROIBIDA**, sem procedimento conhecido |
+
+Restaurar arquivo de `/system` por ADB root exige remount rw: proibido nesta fase e **não** é nível de recuperação.
 
 Classes de fato: **confirmado** / **provável** / **não verificado**; "comprovado" = exercitado com resultado registrado; "NÃO COMPROVADO" = nunca exercitado.
 
