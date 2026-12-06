@@ -64,4 +64,12 @@ interface IAaEngine {
      * hold=false: cancela a retenção ("aa=resumed;hold=off"). SÍNCRONO e LENTO: chamar fora da thread principal.
      */
     String prepareForUpdate(boolean hold, long timeoutMs);
+
+    // ---- v5 (0.6.0: modos de apresentação). Método NOVO ao FIM; EngineState.PROTOCOL_VERSION = 5. ----
+    /**
+     * Estratégia da sessão sem Surface (EngineState.SURFACELESS_*): OFF = o handshake espera a Surface do Shell (tela cheia);
+     * RELEASE_FOCUS/KEEP_FOCUS = lê o telefone sem Surface (áudio, mídia e navegação vivos) e não pede a tela ao Shell. O Shell envia
+     * antes do connectUsb e a cada (re)ligação ao :aa. oneway.
+     */
+    oneway void setSurfaceless(int strategy);
 }

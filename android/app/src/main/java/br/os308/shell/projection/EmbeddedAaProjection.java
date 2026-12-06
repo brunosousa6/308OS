@@ -38,6 +38,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
         /** SÍNCRONO (dentro de surfaceDestroyed). */
         void detachSurface();
         void sendTouches(int action, int actionIndex, int[] ids, float[] xs, float[] ys, int count);
+        /** 0.6.0: estratégia da sessão sem Surface (EngineState.SURFACELESS_*); o :aa a guarda para o próximo handshake. */
+        default void setSurfaceless(int strategy) { }
     }
 
     /** Pedidos do motor ao Shell, sempre na thread principal. */
@@ -85,6 +87,11 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private int suspendMask;
     private volatile String navAction = "", navRoad = "";
     private volatile int navDistance = -1;
+    /** Estratégia sem Surface a enviar ao :aa (0 = legado: o handshake espera a Surface). Definida pelo modo de apresentação. */
+    private volatile int surfaceless;
+    private volatile String mediaTitle = "", mediaArtist = "";
+    private volatile int mediaDuration = -1, mediaPosition = -1, mediaState;
+    private final java.util.concurrent.CopyOnWriteArrayList<Runnable> infoListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public EmbeddedAaProjection(Engine engine) { this(engine, new SystemTiming()); }
 
@@ -102,6 +109,33 @@ public final class EmbeddedAaProjection extends BaseProjection {
     public Engine engine() { return engine; }
 
     public void setEvents(Events e) { events = e; }
+
+    /**
+     * Modo de apresentação (0.6.0): estratégia sem Surface (EngineState.SURFACELESS_*). Vale já se o Binder está ligado; senão sai
+     * em onBound()/connect(), SEMPRE antes do connectUsb (o :aa pode ter morrido e sido recriado).
+     */
+    public void setSurfaceless(int strategy) {
+        surfaceless = strategy;
+        if (engine.bound()) engine.setSurfaceless(strategy);
+    }
+    public int surfaceless() { return surfaceless; }
+
+    /**
+     * A sessão acabou (queda, replug, Desconectar, morte do :aa): a próxima nasce no modo escolhido. Roda aqui, na máquina de estados
+     * do backend (main, viva com a Activity pausada), porque o :aa reconecta sozinho com backoff e precisa da estratégia certa antes
+     * disso: com a estratégia de tela cheia ele esperaria uma Surface que ninguém entrega (sem áudio).
+     */
+    private void resyncPresentation(boolean engineAlive) {
+        AaModeController c = AaModeController.get();
+        c.onSessionEnded();
+        surfaceless = c.engineStrategy();
+        if (engineAlive && engine.bound()) engine.setSurfaceless(surfaceless);
+    }
+
+    /** Mídia/navegação mudou (main). Ouvintes leves: o cartão da Home e a tela Auto só repintam texto. */
+    public void addInfoListener(Runnable r) { infoListeners.addIfAbsent(r); }
+    public void removeInfoListener(Runnable r) { infoListeners.remove(r); }
+    private void notifyInfo() { for (Runnable r : infoListeners) r.run(); }
 
     public synchronized boolean refresh() {
         if (!engine.present()) {
@@ -133,6 +167,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
             wantReconnectBind = true;   // connectUsb() sai em onBound()
         } else {
             if (!wantReconnectBind) releasePendingEngineHold();   // ligação ainda em curso: a liberação sai em onBound()
+            engine.setSurfaceless(surfaceless);
             engine.connectUsb();
         }
         if (s != State.CONNECTING) set(State.CONNECTING, "Ligando ao motor Android Auto (:aa)...");
@@ -220,6 +255,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         wantReconnectBind = false;
         awaitingSurface = false;
         if (engine.bound()) engine.disconnect();
+        resyncPresentation(true);
         set(State.DISCONNECTED, "Sessão encerrada pelo Shell. O motor continua ligado até trocar de projeção.");
     }
 
@@ -245,9 +281,10 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (desired) {
             long now = timing.now();
             if (AaUpdateHold.isHeld(now)) blockedByHold(now);   // a retenção começou durante a ligação do Binder
-            else { releasePendingEngineHold(); engine.connectUsb(); }
+            else { releasePendingEngineHold(); engine.setSurfaceless(surfaceless); engine.connectUsb(); }
         }
         if (reverse) engine.suspendForReverse(true);   // ré já ativa antes de ligar
+        engine.setSurfaceless(surfaceless);   // também sem connectUsb pendente (religação do Binder com sessão já pedida)
     }
 
     public synchronized void onEngineState(int st, String reason) {
@@ -266,6 +303,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
                 break;
             case ST_ERROR:
                 awaitingSurface = false;
+                resyncPresentation(true);
                 set(State.FAILED, r.isEmpty() ? "Falha no motor Android Auto." : r);
                 break;
             default:   // IDLE
@@ -273,7 +311,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
                 if (AaUpdateHold.isHeld(timing.now()) && (cur == State.CONNECTED || cur == State.CONNECTING)) {
                     desired = false;   // sessão encerrada pela preparação: o motor não tenta de novo enquanto a retenção vale
                     set(State.DISCONNECTED, AaUpdateHold.message(AaUpdateHold.remainingMs(timing.now())));
-                } else if (cur == State.CONNECTED) { desired = false; set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r); }
+                } else if (cur == State.CONNECTED) { desired = false; resyncPresentation(true); set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r); }
                 else if (desired) set(State.CONNECTING, r.isEmpty() ? "Aguardando o telefone (USB)..." : r + " (tentando de novo)");
                 else if (cur == State.CONNECTING) set(State.DISCONNECTED, r.isEmpty() ? "Sessão terminou." : r);
         }
@@ -302,9 +340,35 @@ public final class EmbeddedAaProjection extends BaseProjection {
         navAction = action == null ? "" : action;
         navDistance = distanceMeters;
         navRoad = road == null ? "" : road;
+        notifyInfo();
     }
 
-    public void onEngineNavigationEnded() { navAction = ""; navRoad = ""; navDistance = -1; }
+    public void onEngineNavigationEnded() { navAction = ""; navRoad = ""; navDistance = -1; notifyInfo(); }
+
+    /** Agora tocando no telefone (callback v5). Sem capa; posição ~1 Hz. durationSec/positionSec = -1 quando desconhecidos. */
+    public void onEngineMedia(String title, String artist, int durationSec, int positionSec, int state) {
+        if (!engine.bound()) return;   // callback tardio de um :aa que já morreu
+        mediaTitle = title == null ? "" : title;
+        mediaArtist = artist == null ? "" : artist;
+        mediaDuration = durationSec;
+        mediaPosition = positionSec;
+        mediaState = state;
+        notifyInfo();
+    }
+
+    public String mediaTitle() { return mediaTitle; }
+    public String mediaArtist() { return mediaArtist; }
+    public int mediaDuration() { return mediaDuration; }
+    public int mediaPosition() { return mediaPosition; }
+    /** EngineState.MEDIA_*: 1 = tocando, 2 = pausado, 0 = desconhecido. */
+    public int mediaState() { return mediaState; }
+    /** Sessão de pé? (cartão da Home: só mostra mídia/navegação conectado). */
+    public boolean sessionLive() { return state() == State.CONNECTED; }
+
+    private void clearInfo() {
+        mediaTitle = ""; mediaArtist = ""; mediaDuration = -1; mediaPosition = -1; mediaState = 0;
+        navAction = ""; navRoad = ""; navDistance = -1;
+    }
 
     /** O :aa morreu (Binder morto/serviço desconectado): volta à Home sem crash; o Binder é religado em connect(). */
     public void onEngineDied() {
@@ -315,6 +379,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
             wantReconnectBind = false;
             awaitingSurface = false;
             suspendMask = 0;
+            clearInfo();
+            if (wasLive) resyncPresentation(false);   // o :aa morreu: onBound() reenvia a estratégia antes do connectUsb
             engine.unbind();
             if (wasLive) set(State.DISCONNECTED, "O motor Android Auto (:aa) encerrou. Toque em Conectar para religar.");
         }
@@ -354,6 +420,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     public void sendKey(int code) { if (state() == State.CONNECTED && !isSuspended()) engine.sendKey(code); }
+
+    /** Tecla de mídia (anterior/tocar-pausar/próxima) do cartão da Home: vale minimizado, sem Surface. */
+    public void sendMediaKey(int code) { sendKey(code); }
 
     public void setNightMode(String mode) { if (engine.bound()) engine.setNightMode(mode); }
 

@@ -40,6 +40,20 @@ public final class Prefs implements KeyValueStore.Writable {
     /** Modo leve: sem transições nem pista animada. */
     public boolean aaAutoConnect() { return getBool(br.os308.shell.projection.AaAutoConnect.KEY, true); }
 
+    // Modo de apresentação do Android Auto (0.6.0): padrão MINIMIZADO; a sessão nasce neste modo (ver AaModeController)
+    public String aaMode() { return getString(br.os308.shell.projection.AaModeController.KEY_MODE, br.os308.shell.projection.AaMode.MINIMIZED.id); }
+    public void setAaMode(String id) { putString(br.os308.shell.projection.AaModeController.KEY_MODE, br.os308.shell.projection.AaMode.fromId(id).id); }
+    public boolean aaSplitInverted() { return getBool(br.os308.shell.projection.AaModeController.KEY_SPLIT_INVERTED, false); }
+    public void setAaSplitInverted(boolean v) { putBool(br.os308.shell.projection.AaModeController.KEY_SPLIT_INVERTED, v); }
+    /** Chave alternativa (campo): "keep" mantém o foco de vídeo no minimizado; padrão "release". */
+    public String aaMinFocus() { return getString(br.os308.shell.projection.AaModeController.KEY_FOCUS, "release"); }
+    /** Chave alternativa (campo): "scale" usa letterbox escalado no dividido; padrão "crop". */
+    public String aaSplitFit() { return getString(br.os308.shell.projection.AaModeController.KEY_SPLIT_FIT, "crop"); }
+    /** Carrega as preferências do AA no controlador de modo (não altera o modo de uma sessão em curso). */
+    public void applyAaMode() {
+        br.os308.shell.projection.AaModeController.get().configure(aaMode(), aaSplitInverted(), aaMinFocus(), aaSplitFit());
+    }
+
     public boolean lightEffects() { return getBool("effects_light", false); }
     public void setLightEffects(boolean l) { putBool("effects_light", l); }
 

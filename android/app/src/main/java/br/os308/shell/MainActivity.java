@@ -86,11 +86,27 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
     private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
         @Override public void raiseProjection() {
-            // não rouba a tela de quem usa outra: só da Home (ou já na Auto); nas demais a projeção aparece ao abrir Auto
-            if (br.os308.shell.projection.AaAutoConnect.shouldRaise(currentKey) && !"auto".equals(currentKey)) show("auto");
+            // não rouba a tela de quem usa outra: só da Home (ou já na Auto); nas demais a projeção aparece ao abrir Auto.
+            // Minimizado (padrão, 0.6.0): nunca traz a tela; o usuário abre pelo cartão da Home (Dividir/Abrir).
+            if (br.os308.shell.projection.AaModeController.get().mayRaise(currentKey) && !"auto".equals(currentKey)) show("auto");
         }
-        @Override public void goHome() { if ("auto".equals(currentKey)) show("home"); }
+        @Override public void goHome() {
+            // "Sair" no AA: fecha a projeção e a sessão segue minimizada (áudio/mídia/navegação continuam)
+            br.os308.shell.projection.AaModeController.get().setMode(br.os308.shell.projection.AaMode.MINIMIZED);
+            applyAaStrategy();
+            if ("auto".equals(currentKey)) show("home");
+        }
     };
+    /** O estado do motor saiu de CONNECTING/CONNECTED: a próxima sessão volta ao modo escolhido (replug, queda, desconectar). */
+    private final br.os308.shell.projection.ProjectionBackend.Listener aaSessionWatch = (st, d) -> {
+        if (st == br.os308.shell.projection.ProjectionBackend.State.CONNECTED || st == br.os308.shell.projection.ProjectionBackend.State.CONNECTING) return;
+        runOnUiThread(() -> {
+            br.os308.shell.projection.AaModeController.get().onSessionEnded();
+            applyAaStrategy();
+            if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();
+        });
+    };
+    private EmbeddedAaProjection aaWatched;
     private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
     private String currentKey = "home";
     private TextView clock, outside, simBadge, notifCount, brand;
@@ -432,6 +448,31 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
     }
 
+    /** Envia ao :aa a estratégia sem Surface do modo atual (minimizado = sem Surface; os demais = handshake legado). */
+    public void applyAaStrategy() {
+        EmbeddedAaProjection e = ProjectionHub.get(this, prefs).embedded();
+        if (e != null) e.setSurfaceless(br.os308.shell.projection.AaModeController.get().engineStrategy());
+    }
+
+    /** Conectar manual na tela Auto: o usuário pediu a projeção (minimizado abre em tela cheia); chamado ANTES do connect. */
+    public void aaManualStart() {
+        prefs.applyAaMode();
+        br.os308.shell.projection.AaModeController.get().onManualSessionStart();
+        applyAaStrategy();
+    }
+
+    /**
+     * Botões Dividir / Abrir / Minimizar (cartão da Home, tela Auto). Dividido e tela cheia vivem na tela Auto; minimizar volta à
+     * Home. A SESSÃO nunca é encerrada por aqui: só a interface (Surface) vai e vem.
+     */
+    public void setAaMode(br.os308.shell.projection.AaMode m) {
+        br.os308.shell.projection.AaModeController.get().setMode(m);
+        applyAaStrategy();
+        if (m == br.os308.shell.projection.AaMode.MINIMIZED) { if ("auto".equals(currentKey)) show("home"); }
+        else if (!"auto".equals(currentKey)) show("auto");
+        else if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();   // já na Auto: novo layout
+    }
+
     /** Projeção do AA em tela cheia: sem barras do Shell (as do sistema já ficam sempre escondidas). */
     public void setAaFullscreen(boolean on) {
         setChromeVisible(!on);
@@ -557,6 +598,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         AaAutoConnect ac = AaAutoConnect.get();
         if (AaAutoConnect.shouldConnect(true, prefs.aaAutoConnect(), ac.manualOff(), e.state(), usbEvent)) {
             ensureAaMic();
+            br.os308.shell.projection.AaModeController.get().onAutoSessionStart();   // a sessão nasce no modo escolhido
+            applyAaStrategy();
             e.connect();
         }
     }
@@ -586,7 +629,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         MediaHub.get(this).start();
         br.os308.shell.media.BtAutoReconnect.get().start(MediaHub.get(this).control(), new br.os308.shell.media.BtDevicePrefs(prefs));   // idempotente
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
-        if (aa != null) aa.setEvents(aaEvents);
+        if (aa != null) { aa.setEvents(aaEvents); aaWatched = aa; aa.addListener(aaSessionWatch); }
+        prefs.applyAaMode();
         UsbPresence.get(this).attach(aaUsb);   // entrega já o modo atual; só reage a plug novo
         autoConnectEmbedded(false);
         ProjectionHub.get(this, prefs).active().onReturnedToShell();   // voltou de um receptor externo: estado dele é desconhecido
@@ -606,6 +650,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         alerts.onPause();
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         if (aa != null) aa.setEvents(null);
+        if (aaWatched != null) { aaWatched.removeListener(aaSessionWatch); aaWatched = null; }
         UsbPresence.get(this).detach(aaUsb);
         // MediaHub NÃO é parado aqui: como HOME, o 308 OS pausa sempre que um app NWD abre; o título BT (ID3) não é
         // sticky e pedir reenvio é proibido (ADR-007), então o receiver fica vivo enquanto o processo existir.

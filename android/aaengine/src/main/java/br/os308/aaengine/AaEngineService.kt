@@ -69,6 +69,19 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     @Volatile private var destroyed = false
     @Volatile private var night = false
     @Volatile private var suspendMask = 0
+    /** 0.6.0: estratégia da sessão sem Surface (EngineState.SURFACELESS_*), definida pelo Shell antes do connectUsb. */
+    @Volatile private var surfaceless = EngineState.SURFACELESS_OFF
+    /** Só sob [lock]: o startReading() do handshake já foi disparado nesta sessão (Surface tardia não o repete). */
+    private var readStarted = false
+    /** Supressão do foco de vídeo do modo minimizado (token do CommManager.deviceVideoControl); monitor próprio, nunca sob [lock]. */
+    private val suppressLock = Any()
+    private var videoSuppression: com.andrerinas.openheadunit.device.VideoSuppression? = null
+    private val mediaThrottle = MediaThrottle()
+    @Volatile private var mediaTitle = ""
+    @Volatile private var mediaArtist = ""
+    @Volatile private var mediaDuration = -1
+    @Volatile private var mediaPosition = -1
+    @Volatile private var mediaState = EngineState.MEDIA_UNKNOWN
     private val updateHold get() = UpdateHold.shared   // do PROCESSO: sobrevive a stopSelf/recriação do serviço
     /** Durante prepareForUpdate o serviço NÃO pode dar stopSelf: um bind sem AUTO_CREATE não o mantém vivo e o onDestroy correria com o teardown. */
     @Volatile private var preparing = false
@@ -83,7 +96,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun onMinimizeToHome() = broadcast { it.onHomeRequested(EngineState.HOME_LAUNCHER) }
         override fun onReturnToAppHome() = broadcast { it.onHomeRequested(EngineState.HOME_APP) }
         override fun onRequestNightModeUpdate() = sendNight()
-        override fun onProjectionRequested() = broadcast { it.onProjectionRequested() }
+        override fun onProjectionRequested() {
+            // modo sem Surface (minimizado): o telefone pedir foco de vídeo não traz a tela do Shell; o usuário abre quando quiser
+            if (SurfacelessPolicy.forwardPhoneProjectionRequest(surfaceless)) broadcast { it.onProjectionRequested() }
+        }
         override fun onNavigationUpdate(actionText: String, distanceMeters: Int, road: String) =
             broadcast { it.onNavigation(actionText, distanceMeters, road) }
         override fun onNavigationEnded() = broadcast { it.onNavigationEnded() }
@@ -97,7 +113,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun registerCallback(cb: IAaEngineCallback?) {
             cb ?: return
             callbacks.register(cb)
-            try { cb.onState(engineState, engineReason); cb.onSuspended(suspendMask) } catch (_: RemoteException) {}
+            try {
+                cb.onState(engineState, engineReason); cb.onSuspended(suspendMask)
+                if (mediaTitle.isNotEmpty() || mediaState != EngineState.MEDIA_UNKNOWN) cb.onMedia(mediaTitle, mediaArtist, mediaDuration, mediaPosition, mediaState)
+            } catch (_: RemoteException) {}
         }
 
         override fun unregisterCallback(cb: IAaEngineCallback?) { cb?.let { callbacks.unregister(it) } }
@@ -143,6 +162,16 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun resetDspStats() = MediaDsp.shared.resetMeters()
 
         override fun prepareForUpdate(hold: Boolean, timeoutMs: Long): String = doPrepareForUpdate(hold, timeoutMs)
+
+        override fun setSurfaceless(strategy: Int) {
+            surfaceless = if (strategy == EngineState.SURFACELESS_RELEASE_FOCUS || strategy == EngineState.SURFACELESS_KEEP_FOCUS) strategy
+                else EngineState.SURFACELESS_OFF
+            AppLog.i("$TAG: sessão sem Surface = $surfaceless")
+            scope.launch {
+                if (!SurfacelessPolicy.enabled(surfaceless) && synchronized(lock) { surface == null }) unsuppressVideo()
+                kickSurfaceless()
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -159,6 +188,33 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         usbReceiver = UsbReceiver(this).also { registerReceiver(it, UsbReceiver.createFilter()) }
         permReceiver = UsbReceiver(this).also { registerReceiver(it, UsbReceiver.createPermissionFilter()) }
         observeConnection()
+        wireMedia()
+    }
+
+    /** Mídia do telefone (título/artista/posição) para o cartão da Home; sem capa. Os callbacks chegam na main (CommManager). */
+    private fun wireMedia() {
+        comm.onAaMediaMetadata = { meta, _ ->
+            mediaTitle = meta.song ?: ""
+            mediaArtist = meta.artist ?: ""
+            mediaDuration = if (meta.hasDurationSeconds()) meta.durationSeconds else -1
+            publishMedia()
+        }
+        comm.onAaPlaybackStatus = { st, _ ->
+            mediaState = MediaStateMap.of(st.state.number)
+            mediaPosition = if (st.hasPlaybackSeconds()) st.playbackSeconds else -1
+            publishMedia()
+        }
+    }
+
+    private fun publishMedia() {
+        if (!mediaThrottle.shouldSend(SystemClock.elapsedRealtime(), mediaTitle, mediaState)) return
+        broadcast { it.onMedia(mediaTitle, mediaArtist, mediaDuration, mediaPosition, mediaState) }
+    }
+
+    private fun clearMedia() {
+        mediaTitle = ""; mediaArtist = ""; mediaDuration = -1; mediaPosition = -1; mediaState = EngineState.MEDIA_UNKNOWN
+        mediaThrottle.reset()
+        broadcast { it.onMedia("", "", -1, -1, EngineState.MEDIA_UNKNOWN) }
     }
 
     override fun onDestroy() {
@@ -166,6 +222,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         desired = false
         updateForeground()
         AaHost.listener = null
+        unsuppressVideo()
+        comm.onAaMediaMetadata = null
+        comm.onAaPlaybackStatus = null
         reconnect.cancel()
         usbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         permReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
@@ -358,20 +417,17 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                 reconnect.onStateChanged()
                 if (st === initial) return@collect
                 when (st) {
-                    is CommManager.ConnectionState.Connecting -> setState(EngineState.CONNECTING, "Abrindo o telefone (USB)")
+                    is CommManager.ConnectionState.Connecting -> {
+                        synchronized(lock) { readStarted = false }   // sessão nova: o startReading do handshake volta a valer
+                        setState(EngineState.CONNECTING, "Abrindo o telefone (USB)")
+                    }
                     is CommManager.ConnectionState.Connected -> {
                         setState(EngineState.CONNECTING, "Handshake com o telefone")
                         launchIo { comm.startHandshake() }
                     }
                     is CommManager.ConnectionState.StartingTransport -> setState(EngineState.CONNECTING, "Handshake com o telefone")
                     is CommManager.ConnectionState.HandshakeComplete -> {
-                        HeadUnitScreenConfig.lockResolution()
-                        val ready = synchronized(lock) { surface != null }
-                        if (ready) launchIo { comm.startReading() }
-                        else {
-                            setState(EngineState.CONNECTING, "Aguardando a tela do Shell")
-                            broadcast { it.onProjectionRequested() }   // o Shell mostra a AutoScreen e entrega a Surface
-                        }
+                        handshakeComplete()
                     }
                     is CommManager.ConnectionState.TransportStarted -> {
                         attempt = 0
@@ -379,8 +435,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                         setState(EngineState.RUNNING, "")
                         sendNight()
                         requestVideoOnSurface()
+                        focusWithoutSurface()
                     }
-                    is CommManager.ConnectionState.Error -> setState(EngineState.ERROR, st.message)
+                    is CommManager.ConnectionState.Error -> { synchronized(lock) { readStarted = false }; unsuppressVideo(); setState(EngineState.ERROR, st.message) }
                     is CommManager.ConnectionState.Disconnected -> onEnded(st)
                 }
             }
@@ -391,8 +448,68 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         scope.launch(Dispatchers.IO) { try { block() } catch (e: Exception) { AppLog.e("AaEngineService: ${e.message}", e) } }
     }
 
+    /** HandshakeComplete: trava a resolução e lê o telefone (com Surface, ou sem ela no modo sem Surface), ou pede a tela ao Shell. */
+    private fun handshakeComplete() {
+        val hasSurface = synchronized(lock) { surface != null }
+        // 0.6.0: sem Surface o discovery precisa da geometria inicializada (o doAttach não rodou): mesma init do doAttach
+        if (SurfacelessPolicy.needsGeometryInit(hasSurface, surfaceless, HeadUnitScreenConfig.isResolutionLocked)) {
+            HeadUnitScreenConfig.init(this, resources.displayMetrics, app.settings)
+        }
+        HeadUnitScreenConfig.lockResolution()
+        if (SurfacelessPolicy.suppressVideoFocus(hasSurface, surfaceless)) suppressVideo()
+        if (SurfacelessPolicy.startReadingAtHandshake(hasSurface, surfaceless)) startReadingOnce()
+        else if (SurfacelessPolicy.askShellForProjection(hasSurface, surfaceless)) {
+            setState(EngineState.CONNECTING, "Aguardando a tela do Shell")
+            broadcast { it.onProjectionRequested() }   // o Shell mostra a AutoScreen e entrega a Surface
+        }
+    }
+
+    /** O Shell passou para o modo sem Surface com o handshake já parado esperando a tela (ex.: minimizar durante a conexão). */
+    private fun kickSurfaceless() {
+        if (!SurfacelessPolicy.enabled(surfaceless) || destroyed) return
+        if (comm.connectionState.value !is CommManager.ConnectionState.HandshakeComplete) return
+        handshakeComplete()
+    }
+
+    private fun suppressVideo() {
+        synchronized(suppressLock) {
+            if (videoSuppression != null) return
+            videoSuppression = comm.deviceVideoControl.acquireSuppression("308os: AA minimizado (sem Surface)")
+        }
+        AppLog.i("$TAG: foco de vídeo suprimido (sem Surface): NATIVE após o setup; áudio/mídia/navegação seguem")
+    }
+
+    private fun unsuppressVideo() {
+        val t = synchronized(suppressLock) { videoSuppression.also { videoSuppression = null } } ?: return
+        t.release()
+        AppLog.i("$TAG: foco de vídeo liberado para o Shell")
+    }
+
+    /** startReading() uma única vez por sessão (Surface tardia e handshake sem Surface não o repetem). */
+    private fun startReadingOnce() {
+        val go = synchronized(lock) { if (readStarted) false else { readStarted = true; true } }
+        if (go) launchIo { comm.startReading() }
+    }
+
+    /**
+     * Sessão sem Surface em RUNNING. Padrão (RELEASE): a supressão já está ativa; reenvia o NATIVE (o AapTransport guarda só o
+     * último foco e o emite depois do Config do sink de vídeo, que ainda não houve: o TransportStarted vem ANTES do discovery).
+     * Alternativa (KEEP): concede o foco e o decoder descarta os quadros (sem Surface não há MediaCodec). Ao abrir, doAttach manda
+     * gain=true e pede o quadro-chave.
+     */
+    private fun focusWithoutSurface() {
+        val (noSurface, strategy) = synchronized(lock) { (surface == null) to surfaceless }
+        if (SurfacelessPolicy.suppressVideoFocus(!noSurface, strategy)) {
+            comm.send(VideoFocusEvent(gain = false, unsolicited = false))
+        } else if (SurfacelessPolicy.keepVideoFocusAtRunning(!noSurface, strategy)) {
+            comm.send(VideoFocusEvent(gain = true, unsolicited = true))
+        }
+    }
+
     private fun onEnded(st: CommManager.ConnectionState.Disconnected) {
-        synchronized(lock) { touch.recognise() }
+        synchronized(lock) { touch.recognise(); readStarted = false }
+        unsuppressVideo()   // a supressão é por sessão: a próxima (com Surface) não pode herdá-la
+        clearMedia()
         if (st.isUserExit) desired = false
         if (suspendMask != 0) { suspendMask = 0; broadcast { it.onSuspended(0) } }
         setState(EngineState.IDLE, if (st.isUserExit) "Sessão encerrada" else "Sessão terminou")
@@ -468,14 +585,19 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
     // ---- vídeo -----------------------------------------------------------------------------------------------------------
 
-    private fun doAttach(s: Surface, w: Int, h: Int) = synchronized(lock) {
+    private fun doAttach(s: Surface, w: Int, h: Int) {
+        unsuppressVideo()   // 0.6.0: a interface voltou; o gain=true abaixo não pode ser derrubado pela supressão do minimizado
+        attachLocked(s, w, h)
+    }
+
+    private fun attachLocked(s: Surface, w: Int, h: Int) = synchronized(lock) {
         surface = s; surfaceW = w; surfaceH = h
         val dec = app.videoDecoder
         if (!HeadUnitScreenConfig.isResolutionLocked) HeadUnitScreenConfig.init(this, resources.displayMetrics, app.settings)
         val moved = HeadUnitScreenConfig.updateSurfaceDimensions(w, h)
         dec.setSurface(s, VideoSurfaceKind.DIRECT_DISPLAY)
         when (comm.connectionState.value) {
-            is CommManager.ConnectionState.HandshakeComplete -> launchIo { comm.startReading() }
+            is CommManager.ConnectionState.HandshakeComplete -> startReadingOnce()
             is CommManager.ConnectionState.TransportStarted -> {
                 if (suspendMask == 0) {
                     if (moved) reannounceMargins()
@@ -579,7 +701,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         if (before == 0) comm.pauseForSleep()
         else if (suspendMask == 0) synchronized(lock) {
             surface?.let { s -> app.videoDecoder.setSurface(null); app.videoDecoder.setSurface(s, VideoSurfaceKind.DIRECT_DISPLAY) }
-            comm.retakeVideoFocusForKeyframe()
+            // 0.6.0: minimizado (sem Surface) não devolve o foco de vídeo: não há onde mostrá-lo
+            if (SurfacelessPolicy.retakeVideoFocusOnResume(surface != null, surfaceless)) comm.retakeVideoFocusForKeyframe()
         }
     }
 

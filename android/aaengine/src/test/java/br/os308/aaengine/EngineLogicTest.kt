@@ -35,7 +35,7 @@ class EngineLogicTest {
     @Test fun estadosDistintosEProtocoloV3() {
         val s = listOf(EngineState.IDLE, EngineState.CONNECTING, EngineState.RUNNING, EngineState.ERROR)
         assertEquals(s.size, s.toSet().size)
-        assertEquals(4, EngineState.PROTOCOL_VERSION)
+        assertEquals(5, EngineState.PROTOCOL_VERSION)
         assertEquals(0, EngineState.SUSPEND_REVERSE and EngineState.SUSPEND_CALL)
         assertEquals(0, EngineState.HOME_APP)
         assertEquals(1, EngineState.HOME_LAUNCHER)
@@ -83,4 +83,60 @@ class EngineLogicTest {
         th.join(2000)
     }
 
+
+    // ---- 0.6.0: sessão sem Surface (modo minimizado) ----
+    @Test fun semSurfaceLegadoEsperaATela() {
+        val off = EngineState.SURFACELESS_OFF
+        assertFalse(SurfacelessPolicy.startReadingAtHandshake(false, off))
+        assertTrue(SurfacelessPolicy.askShellForProjection(false, off))
+        assertTrue(SurfacelessPolicy.startReadingAtHandshake(true, off))
+        assertFalse(SurfacelessPolicy.askShellForProjection(true, off))
+        assertTrue(SurfacelessPolicy.forwardPhoneProjectionRequest(off))
+    }
+
+    @Test fun semSurfaceLeEPedeNadaAoShell() {
+        for (st in intArrayOf(EngineState.SURFACELESS_RELEASE_FOCUS, EngineState.SURFACELESS_KEEP_FOCUS)) {
+            assertTrue(SurfacelessPolicy.startReadingAtHandshake(false, st))
+            assertFalse(SurfacelessPolicy.askShellForProjection(false, st))
+            assertFalse(SurfacelessPolicy.forwardPhoneProjectionRequest(st))
+            assertTrue(SurfacelessPolicy.needsGeometryInit(false, st, false))
+            assertFalse(SurfacelessPolicy.needsGeometryInit(false, st, true))
+            assertFalse(SurfacelessPolicy.needsGeometryInit(true, st, false))
+        }
+    }
+
+    @Test fun focoDeVideoSuprimidoSoNoPadraoSemSurface() {
+        assertTrue(SurfacelessPolicy.suppressVideoFocus(false, EngineState.SURFACELESS_RELEASE_FOCUS))
+        assertFalse(SurfacelessPolicy.suppressVideoFocus(false, EngineState.SURFACELESS_KEEP_FOCUS))
+        assertFalse(SurfacelessPolicy.suppressVideoFocus(true, EngineState.SURFACELESS_RELEASE_FOCUS))
+        assertFalse(SurfacelessPolicy.suppressVideoFocus(false, EngineState.SURFACELESS_OFF))
+        assertTrue(SurfacelessPolicy.keepVideoFocusAtRunning(false, EngineState.SURFACELESS_KEEP_FOCUS))
+        assertFalse(SurfacelessPolicy.keepVideoFocusAtRunning(true, EngineState.SURFACELESS_KEEP_FOCUS))
+        assertFalse(SurfacelessPolicy.keepVideoFocusAtRunning(false, EngineState.SURFACELESS_RELEASE_FOCUS))
+    }
+
+    @Test fun saidaDaReSemSurfaceNaoDevolveFocoDeVideo() {
+        assertFalse(SurfacelessPolicy.retakeVideoFocusOnResume(false, EngineState.SURFACELESS_RELEASE_FOCUS))
+        assertTrue(SurfacelessPolicy.retakeVideoFocusOnResume(true, EngineState.SURFACELESS_RELEASE_FOCUS))
+        assertTrue(SurfacelessPolicy.retakeVideoFocusOnResume(false, EngineState.SURFACELESS_KEEP_FOCUS))
+        assertTrue(SurfacelessPolicy.retakeVideoFocusOnResume(false, EngineState.SURFACELESS_OFF))   // legado intacto
+    }
+
+    @Test fun estadoDeMidiaMapeado() {
+        assertEquals(EngineState.MEDIA_PLAYING, MediaStateMap.of(2))
+        assertEquals(EngineState.MEDIA_PAUSED, MediaStateMap.of(3))
+        assertEquals(EngineState.MEDIA_PAUSED, MediaStateMap.of(1))
+        assertEquals(EngineState.MEDIA_UNKNOWN, MediaStateMap.of(0))
+    }
+
+    @Test fun posicaoDeMidiaEspacadaMasMudancasPassam() {
+        val t = MediaThrottle(1000L)
+        assertTrue(t.shouldSend(0, "A", 1))
+        assertFalse(t.shouldSend(300, "A", 1))
+        assertTrue(t.shouldSend(1000, "A", 1))
+        assertTrue(t.shouldSend(1100, "A", 2))     // estado mudou: passa
+        assertTrue(t.shouldSend(1200, "B", 2))     // faixa mudou: passa
+        t.reset()
+        assertTrue(t.shouldSend(1250, "B", 2))
+    }
 }

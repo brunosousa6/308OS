@@ -13,4 +13,9 @@ oneway interface IAaEngineCallback {
     /** Navegação curva a curva do telefone; distanceMeters = -1 quando desconhecida. */
     void onNavigation(String actionText, int distanceMeters, String road);
     void onNavigationEnded();
+    /**
+     * Agora tocando no telefone (v5). state = EngineState.MEDIA_*; durationSec/positionSec = -1 quando desconhecidos. Posição limitada
+     * a ~1 Hz; sem capa do álbum (limite de ~1 MB da transação).
+     */
+    void onMedia(String title, String artist, int durationSec, int positionSec, int state);
 }

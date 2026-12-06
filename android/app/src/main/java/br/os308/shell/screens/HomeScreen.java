@@ -50,6 +50,9 @@ public final class HomeScreen extends Screen {
     private final Runnable autoStateTick = this::updateAutoState;
     private boolean shown;
     private br.os308.shell.projection.EmbeddedAaProjection watched;   // backend em que o ouvinte abaixo está registrado
+    private br.os308.shell.widget.AaHomeCard aaCard;   // 0.6.0: cartão do AA (estado, navegação, mídia, Dividir/Abrir)
+    private View navCardView;
+    private final Runnable infoTick = () -> { uiHandler.removeCallbacks(autoStateTick); uiHandler.post(autoStateTick); };
     // O estado do motor pode mudar fora da thread principal: sempre reposta no Handler principal (coalescendo)
     private final br.os308.shell.projection.ProjectionBackend.Listener aaListener = (st, d) -> {
         uiHandler.removeCallbacks(autoStateTick);
@@ -153,8 +156,8 @@ public final class HomeScreen extends Screen {
         cards = right;
         boolean first = true;
         for (String id : th.homeCards) {
-            View card = "nav".equals(id) ? navCard() : "media".equals(id) ? music.view : autoCard();
-            float w = "nav".equals(id) ? 0.95f : "media".equals(id) ? 1.4f : 0.55f;   // mídia precisa caber os botões (>=48 dp) a 1024x600
+            View card = "nav".equals(id) ? (navCardView = navCard()) : "media".equals(id) ? music.view : autoCard();
+            float w = "nav".equals(id) ? 0.95f : "media".equals(id) ? 1.4f : 0.55f;   // mídia precisa caber os botões (>=48 dp) a 1024x600; o cartão do AA cresce com a sessão (applyAaWeights)
             LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
             right.addView(card, lp);
             first = false;
@@ -186,32 +189,35 @@ public final class HomeScreen extends Screen {
         return f;
     }
 
-    /** Atalho do Android Auto: toque e seta abrem a tela Auto do 308 OS (motor embutido ou receptor escolhido lá). */
+    /**
+     * Cartão do Android Auto (0.6.0). Sem sessão: estado e atalho para a tela Auto (campo 2026-12-04: abrir o HUR daqui roubava o USB
+     * do motor embutido; o cartão abre a tela Auto do 308 OS). Com sessão (minimizada): navegação, mídia e Dividir/Abrir.
+     */
     private View autoCard() {
-        LinearLayout c = ui.row();
-        c.setBackground(ui.cardBg(ui.p.surface));
-        c.setPadding(ui.dp(18), 0, 0, 0);
-        c.setClickable(true);
-        // campo 2026-12-04: abrir o HUR daqui roubava o USB do motor embutido; o cartão abre a tela Auto do 308 OS
-        // (lá o "Receptor externo" continua abrindo o HUR, se instalado)
-        c.setOnClickListener(v -> host.show("auto"));
-        ImageView ic = new ImageView(ui.ctx());
-        ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
-        c.addView(ic, new LinearLayout.LayoutParams(ui.dp(38), ui.dp(38)));
-        LinearLayout t = ui.col();
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.addView(ui.text("Android Auto", 21, ui.p.text, true));
-        autoState = ui.label("");
-        autoState.setMaxLines(2);
-        t.addView(autoState);
-        c.addView(t, ui.margins(Ui.weight(1), 16, 0, 0, 0));
-        TextView arrow = ui.text("›", 34, ui.p.textDim, false);   // detalhes (backends/estado), separado do atalho
-        arrow.setGravity(Gravity.CENTER);
-        arrow.setPadding(ui.dp(14), 0, ui.dp(18), 0);
-        arrow.setClickable(true);
-        arrow.setOnClickListener(v -> host.show("auto"));
-        c.addView(arrow, new LinearLayout.LayoutParams(ViewWrap.WRAP, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-        return c;
+        aaCard = new br.os308.shell.widget.AaHomeCard(ui, new br.os308.shell.widget.AaHomeCard.Actions() {
+            @Override public void openAuto() { host.show("auto"); }
+            @Override public void split() { host.setAaMode(br.os308.shell.projection.AaMode.SPLIT); }
+            @Override public void open() { host.setAaMode(br.os308.shell.projection.AaMode.FULL); }
+        });
+        return aaCard.view();
+    }
+
+    /**
+     * Com sessão viva o cartão do AA ganha altura (navegação + mídia + botões >= 48 dp, ~170 dp a 1024x600), o cartão decorativo do
+     * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
+     */
+    private void applyAaWeights(boolean live) {
+        setWeight(aaCard.view(), live ? 1.7f : 0.55f);
+        if (navCardView != null) { setWeight(navCardView, live ? 0f : 0.95f); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
+        if (music != null) setWeight(music.view, live ? 1.2f : 1.4f);
+    }
+
+    private static void setWeight(View v, float w) {
+        android.view.ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) lp).weight != w) {
+            ((LinearLayout.LayoutParams) lp).weight = w;
+            v.setLayoutParams(lp);
+        }
     }
 
     /** Recria a faixa de atalhos a partir da preferência (apps desinstalados são ignorados). */
@@ -243,10 +249,12 @@ public final class HomeScreen extends Screen {
     }
 
     private void updateAutoState() {
-        if (autoState == null || !shown) return;
+        if (aaCard == null || !shown) return;
         br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
-        autoState.setText(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
+        aaCard.bind(emb);
+        aaCard.refresh(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+        applyAaWeights(aaCard.liveShown());
     }
 
     private void applyLogo() {
@@ -266,7 +274,7 @@ public final class HomeScreen extends Screen {
         shown = true;
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
-        if (watched != null) watched.addListener(aaListener);   // cartão acompanha cada estado do motor; removido em onHide
+        if (watched != null) { watched.addListener(aaListener); watched.addInfoListener(infoTick); }   // cartão acompanha estado, mídia e navegação; removidos em onHide
         updateAutoState();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
@@ -281,7 +289,7 @@ public final class HomeScreen extends Screen {
         UsbPresence.get(host).detach(usbListener);
         shown = false;
         uiHandler.removeCallbacks(autoStateTick);
-        if (watched != null) { watched.removeListener(aaListener); watched = null; }
+        if (watched != null) { watched.removeListener(aaListener); watched.removeInfoListener(infoTick); watched = null; }
     }
 
     @Override

@@ -62,3 +62,68 @@ object GracefulShutdown {
         return t
     }
 }
+
+/**
+ * Sessão sem Surface (0.6.0, modo minimizado). Separa o ciclo de vida da SESSÃO (USB/TLS/áudio/mídia/navegação) do da INTERFACE
+ * (Surface/decoder). Evidência no código: (1) o motor concede o foco de vídeo sozinho após o setup do sink (AapControl), logo o
+ * telefone manda vídeo com ou sem Surface; (2) VideoDecoder.decodeLocked retorna antes de criar o codec quando mSurface == null
+ * (só captura parameter sets), isto é, "sem Surface" já é um estado suportado e barato; (3) doDetach (botão "308 OS" da tela Auto)
+ * já deixa a sessão rodando sem Surface e manda VideoFocusEvent(gain=false). O único acoplamento era o startReading() do
+ * HandshakeComplete condicionado à Surface. Lógica pura: testável na JVM.
+ */
+object SurfacelessPolicy {
+    fun enabled(strategy: Int): Boolean = strategy == EngineState.SURFACELESS_RELEASE_FOCUS || strategy == EngineState.SURFACELESS_KEEP_FOCUS
+
+    /** HandshakeComplete: ler o telefone agora (sem isso nem o áudio chega). Com Surface sempre; sem ela, só no modo sem Surface. */
+    fun startReadingAtHandshake(surfacePresent: Boolean, strategy: Int): Boolean = surfacePresent || enabled(strategy)
+
+    /** HandshakeComplete sem Surface: pedir ao Shell a tela do AA (comportamento legado). No modo sem Surface nunca. */
+    fun askShellForProjection(surfacePresent: Boolean, strategy: Int): Boolean = !surfacePresent && !enabled(strategy)
+
+    /**
+     * Handshake sem Surface na estratégia padrão: SUPRIMIR o foco de vídeo (CommManager.deviceVideoControl). A supressão derruba todo
+     * VideoFocusEvent(gain) (incluindo os ciclos de quadro-chave/warm relaunch, que de outro modo devolveriam o foco a uma Surface
+     * inexistente) e envia o NATIVE, que o AapTransport guarda e emite logo depois do Config do sink de vídeo. Telefone para o vídeo;
+     * áudio, mídia e navegação seguem. Liberada em doAttach (antes do gain=true), ao fim da sessão e ao sair do modo.
+     */
+    fun suppressVideoFocus(surfacePresent: Boolean, strategy: Int): Boolean =
+        !surfacePresent && strategy == EngineState.SURFACELESS_RELEASE_FOCUS
+
+    /** Alternativa (chave): sem Surface, mantém o foco de vídeo concedido; o decoder descarta os quadros (sem MediaCodec). */
+    fun keepVideoFocusAtRunning(surfacePresent: Boolean, strategy: Int): Boolean =
+        !surfacePresent && strategy == EngineState.SURFACELESS_KEEP_FOCUS
+
+    /** Saída da ré/chamada: só retoma o foco de vídeo se há onde mostrá-lo (ou se o modo mantém o foco). */
+    fun retakeVideoFocusOnResume(surfacePresent: Boolean, strategy: Int): Boolean =
+        surfacePresent || strategy == EngineState.SURFACELESS_KEEP_FOCUS || !enabled(strategy)
+
+    /** O pedido de projeção do telefone (AaSessionListener.onProjectionRequested) vai ao Shell? No modo sem Surface não: o Shell decide. */
+    fun forwardPhoneProjectionRequest(strategy: Int): Boolean = !enabled(strategy)
+
+    /** Geometria (HeadUnitScreenConfig.init) antes do discovery quando o handshake corre sem Surface. */
+    fun needsGeometryInit(surfacePresent: Boolean, strategy: Int, resolutionLocked: Boolean): Boolean =
+        !surfacePresent && enabled(strategy) && !resolutionLocked
+}
+
+/** Estado de reprodução do AA para o callback onMedia (MediaPlayback.MediaPlaybackStatus.State: 1=STOPPED, 2=PLAYING, 3=PAUSED). */
+object MediaStateMap {
+    fun of(protoState: Int): Int = when (protoState) {
+        2 -> EngineState.MEDIA_PLAYING
+        1, 3 -> EngineState.MEDIA_PAUSED
+        else -> EngineState.MEDIA_UNKNOWN
+    }
+}
+
+/** Limita a taxa de updates de posição (Binder oneway): metadados e mudança de estado passam sempre; só a posição é espaçada. */
+class MediaThrottle(private val minIntervalMs: Long = 1000L) {
+    private var lastMs = Long.MIN_VALUE
+    private var lastTitle = ""
+    private var lastState = -1
+    fun shouldSend(nowMs: Long, title: String, state: Int): Boolean {
+        val changed = title != lastTitle || state != lastState
+        if (!changed && lastMs != Long.MIN_VALUE && nowMs - lastMs < minIntervalMs) return false
+        lastMs = nowMs; lastTitle = title; lastState = state
+        return true
+    }
+    fun reset() { lastMs = Long.MIN_VALUE; lastTitle = ""; lastState = -1 }
+}

@@ -6,7 +6,20 @@ package br.os308.aaengine
  */
 object EngineState {
     /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). */
-    const val PROTOCOL_VERSION = 4
+    const val PROTOCOL_VERSION = 5
+
+    /**
+     * v5 (0.6.0, modos de apresentação): + setSurfaceless (sessão sem Surface: handshake, áudio, mídia e navegação sem a tela do
+     * Shell) e callback onMedia (título/artista/posição para o cartão da Home). Estratégias de [setSurfaceless]:
+     */
+    const val SURFACELESS_OFF = 0            // legado: o handshake espera a Surface do Shell (tela cheia)
+    const val SURFACELESS_RELEASE_FOCUS = 1  // padrão do modo minimizado: sem Surface, foco de vídeo NATIVE após o setup
+    const val SURFACELESS_KEEP_FOCUS = 2     // alternativa (chave): sem Surface, mantém o foco e o decoder descarta os quadros
+
+    /** Estado de reprodução em [br.os308.aaengine.IAaEngineCallback.onMedia]. */
+    const val MEDIA_UNKNOWN = 0
+    const val MEDIA_PLAYING = 1
+    const val MEDIA_PAUSED = 2
 
     const val IDLE = 0
     const val CONNECTING = 1

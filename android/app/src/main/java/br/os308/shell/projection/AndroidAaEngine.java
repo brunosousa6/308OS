@@ -129,6 +129,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
         @Override public void onHomeRequested(int tgt) { post(t -> t.onEngineHome(tgt)); }
         @Override public void onNavigation(String a, int d, String r) { post(t -> t.onEngineNavigation(a, d, r)); }
         @Override public void onNavigationEnded() { post(EmbeddedAaProjection::onEngineNavigationEnded); }
+        @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(t -> t.onEngineMedia(title, artist, dur, pos, st)); }
     };
 
     private interface Call { void run(EmbeddedAaProjection t); }
@@ -169,6 +170,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     @Override public void sendKey(int code) { rpc(s -> s.sendKey(code)); }
     @Override public void attachSurface(Surface sf, int w, int h, int dpi) { rpc(s -> s.attachSurface(sf, w, h, dpi)); }
     @Override public void detachSurface() { rpc(IAaEngine::detachSurface); }
+    @Override public void setSurfaceless(int strategy) { rpc(s -> s.setSurfaceless(strategy)); }
 
     @Override
     public void sendTouches(int action, int actionIndex, int[] ids, float[] xs, float[] ys, int count) {

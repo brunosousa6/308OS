@@ -21,6 +21,7 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
     private Runnable onSurface;
     // área visível (contêiner) e deslocamento da view dentro dela: o motor, o mapa de toque e as margens usam estas, não o tamanho do buffer
     private int boxW, boxH, offX, offY;
+    private float scale = 1f;
 
     public AaSurfaceView(Context c) {
         super(c);
@@ -34,7 +35,7 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
     public void setOnSurface(Runnable r) { onSurface = r; }
 
     /** Define a área visível (tela) e o deslocamento desta view (<= 0) dentro dela; chamado antes de a view ficar visível. */
-    public void setViewport(AaViewport v) { boxW = v.boxW; boxH = v.boxH; offX = v.left; offY = v.top; }
+    public void setViewport(AaViewport v) { boxW = v.boxW; boxH = v.boxH; offX = v.touchLeft; offY = v.touchTop; scale = v.scale; }
 
     @Override public void surfaceCreated(SurfaceHolder h) { }
 
@@ -62,8 +63,8 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
         float[] x = xs[n], y = ys[n];
         for (int i = 0; i < n; i++) {
             id[i] = e.getPointerId(i);
-            x[i] = AaViewport.toBox(e.getX(i), offX, boxW > 0 ? boxW : getWidth());
-            y[i] = AaViewport.toBox(e.getY(i), offY, boxH > 0 ? boxH : getHeight());
+            x[i] = AaViewport.toBox(e.getX(i), offX, boxW > 0 ? boxW : getWidth(), scale);
+            y[i] = AaViewport.toBox(e.getY(i), offY, boxH > 0 ? boxH : getHeight(), scale);
         }
         t.sendTouches(e.getActionMasked(), e.getActionIndex(), id, x, y, n);
         return true;
