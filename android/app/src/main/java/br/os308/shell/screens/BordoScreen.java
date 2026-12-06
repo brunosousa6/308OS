@@ -198,7 +198,8 @@ public final class BordoScreen extends Screen {
         bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
-        String nwd = br.os308.shell.vehicle.NwdTripStore.get().summary(System.currentTimeMillis());
+        String nwd = BoardFeed.get().model().raise().summaryLine();
+        if (nwd == null) nwd = br.os308.shell.vehicle.NwdTripStore.get().summary(System.currentTimeMillis());
         source.setText(nwd != null ? nwd : "Fonte ativa: " + api.active().description());
     }
 }

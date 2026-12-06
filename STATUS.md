@@ -94,6 +94,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-06 manhã (CENTRAL LIGADA 192.168.15.14, 10:14–10:55) — 0.5.3 → 0.5.4 → 0.5.5 em campo
+- **Instalada e HOME:** **0.5.5-alpha (vc 18)** `backups/apk/18_*` (rollback: 0.5.4 `17_launcher_1eef37adcbcf.apk`, 0.5.3 `16_launcher_dad8ce6dfa85.apk`). `canapp_debug=1` **ligado por decisão do usuário** (alimenta o computador de bordo); `READ_LOGS` concedida ao Shell. Desfazer: `settings delete system canapp_debug` + reiniciar.
+- **Raise 0x33–0x35 decodificado e conferido com o painel** (8/8 campos; km/L = 1000/bruto; FD len tipo payload ck, ck = soma). Detalhe: `docs/research/RAISE_CAPTURE_ANALYSIS.md`. Consumos históricos eram km/L. 0.5.5 lê do log e mostra como "Carro (original)".
+- **Rádio:** RadioService da NWD não sobe com o Shell como HOME; troca de fonte não basta. `am startservice` provou a correção → 0.5.4 inicia o serviço ao abrir o Rádio (**confirmado pelo usuário**).
+- **OBD:** blocos de 1–2 min sem resposta da ECU (NO DATA rápido ~270 ms; não é prazo); só o reinit devolve. 0.5.4: ATSTC8 + reteste 010C; 0.5.5: cooldown de reinit 15 s após reinit frutífero. Causa raiz: hipótese (gateway BSI / clone ELM).
+- **Recovery (passo 8):** pré-condições OK (misc vazio, sem command, sem mídia); entrou e voltou sozinho. ADB no recovery não testado (sem cabo). `last_log` é de fábrica: `--wipe_data --update_package=/cache/update.zip` + `burnboot: wipe boot0 in mmcblk0boot0` (explica boot0 zerado).
+- **Leituras C-01/C-03:** PH8 `in lo` (pull não exposto), PB17 não exportado, DCDC5 1,5 V; `/cache/Carkit_Uninstall.ini` com 19 pacotes (inclui com.nwd.update; não inclui chrome/auxin/dvr.front).
+- **Layout Home:** botões de mídia cortados (corrigido 0.5.5, conferido no print); faixa de aberturas ainda trunca "INDISPONÍVEL na fonte…" (pendente).
+- ADB caiu às ~10:55 (ignição/Wi-Fi). Evidências: `diagnostics/session_20261206_101445/` (fora do Git).
+
 ### 2026-12-06 (offline) — Complemento 5: esteira sem bancada
 - **Diretriz:** `docs/DIRETRIZES_ESTEIRA.md` Complemento 5 + política de bloqueios A–D; fila única Tipo C/D em `docs/PHYSICAL_VALIDATION_QUEUE.md`.
 - **PMIC (Tipo D, achado):** `axp_set_*(0)` no U-Boot 5508406 **desliga** o regulador; os dois SPLs experimentais desligariam ALDO1, DLDO1–3, ELDO1, ELDO3, ativos na leitura ao vivo. Gravação bloqueada (D-01); trava em andamento (agente C1).

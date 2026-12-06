@@ -8,23 +8,35 @@ package br.os308.shell.vehicle;
  *   <li>0x34 / 0x35: Trip A / B: consumo médio /10, velocidade média, distância.</li>
  * </ul>
  * A UNIDADE do consumo não está no quadro: conferir com o painel antes de exibir. Leitura pura, sem escrita na caixa.
- * Ainda não ligado à Vehicle API: falta confirmar em campo que a caixa envia estes quadros.
+ * Formato FD (confirmado em campo 2026-12-06): FD len tipo payload checksum; consumo bruto = L/100 km x 10 (km/L = 1000/bruto).
  */
 public final class NwdTripFrame {
     public static final int INSTANT = 0x33, TRIP_A = 0x34, TRIP_B = 0x35;
     private static final String MARK = "distribution--";
     private static final int PAYLOAD = 6;
 
+    /** Fonte exibida ao usuário para os quadros FD (computador de bordo original do carro). */
+    public static final String SOURCE = "Carro (original)";
+
     public final int type;
-    /** Consumo (unidade a confirmar), null se inválido pela regra da NWD. */
+    /** true = formato FD confirmado em campo (2026-12-06): oil em L/100 km (bruto/10), unidade conhecida; false = formato 2E antigo (unidade a confirmar). */
+    public final boolean fd;
+    /** Quadro em hexadecimal (maiúsculas), para persistir/restaurar. */
+    public final String hex;
+    /** FD: checksum conferiu (soma dos bytes len..payload, byte baixo). Sempre true no 2E (rejeitado se falhar). */
+    public final boolean checksumOk;
+    /** Consumo: 2E = unidade a confirmar; FD = L/100 km (bruto/10). null se inválido (0, 0xFFFF). */
     public final Float oil;
     /** 0x33: autonomia; 0x34/0x35: velocidade média. */
     public final Float second;
     /** Distância. */
     public final Float third;
 
-    private NwdTripFrame(int type, Float oil, Float second, Float third) {
+    private NwdTripFrame(int type, Float oil, Float second, Float third, boolean fd, String hex, boolean checksumOk) {
         this.type = type;
+        this.fd = fd;
+        this.hex = hex;
+        this.checksumOk = checksumOk;
         this.oil = oil;
         this.second = second;
         this.third = third;
@@ -32,29 +44,67 @@ public final class NwdTripFrame {
 
     private static Float upTo(float v, float max) { return v > max ? null : Float.valueOf(v); }
 
-    /** Linha do logcat da NWD (CanLog.print em DataHandler.distribution); null se não for um quadro de viagem íntegro. */
+    /**
+     * Linha do logcat (-v brief ou time). Formato FD (campo): {@code ...SourceFile--distribution--1------FD<len><tipo><payload><ck>};
+     * formato 2E antigo só com "DataHandler.java" na linha. null se não for um quadro de viagem íntegro.
+     */
     public static NwdTripFrame fromLog(String line) {
         if (line == null) return null;
         int m = line.indexOf(MARK), at = m < 0 ? -1 : line.indexOf("------", m);
-        if (at < 0 || !line.contains("DataHandler.java")) return null;
-        return parse(line.substring(at + 6).trim());
+        if (at < 0) return null;
+        String hex = line.substring(at + 6).trim();
+        if (hex.regionMatches(true, 0, "FD", 0, 2)) return parse(hex);
+        return line.contains("DataHandler.java") ? parse(hex) : null;
     }
 
-    static NwdTripFrame parse(String hex) {
+    private static int[] bytes(String hex) {
+        if ((hex.length() & 1) != 0) return null;
         int n = hex.length() / 2;
-        if (hex.length() != (PAYLOAD + 4) * 2) return null;
         int[] b = new int[n];
         for (int i = 0; i < n; i++) {
             int hi = Character.digit(hex.charAt(i * 2), 16), lo = Character.digit(hex.charAt(i * 2 + 1), 16);
             if (hi < 0 || lo < 0) return null;
             b[i] = hi << 4 | lo;
         }
+        return b;
+    }
+
+    private static int u16(int[] b, int off) { return b[off] << 8 | b[off + 1]; }
+
+    private static Float validKm(int v, int max) { return v == 0xFFFF || v == 0x1999 || v > max ? null : Float.valueOf(v); }
+
+    static NwdTripFrame parse(String hex) {
+        if (hex == null) return null;
+        int[] b = bytes(hex);
+        if (b == null || b.length < 4) return null;
+        String up = hex.toUpperCase(java.util.Locale.ROOT);
+        if (b[0] == 0xFD) return parseFd(b, up);
+        return parse2e(b, up);
+    }
+
+    /** FD len tipo payload ck; len = bytes após o FD (tipo+payload+ck); ck = soma(len..payload) &amp; 0xFF (confirmado nos 3 quadros de campo). */
+    private static NwdTripFrame parseFd(int[] b, String hex) {
+        int type = b[2];
+        if (type < INSTANT || type > TRIP_B || b[1] != b.length - 1 || b.length < 4 + PAYLOAD) return null;
+        int sum = 0;
+        for (int i = 1; i < b.length - 1; i++) sum += b[i];
+        boolean ok = (sum & 255) == b[b.length - 1];
+        if (!ok) return null;   // regra fechou nos 3 quadros reais; quadro com soma errada é lixo/truncado
+        int raw = u16(b, 3), x = u16(b, 5), y = u16(b, 7);
+        Float oil = raw == 0 || raw == 0xFFFF ? null : Float.valueOf(raw / 10f);   // L/100 km; km/L = 1000/bruto
+        boolean inst = type == INSTANT;
+        return new NwdTripFrame(type, oil, validKm(x, inst ? 2000 : 250), validKm(y, inst ? 6000 : 9999), true, hex, true);
+    }
+
+    private static NwdTripFrame parse2e(int[] b, String hex) {
+        int n = b.length;
+        if (n != (PAYLOAD + 4)) return null;
         if (b[0] != 0x2E || b[1] < INSTANT || b[1] > TRIP_B || b[2] != PAYLOAD) return null;
         int sum = 0;
         for (int i = 1; i < n - 1; i++) sum += b[i];
         if (((sum & 255) ^ 255) != b[n - 1]) return null;
         boolean inst = b[1] == INSTANT;
         return new NwdTripFrame(b[1], upTo((b[3] << 8 | b[4]) / 10f, 300f),
-                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f));
+                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f), false, hex, true);
     }
 }

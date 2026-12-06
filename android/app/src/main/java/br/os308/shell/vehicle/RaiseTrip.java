@@ -18,7 +18,9 @@ import br.os308.shell.vehicle.BoardModel.State;
 public final class RaiseTrip {
     /** Por quanto tempo (além do TTL) distância/autonomia/consumo médio continuam visíveis, marcados "vencido". */
     public static final long HOLD_MS = 600_000;
-    public static final String ORIGIN = "Original (Raise)";
+    /** Quadros FD (confirmados): o 0x33/0x35 só chega quando a tela da NWD abre, então o último valor fica visível, com a idade, por até 24 h. */
+    public static final long HOLD_FD_MS = 24L * 3_600_000;
+    public static final String ORIGIN = NwdTripFrame.SOURCE;
 
     public enum Unit { UNKNOWN, L100, KMPL }
 
@@ -133,10 +135,10 @@ public final class RaiseTrip {
     }
 
     /** Estado pela idade: LIVE até o TTL; STALE até TTL+HOLD (só se {@code hold}); senão MISSING (relógio para trás também). */
-    private static State stateOf(long age, boolean hold) {
+    private static State stateOf(long age, boolean hold, boolean fd) {
         if (age < 0) return State.MISSING;
         if (age <= NwdTripStore.TTL_MS) return State.LIVE;
-        return hold && age <= NwdTripStore.TTL_MS + HOLD_MS ? State.STALE : State.MISSING;
+        return hold && age <= NwdTripStore.TTL_MS + (fd ? HOLD_FD_MS : HOLD_MS) ? State.STALE : State.MISSING;
     }
 
     private static Item missing(String name, String unit, int dec, String why, boolean exp, boolean sim) {
@@ -144,35 +146,69 @@ public final class RaiseTrip {
     }
 
     private static Item phys(String name, String unit, int dec, NwdTripStore.Stamped s, Float raw, boolean hold, Cfg cfg, long now) {
-        boolean exp = !cfg.validated;
+        boolean exp = s == null ? !cfg.validated : !cfg.validated && !s.frame.fd;
         if (s == null) return missing(name, unit, dec, "sem quadro Raise", exp, false);
         long age = now - s.atMs;
-        State st = stateOf(age, hold);
+        State st = stateOf(age, hold, s.frame.fd);
         if (st == State.MISSING) return missing(name, unit, dec, age < 0 ? "relógio inconsistente" : "vencido", exp, s.simulated);
         if (raw == null || raw.isNaN() || raw.isInfinite()) return missing(name, unit, dec, "valor inválido no quadro", exp, s.simulated);
         return new Item(name, unit, dec, Double.valueOf(raw), raw, st, age, exp, s.simulated, true, null);
     }
 
     private static Item cons(String name, NwdTripStore.Stamped s, Float raw, boolean hold, Cfg cfg, long now) {
-        boolean exp = !cfg.validated;
+        boolean exp = s == null ? !cfg.validated : !cfg.validated && !s.frame.fd;
         if (s == null) return missing(name, "km/L", 1, "sem quadro Raise", exp, false);
         long age = now - s.atMs;
-        State st = stateOf(age, hold);
+        State st = stateOf(age, hold, s.frame.fd);
+        Unit unit = s.frame.fd ? Unit.L100 : cfg.unit;   // FD: L/100 km confirmado em campo; 2E: o perfil declara
         if (st == State.MISSING) return missing(name, "km/L", 1, age < 0 ? "relógio inconsistente" : "vencido", exp, s.simulated);
         if (raw == null || raw.isNaN() || raw.isInfinite()) return missing(name, "km/L", 1, "valor inválido no quadro", exp, s.simulated);
         if (raw <= 0f) return missing(name, "km/L", 1, "zero no quadro (sem consumo válido)", exp, s.simulated);
         Double v = null;
-        if (cfg.unit == Unit.L100) v = Consumption.kmPerL(Double.valueOf(raw));
-        else if (cfg.unit == Unit.KMPL) v = Double.valueOf(raw);
-        return new Item(name, "km/L", 1, v, raw, st, age, exp, s.simulated, cfg.unit != Unit.UNKNOWN, null);
+        if (unit == Unit.L100) v = Consumption.kmPerL(Double.valueOf(raw));
+        else if (unit == Unit.KMPL) v = Double.valueOf(raw);
+        return new Item(name, "km/L", 1, v, raw, st, age, exp, s.simulated, unit != Unit.UNKNOWN, null);
     }
 
     /** O sinal foi marcado como validado no perfil. */
     public boolean validated() { return cfg.validated; }
 
+    /** Algum valor deste conjunto vem de quadro FD (confirmado em campo). */
+    public boolean anyFd() {
+        for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) if (i.state != State.MISSING && !i.experimental) return true;
+        return false;
+    }
+
     /** Nenhum quadro Raise utilizável (nem vencido). */
     public boolean empty() {
         for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) if (i.state != State.MISSING) return false;
         return true;
+    }
+
+    /** Uma linha para a aba Bordo: "Carro (original): autonomia 140 km · A 10,3 km/L 50 km/h 61 km · B ... · há 2 min"; null sem nenhum valor. */
+    public String summaryLine() {
+        if (empty()) return null;
+        StringBuilder b = new StringBuilder(simulatedAny() ? "SIMULADO " : "").append(ORIGIN).append(':');
+        if (range.value != null) b.append(" autonomia ").append(range.display()).append(" km");
+        if (inst.value != null) b.append(" · agora ").append(inst.display()).append(" km/L");
+        trip(b, "A", aAvg, aSpeed, aKm);
+        trip(b, "B", bAvg, bSpeed, bKm);
+        long age = -1;
+        for (Item i : new Item[] {range, aAvg, bAvg}) if (i.state != State.MISSING) age = age < 0 ? i.ageMs : Math.min(age, i.ageMs);
+        if (age > NwdTripStore.TTL_MS) b.append(" · vencido há ").append(BoardModel.ageText(age));
+        return b.toString();
+    }
+
+    private boolean simulatedAny() {
+        for (Item i : new Item[] {inst, range, aAvg, aSpeed, aKm, bAvg, bSpeed, bKm}) if (i.simulated && i.state != State.MISSING) return true;
+        return false;
+    }
+
+    private static void trip(StringBuilder b, String n, Item avg, Item speed, Item km) {
+        if (avg.value == null && speed.value == null && km.value == null) return;
+        b.append(" · ").append(n);
+        if (avg.value != null) b.append(' ').append(avg.display()).append(" km/L");
+        if (speed.value != null) b.append(' ').append(speed.display()).append(" km/h");
+        if (km.value != null) b.append(' ').append(km.display()).append(" km");
     }
 }

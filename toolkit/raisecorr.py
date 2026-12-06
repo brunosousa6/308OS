@@ -76,16 +76,24 @@ def extract_hex(line: str) -> str | None:
         return None
     m = line.find(MARK)
     at = -1 if m < 0 else line.find("------", m)
-    if at < 0 or SRC not in line:
+    if at < 0:
         return None
-    return line[at + 6:].strip(_JTRIM)
+    hexs = line[at + 6:].strip(_JTRIM)
+    if hexs[:2].upper() == "FD":                       # formato FD confirmado em campo (2026-12-06): sem DataHandler.java
+        return hexs
+    return hexs if SRC in line else None
 
 
 def decode_hex(hexs: str) -> tuple[dict | None, str | None]:
     """NwdTripFrame.parse (NwdTripFrame.java:43-59). Devolve (quadro, None) ou (None, motivo).
 
     Motivos (todos viram null no Java): truncado, longo, outro_comprimento, hex_invalido, outro_quadro, checksum.
-    A ordem das checagens é a do Java: comprimento (45), hex (47-51), cabeçalho/tipo/tamanho (52), checksum (53-55)."""
+    A ordem das checagens é a do Java: comprimento (45), hex (47-51), cabeçalho/tipo/tamanho (52), checksum (53-55).
+
+    Formato FD (campo 2026-12-06): `FD len tipo payload ck`, len = bytes após o FD, ck = soma(len..payload) & 0xFF (sem XOR);
+    consumo bruto = L/100 km x 10 (km/L = 1000/bruto). Devolve também `"fd": True`."""
+    if hexs[:2].upper() == "FD":
+        return _decode_fd(hexs)
     if len(hexs) != (PAYLOAD + 4) * 2:                                   # java:45
         pre = hexs[:4].upper()
         if pre in ("2E33", "2E34", "2E35"):
@@ -103,7 +111,33 @@ def decode_hex(hexs: str) -> tuple[dict | None, str | None]:
     return {"type": b[1], "hex": hexs.upper(), "raw": raw}, None
 
 
-def nwd_decoded(type_: int, raw: list[int]) -> dict:
+def _decode_fd(hexs: str) -> tuple[dict | None, str | None]:
+    if len(hexs) % 2 or len(hexs) < 20:
+        return None, "truncado"
+    if any(c not in _HEXCH for c in hexs):
+        return None, "hex_invalido"
+    b = [int(hexs[i * 2:i * 2 + 2], 16) for i in range(len(hexs) // 2)]
+    if b[2] < INSTANT or b[2] > TRIP_B:
+        return None, "outro_quadro"
+    if b[1] != len(b) - 1:
+        return None, "outro_comprimento"
+    if (sum(b[1:-1]) & 255) != b[-1]:
+        return None, "checksum"
+    raw = [b[3] << 8 | b[4], b[5] << 8 | b[6], b[7] << 8 | b[8]]
+    return {"type": b[2], "hex": hexs.upper(), "raw": raw, "fd": True}, None
+
+
+def _fd_decoded(type_: int, raw: list[int]) -> dict:
+    inst = type_ == INSTANT
+    def ok(v, mx):
+        return None if v in (0xFFFF, 0x1999) or v > mx else float(v)
+    return {"oil": None if raw[0] in (0, 0xFFFF) else round(raw[0] / 10, 4),   # L/100 km; km/L = 1000/bruto
+            "second": ok(raw[1], 2000 if inst else 250), "third": ok(raw[2], 6000 if inst else 9999)}
+
+
+def nwd_decoded(type_: int, raw: list[int], fd: bool = False) -> dict:
+    if fd:
+        return _fd_decoded(type_, raw)
     """Valor que o decodificador da NWD/Java produziria (NwdTripFrame.java:33,57-58): null quando acima do limite."""
     inst = type_ == INSTANT
     out = {}
@@ -228,12 +262,12 @@ def frame_summary(frames: list[dict], cap: int = 400) -> dict:
                 runs[-1]["ate"] = _fmt(f["t"])
                 continue
             runs.append({"hex": f["hex"], "de": _fmt(f["t"]), "ate": _fmt(f["t"]), "n": 1, "raw": f["raw"],
-                         "nwd": nwd_decoded(ty, f["raw"])})
+                         "nwd": nwd_decoded(ty, f["raw"], f.get("fd", False))})
         slots = {}
         for i, nm in enumerate(SLOT_NAMES):
             vs = [f["raw"][i] for f in fs]
             slots[nm] = {"min": min(vs), "max": max(vs), "distintos": len(set(vs)), "sentinela_ffff": sum(1 for v in vs if v == 0xFFFF),
-                         "invalido_regra_nwd": sum(1 for f in fs if nwd_decoded(ty, f["raw"])[nm] is None)}
+                         "invalido_regra_nwd": sum(1 for f in fs if nwd_decoded(ty, f["raw"], f.get("fd", False))[nm] is None)}
         out[f"0x{ty:02X}"] = {"quadros": len(fs), "estados_distintos": len({f["hex"] for f in fs}), "slots_u16": slots,
                               "execucoes": runs[:cap], "execucoes_truncadas": len(runs) > cap}
     return out
@@ -477,7 +511,7 @@ def correlate(frames: list[dict], anns: list[dict], offset: float = 0.0, window:
                 continue
             tol = 0.5 * 10 ** (-a["casas"]) + 1e-9
             used[a["classe"]].append({"i": a["i"], "valor": a["valor"], "raw": raw, "tol": tol, "unidade": a["unidade"], "hex": f["hex"],
-                                      "raws_na_janela": nraw, "fora_regra_nwd": nwd_decoded(ty, f["raw"])[SLOT_NAMES[si]] is None})
+                                      "raws_na_janela": nraw, "fora_regra_nwd": nwd_decoded(ty, f["raw"], f.get("fd", False))[SLOT_NAMES[si]] is None})
         entry["excluidas"] = excl
         pan = used["painel"]
         grade_set, cls = (pan, "painel") if pan else ((used["outro"], "outro") if used["outro"] else (used["tela_nwd"], "tela_nwd"))

@@ -44,6 +44,39 @@ public final class NwdTripStore {
         return i < 0 || i >= last.length ? null : last[i];
     }
 
+    /** Serializa os últimos quadros REAIS (simulado nunca é gravado): "tipo,instanteMs,hex;..."; null = nada a gravar. */
+    public synchronized String save() {
+        StringBuilder b = new StringBuilder();
+        for (Stamped s : last) {
+            if (s == null || s.simulated) continue;
+            if (b.length() > 0) b.append(';');
+            b.append(s.frame.type).append(',').append(s.atMs).append(',').append(s.frame.hex);
+        }
+        return b.length() == 0 ? null : b.toString();
+    }
+
+    /** Restaura de {@link #save()} só em posições ainda vazias (não sobrescreve quadro novo); ignora lixo. @return quantos quadros voltaram. */
+    public synchronized int restore(String saved, long nowMs) {
+        if (saved == null || saved.isEmpty()) return 0;
+        int n = 0;
+        for (String part : saved.split(";")) {
+            String[] f = part.split(",");
+            if (f.length != 3) continue;
+            try {
+                long at = Long.parseLong(f[1]);
+                NwdTripFrame fr = NwdTripFrame.parse(f[2]);
+                if (fr == null || at <= 0 || at > nowMs || fr.type != Integer.parseInt(f[0])) continue;
+                int i = fr.type - NwdTripFrame.INSTANT;
+                if (last[i] != null) continue;
+                last[i] = new Stamped(fr, at, false);
+                n++;
+            } catch (NumberFormatException ignored) {
+                // entrada corrompida
+            }
+        }
+        return n;
+    }
+
     /** Esquece tudo (troca de fonte/teste). */
     public synchronized void clear() {
         java.util.Arrays.fill(last, null);

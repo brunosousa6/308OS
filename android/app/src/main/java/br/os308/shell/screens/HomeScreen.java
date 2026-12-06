@@ -108,8 +108,9 @@ public final class HomeScreen extends Screen {
         alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
         at.addView(alert, ui.matchW());
         alertSub = ui.label("");
-        alertSub.setSingleLine(true);
+        alertSub.setMaxLines(2);   // 1024x600: duas linhas curtas em vez de cortar ao lado do chip dos faróis
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        alertSub.setTextSize(12);
         at.addView(alertSub, ui.matchW());
         aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
@@ -151,7 +152,7 @@ public final class HomeScreen extends Screen {
         boolean first = true;
         for (String id : th.homeCards) {
             View card = "nav".equals(id) ? navCard() : "media".equals(id) ? music.view : autoCard();
-            float w = "nav".equals(id) ? 1.25f : "media".equals(id) ? 1.1f : 0.55f;
+            float w = "nav".equals(id) ? 0.95f : "media".equals(id) ? 1.4f : 0.55f;   // mídia precisa caber os botões (>=48 dp) a 1024x600
             LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
             right.addView(card, lp);
             first = false;
@@ -310,7 +311,7 @@ public final class HomeScreen extends Screen {
         hero.setBodyState(body);
         String health = DataHealth.describe(bs);
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
-        String h1 = cut < 0 ? health : health.substring(0, cut);
+        String h1 = shortHealth(cut < 0 ? health : health.substring(0, cut));
         int open = body.openMask();
         if (open != 0) {                   // aberturas confirmadas por dado válido
             alert.setText("⚠ " + VehicleBodyState.title(open));
@@ -328,6 +329,14 @@ public final class HomeScreen extends Screen {
             alert.setTextColor(ui.p.textDim);
             alertSub.setText(h1.isEmpty() ? "Fonte sem informação de portas" : h1);
         }
+    }
+
+    /** Resumo de saúde dos dados em texto curto para a faixa Aberturas (o texto longo continua nas telas Carro/Diagnóstico). */
+    static String shortHealth(String h) {
+        if (h == null || h.isEmpty()) return "";
+        if (h.startsWith("DESATUALIZADO")) return "Portas: sem leitura recente";
+        if (h.startsWith("SEM DADOS") || h.startsWith("SEM DADO")) return "Portas: sem dados";
+        return h.length() > 40 ? h.substring(0, 39).trim() + "…" : h;
     }
 
     /** Evita importar ViewGroup só para a constante. */

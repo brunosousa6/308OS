@@ -456,6 +456,36 @@ class CliAndFixtures(unittest.TestCase):
                 self.assertEqual(main(["raise-correlate", str(FIX / "raise_SINTETICO_logcat_time.txt"), "--out", str(Path(d) / "o"), "--json"]), 0)
             self.assertTrue(json.loads(buf.getvalue())["simulated"])
 
+class FormatoFdCampo(unittest.TestCase):
+    """Linhas REAIS do campo (2026-12-06, sem dado pessoal): formato FD, km/L = 1000/bruto."""
+    L33 = "D/CAN     ( 7973): SourceFile--distribution--1------FD0E33FFFF008C199900000000007D"
+    L34 = "D/CAN     ( 7973): SourceFile--distribution--1------FD093400610032003D0D"
+    L35 = "D/CAN     ( 7973): SourceFile--distribution--1------FD093500A1001505F1EA"
+
+    def dec(self, line):
+        return rc.decode_hex(rc.extract_hex(line))
+
+    def test_tres_linhas_reais(self):
+        f33, _ = self.dec(self.L33)
+        f34, _ = self.dec(self.L34)
+        f35, _ = self.dec(self.L35)
+        self.assertEqual(f33["raw"], [0xFFFF, 140, 0x1999])
+        self.assertEqual(rc.nwd_decoded(0x33, f33["raw"], True), {"oil": None, "second": 140.0, "third": None})
+        self.assertEqual(f34["raw"], [97, 50, 61])
+        self.assertEqual(f35["raw"], [161, 21, 1521])
+        d = rc.nwd_decoded(0x34, f34["raw"], True)
+        self.assertAlmostEqual(1000 / f34["raw"][0], 10.3, 1)
+        self.assertEqual(d["oil"], 9.7)
+        self.assertAlmostEqual(1000 / f35["raw"][0], 6.2, 1)
+
+    def test_formato_time_e_rejeicoes(self):
+        self.assertIsNotNone(self.dec("12-06 10:33:23.456 " + self.L34)[0])
+        self.assertEqual(self.dec(self.L34.replace("3D0D", "3D0E"))[1], "checksum")
+        self.assertEqual(self.dec(self.L34[:-4])[1], "truncado")
+        self.assertIsNone(rc.extract_hex("D/CAN ( 1): SourceFile--outra--1------FD093400610032003D0D"))
+        self.assertEqual(self.dec(self.L34.replace("FD0934", "FD0A34"))[1], "outro_comprimento")
+
+
 
 if __name__ == "__main__":
     if "--regen" in sys.argv:

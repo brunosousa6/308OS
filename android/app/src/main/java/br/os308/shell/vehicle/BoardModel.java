@@ -393,12 +393,11 @@ public final class BoardModel {
     }
 
     /**
-     * Prioridade por métrica: original (Raise) VALIDADO &gt; OBD real &gt; estimado. Só com {@code signals.raise_trip.validated}
-     * (perfil); o consumo ainda exige a unidade declarada. Experimental NUNCA sobrescreve nada (fica em {@link #raise()}).
+     * Prioridade por métrica: original (Raise) CONFIRMADO &gt; OBD real &gt; estimado. Confirmado = quadro FD (campo 2026-12-06) ou
+     * {@code signals.raise_trip.validated} (perfil, 2E); o consumo ainda exige a unidade conhecida. Experimental NUNCA sobrescreve nada (fica em {@link #raise()}).
      */
     private void promoteRaise(Reading[] r, Double speedLive, long nowMs) {
         raise = RaiseTrip.compute(raiseStore, RaiseTrip.Cfg.fromProfile(VehicleProfile.get()), nowMs);
-        if (!raise.validated()) return;
         promote(r, Metric.INST, raise.inst, speedLive != null && speedLive > Consumption.STOPPED_KMH);
         promote(r, Metric.AVG, raise.aAvg, true);
         promote(r, Metric.RANGE, raise.range, true);
@@ -406,9 +405,11 @@ public final class BoardModel {
     }
 
     private void promote(Reading[] r, Metric m, RaiseTrip.Item it, boolean allowed) {
-        if (!allowed || !it.live() || !it.unitKnown || !inRange(m, it.value)) return;
+        // experimental (não confirmado) nunca sobrescreve; vencido (STALE, só quadro FD) só ocupa o lugar de leitura que não está ao vivo
+        boolean stale = it.state == State.STALE && it.value != null && m != Metric.INST && r[m.ordinal()].state != State.LIVE;
+        if (!allowed || it.experimental || !(it.live() || stale) || !it.unitKnown || !inRange(m, it.value)) return;
         Origin o = it.simulated ? Origin.SIMULATED : Origin.RAISE;
-        r[m.ordinal()] = new Reading(m, it.value, o, it.simulated ? Kind.SIM : Kind.OTHER, false, State.LIVE, it.ageMs, null, null);
+        r[m.ordinal()] = new Reading(m, it.value, o, it.simulated ? Kind.SIM : Kind.OTHER, false, it.live() ? State.LIVE : State.STALE, it.ageMs, null, null);
     }
 
     /** Cilindrada (L) informada pelo usuário; null = não informada (sem estimativa por MAP). */

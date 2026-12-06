@@ -155,8 +155,8 @@ public final class HistoryScreen extends Screen {
         RaiseTrip r = BoardFeed.get().model().raise();
         RaiseTrip.Item[] items = {r.inst, r.range, r.aAvg, r.aSpeed, r.aKm, r.bAvg, r.bSpeed, r.bKm};
         raiseHead.setText(r.empty() ? (r.everReceived ? "Os quadros ficaram velhos; nada é exibido como atual." : "Nenhum quadro 0x33–0x35 recebido: ative o registro NWD em Ajustes. Experimental: não confirmado no carro.")
-                : (r.validated() ? "Validado no perfil." : "EXPERIMENTAL: ainda não confirmado no carro; só exibição, não entra no consumo do Shell.")
-                + (r.cfg.unit == RaiseTrip.Unit.UNKNOWN ? " Unidade do consumo: a confirmar com o painel." : ""));
+                : (r.validated() || r.anyFd() ? "Computador de bordo ORIGINAL do carro (formato confirmado em campo)." : "EXPERIMENTAL: ainda não confirmado no carro; só exibição, não entra no consumo do Shell.")
+                + (r.cfg.unit == RaiseTrip.Unit.UNKNOWN && !r.anyFd() ? " Unidade do consumo: a confirmar com o painel." : ""));
         if (raiseBox.getChildCount() != items.length) {
             raiseBox.removeAllViews();
             for (int i = 0; i < items.length; i++) {

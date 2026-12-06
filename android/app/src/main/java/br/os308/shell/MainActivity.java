@@ -120,7 +120,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         VehicleApi.get().attach(this);
         br.os308.shell.vehicle.BoardFeed.get().applyEngine(prefs);
         br.os308.shell.vehicle.BoardFeed.get().persistTo(prefs);
-        br.os308.shell.vehicle.NwdTripLog.apply(getApplicationContext(), prefs.getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false));
+        br.os308.shell.vehicle.NwdTripLog.apply(getApplicationContext(), br.os308.shell.vehicle.NwdTripLog.wanted(this, prefs));
         // NWD CAN (somente leitura) só liga se o usuário já o escolheu em Ajustes; nenhuma outra fonte é restaurada aqui
         if (br.os308.shell.vehicle.NwdCanProvider.ID.equals(prefs.vehicleSource())) VehicleApi.get().select(br.os308.shell.vehicle.NwdCanProvider.ID);
         else if ("obd2".equals(prefs.vehicleSource())) VehicleApi.get().select("obd2");   // escolha real restaurada: OBD-II + CAN juntos (fusão)

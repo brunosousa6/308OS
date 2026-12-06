@@ -92,6 +92,18 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public static final int NO_DATA_PASSES_BEFORE_REINIT = 3;
     public static final int TIMEOUT_PASSES_BEFORE_REINIT = 3;
     public static final long REINIT_COOLDOWN_MS = 60_000;
+    /**
+     * Campo 2026-12-06 (ELM BT, 308 EC5): a ECU para de responder por blocos de 1–2 min (NO DATA rápido, ~270 ms, não é
+     * prazo) e só o reinit (ATZ + busca) devolve os dados. Se o reinit ANTERIOR trouxe dados de volta, o próximo pode vir
+     * após este cooldown curto; reinit infrutífero mantém os 60 s. O orçamento ({@link #RECOVERY_BUDGET}) segue limitando.
+     */
+    public static final long REINIT_FAST_COOLDOWN_MS = 15_000;
+
+    /** Cooldown do próximo reinit: curto só se houve dado depois do reinit anterior. */
+    public static long reinitCooldownMs(long lastReinitAt, long lastDataAt) {
+        boolean fruitful = lastReinitAt != SignalBank.NEVER && lastDataAt != SignalBank.NEVER && lastDataAt > lastReinitAt;
+        return fruitful ? REINIT_FAST_COOLDOWN_MS : REINIT_COOLDOWN_MS;
+    }
     static final long[] REINIT_BACKOFF_MS = {0, 2000, 5000, 10000};
     /** Espera entre tentativas de reconectar o socket (índice = falhas seguidas; o último vale daí em diante). */
     static final long[] RECONNECT_BACKOFF_MS = {1000, 2000, 5000, 10000, 30000};
@@ -131,6 +143,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     static final long SOFT_RETEST_WINDOW_MS = 60_000;
     private int noDataPasses, timeoutPasses, reinitStreak, reinitCount, connFailures;
     private long nextReinitAt = SignalBank.NEVER, lastDataAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
+    private long lastReinitAt = SignalBank.NEVER;
 
     // porta do SPP da GOC (campo 2026-12-05) e diagnóstico de vaga presa
     /** Após N escritas iniciais seguidas esgotando o prazo, a vaga SPP da central é dada como presa. */
@@ -711,11 +724,13 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         reinitCount++;
         long wait = REINIT_BACKOFF_MS[Math.min(reinitStreak, REINIT_BACKOFF_MS.length - 1)];
         reinitStreak++;
-        nextReinitAt = clock.nowMs() + Math.max(REINIT_COOLDOWN_MS, wait);   // cooldown conta do INÍCIO (antes do init)
+        long cooldown = reinitCooldownMs(lastReinitAt, lastDataAt);
+        lastReinitAt = clock.nowMs();
+        nextReinitAt = clock.nowMs() + Math.max(cooldown, wait);   // cooldown conta do INÍCIO (antes do init)
         recoveryUsed(clock.nowMs());
         link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, clock.nowMs());
         android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
-                + REINIT_COOLDOWN_MS / 1000 + " s)");
+                + cooldown / 1000 + " s)");
         try {
             session.init(atzWhileDesync);
             desyncSince = SignalBank.NEVER;

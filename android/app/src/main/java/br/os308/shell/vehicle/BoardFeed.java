@@ -83,7 +83,7 @@ public final class BoardFeed {
         model.setVeFactor(veFactor(p));
     }
 
-    private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter";
+    private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter", KEY_NWD = "nwd_trip_last";
     private static final long SAVE_MS = 30_000;
     private br.os308.shell.core.Prefs store;
     private FuelLog fuelLog;
@@ -116,6 +116,7 @@ public final class BoardFeed {
         if (first) {
             model.localTrip().restore(p.getString(KEY_TRIP, null));
             model.fuelMeter().restore(p.getString(KEY_METER, null));
+            NwdTripStore.get().restore(p.getString(KEY_NWD, null), System.currentTimeMillis());   // último valor do carro, com a idade
             fuelLog = new FuelLog(p);
             history = new TripHistory(p);
             maintenance = new MaintenancePlan(p, VehicleProfile.get());
@@ -134,6 +135,8 @@ public final class BoardFeed {
         String r = model.recorder().save();   // viagem aberta do gravador (null = nenhuma): limpa a chave quando fechou
         String oldR = store.getString(KEY_RECORDER, "");
         if (r == null ? !oldR.isEmpty() : !r.equals(oldR)) store.putString(KEY_RECORDER, r == null ? "" : r);
+        String n = NwdTripStore.get().save();   // quadros reais do computador de bordo original (simulado nunca)
+        if (n != null && !n.equals(store.getString(KEY_NWD, ""))) store.putString(KEY_NWD, n);
         savedAt = System.currentTimeMillis();
     }
 

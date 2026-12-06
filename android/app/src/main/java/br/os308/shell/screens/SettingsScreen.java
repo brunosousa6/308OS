@@ -157,21 +157,22 @@ public final class SettingsScreen extends Screen {
         left.addView(xd, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Só leitura (ATDPN, modo 09, DTC pendentes 07 e permanentes 0A). Não verificado no carro; nunca apaga códigos."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Viagem original (NWD)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
-        TextView tl = ui.button("", host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false), null);
+        TextView tl = ui.button("", br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs()), null);
         Runnable paint = () -> {
-            boolean on = host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false);
-            tl.setText(!on ? "Ler quadros: desligado" : !br.os308.shell.vehicle.NwdTripLog.granted(host) ? "Ler quadros: falta permissão" : "Ler quadros: ligado");
-            ui.setPrimary(tl, on);
+            boolean on = br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs());
+            boolean ok = br.os308.shell.vehicle.NwdTripLog.granted(host);
+            tl.setText(!ok ? "Ler quadros: falta permissão" : on ? "Ler quadros: ligado" : "Ler quadros: desligado");
+            ui.setPrimary(tl, on && ok);
         };
         tl.setOnClickListener(v -> {
-            boolean on = !host.prefs().getBool(br.os308.shell.vehicle.NwdTripLog.KEY, false);
+            boolean on = !br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs());
             host.prefs().putBool(br.os308.shell.vehicle.NwdTripLog.KEY, on);
             br.os308.shell.vehicle.NwdTripLog.apply(host.getApplicationContext(), on);
             paint.run();
         });
         paint.run();
         left.addView(tl, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        left.addView(ui.label("Só leitura. Exige o log CAN da NWD ligado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        left.addView(ui.label("Computador de bordo original do carro (autonomia, Trip A/B). Só leitura; liga sozinho com a permissão de logs e o log CAN da NWD ligado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
         Runnable aacPaint = () -> {
