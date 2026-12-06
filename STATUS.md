@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-06 (offline) — Complemento 5: esteira sem bancada
+- **Diretriz:** `docs/DIRETRIZES_ESTEIRA.md` Complemento 5 + política de bloqueios A–D; fila única Tipo C/D em `docs/PHYSICAL_VALIDATION_QUEUE.md`.
+- **PMIC (Tipo D, achado):** `axp_set_*(0)` no U-Boot 5508406 **desliga** o regulador; os dois SPLs experimentais desligariam ALDO1, DLDO1–3, ELDO1, ELDO3, ativos na leitura ao vivo. Gravação bloqueada (D-01); trava em andamento (agente C1).
+- **Laboratório:** WSL reparado (dpkg/krb5 interrompidos); QEMU 10.2 (`qemu-arm`, `qemu-system-arm` com máquina `bpim2u` = R40). BusyBox ARMv7 a compilar.
+- **A:** `FIELD_REGRESSION_MATRIX.md` (20 falhas de campo → testes), `FaultInjectionHarness` (OBD/AA/CAN em relógio virtual, 30 min e 8 h, vazamento de threads), bug latente corrigido: `onEngineState` tardio após morte do `:aa` deixava CONNECTED sem Binder. JVM **2061/2061** (base 2049). Gradle pelos agentes: via `ctx_execute` (o hook do Context Mode nega `./gradlew` no Bash).
+
 ### 2026-12-05 noite (offline) — M1/M2/M3: 0.5.3-alpha pronta para campo, candidata 7.1-0.2, bancada mainline
 - **A (M1):** OBD com máquina de estados `ObdLink` + `TimedConnect` single-flight (`bdd5dd6`), revisão (1 crítico, 6 importantes) e correções (`de3bb07`: quarentena de BLOCKED 30 s→10 min, holds 15/30/60 s, sem fallback inseguro após timeout). AA: resync de sessão velha, preparação para atualização, imersão (`7885d50`) + correções da revisão (hold com mensagem e retomada, `unconfirmed`, hold por processo). Causas de campo em `docs/research/FIELD_ROOT_CAUSES.md` (`6a80922`); `raise-correlate` para a captura 0x33–0x35 (`50bead3`).
 - **APK 0.5.3-alpha (vc 16):** launcher `dad8ce6dfa85…1da4b`, eval `788f17ad146e…eb57` em `backups/apk/16_*`; assinante igual ao da 0.5.1 instalada. Runbook **passo 3g** (vigente). JVM 1853/1853, lint OK, Python 365, PowerShell 184.

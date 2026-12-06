@@ -142,3 +142,35 @@ Texto integral fornecido pelo usuário na sessão de 2026-12-05 noite (não vers
 - **Estados da matriz de rastreabilidade:** Pesquisado · Implementado · Compilado · Testado em JVM/host · Testado em emulador · Bloqueado · Validado fisicamente.
 - **Marcos:** M0 (feito em 2026-12-05) → M1 (A, P0 GOC/ELM) · M2 (B, candidata) · M3 (C, kernel/U-Boot/initramfs) · M4–M11 conforme a instrução.
 - **Recursos (medidos em 2026-12-05):** 30 GB livres no C:, piso de 15 GB para trabalho pesado, `-j4`, um build pesado por vez, clones rasos.
+
+# Complemento 5 (2026-12-06) — Continuidade autônoma offline, sem bancada
+
+Diretriz do usuário (texto integral na conversa de 2026-12-06; resumo fiel):
+- **Sem bancada, sem desmontar, sem segunda central, sem medição física.** Desenvolver tudo o que der com backups reais, firmware original,
+  DTBs, boot0/bootloader originais, logs, RE, código público, emuladores, simuladores, testes e compilação cruzada.
+  Autorização para desenvolvimento offline **não** é autorização para instalar firmware experimental na central.
+- **DRAM:** tipo real segue não verificado; manter as variantes LPDDR3 e DDR3 sem escolher; investigar a detecção no boot0 original
+  (strings `hw_ver DDR_type = …`, `auto scan dram type fail`, `hw_ver=0x40`); ferramenta de extração/comparação das estruturas DRAM.
+- **PMIC AXP221s:** revisar os defconfigs; DCDC5=1500 não é universalmente seguro; não alterar tensão por tentativa; não habilitar regulador
+  desconhecido; variantes atuais = artefatos só de desenvolvimento, com bloqueio explícito.
+- **Backlight:** manter PWM0/PB2 e PWM1/PB3 como hipóteses, variantes de DT para ambos, backlight experimental desligado por padrão.
+- **TCON:** série antiga = baseline; série 2026-11 preservada como experimental; compilar ambas com manifests independentes.
+- **Prioridade C nova:** arquitetura que preserva BootROM → boot0 original → DRAM/PMIC originais → bootloader original (se possível) → kernel novo → Android novo. Só PoC local/simulada.
+- **Laboratório virtual** (QEMU user/system, BusyBox, initramfs ARMv7 de diagnóstico só leitura, sem montar eMMC em escrita). QEMU genérico não comprova periféricos da K2001N.
+- **XR829:** Wi-Fi mac80211 nativo como direção; revisar os 979 avisos; BT: ampliar simulador, testes do binário ARMv7 em qemu-user; nunca contra a UART real.
+- **Drivers restantes** (Goodix, AXP, USB, Lima, display, Cedrus, PT2313, QN8035, PR2000, GNSS, MCU, Raise/CAN): revisar, adaptar, compilar ARMv7, testar, documentar, acesso físico desabilitado. Câmera de ré com prioridade e independência.
+- **Frente B:** grafo de dependências NWD (B2), nova candidata parametrizada com o APK mais recente sem substituir a 0.2; unificar R0–R4; integridade ≠ recuperação física.
+- **Frente A:** até a 0.9.0 RC "validada offline": falhas de campo → regressão, replay, 30 min/8 h simulados, injeção de falhas, ondas 4b/4c/5a/5b/5c.
+- **Android moderno:** sem sync completo do AOSP; clones rasos; device tree/BoardConfig/HALs/VINTF/SELinux; comparar 10 × 12/13 para ARMv7+Mali-400. Piso de 15 GB livres.
+- **Agentes:** máx. 3 (A app, B ROM, C kernel/boot/drivers); **nenhum contorno de guarda** (scripts auxiliares, downloads alternativos).
+
+## Política de bloqueios (vale para todo registro a partir de 2026-12-06)
+| Tipo | Significado | Ação |
+|---|---|---|
+| **A** | Resolúvel offline | Executar já |
+| **B** | Incerteza de hardware | Preservar hipóteses, variantes e testes; seguir |
+| **C** | Validação física obrigatória | Registrar na fila única `docs/PHYSICAL_VALIDATION_QUEUE.md`; não parar a esteira |
+| **D** | Risco irreversível | Operação bloqueada |
+
+Limites: não conectar à central; não flash; não modificar partições; não boot experimental no carro; não alterar MCU; não experimentar tensões;
+não contornar guardas; não declarar ROM pronta sem recuperação comprovada. Hipótese nunca vira fato.

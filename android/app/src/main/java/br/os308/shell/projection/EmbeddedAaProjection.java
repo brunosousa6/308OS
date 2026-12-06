@@ -251,6 +251,10 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     public synchronized void onEngineState(int st, String reason) {
+        // Callback tardio: já na fila da main quando o :aa morreu (onEngineDied -> unbind). Sem Binder (nem ligação em curso)
+        // o motor não tem sessão: aplicar RUNNING deixaria CONNECTED sem engine. O AndroidAaEngine.post() já filtra por
+        // `live`; aqui fica a mesma garantia na máquina de estados (defesa em profundidade).
+        if (!engine.bound()) return;
         String r = reason == null ? "" : reason;
         State cur = state();
         switch (st) {
