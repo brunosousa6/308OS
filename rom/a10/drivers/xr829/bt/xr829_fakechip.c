@@ -80,6 +80,34 @@ void fc_free(fakechip_t *c)
 
 void fc_set_host_baud(fakechip_t *c, uint32_t baud) { c->host_baud = baud; }
 
+void fc_power(fakechip_t *c, int on)
+{
+	if (!on) {
+		if (!c->off)
+			c->power_downs++;
+		c->off = 1;
+	} else if (c->off) {
+		c->off = 0;
+		c->power_ups++;
+	} else {
+		return;                                /* ja ligado: nada muda */
+	}
+	/* perde o estado de protocolo; preserva botoes de falha e contadores */
+	c->txh = c->txt = 0;
+	c->cmdn = 0;
+	c->want = 0;
+	c->phase = 0;
+	c->seq_addr = c->seq_len = 0;
+	c->seq_dcs = 0;
+	c->pc_set = 0;
+	c->pc = 0;
+	c->fw_bytes = 0;
+	c->fw_blocks = 0;
+	c->chip_baud = 115200;
+	c->hci_mode = 0;
+	c->sync_seen = 0;
+}
+
 size_t fc_tx_pending(const fakechip_t *c) { return c->txt - c->txh; }
 
 size_t fc_tx(fakechip_t *c, uint8_t *out, size_t max)
@@ -255,7 +283,7 @@ static void brom_byte(fakechip_t *c, uint8_t b)
 	/* fase 0: 0x55 (sync) ou cabecalho BROM */
 	if (c->cmdn == 0 && b == 0x55) {
 		c->sync_seen++;
-		if (!c->never_sync && c->sync_seen >= c->sync_after)
+		if (!c->never_sync && c->sync_seen >= c->sync_after && c->power_ups >= c->min_power_ups)
 			txq_put(c, (const uint8_t *)"OK", 2);
 		return;
 	}
@@ -274,6 +302,10 @@ void fc_rx(fakechip_t *c, const uint8_t *d, size_t n)
 {
 	size_t i;
 
+	if (c->off) {
+		c->dropped += (unsigned)n;
+		return;
+	}
 	if (c->check_baud && c->host_baud != c->chip_baud) {
 		c->dropped += (unsigned)n;
 		return;

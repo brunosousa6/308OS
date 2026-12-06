@@ -30,6 +30,7 @@ typedef struct {
 	int      wrong_opcode_cc;   /* responde ao HCI_Reset com CC de outro opcode */
 	unsigned vendor_noise;      /* N eventos vendor (0xff) antes do Command Complete do HCI_Reset */
 	int      check_baud;        /* 1: ignora bytes se o baud do host != baud do chip */
+	unsigned min_power_ups;     /* so responde ao sync depois de N subidas de energia (fc_power(1)); 0 = sempre */
 
 	/* ---- observaveis ---- */
 	uint8_t *fw;                /* firmware recebido (FC_FW_CAP bytes, alocado por fc_init) */
@@ -47,6 +48,9 @@ typedef struct {
 	unsigned acks_sent;
 	unsigned dropped;           /* bytes descartados por baud divergente */
 	unsigned unexpected_cmds;
+	int      off;               /* 1 = sem energia (bytes do host descartados, nada a transmitir) */
+	unsigned power_ups;         /* subidas de energia (fc_power(c, 1) com o chip desligado) */
+	unsigned power_downs;
 
 	/* ---- interno ---- */
 	uint8_t  txq[FC_TXQ_CAP];
@@ -61,6 +65,10 @@ typedef struct {
 
 int  fc_init(fakechip_t *c);            /* 0 = ok (aloca fw) */
 void fc_free(fakechip_t *c);
+/* Modelo de energia (pino do LDO do BT). on=0: perde TODO o estado de protocolo (fila, fase, baud do chip, HCI,
+ * firmware recebido, PC); on=1 a partir de desligado: conta uma subida e volta ao BROM em 115200. Os botoes de falha
+ * (never_sync, min_power_ups, ...) e o contador de eventos sao preservados. */
+void fc_power(fakechip_t *c, int on);
 void fc_set_host_baud(fakechip_t *c, uint32_t baud);
 void fc_rx(fakechip_t *c, const uint8_t *d, size_t n);       /* host -> chip */
 size_t fc_tx(fakechip_t *c, uint8_t *out, size_t max);        /* chip -> host */

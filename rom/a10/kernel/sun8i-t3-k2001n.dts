@@ -129,6 +129,13 @@
 	wifi_pwrseq: wifi-pwrseq {
 		compatible = "mmc-pwrseq-simple";
 		reset-gpios = <&pio 0 4 GPIO_ACTIVE_LOW>;
+		/*
+		 * DISABLED junto com o &mmc3 (308 OS, DRIVERS_GROUP1.md): o probe de pwrseq_simple faz
+		 * devm_gpiod_get_array("reset", GPIOD_OUT_HIGH) => com ACTIVE_LOW isso poria PA4 em 0
+		 * no boot, mesmo sem consumidor, mudando um pino que ao vivo esta "out hi". Quem habilitar
+		 * o &mmc3 deve habilitar este no no mesmo commit (check_k2001n_dts.py exige).
+		 */
+		status = "disabled";
 	};
 
 	/*

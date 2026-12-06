@@ -14,9 +14,15 @@
 #include "xr829_fdio.h"
 
 #include <ctype.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* SIGINT/SIGTERM -> cancelamento cooperativo (xr_config_t.cancel): nada mais e escrito ao chip. */
+static volatile sig_atomic_t g_cancel;
+static void on_signal(int sig) { (void)sig; g_cancel = 1; }
+static int cancel_cb(void *u) { (void)u; return g_cancel != 0; }
 
 static void logline(void *u, const char *line)
 {
@@ -104,6 +110,16 @@ int main(int argc, char **argv)
 
 	xr_config_defaults(&cfg);
 	cfg.log = logline;
+	cfg.cancel = cancel_cb;
+	{
+		struct sigaction sa;
+
+		memset(&sa, 0, sizeof(sa));
+		sa.sa_handler = on_signal;               /* sem SA_RESTART: read/poll devolvem EINTR e o laco consulta cancel */
+		sigemptyset(&sa.sa_mask);
+		sigaction(SIGINT, &sa, NULL);
+		sigaction(SIGTERM, &sa, NULL);
+	}
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--selftest")) selftest = 1;
 		else if (!strcmp(argv[i], "--pty") && i + 1 < argc) pty = argv[++i];
