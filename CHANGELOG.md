@@ -4,6 +4,10 @@
 
 ## [Não lançado]
 
+## [0.6.1-alpha] — 2026-12-06 noite (versionCode 22)
+APK: hashes em `backups/apk/22_SHA256SUMS.txt`. **Não instalada.** Inclui 0.6.0.
+- Mais dados OBD-II (pedido do usuário): tela Motor com 16 PIDs, adaptador/protocolo/taxa, gráfico rpm+carga, MIL/DTC; chips OBD na Home; alternância Bordo|Motor no dividido do AA.
+
 ## [0.6.0-alpha] — 2026-12-06 noite (versionCode 21)
 APK: hashes em `backups/apk/21_SHA256SUMS.txt`. **Não instalada.** Inclui tudo da 0.5.7.
 - Android Auto em 3 modos: **Minimizado (padrão)** — conecta sozinho sem tomar a tela, sessão sem Surface (foco NATIVE + supressão, sem decodificar), cartão de mídia e navegação na Home; **Dividido** 65% + computador de bordo (inverter/expandir); **Tela cheia**. Seletor na tela Auto; chaves `aa_mode`, `aa_min_focus`, `aa_split_fit`. Ré continua com prioridade.
