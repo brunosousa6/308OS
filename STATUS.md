@@ -98,6 +98,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Diretriz:** `docs/DIRETRIZES_ESTEIRA.md` Complemento 5 + política de bloqueios A–D; fila única Tipo C/D em `docs/PHYSICAL_VALIDATION_QUEUE.md`.
 - **PMIC (Tipo D, achado):** `axp_set_*(0)` no U-Boot 5508406 **desliga** o regulador; os dois SPLs experimentais desligariam ALDO1, DLDO1–3, ELDO1, ELDO3, ativos na leitura ao vivo. Gravação bloqueada (D-01); trava em andamento (agente C1).
 - **Laboratório:** WSL reparado (dpkg/krb5 interrompidos); QEMU 10.2 (`qemu-arm`, `qemu-system-arm` com máquina `bpim2u` = R40). BusyBox ARMv7 a compilar.
+- **B2:** `toolkit nwd-deps` (16 testes) → `docs/firmware/NWD_DEPENDENCY_GRAPH.md`: 497 nós, 2111 arestas, 62 pacotes. Lista de exclusão do próprio fabricante achada (`FactorySettingManager.saveUnInstallConfig` → `/cache/Carkit_Uninstall.ini` por `FEATURE_SWITCH`). Candidatos "prováveis": dvd, tv, preview360, hdback.catchpic, chrome, youtube — só com `FEATURE_SWITCH` lido (C-03).
 - **A:** `FIELD_REGRESSION_MATRIX.md` (20 falhas de campo → testes), `FaultInjectionHarness` (OBD/AA/CAN em relógio virtual, 30 min e 8 h, vazamento de threads), bug latente corrigido: `onEngineState` tardio após morte do `:aa` deixava CONNECTED sem Binder. JVM **2061/2061** (base 2049). Gradle pelos agentes: via `ctx_execute` (o hook do Context Mode nega `./gradlew` no Bash).
 
 ### 2026-12-05 noite (offline) — M1/M2/M3: 0.5.3-alpha pronta para campo, candidata 7.1-0.2, bancada mainline

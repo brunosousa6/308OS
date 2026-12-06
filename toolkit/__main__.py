@@ -61,6 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--window", type=float, default=15.0, help="janela ± em segundos para casar anotação e quadro (padrão 15)")
     s.add_argument("--year", type=int, default=None, help="ano do log (logcat -v time não traz ano); padrão: o das anotações")
     s.add_argument("--json", action="store_true", help="imprime o JSON sanitizado no stdout")
+    s = sub.add_parser("nwd-deps", help="grafo de dependências dos apps/serviços NWD (estático, offline)")
+    s.add_argument("--jadx-root", action="append", default=[], help="pasta com <pacote>/resources/AndroidManifest.xml + sources (repetível)")
+    s.add_argument("--tree", action="append", default=[], help="árvore de app com AndroidManifest.xml + java/ (ex.: android/app/src/main)")
+    s.add_argument("--init-rc", action="append", default=[], help="diretório com *.rc")
+    s.add_argument("--lib-dir", action="append", default=[], help="diretório com lib*.so da ROM")
+    s.add_argument("--known", action="append", default=[], help="nome de pacote extra a procurar nas referências")
+    s.add_argument("--out-json", default=None); s.add_argument("--out-md", default=None)
     s = sub.add_parser("fw"); s.add_argument("action", choices=["identify", "extract", "tree", "android", "apks", "compare", "compare-libs", "compare-images"])
     s.add_argument("path"); s.add_argument("other", nargs="?")
     s = sub.add_parser("backups"); s.add_argument("action", nargs="?", default="list"); s.add_argument("name", nargs="?")
@@ -101,6 +108,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"encontrados {r['found']} | processados {r['count']} | completos {r['complete']} | parciais {r['partial']} | falhos {r['failed']}")
         print(f"-> {r['report']}")
         print(f"-> {r['catalog']}")
+    elif a.cmd == "nwd-deps":
+        from . import nwddeps
+        g, rows = nwddeps.run(a.jadx_root, a.tree, a.init_rc, a.lib_dir, a.known)
+        sm = nwddeps.summary(g)
+        if a.out_json:
+            Path(a.out_json).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.out_json).write_text(json.dumps(nwddeps.to_json(g, rows), indent=1, ensure_ascii=False), encoding="utf-8")
+        if a.out_md:
+            Path(a.out_md).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.out_md).write_text(nwddeps.to_markdown(g, rows), encoding="utf-8")
+        print(f"nós {sm['nodes']} | arestas {sm['edges']} | pacotes {len(rows)}")
     elif a.cmd == "raise-correlate":
         from . import raisecorr
         from .fwlib.pathguard import PathGuardError

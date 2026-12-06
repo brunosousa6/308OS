@@ -8,6 +8,7 @@ pré-requisito, risco. Nada aqui é executado na fase offline. Itens Tipo D fica
 |---|---|---|---|---|
 | C-01 | Tipo do chip DRAM (marcação no PCB ou log do boot0 pela UART0) | LPDDR3 (DTB `dram_type=7`) × DDR3 (padrão do boot0, DCDC5 1,5 V) | ver `docs/firmware/DRAM_PMIC_REPORT.md` | nenhum (só leitura/visual) |
 | C-02 | Canal do backlight | PWM0/PB2 × PWM1/PB3 | variantes de DT, backlight desligado por padrão | baixo (só em bancada) |
+| C-03 | Ler `FEATURE_SWITCH` (settings DB) e estado dos pacotes NWD, só leitura pela guarda | candidatos a desativar do B2 (dvd, tv, preview360, hdback.catchpic, chrome, youtube) só com a lista do fabricante confirmada | `docs/firmware/NWD_DEPENDENCY_GRAPH.md` | nenhum (só leitura) |
 
 ## Tipo D — bloqueado (risco irreversível)
 | # | Operação | Motivo |

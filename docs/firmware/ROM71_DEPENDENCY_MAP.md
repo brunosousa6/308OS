@@ -24,9 +24,18 @@ O toolkit trata os 28 pacotes NWD coletados como obrigatórios (`REQUIRED_PACKAG
 
 ## Grafo de dependência (o que está confirmado)
 `br.os308.shell` → (binder/intents, lendo o código) `com.nwd.setting.service`, `com.nwd.radio.service`, `com.nwd.kernel`, `com.nwd.can.setting` (CanService), `com.bt.bc03`, `com.nwd.bt.music`, `com.nwd.audioset`, `com.nwd.android.phone`, `com.nwd.mycar`. Vetores concretos: `ACTION_SETTING_SERVICE`, `ACTION_RADIO_SERVICE`, `ACTION_CAN_SERVICE`, `ACTION_REQUEST_CHANGE_SOURCE`, `ACTION_ILL_STATE_CHANGE`, `ACTION_CAN_DOOR_STATE_CHANGE`. A relação entre esses serviços e o MCU/CAN **não** foi reconstruída aqui (não inventar protocolo).
-**Não feito:** grafo inverso (quem faz bind em cada serviço NWD) a partir dos manifestos — exige `aapt dump xmltree` por APK e leitura de código decompilado (`diagnostics/nwd_re/`), tarefa seguinte.
+**Feito (B2, 2026-12-06):** grafo completo e inverso em [`NWD_DEPENDENCY_GRAPH.md`](NWD_DEPENDENCY_GRAPH.md) (`python -m toolkit nwd-deps`, 497 nós / 2111 arestas; manifestos e fontes jadx dos 28 APKs NWD + Shell + init.rc do boot/rd e system/etc/init). Ver "Mudanças na classificação" abaixo.
 
 ## Próximos passos (B2)
 1. Para cada DESCONHECIDO, extrair `<service>/<receiver>/<provider>` exportados e `sharedUserId`/`persistent` dos manifestos (aapt) e cruzar com `nwd_catalog.json`.
 2. Medir RSS/CPU por pacote na central (plano 2026-12-02, itens 9–10) antes de promover qualquer um a OPCIONAL.
 3. Qualquer remoção em imagem real exige ADR novo, lista aprovada e ajuste auditado da guarda; até lá os perfis ficam só como configuração.
+
+## Mudanças na classificação (B2, grafo estático)
+Ferramenta: `toolkit/nwddeps.py` (testes `tests/test_nwddeps.py`). Detalhe, evidência `arquivo:linha` e arestas inversas: [`NWD_DEPENDENCY_GRAPH.md`](NWD_DEPENDENCY_GRAPH.md). Vale a regra: desconhecido ⇒ preservar; nada aqui autoriza remoção em imagem (exige ADR e ajuste auditado da guarda).
+- **Novo achado (confirmado no código, não na unidade):** `FactorySettingManager.saveUnInstallConfig` (NWD) grava `/cache/Carkit_Uninstall.ini` com pacotes que o próprio fabricante exclui conforme `FEATURE_SWITCH` (dvd, tv, auxin, dvr.front, hdback.catchpic, preview360, e com `key_google_disable` também chrome/gms/vending/tts). O valor de `FEATURE_SWITCH` desta central não foi coletado.
+- **DESCONHECIDO -> candidato a desativar (provável, só desativação reversível, teste na central):** `com.nwd.dvd`, `com.nwd.tv`, `com.nwd.preview360`, `com.nwd.hdback.catchpic` (só referências fracas: constantes de fonte em `SourceConstant` e a lista de desinstalação; nenhum bind/broadcast/iface/componente explícito).
+- **OPCIONAL COM EVIDÊNCIA -> candidato (provável):** `com.android.chrome` (também na lista do fabricante), `com.google.android.youtube` (único elo: `can.setting` pergunta se o YouTube está no topo, `DeviceManager.java:151/274/523`; sem ele o ramo não dispara; efeito não verificado).
+- **Sem mudança (continuam protegidos):** `auxin`, `dvr.front` (guarda do toolkit, ainda que o fabricante possa excluí-los por feature); `com.android.launcher` (HOME de contingência, nunca remover) e `br.os308.shell`.
+- **Desconhecidos que permanecem desconhecidos (preservar):** `provision`, `managedprovisioning`, `com.nwd.360perview` (nome de pasta; o pacote real é não verificado), `com.android.setting.gps.monitor` (guarda), Google gms/gsf/vending (necessários: Play/Android Auto).
+- **Lacunas:** só 28 APKs NWD + Shell têm manifesto/fontes; demais pacotes entram por nome. 4 bibliotecas nativas (`libxy`, `libdce-1.1.17-mfr`, `libfmjni`, `libnwdfmjni`) são carregadas mas não existem em `system/lib` (não verificado se embutidas). Elo MCU/CAN limita-se a `libserial_port_nwd.so` carregada por 7 APKs (arestas loads-lib); protocolo não reconstruído.
