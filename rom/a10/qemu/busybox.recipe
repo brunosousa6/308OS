@@ -1,0 +1,15 @@
+# Receita fixada do BusyBox do laboratorio QEMU (308 OS). Lida por build_busybox.sh; mkinitramfs.py confere o binario do cache.
+# Fonte: tarball oficial. SHA-256 do tarball conferido em 2026-12-06 contra o arquivo publicado
+# https://busybox.net/downloads/busybox-1.36.1.tar.bz2.sha256 (baixado via https; coincidem).
+VERSION=1.36.1
+URL=https://busybox.net/downloads/busybox-1.36.1.tar.bz2
+TARBALL_SHA256=b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314
+# Configuracao: defconfig + STATIC=y + TC=n (TC desligado por precaucao: o applet tc depende de headers CBQ do kernel; nao testado com TC=y).
+# Toolchain observada: arm-linux-gnueabihf-gcc 15.2.0 (Ubuntu), -march=armv7-a+fp -Os, ABI hard-float.
+CONFIG_OVERRIDES=CONFIG_STATIC=y CONFIG_TC=n
+# Cache fora do Git
+CACHE_DIR=C:/308OS_ext/busybox
+OUTPUT_NAME=busybox-1.36.1-armv7-static
+# Binario observado na 1a compilacao (2026-12-06, strip, ELF ARM EABI5 estatico, 1,5 MiB). Observado, NAO garantia de
+# reprodutibilidade bit a bit (o banner do BusyBox embute data/hora; build nao repetida). O hash que vale e o do arquivo em uso.
+OBSERVED_OUTPUT_SHA256=2c35bc7365a9b24f2d849897af20d837ab73e4ab4c02fe5d8250aecef65cef29

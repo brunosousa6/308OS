@@ -38,7 +38,8 @@ typedef enum {
 	XR_E_HCI_STATUS  = -11,  /* Command Complete com status != 0 */
 	XR_E_HCI_FORMAT  = -12,  /* pacote HCI malformado */
 	XR_E_BUDGET      = -13,  /* orcamento total de tempo esgotado */
-	XR_E_BDADDR      = -14   /* BD_ADDR invalido (zero ou LAP reservado 9E8B00-9E8B3F) */
+	XR_E_BDADDR      = -14,  /* BD_ADDR invalido (zero ou LAP reservado 9E8B00-9E8B3F) */
+	XR_E_CANCELLED   = -15   /* cancelado pelo chamador (cfg->cancel devolveu != 0); nada mais e enviado ao chip */
 } xr_err_t;
 
 typedef enum {
@@ -87,6 +88,10 @@ typedef struct {
 	const uint8_t *fw_sha256;  /* 32 bytes esperados do firmware; NULL = nao confere */
 	void (*log)(void *user, const char *line);
 	void *log_user;
+	/* Cancelamento cooperativo (opcional; NULL = desligado). Consultado a cada mudanca de estado, a cada tentativa de sync,
+	 * a cada bloco do firmware e a cada espera de byte (rd_exact / evento HCI). != 0 => XR_E_CANCELLED, sem escrever mais nada. */
+	int (*cancel)(void *user);
+	void *cancel_user;
 } xr_config_t;
 
 typedef struct {

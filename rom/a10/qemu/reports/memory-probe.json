@@ -1,0 +1,41 @@
+{
+ "qemu_version": "QEMU emulator version 10.2.0 (v10.2.0-12105-g0f12d445bd)",
+ "machine": "bpim2u",
+ "results": [
+  {
+   "ram": "256M",
+   "accepted": true,
+   "stderr": ""
+  },
+  {
+   "ram": "512M",
+   "accepted": true,
+   "stderr": ""
+  },
+  {
+   "ram": "768M",
+   "accepted": false,
+   "stderr": "C:\\Program Files\\qemu\\qemu-system-arm.exe: allwinner_r40_dramc_realize: ram-size 768 MiB is not supported"
+  },
+  {
+   "ram": "1G",
+   "accepted": true,
+   "stderr": ""
+  },
+  {
+   "ram": "1536M",
+   "accepted": false,
+   "stderr": "C:\\Program Files\\qemu\\qemu-system-arm.exe: allwinner_r40_dramc_realize: ram-size 1536 MiB is not supported"
+  },
+  {
+   "ram": "2G",
+   "accepted": false,
+   "stderr": "C:\\Program Files\\qemu\\qemu-system-arm.exe: allwinner_r40_dramc_realize: ram-size 2048 MiB is not supported"
+  },
+  {
+   "ram": "4G",
+   "accepted": false,
+   "stderr": "C:\\Program Files\\qemu\\qemu-system-arm.exe: allwinner_r40_dramc_realize: ram-size 4096 MiB is not supported"
+  }
+ ]
+}

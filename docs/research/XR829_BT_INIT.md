@@ -75,19 +75,21 @@ Há um segundo serviço `gocsdk /dev/ttyS1 500000` (outro BT, não XR829); `gocs
 
 ## 5. Testes (host, x86-64; **tudo simulado**)
 
-`make -C rom/a10/drivers/xr829/bt test` → 136 verificações, 0 falhas; idem com ASan+UBSan (`test-asan`). Cobrem: vetores dourados;
+`make -C rom/a10/drivers/xr829/bt test` → **194** verificações, 0 falhas (eram 136; +58 em 2026-12-06: fragmentação, checksum por fase, baud, cancelamento); idem com ASan+UBSan (`test-asan`) e **compilado para ARMv7 estático e executado sob `qemu-arm` (`test-arm`, WSL)**, tudo contra o chip SIMULADO. Cobrem: vetores dourados;
 ACK bom / magic errado / checksum / flag de erro; SHA-256 (`abc`, vazio, 2 blocos); parser HCI; validação de firmware (ELF, texto, zeros,
 tamanho); sequência feliz (5 blocos de 1 KiB, firmware chega intacto ao modelo, baud do chip = baud do host); BD_ADDR (válido e reservado);
 **arquivo errado rejeitado sem transmitir**; hash divergente; **evento fora de sequência**; ruído vendor tolerado/excedido;
 **timeouts** (sem sync, ACK truncado, `HCI_Reset` mudo, orçamento total); **falha de reset** (`status=0x03`, sem insistir); falhas de ACK
-(checksum, magic, erro do chip); baud alternativo; e um teste de integração por **PTY real** ligado ao chip simulado, incluindo a recusa de
+(checksum, magic, erro do chip); baud alternativo; **fragmentação** (ACK BROM e eventos HCI em pedaços de 1, 2, 3 e 7 bytes, com eventos vendor e BD_ADDR), **checksum de ACK por fase** (comando de bloco, dados do último bloco, SETPC; firmware parcial nunca é executado), **falhas de baud** (`set_baud` falhando na 1ª e na 2ª chamada = `E_IO`; host com baud diferente do chip = bytes descartados e falha; baud rápido > 24 bits recusado antes de enviar), **cancelamento** (novo `cfg->cancel`/`XR_E_CANCELLED`: antes do primeiro byte, no meio do sync, no meio do firmware, esperando evento HCI; callback que nunca cancela não altera o resultado) e um teste de integração por **PTY real** ligado ao chip simulado, incluindo a recusa de
 `/dev/ttyS1`, `/dev/null`, `/dev/pts/../ttyS1`. Mutação manual: corromper o checksum do builder faz 47 verificações falharem; ignorar o
 opcode do CC faz 3 falharem (os testes detectam essas regressões).
 `xr829_btinit --selftest --fw ARQ` envia um firmware real **somente ao modelo**: os dois blobs NWD (`fw_xr829_bt.bin` 295 744 B e
 `fw_xr829_bt_sco_hci_uart.bin` 294 544 B) passam na validação e são "carregados" pelo chip simulado; `boot_xr829.bin` e `fw_xr829.bin`
 (Wi-Fi) são rejeitados (`E_FW_INVALID`). Isto prova o código do host, **não** o chip.
 
-O binário ARMv7 estático compila (`xr829_btinit.armv7-static`; hashes em `SHA256SUMS`), mas **não foi executado** (sem `qemu-user`).
+O binário ARMv7 estático compila (os hashes antigos em `SHA256SUMS` — arquivo não versionado/não localizado em 2026-12-06 — **não correspondem mais ao fonte atual**, que ganhou a API de cancelamento; recompilado em 2026-12-06 com `make arm`: `build/arm/xr829_btinit` SHA-256 `77e50366689602c01fec88a2688fb3bb41041ba2c2b88ab5122abd875456b553`, `.stripped` `64c018fee47cad017a40f718c6776f58e124a77fc4b10d5fb1f5456611adda17`; `build/` fora do Git). **Executado em 2026-12-06 sob `qemu-arm` (qemu-user, WSL Ubuntu): `test-arm` = 194 verificações, 0 falhas (inclui o teste de PTY) e `xr829_btinit --selftest` = `OK (estado final DONE)`** — tudo contra o modelo, nunca contra UART real. Executar sob qemu-user prova o código do host em ARMv7, não o chip nem a placa.
+
+**API de cancelamento (novo, 2026-12-06):** `xr_config_t.cancel(void *user)`/`cancel_user` opcional (NULL = desligado), consultado a cada mudança de estado, tentativa de sync, bloco de firmware e espera de byte; `!= 0` ⇒ `XR_E_CANCELLED` sem escrever mais nada. A CLI ainda não liga SIGINT a esse callback (não verificado/pendente). Mutação manual: desligar o callback faz 13 verificações falharem.
 
 ## 6. Pendências e itens NÃO VERIFICADOS
 

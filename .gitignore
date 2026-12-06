@@ -80,3 +80,6 @@ assets_local/
 
 # Kotlin compiler session data
 .kotlin/
+
+# Laboratorio QEMU R40 (artefatos binarios/console bruto; so receita, scripts e reports/ resumidos ficam no Git)
+rom/a10/qemu/out/

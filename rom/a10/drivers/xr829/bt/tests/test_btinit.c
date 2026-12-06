@@ -34,6 +34,9 @@ typedef struct {
 	long cut_after;            /* >=0: depois de N bytes entregues, descarta o resto do chip */
 	unsigned baud_changes;
 	unsigned flushes;
+	size_t max_read;           /* >0: entrega no maximo N bytes por leitura (fragmentacao) */
+	int fail_baud_call;        /* >0: a N-esima chamada de set_baud falha (-1) */
+	uint32_t baud_skew;        /* soma ao baud que o host aplica de fato (host != chip) */
 } mock_t;
 
 static int m_write(void *c, const uint8_t *b, size_t n) { mock_t *m = c; fc_rx(m->chip, b, n); return 0; }
@@ -54,11 +57,23 @@ static int m_read(void *c, uint8_t *b, size_t max, uint32_t to)
 	}
 	if (m->cut_after >= 0 && max > (size_t)m->cut_after - m->delivered)
 		max = (size_t)m->cut_after - m->delivered;
+	if (m->max_read && max > m->max_read)
+		max = m->max_read;
 	n = fc_tx(m->chip, b, max);
 	m->delivered += (unsigned)n;
 	return (int)n;
 }
-static int m_baud(void *c, uint32_t b) { mock_t *m = c; m->baud = b; m->baud_changes++; fc_set_host_baud(m->chip, b); return 0; }
+static int m_baud(void *c, uint32_t b)
+{
+	mock_t *m = c;
+
+	m->baud_changes++;
+	if (m->fail_baud_call > 0 && m->baud_changes == (unsigned)m->fail_baud_call)
+		return -1;
+	m->baud = b + m->baud_skew;
+	fc_set_host_baud(m->chip, b + m->baud_skew);
+	return 0;
+}
 static int m_flow(void *c, int on) { mock_t *m = c; m->flow = on; return 0; }
 static void m_flush(void *c) { mock_t *m = c; uint8_t s[256]; m->flushes++; while (fc_tx_pending(m->chip)) fc_tx(m->chip, s, sizeof(s)); }
 static void m_sleep(void *c, uint32_t ms) { ((mock_t *)c)->now += ms; }
@@ -456,6 +471,176 @@ static void test_baud_sequence(void)
 	free(fw);
 }
 
+/* ------------------------------------------------------------------ 4b. fragmentacao, checksum, baud, cancelamento */
+static void test_fragmentation(void)
+{
+	static const size_t frag[] = { 1, 2, 3, 7 };
+	unsigned i;
+	uint8_t *fw = make_fw(5000);
+	const uint8_t bd[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 };
+
+	for (i = 0; i < sizeof(frag) / sizeof(frag[0]); i++) {   /* ACK BROM e eventos HCI chegam em pedacos de 1..7 bytes */
+		rig_t r;
+
+		rig_init(&r);
+		r.m.max_read = frag[i];
+		r.cfg.bdaddr = bd;
+		r.chip.vendor_noise = 2;                             /* eventos vendor tambem fragmentados */
+		CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_OK);
+		CHECK_EQ(r.chip.fw_bytes, 5000);
+		CHECK(memcmp(r.chip.fw, fw, 5000) == 0);
+		CHECK_EQ(r.chip.hci_resets, 2);
+		CHECK_EQ(r.chip.dropped, 0);
+		fc_free(&r.chip);
+	}
+	{
+		rig_t r;
+
+		rig_init(&r);                                        /* fragmentado + ACK truncado: continua dando timeout, sem travar */
+		r.m.max_read = 1;
+		r.m.cut_after = 2 + 5;
+		CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_E_TIMEOUT);
+		CHECK_EQ(r.ctx.failed_in, XR_S_SETUART);
+		fc_free(&r.chip);
+	}
+	free(fw);
+}
+
+static void test_checksum_faults(void)
+{
+	rig_t r;
+	uint8_t *fw = make_fw(4096);                             /* 4 blocos: ACKs = SETUART(1), 4 x (cmd,dados) = 2..9, SETPC = 10 */
+
+	rig_init(&r);
+	r.chip.bad_ack_csum_at = 2;                              /* ACK do comando do 1o bloco */
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_ACK_CSUM);
+	CHECK_EQ(r.ctx.failed_in, XR_S_FW_LOAD);
+	CHECK_EQ(r.chip.fw_blocks, 0);
+	fc_free(&r.chip);
+
+	rig_init(&r);
+	r.chip.bad_ack_csum_at = 9;                              /* ACK dos dados do ultimo bloco */
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_ACK_CSUM);
+	CHECK_EQ(r.ctx.failed_in, XR_S_FW_LOAD);
+	CHECK(!r.chip.pc_set);                                   /* nao executa firmware parcial */
+	fc_free(&r.chip);
+
+	rig_init(&r);
+	r.chip.bad_ack_csum_at = 10;                             /* ACK do SETPC */
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_ACK_CSUM);
+	CHECK_EQ(r.ctx.failed_in, XR_S_SETPC);
+	CHECK_EQ(r.chip.hci_resets, 0);                          /* nao segue para HCI */
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* checksum ruim com entrega fragmentada (1 byte por vez) */
+	r.m.max_read = 1;
+	r.chip.bad_ack_csum_at = 1;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_ACK_CSUM);
+	CHECK_EQ(r.ctx.failed_in, XR_S_SETUART);
+	fc_free(&r.chip);
+	free(fw);
+}
+
+static void test_baud_faults(void)
+{
+	rig_t r;
+	uint8_t *fw = make_fw(4096);
+
+	rig_init(&r);                                            /* set_baud inicial falha: nada transmitido */
+	r.m.fail_baud_call = 1;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_IO);
+	CHECK_EQ(r.chip.sync_seen, 0);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* set_baud do host para o baud rapido falha (2a chamada) */
+	r.m.fail_baud_call = 2;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_IO);
+	CHECK_EQ(r.ctx.failed_in, XR_S_SETUART);
+	CHECK_EQ(r.chip.fw_bytes, 0);                            /* firmware nao foi enviado */
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* host aplica baud diferente do chip: bytes descartados, falha em SYNC2 */
+	r.m.baud_skew = 4800;
+	{ uint32_t rc = (uint32_t)xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096);
+	  CHECK(rc != (uint32_t)XR_OK); }
+	CHECK(r.chip.dropped > 0);
+	CHECK_EQ(r.chip.fw_bytes, 0);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* baud rapido fora da faixa do chip (>24 bits): recusado antes de enviar */
+	r.cfg.fast_baud = 0x01000000u;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 4096), XR_E_ARG);
+	CHECK_EQ(r.chip.sync_seen, 0);
+	fc_free(&r.chip);
+	free(fw);
+}
+
+typedef struct { rig_t *r; int calls; int mode; } cancel_t;
+static int cancel_cb(void *u)
+{
+	cancel_t *c = u;
+
+	c->calls++;
+	switch (c->mode) {
+	case 1: return 1;                                        /* cancelado desde o inicio */
+	case 2: return c->r->chip.sync_seen >= 3;                /* durante o sync */
+	case 3: return c->r->chip.fw_blocks >= 2;                /* no meio do download do firmware */
+	case 4: return c->r->chip.hci_resets >= 1;               /* esperando o evento HCI (leitura fragmentada) */
+	default: return 0;
+	}
+}
+
+static void test_cancel(void)
+{
+	rig_t r;
+	cancel_t c;
+	uint8_t *fw = make_fw(5000);
+
+	rig_init(&r);                                            /* 1: antes de qualquer byte */
+	c.r = &r; c.calls = 0; c.mode = 1;
+	r.cfg.cancel = cancel_cb; r.cfg.cancel_user = &c;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_E_CANCELLED);
+	CHECK_EQ(r.chip.sync_seen, 0);
+	CHECK_EQ(r.ctx.state, XR_S_FAILED);
+	CHECK(strcmp(xr_err_name(XR_E_CANCELLED), "E_CANCELLED") == 0);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* 2: no meio do sync (para de transmitir 0x55) */
+	c.r = &r; c.calls = 0; c.mode = 2;
+	r.chip.sync_after = 100;
+	r.cfg.cancel = cancel_cb; r.cfg.cancel_user = &c;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_E_CANCELLED);
+	CHECK_EQ(r.ctx.failed_in, XR_S_SYNC1);
+	CHECK_EQ(r.chip.sync_seen, 3);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* 3: no meio do firmware: nao envia mais blocos, nao executa */
+	c.r = &r; c.calls = 0; c.mode = 3;
+	r.cfg.cancel = cancel_cb; r.cfg.cancel_user = &c;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_E_CANCELLED);
+	CHECK_EQ(r.ctx.failed_in, XR_S_FW_LOAD);
+	CHECK_EQ(r.chip.fw_blocks, 2);
+	CHECK(!r.chip.pc_set);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* 4: esperando evento HCI com leitura de 1 byte */
+	c.r = &r; c.calls = 0; c.mode = 4;
+	r.m.max_read = 1;
+	r.chip.vendor_noise = 3;
+	r.cfg.cancel = cancel_cb; r.cfg.cancel_user = &c;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_E_CANCELLED);
+	CHECK_EQ(r.ctx.failed_in, XR_S_HCI_RESET1);
+	fc_free(&r.chip);
+
+	rig_init(&r);                                            /* 5: callback presente mas nunca cancela: conclui normalmente */
+	c.r = &r; c.calls = 0; c.mode = 0;
+	r.cfg.cancel = cancel_cb; r.cfg.cancel_user = &c;
+	CHECK_EQ(xr_btinit_run(&r.ctx, &r.io, &r.cfg, fw, 5000), XR_OK);
+	CHECK(c.calls > 10);
+	fc_free(&r.chip);
+	free(fw);
+}
+
 /* ------------------------------------------------------------------ 5. PTY real + chip simulado */
 static void pty_logger(void *u, const char *l) { (void)u; (void)l; }
 
@@ -526,6 +711,10 @@ int main(void)
 	test_reset_failure();
 	test_ack_faults();
 	test_baud_sequence();
+	test_fragmentation();
+	test_checksum_faults();
+	test_baud_faults();
+	test_cancel();
 	test_pty();
 	printf("test_btinit: %d verificacoes ok, %d falhas (TUDO SIMULADO: chip = modelo, nao o XR829)\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

@@ -1,7 +1,10 @@
 """PoC OFFLINE (caminho A do BOOTCHAIN_PRESERVATION.md): boot.img de teste = zImage 6.12 + DTB K2001N anexado + initramfs inerte.
 
 Nao grava dispositivo: so escreve UM arquivo de laboratorio (pathguard). Insumos (fora do Git): zImage, DTB e `init` ELF ARM estatico inerte.
-Uso: python rom/a10/bootchain/build_poc.py --zimage Z --dtb D --init I --out SAIDA [--footprint 0x1038ad0]
+Uso: python rom/a10/bootchain/build_poc.py --zimage Z --dtb D (--init I | --initramfs R) --out SAIDA [--footprint 0x1038ad0]
+  --init       ELF ARM estatico inerte -> initramfs de 1 arquivo (comportamento original da PoC).
+  --initramfs  cpio.gz pronto (rom/a10/qemu/mkinitramfs.py: BusyBox + inventario @@308OS); validado (gzip 1f8b + cpio 070701 + /init).
+               Mutuamente exclusivo com --init. Todas as verificacoes de bootchain.verify_bootimg continuam valendo.
 """
 from __future__ import annotations
 
@@ -14,7 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "qemu"))
 from toolkit.fwlib import bootchain as bc  # noqa: E402
+import mkinitramfs  # noqa: E402  (rom/a10/qemu/mkinitramfs.py)
 
 KADDR = 0x42000000      # fora da pegada descomprimida (0x40008000..~0x41040ad0) -> sem auto-sobreposicao do zImage
 RADDR = 0x43000000
@@ -36,11 +41,21 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--zimage", required=True)
     ap.add_argument("--dtb", required=True)
-    ap.add_argument("--init", required=True)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--init")
+    g.add_argument("--initramfs")
     ap.add_argument("--out", required=True)
     ap.add_argument("--footprint", type=lambda x: int(x, 0), default=None)
     a = ap.parse_args()
-    ramdisk = gzip.compress(cpio_newc([("init", 0o100755, Path(a.init).read_bytes())]), mtime=0)
+    if a.initramfs:
+        ramdisk = Path(a.initramfs).read_bytes()
+        try:
+            mkinitramfs.check_gzip_cpio(ramdisk)
+        except mkinitramfs.InitramfsError as e:
+            print("ERRO: --initramfs invalido: %s" % e, file=sys.stderr)
+            return 2
+    else:
+        ramdisk = gzip.compress(cpio_newc([("init", 0o100755, Path(a.init).read_bytes())]), mtime=0)
     dtb = bc.fdt_set_chosen(Path(a.dtb).read_bytes(), {
         "bootargs": BOOTARGS.encode() + b"\0",
         "linux,initrd-start": struct.pack(">I", RADDR),

@@ -1,6 +1,7 @@
 # Inicializador de bancada do BT do XR829 (rom/a10/drivers/xr829/bt).
 #   make test       compila e roda os testes de host (x86; tudo SIMULADO)
 #   make test-asan  idem com AddressSanitizer + UBSan
+#   make test-arm   testes compilados p/ ARMv7 estatico e executados sob qemu-user (qemu-arm); so simulado, nunca UART real
 #   make arm        binario ARMv7 estatico (arm-linux-gnueabihf-gcc) em build/arm/ (fora do Git via build/)
 #   make clean
 # Nenhum alvo habilita -DXR829_ALLOW_REAL_UART: a CLI so aceita /dev/pts/*.
@@ -28,6 +29,15 @@ test: $(B)/host/test_btinit
 test-asan: $(B)/host/test_btinit_asan
 	$(B)/host/test_btinit_asan
 
+# Mesmos testes em ARMv7 estatico, executados por qemu-user (QEMU_ARM=qemu-arm). O chip continua SIMULADO.
+QEMU_ARM ?= qemu-arm
+$(B)/arm/test_btinit: $(CORE) tests/test_btinit.c tests/golden_vectors.h xr829_btinit.h xr829_fakechip.h xr829_fdio.h
+	@mkdir -p $(B)/arm
+	$(ARM_CC) -O2 $(WARN) -std=gnu11 -march=armv7-a+fp -static -o $@ tests/test_btinit.c $(CORE) -lpthread
+
+test-arm: $(B)/arm/test_btinit
+	$(QEMU_ARM) $(B)/arm/test_btinit
+
 $(B)/arm/xr829_btinit: $(CORE) xr829_btinit_main.c xr829_btinit.h xr829_fakechip.h xr829_fdio.h
 	@mkdir -p $(B)/arm
 	$(ARM_CC) -O2 $(WARN) -std=gnu11 -march=armv7-a+fp -static -o $@ xr829_btinit_main.c $(CORE) -lpthread
@@ -46,4 +56,4 @@ selftest: $(B)/host/xr829_btinit
 clean:
 	rm -rf $(B)
 
-.PHONY: all test test-asan arm selftest clean
+.PHONY: all test test-asan test-arm arm selftest clean

@@ -75,6 +75,7 @@ const char *xr_err_name(xr_err_t e)
 	case XR_E_HCI_FORMAT: return "E_HCI_FORMAT";
 	case XR_E_BUDGET: return "E_BUDGET";
 	case XR_E_BDADDR: return "E_BDADDR";
+	case XR_E_CANCELLED: return "E_CANCELLED";
 	}
 	return "?";
 }
@@ -363,10 +364,17 @@ static int fail(run_t *r, xr_err_t e)
 	return e;
 }
 
+static int is_cancelled(run_t *r)
+{
+	return r->cfg->cancel && r->cfg->cancel(r->cfg->cancel_user) != 0;
+}
+
 static int enter(run_t *r, xr_state_t s)
 {
 	uint32_t el = r->io->now_ms(r->io->ctx) - r->c->t_start_ms;
 
+	if (is_cancelled(r))
+		return fail(r, XR_E_CANCELLED);
 	if (el > r->cfg->total_budget_ms)
 		return fail(r, XR_E_BUDGET);
 	r->c->state = s;
@@ -384,6 +392,8 @@ static int rd_exact(run_t *r, uint8_t *buf, size_t n, uint32_t timeout_ms)
 		uint32_t el = r->io->now_ms(r->io->ctx) - t0;
 		int k;
 
+		if (is_cancelled(r))
+			return XR_E_CANCELLED;
 		if (el >= timeout_ms)
 			return XR_E_TIMEOUT;
 		k = r->io->read(r->io->ctx, buf + got, n - got, timeout_ms - el);
@@ -411,6 +421,8 @@ static int do_sync(run_t *r)
 		uint8_t ack[2] = { 0, 0 };
 		int k, got = 0;
 
+		if (is_cancelled(r))
+			return fail(r, XR_E_CANCELLED);
 		if (r->io->now_ms(r->io->ctx) - r->c->t_start_ms > r->cfg->total_budget_ms)
 			return fail(r, XR_E_BUDGET);
 		r->c->sync_tries++;
@@ -511,6 +523,8 @@ static int hci_cmd(run_t *r, const uint8_t *cmd, size_t n, uint16_t opcode)
 			uint32_t el = r->io->now_ms(r->io->ctx) - t0;
 			int k;
 
+			if (is_cancelled(r))
+				return fail(r, XR_E_CANCELLED);
 			if (el >= r->cfg->hci_timeout_ms)
 				return fail(r, XR_E_TIMEOUT);
 			if (have >= sizeof(buf))
@@ -580,6 +594,8 @@ int xr_btinit_run(xr_ctx_t *ctx, const xr_io_t *io, const xr_config_t *cfg,
 	for (off = 0; off < fw_len; off += cfg->chunk) {
 		uint32_t len = (uint32_t)((fw_len - off) < cfg->chunk ? (fw_len - off) : cfg->chunk);
 
+		if (is_cancelled(&r))
+			return fail(&r, XR_E_CANCELLED);
 		if (io->now_ms(io->ctx) - ctx->t_start_ms > cfg->total_budget_ms)
 			return fail(&r, XR_E_BUDGET);
 		n = xr_brom_build_seqwr(pkt, sizeof(pkt), cfg->addr_load + (uint32_t)off, fw + off, len);
