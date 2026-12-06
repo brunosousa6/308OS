@@ -4,6 +4,11 @@
 
 ## [Não lançado]
 
+## [0.6.0-alpha] — 2026-12-06 noite (versionCode 21)
+APK: hashes em `backups/apk/21_SHA256SUMS.txt`. **Não instalada.** Inclui tudo da 0.5.7.
+- Android Auto em 3 modos: **Minimizado (padrão)** — conecta sozinho sem tomar a tela, sessão sem Surface (foco NATIVE + supressão, sem decodificar), cartão de mídia e navegação na Home; **Dividido** 65% + computador de bordo (inverter/expandir); **Tela cheia**. Seletor na tela Auto; chaves `aa_mode`, `aa_min_focus`, `aa_split_fit`. Ré continua com prioridade.
+- **Minha viagem:** viagens automáticas em SQLite (checkpoints, queda de energia, fim pela ignição; trânsito e OBD perdido não encerram), km÷L ponderado, delta Raise A/B com reset, telas atual/histórico/detalhe/resumos e CSV; Trip A/B originais intactas; histórico antigo migrado.
+
 ## [0.5.7-alpha] — 2026-12-06 (versionCode 20)
 APK: hashes em `backups/apk/20_SHA256SUMS.txt` (preenchidos no STATUS). **Não instalada.**
 - OBD: `mcu_state` nunca observado (≠0/1) não bloqueia mais a conexão para sempre (provável causa do OBD que não conectou na viagem de 2026-12-06).
