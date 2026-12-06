@@ -49,3 +49,10 @@ para os litros e km de UMA viagem do 308 OS. Implementação: `TripRaiseDelta`, 
 1. Zerar a Trip A no painel, rodar 10 km, comparar os litros do delta com o consumo estimado pelo OBD e com o abastecimento seguinte.
 2. Registrar 2+ quadros 0x34 antes e depois de um reset real e confirmar a queda do km (e o que o consumo mostra com km 0).
 3. Confirmar arredondamento (meio km acima/abaixo) lendo o painel enquanto o km vira.
+
+## Decisão: retomada de viagem após reboot (fora do Raise, registrada aqui)
+
+A viagem aberta só é retomada se o último checkpoint tinha velocidade > 5 km/h (`MyTripRecorder.START_KMH`), a volta ocorreu em até
+3 min e a ACC não está falsa. Reboot com o carro a <= 5 km/h (fila, manobra) é tratado como carro desligado: fecha como "queda de
+energia" e a próxima viagem abre separada. Escolha deliberada: no pior caso divide uma viagem, nunca funde dois ciclos de ignição
+(sem ACC confiável não há como distinguir os dois casos). Um checkpoint é forçado na transição movimento -> parado para o limite valer.

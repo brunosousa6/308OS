@@ -327,7 +327,7 @@ public final class HistoryScreen extends Screen {
         }
         boolean memOnly = !svc.persistent();
         if (memOnly) {
-            status.setText("Banco indisponível: as viagens ficam só na memória e se perdem ao reiniciar.");
+            status.setText("Histórico não persistente: armazenamento indisponível (as viagens se perdem ao reiniciar).");
             status.setTextColor(ui.p.warn);
         } else if (!exportMsg.isEmpty()) {
             status.setText(exportMsg);
@@ -465,18 +465,40 @@ public final class HistoryScreen extends Screen {
 
     // ---------------------------------------------------------------- histórico
 
+    private final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "mytrip-ui-read");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** Assinatura de reconstrução: id, distância, litros e fechamento (qualquer um muda a linha exibida). */
+    private static String sig(List<MyTrip> list, String prefix) {
+        StringBuilder sig = new StringBuilder(prefix).append(list.size());
+        for (MyTrip t : list) {
+            sig.append(t.id.hashCode()).append(':').append(Math.round(t.distKm * 10)).append(':').append(Math.round(t.fuelL() * 100))
+               .append(':').append(t.closed ? t.endMs : 0).append(';');
+        }
+        return sig.toString();
+    }
+
     private void refreshHistory() {
-        TripRepository repo = MyTripService.get().repo();
+        final TripRepository repo = MyTripService.get().repo();
         if (repo == null) return;
         long ver = repo.version();
         if (ver == histVer) return;   // nenhuma escrita desde a última consulta: nem lê o banco
         histVer = ver;
-        List<MyTrip> list = repo.listClosed();
-        StringBuilder sig = new StringBuilder().append(list.size());
+        bg.execute(() -> {   // leitura do banco FORA da thread principal
+            final List<MyTrip> list = repo.listClosed();
+            final String sg = sig(list, "");
+            view().post(() -> applyHistory(list, sg));
+        });
+    }
+
+    private void applyHistory(List<MyTrip> list, String sg) {
+        if (sg.equals(histSig)) return;   // nada mudou: não reconstruir (preserva a rolagem)
+        histSig = sg;
         double km = 0;
-        for (MyTrip t : list) { km += t.distKm; sig.append(t.id.hashCode()).append(Math.round(t.distKm * 10)); }
-        if (sig.toString().equals(histSig)) return;   // nada mudou: não reconstruir (preserva a rolagem)
-        histSig = sig.toString();
+        for (MyTrip t : list) km += t.distKm;
         histInfo.setText(list.isEmpty() ? "Nenhuma viagem gravada ainda. A viagem começa com a ignição ligada e termina com a ignição desligada."
                 : list.size() + " viagem(ns) · " + BoardModel.formatDec(km, 1) + " km no total · toque numa viagem para ver os detalhes");
         histBox.removeAllViews();
@@ -505,11 +527,18 @@ public final class HistoryScreen extends Screen {
         return row;
     }
 
-    private void openDetail(String id) {
-        TripRepository repo = MyTripService.get().repo();
-        MyTrip t = repo == null ? null : repo.get(id);
-        if (t == null) return;
-        detailId = id;
+    private void openDetail(final String id) {
+        final TripRepository repo = MyTripService.get().repo();
+        if (repo == null) return;
+        bg.execute(() -> {
+            final MyTrip t = repo.get(id);
+            final List<br.os308.shell.vehicle.TripSegment> segs = t == null ? null : repo.segments(id);
+            view().post(() -> { if (t != null) showDetail(t, segs); });
+        });
+    }
+
+    private void showDetail(MyTrip t, List<br.os308.shell.vehicle.TripSegment> segs) {
+        detailId = t.id;
         tmp.setTime(t.startMs);
         detTitle.setText(fullFmt.format(tmp) + " → " + hour(t.endMs));
         fillTiles(det, t);
@@ -519,26 +548,32 @@ public final class HistoryScreen extends Screen {
                 + ", parado " + dur(t.stoppedMs) + ", sem dado " + dur(t.gapMs) + ". Fim: " + t.reasonText() + ", confiança " + t.confidenceText()
                 + (t.resumes > 0 ? ". Retomada " + t.resumes + "x após queda de energia" : "") + (t.pricePerL == null ? "" : ". Preço R$ " + BoardModel.formatDec(t.pricePerL, 2) + "/L (" + t.priceSrcText() + ")")
                 + ". ID " + t.id.substring(0, Math.min(8, t.id.length())));
-        chart.setData(repo.segments(id));
+        chart.setData(segs);
         applyUi();
     }
 
     // ---------------------------------------------------------------- resumos
 
     private void refreshSummaries() {
-        TripRepository repo = MyTripService.get().repo();
+        final TripRepository repo = MyTripService.get().repo();
         if (repo == null) return;
         long ver = repo.version();
         String pk = period + ":" + ver;
         if (pk.equals(sumVerKey)) return;
         sumVerKey = pk;
-        List<MyTrip> list = repo.listClosed();
-        StringBuilder sig = new StringBuilder().append(period).append(':').append(list.size());
-        for (MyTrip t : list) sig.append(t.id.hashCode()).append(Math.round(t.distKm * 10));
-        if (sig.toString().equals(sumSig)) return;
-        sumSig = sig.toString();
-        TripSummaries.Period p = period == 0 ? TripSummaries.Period.DAY : period == 1 ? TripSummaries.Period.WEEK : TripSummaries.Period.MONTH;
-        List<TripSummaries.Bucket> bs = TripSummaries.group(list, p, TimeZone.getDefault());
+        final int per = period;
+        bg.execute(() -> {
+            final List<MyTrip> list = repo.listClosed();
+            final String sg = sig(list, per + "|");
+            TripSummaries.Period p = per == 0 ? TripSummaries.Period.DAY : per == 1 ? TripSummaries.Period.WEEK : TripSummaries.Period.MONTH;
+            final List<TripSummaries.Bucket> bs = TripSummaries.group(list, p, TimeZone.getDefault());
+            view().post(() -> applySummaries(bs, sg));
+        });
+    }
+
+    private void applySummaries(List<TripSummaries.Bucket> bs, String sg) {
+        if (sg.equals(sumSig)) return;
+        sumSig = sg;
         sumBox.removeAllViews();
         if (bs.isEmpty()) {
             sumBox.addView(ui.label("Sem viagens para resumir."), ui.matchW());

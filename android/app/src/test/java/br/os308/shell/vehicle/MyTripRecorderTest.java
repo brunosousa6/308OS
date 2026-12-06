@@ -235,6 +235,41 @@ public class MyTripRecorderTest {
     }
 
     @Test
+    public void accFalsaComVelocidadeDesconhecidaNaoEncerraEm3s() {
+        Rig r = new Rig();
+        r.drive(120, 50, true);
+        r.run(30, null, null, false);             // OBD/CAN mudos e ACC falsa (glitch)
+        assertTrue("sem velocidade conhecida, 3 s de ACC falsa não bastam", r.rec.active());
+        r.run(40, null, null, false);             // passou de 60 s
+        assertFalse(r.rec.active());
+        assertEquals(MyTrip.CloseReason.IGNITION, r.repo.listClosed().get(0).reason);
+        Rig q = new Rig();
+        q.drive(120, 50, true);
+        q.run(10, null, null, false);
+        q.drive(30, 50, true);                    // ACC volta e há movimento: continua
+        assertTrue(q.rec.active());
+    }
+
+    @Test
+    public void escritaQueFalhaNaoPerdeTrechosEsoMarcaGravadaComConfirmacao() {
+        MemoryTripRepository repo = new MemoryTripRepository();
+        Rig r = new Rig(repo);
+        repo.failWrites = true;
+        r.drive(200, 60, true);                   // ~3,3 km, checkpoints falhando
+        assertEquals(0, repo.commits);
+        assertTrue(repo.listOpen().isEmpty());
+        int segs = r.rec.currentSegments().size();
+        assertTrue(segs >= 3);
+        repo.failWrites = false;
+        r.drive(40, 60, true);                    // o próximo checkpoint entrega TUDO o que ficou pendente
+        String id = repo.listOpen().get(0).id;
+        assertEquals("nenhum trecho perdido pela falha", r.rec.currentSegments().size(), repo.segments(id).size());
+        assertTrue(repo.segments(id).size() >= segs);
+        int idx = 0;
+        for (TripSegment s : repo.segments(id)) assertEquals("sem buraco nem duplicata", idx++, s.idx);
+    }
+
+    @Test
     public void viagemCurtaEDescartada() {
         Rig r = new Rig();
         r.drive(20, 20, true);                    // ~110 m

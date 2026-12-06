@@ -42,17 +42,21 @@ public final class TripMigration {
         return t;
     }
 
-    /** Migra uma vez (marcador nas Prefs). @return quantas viagens entraram. */
+    /**
+     * Migra uma vez. O marcador só é gravado se TODOS os registros foram gravados (falha de escrita = tenta de novo no próximo
+     * início; o ID determinístico evita duplicar). @return quantas viagens entraram nesta chamada.
+     */
     public static int migrate(KeyValueStore.Writable prefs, TripRepository repo) {
         if (prefs.getBool(FLAG, false)) return 0;
         int n = 0;
+        boolean allOk = true;
         for (TripHistory.Entry e : new TripHistory(prefs).entries()) {
             MyTrip t = fromLegacy(e);
             if (repo.exists(t.id)) continue;
-            repo.commit(t, null);
-            n++;
+            if (repo.commit(t, null)) n++;
+            else allOk = false;
         }
-        prefs.putBool(FLAG, true);
+        if (allOk) prefs.putBool(FLAG, true);
         return n;
     }
 }

@@ -7,8 +7,17 @@ import java.util.List;
  * {@link MemoryTripRepository} nos testes JVM e {@link SqliteTripRepository} no aparelho.
  */
 public interface TripRepository {
-    /** Grava (insere ou atualiza) a viagem e acrescenta os trechos, atomicamente. */
-    void commit(MyTrip trip, List<TripSegment> newSegments);
+    /** Confirmação de escrita assíncrona (pode vir em outra thread). */
+    interface Done { void done(boolean ok); }
+
+    /** Grava (insere ou atualiza) a viagem e acrescenta os trechos, atomicamente, NA thread do chamador. @return true só se gravou. */
+    boolean commit(MyTrip trip, List<TripSegment> newSegments);
+
+    /** Como {@link #commit}, mas em thread de fundo quando o repositório for assíncrono; {@code cb} recebe o resultado REAL. */
+    void commitAsync(MyTrip trip, List<TripSegment> newSegments, Done cb);
+
+    /** false depois de uma escrita que falhou (armazenamento indisponível): a UI avisa que o histórico não é persistente. */
+    boolean healthy();
 
     /** Apaga a viagem e seus trechos. */
     void delete(String id);

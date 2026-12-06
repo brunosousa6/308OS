@@ -31,50 +31,82 @@ public final class MyTripService {
 
     public static MyTripService get() { return I; }
 
-    private TripRepository repo;
-    private MyTripRecorder rec;
+    private volatile TripRepository repo;
+    private volatile MyTripRecorder rec;
     private KeyValueStore.Writable prefs;
     private Context app;
-    private boolean persistent;
-    private int migrated;
+    private volatile boolean persistent;
+    private volatile int migrated;
+    private boolean attaching;
 
     private MyTripService() { }
 
-    /** Liga o banco (idempotente). Chamar com o Context da aplicação e as Prefs. */
+    /** Abre o repositório de verdade; lança se o armazenamento estiver indisponível. */
+    public interface RepoFactory { TripRepository open() throws Exception; }
+
+    /** Resultado da escolha do repositório. */
+    static final class Choice {
+        final TripRepository repo;
+        final boolean persistent;
+
+        Choice(TripRepository r, boolean p) { repo = r; persistent = p; }
+    }
+
+    /** Camada pura (testável): usa o repositório aberto; se abrir falhar, cai para memória e marca NÃO persistente. */
+    static Choice choose(RepoFactory f) {
+        try {
+            return new Choice(f.open(), true);
+        } catch (Exception | LinkageError e) {
+            Log.w(TAG, "banco indisponível, usando memória: " + e);
+            return new Choice(new MemoryTripRepository(), false);
+        }
+    }
+
+    /** Liga o banco (idempotente, em thread de fundo: a thread principal não espera o disco). Ready só depois de pronto. */
     public synchronized void attach(Context ctx, KeyValueStore.Writable p) {
-        if (rec != null || ctx == null || p == null) return;
+        if (rec != null || attaching || ctx == null || p == null) return;
+        attaching = true;
         app = ctx.getApplicationContext();
         prefs = p;
-        TripRepository r;
-        try {
-            SqliteTripRepository s = new SqliteTripRepository(app);
-            migrated = TripMigration.migrate(p, s);   // síncrono
-            s.setAsync(true);
-            r = s;
-            persistent = true;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "banco indisponível, usando memória: " + e);
-            r = new MemoryTripRepository();
-            persistent = false;
-        }
-        install(r);
+        final Context c = app;
+        Thread t = new Thread(() -> {
+            int[] mig = {0};
+            Choice ch = choose(() -> {
+                SqliteTripRepository s = new SqliteTripRepository(c);
+                s.probe();   // força abrir/criar agora: se falhar, cai para memória
+                mig[0] = TripMigration.migrate(prefs, s);   // síncrono nesta thread
+                s.setAsync(true);
+                return s;
+            });
+            migrated = mig[0];
+            persistent = ch.persistent;
+            install(ch.repo);
+        }, "mytrip-init");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Testes/fallback: instala um repositório já pronto. */
     synchronized void install(TripRepository r) {
-        repo = r;
-        rec = new MyTripRecorder(r);
-        rec.setIdleTimeoutMs(idleMinutes() * 60_000L);
+        MyTripRecorder nr = new MyTripRecorder(r);
+        nr.setIdleTimeoutMs(idleMinutes() * 60_000L);
         try {
-            rec.loadOrphans(r.listOpen());
+            nr.loadOrphans(r.listOpen());
         } catch (RuntimeException e) {
             Log.w(TAG, "órfãs não lidas: " + e);
         }
+        repo = r;
+        rec = nr;
+        attaching = false;
     }
 
     public boolean ready() { return rec != null; }
 
-    public boolean persistent() { return persistent; }
+    /** false se o banco não abriu OU alguma escrita falhou: o histórico não está sendo salvo. */
+    public boolean persistent() {
+        TripRepository r = repo;
+        return persistent && r != null && r.healthy();
+    }
 
     public int migratedCount() { return migrated; }
 

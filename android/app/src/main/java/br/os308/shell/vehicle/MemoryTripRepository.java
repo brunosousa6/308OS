@@ -13,16 +13,28 @@ public final class MemoryTripRepository implements TripRepository {
     private long version;
     /** Testes: quantas escritas (commit) ocorreram. */
     public int commits;
+    /** Testes: simula armazenamento que recusa escritas. */
+    public volatile boolean failWrites;
 
     @Override
-    public synchronized void commit(MyTrip trip, List<TripSegment> newSegments) {
+    public synchronized boolean commit(MyTrip trip, List<TripSegment> newSegments) {
+        if (failWrites) return false;
         trips.put(trip.id, trip.copy());
         List<TripSegment> l = segs.get(trip.id);
         if (l == null) segs.put(trip.id, l = new ArrayList<>());
         if (newSegments != null) l.addAll(newSegments);
         commits++;
         version++;
+        return true;
     }
+
+    @Override
+    public void commitAsync(MyTrip trip, List<TripSegment> newSegments, Done cb) {
+        boolean ok = commit(trip, newSegments);
+        if (cb != null) cb.done(ok);
+    }
+
+    @Override public boolean healthy() { return !failWrites; }
 
     @Override
     public synchronized void delete(String id) {

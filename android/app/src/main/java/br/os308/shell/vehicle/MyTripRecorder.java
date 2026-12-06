@@ -29,7 +29,7 @@ public final class MyTripRecorder {
     public static final double START_KMH = 5.0, MOVING_KMH = 1.0, MIN_KM = 0.3, SEG_KM = 1.0, CHECKPOINT_KM = 0.2;
     public static final long MIN_MOVING_MS = 30_000, CHECKPOINT_MS = 15_000, IGN_OFF_CONFIRM_MS = 3_000, ACC_FRESH_MS = 10_000,
             MAX_DT_MS = 600_000, MAX_STEP_MS = TripEstimator.MAX_GAP_MS, RESUME_MS = 180_000, IGN_MAX_IDLE_MS = 6L * 3_600_000,
-            DEFAULT_IDLE_TIMEOUT_MS = 30L * 60_000, NO_ACC_MOVE_MS = 30_000, RAISE_FRESH_MS = 5_000;
+            DEFAULT_IDLE_TIMEOUT_MS = 30L * 60_000, NO_ACC_MOVE_MS = 30_000, IGN_OFF_NO_SPEED_MS = 60_000, RAISE_FRESH_MS = 5_000;
 
     public interface Listener { void onClosed(MyTrip t); }
 
@@ -45,7 +45,7 @@ public final class MyTripRecorder {
     private MyTrip t;
     private long lastTick = -1, lastMovingMs, lastAccMs = -1, accFalseSince = -1, lastCheckpoint;
     private long tailStopped, tailGap;
-    private boolean hasPrev, wasMovingForCp;
+    private boolean hasPrev, sentOnce, inflight;
     private double prevKm, prevFuel, prevBase, cpKm;
     private long noAccMoveMs;
     private double segKm, segFuel, segBase;
@@ -74,18 +74,18 @@ public final class MyTripRecorder {
 
     public long idleTimeoutMs() { return idleTimeoutMs; }
 
-    public boolean active() { return open; }
+    public synchronized boolean active() { return open; }
 
     /** Última viagem fechada nesta execução (null = nenhuma); ao fechar descartada por curta também fica null. */
-    public MyTrip lastClosed() { return lastClosed; }
+    public synchronized MyTrip lastClosed() { return lastClosed; }
 
     /** Viagens abertas encontradas no banco ao iniciar: serão fechadas (queda de energia) ou retomadas no 1º {@link #feed}. */
-    public void loadOrphans(List<MyTrip> opens) { orphans = opens == null || opens.isEmpty() ? null : new ArrayList<>(opens); }
+    public synchronized void loadOrphans(List<MyTrip> opens) { orphans = opens == null || opens.isEmpty() ? null : new ArrayList<>(opens); }
 
     /** Cópia da viagem aberta com os totais até agora; null sem viagem. */
-    public MyTrip current() { return open ? snapshot(lastTick) : null; }
+    public synchronized MyTrip current() { return open ? snapshot(lastTick) : null; }
 
-    public List<TripSegment> currentSegments() { return new ArrayList<>(all); }
+    public synchronized List<TripSegment> currentSegments() { return new ArrayList<>(all); }
 
     // ---- entrada
 
@@ -95,7 +95,7 @@ public final class MyTripRecorder {
      * local (distância, litros estimados, km com vazão válida); @param raise computador original (pode ser null);
      * @param speedSrc origem da velocidade ({@link TripHistory#SRC_CAN}/OBD/OTHER)
      */
-    public void feed(long now, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm,
+    public synchronized void feed(long now, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm,
                      RaiseTrip raiseTrip, String speedSrc) {
         if (sim) {
             hasPrev = false;   // o dado simulado não entra nem fecha: só interrompe a integração
@@ -163,7 +163,7 @@ public final class MyTripRecorder {
     }
 
     /** Encerra a viagem aberta agora (botão "Encerrar viagem"). */
-    public void finish(long now) {
+    public synchronized void finish(long now) {
         if (open) closeAt(Math.max(now, t.startMs + 1), MyTrip.CloseReason.MANUAL);
     }
 
@@ -172,6 +172,8 @@ public final class MyTripRecorder {
     private void openTrip(long now, boolean noIgn, Boolean acc) {
         open = true;
         persisted = false;
+        sentOnce = false;
+        inflight = false;
         prevMoving = false;
         t = new MyTrip();
         t.id = UUID.randomUUID().toString();
@@ -256,7 +258,10 @@ public final class MyTripRecorder {
     }
 
     private boolean checkEnd(long now, Double speed, Boolean acc) {
-        if (accFalseSince >= 0 && now - accFalseSince >= IGN_OFF_CONFIRM_MS && (speed == null || speed <= MOVING_KMH)) {
+        // ACC falsa + velocidade CONHECIDA e parada: 3 s. Velocidade desconhecida (OBD/CAN mudos) exige 60 s: um glitch de ACC
+        // junto de uma perda de dado não pode encerrar a viagem.
+        long need = speed == null ? IGN_OFF_NO_SPEED_MS : IGN_OFF_CONFIRM_MS;
+        if (accFalseSince >= 0 && now - accFalseSince >= need && (speed == null || speed <= MOVING_KMH)) {
             closeAt(accFalseSince, MyTrip.CloseReason.IGNITION);
             return true;
         }
@@ -276,15 +281,27 @@ public final class MyTripRecorder {
 
     private void checkpointIfDue(long now, boolean force) {
         if (!worthKeeping()) return;
-        boolean due = force || !persisted || now - lastCheckpoint >= CHECKPOINT_MS || t.distKm - cpKm >= CHECKPOINT_KM || now < lastCheckpoint;
-        if (!due) return;
+        boolean due = force || !sentOnce || now - lastCheckpoint >= CHECKPOINT_MS || t.distKm - cpKm >= CHECKPOINT_KM || now < lastCheckpoint;
+        if (!due || (inflight && !force)) return;
         MyTrip s = snapshot(now);
         s.checkpointMs = now;
-        repo.commit(s, new ArrayList<>(pending));
-        pending.clear();
-        persisted = true;
-        lastCheckpoint = now;
+        final List<TripSegment> send = new ArrayList<>(pending);
+        final String id = t.id;
+        sentOnce = true;
+        inflight = true;
+        lastCheckpoint = now;   // também após falha: tenta de novo no próximo intervalo, não a cada tick
         cpKm = t.distKm;
+        repo.commitAsync(s, send, ok -> onCheckpointDone(id, send.size(), ok));
+    }
+
+    /** Confirmação (qualquer thread): só com escrita confirmada os trechos saem da fila e a viagem conta como gravada. */
+    private synchronized void onCheckpointDone(String id, int sent, boolean ok) {
+        inflight = false;
+        if (!open || t == null || !id.equals(t.id)) return;
+        if (ok) {
+            persisted = true;
+            pending.subList(0, Math.min(sent, pending.size())).clear();
+        }
     }
 
     /** Cópia da viagem com o Raise aplicado (base restaurada + janelas desta execução). */
@@ -318,7 +335,7 @@ public final class MyTripRecorder {
         s.closed = true;
         s.reason = reason;
         s.checkpointMs = s.endMs;
-        finalizeClose(s, persisted);
+        finalizeClose(s, persisted || sentOnce);
         open = false;
         persisted = false;
         t = null;
@@ -335,7 +352,7 @@ public final class MyTripRecorder {
             lastClosed = null;
             return;
         }
-        repo.commit(s, new ArrayList<>(pending));
+        repo.commitAsync(s, new ArrayList<>(pending), null);
         lastClosed = s;
         if (listener != null) listener.onClosed(s);
     }
@@ -360,7 +377,10 @@ public final class MyTripRecorder {
         }
     }
 
-    /** Retoma só se a central caiu RODANDO e voltou rápido (reboot no meio da viagem); parado no último checkpoint = carro desligado. */
+    /**
+     * DECISÃO DE PROJETO: o limite de retomada é {@link #START_KMH} (5 km/h). Reboot com o carro andando <= 5 km/h (fila, manobra) fecha a
+     * viagem como queda de energia e a próxima abre outra: não dá para distinguir de "carro desligado" sem ACC; o custo é uma viagem
+     * dividida, nunca duas ignições fundidas. Retoma só se a central caiu RODANDO e voltou rápido (reboot no meio da viagem); parado no último checkpoint = carro desligado. */
     static boolean canResume(MyTrip o, long now, Boolean acc) {
         return now >= o.checkpointMs && now - o.checkpointMs <= RESUME_MS && o.lastSpeed > START_KMH && !Boolean.FALSE.equals(acc);
     }
@@ -370,6 +390,8 @@ public final class MyTripRecorder {
         double rl = o.raiseL, rk = o.raiseKm, rol = o.raiseObdL, rok = o.raiseObdKm;
         open = true;
         persisted = true;
+        sentOnce = true;
+        inflight = false;
         t = o;
         t.closed = false;
         t.endMs = 0;

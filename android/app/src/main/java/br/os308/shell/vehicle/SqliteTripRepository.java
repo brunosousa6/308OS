@@ -32,6 +32,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     });
     private volatile long version;
     private volatile boolean async;
+    private volatile boolean failed;
 
     public SqliteTripRepository(Context ctx) {
         super(ctx.getApplicationContext(), TripDbSchema.DB_NAME, null, TripDbSchema.VERSION);
@@ -63,11 +64,32 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
 
     // ---- escrita
 
+    /** Abre/cria o banco agora; lança se o armazenamento estiver indisponível (o serviço então usa memória). */
+    public void probe() { getWritableDatabase(); }
+
     @Override
-    public void commit(final MyTrip trip, final List<TripSegment> newSegments) {
+    public boolean commit(final MyTrip trip, final List<TripSegment> newSegments) { return exec(commitTask(trip, newSegments)); }
+
+    @Override
+    public void commitAsync(final MyTrip trip, final List<TripSegment> newSegments, final Done cb) {
+        final Runnable w = commitTask(trip, newSegments);
+        if (!async) {
+            boolean ok = exec(w);
+            if (cb != null) cb.done(ok);
+            return;
+        }
+        io.execute(() -> {
+            boolean ok = exec(w);
+            if (cb != null) cb.done(ok);
+        });
+    }
+
+    @Override public boolean healthy() { return !failed; }
+
+    private Runnable commitTask(final MyTrip trip, final List<TripSegment> newSegments) {
         final MyTrip copy = trip.copy();
         final List<TripSegment> segs = newSegments == null ? new ArrayList<TripSegment>() : new ArrayList<>(newSegments);
-        run(() -> {
+        return () -> {
             SQLiteDatabase db = getWritableDatabase();
             db.beginTransaction();
             try {
@@ -79,7 +101,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
             } finally {
                 db.endTransaction();
             }
-        });
+        };
     }
 
     @Override
@@ -113,16 +135,21 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     }
 
     private void run(final Runnable w) {
-        Runnable safe = () -> {
-            try {
-                w.run();
-            } catch (SQLiteException e) {
-                Log.w(TAG, "escrita falhou: " + e.getMessage());   // nunca derruba o app nem a leitura do carro
-            }
-            version++;
-        };
-        if (async) io.execute(safe);
-        else safe.run();
+        if (async) io.execute(() -> exec(w));
+        else exec(w);
+    }
+
+    private boolean exec(Runnable w) {
+        boolean ok = true;
+        try {
+            w.run();
+        } catch (RuntimeException e) {   // SQLiteException e afins: nunca derruba o app, mas FICA registrado (healthy=false)
+            Log.w(TAG, "escrita falhou: " + e.getMessage());
+            failed = true;
+            ok = false;
+        }
+        version++;
+        return ok;
     }
 
     private static ContentValues values(Map<String, Object> row) {

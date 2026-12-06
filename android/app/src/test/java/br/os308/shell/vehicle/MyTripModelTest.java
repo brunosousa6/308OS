@@ -207,4 +207,33 @@ public class MyTripModelTest {
         assertEquals("1800", c[3]);
         assertEquals("migrado", c[23]);
     }
+
+    @Test
+    public void migracaoComFalhaDeEscritaNaoGravaOMarcadorETentaDeNovo() {
+        MapStore p = new MapStore();
+        TripHistory h = new TripHistory(p);
+        h.add(new TripHistory.Entry(WED, WED + 1_800_000L, 1_500_000L, 12.0, 1.0, 12.0, 5.9, "can"), false);
+        h.add(new TripHistory.Entry(WED + 2 * D, WED + 2 * D + 1_800_000L, 1_500_000L, 8.0, null, null, null, "obd"), false);
+        MemoryTripRepository repo = new MemoryTripRepository();
+        repo.failWrites = true;
+        assertEquals(0, TripMigration.migrate(p, repo));
+        assertFalse("falha de escrita: o marcador NÃO pode ser gravado", p.getBool(TripMigration.FLAG, false));
+        repo.failWrites = false;
+        assertEquals(2, TripMigration.migrate(p, repo));
+        assertTrue(p.getBool(TripMigration.FLAG, false));
+        assertEquals(2, repo.listClosed().size());
+    }
+
+    @Test
+    public void bancoQueNaoAbreCaiParaMemoriaENaoPersistente() {
+        MyTripService.Choice bad = MyTripService.choose(() -> { throw new IllegalStateException("sem armazenamento"); });
+        assertFalse(bad.persistent);
+        assertTrue(bad.repo instanceof MemoryTripRepository);
+        MemoryTripRepository ok = new MemoryTripRepository();
+        MyTripService.Choice good = MyTripService.choose(() -> ok);
+        assertTrue(good.persistent);
+        assertSame(ok, good.repo);
+        ok.failWrites = true;
+        assertFalse("escrita que falha vira healthy=false (aviso na tela)", ok.healthy());
+    }
 }
