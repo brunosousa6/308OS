@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-06 tarde (offline) — esteira pós-campo: ELM, Raise, privacidade NWD
+- **ELM (dados reais):** `tools/field_timeline.py` (+2 testes) → `docs/research/ELM_TIMELINE_20261206.md` e `ELM_STABILITY_ANALYSIS.md`: 30 blocos de perda, **não periódicos**; `SEARCHING` em quase todos; `ATDPN` lido antes do 1º DATA devolve sempre `A0` → protocolo nunca fixado (H1, provável). Variante só atrás de chave desligada.
+- **Fixtures Raise reais sanitizadas:** 21 quadros FD 0x33–0x35 em `android/app/src/test/resources/raise/fd_frames_20261206.txt`.
+- **RE com.nwd.can.setting (delta):** `docs/research/NWD_CANSETTING_RE_2.md`. Sem interface de leitura de viagem (confirmado). Abrir a TripFragment exportada dispara FD048F33/34/35 na UART (opção, padrão desligado, decisão do usuário). **Privacidade:** ALog envia `nwdLog` + CID do eMMC a www.nwdcloud.com a cada >24 h, independente de `canapp_debug`; `com.nwd.can.help` aceita comandos de www.nowada.com:8100 → 1ª pendência de segurança da próxima visita.
+- Em curso (agentes): estado de chamada/ciclo de vida Raise (0.5.7), laboratório QEMU, perfis ROM 7.1-0.4.
+
 ### 2026-12-06 manhã (CENTRAL LIGADA 192.168.15.14, 10:14–10:55) — 0.5.3 → 0.5.4 → 0.5.5 em campo
 - **Instalada e HOME:** **0.5.5-alpha (vc 18)** `backups/apk/18_*` (rollback: 0.5.4 `17_launcher_1eef37adcbcf.apk`, 0.5.3 `16_launcher_dad8ce6dfa85.apk`). `canapp_debug=1` **ligado por decisão do usuário** (alimenta o computador de bordo); `READ_LOGS` concedida ao Shell. Desfazer: `settings delete system canapp_debug` + reiniciar.
 - **Raise 0x33–0x35 decodificado e conferido com o painel** (8/8 campos; km/L = 1000/bruto; FD len tipo payload ck, ck = soma). Detalhe: `docs/research/RAISE_CAPTURE_ANALYSIS.md`. Consumos históricos eram km/L. 0.5.5 lê do log e mostra como "Carro (original)".
