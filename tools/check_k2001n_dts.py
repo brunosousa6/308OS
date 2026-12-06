@@ -208,7 +208,7 @@ class Finding(tuple):
 
 
 def variant_of(name: str) -> str:
-    for v in ("pwm-pb2", "pwm-pb3", "lab"):
+    for v in ("pwm-pb2", "pwm-pb3", "lab-wifi", "lab"):
         if f"-{v}" in name:
             return v
     return "base"
@@ -400,11 +400,22 @@ def check_variant(tree: Tree, variant: str) -> list[Finding]:
     for lbl in _LAB_ON:
         need(lbl, variant == "lab")
     for lbl in _ALWAYS_OFF:
-        need(lbl, variant.startswith("pwm") and lbl in ("pwm", "backlight"))
+        need(lbl, (variant.startswith("pwm") and lbl in ("pwm", "backlight"))
+             or (variant == "lab-wifi" and lbl in ("mmc3", "wifi_pwrseq")))
     # mmc3 e wifi_pwrseq andam juntos
     m3, ws = tree.label("mmc3"), tree.label("wifi_pwrseq")
     if m3 is not None and ws is not None and tree.enabled(m3) != tree.enabled(ws):
         f.append(Finding("ERRO", "VAR", "&mmc3/&wifi_pwrseq", "devem ser habilitados/desabilitados juntos"))
+    if variant == "lab-wifi" and m3 is not None:
+        # o no Wi-Fi so existe como laboratorio: mmc3 deve CONSUMIR o pwrseq e ter vmmc/vqmmc
+        if not any(t is ws for _, t in tree.refs(m3)):
+            f.append(Finding("ERRO", "VAR", "&mmc3", "variante lab-wifi: mmc-pwrseq deve apontar para &wifi_pwrseq"))
+        for prop in ("vmmc-supply", "vqmmc-supply"):
+            if prop not in m3.props:
+                f.append(Finding("ERRO", "VAR", "&mmc3", f"variante lab-wifi: falta {prop}"))
+        # LPO/32 kHz e tempos NAO foram verificados: nao inventar clocks/delays no pwrseq
+        if ws is not None and any(k in ws.props for k in ("clocks", "post-power-on-delay-ms", "power-off-delay-us")):
+            f.append(Finding("ERRO", "VAR", "&wifi_pwrseq", "clocks/delays do pwrseq nao verificados: nao declarar sem fonte"))
     if variant.startswith("pwm"):
         ch = 0 if variant == "pwm-pb2" else 1
         pin = "PB2" if variant == "pwm-pb2" else "PB3"

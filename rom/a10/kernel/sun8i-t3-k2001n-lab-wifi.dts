@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0+ OR X11
+/*
+ * VARIANTE DE BANCADA / EMULADOR (nao e a padrao): Wi-Fi XR829 no SDIO (&mmc3) com o
+ * mmc-pwrseq (&wifi_pwrseq) habilitados JUNTOS. Separada da lab (sem ctp/usb) de proposito.
+ *
+ * NAO GRAVAR NA CENTRAL. Pendencias fisicas que impedem habilitar na base [nv]:
+ *   - polaridade de PA4 (wlan_regon): reset-gpios ACTIVE_LOW e [prov] (ao vivo: "out hi" com
+ *     Wi-Fi ativo); o probe do pwrseq-simple poe o pino em nivel logico "reset" (= 0 fisico)
+ *     no boot, o que mudaria um pino que ao vivo esta em 1;
+ *   - clock LPO de 32 kHz do XR829: origem na placa NAO conhecida (nenhum clocks/ext_clock aqui);
+ *   - tempos de reset (post-power-on-delay-ms) desconhecidos: nao definidos;
+ *   - dldo1/dldo2 como vqmmc/vmmc: atribuicao por nome do BSP, nao medida.
+ * O driver xr829 (out-of-tree, Sakura-Pi 5.15, GPL-2.0, rom/a10/drivers/xr829) nao le DT; o
+ * unico dado do filho wifi@1 e o host-wake (PH18), usado so com CONFIG_XRADIO_USE_GPIO_IRQ.
+ * Resultado de emulador NAO e evidencia de hardware. Ver docs/firmware/XR829_PORT.md.
+ */
+#include "sun8i-t3-k2001n.dts"
+
+&wifi_pwrseq {
+	status = "okay";
+};
+
+&mmc3 {
+	status = "okay";
+};

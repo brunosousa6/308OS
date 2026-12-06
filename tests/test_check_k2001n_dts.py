@@ -109,6 +109,7 @@ def make_dts(*, reg_over=None, extra_root="", cpu_extra="", panel_extra="", mmc3
 		mmc@1c0f000 {{ compatible = "allwinner,sun50i-a64-mmc"; bus-width = <4>; status = "okay"; }};
 		mmc@1c11000 {{ compatible = "allwinner,sun50i-a64-emmc"; bus-width = <8>; non-removable; status = "okay"; }};
 		mmc@1c12000 {{ compatible = "allwinner,sun50i-a64-mmc"; mmc-pwrseq = <{PH['wifi_pwrseq']}>;
+			vmmc-supply = <{PH['reg_dc1sw']}>; vqmmc-supply = <{PH['reg_dc1sw']}>;
 			bus-width = <4>; status = "{mmc3_status}"; phandle = <{PH['mmc3']}>; }};
 		display-engine {{ compatible = "allwinner,sun8i-r40-display-engine"; status = "okay"; }};
 		lcd-controller@1c71000 {{ compatible = "allwinner,sun8i-r40-tcon-lcd"; status = "okay"; }};
@@ -289,6 +290,29 @@ class SyntheticBaseTests(unittest.TestCase):
         self.assertIn("VAR", rules(t, "sun8i-t3-k2001n"))
         # lab exige ctp + usb habilitados: com usb ainda desabilitado continua falhando
         self.assertIn("VAR", rules(t, "sun8i-t3-k2001n-lab"))
+
+    def test_lab_wifi_variante_e_regras(self):
+        self.assertEqual(ck.variant_of("sun8i-t3-k2001n-lab-wifi"), "lab-wifi")
+        nome = "sun8i-t3-k2001n-lab-wifi"
+        ok = base(pwrseq_status="okay", mmc3_status="okay")
+        self.assertEqual([str(x) for x in errs(ok, nome)], [])
+        # na base e na lab o Wi-Fi continua proibido
+        self.assertIn("VAR", rules(ok, "sun8i-t3-k2001n"))
+        self.assertIn("VAR", rules(ok, "sun8i-t3-k2001n-lab"))
+        # lab-wifi sem Wi-Fi habilitado e erro; so um dos dois tambem
+        self.assertIn("VAR", rules(base(), nome))
+        self.assertIn("VAR", rules(base(pwrseq_status="disabled", mmc3_status="okay"), nome))
+        self.assertIn("SAFE", rules(base(pwrseq_status="okay", mmc3_status="disabled"), nome))
+        # lab-wifi nao liga ctp (esta em outra variante)
+        self.assertIn("VAR", rules(base(pwrseq_status="okay", mmc3_status="okay", ctp_status="okay"), nome))
+
+    def test_lab_wifi_pwrseq_sem_clock_ou_delay_inventado(self):
+        nome = "sun8i-t3-k2001n-lab-wifi"
+        t = base(pwrseq_status="okay", mmc3_status="okay")
+        self.assertIn("wifi_pwrseq", t)
+        mut = t.replace("wifi-pwrseq {", "wifi-pwrseq { post-power-on-delay-ms = <200>;", 1)
+        self.assertNotEqual(mut, t)
+        self.assertTrue(any("nao verificados" in x[3] for x in errs(mut, nome)))
 
     def test_variante(self):
         self.assertEqual(ck.variant_of("sun8i-t3-k2001n"), "base")

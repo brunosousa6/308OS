@@ -100,3 +100,12 @@ DTS com `okay`; foi **mesclado em um único bloco e desabilitado** (o nó duplic
 
 - Arquiteto: aprovar o abandono do fork `umac/` (§3); aceitar o stub de `ifdev_move` (§4.1); a mudança `&mmc3` `okay`→`disabled` (§8).
 - Antes de qualquer teste real: ADR + central ligada (fase de campo): `insmod`, polaridade de PA4, host-wake, blob NWD × driver 2.18.13.
+
+## 7. Variante de laboratório do Wi-Fi no DT (2026-12-06)
+
+`rom/a10/kernel/sun8i-t3-k2001n-lab-wifi.dts` inclui a base e habilita **só** `&wifi_pwrseq` e `&mmc3` (o `mmc3` consome o pwrseq por `mmc-pwrseq`).
+A base permanece com os dois `disabled`. Não há `clocks`/`post-power-on-delay-ms` no pwrseq: LPO de 32 kHz e tempos **não verificados** (o
+`check_k2001n_dts.py`, variante `lab-wifi`, recusa declará-los sem fonte). Escolha de driver: Sakura-Pi 5.15 (GPL-2.0), ver §1; o 6.12 mainline não tem xradio.
+QEMU: boot ok e `allocated mmc-pwrseq`; sem cartão SDIO emulado, `mmc2` falha como esperado. **Validações físicas pendentes (fila):** polaridade de PA4
+no boot, origem do LPO 32 kHz, tempos de reset, vmmc/vqmmc.
+
