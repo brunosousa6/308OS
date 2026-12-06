@@ -127,3 +127,28 @@ class MediaThrottle(private val minIntervalMs: Long = 1000L) {
     }
     fun reset() { lastMs = Long.MIN_VALUE; lastTitle = ""; lastState = -1 }
 }
+
+/**
+ * Decisão ÚNICA de supressão/foco de vídeo (0.6.0), pura. O serviço a avalia e aplica sob o MESMO lock que protege `surface`,
+ * relendo surface == null no momento de aplicar (sem corrida entre handshake/TransportStarted/setSurfaceless e doAttach).
+ */
+object VideoFocusPlan {
+    data class Plan(val acquire: Boolean, val release: Boolean, val sendNative: Boolean, val sendGain: Boolean) {
+        val none get() = !acquire && !release && !sendNative && !sendGain
+    }
+
+    /**
+     * @param suppressed há supressão ativa agora.
+     * @param running sessão em TransportStarted (só aí se envia foco).
+     * @param announce true na entrada em TransportStarted (reenvia o foco do modo mesmo sem mudança de supressão).
+     */
+    fun plan(surfacePresent: Boolean, strategy: Int, suppressed: Boolean, running: Boolean, announce: Boolean): Plan {
+        val want = SurfacelessPolicy.suppressVideoFocus(surfacePresent, strategy)
+        val acquire = want && !suppressed
+        // sem Surface em RELEASE a supressão fica; qualquer outra combinação (Surface, KEEP, OFF) a libera
+        val release = suppressed && !want
+        val native = running && want && (acquire || announce)
+        val gain = running && SurfacelessPolicy.keepVideoFocusAtRunning(surfacePresent, strategy) && (announce || suppressed)
+        return Plan(acquire, release, native, gain)
+    }
+}

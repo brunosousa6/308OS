@@ -89,6 +89,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private volatile int navDistance = -1;
     /** Estratégia sem Surface a enviar ao :aa (0 = legado: o handshake espera a Surface). Definida pelo modo de apresentação. */
     private volatile int surfaceless;
+    private boolean sessionWasConnected;   // a sessão atual chegou a CONNECTED (guardado por this)
     private volatile String mediaTitle = "", mediaArtist = "";
     private volatile int mediaDuration = -1, mediaPosition = -1, mediaState;
     private final java.util.concurrent.CopyOnWriteArrayList<Runnable> infoListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -126,6 +127,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
      * disso: com a estratégia de tela cheia ele esperaria uma Surface que ninguém entrega (sem áudio).
      */
     private void resyncPresentation(boolean engineAlive) {
+        // ponto ÚNICO de reset: só quando uma sessão que chegou a CONNECTED termina (ERROR/IDLE transitórios da conexão não resetam)
+        if (!sessionWasConnected) return;
+        sessionWasConnected = false;
         AaModeController c = AaModeController.get();
         c.onSessionEnded();
         surfaceless = c.engineStrategy();
@@ -299,6 +303,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
                 set(State.CONNECTING, r.isEmpty() ? "Conectando ao telefone (USB)..." : r);
                 break;
             case ST_RUNNING:
+                sessionWasConnected = true;
                 set(State.CONNECTED, "Android Auto em execução no motor embutido.");
                 break;
             case ST_ERROR:

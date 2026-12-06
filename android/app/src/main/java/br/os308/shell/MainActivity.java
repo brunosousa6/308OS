@@ -100,11 +100,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** O estado do motor saiu de CONNECTING/CONNECTED: a próxima sessão volta ao modo escolhido (replug, queda, desconectar). */
     private final br.os308.shell.projection.ProjectionBackend.Listener aaSessionWatch = (st, d) -> {
         if (st == br.os308.shell.projection.ProjectionBackend.State.CONNECTED || st == br.os308.shell.projection.ProjectionBackend.State.CONNECTING) return;
-        runOnUiThread(() -> {
-            br.os308.shell.projection.AaModeController.get().onSessionEnded();
-            applyAaStrategy();
-            if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();
-        });
+        // o reset do modo é feito UMA vez, no EmbeddedAaProjection (sessão que chegou a CONNECTED e terminou); aqui só repinta a tela Auto
+        runOnUiThread(() -> { if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged(); });
     };
     private EmbeddedAaProjection aaWatched;
     private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
@@ -466,6 +463,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
      * Home. A SESSÃO nunca é encerrada por aqui: só a interface (Surface) vai e vem.
      */
     public void setAaMode(br.os308.shell.projection.AaMode m) {
+        // ré: a câmera tem prioridade absoluta; nenhum pedido de projeção traz a tela Auto enquanto a ré (ou a suspensão do motor) vale
+        EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
+        if (m != br.os308.shell.projection.AaMode.MINIMIZED && (reverseConfirmed || (emb != null && emb.isSuspended()))) return;
         br.os308.shell.projection.AaModeController.get().setMode(m);
         applyAaStrategy();
         if (m == br.os308.shell.projection.AaMode.MINIMIZED) { if ("auto".equals(currentKey)) show("home"); }
@@ -598,8 +598,12 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         AaAutoConnect ac = AaAutoConnect.get();
         if (AaAutoConnect.shouldConnect(true, prefs.aaAutoConnect(), ac.manualOff(), e.state(), usbEvent)) {
             ensureAaMic();
-            br.os308.shell.projection.AaModeController.get().onAutoSessionStart();   // a sessão nasce no modo escolhido
-            applyAaStrategy();
+            // só uma sessão NOVA nasce no modo escolhido; em CONNECTING (ex.: o USB reenumera em AOA) o modo/estratégia em curso,
+            // inclusive o de uma conexão manual em tela cheia, não mudam no meio do handshake
+            if (AaAutoConnect.startsNewSession(e.state())) {
+                br.os308.shell.projection.AaModeController.get().onAutoSessionStart();
+                applyAaStrategy();
+            }
             e.connect();
         }
     }

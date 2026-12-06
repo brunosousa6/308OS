@@ -27,6 +27,14 @@ public final class AaAutoConnect {
         }
     }
 
+    /**
+     * A autoconexão que vai disparar abre uma sessão NOVA (e só então o modo volta ao escolhido)? Em CONNECTING (ex.: o USB
+     * reenumera em AOA) a sessão já está em curso: o modo/estratégia dela, inclusive o de uma conexão manual em tela cheia, não mudam.
+     */
+    public static boolean startsNewSession(ProjectionBackend.State s) {
+        return s == ProjectionBackend.State.IDLE || s == ProjectionBackend.State.DISCONNECTED || s == ProjectionBackend.State.FAILED;
+    }
+
     /** O pedido do motor pode trazer a tela Auto à frente? Só se o usuário está na Home (ou já na Auto). */
     public static boolean shouldRaise(String currentKey) { return "home".equals(currentKey) || "auto".equals(currentKey); }
 

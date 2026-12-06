@@ -249,4 +249,34 @@ public class AaPresentationModeTest {
         assertEquals(EngineState.SURFACELESS_RELEASE_FOCUS, p.surfaceless());
         assertTrue(f.calls.contains("surfaceless:1"));
     }
+
+    @Test public void autoConexaoEmConnectingNaoReiniciaOModo() {
+        assertFalse(br.os308.shell.projection.AaAutoConnect.startsNewSession(br.os308.shell.projection.ProjectionBackend.State.CONNECTING));
+        assertFalse(br.os308.shell.projection.AaAutoConnect.startsNewSession(br.os308.shell.projection.ProjectionBackend.State.CONNECTED));
+        assertTrue(br.os308.shell.projection.AaAutoConnect.startsNewSession(br.os308.shell.projection.ProjectionBackend.State.IDLE));
+        assertTrue(br.os308.shell.projection.AaAutoConnect.startsNewSession(br.os308.shell.projection.ProjectionBackend.State.DISCONNECTED));
+        assertTrue(br.os308.shell.projection.AaAutoConnect.startsNewSession(br.os308.shell.projection.ProjectionBackend.State.FAILED));
+    }
+
+    @Test public void erroEIdleTransitoriosNaoResetamOModoMasFimDeSessaoConectadaReseta() {
+        Fake f = new Fake();
+        EmbeddedAaProjection p = new EmbeddedAaProjection(f);
+        p.onSelected();
+        c.configure("min", false, "release", "crop");
+        c.onManualSessionStart();                       // manual: FULL
+        p.setSurfaceless(c.engineStrategy());
+        p.connect();
+        p.onBound();
+        p.onEngineState(EngineState.ERROR, "usb");       // erro transitório antes de CONNECTED
+        p.onEngineState(EngineState.IDLE, "tentando");
+        assertEquals(AaMode.FULL, c.mode());
+        assertEquals(0, p.surfaceless());
+        p.onEngineState(EngineState.RUNNING, "");
+        p.onEngineState(EngineState.IDLE, "Sessão terminou");   // fim de sessão que chegou a CONNECTED: UM reset
+        assertEquals(AaMode.MINIMIZED, c.mode());
+        assertEquals(1, p.surfaceless());
+        c.setMode(AaMode.FULL);
+        p.onEngineState(EngineState.ERROR, "x");        // sem nova sessão conectada: não reseta de novo
+        assertEquals(AaMode.FULL, c.mode());
+    }
 }

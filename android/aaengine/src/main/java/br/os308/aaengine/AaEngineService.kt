@@ -168,7 +168,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                 else EngineState.SURFACELESS_OFF
             AppLog.i("$TAG: sessão sem Surface = $surfaceless")
             scope.launch {
-                if (!SurfacelessPolicy.enabled(surfaceless) && synchronized(lock) { surface == null }) unsuppressVideo()
+                applyVideoFocus(announce = false)   // minimizar/trocar RELEASE<->KEEP/sair do modo com a sessão em RUNNING
                 kickSurfaceless()
             }
         }
@@ -435,7 +435,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                         setState(EngineState.RUNNING, "")
                         sendNight()
                         requestVideoOnSurface()
-                        focusWithoutSurface()
+                        applyVideoFocus(announce = true)
                     }
                     is CommManager.ConnectionState.Error -> { synchronized(lock) { readStarted = false }; unsuppressVideo(); setState(EngineState.ERROR, st.message) }
                     is CommManager.ConnectionState.Disconnected -> onEnded(st)
@@ -456,7 +456,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
             HeadUnitScreenConfig.init(this, resources.displayMetrics, app.settings)
         }
         HeadUnitScreenConfig.lockResolution()
-        if (SurfacelessPolicy.suppressVideoFocus(hasSurface, surfaceless)) suppressVideo()
+        applyVideoFocus(announce = false)   // supressão decidida sob o lock, relendo a Surface
         if (SurfacelessPolicy.startReadingAtHandshake(hasSurface, surfaceless)) startReadingOnce()
         else if (SurfacelessPolicy.askShellForProjection(hasSurface, surfaceless)) {
             setState(EngineState.CONNECTING, "Aguardando a tela do Shell")
@@ -492,18 +492,19 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     }
 
     /**
-     * Sessão sem Surface em RUNNING. Padrão (RELEASE): a supressão já está ativa; reenvia o NATIVE (o AapTransport guarda só o
-     * último foco e o emite depois do Config do sink de vídeo, que ainda não houve: o TransportStarted vem ANTES do discovery).
-     * Alternativa (KEEP): concede o foco e o decoder descarta os quadros (sem Surface não há MediaCodec). Ao abrir, doAttach manda
-     * gain=true e pede o quadro-chave.
+     * Aplica [VideoFocusPlan] sob o MESMO lock da Surface (attachLocked/doDetach), relendo surface == null aqui dentro: supressão e
+     * envio do foco nunca se cruzam com um doAttach (que libera a supressão antes do gain=true). RELEASE: NATIVE guardado pelo
+     * AapTransport e emitido depois do Config do vídeo (o TransportStarted vem ANTES do discovery). KEEP: concede o foco e o decoder
+     * descarta os quadros.
      */
-    private fun focusWithoutSurface() {
-        val (noSurface, strategy) = synchronized(lock) { (surface == null) to surfaceless }
-        if (SurfacelessPolicy.suppressVideoFocus(!noSurface, strategy)) {
-            comm.send(VideoFocusEvent(gain = false, unsolicited = false))
-        } else if (SurfacelessPolicy.keepVideoFocusAtRunning(!noSurface, strategy)) {
-            comm.send(VideoFocusEvent(gain = true, unsolicited = true))
-        }
+    private fun applyVideoFocus(announce: Boolean) = synchronized(lock) {
+        val running = comm.connectionState.value is CommManager.ConnectionState.TransportStarted
+        val suppressed = synchronized(suppressLock) { videoSuppression != null }
+        val plan = VideoFocusPlan.plan(surface != null, surfaceless, suppressed, running, announce)
+        if (plan.release) unsuppressVideo()
+        if (plan.acquire) suppressVideo()
+        if (plan.sendNative) comm.send(VideoFocusEvent(gain = false, unsolicited = false))
+        if (plan.sendGain) comm.send(VideoFocusEvent(gain = true, unsolicited = true))
     }
 
     private fun onEnded(st: CommManager.ConnectionState.Disconnected) {
@@ -585,12 +586,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
     // ---- vídeo -----------------------------------------------------------------------------------------------------------
 
-    private fun doAttach(s: Surface, w: Int, h: Int) {
-        unsuppressVideo()   // 0.6.0: a interface voltou; o gain=true abaixo não pode ser derrubado pela supressão do minimizado
-        attachLocked(s, w, h)
-    }
-
-    private fun attachLocked(s: Surface, w: Int, h: Int) = synchronized(lock) {
+    private fun doAttach(s: Surface, w: Int, h: Int) = synchronized(lock) {
+        unsuppressVideo()   // 0.6.0: sob o lock; a interface voltou e o gain=true abaixo não pode ser derrubado pela supressão
         surface = s; surfaceW = w; surfaceH = h
         val dec = app.videoDecoder
         if (!HeadUnitScreenConfig.isResolutionLocked) HeadUnitScreenConfig.init(this, resources.displayMetrics, app.settings)

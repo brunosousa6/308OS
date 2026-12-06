@@ -139,4 +139,42 @@ class EngineLogicTest {
         t.reset()
         assertTrue(t.shouldSend(1250, "B", 2))
     }
+
+    // ---- VideoFocusPlan (decisão única, sob o lock da Surface) ----
+    private val REL = EngineState.SURFACELESS_RELEASE_FOCUS
+    private val KEEP = EngineState.SURFACELESS_KEEP_FOCUS
+    private val OFF = EngineState.SURFACELESS_OFF
+
+    @Test fun handshakeSemSurfaceAdquireSupressaoSemEnviarFoco() {
+        val p = VideoFocusPlan.plan(false, REL, suppressed = false, running = false, announce = false)
+        assertTrue(p.acquire); assertFalse(p.release); assertFalse(p.sendNative); assertFalse(p.sendGain)
+    }
+
+    @Test fun handshakeComSurfaceNaoSuprime() {   // corrida: doAttach chegou antes; a releitura da Surface evita a tela preta
+        assertTrue(VideoFocusPlan.plan(true, REL, suppressed = false, running = false, announce = false).none)
+    }
+
+    @Test fun transportStartedSemSurfaceEnviaNative() {
+        val p = VideoFocusPlan.plan(false, REL, suppressed = true, running = true, announce = true)
+        assertTrue(p.sendNative); assertFalse(p.acquire); assertFalse(p.sendGain)
+    }
+
+    @Test fun minimizarEmRunningReaplicaSupressaoENative() {
+        val p = VideoFocusPlan.plan(false, REL, suppressed = false, running = true, announce = false)
+        assertTrue(p.acquire); assertTrue(p.sendNative)
+        // já suprimido e sem anúncio: nada (idempotente)
+        assertTrue(VideoFocusPlan.plan(false, REL, suppressed = true, running = true, announce = false).none)
+    }
+
+    @Test fun trocarReleaseParaKeepLiberaASupressaoEConcedeFoco() {
+        val p = VideoFocusPlan.plan(false, KEEP, suppressed = true, running = true, announce = false)
+        assertTrue(p.release); assertTrue(p.sendGain); assertFalse(p.sendNative); assertFalse(p.acquire)
+        assertTrue(VideoFocusPlan.plan(false, KEEP, suppressed = false, running = true, announce = true).sendGain)
+    }
+
+    @Test fun sairDoModoLiberaASupressao() {
+        val p = VideoFocusPlan.plan(false, OFF, suppressed = true, running = true, announce = false)
+        assertTrue(p.release); assertFalse(p.sendGain); assertFalse(p.sendNative)
+        assertTrue(VideoFocusPlan.plan(true, REL, suppressed = true, running = true, announce = false).release)
+    }
 }
