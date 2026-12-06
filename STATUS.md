@@ -102,7 +102,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Recovery (passo 8):** pré-condições OK (misc vazio, sem command, sem mídia); entrou e voltou sozinho. ADB no recovery não testado (sem cabo). `last_log` é de fábrica: `--wipe_data --update_package=/cache/update.zip` + `burnboot: wipe boot0 in mmcblk0boot0` (explica boot0 zerado).
 - **Leituras C-01/C-03:** PH8 `in lo` (pull não exposto), PB17 não exportado, DCDC5 1,5 V; `/cache/Carkit_Uninstall.ini` com 19 pacotes (inclui com.nwd.update; não inclui chrome/auxin/dvr.front).
 - **Layout Home:** botões de mídia cortados (corrigido 0.5.5, conferido no print); faixa de aberturas ainda trunca "INDISPONÍVEL na fonte…" (pendente).
-- ADB caiu às ~10:55 (ignição/Wi-Fi). Evidências: `diagnostics/session_20261206_101445/` (fora do Git).
+- 11:00: **4 crashes do gocsdk_xr829** (strlen NULL; um na spp_socket_thread) em chamadas com OBD aberto → **0.5.6** libera o SPP durante chamadas (pronta, NÃO instalada: ADB caiu). Aba Carro mostrou Trip A "Carro (original)" (9,5 km/L, 61 km). Prints com dados de chamada apagados.
+- ADB caiu às ~10:55 e ~11:05 (Wi-Fi do celular-roteador). Evidências: `diagnostics/session_20261206_101445/` (fora do Git).
 
 ### 2026-12-06 (offline) — Complemento 5: esteira sem bancada
 - **Diretriz:** `docs/DIRETRIZES_ESTEIRA.md` Complemento 5 + política de bloqueios A–D; fila única Tipo C/D em `docs/PHYSICAL_VALIDATION_QUEUE.md`.

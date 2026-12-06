@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-06 11:10 — FIM DA VISITA (CENTRAL LIGADA 192.168.15.14) — LER PRIMEIRO
+- **Instalada na central: 0.5.5-alpha (vc 18)** `backups/apk/18_*`. **0.5.6 (vc 19) `backups/apk/19_launcher_23aa1e2542c1.apk` NÃO instalada** (ADB caiu no meio). Próxima "central ligada": instalar a 0.5.6 primeiro (`PREPARE_UPDATE` + `adb install -r`) e fazer o teste de chamada curta com OBD aberto → conferir `308os.obd` "chamada ativa: OBD liberado", **nenhum tombstone novo do gocsdk_xr829**, OBD volta 10 s após o fim.
+- **`canapp_debug=1` LIGADO por decisão do usuário** (computador de bordo original via log); `READ_LOGS` concedida. Medir crescimento de `/sdcard/Logcat` (base 2924 KB) e `/sdcard/Android/data/com.nwd.can.setting` (base 4388 KB) na próxima visita. Desfazer: `settings delete system canapp_debug` + reiniciar.
+- Feito em campo: rádio corrigido (0.5.4, confirmado), km/L, Raise 0x33–0x35 decodificado (8/8) e exibido como "Carro (original)" (0.5.5, visto na aba Carro), recovery entra/volta sozinho. Pendentes: OBD cai em blocos de 1–2 min (0.5.5 encurta; medir), faixa "Aberturas" ainda trunca "INDISPONÍVEL na fonte…", autonomia só após abrir a tela de viagem da NWD, AA (toque/Maps/voz/resync) não testado.
+- Offline desta sessão: Complemento 5 + fila `docs/PHYSICAL_VALIDATION_QUEUE.md`; DRAM_PMIC_REPORT (DDR3 provável; SPL desligaria 6 trilhos → D-01); BOOTCHAIN_PRESERVATION (caminho (a)); NWD_DEPENDENCY_GRAPH; ROM 7.1-0.3; FaultInjectionHarness; onda 4b. Próximas ondas offline: laboratório QEMU bpim2u + initramfs BusyBox ARMv7, XR829 (avisos W=1, simulador BT em qemu-arm), drivers restantes, Android moderno, ondas 4c/5a–5c.
+
 ## 2026-12-05 noite — 0.5.3 PRONTA PARA CAMPO — LER PRIMEIRO
 - Próxima "central ligada": runbook **passo 3g** (instalar `backups/apk/16_launcher_dad8ce6dfa85.apk`, OBD estados novos, Raise obrigatório com `logcat -v time`, AA resync/sobreposição, 30 min de integração).
 - Offline seguintes: B2 (grafo inverso de bind dos serviços NWD), C (initramfs de bancada, Goodix/AXP/USB, Lima/Mesa), A (4b UI, 4c desempenho, 5a Digital Twin, Bridge POC só com evidência).
