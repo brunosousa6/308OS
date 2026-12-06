@@ -436,7 +436,7 @@ def essential_checklist(recipe: dict, extra_essential=()) -> dict:
         if shell[0].get("priv") and not (recipe.get("system_integration") or {}).get("reversal"):
             errors.append("Shell em priv-app sem caminho de reversão em system_integration.reversal")
         if shell[0].get("priv"):
-            warnings.append("Shell em priv-app: ADR-010 (emenda) escolheu /system/app; decisão do arquiteto pendente")
+            warnings.append("Shell em priv-app: OPÇÃO fora do padrão (arquiteto 2026-12-06: /system/app)")
     else:
         warnings.append("receita sem add_app do Shell")
     return {"ok": not errors, "errors": errors, "warnings": warnings, "categorias": {c: list(p) for c, p in ESSENTIAL_CATEGORIES.items()}}

@@ -190,11 +190,11 @@ class TestDeterminismoEHashes(unittest.TestCase):
             self.assertEqual((app["sha256"], app["versionCode"]), ("cd" * 32, 20))
             self.assertEqual([o["value"] for o in r["operations"] if o.get("key") == "ro.308os.rom"], [f"7.1-0.4-{p}"])
         self.assertTrue(rec["minimo"]["inject_sh_compat"])
-        self.assertFalse(rec["conservador"]["inject_sh_compat"])
+        self.assertTrue(rec["conservador"]["inject_sh_compat"])   # inject.sh estendido (ADR-017)
         d = rp.logical_diff(base, rec["minimo"])
         self.assertEqual(d["adicionadas"], [])
         self.assertEqual(d["removidas"], [])
-        self.assertEqual({c["campo"] for c in d["alteradas"]}, {"sha256", "src", "versionCode", "versionName", "signer_sha256", "value", "priv"})
+        self.assertEqual({c["campo"] for c in d["alteradas"]}, {"sha256", "src", "versionCode", "versionName", "signer_sha256", "value"})
         self.assertEqual([x["alvo"] for x in rp.logical_diff(base, rec["conservador"])["adicionadas"]], ["system/etc/hosts", "system/etc/permissions/privapp-permissions-br.os308.shell.xml", "x.a"])
 
     def test_rombuilder_recusa_remover_essencial(self):

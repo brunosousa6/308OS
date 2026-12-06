@@ -386,7 +386,7 @@ def _shell_ops(base: dict, shell: dict, rom_tag: str) -> list[dict]:
     ops = json.loads(json.dumps(base["operations"]))
     for o in ops:
         if o["op"] == "add_app":
-            o["priv"] = True   # 0.4: priv-app (GATE: ADR-010 emenda definiu /system/app; reversão = priv:false)
+            o["priv"] = False   # 0.4: /system/app (ADR-010 emenda, menor privilégio; decisão do arquiteto 2026-12-06). priv-app = opção documentada
             o.update({k: shell[k] for k in ("src", "sha256", "versionCode", "versionName", "signer_sha256", "signer_note") if shell.get(k) is not None})
         elif o["op"] == "set_prop" and o["key"] == "ro.308os.rom":
             o["value"] = rom_tag
@@ -406,28 +406,30 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
                     "risk": it["risco"], "reversal": it["reversao"], "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"})
         inv[p] = it["apk_path"]
     if report["perfis"][profile]["privacidade"]:
-        ops.append({"op": "add_file", "src": HOSTS_OVERLAY, "to": "system/etc/hosts", "optional": True, "sha256": hosts_sha,
+        ops.append({"op": "add_file", "src": HOSTS_OVERLAY, "to": "system/etc/hosts", "optional": True, "id": "privacy:hosts", "sha256": hosts_sha,
                     "meta": {"mode": "0644", "uid": 0, "gid": 0},
                     "evidence": "docs/research/NWD_CANSETTING_RE_2.md:94,101", "risk": "baixo-médio (desliga recursos online da NWD: não usados pelo usuário)",
                     "reversal": "restaurar o hosts original (2 linhas; sha256 em inputs_sha256.hosts_original); gate: decisão D do arquiteto"})
     if profile != "minimo":   # no minimo o add_file quebraria a compatibilidade com inject.sh; o XML é inerte no 7.1.1
-        ops.append({"op": "add_file", "src": PRIVAPP_XML, "to": "system/etc/permissions/privapp-permissions-br.os308.shell.xml", "optional": True,
+        ops.append({"op": "add_file", "src": PRIVAPP_XML, "to": "system/etc/permissions/privapp-permissions-br.os308.shell.xml", "optional": True, "id": "privapp:whitelist",
                     "sha256": privapp_sha, "meta": {"mode": "0644", "uid": 0, "gid": 0},
                     "evidence": "framework 7.1.1 sem parser de privapp-permissions (services.odex); formato do Android 8+",
                     "risk": "nenhum (inerte no 7.1.1, provável)", "reversal": "remover o arquivo"})
     return {
         "name": f"308os-7.1-0.4-{profile}", "base": base["base"],
         "system_integration": {
-            "shell_package": "br.os308.shell", "install_path": "system/priv-app/Os308Shell/Os308Shell.apk", "priv": True,
+            "shell_package": "br.os308.shell", "install_path": "system/app/Os308Shell/Os308Shell.apk", "priv": False,
+            "read_logs": "READ_LOGS não concedida em /system/app; conceder por `pm grant br.os308.shell android.permission.READ_LOGS` (Tipo B, só com a central ligada)",
+            "priv_app_option": "OPCIONAL, desligada: copiar a receita, trocar add_app.priv para true e injetar com INJECT_OPTIONAL=privapp:whitelist (XML inerte no 7.1.1); reversão = priv:false/regravar imagem anterior",
             "home_default": {"prop": "persist.nwd.launcher.default", "value": "br.os308.shell",
                              "manifest": "APK vc19: MainActivity com category.HOME+DEFAULT (confirmado, apkinspect); launcher NWD com.android.launcher permanece instalado como contingência",
                              "grau": "mecanismo da prop = herdado da 0.2 (provável); efeito com 2 candidatos a HOME = provável, não verificado em hardware"},
             "privileged_permissions_requested": ["android.permission.READ_LOGS"],
-            "privapp_whitelist": {"file": PRIVAPP_XML, "grau": "inerte no 7.1.1 (provável): parser só existe no Android 8+"},
-            "reversal": {"R_a": "priv:false e regenerar (volta a /system/app, como a 0.3)",
+            "privapp_whitelist": {"file": PRIVAPP_XML, "injetado_por_padrao": False, "grau": "inerte no 7.1.1 (provável): parser só existe no Android 8+"},
+            "reversal": {"R_a": "se priv-app foi ativado: priv:false e regenerar (volta a /system/app, como a 0.3)",
                          "R_b": "regravar system.img original (sha ed8562d8…bda49) ou a 0.3 pelo recovery",
                          "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"},
-            "gate": "ADR-010 (emenda) escolheu /system/app por menor privilégio; priv-app exige decisão do arquiteto",
+            "gate": "decisão do arquiteto 2026-12-06: /system/app (ADR-010 emenda); priv-app só como opção explícita",
         },
         "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
         "_comment": f"Perfil {profile} da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). "
@@ -436,7 +438,7 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
         "image": {"orig_sha256": base["image"]["orig_sha256"], "orig_manifest": base["image"]["orig_manifest"],
                   "build_dir": f"firmware/builds/308os-7.1-0.4-{profile}", "output": f"system_308os-7.1-0.4-{profile}.img"},
         "inventory": inv, "operations": ops, "inputs_sha256": inputs,
-        "inject_sh_compat": all(o["op"] in ("add_app", "set_prop") for o in ops),
+        "inject_sh_compat": all(o["op"] in ("add_app", "set_prop", "remove_app", "add_file") for o in ops)   # inject.sh estendido (ADR-017),
     }
 
 

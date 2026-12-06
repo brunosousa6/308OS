@@ -3,8 +3,10 @@
   "base": "firmware/extracted/S212101",
   "system_integration": {
     "shell_package": "br.os308.shell",
-    "install_path": "system/priv-app/Os308Shell/Os308Shell.apk",
-    "priv": true,
+    "install_path": "system/app/Os308Shell/Os308Shell.apk",
+    "priv": false,
+    "read_logs": "READ_LOGS não concedida em /system/app; conceder por `pm grant br.os308.shell android.permission.READ_LOGS` (Tipo B, só com a central ligada)",
+    "priv_app_option": "OPCIONAL, desligada: copiar a receita, trocar add_app.priv para true e injetar com INJECT_OPTIONAL=privapp:whitelist (XML inerte no 7.1.1); reversão = priv:false/regravar imagem anterior",
     "home_default": {
       "prop": "persist.nwd.launcher.default",
       "value": "br.os308.shell",
@@ -16,14 +18,15 @@
     ],
     "privapp_whitelist": {
       "file": "rom/overlay/privapp-permissions-br.os308.shell.xml",
+      "injetado_por_padrao": false,
       "grau": "inerte no 7.1.1 (provável): parser só existe no Android 8+"
     },
     "reversal": {
-      "R_a": "priv:false e regenerar (volta a /system/app, como a 0.3)",
+      "R_a": "se priv-app foi ativado: priv:false e regenerar (volta a /system/app, como a 0.3)",
       "R_b": "regravar system.img original (sha ed8562d8…bda49) ou a 0.3 pelo recovery",
       "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"
     },
-    "gate": "ADR-010 (emenda) escolheu /system/app por menor privilégio; priv-app exige decisão do arquiteto"
+    "gate": "decisão do arquiteto 2026-12-06: /system/app (ADR-010 emenda); priv-app só como opção explícita"
   },
   "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
   "_comment": "Perfil minimo da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. APK = provisório até o 0.5.7 consolidado (o versionCode do APK do system vira piso de versão).",
@@ -38,7 +41,7 @@
     {
       "op": "add_app",
       "name": "Os308Shell",
-      "priv": true,
+      "priv": false,
       "package": "br.os308.shell",
       "src": "backups/apk/19_launcher_23aa1e2542c1.apk",
       "sha256": "23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae",
@@ -82,13 +85,6 @@
     "adicionadas": [],
     "removidas": [],
     "alteradas": [
-      {
-        "op": "add_app",
-        "alvo": "Os308Shell",
-        "campo": "priv",
-        "de": false,
-        "para": true
-      },
       {
         "op": "add_app",
         "alvo": "Os308Shell",

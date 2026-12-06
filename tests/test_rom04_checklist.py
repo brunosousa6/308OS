@@ -77,9 +77,9 @@ class TestPerfis04(unittest.TestCase):
         for p in PERFIS:
             r = load(p)
             app = [o for o in r["operations"] if o["op"] == "add_app"][0]
-            self.assertTrue(app["priv"])
+            self.assertFalse(app["priv"])      # decisão do arquiteto: /system/app
             si = r["system_integration"]
-            self.assertEqual(si["install_path"], "system/priv-app/Os308Shell/Os308Shell.apk")
+            self.assertEqual(si["install_path"], "system/app/Os308Shell/Os308Shell.apk")
             self.assertEqual(si["home_default"]["value"], "br.os308.shell")
             self.assertIn("recovery_original", si["reversal"])
             self.assertTrue(r["consistencia"]["rombuilder_validate_ok"])
@@ -89,11 +89,18 @@ class TestPerfis04(unittest.TestCase):
         self.assertTrue(r["inject_sh_compat"])
         self.assertEqual({o["op"] for o in r["operations"]}, {"add_app", "set_prop"})
 
+    def test_conservador_e_experimental_construiveis_pelo_inject_sh(self):
+        for p in ("conservador", "experimental"):
+            self.assertTrue(load(p)["inject_sh_compat"])
+
     def test_whitelist_xml_hash_e_inerte_documentado(self):
         x = ROOT / rp.PRIVAPP_XML
         self.assertEqual(rp.sha256_file(x), load("conservador")["inputs_sha256"]["privapp_xml"])
         txt = x.read_text(encoding="utf-8")
         self.assertIn("INERTE", txt)
+        for p in ("conservador", "experimental"):   # existe como opção, mas só entra com INJECT_OPTIONAL
+            ops = [o for o in load(p)["operations"] if o.get("id") == "privapp:whitelist"]
+            self.assertTrue(ops and ops[0]["optional"])
         self.assertIn("android.permission.READ_LOGS", txt)
 
     def test_perfis_nao_removem_essenciais_regra_dura(self):
