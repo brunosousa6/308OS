@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>308 OS — Emulador de interface 0.6.0 (SIMULADO)</title>
+<style>
+/* Tokens = ThemeSpec.defaults() (noite) do app */
+:root{
+  --bg:#0B1220; --bg2:#04070C; --card:rgba(24,34,49,.62); --border:rgba(255,255,255,.20);
+  --text:#F2F5FA; --muted:#9AA7B8; --accent:#2EA8FF; --onAccent:#FFFFFF;
+  --warn:#FFA21A; --ok:#37D39A; --danger:#FF5A5F; --radius:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1d22;color:var(--text);font:15px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;display:flex;gap:20px;padding:20px;min-height:100vh;align-items:flex-start;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:flex;flex-direction:column;gap:8px}
+.cap{color:#c8ccd2;font-size:13px}
+/* Moldura 1024×600 (mdpi: 1 dp = 1 px) */
+#screen{width:1024px;height:600px;position:relative;overflow:hidden;border-radius:10px;
+  background:radial-gradient(120% 90% at 20% 0%,#13213a 0%,var(--bg) 45%,var(--bg2) 100%);box-shadow:0 0 0 10px #000,0 20px 60px #000}
+.sim{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:90;background:var(--warn);color:#000;font-weight:700;font-size:11px;letter-spacing:.08em;padding:2px 12px;border-radius:0 0 8px 8px}
+/* Barra superior */
+.top{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:15px}
+.top .brand{font-weight:700;letter-spacing:.04em}
+.top .clock{font-size:18px;font-weight:600}
+.top .st{display:flex;gap:12px;align-items:center;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;border:1px solid var(--border);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--danger)}
+/* Área de conteúdo */
+#content{position:absolute;top:44px;left:0;right:0;bottom:72px;padding:6px 16px 10px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;justify-content:center;gap:8px;padding:8px;background:linear-gradient(transparent,rgba(0,0,0,.45))}
+.nav button{width:150px;height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:13px}
+.nav button.on{color:var(--text);background:rgba(46,168,255,.16);box-shadow:0 0 18px rgba(46,168,255,.45) inset,0 0 0 1px rgba(46,168,255,.5)}
+svg.i{flex:none;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;backdrop-filter:blur(6px)}
+.h{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.big{font-size:40px;font-weight:700;line-height:1}
+.unit{font-size:15px;color:var(--muted);font-weight:500;margin-left:4px}
+.btn{min-height:48px;min-width:48px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#04121f}
+.btn.sm{min-height:40px;font-size:13px;padding:0 12px}
+.row{display:flex;gap:12px}.col{display:flex;flex-direction:column;gap:12px}
+.grid{display:grid;gap:12px}
+.q{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.q.real{color:var(--ok)}.q.est{color:var(--warn)}.q.none{color:var(--muted)}
+.muted{color:var(--muted)}
+/* Home */
+.home{display:grid;grid-template-columns:1fr 380px;gap:14px;height:100%}
+.hero{position:relative;display:flex;flex-direction:column;justify-content:space-between}
+.hero h1{font-size:30px}
+.car{flex:1;display:flex;align-items:center;justify-content:center}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.metrics .card{padding:10px 12px}.metrics .big{font-size:28px}
+/* Cartão AA minimizado */
+.aa-card .title{display:flex;align-items:center;gap:8px;font-weight:600}
+.nav-hint{display:flex;gap:12px;align-items:center;background:rgba(55,211,154,.12);border:1px solid rgba(55,211,154,.4);border-radius:12px;padding:8px 10px;margin:10px 0}
+.nav-hint .arrow{width:40px;height:40px;border-radius:10px;background:var(--ok);color:#04121f;display:flex;align-items:center;justify-content:center;flex:none}
+.media{display:flex;gap:12px;align-items:center}
+.art{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,#2EA8FF,#7b5cff);flex:none}
+.ctl{display:flex;gap:8px;margin-top:10px;align-items:center}
+.prog{height:4px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;background:var(--accent)}
+/* Projeção AA (simulada) */
+.proj{position:relative;border-radius:14px;overflow:hidden;background:#e9eef2;height:100%}
+.proj .map{position:absolute;inset:0}
+.proj .aabar{position:absolute;left:0;top:0;bottom:0;width:64px;background:#1f1f1f;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px}
+.proj .aabar span{width:32px;height:32px;border-radius:50%;background:#3a3a3a}
+.proj .turn{position:absolute;top:12px;left:76px;background:#0d6e3c;color:#fff;border-radius:10px;padding:10px 14px;font-weight:600;max-width:60%}
+.proj .tag{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:3px 8px;border-radius:6px}
+/* Tela dividida */
+.split{display:flex;gap:12px;height:100%}
+.split.inv{flex-direction:row-reverse}
+.split .aa{flex:0 0 65%}
+.split .tc{flex:1;display:flex;flex-direction:column;gap:8px}
+.tc .m{display:flex;justify-content:space-between;align-items:baseline;padding:7px 12px}
+.tc .m b{font-size:24px}
+/* Tela cheia */
+.full{position:absolute;inset:0;z-index:50}
+.full .proj{border-radius:0}
+.fab{position:absolute;right:12px;top:12px;z-index:60;display:flex;gap:8px}
+/* Câmera de ré: prioridade absoluta */
+.rear{position:absolute;inset:0;z-index:95;background:#111 repeating-linear-gradient(0deg,#151515 0 2px,#111 2px 4px);display:none;align-items:flex-end;justify-content:center}
+.rear.on{display:flex}
+.rear .lines{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:600px;height:330px}
+.rear .lbl{position:absolute;top:30px;left:30px;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:8px;font-weight:700}
+/* Carro / viagens */
+.seg{display:inline-flex;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:14px;padding:4px;gap:4px}
+.seg button{min-height:44px;padding:0 16px;border-radius:10px;color:var(--muted);font-weight:600}
+.seg button.on{background:var(--accent);color:#04121f}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tiles .card{padding:10px 12px}.tiles .big{font-size:26px}
+.list{overflow:auto;height:100%;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.trip{display:grid;grid-template-columns:150px 1fr 1fr 1fr 1fr 110px;align-items:center;gap:8px;padding:10px 14px;min-height:56px;text-align:left;width:100%}
+.trip:hover{border-color:var(--accent)}
+.notice{border-left:4px solid var(--warn);padding:8px 12px;background:rgba(255,162,26,.1);border-radius:8px;font-size:13px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px}
+.bars div{flex:1;background:var(--accent);border-radius:4px 4px 0 0;position:relative;min-height:2px}
+.bars div.est{background:repeating-linear-gradient(45deg,var(--warn) 0 4px,rgba(255,162,26,.4) 4px 8px)}
+.bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+/* Painel de simulação */
+.panel{width:330px;background:#23272e;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;color:#e8eaed}
+.panel h2{font-size:15px}.panel h3{font-size:12px;color:#9aa0a6;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.panel label{display:flex;align-items:center;gap:8px;font-size:13px;min-height:28px;cursor:pointer}
+.panel select{width:100%;padding:6px;background:#15181c;color:#e8eaed;border:1px solid #444;border-radius:6px}
+.panel .note{font-size:12px;color:#9aa0a6}
+.toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(0,0,0,.85);border:1px solid var(--border);padding:10px 16px;border-radius:12px;z-index:80;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cap">Central 1024×600 (mdpi). Dados <b>simulados</b>, nenhuma leitura real do veículo. Clique para navegar como na tela de toque.</div>
+  <div id="screen" role="application" aria-label="Tela da central">
+    <div class="sim">SIMULADO</div>
+    <div class="top">
+      <div class="brand">308 OS</div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="st">
+        <span class="pill" id="obdPill"><span class="dot"></span><span>OBD</span></span>
+        <span class="pill" id="aaPill"><span class="dot"></span><span>AA</span></span>
+        <span>27°C</span>
+      </div>
+    </div>
+    <div id="content"></div>
+    <nav class="nav" id="nav" aria-label="Navegação principal"></nav>
+    <div class="rear" id="rear" aria-live="assertive">
+      <div class="lbl">CÂMERA DE RÉ (prioridade sobre AA)</div>
+      <svg class="lines" viewBox="0 0 600 330"><path d="M120 330 L230 60 M480 330 L370 60" stroke="#37D39A" stroke-width="5" fill="none"/><path d="M175 200 H425" stroke="#FFA21A" stroke-width="5"/><path d="M140 290 H460" stroke="#FF5A5F" stroke-width="5"/></svg>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<aside class="panel" aria-label="Painel de simulação">
+  <h2>Painel de simulação</h2>
+  <div><h3>Android Auto</h3>
+    <label><input type="checkbox" id="sAa" checked> Celular conectado (USB)</label>
+    <select id="sMode" aria-label="Modo de apresentação">
+      <option value="min">Minimizado (padrão)</option><option value="split">Tela dividida</option><option value="full">Tela cheia</option>
+    </select>
+    <p class="note">Minimizado: sessão conectada, áudio e instruções ativos, vídeo pausado (sem decodificar).</p>
+  </div>
+  <div><h3>Veículo</h3>
+    <label><input type="checkbox" id="sIgn" checked> Ignição ligada</label>
+    <label><input type="checkbox" id="sMove" checked> Em movimento</label>
+    <label><input type="checkbox" id="sRev"> Marcha à ré</label>
+    <label><input type="checkbox" id="sCall"> Chamada ativa (HFP)</label>
+  </div>
+  <div><h3>OBD-II (ELM327 BT)</h3>
+    <select id="sObd" aria-label="Estado do OBD">
+      <option value="live">Ao vivo (protocolo confirmado após 1º DATA)</option>
+      <option value="search">Conectando / buscando protocolo</option>
+      <option value="lost">Sem comunicação (viagem continua)</option>
+    </select>
+  </div>
+  <p class="note">Viagens do histórico são exemplos de interface, marcados como SIMULADO. No app, só viagens registradas de verdade aparecem.</p>
+</aside>
+
+<script>
+const $=s=>document.querySelector(s);
+const I={
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  car:'<path d="M5 17h14M3 13l2-6h14l2 6v4H3z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  apps:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  prev:'<path d="M19 20L9 12l10-8z"/><path d="M5 19V5"/>', next:'<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',
+  play:'<path d="M6 4l14 8-14 8z"/>', pause:'<path d="M7 4h4v16H7zM13 4h4v16h-4z"/>',
+  open:'<path d="M4 4h7M4 4v7M20 20h-7M20 20v-7M4 4l6 6M20 20l-6-6"/>',
+  split:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>',
+  swap:'<path d="M7 7h13l-4-4M17 17H4l4 4"/>', min:'<path d="M5 19h14"/>',
+  turn:'<path d="M9 20v-8a4 4 0 014-4h6"/><path d="M15 4l4 4-4 4"/>',
+  dl:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', back:'<path d="M15 5l-7 7 7 7"/>'
+};
+const ic=(n,s)=>`<svg class="i" ${s?`style="width:${s}px;height:${s}px"`:''} viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+// ---------------- estado simulado ----------------
+const S={tab:'home',aa:true,mode:'min',inv:false,fullFrom:'min',ign:true,move:true,rev:false,call:false,obd:'live',playing:true,
+  carTab:'mine',mineView:'current',detail:null,period:'day',
+  speed:52,inst:13.8,trip:{start:Date.now()-38*60e3,km:21.4,fuelL:1.62,stopS:9*60,quality:'mixed'}};
+// histórico de exemplo (somente interface): consumo médio = km / litros contabilizados
+const H=[
+ {id:'T-0007',d:'06/12 07:42',end:'08:21',km:24.8,min:39,mov:31,L:1.92,src:'OBD+Raise',cov:96},
+ {id:'T-0006',d:'05/12 18:10',end:'18:52',km:19.3,min:42,mov:28,L:1.71,src:'OBD',cov:88},
+ {id:'T-0005',d:'05/12 14:30',end:'14:50',km:11.2,min:20,mov:17,L:0.98,src:'OBD',cov:61},
+ {id:'T-0004',d:'05/12 10:06',end:'10:45',km:27.5,min:39,mov:33,L:2.05,src:'Raise',cov:100},
+ {id:'T-0003',d:'04/12 17:20',end:'18:27',km:41.0,min:67,mov:49,L:3.38,src:'OBD+Raise',cov:93},
+ {id:'T-0002',d:'03/12 08:02',end:'08:40',km:22.1,min:38,mov:30,L:1.66,src:'Estimado',cov:40},
+];
+const PRICE=6.19; // R$/L (configurável no app)
+const f1=v=>v.toFixed(1).replace('.',','), f2=v=>v.toFixed(2).replace('.',',');
+const qBadge=c=>c>=90?'<span class="q real">medido</span>':c>=60?'<span class="q est">parcial '+c+'%</span>':'<span class="q est">estimado</span>';
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+
+// ---------------- topo / nav ----------------
+function topBar(){
+  const d=new Date();$('#clock').textContent=d.toTimeString().slice(0,5);
+  const op=$('#obdPill'),ap=$('#aaPill');
+  const obdTxt=!S.ign?'OBD desligado':S.call?'OBD pausado (chamada)':S.obd==='live'?'OBD ao vivo':S.obd==='search'?'OBD conectando':'OBD sem dados';
+  const obdC=!S.ign?'':S.call?'warn':S.obd==='live'?'ok':S.obd==='search'?'warn':'bad';
+  op.innerHTML=`<span class="dot ${obdC}"></span><span>${obdTxt}</span>`;
+  const m={min:'minimizado',split:'dividido',full:'tela cheia'}[S.mode];
+  ap.innerHTML=S.aa?`<span class="dot ok"></span><span>AA ${m}</span>`:`<span class="dot"></span><span>AA desconectado</span>`;
+  $('#rear').classList.toggle('on',S.rev);
+}
+const TABS=[['home','Início','home'],['car','Carro','car'],['map','Mapa','map'],['music','Música','music'],['apps','Apps','apps']];
+function nav(){
+  $('#nav').innerHTML=TABS.map(([k,l,i])=>`<button class="${S.tab===k?'on':''}" data-tab="${k}" aria-current="${S.tab===k}">${ic(i)}<span>${l}</span></button>`).join('');
+  $('#nav').style.display=S.mode==='full'&&S.aa&&S.tab==='home'?'none':'flex';
+}
+
+// ---------------- AA ----------------
+function projection(label){
+  return `<div class="proj" aria-label="Projeção do Android Auto (simulada)">
+    <svg class="map" viewBox="0 0 660 480" preserveAspectRatio="xMidYMid slice"><rect width="660" height="480" fill="#e8ecef"/>
+    <path d="M0 300 C200 280 300 330 660 250" stroke="#fff" stroke-width="26" fill="none"/><path d="M380 0 C360 160 420 300 400 480" stroke="#fff" stroke-width="22" fill="none"/>
+    <path d="M120 480 C200 380 330 320 395 270 S410 120 380 0" stroke="#3b82f6" stroke-width="10" fill="none"/><circle cx="210" cy="395" r="12" fill="#1a73e8" stroke="#fff" stroke-width="4"/>
+    <rect x="460" y="40" width="150" height="90" fill="#cfe8cf"/><rect x="40" y="60" width="220" height="140" fill="#d9dee3"/></svg>
+    <div class="aabar"><span></span><span></span><span></span><span></span></div>
+    <div class="turn">${ic('turn',20)} Em 300 m, vire à direita · Av. Exemplo</div>
+    <div class="tag">${label}</div></div>`;
+}
+function aaCard(){
+  if(!S.aa) return `<div class="card aa-card"><div class="h">Android Auto <span class="q none">desconectado</span></div>
+    <p class="muted">Conecte o celular pelo USB. A sessão inicia sozinha e fica minimizada; a tela da central não muda.</p></div>`;
+  return `<div class="card aa-card">
+    <div class="h"><span class="title">${ic('map',18)} Android Auto</span><span class="q real">conectado</span></div>
+    <div class="nav-hint"><div class="arrow">${ic('turn',22)}</div><div><b>300 m</b> · vire à direita<br><span class="muted">Av. Exemplo · chegada 08:21</span></div></div>
+    <div class="media"><div class="art" aria-hidden="true"></div><div style="min-width:0"><b>Faixa de exemplo</b><br><span class="muted">Artista · Spotify via AA</span>
+      <div class="prog"><i style="width:42%"></i></div></div></div>
+    <div class="ctl">
+      <button class="btn" data-act="prev" aria-label="Anterior">${ic('prev')}</button>
+      <button class="btn" data-act="play" aria-label="${S.playing?'Pausar':'Tocar'}">${ic(S.playing?'pause':'play')}</button>
+      <button class="btn" data-act="next" aria-label="Próxima">${ic('next')}</button>
+      <span style="flex:1"></span>
+      <button class="btn sm" data-mode="split" aria-label="Tela dividida">${ic('split',18)} Dividir</button>
+      <button class="btn sm pri" data-mode="full" aria-label="Abrir projeção">${ic('open',18)} Abrir</button>
+    </div></div>`;
+}
+
+// ---------------- computador de bordo (compartilhado) ----------------
+function tripVals(){
+  const t=S.trip, dur=(Date.now()-t.start)/1000, avg=t.km/t.fuelL;
+  return {dur, avg, avgSpd:t.km/(dur/3600), range:Math.round(48*0.42*avg*0.9)};
+}
+const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h${String(m).padStart(2,'0')}`:`${m} min`};
+function tcColumn(){
+  const v=tripVals(), live=S.ign&&S.obd==='live'&&!S.call;
+  const sp=live&&S.move?S.speed:live?0:null;
+  const row=(l,val,u,q)=>`<div class="card m"><span class="muted">${l} ${q||''}</span><span><b>${val}</b><span class="unit">${u}</span></span></div>`;
+  return `<div class="tc">
+    ${row('Velocidade',sp==null?'—':sp,'km/h',sp==null?'<span class="q none">sem dado</span>':'')}
+    ${row('Consumo médio',f1(v.avg),'km/L','<span class="q real">viagem</span>')}
+    ${row('Instantâneo',live&&S.move?f1(S.inst):'—','km/L')}
+    ${row('Distância',f1(S.trip.km),'km')}
+    ${row('Autonomia',v.range,'km','<span class="q est">est.</span>')}
+    ${row('Duração',fmtDur(v.dur),'')}
+    <div class="row"><button class="btn sm" data-act="swap" style="flex:1">${ic('swap',18)} Inverter</button>
+    <button class="btn sm" data-mode="full" style="flex:1">${ic('open',18)} Expandir</button>
+    <button class="btn sm" data-mode="min" aria-label="Minimizar">${ic('min',18)}</button></div></div>`;
+}
+
+// ---------------- telas ----------------
+function home(){
+  if(S.aa&&S.mode==='split') return `<div class="split ${S.inv?'inv':''}"><div class="aa">${projection('AA · 65% · vídeo ativo')}</div>${tcColumn()}</div>`;
+  if(S.aa&&S.mode==='full') return `<div class="full">${projection('AA · tela cheia · 1024×600')}<div class="fab">
+     <button class="btn sm" data-mode="split" style="background:rgba(0,0,0,.6)">${ic('split',18)} Dividir</button>
+     <button class="btn sm" data-mode="min" style="background:rgba(0,0,0,.6)">${ic('min',18)} Minimizar</button></div></div>`;
+  const v=tripVals(), live=S.ign&&S.obd==='live'&&!S.call;
+  return `<div class="home"><div class="hero">
+     <div><h1>Meu 308</h1><span class="muted">Simulação</span></div>
+     <div class="car"><svg viewBox="0 0 520 200" width="480" aria-label="Silhueta do carro"><path d="M30 140 Q40 95 120 88 L190 50 Q260 30 340 48 L420 88 Q490 96 495 140 Z" fill="#dfe6ee" opacity=".92"/><circle cx="130" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><circle cx="400" cy="145" r="30" fill="#1b2433" stroke="#9AA7B8" stroke-width="6"/><path d="M200 58 L250 44 L330 52 L390 88 L180 88 Z" fill="#4b6584"/></svg></div>
+     <div class="metrics">
+       <div class="card"><div class="h">Velocidade</div><span class="big">${live?(S.move?S.speed:0):'—'}</span><span class="unit">km/h</span></div>
+       <div class="card"><div class="h">Autonomia <span class="q est">est.</span></div><span class="big">${v.range}</span><span class="unit">km</span></div>
+       <div class="card"><div class="h">Média viagem</div><span class="big">${f1(v.avg)}</span><span class="unit">km/L</span></div>
+       <div class="card"><div class="h">Motor</div><span class="big">${live?'88':'—'}</span><span class="unit">°C</span></div>
+     </div></div>
+   <div class="col">${aaCard()}
+     <div class="card"><div class="h">Minha viagem <span class="q ${S.ign?'real':'none'}">${S.ign?'gravando':'aguardando ignição'}</span></div>
+       <div class="row" style="justify-content:space-between"><div><span class="big" style="font-size:28px">${f1(S.trip.km)}</span><span class="unit">km</span></div>
+       <div><span class="big" style="font-size:28px">${fmtDur(v.dur)}</span></div>
+       <button class="btn sm" data-go="mine">Detalhes</button></div>
+       ${S.obd==='lost'&&S.ign?'<div class="notice" style="margin-top:8px">OBD sem comunicação: a viagem continua pela ignição; trechos sem dado ficam marcados como estimados.</div>':''}
+     </div></div></div>`;
+}
+function car(){
+  const seg=`<div class="seg" role="tablist">${[['a','Trip A'],['b','Trip B'],['mine','Minha viagem']].map(([k,l])=>`<button role="tab" class="${S.carTab===k?'on':''}" data-car="${k}">${l}</button>`).join('')}</div>`;
+  let body='';
+  if(S.carTab!=='mine'){
+    const a=S.carTab==='a'?{km:'125',c:'5,2',v:'17'}:{km:'1.444',c:'6,0',v:'21'};
+    body=`<div class="tiles" style="margin-top:12px">
+      <div class="card"><div class="h">Distância</div><span class="big">${a.km}</span><span class="unit">km</span></div>
+      <div class="card"><div class="h">Consumo</div><span class="big">${a.c}</span><span class="unit">L/100 km</span></div>
+      <div class="card"><div class="h">Vel. média</div><span class="big">${a.v}</span><span class="unit">km/h</span></div>
+      <div class="card"><div class="h">Fonte</div><span class="q real">Peugeot original (Raise)</span><p class="muted" style="margin-top:6px;font-size:12px">Zerada só pelo painel do carro</p></div></div>
+      <p class="muted" style="margin-top:12px">Trip ${S.carTab.toUpperCase()} vem intacta do computador de bordo da Peugeot. O 308 OS só lê esses valores e não os altera.</p>`;
+  } else body=mine();
+  return `<div class="col" style="height:100%"><div class="row" style="align-items:center;justify-content:space-between">${seg}
+    ${S.carTab==='mine'?`<div class="seg">${[['current','Viagem atual'],['hist','Histórico'],['sum','Resumos']].map(([k,l])=>`<button class="${S.mineView===k&&!S.detail?'on':''}" data-mine="${k}">${l}</button>`).join('')}</div>`:''}</div>
+    <div style="flex:1;min-height:0">${body}</div></div>`;
+}
+function mine(){
+  if(S.detail) return detail(H.find(x=>x.id===S.detail));
+  if(S.mineView==='current'){
+    const v=tripVals(), t=S.trip, dur=v.dur, stop=t.stopS;
+    return `<div class="tiles">
+      <div class="card"><div class="h">Distância</div><span class="big">${f1(t.km)}</span><span class="unit">km</span></div>
+      <div class="card"><div class="h">Duração</div><span class="big">${fmtDur(dur)}</span></div>
+      <div class="card"><div class="h">Em movimento</div><span class="big">${fmtDur(dur-stop)}</span></div>
+      <div class="card"><div class="h">Parado</div><span class="big">${fmtDur(stop)}</span></div>
+      <div class="card"><div class="h">Consumo médio <span class="q real">km÷L</span></div><span class="big">${f1(v.avg)}</span><span class="unit">km/L</span></div>
+      <div class="card"><div class="h">Combustível</div><span class="big">${f2(t.fuelL)}</span><span class="unit">L</span></div>
+      <div class="card"><div class="h">Vel. média</div><span class="big">${Math.round(v.avgSpd)}</span><span class="unit">km/h</span></div>
+      <div class="card"><div class="h">Custo <span class="q est">est.</span></div><span class="big">R$ ${f2(t.fuelL*PRICE)}</span></div></div>
+      <div class="row" style="margin-top:12px;align-items:center;gap:12px">
+        <span class="muted">Início ${new Date(t.start).toTimeString().slice(0,5)} · Fonte: OBD (MAF) + Raise · cobertura 94%</span><span style="flex:1"></span>
+        <span class="muted" style="font-size:13px">A viagem termina com a ignição desligada (parado no trânsito não encerra)</span></div>`;
+  }
+  if(S.mineView==='hist') return `<div class="col" style="height:100%;gap:8px"><div class="row" style="justify-content:space-between;align-items:center">
+      <span class="muted">${H.length} viagens · toque numa viagem para ver os detalhes</span>
+      <button class="btn sm" data-act="csv">${ic('dl',18)} Exportar CSV</button></div><div class="list" style="flex:1;min-height:0">${H.map(t=>`<button class="card trip" data-trip="${t.id}">
+      <span><b>${t.d}</b><br><span class="muted" style="font-size:12px">${t.id} · SIMULADO</span></span>
+      <span><b>${f1(t.km)}</b> km</span><span>${fmtDur(t.min*60)}</span><span><b>${f1(t.km/t.L)}</b> km/L</span><span>R$ ${f2(t.L*PRICE)}</span><span>${qBadge(t.cov)}</span></button>`).join('')}
+      </div></div>`;
+  // resumos
+  const groups={day:[['03/12',[H[5]]],['04/12',[H[4]]],['05/12',[H[1],H[2],H[3]]],['06/12',[H[0]]]],
+    week:[['Sem 48',[H[5],H[4]]],['Sem 49',[H[3],H[2],H[1],H[0]]]],month:[['Dez/26',H]]}[S.period];
+  const agg=g=>{const km=g.reduce((a,b)=>a+b.km,0),L=g.reduce((a,b)=>a+b.L,0);return{km,L,avg:km/L,est:g.some(x=>x.cov<60)}};
+  const max=Math.max(...groups.map(([,g])=>agg(g).avg));
+  return `<div class="row" style="height:100%"><div class="card" style="flex:1.3">
+     <div class="h">Consumo médio por período (km÷L) <div class="seg">${[['day','Diário'],['week','Semanal'],['month','Mensal']].map(([k,l])=>`<button class="${S.period===k?'on':''}" data-period="${k}">${l}</button>`).join('')}</div></div>
+     <div class="bars" style="margin-top:22px">${groups.map(([l,g])=>{const a=agg(g);return `<div class="${a.est?'est':''}" style="height:${a.avg/max*100}%" title="${f1(a.avg)} km/L"><span>${l}</span></div>`}).join('')}</div>
+     <p class="muted" style="margin-top:28px;font-size:12px">Barra listrada = período com trecho estimado (cobertura &lt; 60%). Média = distância total ÷ litros, nunca média dos instantâneos.</p></div>
+   <div class="col" style="flex:1">${groups.map(([l,g])=>{const a=agg(g);return `<div class="card" style="padding:10px 14px"><div class="row" style="justify-content:space-between"><b>${l}</b>${a.est?'<span class="q est">tem estimativa</span>':''}</div>
+     <span class="muted">${g.length} viagem(ns) · ${f1(a.km)} km · ${f2(a.L)} L · <b style="color:var(--text)">${f1(a.avg)} km/L</b> · R$ ${f2(a.L*PRICE)}</span></div>`}).join('')}</div></div>`;
+}
+function detail(t){
+  // série de consumo por trecho (exemplo); trechos sem cobertura marcados
+  const n=12, pts=[...Array(n)].map((_,i)=>({v:10+5*Math.sin(i*1.3)+i%3,est:t.cov<90&&i%5===3}));
+  const max=Math.max(...pts.map(p=>p.v));
+  return `<div class="row" style="height:100%"><div class="col" style="width:330px">
+     <button class="btn sm" data-act="back" style="align-self:flex-start">${ic('back',18)} Histórico</button>
+     <div class="card"><div class="h">${t.id} <span class="q none">SIMULADO</span></div>
+      <p>${t.d} → ${t.end}</p>
+      <p class="muted" style="font-size:13px;margin-top:6px">Distância ${f1(t.km)} km · Duração ${fmtDur(t.min*60)}<br>
+      Em movimento ${fmtDur(t.mov*60)} · Parado ${fmtDur((t.min-t.mov)*60)}<br>
+      Combustível ${f2(t.L)} L · Consumo <b style="color:var(--text)">${f1(t.km/t.L)} km/L</b><br>
+      Vel. média ${Math.round(t.km/(t.min/60))} km/h · Custo est. R$ ${f2(t.L*PRICE)}<br>
+      Origem: ${t.src} · Cobertura ${t.cov}% ${qBadge(t.cov)}</p></div>
+     ${t.cov<90?'<div class="notice">Cobertura incompleta: parte do combustível foi estimada pela distância e pelo consumo típico.</div>':''}</div>
+   <div class="card" style="flex:1"><div class="h">Consumo por trecho (km/L)</div><div class="bars" style="height:260px;margin-top:20px">
+     ${pts.map((p,i)=>`<div class="${p.est?'est':''}" style="height:${p.v/max*100}%"><span>${i+1}</span></div>`).join('')}</div>
+     <p class="muted" style="margin-top:26px;font-size:12px">Trechos de ~2 km. Listrado = estimado.</p></div></div>`;
+}
+function simple(t,txt){return `<div class="card" style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px"><h2>${t}</h2><p class="muted">${txt}</p></div>`}
+
+function render(){
+  topBar();nav();
+  const c=$('#content');
+  c.style.padding=S.tab==='home'&&S.aa&&S.mode==='full'?'0':'';
+  c.style.bottom=S.tab==='home'&&S.aa&&S.mode==='full'?'0':'72px';
+  c.style.top=S.tab==='home'&&S.aa&&S.mode==='full'?'0':'44px';
+  c.innerHTML=S.tab==='home'?home():S.tab==='car'?car():S.tab==='map'?simple('Mapa','Navegação offline (fora do escopo desta emulação)')
+    :S.tab==='music'?(S.aa?`<div style="max-width:520px;margin:30px auto">${aaCard()}</div>`:simple('Música','Sem mídia')):simple('Apps','Lista de aplicativos');
+}
+
+// ---------------- interação ----------------
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.tab){S.tab=d.tab;S.detail=null}
+  if(d.mode){S.mode=d.mode;S.tab='home';$('#sMode').value=d.mode;
+    toast(d.mode==='min'?'AA minimizado: vídeo pausado, áudio e navegação continuam':d.mode==='split'?'Tela dividida: AA 65% + computador de bordo':'Projeção em tela cheia')}
+  if(d.go==='mine'){S.tab='car';S.carTab='mine';S.mineView='current';S.detail=null}
+  if(d.car){S.carTab=d.car;S.detail=null}
+  if(d.mine){S.mineView=d.mine;S.detail=null}
+  if(d.trip)S.detail=d.trip;
+  if(d.period)S.period=d.period;
+  if(d.act==='back')S.detail=null;
+  if(d.act==='swap'){S.inv=!S.inv}
+  if(d.act==='play'){S.playing=!S.playing}
+  if(d.act==='prev'||d.act==='next')toast(d.act==='next'?'Próxima faixa (comando de mídia AA)':'Faixa anterior');
+  if(d.act==='csv'){
+    const rows=[['id','inicio','fim','km','duracao_min','movimento_min','litros','km_por_l','custo_brl','origem','cobertura_pct','simulado']]
+      .concat(H.map(t=>[t.id,t.d,t.end,t.km,t.min,t.mov,t.L,(t.km/t.L).toFixed(2),(t.L*PRICE).toFixed(2),t.src,t.cov,'true']));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(';')).join('\n')],{type:'text/csv'}));
+    a.download='308os_viagens_SIMULADO.csv';a.click();toast('CSV exportado (dados simulados)');
+  }
+  render();
+});
+const bind=(id,fn)=>$(id).addEventListener('change',e=>{fn(e.target);render()});
+bind('#sAa',t=>{S.aa=t.checked;if(S.aa){S.mode='min';$('#sMode').value='min';toast('AA conectado em modo minimizado: a tela não muda')}});
+bind('#sMode',t=>{S.mode=t.value;S.tab='home'});
+bind('#sIgn',t=>{S.ign=t.checked;toast(S.ign?'Ignição ligada: nova viagem iniciada':'Ignição desligada: viagem encerrada e salva')});
+bind('#sMove',t=>S.move=t.checked);
+bind('#sRev',t=>S.rev=t.checked);
+bind('#sCall',t=>{S.call=t.checked;if(S.call)toast('Chamada: OBD liberado (socket SPP fechado)')});
+bind('#sObd',t=>S.obd=t.value);
+
+// tic de simulação: viagem avança só com ignição; parado acumula tempo parado
+setInterval(()=>{
+  if(S.ign){
+    if(S.move){S.speed=Math.max(20,Math.min(80,S.speed+Math.round((Math.random()-.5)*8)));S.inst=Math.max(6,Math.min(19,S.inst+(Math.random()-.5)*1.5));
+      const km=S.speed/3600*2;S.trip.km+=km;S.trip.fuelL+=km/S.inst}
+    else S.trip.stopS+=2;
+  }
+  // só telas ao vivo redesenham (lista/detalhe/resumos mantêm a rolagem)
+  const live=S.tab==='home'||(S.tab==='car'&&S.carTab==='mine'&&S.mineView==='current'&&!S.detail);
+  if(live)render();else topBar();
+},2000);
+// estado inicial pela URL: #mode=split&tab=car&car=mine&view=hist&trip=T-0005&rev=1
+new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{
+  if(k==='mode'){S.mode=v;$('#sMode').value=v} if(k==='tab')S.tab=v; if(k==='car')S.carTab=v; if(k==='view')S.mineView=v;
+  if(k==='trip')S.detail=v; if(k==='period')S.period=v; if(k==='rev')S.rev=v==='1'; if(k==='inv')S.inv=v==='1';
+});
+render();
+</script>
+</body>
+</html>
