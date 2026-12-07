@@ -50,6 +50,11 @@ public final class Ui {
         return t;
     }
 
+    /** Mantém a escala definida no tema nas telas que ajustam texto após a criação. */
+    public void scaleText(TextView view, float sp) {
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * p.fontScale);
+    }
+
     public TextView title(CharSequence s) { return text(s, 22, p.text, true); }
     public TextView label(CharSequence s) { return text(s, 14, p.textDim, false); }
     public TextView body(CharSequence s) { return text(s, 17, p.text, false); }

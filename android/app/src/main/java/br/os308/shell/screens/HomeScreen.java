@@ -163,7 +163,7 @@ public final class HomeScreen extends Screen {
             first = false;
         }
         tripCard = tripCard();
-        right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 10, 0, 0));
+        right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(92)), 0, 10, 0, 0));
         strip = ui.row();   // atalhos configuráveis (Ajustes > Atalhos); lista vazia esconde a faixa
         right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(68)), 0, 10, 0, 0));
         refreshShortcuts();
@@ -192,7 +192,7 @@ public final class HomeScreen extends Screen {
     }
 
     private View tripCard;
-    private TextView tripState, tripKm, tripDur;
+    private TextView tripState, tripCoverage, tripKm, tripDur;
     private final br.os308.shell.widget.LiveDebounce[] heroLive = {new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000),
             new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000)};
     private final String[] heroLast = new String[4];
@@ -207,11 +207,12 @@ public final class HomeScreen extends Screen {
         TextView title = ui.text("Minha viagem", 16, ui.p.text, true);
         title.setSingleLine(true);
         t.addView(title);
-        tripState = ui.label("aguardando ignição");
-        tripState.setTextSize(12);
+        tripState = ui.text("Sem dado", 18, ui.p.text, true);
         tripState.setSingleLine(true);
-        tripState.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(tripState);
+        tripCoverage = ui.text("Cobertura desconhecida", 18, ui.p.textDim, true);
+        tripCoverage.setMaxLines(2);
+        t.addView(tripCoverage);
         c.addView(t, Ui.weight(1f));
         LinearLayout vals = ui.col();   // km em destaque, duração embaixo (1024x600: cabe ao lado do título sem quebrar)
         vals.setGravity(Gravity.END);
@@ -219,7 +220,7 @@ public final class HomeScreen extends Screen {
         tripKm.setSingleLine(true);
         vals.addView(tripKm);
         tripDur = ui.label("—");
-        tripDur.setTextSize(13);
+        tripDur.setTextSize(16);
         tripDur.setSingleLine(true);
         vals.addView(tripDur);
         c.addView(vals, ui.margins(new LinearLayout.LayoutParams(ui.dp(104), android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 6, 0, 8, 0));
@@ -233,18 +234,21 @@ public final class HomeScreen extends Screen {
     private void bindTripCard(br.os308.shell.vehicle.MyTrip t, br.os308.shell.vehicle.MyTripRecorder rec) {
         if (tripState == null) return;
         if (t == null) {
-            tripState.setText(rec == null ? "indisponível" : "aguardando ignição");
+            tripState.setText("Sem dado");
             tripState.setTextColor(ui.p.textDim);
+            tripCoverage.setText(rec == null ? "Histórico indisponível" : "Aguardando início da viagem");
+            tripCoverage.setTextColor(ui.p.textDim);
             tripKm.setText("—");
             tripDur.setText("—");
             return;
         }
         // mesmo MyTrip em distância, duração e marcas (TripPresenter: igual ao Histórico e à coluna do AA)
         br.os308.shell.widget.TripPresenter.MyTripView v = br.os308.shell.widget.TripPresenter.myTrip(t);
-        String tag = v.legacy ? " · legado" : v.partial ? " · média parcial" : "";
-        String ret = br.os308.shell.widget.TripPresenter.retentionShort(t);
-        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + tag + (ret.isEmpty() ? "" : " · " + ret));   // retomada: detalhe na tela Viagens
-        tripState.setTextColor(v.legacy || v.partial ? ui.p.warn : ui.p.ok);
+        tripState.setText(v.fuelBasis);
+        tripCoverage.setText("Cobertura " + v.coverageState.toLowerCase(java.util.Locale.ROOT));
+        int qualityColor = v.legacy || v.partial || v.avgMark == br.os308.shell.widget.TripPresenter.Mark.UNAVAILABLE ? ui.p.warn : ui.p.ok;
+        tripState.setTextColor(qualityColor);
+        tripCoverage.setTextColor(qualityColor);
         tripKm.setText(v.distance);
         tripDur.setText(v.duration);
     }

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 noite (offline: pacote de confiabilidade V2 executado; **0.7.1-alpha vc 29 pronta, não instalada**; roteiro `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`)
+**Última atualização:** 2026-12-07 noite (offline: V3 em integração; versões 0.8.0-alpha vc30 ainda não congeladas; central sem conexão)
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 noite — V3 Interface e Fechamento (em andamento, offline)
+- **Feito:** V3-03/05/06/07-08/09/10-11 implementados; captura isolada `-Capture` (V3-12) preparada com validação de PNG, caminho, serial/porta e API25; revisão independente V3-14 corrigiu dois achados importantes (rótulos/valores Motor e rota Som/Mídia) e um ajuste menor em categorias de Ajustes.
+- **Testes dirigidos:** conjunto agregado JVM 9 classes passou; reteste após revisão (AA, rotas/tema, viagem, EQ) passou. JDK 17. `git diff --check` limpo, com avisos de conversão CRLF/LF.
+- **Ferramentas:** RTK disponível/usado por sessão local; Graphify, Caveman e Superpowers não encontrados. `pwsh` é shim inacessível e Windows PowerShell 5.1 falha ao carregar o módulo UTF-8/recursos usados pela suíte; execução dos testes PowerShell pendente de runtime PS7 funcional.
+- **Pendente:** V3-13 fixtures/runner visual API25; capturas reais; revisão visual; gates completos; APK candidato/manifesto; roteiro da visita. Não há validação no carro.
+- **Bloqueio mantido:** instalação segue bloqueada até evidência de snapshot/backup conforme V3-02; nada instalado nem enviado à central.
 
 ### 2026-12-07 noite (offline) — pacote de confiabilidade V2 → 0.7.1-alpha (vc 29)
 - **Feito:** P2-00…P2-17 offline em 5 ondas (A1 CAN/tempo, A2 OBD, A3 viagem, A4 banco, A5 AA/áudio, A6 painel/volante), revisão independente (0 bloqueantes; 3 importantes corrigidos) e candidato vc 29 `8df4afd` (launcher `bfab7557…49d3`, eval `a220e8b5…68c7`, assinante `7b38b249…eb681`, 6 ativos de marca).

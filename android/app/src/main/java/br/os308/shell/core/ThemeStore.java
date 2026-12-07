@@ -30,6 +30,9 @@ public final class ThemeStore {
         return s.isEmpty() ? ThemeSpec.defaults() : ThemeSpec.parse(s);
     }
 
+    /** Há um JSON explícito salvo no perfil atual (mesmo se inválido/parcial). */
+    public static boolean hasSaved(Prefs p) { return !p.getString(PREF, "").isEmpty(); }
+
     public static void save(Prefs p, ThemeSpec t) { p.putString(PREF, t.toJson()); }
 
     public static void reset(Prefs p) { p.putString(PREF, ""); }

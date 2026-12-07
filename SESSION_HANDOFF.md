@@ -1,5 +1,12 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 noite (offline) — PACOTE V3 INTERFACE E FECHAMENTO EM INTEGRAÇÃO
+- Preservei a árvore iniciada pela sessão anterior: V3-03/05 com correções CAN/EQ já pendentes; V3-06/07-08/09/10-11 integrados no working tree; V3-12 captura binária revisada e validação adicional API25.
+- Correções da revisão independente V3-14: mapeamento de rótulo/valor no Motor AA, aba pai `music` para Som (`eq`), fonte de dados do veículo em Conexões. Conjunto JVM dirigido passou após as correções.
+- Modelo/esforço disponível/aplicado: coordenador GPT-6 (sem seletor nesta sessão); execução simples via `gpt-6-luna/low`, Android via `gpt-6-luna/medium`, revisão delimitada `gpt-6-luna/high`. RTK local usado; Graphify/Caveman/Superpowers indisponíveis. PowerShell 7 shim inacessível; PowerShell 5.1 incompatível com o módulo de testes.
+- Próxima ação: integrar V3-13 fixtures API25; congelar em 0.8.0-alpha vc30 após isso; capturar/revisar 20 cenários; gates completos, candidato e roteiro. AVD/central ainda sem captura nesta sessão.
+- Central segue fora de escopo da rodada offline. V3-02 instalação permanece bloqueada até passar o gate de backup/snapshot.
+
 ## 2026-12-07 noite (offline) — PACOTE CONFIABILIDADE V2 EXECUTADO — LER PRIMEIRO
 - **Candidato pronto, NÃO instalado: 0.7.1-alpha vc 29** (`8df4afd`) `backups/apk/29_launcher_bfab75576968.apk` (`29_SHA256SUMS.txt`), mesmo assinante; **a 0.7.0 vc 28 fica superada**. Retorno: vc 27 com `-r -d`.
 - Próxima "central ligada": runbook + **`docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`** (backup por campos com `tools/prepare_check.py` antes de instalar; nada de `su -c cp`).

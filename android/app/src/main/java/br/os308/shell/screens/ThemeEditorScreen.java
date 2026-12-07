@@ -70,13 +70,13 @@ public final class ThemeEditorScreen extends Screen {
         TextView exp = ui.button("Exportar", false, v -> export());
         TextView imp = ui.button("Importar", false, v -> importTheme());
         TextView[] bs = {apply, reset, exp, imp};
-        for (TextView b : bs) { b.setMinHeight(ui.dp(50)); b.setTextSize(16); b.setPadding(ui.dp(8), 0, ui.dp(8), 0); }
+        for (TextView b : bs) { b.setMinHeight(ui.dp(64)); ui.scaleText(b, 16); b.setPadding(ui.dp(8), 0, ui.dp(8), 0); }
         r1.addView(apply, Ui.weight(1));
         r1.addView(reset, ui.margins(Ui.weight(1), 8, 0, 0, 0));
         r2.addView(exp, Ui.weight(1));
         r2.addView(imp, ui.margins(Ui.weight(1), 8, 0, 0, 0));
-        right.addView(r1, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
-        right.addView(r2, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 8, 0, 0));
+        right.addView(r1, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 6, 0, 0));
+        right.addView(r2, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
         ScrollView rsv = new ScrollView(ui.ctx());
         rsv.addView(right);
         root.addView(rsv, Ui.weight(1));
@@ -129,11 +129,11 @@ public final class ThemeEditorScreen extends Screen {
         LinearLayout pr = ui.row();
         for (String name : ThemeSpec.PRESETS) {
             TextView b = ui.button(name, name.equals(w.name), v -> { w = ThemeSpec.preset(name); pickKey = null; rebuild(); });
-            b.setMinHeight(ui.dp(48));
-            b.setTextSize(16);
+            b.setMinHeight(ui.dp(64));
+            ui.scaleText(b, 16);
             pr.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
         }
-        pre.addView(pr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 8, 0, 0));
+        pre.addView(pr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
 
         boolean night = ui.p.night;
         LinearLayout col = section("Cores (" + (night ? "noite" : "dia") + ")");
@@ -148,7 +148,7 @@ public final class ThemeEditorScreen extends Screen {
         sh.addView(slider("Escala da fonte (%)", 85, 120, Math.round(w.fontScale * 100), v -> { w.fontScale = v / 100f; preview(); }));
 
         LinearLayout tx = section("Textos");
-        String[][] fields = {{"brand", "Marca (barra superior)"}, {"home_title", "Título do Início"}, {"car_title", "Título do Carro"},
+        String[][] fields = {{"brand", "Marca (barra superior)"}, {"home_title", "Título do Início"}, {"car_title", "Título de Veículo"},
                 {"split_title", "Título da tela dividida"}, {"sim_label", "Rótulo de simulação"}};
         for (String[] f : fields) tx.addView(textField(f[0], f[1]), ui.margins(ui.matchW(), 0, 6, 0, 0));
 
@@ -165,11 +165,11 @@ public final class ThemeEditorScreen extends Screen {
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             TextView b = ui.button(HeroMetrics.label(w.heroMetrics.get(i)), false, v -> cycleMetric(idx));
-            b.setMinHeight(ui.dp(48));
-            b.setTextSize(15);
+            b.setMinHeight(ui.dp(64));
+            ui.scaleText(b, 15);
             hr.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
         }
-        hm.addView(hr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 8, 0, 0));
+        hm.addView(hr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
 
         LinearLayout lg = section("Logo e pacote de marca");
         lg.addView(toggle("Logo na barra superior", w.logoTopbar, b -> w.logoTopbar = b));
@@ -189,12 +189,13 @@ public final class ThemeEditorScreen extends Screen {
     private static String tabName(String id) {
         switch (id) {
             case "home": return "Início";
+            case "history": return "Viagens";
             case "trip": return "Carro";
             case "nav": return "Mapa";
-            case "music": return "Música";
+            case "music": return "Mídia";
             case "apps": return "Apps";
             case "auto": return "Android Auto";
-            case "eq": return "Áudio";
+            case "eq": return "Som";
             case "diag": return "Diagnóstico";
             default: return "Ajustes";
         }
@@ -202,7 +203,7 @@ public final class ThemeEditorScreen extends Screen {
 
     private static String cardName(String id) {
         switch (id) {
-            case "nav": return "Navegar";
+            case "nav": return "Mapa";
             case "media": return "Mídia";
             case "auto": return "Android Auto";
             case "map": return "Mapa";
@@ -239,7 +240,7 @@ public final class ThemeEditorScreen extends Screen {
         row.addView(bad, pu.margins(pu.wrap(), 8, 0, 0, 0));
         inner.addView(row, pu.margins(pu.matchW(), 0, 8, 0, 0));
         TextView b = pu.button("Navegar", true, null);
-        b.setMinHeight(pu.dp(48));
+        b.setMinHeight(pu.dp(64));
         inner.addView(b, pu.margins(pu.matchW(), 0, 10, 0, 0));
         c.addView(inner);
         c.setPadding(pu.dp(10), pu.dp(10), pu.dp(10), pu.dp(10));
@@ -318,7 +319,7 @@ public final class ThemeEditorScreen extends Screen {
         SeekBar sb = new SeekBar(ui.ctx());
         sb.setMax(max - min);
         sb.setProgress(value - min);
-        sb.setMinimumHeight(ui.dp(36));
+        sb.setMinimumHeight(ui.dp(64));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 t.setText(label + ": " + (p + min));
@@ -339,7 +340,7 @@ public final class ThemeEditorScreen extends Screen {
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT);
         e.setTextColor(ui.p.text);
-        e.setTextSize(17);
+        ui.scaleText(e, 17);
         e.setText(w.text(key));
         e.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -357,8 +358,8 @@ public final class ThemeEditorScreen extends Screen {
     private View toggle(String label, boolean on, BoolSink sink) {
         final boolean[] v = {on};
         TextView b = ui.button(label + ": " + (on ? "ligado" : "desligado"), on, null);
-        b.setMinHeight(ui.dp(44));
-        b.setTextSize(15);
+        b.setMinHeight(ui.dp(64));
+        ui.scaleText(b, 15);
         b.setOnClickListener(x -> {
             v[0] = !v[0];
             sink.set(v[0]);
@@ -384,12 +385,12 @@ public final class ThemeEditorScreen extends Screen {
             if (ThemeSpec.toggle(list, id, allowed, max)) rebuild();
             else status.setText("Não é possível: mínimo 1 item, máximo " + max + ".");
         });
-        for (TextView b : new TextView[] {up, dn, tg}) { b.setMinHeight(ui.dp(40)); b.setTextSize(14); b.setPadding(ui.dp(10), 0, ui.dp(10), 0); }
+        for (TextView b : new TextView[] {up, dn, tg}) { b.setMinHeight(ui.dp(64)); ui.scaleText(b, 14); b.setPadding(ui.dp(10), 0, ui.dp(10), 0); }
         up.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
         dn.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-        r.addView(up, ui.margins(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(40)), 0, 0, 6, 0));
-        r.addView(dn, ui.margins(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(40)), 0, 0, 6, 0));
-        r.addView(tg, new LinearLayout.LayoutParams(ui.dp(104), ui.dp(40)));
+        r.addView(up, ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 0, 0, 6, 0));
+        r.addView(dn, ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 0, 0, 6, 0));
+        r.addView(tg, new LinearLayout.LayoutParams(ui.dp(104), ui.dp(64)));
         return r;
     }
 }

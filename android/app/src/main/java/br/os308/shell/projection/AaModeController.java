@@ -44,11 +44,8 @@ public final class AaModeController {
     /** Autoconexão (USB/abrir o Shell): a sessão nasce no modo escolhido. */
     public synchronized void onAutoSessionStart() { mode = pref; }
 
-    /**
-     * Conectar manual na tela Auto: o usuário pediu a projeção; com a preferência em minimizado ela abre em tela cheia (o
-     * comportamento de sempre desse botão). Dividido/tela cheia escolhidos valem como estão.
-     */
-    public synchronized void onManualSessionStart() { mode = pref == AaMode.MINIMIZED ? AaMode.FULL : pref; }
+    /** Conectar manual respeita a preferência; Abrir/Dividir são ações explícitas para exibir a projeção. */
+    public synchronized void onManualSessionStart() { mode = pref; }
 
     /** Sessão acabou (queda, replug, desconectar): a próxima volta ao modo escolhido. */
     public synchronized void onSessionEnded() { mode = pref; }

@@ -22,7 +22,7 @@ public final class SourceStatus {
     /** "Recentemente": último bloco ativo processado há no máximo isto (ms). */
     public static final long RECENT_MS = 2500;
 
-    public static final String NWD_ROUTE = "DSP não disponível nesta fonte (rota da NWD) — use os controles de hardware";
+    public static final String NWD_ROUTE = "O DSP do app não está nesta rota. Use os controles de som da central.";
 
     public final Source source;
     public final Level level;
@@ -52,7 +52,7 @@ public final class SourceStatus {
     public static SourceStatus player(boolean dspActive, boolean fallback, String note, boolean playing, boolean bypass) {
         if (dspActive) {
             return bypass
-                    ? new SourceStatus(Source.LOCAL_PLAYER, Level.BYPASS, "O DSP está no caminho, mas em bypass (A): som original", playing)
+                    ? new SourceStatus(Source.LOCAL_PLAYER, Level.BYPASS, "DSP do 308 OS em bypass (A); o app não aplica processamento a esta faixa", playing)
                     : new SourceStatus(Source.LOCAL_PLAYER, Level.ACTIVE, "Motor próprio do 308 OS: toda a faixa passa pelo DSP", playing);
         }
         if (fallback) {
@@ -84,7 +84,7 @@ public final class SourceStatus {
         }
         if (media) {
             return new SourceStatus(Source.ANDROID_AUTO, Level.BYPASS,
-                    "Mídia passa pelo motor em bypass (som original), processada há pouco; navegação/voz sem DSP", true);
+                    "Mídia processada pelo motor em bypass; o app não aplica DSP à mídia. Navegação/voz sem DSP", true);
         }
         return new SourceStatus(Source.ANDROID_AUTO, Level.IDLE,
                 "Motor conectado, sem mídia tocando" + (stats.bypass ? " (DSP em bypass)" : "") + "; só a mídia é processada, navegação/voz não", false);

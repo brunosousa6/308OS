@@ -118,13 +118,13 @@ public final class AutoScreen extends Screen {
         aaHome.setTextSize(14);
         TextView aaSplit = ui.button("Dividir", false, v -> host.setAaMode(AaMode.SPLIT));
         aaSplit.setTextSize(14);
-        for (TextView b : new TextView[] {aaHome, aaSplit}) { b.setMinHeight(ui.dp(40)); b.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)); }
+        for (TextView b : new TextView[] {aaHome, aaSplit}) { b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)); }
         aaFab = ui.row();
-        aaFab.setAlpha(0.7f);
-        aaFab.addView(aaSplit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(40)));
-        aaFab.addView(aaHome, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(40)), 8, 0, 0, 0));
+        aaFab.setAlpha(1f);
+        aaFab.addView(aaSplit, new LinearLayout.LayoutParams(ui.dp(96), ui.dp(64)));
+        aaFab.addView(aaHome, ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(64)), 8, 0, 0, 0));
         aaFab.setVisibility(View.GONE);
-        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(40), Gravity.TOP | Gravity.END);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(64), Gravity.TOP | Gravity.END);
         cl.setMargins(0, ui.dp(6), ui.dp(6), 0);
         stack.addView(aaFab, cl);
         LinearLayout main = ui.card();
@@ -161,7 +161,7 @@ public final class AutoScreen extends Screen {
 
         LinearLayout actions = ui.row();
         connectBtn = ui.button("Conectar", true, v -> {
-            if (hub.active() instanceof EmbeddedAaProjection) host.aaManualStart();   // pediu a projeção: minimizado abre em tela cheia
+            if (hub.active() instanceof EmbeddedAaProjection) host.aaManualStart();   // aplica Ao conectar antes do handshake
             // motor embutido: microfone do AA precisa de RECORD_AUDIO em runtime (API 23+); negado => sessão segue sem mic
             if (hub.active() instanceof EmbeddedAaProjection) {
                 int sdk = Build.VERSION.SDK_INT;
@@ -191,7 +191,7 @@ public final class AutoScreen extends Screen {
         main.addView(actions, ui.matchW());
 
         // 0.6.0: modo do Android Auto (vale ao iniciar cada sessão; padrão Minimizado) + Dividir/Abrir com a sessão viva e minimizada
-        main.addView(ui.label("Preferência para a PRÓXIMA conexão (não muda a sessão atual)"), ui.margins(ui.matchW(), 0, 10, 0, 4));
+        main.addView(ui.label("Ao conectar (vale na próxima sessão)"), ui.margins(ui.matchW(), 0, 10, 0, 4));
         modeRow = ui.row();
         String[][] modes = {{"Minimizado", AaMode.MINIMIZED.id}, {"Dividido", AaMode.SPLIT.id}, {"Tela cheia", AaMode.FULL.id}};
         for (String[] m : modes) {
@@ -203,7 +203,7 @@ public final class AutoScreen extends Screen {
             modeRow.addView(t, ui.margins(Ui.weight(1), modeChips.size() == 1 ? 0 : 8, 0, 0, 0));
         }
         main.addView(modeRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)));
-        // AA-01: "mudar AGORA" (sessão viva): Minimizar / Dividir / Tela cheia, o modo atual destacado; o motivo de um bloqueio fica visível
+        // AA-01: "Agora (sessão atual)" (sessão viva): Minimizar / Dividir / Tela cheia, o modo atual destacado; o motivo de um bloqueio fica visível
         modeNow = ui.label("");
         modeNow.setVisibility(View.GONE);
         main.addView(modeNow, ui.margins(ui.matchW(), 0, 8, 0, 0));

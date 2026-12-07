@@ -153,14 +153,14 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         root.setBackground(new BgDrawable(pal));
         LinearLayout main = ui.col();
         topBarView = buildTopBar();
-        main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(52)));
+        main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)));
         segments = new br.os308.shell.widget.SegmentBar(this, ui);
-        main.addView(segments, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(56)), 14, 0, 14, 4));
+        main.addView(segments, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 14, 0, 14, 4));
         content = new FrameLayout(this);
         content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
         main.addView(content, Ui.vweight(1));
         bottomBarView = buildBottomBar();
-        main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(62)), 10, 0, 10, 6));
+        main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 0, 10, 6));
         root.addView(main, Ui.fill());
         overlay = new FrameLayout(this);
         overlay.setBackgroundColor(0x99000000);
@@ -211,6 +211,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
         screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
         screens.put("history", new br.os308.shell.screens.HistoryScreen(this, ui));      // histórico de viagens + computador original (Raise)
+        screens.put("tripab", new br.os308.shell.screens.TripAbScreen(this, ui));        // Trip A/B original, somente leitura
         screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
         screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
@@ -245,12 +246,12 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         driveChip = ui.chip("CONDUÇÃO", pal.accentText, pal.accent);
         driveChip.setVisibility(View.GONE);
         right.addView(driveChip, ui.margins(ui.wrap(), 0, 0, 10, 0));
-        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
+        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
         notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
         notifCount.setVisibility(View.GONE);
         right.addView(notifCount);
-        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));
-        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(52)));   // fixa: o tema não a remove
+        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));   // fixa: o tema não a remove
         bar.addView(right, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
         return bar;
     }
@@ -271,11 +272,12 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         switch (id) {
             case "home": return "Início";
             case "trip": return "Carro";
-            case "nav": return "Navegar";
-            case "music": return "Música";
+            case "history": return "Viagens";
+            case "nav": return "Mapa";
+            case "music": return "Mídia";
             case "apps": return "Apps";
-            case "auto": return "Auto";
-            case "eq": return "Áudio";
+            case "auto": return "Android Auto";
+            case "eq": return "Som";
             case "diag": return "Diagnóstico";
             default: return "Ajustes";
         }
@@ -285,6 +287,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         switch (id) {
             case "home": return Icon.Kind.HOME;
             case "trip": return Icon.Kind.CAR;
+            case "history": return Icon.Kind.GAUGE;
             case "nav": return Icon.Kind.NAV;
             case "music": return Icon.Kind.MUSIC;
             case "apps": return Icon.Kind.APPS;
@@ -318,7 +321,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             t.setPadding(ui.dp(10), 0, 0, 0);
             b.addView(t);
             b.setClickable(true);
-            b.setOnClickListener(v -> show("trip".equals(key) ? "bordo" : key));   // Carro abre na Viagem
+            b.setOnClickListener(v -> show("trip".equals(key) ? "bordo" : key));   // Carro abre no Painel
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             tabItems.put(key, b);
         }
@@ -366,8 +369,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
-        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) ? "trip" : "auto".equals(key) || "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
-                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "history".equals(key) || "charts".equals(key) || "maint".equals(key) ? "trip" : null;
+        if ("history".equals(key)) return tabItems.containsKey("trip") ? "trip" : null;
+        if ("auto".equals(key)) {
+            if (tabItems.containsKey("nav")) return "nav";
+            return tabItems.containsKey("home") ? "home" : null;
+        }
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 
@@ -452,7 +460,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (e != null) e.setSurfaceless(br.os308.shell.projection.AaModeController.get().engineStrategy());
     }
 
-    /** Conectar manual na tela Auto: o usuário pediu a projeção (minimizado abre em tela cheia); chamado ANTES do connect. */
+    /** Conectar manual na tela Auto: respeita o modo Ao conectar; chamado ANTES do connect. */
     public void aaManualStart() {
         prefs.applyAaMode();
         br.os308.shell.projection.AaModeController.get().onManualSessionStart();

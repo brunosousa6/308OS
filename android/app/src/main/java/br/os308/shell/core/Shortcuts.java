@@ -19,9 +19,10 @@ public final class Shortcuts {
     /** Telas que podem virar atalho (chave do Shell -> rótulo). "settings"/"theme" ficam de fora (bloqueáveis ao dirigir). */
     private static final Map<String, String> SCREENS = new LinkedHashMap<>();
     static {
-        String[][] t = {{"nav", "Navegar"}, {"music", "Música"}, {"radio", "Rádio"}, {"player", "Player"}, {"bluetooth", "Bluetooth"},
-                {"auto", "Android Auto"}, {"trip", "Carro"}, {"bordo", "Bordo"}, {"parking", "Estacionar"}, {"eq", "Áudio"},
-                {"maint", "Manutenção"}, {"history", "Viagens"}, {"charts", "Gráficos"}, {"obd", "Motor"}, {"apps", "Apps"}, {"profiles", "Perfis"}};
+        String[][] t = {{"nav", "Mapa"}, {"music", "Mídia"}, {"radio", "Rádio"}, {"player", "Arquivos"}, {"bluetooth", "Telefone"},
+                {"auto", "Android Auto"}, {"trip", "Veículo"}, {"bordo", "Painel"}, {"tripab", "Computador original"},
+                {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Minhas viagens"},
+                {"charts", "Gráficos"}, {"obd", "Motor"}, {"apps", "Apps"}, {"profiles", "Perfis"}};
         for (String[] e : t) SCREENS.put(e[0], e[1]);
     }
 

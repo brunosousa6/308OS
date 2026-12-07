@@ -96,6 +96,14 @@ public final class NwdMediaControl {
     /** Pedido de leitura da frequência (a NWD reemite o broadcast). Silencioso: não mostra recusa. */
     public void radioRequestFrequency() { submit(NwdMediaGuard.Command.radioRequestFrequency(), true); }
 
+    private volatile NwdEqReference.Gate lastEqGate;
+
+    /** Último portão avaliado num ajuste de EQ (null = nenhum ainda): estado/motivo para a UI. Não bloqueia áudio/DSP. */
+    public NwdEqReference.Gate lastEqGate() { return lastEqGate; }
+
+    /** Consulta (sem capturar, gravar nem enviar) se o ajuste {@code type} tem referência gravada suficiente agora. */
+    public NwdEqReference.Gate eqGate(int type) { return reference.gateOf(type); }
+
     public void eqSet(int type, int value) { submit(NwdMediaGuard.Command.eqSetAudioParam(type, value)); }
 
     /**
@@ -289,8 +297,11 @@ public final class NwdMediaControl {
             if (v.family == 'E' && captureBaseline) {
                 // antes do 1º ajuste e antes de sair qualquer comando: o "como estava" é gravado (síncrono) e NUNCA sobrescrito
                 // garantia de recuperação: referência existente mas NÃO gravada (store.save falhou, mesmo repetindo) => nenhum ajuste sai
-                if (!reference.secureBeforeAdjust(readBaseline(), System.currentTimeMillis())) {
-                    return NwdMediaOutcome.refused("ajuste não enviado: não foi possível gravar a referência do EQ (como estava); repita", now);
+                // V3-05: referência gravada que cubra o efeito DESTE comando; vazio/parcial/falha de gravação => zero envio
+                NwdEqReference.Gate g = reference.gateBeforeAdjust(c.tx == 6 ? c.arg(0) : -1, readBaseline(), System.currentTimeMillis());
+                lastEqGate = g;
+                if (!g.allowed) {
+                    return NwdMediaOutcome.refused("ajuste não enviado: " + g.reason, now);
                 }
             }
             if (c.kind == NwdMediaGuard.Kind.BROADCAST) {

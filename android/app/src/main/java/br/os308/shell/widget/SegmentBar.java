@@ -16,9 +16,9 @@ import br.os308.shell.core.Ui;
 public final class SegmentBar extends FrameLayout {
     public interface Nav { void go(String key); }
 
-    private static final String[][] CAR = {{"bordo", "Viagem"}, {"obd", "Motor"}, {"trip", "Veículo"},
-            {"history", "Viagens"}, {"charts", "Gráficos"}, {"maint", "Manutenção"}};
-    private static final String[][] MEDIA = {{"music", "Música"}, {"radio", "Rádio"}, {"bluetooth", "Telefone"}, {"eq", "Som"}, {"player", "Arquivos"}};
+    private static final String[][] CAR = {{"bordo", "Painel"}, {"trip", "Veículo"}, {"tripab", "Computador"},
+            {"car_more", "Mais"}};
+    private static final String[][] MEDIA = {{"music", "Mídia"}, {"radio", "Rádio"}, {"bluetooth", "Telefone"}, {"eq", "Som"}, {"player", "Arquivos"}};
     private final Ui ui;
     private final View pill;
     private final LinearLayout row;
@@ -40,13 +40,20 @@ public final class SegmentBar extends FrameLayout {
 
     /** Grupo da tela, ou null (sem abas). Puro. */
     public static String[][] groupOf(String key) {
+        if (isCarMore(key)) return CAR;
         for (String[][] g : new String[][][] {CAR, MEDIA}) if (indexIn(g, key) >= 0) return g;
         return null;
     }
 
     public static int indexIn(String[][] g, String key) {
+        if (isCarMore(key)) key = "car_more";
         for (int i = 0; i < g.length; i++) if (g[i][0].equals(key)) return i;
         return -1;
+    }
+
+    private static boolean isCarMore(String key) {
+        return "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
+                || "bordoraw".equals(key) || "parking".equals(key);
     }
 
     /** Mostra o grupo da tela `key`; devolve false (e some) se ela não tem abas. */
@@ -61,7 +68,8 @@ public final class SegmentBar extends FrameLayout {
             for (String[] s : g) {
                 TextView t = ui.text(s[1], 17, ui.p.textDim, true);
                 t.setGravity(Gravity.CENTER);
-                t.setOnClickListener(v -> nav.go(s[0]));
+                t.setMinHeight(ui.dp(56));
+                t.setOnClickListener(v -> nav.go("car_more".equals(s[0]) ? "obd" : s[0]));
                 row.addView(t, Ui.weight(1));
             }
         }

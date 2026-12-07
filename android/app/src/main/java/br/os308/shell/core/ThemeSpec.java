@@ -20,7 +20,7 @@ public final class ThemeSpec {
     public static final String SCHEMA = "308os.theme/1";
 
     public static final String[] COLOR_KEYS = {"bg_top", "bg_bottom", "card", "border", "text", "text_dim", "accent", "accent_text", "warn", "ok", "bad", "glow", "bar"};
-    public static final String[] TAB_IDS = {"home", "trip", "nav", "music", "apps", "auto", "eq", "diag", "settings"};
+    public static final String[] TAB_IDS = {"home", "history", "nav", "music", "trip", "apps", "auto", "eq", "diag", "settings"};
     public static final String[] HOME_CARDS = {"nav", "media", "auto"};
     public static final String[] SPLIT_CARDS = {"map", "media", "car"};
     public static final String[] METRICS = {"speed", "range", "fuel", "coolant", "consumption_avg", "trip", "battery", "odometer", "rpm", "outside_temp", "mytrip_avg"};
@@ -54,7 +54,7 @@ public final class ThemeSpec {
     // ------------------------------------------------------------------ padrão
     public static ThemeSpec defaults() {
         ThemeSpec t = new ThemeSpec();
-        String[] n = {"#0B1220", "#04070C", "#9E182231", "#33FFFFFF", "#F2F5FA", "#9AA7B8", "#2EA8FF", "#FFFFFF", "#FFA21A", "#37D39A", "#FF5A5F", "#2EA8FF", "#CC0A1018"};
+        String[] n = {"#0B1220", "#04070C", "#9E182231", "#33FFFFFF", "#F2F5FA", "#9AA7B8", "#2EA8FF", "#0B1220", "#FFA21A", "#37D39A", "#FF5A5F", "#2EA8FF", "#CC0A1018"};
         String[] d = {"#EAF0F7", "#C9D5E4", "#CCFFFFFF", "#33000000", "#0E1116", "#566070", "#0B63F6", "#FFFFFF", "#B86A00", "#0E9F62", "#D62828", "#0B63F6", "#E6FFFFFF"};
         for (int i = 0; i < COLOR_KEYS.length; i++) {
             t.night.put(COLOR_KEYS[i], parseColor(n[i]));
@@ -62,10 +62,10 @@ public final class ThemeSpec {
         }
         t.texts.put("brand", "308 OS");
         t.texts.put("home_title", "Meu 308");
-        t.texts.put("car_title", "Computador de bordo");
+        t.texts.put("car_title", "Veículo");
         t.texts.put("split_title", "Tela dividida");
         t.texts.put("sim_label", "Simulação");
-        t.tabs.addAll(Arrays.asList("home", "trip", "nav", "music", "apps"));
+        t.tabs.addAll(Arrays.asList("home", "history", "nav", "music", "trip"));
         t.homeCards.addAll(Arrays.asList(HOME_CARDS));
         t.splitCards.addAll(Arrays.asList(SPLIT_CARDS));
         t.heroMetrics.addAll(Arrays.asList("speed", "range", "mytrip_avg", "coolant"));   // emulador aprovado 2026-12-06: "Média viagem" (Minha viagem), não o nível
@@ -97,10 +97,33 @@ public final class ThemeSpec {
         else return t;
         t.name = name;
         t.night.put("accent", accent);
+        t.night.put("accent_text", bestTextOn(accent));
         t.night.put("glow", accent);
-        t.day.put("accent", darken(accent));
+        int dayAccent = darken(accent);
+        t.day.put("accent", dayAccent);
+        t.day.put("accent_text", bestTextOn(dayAccent));
         t.day.put("glow", darken(accent));
         return t;
+    }
+
+    /** Escolhe texto escuro ou branco pelo maior contraste para acentos opacos dos presets. */
+    private static int bestTextOn(int background) {
+        return contrast(background, 0xFF0B1220) >= contrast(background, 0xFFFFFFFF) ? 0xFF0B1220 : 0xFFFFFFFF;
+    }
+
+    private static double contrast(int a, int b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double luminance(int color) {
+        double r = linear(color >> 16 & 0xFF), g = linear(color >> 8 & 0xFF), b = linear(color & 0xFF);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double linear(int channel) {
+        double c = channel / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     private static int darken(int c) {

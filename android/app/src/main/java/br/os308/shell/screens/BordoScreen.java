@@ -3,6 +3,7 @@ package br.os308.shell.screens;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -38,7 +39,7 @@ public final class BordoScreen extends Screen {
 
     public BordoScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Computador de bordo"; }
+    @Override public String title() { return "Painel"; }
 
     @Override
     protected View build() {
@@ -54,11 +55,16 @@ public final class BordoScreen extends Screen {
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 12, 0, 0, 0));
-        head.addView(footButton("Zerar viagem", v -> {
-            BoardFeed.get().resetTrip();
-            refresh();
-        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 8, 0, 0, 0));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        head.addView(footButton("Opções", v -> {
+            PopupMenu menu = new PopupMenu(ui.ctx(), v);
+            menu.getMenu().add("Reiniciar percurso do painel").setOnMenuItemClickListener(item -> {
+                BoardFeed.get().resetTrip();
+                refresh();
+                return true;
+            });
+            menu.show();
+        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(64)), 8, 0, 0, 0));
+        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)));
 
         LinearLayout body = ui.row();
         body.setGravity(Gravity.NO_GRAVITY);

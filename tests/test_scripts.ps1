@@ -36,6 +36,34 @@ Assert (-not (Test-308RemotePath "/dev/block/boot'; reboot'")) 'caminho remoto c
 Assert (Test-308RemotePath '/system/app/NwdRadio/NwdRadio.apk') 'caminho remoto simples é aceito'
 Assert (-not (Get-Command Invoke-308Process -ErrorAction SilentlyContinue)) 'Invoke-308Process não é exportado'
 
+Write-Host 'Captura PNG: validação com fixture sem ADB'
+$avdSource = Get-Content (Join-Path $Root 'scripts\avd_rom_sim.ps1') -Raw -Encoding utf8
+$fnStart = $avdSource.IndexOf('function Test-EmulatorSerial')
+$fnEnd = $avdSource.IndexOf('function Wait-Boot', $fnStart)
+$pngModule = Join-Path $tmp 'avd_png.psm1'
+Set-Content -LiteralPath $pngModule -Value ($avdSource.Substring($fnStart, $fnEnd - $fnStart) + "`nExport-ModuleMember -Function Test-EmulatorSerial, Test-CaptureApi, Resolve-CapturePath, Get-PngInfo") -Encoding utf8
+Import-Module $pngModule -Force
+$fixturePng = [byte[]](137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,4,0,0,0,2,88)
+$pi = Get-PngInfo $fixturePng
+Assert ($pi.Width -eq 1024 -and $pi.Height -eq 600) 'PNG: dimensões IHDR 1024x600'
+$badPng = [byte[]](0,1,2,3,4,5,6,7,0,0,0,13,73,72,68,82,0,0,4,0,0,0,2,88)
+$badRejected = $false; try { Get-PngInfo $badPng | Out-Null } catch { $badRejected = $true }
+Assert $badRejected 'PNG: assinatura inválida recusada'
+$targetCandidates = @('emulator-5676','emulator-5554','emulator-5683','emulator-5555','127.0.0.1:5555','FAKE:5555','')
+$targetAccepted = @($targetCandidates | Where-Object { Test-EmulatorSerial $_ 5676 })
+Assert ($targetAccepted.Count -eq 1 -and $targetAccepted[0] -eq 'emulator-5676') 'alvo: serial explícito, faixa/paridade e porta configurada'
+$captureDir = Join-Path $tmp 'project'
+$okPath = Resolve-CapturePath $captureDir 'diagnostics/ui_v3/case/home.png'
+Assert ($okPath -eq [IO.Path]::GetFullPath((Join-Path $captureDir 'diagnostics/ui_v3/case/home.png'))) 'caminho: PNG sob diagnostics/ui_v3 aceito'
+$pathRejected = $false; try { Resolve-CapturePath $captureDir 'diagnostics/ui_v3/../other.png' | Out-Null } catch { $pathRejected = $true }
+Assert $pathRejected 'caminho: escape do diretório recusado'
+$extRejected = $false; try { Resolve-CapturePath $captureDir 'diagnostics/ui_v3/home.jpg' | Out-Null } catch { $extRejected = $true }
+Assert $extRejected 'caminho: extensão não PNG recusada'
+Assert (Test-EmulatorSerial 'emulator-5676' 5676 -and -not (Test-EmulatorSerial 'emulator-5554' 5676)) 'alvo: serial corresponde à porta configurada'
+Assert (Test-CaptureApi '25' -and -not (Test-CaptureApi '36') -and -not (Test-CaptureApi '')) 'captura: exige SDK 25 comprovado'
+$pngHash = [Security.Cryptography.SHA256]::Create().ComputeHash($fixturePng)
+Assert (([Convert]::ToHexString($pngHash)).Length -eq 64) 'PNG: SHA-256 fixture calculável'
+Remove-Module (Split-Path $pngModule -LeafBase) -ErrorAction SilentlyContinue
 Write-Host 'Redação de identificadores'
 $red = Protect-308Text "[ro.serialno]: [ABC123]`n[ro.product.model]: [X]`n[wifi.interface.mac]: [02:00:00:aa:bb:cc]`nSerial`t: 12345`nfoo aa:bb:cc:dd:ee:ff bar`nandroidboot.serialno=XYZ"
 Assert ($red -notmatch 'ABC123') 'serial redigido'

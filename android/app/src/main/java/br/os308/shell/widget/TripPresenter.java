@@ -82,6 +82,10 @@ public final class TripPresenter {
         public final String avgUnit;      // "km/L" ou ""
         public final String liters;       // "1,25*" ou "—"
         public final String quality;      // "estimada · parcial", "medida · completa", "legado"...
+        /** Base do consumo, independente de cobertura: Medido, Estimado, Medido + estimado ou Sem dado. */
+        public final String fuelBasis;
+        /** Cobertura, independente da base: Completa, Parcial ou Desconhecida (legado/sem dado). */
+        public final String coverageState;
         public final String coverage;     // "cobertura 92% (tempo 88%)"
         public final Mark avgMark;
         public final boolean estimated, partial, legacy;
@@ -91,11 +95,13 @@ public final class TripPresenter {
         public final String total;
         /** Velocidade média da distância registrada: "10 km/h" ou "—". */
         public final String speed;
-        MyTripView(String id, String distance, String duration, String avg, String avgUnit, String liters, String quality, String coverage,
+        MyTripView(String id, String distance, String duration, String avg, String avgUnit, String liters, String quality,
+                   String fuelBasis, String coverageState, String coverage,
                    Mark avgMark, boolean estimated, boolean partial, boolean legacy, String retention, String total, String speed) {
             this.retention = retention; this.total = total; this.speed = speed;
             this.id = id; this.distance = distance; this.duration = duration; this.avg = avg; this.avgUnit = avgUnit; this.liters = liters;
-            this.quality = quality; this.coverage = coverage; this.avgMark = avgMark; this.estimated = estimated; this.partial = partial; this.legacy = legacy;
+            this.quality = quality; this.fuelBasis = fuelBasis; this.coverageState = coverageState; this.coverage = coverage;
+            this.avgMark = avgMark; this.estimated = estimated; this.partial = partial; this.legacy = legacy;
         }
         /** Linha única "12,3 km · média 9,8~* km/L · 1h05" (histórico/AA/Home): sempre os três do mesmo id. */
         public String summary() {
@@ -121,8 +127,27 @@ public final class TripPresenter {
         String total = ret.isEmpty() ? "" : "total estimado " + BoardModel.formatDec(t.totalKm(), 1) + " km"
                 + (spTot == null ? "" : " · " + Math.round(spTot) + " km/h");
         return new MyTripView(t.id, BoardModel.formatDec(t.distKm, 1) + " km", duration(t.durationMs()), avg, usable ? "km/L" : "", liters,
-                quality(t, usable, est, partial, legacy), coverage(t), m, est, partial, legacy, ret, total,
+                quality(t, usable, est, partial, legacy), fuelBasisLabel(t), coverageStateLabel(t), coverage(t), m, est, partial, legacy, ret, total,
                 sp == null ? "—" : Math.round(sp) + " km/h");
+    }
+
+    /** Base do consumo sem embutir informação de cobertura ou atualidade. */
+    public static String fuelBasisLabel(MyTrip t) {
+        if (t == null) return "Sem dado";
+        switch (t.fuelBasis()) {
+            case MEASURED: return "Medido";
+            case ESTIMATED: return "Estimado";
+            case MIXED: return "Medido + estimado";
+            default: return "Sem dado";
+        }
+    }
+
+    /** Cobertura sem derivar aprovação da média: legado permanece desconhecido. */
+    public static String coverageStateLabel(MyTrip t) {
+        if (t == null) return "Desconhecida";
+        if (t.legacyFuel()) return "Desconhecida (legado)";
+        if (!t.hasFuel()) return "Desconhecida";
+        return t.fuelComplete() ? "Completa" : "Parcial";
     }
 
     /** Qualidade em palavras, mesma em todas as telas. */

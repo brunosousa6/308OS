@@ -48,6 +48,22 @@ public class ThemeSpecTest {
         ThemeSpec t = ThemeSpec.parse(wrap(""));
         assertEquals(d.toJson(), t.toJson());
         assertTrue(t.problems.isEmpty());
+        assertEquals(Arrays.asList("home", "history", "nav", "music", "trip"), d.tabs);
+        assertEquals(Integer.valueOf(0xFF0B1220), d.night.get("accent_text"));
+    }
+
+    @Test
+    public void temaSalvoPreservaAbasAntigasEOrdemSemMigracaoImplicita() {
+        ThemeSpec t = ThemeSpec.parse(wrap("\"tabs\":[\"home\",\"trip\",\"nav\",\"music\",\"apps\"]"));
+        assertEquals(Arrays.asList("home", "trip", "nav", "music", "apps"), t.tabs);
+        t = ThemeSpec.parse(wrap("\"tabs\":[\"history\",\"home\",\"trip\"]"));
+        assertEquals(Arrays.asList("history", "home", "trip"), t.tabs);
+    }
+
+    @Test public void historicoPassaAbaPermitidaSemRemapearJsonAntigo() {
+        assertTrue(Arrays.asList(ThemeSpec.TAB_IDS).contains("history"));
+        ThemeSpec old = ThemeSpec.parse(wrap("\"tabs\":[\"home\",\"trip\",\"nav\",\"music\",\"apps\"]"));
+        assertEquals(Arrays.asList("home", "trip", "nav", "music", "apps"), old.tabs);
     }
 
     @Test
@@ -90,7 +106,7 @@ public class ThemeSpecTest {
         ThemeSpec t = ThemeSpec.parse(wrap("\"tabs\":[\"apps\",\"zzz\",\"home\",\"apps\",5,\"trip\"]"));
         assertEquals(Arrays.asList("apps", "home", "trip"), t.tabs);
         t = ThemeSpec.parse(wrap("\"tabs\":[\"x\",\"y\"]"));
-        assertEquals(Arrays.asList("home", "trip", "nav", "music", "apps"), t.tabs);   // nada válido: padrão
+        assertEquals(Arrays.asList("home", "history", "nav", "music", "trip"), t.tabs);
         t = ThemeSpec.parse(wrap("\"tabs\":[]"));
         assertEquals(5, t.tabs.size());
         t = ThemeSpec.parse(wrap("\"tabs\":[\"home\",\"trip\",\"nav\",\"music\",\"apps\",\"auto\",\"eq\",\"diag\"]"));
@@ -167,9 +183,9 @@ public class ThemeSpecTest {
     public void copiaEhIndependente() {
         ThemeSpec a = ThemeSpec.defaults();
         ThemeSpec b = a.copy();
-        b.tabs.remove("apps");
+        b.tabs.remove("history");
         b.night.put("accent", 0xFF000000);
-        assertTrue(a.tabs.contains("apps"));
+        assertTrue(a.tabs.contains("history"));
         assertEquals(ThemeSpec.defaults().night.get("accent"), a.night.get("accent"));
     }
 

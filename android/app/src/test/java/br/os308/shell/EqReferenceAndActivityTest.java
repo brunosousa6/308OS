@@ -135,10 +135,67 @@ public class EqReferenceAndActivityTest {
         assertEquals(100, after.savedAtMs());
     }
 
-    @Test public void emptyReading_doesNotBlockAdjust_butHasNoReference() {
-        NwdEqReference r = new NwdEqReference(new MemStore(), "FW1");
-        assertTrue(r.secureBeforeAdjust(new NwdEqBaseline(), 1));
+    // ---- V3-05: zero envio nativo sem referência persistida suficiente para desfazer o comando
+
+    @Test public void emptyReading_blocksAdjust_noReference() {
+        MemStore st = new MemStore();
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        NwdEqReference.Gate g = r.gateBeforeAdjust(0, new NwdEqBaseline(), 1);
+        assertFalse(g.allowed);
+        assertEquals(NwdEqReference.GateState.NO_REFERENCE, g.state);
+        assertTrue(g.reason.contains("não foi possível guardar o ajuste atual"));
         assertFalse(r.has());
+        assertEquals(0, st.saves);
+        assertFalse(r.gateBeforeAdjust(5, null, 2).allowed);
+    }
+
+    @Test public void saveFailure_blocksAdjust_notPersisted_thenRetryKeepsContentAndInstant() {
+        MemStore st = new MemStore();
+        st.failSave = true;
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        NwdEqReference.Gate g = r.gateBeforeAdjust(0, eq(0, 7, 7, 7), 100);
+        assertFalse(g.allowed);
+        assertEquals(NwdEqReference.GateState.NOT_PERSISTED, g.state);
+        st.failSave = false;
+        assertTrue(r.gateBeforeAdjust(0, eq(0, 12, 3, 9), 900).allowed);
+        assertEquals(Integer.valueOf(7), r.get().treble);
+        assertEquals(100, r.savedAtMs());
+    }
+
+    @Test public void partialReference_blocksCommandsWithoutDemonstrableRecovery() {
+        MemStore st = new MemStore();
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        NwdEqBaseline part = new NwdEqBaseline();
+        part.fader = 7;                       // só fader lido
+        assertFalse("tom sem eq/tons salvos", r.gateBeforeAdjust(0, part, 10).allowed);
+        assertEquals(NwdEqReference.GateState.INCOMPLETE, r.gateBeforeAdjust(0, part, 11).state);
+        assertFalse("preset sem eq salvo", r.gateBeforeAdjust(5, part, 12).allowed);
+        assertFalse("grave pesado sem heavy", r.gateBeforeAdjust(7, part, 13).allowed);
+        assertFalse("loudness sem loudness", r.gateBeforeAdjust(17, part, 14).allowed);
+        assertFalse("tipo fora do escopo", r.gateBeforeAdjust(99, part, 15).allowed);
+        assertTrue("fader tem o próprio valor salvo", r.gateBeforeAdjust(12, part, 16).allowed);
+        assertEquals(Integer.valueOf(7), r.get().fader);
+    }
+
+    @Test public void toneCommands_withPresetZero_needAllThreeTones_withPresetNonZero_needOnlyPreset() {
+        NwdEqBaseline noTenor = eq(0, 7, null, 7);
+        NwdEqReference a = new NwdEqReference(new MemStore(), "FW1");
+        assertFalse(a.gateBeforeAdjust(0, noTenor, 1).allowed);   // preset 0 carrega tabela: tenor não recuperável
+        NwdEqReference b = new NwdEqReference(new MemStore(), "FW1");
+        assertTrue(b.gateBeforeAdjust(0, eq(0, 7, 7, 7), 1).allowed);
+        NwdEqBaseline preset = eq(3, null, null, null);
+        NwdEqReference c = new NwdEqReference(new MemStore(), "FW1");
+        assertTrue(c.gateBeforeAdjust(2, preset, 1).allowed);     // preset 3 salvo recarrega a tabela
+        assertTrue(c.gateBeforeAdjust(5, preset, 2).allowed);
+    }
+
+    @Test public void completeReference_allowsAndNeverRecapturesAltered() {
+        MemStore st = new MemStore();
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        assertTrue(r.gateBeforeAdjust(13, eq(0, 7, 7, 7), 1).allowed);
+        assertEquals(NwdEqReference.GateState.READY, r.gateOf(13).state);
+        assertEquals(NwdEqReference.GateState.READY, r.gateOf(0).state);
+        assertEquals(1, st.saves);
     }
 
     @Test public void restoreNeverRunsByItself_noAutoReapply() {

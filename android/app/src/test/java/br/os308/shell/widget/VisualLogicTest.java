@@ -37,7 +37,10 @@ public class VisualLogicTest {
 
     @Test public void segmentGroups() {
         assertNull(SegmentBar.groupOf("home"));
-        assertEquals(2, SegmentBar.indexIn(SegmentBar.groupOf("trip"), "trip"));
+        assertEquals(1, SegmentBar.indexIn(SegmentBar.groupOf("trip"), "trip"));
+        assertEquals(0, SegmentBar.indexIn(SegmentBar.groupOf("bordo"), "bordo"));
+        assertEquals(2, SegmentBar.indexIn(SegmentBar.groupOf("tripab"), "tripab"));
+        assertEquals(3, SegmentBar.indexIn(SegmentBar.groupOf("obd"), "car_more"));
         assertEquals(3, SegmentBar.indexIn(SegmentBar.groupOf("eq"), "eq"));
     }
 

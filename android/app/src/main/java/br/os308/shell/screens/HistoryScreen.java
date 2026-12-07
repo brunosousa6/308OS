@@ -19,16 +19,13 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
-import br.os308.shell.vehicle.FuelLog;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripRecorder;
 import br.os308.shell.vehicle.MyTripService;
-import br.os308.shell.vehicle.RaiseTrip;
 import br.os308.shell.vehicle.TripHistory;
 import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripSummaries;
 import br.os308.shell.vehicle.VehicleSnapshot;
-import br.os308.shell.widget.RaiseNote;
 import br.os308.shell.widget.TripPresenter;
 
 /**
@@ -38,25 +35,22 @@ import br.os308.shell.widget.TripPresenter;
  * "—" = sem dado suficiente. Dado simulado nunca é gravado nem aparece aqui. Alvos de toque >= 48 dp.
  */
 public final class HistoryScreen extends Screen {
-    private static final int M_A = 0, M_B = 1, M_MINE = 2, S_CUR = 0, S_HIST = 1, S_SUM = 2;
+    private static final int S_CUR = 0, S_HIST = 1, S_SUM = 2;
 
     private final SimpleDateFormat dayFmt = new SimpleDateFormat("dd/MM HH:mm", Locale.ROOT), hourFmt = new SimpleDateFormat("HH:mm", Locale.ROOT),
             fullFmt = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT);
     private final Date tmp = new Date();
-    private int mode = M_MINE, sub = S_CUR, period;
+    private int sub = S_CUR, period;
     private String detailId;
 
-    private TextView[] modeBtn = new TextView[3], subBtn = new TextView[3], perBtn = new TextView[3];
+    private TextView[] subBtn = new TextView[3], perBtn = new TextView[3];
     private LinearLayout subRow, perRow;
     private TextView exportBtn, status;
     private FrameLayout content;
-    private View rawPanel, curPanel, histPanel, sumPanel, detailPanel;
-
-    // Trip A/B
-    private TextView rawHead, rawKm, rawAvg, rawSpd, rawKmLab, rawAvgLab, rawSpdLab;
+    private View curPanel, histPanel, sumPanel, detailPanel;
     // viagem atual
     private final TextView[] cur = new TextView[8];
-    private TextView curStatus, curQuality, priceTxt, idleTxt, endBtn, curNote;
+    private TextView curStatus, curQuality, endBtn, curNote;
     // listas
     private LinearLayout histBox, sumBox;
     private TextView histInfo;
@@ -72,7 +66,7 @@ public final class HistoryScreen extends Screen {
 
     public HistoryScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Viagens"; }
+    @Override public String title() { return "Minhas viagens"; }
 
     // ---------------------------------------------------------------- construção
 
@@ -95,14 +89,21 @@ public final class HistoryScreen extends Screen {
         t.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
         t.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         t.addView(ui.label(label + (unit.isEmpty() ? "" : " (" + unit + ")")));
-        out[i] = ui.text("—", 26, ui.p.text, true);
+        out[i] = ui.text("—", 32, ui.p.text, true);
         t.addView(out[i]);
         return t;
     }
 
     private LinearLayout tilesRow(TextView[] out, int from) {
+        return selectedTilesRow(out, from, from + 1, from + 2, from + 3);
+    }
+
+    private LinearLayout selectedTilesRow(TextView[] out, int... indexes) {
         LinearLayout r = ui.row();
-        for (int i = from; i < from + 4; i++) r.addView(tile(CUR_LABELS[i], CUR_UNITS[i], out, i), ui.margins(Ui.weight(1f), 0, 0, i == from + 3 ? 0 : 8, 0));
+        for (int n = 0; n < indexes.length; n++) {
+            int i = indexes[n];
+            r.addView(tile(CUR_LABELS[i], CUR_UNITS[i], out, i), ui.margins(Ui.weight(1f), 0, 0, n == indexes.length - 1 ? 0 : 8, 0));
+        }
         return r;
     }
 
@@ -111,12 +112,6 @@ public final class HistoryScreen extends Screen {
         LinearLayout root = ui.col();
         LinearLayout top = ui.row();
         top.setGravity(Gravity.CENTER_VERTICAL);
-        String[] names = {"Trip A", "Trip B", "Minha viagem"};
-        for (int i = 0; i < 3; i++) {
-            final int m = i;
-            modeBtn[i] = seg(names[i], v -> setMode(m));
-            top.addView(modeBtn[i], btnLp(i == 2 ? 170 : 110));
-        }
         top.addView(new View(ui.ctx()), Ui.weight(1f));
         exportBtn = seg("Exportar CSV", v -> export());
         top.addView(exportBtn, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(48)));
@@ -142,16 +137,16 @@ public final class HistoryScreen extends Screen {
         root.addView(subRow, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 4, 0, 0));
 
         status = ui.label("");
-        status.setTextSize(12);
+        status.setTextSize(16);
+        status.setMaxLines(2);
         root.addView(status, ui.margins(ui.matchW(), 4, 2, 0, 2));
 
         content = new FrameLayout(ui.ctx());
-        rawPanel = buildRaw();
         curPanel = scroll(buildCurrent());
         histPanel = buildHistory();
         sumPanel = buildSummaries();
         detailPanel = scroll(buildDetail());
-        for (View v : new View[] {rawPanel, curPanel, histPanel, sumPanel, detailPanel}) content.addView(v, Ui.fill());
+        for (View v : new View[] {curPanel, histPanel, sumPanel, detailPanel}) content.addView(v, Ui.fill());
         root.addView(content, Ui.vweight(1));
         applyUi();
         return root;
@@ -164,54 +159,19 @@ public final class HistoryScreen extends Screen {
         return sv;
     }
 
-    private View buildRaw() {
-        LinearLayout p = ui.card();
-        rawHead = ui.text("", 16, ui.p.text, true);
-        p.addView(rawHead, ui.matchW());
-        TextView[] out = new TextView[3];
-        LinearLayout row = ui.row();
-        String[] l = {"Distância", "Consumo médio", "Velocidade média"};
-        String[] u = {"km", "km/L", "km/h"};
-        for (int i = 0; i < 3; i++) row.addView(tile(l[i], u[i], out, i), ui.margins(Ui.weight(1f), 0, 0, i == 2 ? 0 : 8, 0));
-        rawKm = out[0];
-        rawAvg = out[1];
-        rawSpd = out[2];
-        p.addView(row, ui.margins(ui.matchW(), 0, 10, 0, 6));
-        rawKmLab = ui.label("");
-        rawAvgLab = ui.label("");
-        rawSpdLab = ui.label("");
-        for (TextView t : new TextView[] {rawKmLab, rawAvgLab, rawSpdLab}) {
-            t.setTextSize(12);
-            p.addView(t, ui.matchW());
-        }
-        TextView note = ui.label("Origem: computador de bordo ORIGINAL da Peugeot (caixa CAN Raise). O 308 OS só LÊ estes valores e nunca os altera; "
-                + "a Trip só zera pelo painel do carro. O quadro chega quando a tela da central é aberta; sem quadro, \"—\".");
-        note.setTextSize(12);
-        p.addView(note, ui.margins(ui.matchW(), 8, 0, 0, 0));
-        return p;
-    }
-
     private View buildCurrent() {
         LinearLayout p = ui.card();
-        p.addView(tilesRow(cur, 0), ui.matchW());
-        p.addView(tilesRow(cur, 4), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        curStatus = ui.text("", 15, ui.p.text, true);
+        p.addView(selectedTilesRow(cur, 0, 1, 4), ui.matchW());
+        curStatus = ui.text("", 16, ui.p.text, true);
         p.addView(curStatus, ui.margins(ui.matchW(), 0, 10, 0, 0));
-        curQuality = ui.label("");
-        curQuality.setTextSize(12);
-        p.addView(curQuality, ui.matchW());
-        LinearLayout ctl = ui.row();
-        ctl.setGravity(Gravity.CENTER_VERTICAL);
-        priceTxt = ui.text("", 14, ui.p.text, false);
-        ctl.addView(priceTxt, ui.margins(new LinearLayout.LayoutParams(ui.dp(235), LinearLayout.LayoutParams.WRAP_CONTENT), 0, 0, 4, 0));
-        ctl.addView(seg("−", v -> bumpPrice(-0.10)), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)));
-        ctl.addView(seg("+", v -> bumpPrice(0.10)), ui.margins(new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)), 8, 0, 18, 0));
-        idleTxt = ui.text("", 14, ui.p.text, false);
-        ctl.addView(idleTxt, ui.margins(new LinearLayout.LayoutParams(ui.dp(235), LinearLayout.LayoutParams.WRAP_CONTENT), 0, 0, 4, 0));
-        ctl.addView(seg("−", v -> bumpIdle(-1)), new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)));
-        ctl.addView(seg("+", v -> bumpIdle(1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)), 8, 0, 0, 0));
-        p.addView(ctl, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        endBtn = seg("Encerrar viagem agora", v -> {
+        curQuality = ui.text("", 18, ui.p.text, true);
+        curQuality.setMaxLines(3);
+        p.addView(curQuality, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        TextView detailHeading = ui.text("Detalhes da viagem", 18, ui.p.text, true);
+        p.addView(detailHeading, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        p.addView(selectedTilesRow(cur, 2, 3, 5, 6), ui.matchW());
+        p.addView(selectedTilesRow(cur, 7), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        endBtn = seg("Encerrar Minha viagem", v -> {
             MyTripRecorder r = MyTripService.get().recorder();
             if (r != null) r.finish(System.currentTimeMillis());
             refreshCurrent();
@@ -228,7 +188,7 @@ public final class HistoryScreen extends Screen {
     private View buildHistory() {
         LinearLayout p = ui.card();
         histInfo = ui.label("");
-        histInfo.setTextSize(13);
+        histInfo.setTextSize(16);
         p.addView(histInfo, ui.margins(ui.matchW(), 0, 0, 0, 6));
         histBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
@@ -270,13 +230,6 @@ public final class HistoryScreen extends Screen {
 
     // ---------------------------------------------------------------- navegação
 
-    private void setMode(int m) {
-        mode = m;
-        detailId = null;
-        applyUi();
-        refreshAll();
-    }
-
     private void setSub(int s) {
         sub = s;
         detailId = null;
@@ -286,15 +239,13 @@ public final class HistoryScreen extends Screen {
 
     private void applyUi() {
         for (int i = 0; i < 3; i++) {
-            ui.setPrimary(modeBtn[i], mode == i);
             ui.setPrimary(subBtn[i], sub == i && detailId == null);
             ui.setPrimary(perBtn[i], period == i);
         }
-        boolean mine = mode == M_MINE;
-        subRow.setVisibility(mine ? View.VISIBLE : View.GONE);
+        boolean mine = true;
+        subRow.setVisibility(View.VISIBLE);
         perRow.setVisibility(mine && sub == S_SUM ? View.VISIBLE : View.GONE);
         exportBtn.setVisibility(mine ? View.VISIBLE : View.INVISIBLE);
-        rawPanel.setVisibility(!mine ? View.VISIBLE : View.GONE);
         curPanel.setVisibility(mine && sub == S_CUR && detailId == null ? View.VISIBLE : View.GONE);
         histPanel.setVisibility(mine && sub == S_HIST && detailId == null ? View.VISIBLE : View.GONE);
         sumPanel.setVisibility(mine && sub == S_SUM && detailId == null ? View.VISIBLE : View.GONE);
@@ -308,7 +259,7 @@ public final class HistoryScreen extends Screen {
 
     @Override
     public void onShow() {
-        if (wantCurrent) { wantCurrent = false; mode = M_MINE; sub = S_CUR; detailId = null; }
+        if (wantCurrent) { wantCurrent = false; sub = S_CUR; detailId = null; }
         if (content == null) return;
         BoardFeed.get().attachMyTrips(ui.ctx().getApplicationContext());   // reforço: o gancho oficial é na MainActivity
         histSig = sumSig = "";
@@ -322,11 +273,6 @@ public final class HistoryScreen extends Screen {
 
     private void refreshAll() {
         MyTripService svc = MyTripService.get();
-        if (mode != M_MINE) {
-            status.setText("");
-            refreshRaise();
-            return;
-        }
         if (!svc.ready()) {
             status.setText("Gravador de viagens ainda não iniciado.");
             status.setTextColor(ui.p.warn);
@@ -362,28 +308,6 @@ public final class HistoryScreen extends Screen {
                 refreshAll();
             });
         }, "mytrip-csv").start();
-    }
-
-    // ---------------------------------------------------------------- Trip A / B (Raise)
-
-    private void refreshRaise() {
-        RaiseTrip r = BoardFeed.get().model().raise();
-        boolean a = mode == M_A;
-        RaiseTrip.Item km = a ? r.aKm : r.bKm, avg = a ? r.aAvg : r.bAvg, spd = a ? r.aSpeed : r.bSpeed;
-        rawHead.setText("Trip " + (a ? "A" : "B") + " · Peugeot original (Raise)"
-                + (r.empty() ? (r.everReceived ? " · quadros velhos, nada é exibido como atual" : " · sem quadro (ative o registro NWD em Ajustes)")
-                : r.anyFd() || r.validated() ? " · formato confirmado em campo" : " · EXPERIMENTAL"));
-        fillRaise(rawKm, rawKmLab, km, "");
-        fillRaise(rawAvg, rawAvgLab, avg, avg.raw != null && avg.fd ? " (" + BoardModel.formatDec(avg.raw, 1) + " L/100 km)" : "");
-        fillRaise(rawSpd, rawSpdLab, spd, "");
-    }
-
-    private void fillRaise(TextView v, TextView lab, RaiseTrip.Item it, String extra) {
-        boolean old = RaiseNote.isOld(it);
-        v.setText(it.display() + (old ? "*" : ""));
-        v.setTextColor(it.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
-        lab.setText(it.name + ": " + RaiseNote.itemLabel(it) + extra + (old ? " · *valor antigo" : ""));
-        lab.setTextColor(it.simulated || old ? ui.p.warn : ui.p.textDim);
     }
 
     // ---------------------------------------------------------------- viagem atual
@@ -422,15 +346,14 @@ public final class HistoryScreen extends Screen {
         MyTripService svc = MyTripService.get();
         MyTripRecorder rec = svc.recorder();
         MyTrip t = rec == null ? null : rec.current();
-        priceTxt.setText("Preço do litro: R$ " + BoardModel.formatDec(svc.pricePerL(lastFuelPrice()), 2) + (svc.userPrice() > 0 ? "" : " (padrão)"));
-        idleTxt.setText("Fim sem ignição: " + svc.idleMinutes() + " min");
+
         endBtn.setVisibility(t != null ? View.VISIBLE : View.INVISIBLE);
         if (t == null) {
             for (TextView v : cur) v.setText("—");
             MyTrip last = rec == null ? null : rec.lastClosed();
             curStatus.setText("Aguardando a ignição ou o movimento" + (last == null ? "" : " · última: " + fullFmtOf(last.startMs) + ", "
                     + BoardModel.formatDec(last.distKm, 1) + " km"));
-            curQuality.setText("");
+            curQuality.setText("Base do consumo: sem dado  ·  Cobertura: desconhecida");
             return;
         }
         fillTiles(cur, t);
@@ -439,9 +362,10 @@ public final class HistoryScreen extends Screen {
                 + (t.resumes > 0 ? " · retomada após queda" : ""));
         curStatus.setTextColor(ign ? ui.p.text : ui.p.warn);
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
-        curQuality.setText("Minha viagem · Fonte: " + t.fuelSourceText() + " · " + cov(t) + " · " + pv.quality + (t.hasFuel() && !t.fuelComplete() ? " · litros PARCIAIS (*), sem custo" : "") + TripPresenter.retainedNote(t)
-                + (t.gapMs > 30_000 ? " · " + dur(t.gapMs) + " sem dado" : "") + (pv.estimated ? " · ~ = estimado" : "")
-                + (TripPresenter.savedAge(t, System.currentTimeMillis()).isEmpty() ? "" : " · " + TripPresenter.savedAge(t, System.currentTimeMillis())));
+        curQuality.setText("Base do consumo: " + pv.fuelBasis + "  ·  Cobertura: " + pv.coverageState
+                + (pv.avgUnit.isEmpty() ? "  ·  Média indisponível" : "")
+                + (t.hasFuel() && !t.fuelComplete() ? "  ·  litros parciais; custo indisponível" : "")
+                + (pv.estimated ? "  ·  ~ = estimado" : ""));
     }
 
     private String fullFmtOf(long ms) {
@@ -449,29 +373,7 @@ public final class HistoryScreen extends Screen {
         return dayFmt.format(tmp);
     }
 
-    private Double lastFuelPrice() {
-        FuelLog f = BoardFeed.get().fuelLog();
-        if (f == null) return null;
-        List<FuelLog.Entry> es = f.entries();
-        for (int i = es.size() - 1; i >= 0; i--) if (es.get(i).pricePerL != null) return es.get(i).pricePerL;
-        return null;
-    }
 
-    private void bumpPrice(double d) {
-        MyTripService svc = MyTripService.get();
-        double p = Math.round((svc.pricePerL(lastFuelPrice()) + d) * 100) / 100.0;
-        svc.setUserPrice(Math.max(0.5, Math.min(30, p)));
-        refreshCurrent();
-    }
-
-    private void bumpIdle(int dir) {
-        MyTripService svc = MyTripService.get();
-        int[] ch = MyTripService.IDLE_CHOICES_MIN;
-        int idx = 1;
-        for (int i = 0; i < ch.length; i++) if (ch[i] <= svc.idleMinutes()) idx = i;
-        svc.setIdleMinutes(ch[Math.max(0, Math.min(ch.length - 1, idx + dir))]);
-        refreshCurrent();
-    }
 
     // ---------------------------------------------------------------- histórico
 
@@ -493,7 +395,12 @@ public final class HistoryScreen extends Screen {
 
     private void refreshHistory() {
         final TripRepository repo = MyTripService.get().repo();
-        if (repo == null) return;
+        if (repo == null) {
+            histInfo.setText("Histórico indisponível: armazenamento de viagens não iniciado.");
+            histInfo.setTextColor(ui.p.warn);
+            histBox.removeAllViews();
+            return;
+        }
         long ver = repo.version();
         if (ver == histVer) return;   // nenhuma escrita desde a última consulta: nem lê o banco
         histVer = ver;
@@ -523,24 +430,20 @@ public final class HistoryScreen extends Screen {
 
     private View histRow(final MyTrip t) {
         LinearLayout row = ui.col();
-        row.setMinimumHeight(ui.dp(56));
+        row.setMinimumHeight(ui.dp(88));
         row.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         row.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
         row.setClickable(true);
         row.setOnClickListener(v -> openDetail(t.id));
         tmp.setTime(t.startMs);
-        row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km"
-                + (TripPresenter.retentionShort(t).isEmpty() ? "" : " " + TripPresenter.retentionShort(t)) + "  ·  " + dur(t.durationMs())
-                + "  ·  " + num(t.avgSpeedKmh(), 0) + " km/h", 16, ui.p.text, true), ui.matchW());
+        row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km  ·  " + dur(t.durationMs()),
+                18, ui.p.text, true), ui.matchW());
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
-        TextView l2 = ui.label("Consumo " + (pv.avgUnit.isEmpty() ? "—" : pv.avg + " km/L" + (pv.estimated ? " est." : " medido") + (pv.partial ? " parcial" : "") + (pv.legacy ? " legado" : ""))
-                + "  ·  " + (t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + " L" + (t.fuelComplete() ? "" : " (parcial)") : "— L") + "  ·  "
-                + (t.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(t.cost(), 2)) + "  ·  " + (t.hasFuel() ? Math.round(100 * t.coverageTotal()) + "% coberto" : "sem combustível"));
-        l2.setTextSize(13);
+        String avg = pv.avgUnit.isEmpty() ? "Média indisponível" : pv.avg + " " + pv.avgUnit;
+        TextView l2 = ui.text(avg + "  ·  " + pv.fuelBasis + "  ·  Cobertura " + pv.coverageState
+                + (MyTrip.ORIGIN_MIGRATED.equals(t.origin) ? "  ·  migrada" : ""), 16, ui.p.textDim, false);
+        l2.setMaxLines(2);
         row.addView(l2, ui.matchW());
-        TextView l3 = ui.label("Fim: " + t.reasonText() + " (confiança " + t.confidenceText() + ")" + (MyTrip.ORIGIN_MIGRATED.equals(t.origin) ? " · migrada" : ""));
-        l3.setTextSize(11);
-        row.addView(l3, ui.matchW());
         return row;
     }
 

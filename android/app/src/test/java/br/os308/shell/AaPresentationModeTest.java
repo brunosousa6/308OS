@@ -17,6 +17,7 @@ import br.os308.shell.projection.AaMode;
 import br.os308.shell.projection.AaModeController;
 import br.os308.shell.projection.AaViewport;
 import br.os308.shell.projection.EmbeddedAaProjection;
+import br.os308.shell.widget.AaTripColumn;
 
 /** 0.6.0: modos de apresentação do AA (minimizado/dividido/tela cheia): máquina de estados, geometria/toque e ponte com o motor. */
 public class AaPresentationModeTest {
@@ -85,10 +86,16 @@ public class AaPresentationModeTest {
     @Test public void conectarManualPedeAProjecaoMasRespeitaOModoEscolhido() {
         c.configure("min", false, "release", "crop");
         c.onManualSessionStart();
-        assertEquals(AaMode.FULL, c.mode());
+        assertEquals(AaMode.MINIMIZED, c.mode());
         c.configure("split", false, "release", "crop");
         c.onManualSessionStart();
         assertEquals(AaMode.SPLIT, c.mode());
+    }
+
+    @Test public void colunaMotorMantemRotulosAlinhadosAosValoresSelecionados() {
+        assertEquals(0, AaTripColumn.motorRowForDisplay(0)); // RPM
+        assertEquals(2, AaTripColumn.motorRowForDisplay(1)); // temperatura
+        assertEquals(4, AaTripColumn.motorRowForDisplay(2)); // tensao
     }
 
     @Test public void decodificaSoComSurfaceVisivel() {
@@ -263,14 +270,14 @@ public class AaPresentationModeTest {
         EmbeddedAaProjection p = new EmbeddedAaProjection(f);
         p.onSelected();
         c.configure("min", false, "release", "crop");
-        c.onManualSessionStart();                       // manual: FULL
+        c.onManualSessionStart();                       // manual respeita a preferência MINIMIZED
         p.setSurfaceless(c.engineStrategy());
         p.connect();
         p.onBound();
         p.onEngineState(EngineState.ERROR, "usb");       // erro transitório antes de CONNECTED
         p.onEngineState(EngineState.IDLE, "tentando");
-        assertEquals(AaMode.FULL, c.mode());
-        assertEquals(0, p.surfaceless());
+        assertEquals(AaMode.MINIMIZED, c.mode());
+        assertEquals(1, p.surfaceless());
         p.onEngineState(EngineState.RUNNING, "");
         p.onEngineState(EngineState.IDLE, "Sessão terminou");   // fim de sessão que chegou a CONNECTED: UM reset
         assertEquals(AaMode.MINIMIZED, c.mode());

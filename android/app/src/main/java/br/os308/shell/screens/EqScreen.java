@@ -73,6 +73,10 @@ public final class EqScreen extends Screen implements StudioHost {
     private final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService bg = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "studio-bg"); t.setDaemon(true); return t; });
     private LinearLayout page;
+    private FrameLayout screenRoot;
+    private LinearLayout summaryPage;
+    private SourcePane summarySources;
+    private TextView summaryLine;
     private GraphicPane graphic;
     private ParamPane param;
     private TuningPane tuning;
@@ -104,13 +108,29 @@ public final class EqScreen extends Screen implements StudioHost {
 
     public EqScreen(MainActivity h, Ui ui) { super(h, ui); }
 
-    @Override public String title() { return "Audio Studio"; }
+    @Override public String title() { return "Som"; }
 
     @Override
     protected View build() {
         dsp = DspSettings.get(host);
         working = dsp.config();
+        screenRoot = new FrameLayout(ui.ctx());
+        summaryPage = ui.col();
+        summaryPage.addView(ui.title("Som"));
+        summaryLine = ui.text("Verificando fonte de áudio…", 20, ui.p.text, true);
+        summaryPage.addView(summaryLine, ui.margins(ui.matchW(), 0, 8, 0, 8));
+        summaryPage.addView(ui.label("O estado do processamento só aparece como ativo quando o app confirma o caminho de áudio."), ui.margins(ui.matchW(), 0, 0, 0, 12));
+        summarySources = new SourcePane(ui);
+        summaryPage.addView(summarySources.view(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout summaryActions = ui.row();
+        summaryActions.addView(ui.button("Ajustes avançados de som", true, v -> showStudio(true)), Ui.weight(1));
+        summaryActions.addView(ui.button("Som da central", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.margins(Ui.weight(1), 0, 0, 0, 0));
+        summaryPage.addView(summaryActions, ui.margins(ui.matchW(), 0, 8, 0, 0));
         page = ui.col();
+        LinearLayout studioNav = ui.row();
+        studioNav.addView(ui.button("‹ Voltar ao som", false, v -> showStudio(false)), ui.margins(new LinearLayout.LayoutParams(ui.dp(176), ui.dp(56)), 0, 0, 10, 0));
+        studioNav.addView(ui.text("Audio Studio · ajustes do 308 OS", 18, ui.p.textDim, true), Ui.weight(1));
+        page.addView(studioNav, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(60)));
 
         // cabeçalho: abas + A/B + medidor
         LinearLayout header = ui.row();
@@ -174,7 +194,16 @@ public final class EqScreen extends Screen implements StudioHost {
         for (View v : tabViews) { v.setVisibility(View.GONE); frame.addView(v, Ui.fill()); }
         selectTab(0);
         bindAll();
-        return page;
+        page.setVisibility(View.GONE);
+        screenRoot.addView(summaryPage, Ui.fill());
+        screenRoot.addView(page, Ui.fill());
+        return screenRoot;
+    }
+
+    private void showStudio(boolean visible) {
+        if (page == null || summaryPage == null) return;
+        page.setVisibility(visible ? View.VISIBLE : View.GONE);
+        summaryPage.setVisibility(visible ? View.GONE : View.VISIBLE);
     }
 
     private LinearLayout statusRow;
@@ -264,7 +293,7 @@ public final class EqScreen extends Screen implements StudioHost {
         boolean exact = exactFor == working;
         double total = exact ? exactTotal : AbModel.approxTotalGainDb(working, curveBuf);
         String gt = "ganho geral " + StudioMath.db(total);
-        String dim = working.bypass() ? "DSP DESLIGADO (A): som original" : "";
+        String dim = working.bypass() ? "DSP DESLIGADO (A): o app não processa esta faixa" : "";
         for (DspCurveView cv : new DspCurveView[] {graphic.curve(), param.curve()}) {
             cv.setCurve(curveBuf);
             cv.setGain(total, gt);
@@ -343,6 +372,8 @@ public final class EqScreen extends Screen implements StudioHost {
         lastSources = all;
         String sum = SourceStatus.summary(all);
         if (!sum.equals(lastSrcText)) { lastSrcText = sum; srcLine.setText(sum); }
+        if (summaryLine != null) summaryLine.setText(sum);
+        if (summarySources != null) summarySources.update(all);
         if (tab == 3) sources.update(all);
 
         // medidor: só mede o que realmente passa pelo DSP

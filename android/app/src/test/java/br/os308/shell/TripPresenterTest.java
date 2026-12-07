@@ -40,6 +40,8 @@ public class TripPresenterTest {
         assertEquals(Mark.OK, v.avgMark);
         assertFalse(v.partial);
         assertTrue(v.quality.contains("completa"));
+        assertEquals("Medido", v.fuelBasis);
+        assertEquals("Completa", v.coverageState);
         assertEquals("10,0", TripPresenter.avgText(t));   // Home = Histórico = AA
     }
 
@@ -51,6 +53,8 @@ public class TripPresenterTest {
         assertEquals(Mark.PARTIAL, v.avgMark);
         assertTrue(v.quality.contains("parcial"));
         assertFalse(v.quality.contains("completa"));
+        assertEquals("Medido", v.fuelBasis);
+        assertEquals("Parcial", v.coverageState);
         assertTrue(v.liters.endsWith("*"));
     }
 
@@ -61,6 +65,15 @@ public class TripPresenterTest {
         assertEquals(Mark.ESTIMATED, v.avgMark);
         assertTrue(v.estimated && !v.partial);
         assertTrue(v.quality.startsWith("estimada"));
+        assertEquals("Estimado", v.fuelBasis);
+        assertEquals("Completa", v.coverageState);
+    }
+
+    @Test public void mixedBasisIsSeparateFromCoverage() {
+        MyTrip t = trip(10, 5, 0.5, 5, 0.5, true, 0, 3_600_000L);
+        TripPresenter.MyTripView v = TripPresenter.myTrip(t);
+        assertEquals("Medido + estimado", v.fuelBasis);
+        assertEquals("Completa", v.coverageState);
     }
 
     @Test public void estimatedAndPartialCombine() {
@@ -78,7 +91,9 @@ public class TripPresenterTest {
         assertTrue(v.legacy);
         assertFalse(v.quality.contains("completa"));
         assertTrue(v.quality.contains("legado (cobertura desconhecida)"));
-        assertEquals("cobertura 100% da distância", TripPresenter.coverage(t));   // sem tempo: desconhecido
+        assertEquals("cobertura 100% da distância", TripPresenter.coverage(t));
+        assertEquals("Medido", v.fuelBasis);
+        assertEquals("Desconhecida (legado)", v.coverageState);   // sem tempo: desconhecido
     }
 
     @Test public void unavailableAverage() {
@@ -87,6 +102,8 @@ public class TripPresenterTest {
         assertEquals("—", v.avg);
         assertEquals(Mark.UNAVAILABLE, v.avgMark);
         assertEquals("", v.avgUnit);
+        assertEquals("Sem dado", v.fuelBasis);
+        assertEquals("Desconhecida", v.coverageState);
         assertEquals("—", TripPresenter.avgText(null));
     }
 
@@ -166,7 +183,8 @@ public class TripPresenterTest {
 
     @Test public void prefAndCurrentModeAreDistinctInText() {
         assertEquals("Modo agora: dividido · próxima conexão: minimizado", AaModeGate.modeLine(AaMode.SPLIT, AaMode.MINIMIZED));
-        assertEquals("conectado · dividido · Bloqueado: x", AaHomeCard.stateLine(AaMode.SPLIT, "Bloqueado: x"));
+        assertEquals("conectado · dividido", AaHomeCard.stateLine(AaMode.SPLIT, "Bloqueado: x"));
+        assertEquals("Bloqueado: x", AaHomeCard.noticeLine("Bloqueado: x"));
         assertEquals("conectado · minimizado", AaHomeCard.stateLine(AaMode.MINIMIZED, null));
     }
 

@@ -63,10 +63,13 @@ public class Onda4bDriveModeTest {
     @Test public void bloqueiaSoConfiguracaoComModoAtivoEOpcaoLigada() {
         assertTrue(DriveMode.screenBlocked(true, true, "settings"));
         assertTrue(DriveMode.screenBlocked(true, true, "theme"));
+        for (String key : new String[] {"settings_appearance", "settings_connections", "settings_trips", "settings_sound", "settings_original", "settings_advanced", "sound_advanced"})
+            assertTrue(key, DriveMode.screenBlocked(true, true, key));
         assertFalse(DriveMode.screenBlocked(true, false, "settings"));
         assertFalse(DriveMode.screenBlocked(false, true, "settings"));
-        for (String k : new String[] {"home", "nav", "music", "auto", "trip", "apps", "eq", "bluetooth", "parking", "radio"})
+        for (String k : new String[] {"home", "nav", "music", "auto", "trip", "apps", "bluetooth", "parking", "radio"})
             assertFalse(k, DriveMode.screenBlocked(true, true, k));   // nada essencial é bloqueado
+        assertTrue(DriveMode.screenBlocked(true, true, "eq"));      // Audio Studio é edição; resumo segue no card da Home
         assertFalse(DriveMode.allowEntryAnimation(true));
         assertTrue(DriveMode.allowEntryAnimation(false));
     }

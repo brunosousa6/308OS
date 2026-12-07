@@ -235,7 +235,8 @@ public final class NwdCarMerger {
      * no mesmo quadro CAN (RaiseCommonCanProtocalUtil.java:269-271). Mudou = o sub-tipo 3 foi recebido de novo.
      */
     private static Object[] sigOf(int i, NwdCarInfo c) {
-        return new Object[]{Integer.valueOf(c.instantanSpeed), Integer.valueOf(c.equallySpeed), Byte.valueOf(c.speedUnit)};
+        // V3-03: só a velocidade instantânea. Média/unidade mudando isoladamente NÃO prova nova aquisição dela.
+        return new Object[]{Integer.valueOf(c.instantanSpeed)};
     }
 
     /**
@@ -264,10 +265,11 @@ public final class NwdCarMerger {
             boolean repeat = !ooo && c.raw != null && lastRaw[o] != null && java.util.Arrays.equals(c.raw, lastRaw[o]);
             // (c) só vale com o fluxo vivo: a ÚLTIMA EVIDÊNCIA (não a última recepção) da MESMA origem foi há <= SPEED_LIMIT_MS.
             // Quadro recusado atualiza só a recepção (lastAt): reentrega após silêncio, 1ª ou 2ª, nunca renova.
-            long dEv = c.receivedAtMs - evAt[o];
-            // valor ainda NÃO confirmado (1ª entrega após clear/rebind) só se confirma por MUDANÇA do grupo: repetição idêntica, 2ª ou 3ª, é cache
-            boolean repeatLive = repeat && !unconfirmed[SPEED] && dEv >= 0 && dEv <= SPEED_LIMIT_MS;
-            boolean repeatLate = repeat && !repeatLive;
+                        // valor ainda NÃO confirmado (1ª entrega após clear/rebind) só se confirma por MUDANÇA do grupo: repetição idêntica, 2ª ou 3ª, é cache
+            // V3-03: repetição integral NUNCA é evidência (cache contínuo a cada 1 s seria "vivo" para sempre). Sem sinal confiável
+            // de aquisição na API NWD, velocidade constante expira desde a última mudança real e o fallback válido (OBD) entra.
+            boolean repeatLive = false;
+            boolean repeatLate = repeat;
             Object[] sig = sigOf(SPEED, c), prevSig = lastSig[o];
             boolean first = prevSig == null, sigChanged = !ooo && !first && !java.util.Arrays.equals(sig, prevSig);
             if (!ooo) {

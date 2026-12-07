@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,6 +28,7 @@ import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProfile;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.vehicle.MyTripService;
 
 /** Configurações do 308 OS. Campos de texto só com o veículo parado (redução de distração). */
 public final class SettingsScreen extends Screen {
@@ -38,6 +40,13 @@ public final class SettingsScreen extends Screen {
     private LinearLayout sourceBox, btBox;
     private TextView obdStatus;
     private final java.util.Map<VehicleProvider, TextView> sourceButtons = new java.util.LinkedHashMap<>();
+    private CategoryLayout leftCategory, rightCategory;
+    private LinearLayout settingsColumns;
+    private ScrollView leftScroll, rightScroll;
+    private LinearLayout soundCategory;
+    private String selectedCategory = "appearance";
+    private TextView[] categoryButtons;
+    private TextView tripPriceText, tripIdleText;
 
     public SettingsScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -54,8 +63,30 @@ public final class SettingsScreen extends Screen {
 
     @Override
     protected View build() {
-        LinearLayout root = ui.row();
-        LinearLayout left = ui.card();
+        LinearLayout root = ui.col();
+        LinearLayout categories = ui.row();
+        String[][] categoryNames = {{"appearance", "Aparência"}, {"connections", "Conexões"}, {"trips", "Viagens"},
+                {"sound", "Som"}, {"native", "Configurações originais"}, {"advanced", "Avançado"}};
+        categoryButtons = new TextView[categoryNames.length];
+        for (int i = 0; i < categoryNames.length; i++) {
+            final String id = categoryNames[i][0];
+            TextView b = ui.button(categoryNames[i][1], id.equals(selectedCategory), v -> selectCategory(id));
+            b.setTextSize(15);
+            b.setMinHeight(ui.dp(64));
+            b.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
+            categories.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
+            categoryButtons[i] = b;
+        }
+        root.addView(categories, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        soundCategory = ui.card();
+        soundCategory.addView(ui.title("Som"));
+        soundCategory.addView(ui.label("Veja qual fonte está em uso e se o processamento do 308 OS foi confirmado."), ui.margins(ui.matchW(), 0, 6, 0, 8));
+        soundCategory.addView(ui.button("Abrir resumo de som", true, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 0, 0, 8));
+        soundCategory.addView(ui.button("Abrir som da central", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.matchW());
+        root.addView(soundCategory, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        soundCategory.setVisibility(View.GONE);
+        LinearLayout columns = settingsColumns = ui.row();
+        LinearLayout left = leftCategory = new CategoryLayout();
         left.addView(ui.title("Aparência"));
         LinearLayout th = ui.row();
         String[][] themes = {{"Dia", Prefs.THEME_DAY}, {"Noite", Prefs.THEME_NIGHT}, {"Auto", Prefs.THEME_AUTO}};
@@ -194,11 +225,11 @@ public final class SettingsScreen extends Screen {
         if (BuildConfig.SIM_PANEL) {   // laboratório (eval): painel de simulação manual; não existe no launcher
             left.addView(ui.button("Painel de simulação (SIMULADO)", false, v -> host.show("simpanel")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
-        ScrollView sl = new ScrollView(ui.ctx());
+        ScrollView sl = leftScroll = new ScrollView(ui.ctx());
         sl.addView(left);
-        root.addView(sl, ui.margins(Ui.weight(1), 0, 0, 12, 0));
+        columns.addView(sl, ui.margins(Ui.weight(1), 0, 0, 12, 0));
 
-        LinearLayout right = ui.card();
+        LinearLayout right = rightCategory = new CategoryLayout();
         right.addView(ui.title("Destinos"));
         moving = ui.text("", 14, ui.p.warn, true);
         right.addView(moving);
@@ -211,6 +242,7 @@ public final class SettingsScreen extends Screen {
             Toast.makeText(host, "Salvo", Toast.LENGTH_SHORT).show();
         }), ui.margins(ui.matchW(), 0, 8, 0, 16));
         buildFuelSection(right);
+        buildTripSettings(right);
         right.addView(ui.title("Sistema"));
         right.addView(ui.button("Perfis (quem dirige)", true, v -> host.show("profiles")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Definir 308 OS como tela inicial", true, v -> Apps.start(host, new Intent(Settings.ACTION_HOME_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
@@ -228,10 +260,114 @@ public final class SettingsScreen extends Screen {
         backupInfo = ui.label("Arquivo em Android/data/…/files/backup (adb pull). Contém endereços e MACs: não compartilhe.");
         right.addView(backupInfo, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(ui.label("308 OS Shell " + BuildConfig.VERSION_NAME + " · API mínima 25 · ARMv7"), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        ScrollView sr = new ScrollView(ui.ctx());
+        ScrollView sr = rightScroll = new ScrollView(ui.ctx());
         sr.addView(right);
-        root.addView(sr, Ui.weight(1));
+        columns.addView(sr, Ui.weight(1));
+        root.addView(columns, Ui.weight(1));
+        selectCategory(selectedCategory);
         return root;
+    }
+
+    private void selectCategory(String id) {
+        selectedCategory = id;
+        if (categoryButtons != null) {
+            String[] ids = {"appearance", "connections", "trips", "sound", "native", "advanced"};
+            for (int i = 0; i < categoryButtons.length; i++) ui.setPrimary(categoryButtons[i], ids[i].equals(id));
+        }
+        if (leftCategory != null) leftCategory.showCategory(id);
+        if (rightCategory != null) rightCategory.showCategory(id);
+        boolean sound = "sound".equals(id);
+        if (settingsColumns != null) settingsColumns.setVisibility(sound ? View.GONE : View.VISIBLE);
+        if (soundCategory != null) soundCategory.setVisibility(sound ? View.VISIBLE : View.GONE);
+        if (leftScroll != null) leftScroll.scrollTo(0, 0);
+        if (rightScroll != null) rightScroll.scrollTo(0, 0);
+    }
+
+    /** Preferências da Minha viagem ficam em Ajustes → Viagens, sem alterar a persistência existente. */
+    private void buildTripSettings(LinearLayout right) {
+        right.addView(ui.title("Viagens"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        LinearLayout priceRow = ui.row();
+        priceRow.addView(ui.text("Preço por litro", 17, ui.p.text, true), Ui.weight(1));
+        priceRow.addView(ui.button("−", false, v -> adjustTripPrice(-0.10)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 4, 0));
+        priceRow.addView(ui.button("+", false, v -> adjustTripPrice(0.10)), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        tripPriceText = ui.label("");
+        right.addView(tripPriceText, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(priceRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        LinearLayout idleRow = ui.row();
+        idleRow.addView(ui.text("Fim sem ignição", 17, ui.p.text, true), Ui.weight(1));
+        idleRow.addView(ui.button("−", false, v -> adjustIdleMinutes(-1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 4, 0));
+        idleRow.addView(ui.button("+", false, v -> adjustIdleMinutes(1)), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        tripIdleText = ui.label("");
+        right.addView(tripIdleText, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(idleRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        updateTripSettings();
+    }
+
+    private void updateTripSettings() {
+        if (tripPriceText == null || tripIdleText == null) return;
+        MyTripService svc = MyTripService.get();
+        java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
+        Double last = null;
+        for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
+        tripPriceText.setText("R$ " + BoardModel.formatDec(svc.pricePerL(last), 2)
+                + (svc.userPrice() > 0 ? " · personalizado" : last != null ? " · último abastecimento" : " · valor padrão"));
+        tripIdleText.setText("Encerra após " + svc.idleMinutes() + " min sem ignição");
+    }
+
+    private void adjustTripPrice(double delta) {
+        MyTripService svc = MyTripService.get();
+        java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
+        Double last = null;
+        for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
+        double value = Math.round((svc.pricePerL(last) + delta) * 100) / 100.0;
+        svc.setUserPrice(Math.max(0.5, Math.min(30, value)));
+        updateTripSettings();
+    }
+
+    private void adjustIdleMinutes(int direction) {
+        MyTripService svc = MyTripService.get();
+        int[] choices = MyTripService.IDLE_CHOICES_MIN;
+        int index = 0;
+        for (int i = 0; i < choices.length; i++) if (choices[i] <= svc.idleMinutes()) index = i;
+        svc.setIdleMinutes(choices[Math.max(0, Math.min(choices.length - 1, index + direction))]);
+        updateTripSettings();
+    }
+
+    private final class CategoryLayout extends LinearLayout {
+        private final java.util.Map<View, String> categories = new java.util.IdentityHashMap<>();
+        private String current = "advanced", selected = "appearance";
+
+        CategoryLayout() {
+            super(ui.ctx());
+            setOrientation(VERTICAL);
+            setBackground(ui.cardBg(ui.p.surface));
+            setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14));
+        }
+
+        @Override public void addView(View child, int index, ViewGroup.LayoutParams params) {
+            if (child instanceof TextView) {
+                String title = String.valueOf(((TextView) child).getText()).toLowerCase(java.util.Locale.ROOT);
+                if (title.startsWith("aparência")) current = "appearance";
+                else if (title.startsWith("adaptador obd") || title.startsWith("android auto") || title.startsWith("fonte de dados")) current = "connections";
+                else if (title.startsWith("motor (") || title.startsWith("combustível") || title.startsWith("abastecimento")
+                        || title.equals("viagens")) current = "trips";
+                else if (title.startsWith("configurações originais")) current = "native";
+                else if (title.startsWith("viagem original") || title.startsWith("diagnóstico ampliado")
+                        || title.startsWith("modo condução") || title.startsWith("atalhos") || title.startsWith("destinos")
+                        || title.equals("sistema") || title.startsWith("configurações (backup)")) current = "advanced";
+            }
+            categories.put(child, current);
+            child.setVisibility(current.equals(selected) ? View.VISIBLE : View.GONE);
+            super.addView(child, index, params);
+        }
+
+        void showCategory(String id) {
+            selected = id;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                child.setVisibility(id.equals(categories.get(child)) ? View.VISIBLE : View.GONE);
+            }
+        }
     }
 
     /** Modo condução (onda 4b): modo, esconder notificações e bloquear edição ao dirigir. Padrões seguros. */
@@ -561,7 +697,7 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); }
+    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); updateTripSettings(); }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {

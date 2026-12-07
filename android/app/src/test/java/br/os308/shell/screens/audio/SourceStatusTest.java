@@ -22,6 +22,7 @@ public class SourceStatusTest {
         SourceStatus s = SourceStatus.player(true, false, null, true, true);
         assertEquals(Level.BYPASS, s.level);
         assertTrue(s.text.contains("bypass"));
+        assertFalse(s.text.toLowerCase(java.util.Locale.ROOT).contains("som original"));
     }
 
     @Test public void bypassFlagAloneNeverProvesDsp() {
@@ -63,7 +64,7 @@ public class SourceStatusTest {
             for (SourceStatus s : new SourceStatus[] {SourceStatus.bluetooth(use), SourceStatus.radio(use)}) {
                 assertEquals(Level.NONE, s.level);
                 assertEquals(use, s.inUse);
-                assertEquals("DSP não disponível nesta fonte (rota da NWD) — use os controles de hardware", s.text);
+                assertEquals("O DSP do app não está nesta rota. Use os controles de som da central.", s.text);
                 assertEquals("SEM DSP", s.badge());
             }
         }

@@ -16,9 +16,11 @@
 #>
 [CmdletBinding()]
 param(
-  [switch]$Create, [switch]$Start, [switch]$Apply, [switch]$Check, [switch]$DryRun,
+  [switch]$Create, [switch]$Start, [switch]$Apply, [switch]$Check, [switch]$Capture, [switch]$DryRun,
   [string]$Recipe = 'rom/308os-7.1-alpha.json',
   [string]$Avd = 'os308_t3_71',
+  [string]$Serial,
+  [string]$Output,
   # Porta do console do emulador. 5554-5585 ficam dentro das faixas que o Windows reserva para o WSL/Hyper-V
   # (netsh interface ipv4 show excludedportrange): 5676 é a última porta par aceita fora delas (2026-11-30).
   [int]$Port = 5676
@@ -32,7 +34,10 @@ $AvdMgr = Join-Path $Sdk 'cmdline-tools\latest\bin\avdmanager.bat'
 $Image = 'system-images;android-25;google_apis;x86_64'
 
 if ($Port % 2 -ne 0 -or $Port -lt 5554 -or $Port -gt 5682) { throw "porta $Port inválida (par, 5554-5682)" }
+$script:CaptureSerialProvided = $PSBoundParameters.ContainsKey('Serial')
+$script:RequestedSerial = $Serial
 $Serial = "emulator-$Port"   # o emulador se registra sozinho no adb local; nunca adb connect, nunca o IP da central
+if ($Capture -and ($Create -or $Start -or $Apply -or $Check -or $DryRun)) { throw '-Capture é uma operação isolada; não combinar com outras operações ou -DryRun' }
 function Connect-Emu { }   # mantido por compatibilidade; nada a fazer com serial emulator-*
 
 function Invoke-Emu([string[]]$a) {
@@ -41,11 +46,43 @@ function Invoke-Emu([string[]]$a) {
   if ($LASTEXITCODE -ne 0) { throw "adb $($a -join ' ') falhou: $out" }
   return $out.Trim()
 }
+function Test-EmulatorSerial([string]$Candidate, [int]$ExpectedPort) {
+  if ($Candidate -notmatch '^emulator-(?<serialPort>\d{4})$') { return $false }
+  $candidatePort = [int]$Matches.serialPort
+  return ($candidatePort -ge 5554 -and $candidatePort -le 5682 -and $candidatePort % 2 -eq 0 -and $candidatePort -eq $ExpectedPort)
+}
+function Test-CaptureApi([string]$Sdk) { return ($Sdk -eq '25') }
 function Assert-Emulator {
+  if ($Capture -and -not $script:CaptureSerialProvided) { throw '-Capture exige -Serial explícito' }
+  if (-not (Test-EmulatorSerial $script:RequestedSerial $Port) -or $Serial -ne "emulator-$Port") { throw 'recusado: serial explícito deve corresponder a emulator-<porta par 5554-5682>' }
   if ($DryRun) { return }
-  $dev = Invoke-Emu @('shell', 'getprop ro.product.device; getprop ro.hardware; getprop ro.kernel.qemu')
-  if ($dev -match 'k2001|t3-|sun8i') { throw "recusado: alvo parece a central ($dev)" }
-  if ($dev -notmatch '(?m)^1\s*$') { throw "recusado: ro.kernel.qemu != 1 (não é emulador)" }
+  foreach ($prop in 'ro.product.device','ro.hardware') {
+    $value = (& $Adb -s $Serial shell getprop $prop 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $value) { throw "recusado: $prop ausente/inconclusivo" }
+    if ($value -match 'k2001|t3-|sun8i') { throw "recusado: alvo parece a central ($prop=$value)" }
+  }
+  $qemu = (& $Adb -s $Serial shell getprop ro.kernel.qemu 2>&1 | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or $qemu -ne '1') { throw "recusado: ro.kernel.qemu não confirma emulador ($qemu)" }
+  if ($Capture) {
+    $sdk = (& $Adb -s $Serial shell getprop ro.build.version.sdk 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not (Test-CaptureApi $sdk)) { throw "recusado: captura exige API 25 (SDK=$sdk)" }
+  }
+}
+function Resolve-CapturePath([string]$RootPath, [string]$RelativePath) {
+  if ([IO.Path]::IsPathRooted($RelativePath)) { throw 'destino recusado: caminho deve ser relativo ao projeto' }
+  $captureRoot = [IO.Path]::GetFullPath((Join-Path $RootPath 'diagnostics/ui_v3'))
+  $dest = [IO.Path]::GetFullPath((Join-Path $RootPath $RelativePath))
+  if (-not $dest.StartsWith($captureRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetExtension($dest) -cne '.png') { throw 'destino recusado: use PNG abaixo de diagnostics/ui_v3/' }
+  return $dest
+}
+function Get-PngInfo([byte[]]$Bytes) {
+  $sig = [byte[]](137,80,78,71,13,10,26,10)
+  if ($Bytes.Length -lt 24 -or -not [Convert]::ToHexString($Bytes[0..7]).Equals([Convert]::ToHexString($sig))) { throw 'captura inválida: assinatura PNG ausente' }
+  if ([Text.Encoding]::ASCII.GetString($Bytes, 12, 4) -ne 'IHDR') { throw 'captura inválida: IHDR ausente' }
+  $w = [uint32]([uint32]$Bytes[16] * 16777216 + [uint32]$Bytes[17] * 65536 + [uint32]$Bytes[18] * 256 + [uint32]$Bytes[19])
+  $h = [uint32]([uint32]$Bytes[20] * 16777216 + [uint32]$Bytes[21] * 65536 + [uint32]$Bytes[22] * 256 + [uint32]$Bytes[23])
+  if (-not $w -or -not $h -or $w -gt 8192 -or $h -gt 8192) { throw 'captura inválida: dimensões PNG fora do limite' }
+  [pscustomobject]@{ Width = $w; Height = $h }
 }
 function Wait-Boot {
   if ($DryRun) { return }
@@ -111,7 +148,9 @@ if ($Apply) {
     }
   }
   if (-not $DryRun) {
-    [IO.File]::WriteAllText($tmp, (($props -join "`n") + "`n"))
+    [IO.File]::WriteAllText($tmp, (($props -join "
+") + "
+"))
     Invoke-Emu @('push', $tmp, '/system/build.prop') | Out-Null
     Invoke-Emu @('shell', 'chmod 0644 /system/build.prop') | Out-Null
     Remove-Item $tmp
@@ -122,6 +161,31 @@ if ($Apply) {
   Write-Host "Receita '$($r.name)' aplicada no emulador."
 }
 
+if ($Capture) {
+  if ($Create -or $Start -or $Apply -or $Check -or $DryRun) { throw '-Capture é uma operação isolada; não combinar com outras operações ou -DryRun' }
+  if (-not $Output) { throw '-Capture requer -Output em diagnostics/ui_v3/<conjunto>/<nome>.png' }
+  Assert-Emulator
+  $dest = Resolve-CapturePath $Root $Output
+  $dir = Split-Path -Parent $dest; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $part = "$dest.$PID.$([guid]::NewGuid().ToString('N')).part"
+  try {
+    $psi = [Diagnostics.ProcessStartInfo]::new(); $psi.FileName = $Adb; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    foreach ($arg in @('-s', $Serial, 'exec-out', 'screencap', '-p')) { [void]$psi.ArgumentList.Add($arg) }
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $proc = [Diagnostics.Process]::new(); $proc.StartInfo = $psi
+    if (-not $proc.Start()) { throw 'não foi possível iniciar adb para captura' }
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+    $fs = [IO.File]::Open($part, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $proc.StandardOutput.BaseStream.CopyTo($fs) } finally { $fs.Dispose() }
+    $proc.WaitForExit(); $stderr = $stderrTask.GetAwaiter().GetResult()
+    if ($proc.ExitCode -ne 0) { throw "captura adb falhou ($($proc.ExitCode)): $stderr" }
+    $bytes = [IO.File]::ReadAllBytes($part); $png = Get-PngInfo $bytes
+    if ($png.Width -ne 1024 -or $png.Height -ne 600) { throw "captura com dimensões inesperadas: $($png.Width)x$($png.Height), esperado 1024x600" }
+    Move-Item -LiteralPath $part -Destination $dest
+    $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Output ([pscustomobject]@{ path = $dest; serial = $Serial; width = $png.Width; height = $png.Height; bytes = $bytes.Length; sha256 = $hash } | ConvertTo-Json -Compress)
+  } finally { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+}
 if ($Check) {
   Connect-Emu
   Assert-Emulator

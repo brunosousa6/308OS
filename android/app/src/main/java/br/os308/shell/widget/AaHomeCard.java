@@ -22,7 +22,7 @@ public final class AaHomeCard {
 
     private final Ui ui;
     private final LinearLayout view;
-    private final TextView state, nav, title;
+    private final TextView state, nav, title, noticeLine;
     private final Bar bar;
     private final LinearLayout live;     // navegação + mídia + botões: só com sessão
     private final LinearLayout navRow;
@@ -51,6 +51,10 @@ public final class AaHomeCard {
         state.setGravity(Gravity.END);
         head.addView(state, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         view.addView(head, ui.matchW());
+        noticeLine = ui.label("");
+        noticeLine.setMaxLines(2);
+        noticeLine.setVisibility(View.GONE);
+        view.addView(noticeLine, ui.margins(ui.matchW(), 0, 4, 0, 0));
         view.setClickable(true);
         view.setOnClickListener(v -> { if (emb == null || !emb.sessionLive()) a.openAuto(); });
 
@@ -132,16 +136,18 @@ public final class AaHomeCard {
     /** Motivo de um pedido de modo bloqueado (ré/suspensão) a exibir no cartão; null/vazio = nenhum (AA-01). */
     public void setNotice(String n) { notice = n; }
 
-    /** "conectado · minimizado" ou, com bloqueio vigente, "conectado · minimizado · Bloqueado: ré engatada ..." (função pura). */
-    public static String stateLine(br.os308.shell.projection.AaMode mode, String notice) {
-        return "conectado · " + mode.label() + (notice == null || notice.isEmpty() ? "" : " · " + notice);
-    }
+    /** O motivo do bloqueio é exibido em linha própria para permanecer legível. */
+    public static String stateLine(br.os308.shell.projection.AaMode mode, String notice) { return "conectado · " + mode.label(); }
+    public static String noticeLine(String notice) { if (notice == null || notice.isEmpty()) return ""; return notice.startsWith("Bloqueado:") ? notice : "Bloqueado: " + notice; }
 
     /** Repinta. [subtitle] é o texto de estado de sempre (UsbPhone.embeddedSubtitle). Main thread. */
     public void refresh(String subtitle) {
         boolean on = emb != null && emb.sessionLive();
         if (on != liveShown) { liveShown = on; live.setVisibility(on ? View.VISIBLE : View.GONE); }
         state.setText(on ? stateLine(br.os308.shell.projection.AaModeController.get().mode(), notice) : subtitle);
+        String reason = noticeLine(notice);
+        noticeLine.setText(reason);
+        noticeLine.setVisibility(on && !reason.isEmpty() ? View.VISIBLE : View.GONE);
         if (!on) return;
         String n = navText(emb.navAction(), emb.navDistance(), emb.navRoad());
         if (!n.equals(lastNav)) { lastNav = n; nav.setText(n); navRow.setVisibility(n.isEmpty() ? View.GONE : View.VISIBLE); }
