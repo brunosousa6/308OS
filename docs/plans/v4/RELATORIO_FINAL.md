@@ -2,9 +2,11 @@
 
 ## CAMPO
 
-- Acesso somente leitura autorizado. Duas tentativas com `scripts/01_connect.ps1` encerraram no pré-teste TCP com a porta ADB inacessível. O PC só tinha rota padrão pela rede local, sem rota específica para a rede da central. Os registros permanecem nas sessões locais privadas.
-- Último registro físico é 0.6.6-alpha vc27. Dispositivo, firmware, MCU, HOME, serviços, Android Auto, OBD, CAN, áudio, interface e viagens aguardam leitura direta. Não houve captura contínua nem intervenção no aparelho.
-- Backup de viagens da vc27 ainda sem comprovação física. Instalação da vc30 bloqueada. O backup de partições anterior não substitui o snapshot de viagens.
+- Duas tentativas iniciais encerraram no pré-teste TCP. Após a confirmação do usuário, conexão efetiva às 17h58 de 2026-12-07. Confirmados `t3-k2001-nwd`, Android 7.1.1/API 25, firmware `K2001N_LTDZ_S212101.20230220.092923` e, no log NWD retido, MCU `V3.7-FF01-20220914-A02-CAN0000-00-00-DVD00000000-00`.
+- APK instalado identificado pelo Package Manager como `br.os308.shell` 0.6.6-alpha vc27, HOME padrão. Seu SHA-1 `2ce25aa66fc2145596700af3415ce7bdebcd8e40` coincide com o APK vc27 arquivado no PC. Variante Eval ausente. Processos NWD CAN, Bluetooth GOC e `:aa` presentes. `canapp_debug` já reportava `1` antes dos diagnósticos.
+- Coleta privada no PC durante a sessão, com dumps periódicos permitidos pela guarda. Na vc27, o AA reportou tráfego de áudio e quatro xruns no contador amostrado, com vídeo a zero naquele intervalo. O OBD existente registrou `NO DATA`, perda de sincronização do prompt e `no_ecu`. O CAN registrou mudança de cinto, sem série comparável ao painel. Às 18:00:08, a `MainActivity` falhou durante relaunch em `ContextImpl.createActivityContext`. O gerenciador de recursos tentou anexar o APK de um caminho anterior (`br.os308.shell-2`, ausente na leitura de confirmação), enquanto o Package Manager indicava `br.os308.shell-1`. O gatilho do relaunch e a reprodução seguem em aberto. Esses logs dão evidência parcial de AA, CAN, áudio e OBD.
+- Banco legado vivo: `mytrips.db` 32.768 B, WAL 416.152 B e SHM 32.768 B no inventário. Diretório externo de backup ausente e `sha256sum` indisponível. Uma amostra sequencial somente leitura foi rejeitada. O SHA-1 do banco permaneceu estável e igual ao da cópia. O SHA-1 do WAL mudou entre o pré e o pós, embora a cópia coincidisse com o pré. A amostra fica privada para diagnóstico. Usuário autorizou instalação, mas o gate segue fechado e nenhuma atualização foi executada.
+- Pendências físicas com o carro parado: interface, histórico, Trip A/B e Minha viagem, dados comparados no painel, modos AA, rádio/BT/EQ, ré, câmera e comandos no volante.
 
 ## DESENVOLVIMENTO
 
@@ -18,6 +20,6 @@ Base inicial `2cbad96`, igual à ponta publicada de `main` confirmada por `git l
 | V4-08…10 Regressão e testes | Python baseline passou, 594 testes, 2 skips | LLVM do NDK no PATH só do processo. Android e PowerShell locais em execução; CI da base verde em três jobs. |
 | V4-11 Revisão | Pendente | Enviar ao revisor independente após integrar e verificar as evidências. |
 | V4-12 Release | vc30 preservada | Versão, hashes e certificado de arquivos locais conferidos; nenhum artefato novo. |
-| V4-13/14 Campo e handoff | Campo bloqueado pela conexão | Ver bloco CAMPO e as instruções vigentes no [runbook](../../RUNBOOK_CENTRAL.md). |
+| V4-13/14 Campo e handoff | Conexão e inventário confirmados, avaliação física parcial | Ver bloco CAMPO e as instruções vigentes no [runbook](../../RUNBOOK_CENTRAL.md). |
 
 Primeira dupla A3/A4 configurada no Codex com `gpt-6.2-sol`, esforço Medium. Aplicados Superpowers, `308os-session-recovery`, `308os-agent-orchestration`, `308os-token-efficiency` e `308os-adb-diagnostics`. RTK executado com configuração de processo, Graphify consultado no grafo existente e os caminhos relevantes conferidos por `rg`. Caveman não estava exposto como skill. Logs e capturas ficam locais em `diagnostics/`.

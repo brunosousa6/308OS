@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 · retomada V4 com diagnóstico físico
+
+- Central `t3-k2001-nwd` API 25. Launcher instalado e HOME 0.6.6-alpha vc27, com SHA-1 correspondente ao APK arquivado.
+- Backup de viagens rejeitado na amostra de leitura por mudança no WAL. A instalação segue bloqueada. Áudio AA, respostas OBD e crash de relaunch na vc27 documentados no [relatório V4](docs/plans/v4/RELATORIO_FINAL.md).
+- AVD e backup sintético seguem em execução independente. Evidência privada de campo na sessão local de 17h58.
+
 ## 2026-12-07 · checkpoint V4 offline
 
 - Base `6817078` e CI verde confirmados; candidata vc30 arquivada, com hash e assinatura conferidos. Último registro físico vc27. Instalação bloqueada pelo backup legado; nenhuma ação na central.

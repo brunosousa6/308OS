@@ -2,7 +2,7 @@
 
 **Gatilho:** o usuário escreve algo como **"central ligada/conectada em <IP>"** (ou só "central ligada": usar o último IP, **10.170.112.34** — hotspot do celular, 2026-11-30; antes 192.168.1.127).
 
-> **Portões vigentes na V4.** O coordenador conecta com `scripts/01_connect.ps1`, verifica modelo, API, APK e HOME e usa os coletores protegidos em leitura. O roteiro de instalação e configuração abaixo é histórico. A instalação exige backup consistente conforme a versão instalada, hashes e assinatura conferidos, retorno documentado e autorização específica. Em vc27/28, resposta do PREPARE_UPDATE sem `trip_*` não comprova backup. Com o usuário dirigindo, somente coleta passiva preparada antes da partida. Siga o [relatório V4](plans/v4/RELATORIO_FINAL.md) e o [gate V3-02](plans/v3/V3-02_C1.md).
+> **Portões vigentes na V4.** O coordenador conecta com `scripts/01_connect.ps1`, verifica modelo, API, APK e HOME e usa os coletores protegidos em leitura. O roteiro de instalação e configuração abaixo é histórico. A instalação exige backup consistente conforme a versão instalada, hashes e assinatura conferidos, retorno documentado e autorização específica. Em vc27/28, resposta do PREPARE_UPDATE sem `trip_*` não comprova backup. Com o usuário dirigindo, somente coleta passiva preparada antes da partida. Siga o [relatório V4](plans/v4/RELATORIO_FINAL.md).
 
 **Lições da visita de 2026-11-30:**
 - O logcat da central tem só **1 MB por buffer** e a NWD escreve muito: uma volta não fica no buffer. Para dirigir, **gravar no PC** (`adb logcat ... > arquivo`, em segundo plano) e conferir **antes** que a chave `debug_carinfo_log` está `true` nas prefs do app (o usuário liga em Diagnóstico → "Log 308os.carinfo"; sem isso não sai nenhuma linha `308os.carinfo`).
