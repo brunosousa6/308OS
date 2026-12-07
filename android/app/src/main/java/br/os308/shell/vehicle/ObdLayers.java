@@ -18,7 +18,7 @@ public final class ObdLayers {
     public final int validPids;
     public final long lastValidAgeMs;
 
-    ObdLayers(boolean transportOpen, boolean elmResponding, String protocolId, int validPids, long lastValidAgeMs) {
+    public ObdLayers(boolean transportOpen, boolean elmResponding, String protocolId, int validPids, long lastValidAgeMs) {
         this.transportOpen = transportOpen;
         this.elmResponding = transportOpen && elmResponding;
         this.protocolId = this.elmResponding ? protocolId : null;

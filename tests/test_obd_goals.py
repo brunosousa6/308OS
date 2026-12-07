@@ -252,5 +252,237 @@ class CliAndExit(Base):
         self.assertEqual(len(j["windows"]), 3)
 
 
+# ---------------------------------------------------------------- P2-06: conexao real, velocidade, exportacao
+
+def conn_mark(t, cid, sess="ab12", profile="baseline", sim=False):
+    return mark(t, f"obd_conn id={cid} session={sess} profile={profile}" + (" sim=1" if sim else ""))
+
+
+def speed_mark(t, covered, reason="valida", age=100, conn=1):
+    return mark(t, f"obd_speed conn={conn} covered={1 if covered else 0} reason={reason} age_ms={age}")
+
+
+def reduced_conn(t0, cid, dur=200, fallback=((100, 105),), cover_from=None, extra010d=None, sess="ab12"):
+    """Conexao do perfil reduzido: 010D so nos trechos de fallback (CAN cobrindo o resto). fallback = [(ini, fim) em s relativos]."""
+    L = [conn_mark(t0, cid, sess, "can_010d_reduced")]
+    L += good_conn(t0, dur=dur, pids=("010C", "010B"), close=True)
+    L.append(speed_mark(t0 + 1, False, "sem_amostra", -1, cid))
+    L.append(speed_mark(t0 + 2, True, "valida", 80, cid))
+    for a, b in fallback:
+        L.append(speed_mark(t0 + a, False, "vencido", 4000, cid))
+        for t in (extra010d if extra010d is not None else range(a + 2, b + 1, 2)):
+            L.append(tx(t0 + t, "010D", "DATA", "41"))
+        L.append(speed_mark(t0 + b, True, "valida", 80, cid))
+    return sorted(L, key=lambda ln: ln[:18])   # logcat e cronologico (fora de ordem = relogio alterado)
+
+
+class ConnectionIdentity(Base):
+    def test_id_real_dispensa_inferencia_por_ociosidade(self):
+        L = []
+        for k in range(3):
+            L.append(conn_mark(k * 300, k + 1))
+            L += good_conn(k * 300, close=False)          # sem marcador de fecho: so o id real separa as conexoes
+        r = self.ev(L, provenance="campo")
+        self.assertEqual([c["boundary"] for c in r["windows"]], ["conn_id"] * 3)
+        self.assertEqual(r["per_connection"][1]["connection_id"], {"session": "ab12", "id": "2"})
+        self.assertEqual(r["summary"]["independencia"][0], g.OK)
+        self.assertEqual(r["verdict"], g.OK)
+
+    def test_sem_id_real_e_sem_marcador_a_independencia_continua_inconclusiva(self):
+        r = self.ev(self.three_nomark(), provenance="campo")
+        self.assertEqual(r["summary"]["independencia"][0], g.NA)
+        self.assertEqual(r["verdict"], g.NA)
+
+    def three_nomark(self):
+        L = []
+        for k in range(3):
+            L += good_conn(k * 300, close=False)
+        return L
+
+    def test_atz_dentro_da_conexao_com_id_e_reinit_nao_conexao_nova(self):
+        L = [conn_mark(0, 1)] + good_conn(0, dur=100, close=False)
+        L += [tx(180, "ATZ", "OTHER", "ELM327")] + [tx(t, "010C", "DATA", "41") for t in range(182, 260, 2)]   # 80 s ocioso depois: reinit
+        r = self.ev(L)
+        self.assertEqual(r["connections"], 1)
+        self.assertEqual(r["per_connection"][0]["metrics"]["reinit"][1], 1)
+
+    def test_mesmo_id_em_sessoes_diferentes_sao_conexoes_diferentes(self):
+        L = [conn_mark(0, 1, "aaaa")] + good_conn(0, close=False) + [conn_mark(300, 1, "bbbb")] + good_conn(300, close=False)
+        r = self.ev(L)
+        self.assertEqual([c["connection_id"]["session"] for c in r["per_connection"]], ["aaaa", "bbbb"])
+
+    def test_perfil_declarado_conflitante_e_falha_tecnica_e_padrao_adota_o_declarado(self):
+        L = reduced_conn(0, 1)
+        with self.assertRaises(g.TechnicalError):
+            self.ev(L, profile="baseline")
+        self.assertEqual(self.ev(L)["profile"], "can_010d_reduced")
+
+    def test_marcador_simulado_forca_replay_mesmo_com_campo(self):
+        L = [conn_mark(0, 1, sim=True)] + good_conn(0)
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["provenance"], "replay")
+        self.assertTrue(r["simulated"])
+        self.assertIsNotNone(r["provenance_conflict"])
+        self.assertEqual(r["verdict"], g.NA)
+
+
+class SpeedProfile(Base):
+    def three_reduced(self, **kw):
+        L = []
+        for k in range(3):
+            L += reduced_conn(k * 300 + 10, k + 1, **kw)
+        return L
+
+    def test_can_cobrindo_com_fallback_rapido_aprova_sem_exigir_taxa_de_010d(self):
+        r = self.ev(self.three_reduced(), provenance="campo")
+        s = r["summary"]
+        self.assertEqual(s["speed_availability"], g.OK)
+        self.assertEqual(s["speed_fallback"], g.OK)
+        self.assertEqual(s["rate_010D"], "N/A_PERFIL")
+        self.assertEqual(r["verdict"], g.OK)
+
+    def test_baseline_continua_exigindo_010d_mesmo_com_marcadores(self):
+        L = []
+        for k in range(3):
+            L += [conn_mark(k * 300, k + 1)] + good_conn(k * 300, pids=("010C", "010B"))
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["summary"]["rate_010D"], g.FAIL)
+
+    def test_fallback_tardio_reprova(self):
+        L = []
+        for k in range(3):
+            L += reduced_conn(k * 300 + 10, k + 1, fallback=((100, 130),), extra010d=[112, 114])   # 12 s ate o 1o 010D
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["summary"]["speed_fallback"], g.FAIL)
+        self.assertEqual(r["verdict"], g.FAIL)
+
+    def test_disponibilidade_baixa_reprova(self):
+        L = []
+        for k in range(3):
+            L += reduced_conn(k * 300 + 10, k + 1, fallback=((20, 190),), extra010d=[])   # 170 s sem CAN e sem 010D
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["summary"]["speed_availability"], g.FAIL)
+
+    def test_sem_marcador_de_velocidade_e_inconclusivo(self):
+        L = []
+        for k in range(3):
+            L += [conn_mark(k * 300, k + 1, profile="can_010d_reduced")] + good_conn(k * 300, pids=("010C", "010B"))
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["summary"]["speed_availability"], g.NA)
+        self.assertEqual(r["summary"]["speed_fallback"], g.NA)
+        self.assertEqual(r["verdict"], g.NA)
+
+    def test_fallback_nunca_exercitado_nao_prova_nada(self):
+        L = []
+        for k in range(3):
+            c = [conn_mark(k * 300, k + 1, profile="can_010d_reduced")] + good_conn(k * 300, pids=("010C", "010B"))
+            c.append(speed_mark(k * 300 + 1, True, conn=k + 1))
+            L += sorted(c, key=lambda ln: ln[:18])
+        r = self.ev(L, provenance="campo")
+        self.assertEqual(r["summary"]["speed_availability"], g.OK)
+        self.assertEqual(r["summary"]["speed_fallback"], g.NA)
+        self.assertEqual(r["verdict"], g.NA)
+
+
+def export_doc(session="s1", conns=((1, 0, 200),), profile="baseline", provenance="desconhecida", simulated=False, dropped=0,
+               cleared=0, edges=(), t_base=1000.0, epoch=1_800_000_000_000, with_atz=True, seq0=1):
+    """exportacao obd_export/1 sintetica: por conexao (id, inicio_s, duracao_s), 010C/010D/010B a cada 2 s e 0105 a cada 6 s."""
+    tx_, seq = [], seq0
+    for cid, t0, dur in conns:
+        rows = [(t0, "ATZ", "OK"), (t0 + 1, "ATDPN", "OK")] if with_atz else []
+        for i, t in enumerate(range(t0 + 2, t0 + dur + 1, 2)):
+            rows += [(t, "010C", "DATA"), (t, "010D", "DATA"), (t, "010B", "DATA")]
+            if i % 3 == 0:
+                rows.append((t, "0105", "DATA"))
+        for t, cmd, cls in rows:
+            tx_.append({"seq": seq, "t_mono": int((t_base + t) * 1000), "conn": cid, "reinit": 0, "cmd": cmd, "cls": cls, "ms": 50})
+            seq += 1
+    return {"schema": "obd_export/1", "apk": "t", "commit": "c", "profile": profile, "session_id": session, "connection_id": conns[-1][0],
+            "reinit_seq": 0, "provenance": provenance, "simulated": simulated, "transport": {"kind": "bt"},
+            "window": {"export_epoch_ms": epoch}, "coverage": {"ring_cap": 64, "retained": len(tx_), "total": len(tx_) + dropped + cleared,
+                                                              "dropped": dropped, "cleared": cleared, "complete": not (dropped or cleared)},
+            "layers": {}, "transactions": tx_,
+            "speed": {"profile": profile, "edges_dropped": 0,
+                      "edges": [{"t_mono": int((t_base + a) * 1000), "covered": c, "age_ms": 0, "reason": r} for a, c, r in edges]}}
+
+
+class ExportInput(Base):
+    def ev_docs(self, docs, **kw):
+        with tempfile.TemporaryDirectory() as d:
+            ps = []
+            for i, doc in enumerate(docs):
+                p = Path(d) / f"e{i}.json"
+                p.write_text(json.dumps(doc), encoding="utf-8")
+                ps.append(p)
+            return g.evaluate(ps, **kw)
+
+    def test_exportacao_completa_com_tres_conexoes_reais_aprova_com_campo_declarado_pelo_humano(self):
+        r = self.ev_docs([export_doc(conns=((1, 0, 200), (2, 300, 200), (3, 600, 200)))], provenance="campo")
+        self.assertEqual(r["input_kind"], "export")
+        self.assertEqual(r["connections"], 3)
+        self.assertEqual([w["boundary"] for w in r["windows"]], ["conn_id"] * 3)
+        self.assertEqual(r["per_connection"][2]["connection_id"], {"session": "s1", "id": "3"})
+        self.assertEqual(r["summary"]["independencia"][0], g.OK)
+        self.assertEqual(r["provenance"], "campo")
+
+    def test_exportacao_que_se_declara_replay_nunca_vira_campo(self):
+        r = self.ev_docs([export_doc(conns=((1, 0, 200), (2, 300, 200), (3, 600, 200)), provenance="replay", simulated=True)],
+                         provenance="campo")
+        self.assertEqual(r["provenance"], "replay")
+        self.assertTrue(r["simulated"])
+        self.assertFalse(r["field_valid"])
+        self.assertIsNotNone(r["provenance_conflict"])
+        self.assertEqual(r["verdict"], g.NA)
+
+    def test_anel_com_perda_declarada_nao_e_janela_elegivel(self):
+        r = self.ev_docs([export_doc(conns=((1, 0, 200), (2, 300, 200), (3, 600, 200)), dropped=1500)], provenance="campo")
+        self.assertEqual(r["eligible_connections"], 0)
+        self.assertTrue(all("parcial" in " ".join(c["reasons"]) for c in r["per_connection"]))
+        self.assertEqual(r["verdict"], g.NA)
+
+    def test_exportacao_sem_atz_de_abertura_e_parcial(self):
+        r = self.ev_docs([export_doc(with_atz=False)])
+        self.assertEqual(r["eligible_connections"], 0)
+
+    def test_arquivos_sobrepostos_da_mesma_sessao_nao_duplicam(self):
+        a = export_doc(conns=((1, 0, 100),))
+        r1 = self.ev_docs([a])
+        r2 = self.ev_docs([a, json.loads(json.dumps(a))])
+        self.assertEqual(r1["per_connection"][0]["denominators"]["data_counts"], r2["per_connection"][0]["denominators"]["data_counts"])
+
+    def test_schema_desconhecido_e_mistura_com_logcat_sao_falha_tecnica(self):
+        bad = export_doc()
+        bad["schema"] = "obd_export/9"
+        with self.assertRaises(g.TechnicalError):
+            self.ev_docs([bad])
+        with tempfile.TemporaryDirectory() as d:
+            e = Path(d) / "e.json"
+            e.write_text(json.dumps(export_doc()), encoding="utf-8")
+            t = Path(d) / "l.txt"
+            t.write_text("\n".join(good_conn(0)) + "\n", encoding="utf-8")
+            with self.assertRaises(g.TechnicalError):
+                g.evaluate([e, t])
+
+    def test_velocidade_do_perfil_reduzido_sai_das_transicoes_exportadas(self):
+        edges = [(1, False, "sem_amostra"), (2, True, "valida"), (100, False, "vencido"), (106, True, "valida")]
+        doc = export_doc(conns=((1, 0, 200),), profile="can_010d_reduced", edges=edges)
+        doc["transactions"] = [x for x in doc["transactions"] if x["cmd"] != "010D" or 1100 <= x["t_mono"] / 1000 - 1000 + 1000 <= 1110 or
+                               (1000 + 100 <= x["t_mono"] / 1000 <= 1000 + 106) or x["t_mono"] / 1000 < 1000 + 4]
+        r = self.ev_docs([doc, ], provenance="campo")
+        self.assertEqual(r["profile"], "can_010d_reduced")
+        m = r["per_connection"][0]["metrics"]
+        self.assertEqual(m["speed_availability"][0], g.OK)
+        self.assertEqual(m["speed_fallback"][0], g.OK)
+
+    def test_fixture_sintetico_do_java_mantem_origem_sintetica(self):
+        r = g.evaluate([FX / "obd_export_sintetico.json"], provenance="campo")
+        self.assertEqual(r["provenance"], "replay")
+        self.assertTrue(r["simulated"])
+        self.assertEqual(r["profile"], "can_010d_reduced")
+        self.assertEqual(r["per_connection"][0]["connection_id"], {"session": "golden01", "id": "1"})
+        self.assertEqual(r["verdict"], g.NA)
+        self.assertEqual(r["exit_code"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

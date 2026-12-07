@@ -66,6 +66,7 @@ public final class ObdScheduler {
         int misses;
         int streak;
         boolean ever, retry;
+        long lastAttemptAt = NOT_SILENCED;   // P2-06: instante (monotônico) da última tentativa; só o perfil experimental usa
         int silences;                      // quantas vezes seguidas foi silenciado sem nunca responder (espaça o reteste)
         long unsupportedUntil = NOT_SILENCED;
 
@@ -75,6 +76,45 @@ public final class ObdScheduler {
             this.level = level;
         }
     }
+
+    // ------------------------------------------------------------------ P2-06: perfil experimental de carga mínima (DESLIGADO por padrão)
+
+    /** BASELINE = 0.7.0 intacto. LOW_LOAD = "can_010d_reduced": 010D só quando a velocidade CAN real cobre; prazo por idade em 0105/010F. */
+    public enum Profile {
+        BASELINE("baseline"), LOW_LOAD("can_010d_reduced");
+        public final String id;
+        Profile(String id) { this.id = id; }
+    }
+
+    /** Idade máxima (ms) da amostra de velocidade CAN VALID que dispensa 010D (a fonte já exige evidência recente; este é o teto do OBD). */
+    public static final long SPEED_MAX_AGE_MS = 3_000;
+    /** Prazo por IDADE do último DATA (só LOW_LOAD): temperatura do motor (0105; meta gap_0105 = 15 s) e admissão (010F, Speed Density). 0B/0C já são toda passada. */
+    public static final long DEADLINE_0105_MS = 9_000, DEADLINE_010F_MS = 9_000;
+    /** Intervalo mínimo entre tentativas de um PID vencido por idade: PID em NO DATA não é martelado a cada passada. */
+    public static final long AGE_RETRY_MIN_MS = 4_000;
+    /** Anel de transições de cobertura da velocidade (para o exportador); o excedente é contado em {@link #speedEdgesDropped()}. */
+    public static final int SPEED_EDGES_CAP = 32;
+
+    /** Transição de cobertura: {@code covered=true} = CAN VALID dispensa 010D; false = fallback (010D volta a ser lido). */
+    public static final class SpeedEdge {
+        public final long tMs, ageMs;
+        public final boolean covered;
+        public final String reason;
+        public SpeedEdge(long tMs, boolean covered, long ageMs, String reason) {
+            this.tMs = tMs;
+            this.covered = covered;
+            this.ageMs = ageMs;
+            this.reason = reason;
+        }
+    }
+
+    private Profile profile = Profile.BASELINE;
+    private ObdSpeedSource speedSource;
+    private int speedGen = Integer.MIN_VALUE;
+    private Boolean lastCovered;
+    private final java.util.ArrayDeque<SpeedEdge> edges = new java.util.ArrayDeque<>();
+    private long edgesDropped;
+    private final Set<Integer> priority = new HashSet<>();
 
     private final List<St> items = new ArrayList<>();
     private final Map<Integer, St> byPid = new HashMap<>();
@@ -129,17 +169,106 @@ public final class ObdScheduler {
 
     public boolean replayMode() { return replay; }
 
+    /** Troca de perfil: só vale fora do replay; o padrão é BASELINE. Mudar zera a memória de cobertura da velocidade. */
+    public synchronized void setProfile(Profile p) {
+        Profile np = p == null || replay ? Profile.BASELINE : p;
+        if (np != profile) {
+            profile = np;
+            lastCovered = null;
+            priority.clear();
+        }
+    }
+
+    public synchronized Profile profile() { return profile; }
+
+    public synchronized void setSpeedSource(ObdSpeedSource src) { speedSource = src; }
+
+    /**
+     * Fronteira entre comandos (P2-06): {@code true} = NÃO consultar este PID agora porque o CAN real e válido cobre a velocidade.
+     * Só 010D, só no perfil LOW_LOAD, nunca em replay. Reavaliado a cada chamada: fonte retida/vencida/simulada/ausente/null/geração
+     * antiga reativa a consulta já no próximo comando legal (uma transação em curso nunca é cortada: isto só decide o que começa).
+     * O PID pulado NÃO é "tentado" nem conta como falha.
+     */
+    public boolean skipForSpeed(int pid, long nowElapsed) {
+        final ObdSpeedSource src;
+        synchronized (this) {
+            if (replay || profile != Profile.LOW_LOAD || pid != 0x0D) return false;
+            src = speedSource;
+        }
+        // a fonte é lida FORA do monitor (passa por VehicleApi/NwdCanProvider; a UI consulta profile()/speedCovered() no mesmo monitor)
+        SpeedSample s = null;
+        boolean erro = false;
+        try {
+            s = src == null ? null : src.speed();
+        } catch (RuntimeException ex) {
+            erro = true;
+        }
+        synchronized (this) {
+            if (profile != Profile.LOW_LOAD) return false;   // trocado enquanto lia
+            String reason = null;
+            long age = -1;
+            if (erro) reason = "fonte_com_erro";
+            else if (s == null) reason = "sem_amostra";
+            else {
+                age = s.ageMs;
+                if (s.simulated) reason = "simulado";
+                else if (s.state == SpeedSample.State.RETAINED) reason = "retido";
+                else if (s.state == SpeedSample.State.ABSENT || s.value == null) reason = "ausente";
+                else if (s.generation < speedGen) reason = "geracao_antiga";
+                else if (s.ageMs < 0 || s.ageMs > SPEED_MAX_AGE_MS) reason = "vencido";
+                if (s.generation > speedGen && !s.simulated) speedGen = s.generation;
+            }
+            boolean covered = reason == null;
+            if (lastCovered == null || lastCovered != covered) {
+                lastCovered = covered;
+                if (edges.size() >= SPEED_EDGES_CAP) {
+                    edges.removeFirst();
+                    edgesDropped++;
+                }
+                edges.addLast(new SpeedEdge(nowElapsed, covered, age, covered ? "valida" : reason));
+            }
+            return covered;
+        }
+    }
+
+    /** Transições de cobertura retidas (mais antiga primeiro). */
+    public synchronized List<SpeedEdge> speedEdges() { return new ArrayList<>(edges); }
+
+    public synchronized long speedEdgesDropped() { return edgesDropped; }
+
+    /** Cobertura vigente (null = nunca avaliada). */
+    public synchronized Boolean speedCovered() { return lastCovered; }
+
+    /**
+     * PID que não pode ser adiado pelo orçamento da passada: os rápidos e, no perfil experimental, os vencidos por idade
+     * (decidido em {@link #nextPass}). No baseline é exatamente {@link #isFast}.
+     */
+    public synchronized boolean isPriority(int pid) { return isFast(pid) || priority.contains(pid); }
+
+    private static long deadlineOf(int pid) {
+        return pid == 0x05 ? DEADLINE_0105_MS : pid == 0x0F ? DEADLINE_010F_MS : 0;
+    }
+
     /**
      * PIDs devidos nesta passada, na ordem de consulta: os RÁPIDOS primeiro (ordem fixa), depois os demais do mais
      * atrasado para o menos atrasado (PID nunca consultado conta como muito atrasado; médio antes de lento).
      */
     public synchronized List<Integer> nextPass(long nowElapsed) {
         pass++;
-        List<St> fast = new ArrayList<>(), others = new ArrayList<>();
+        priority.clear();
+        List<St> fast = new ArrayList<>(), aged = new ArrayList<>(), others = new ArrayList<>();
+        final boolean low = profile == Profile.LOW_LOAD && !replay;
         for (St s : items) {
             if (!wanted(s)) continue;
             if (s.unsupportedUntil != NOT_SILENCED && nowElapsed < s.unsupportedUntil) continue;   // "não suportado nesta sessão"
             boolean never = s.lastPass == Integer.MIN_VALUE;
+            if (low && deadlineOf(s.pid) > 0 && !never && s.lastDataAt != SignalBank.NEVER
+                    && nowElapsed - s.lastDataAt >= deadlineOf(s.pid)
+                    && (s.lastAttemptAt == NOT_SILENCED || nowElapsed - s.lastAttemptAt >= AGE_RETRY_MIN_MS)) {
+                aged.add(s);                   // vencido por IDADE: devido mesmo fora da cadência por passadas
+                priority.add(s.pid);
+                continue;
+            }
             if (!never && !s.retry && pass - s.lastPass < s.every) continue;
             if (s.level == SignalBank.Level.FAST) fast.add(s); else others.add(s);
         }
@@ -147,8 +276,14 @@ public final class ObdScheduler {
         Collections.sort(others, new Comparator<St>() {
             @Override public int compare(St a, St b) { return Double.compare(urgency(b, now), urgency(a, now)); }
         });
+        Collections.sort(aged, new Comparator<St>() {
+            @Override public int compare(St a, St b) {
+                return Double.compare((double) (now - b.lastDataAt) / deadlineOf(b.pid), (double) (now - a.lastDataAt) / deadlineOf(a.pid));
+            }
+        });
         List<Integer> out = new ArrayList<>();
         for (St s : fast) out.add(s.pid);
+        for (St s : aged) out.add(s.pid);
         for (St s : others) out.add(s.pid);
         return out;
     }
@@ -169,6 +304,13 @@ public final class ObdScheduler {
         if (s == null) return;
         s.lastPass = pass;
         s.retry = false;
+    }
+
+    /** Como {@link #attempted(int)}, com o instante (necessário ao prazo por idade do perfil experimental). */
+    public synchronized void attempted(int pid, long nowElapsed) {
+        attempted(pid);
+        St s = byPid.get(pid);
+        if (s != null) s.lastAttemptAt = nowElapsed;
     }
 
     /** DATA válido: o PID responde; limpa silêncio e contagem de falhas. */

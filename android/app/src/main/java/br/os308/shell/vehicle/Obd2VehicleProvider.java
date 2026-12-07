@@ -708,7 +708,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 @Override public void trace(String cmd, String st, long ms, String raw) {
                     long end = Obd2VehicleProvider.this.clock.nowMs();
                     requestLog.add(cmd, end - ms, end, raw, st, connProtoId);
-                    if (real) android.util.Log.d(RAW_TAG, cmd + " " + st + " " + ms + "ms '" + raw + "'");
+                    if (real) android.util.Log.d(RAW_TAG, cmd + " " + st + " " + ms + "ms '"
+                            + (ObdRequestLog.isMode09(cmd) ? ObdRequestLog.mask(cmd, raw) : raw) + "'");   // modo 09 (calibração/ECU) não vai ao logcat
                 }
             });
         }
@@ -720,6 +721,49 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private volatile String connProtoId;
 
     public ObdRequestLog requestLog() { return requestLog; }
+
+    // ------------------------------------------------------------------ P2-06: identidade da sessão/conexão e perfil experimental
+    /** Identidade desta instância do provedor (reloadObd cria outra: a chave de uma conexão é (session, conn)). Não é dado pessoal. */
+    private final String sessionId = Long.toHexString(System.nanoTime() ^ (System.currentTimeMillis() << 20)).replaceAll("[^0-9a-f]", "");
+    private volatile int connSeq, connReinit;
+    private Boolean loggedCovered;
+
+    public String sessionId() { return sessionId; }
+
+    public int connectionId() { return connSeq; }
+
+    public int reinitSeq() { return connReinit; }
+
+    /** Fonte de velocidade (C1) para o perfil experimental; null = nenhuma. Não muda o comportamento com o perfil BASELINE. */
+    public void setSpeedSource(ObdSpeedSource src) { scheduler.setSpeedSource(src); }
+
+    /** Perfil experimental de carga mínima (padrão {@code BASELINE} = 0.7.0). Ignorado em replay. */
+    public void setProfile(ObdScheduler.Profile p) { scheduler.setProfile(p); }
+
+    /** Registra no logcat (captura de campo) cada transição de cobertura da velocidade; só em adaptador real. */
+    private void noteSpeedCoverage() {
+        Boolean c = scheduler.speedCovered();
+        if (c == null || c.equals(loggedCovered)) return;
+        loggedCovered = c;
+        java.util.List<ObdScheduler.SpeedEdge> es = scheduler.speedEdges();
+        if (es.isEmpty()) return;
+        ObdScheduler.SpeedEdge e = es.get(es.size() - 1);
+        android.util.Log.i(LOG_TAG, "obd_speed conn=" + connSeq + " covered=" + (e.covered ? 1 : 0) + " reason=" + e.reason
+                + " age_ms=" + e.ageMs);
+    }
+
+    /**
+     * Exportação limitada (P2-06) do anel de requisições + camadas + transições da velocidade, com identificadores
+     * mascarados. NÃO é histórico completo: o anel guarda {@link ObdRequestLog#CAP} comandos (a janela longa vem do logcat
+     * 308os.obdraw/308os.obd, que traz os mesmos marcadores de conexão). Sem E/S; o chamador grava o arquivo.
+     */
+    public String exportJson(String apk, String commit, long epochNowMs) {
+        return ObdExport.toJson(new ObdExport.Meta(apk, commit, scheduler.profile().id, sessionId,
+                replay ? "replay" : "desconhecida", replay, transport == null ? "none" : transport.kind(),
+                null, connSeq, connReinit, epochNowMs, clock.nowMs()),
+                requestLog.snapshot(), requestLog.total(), requestLog.dropped(), requestLog.cleared(), layers(),
+                scheduler.speedEdges(), scheduler.speedEdgesDropped());
+    }
 
     /**
      * Camadas separadas (transporte / ELM / protocolo / PID válido / sinal atual com idade). "Conectado" não é "ao vivo":
@@ -962,6 +1006,11 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         transport.open();
         sockOpen = true;
+        connSeq++;                                  // P2-06: uma conexão RFCOMM/TCP nova de verdade (ATZ/reinit NÃO sobem isto)
+        connReinit = 0;
+        requestLog.context(connSeq, 0);
+        android.util.Log.i(LOG_TAG, "obd_conn id=" + connSeq + " session=" + sessionId + " profile=" + scheduler.profile().id
+                + (replay ? " sim=1" : ""));
         if (!replay && cancelledByCall()) {   // chamada começou durante o connect: não segue para o ATZ
             closeTransport();
             throw new ObdException.Transport("chamada ativa: connect descartado", ObdCause.CANCELLED);
@@ -1051,6 +1100,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         recoveryUsed(clock.nowMs());
         link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, clock.nowMs());
         connProtoId = null;
+        connReinit++;
+        requestLog.context(connSeq, connReinit);
         requestLog.recovery(atzWhileDesync ? "reinit_desync_atz" : "reinit_adaptador");
         android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
                 + cooldown / 1000 + " s)");
@@ -1127,7 +1178,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 int extrasDone = 0, timeoutsInRow = 0;
                 for (int pid : scheduler.nextPass(passStart)) {
                     if (!replay && attempts > 0 && (cancelledByCall() || callNow())) { callAbort = true; break; }   // chamada começou no meio da passada
-                    boolean fast = scheduler.isFast(pid);
+                    boolean fast = scheduler.isPriority(pid);   // baseline: = rápido; perfil experimental: + PID vencido por idade
+                    if (!replay && pid == 0x0D) {   // P2-06: só no perfil experimental, e só com CAN real e válido (reavaliado a cada comando)
+                        boolean skip = scheduler.skipForSpeed(pid, clock.nowMs());
+                        noteSpeedCoverage();
+                        if (skip) continue;       // não é tentativa nem falha: continua devido na próxima fronteira
+                    }
                     // Deadline GLOBAL da passada, checado antes de CADA comando (inclusive os rápidos): nada novo é iniciado
                     // depois dele; o comando em curso nunca é interrompido (transação ELM ativa vai até o '>' ou o prazo dele).
                     if (!replay && attempts > 0 && clock.nowMs() - passStart >= ObdScheduler.PASS_DEADLINE_MS) break;
@@ -1137,7 +1193,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     String key = ObdGuard.cmdFor(pid);
                     String sig = Obd2Decoder.signalId(pid);
                     SignalBank.Level lv = scheduler.levelOf(pid);
-                    scheduler.attempted(pid);
+                    scheduler.attempted(pid, clock.nowMs());
                     attempts++;
                     ElmSession.Reply reply;
                     long c0 = clock.nowMs();
@@ -1282,6 +1338,48 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    /**
+     * Reteste curto 010C (P2-06): UMA leitura (lista fechada da guarda). Segue o MESMO caminho das passadas: métrica, banco de
+     * sinais e agendador (só 010C rejuvenesce; nenhum outro PID é renovado). {@code lastDataAt} só avança com DATA válido
+     * (o reteste sem resposta não prova ECU viva). Devolve true se houve DATA.
+     */
+    private boolean softRetest010C() {
+        final int pid = 0x0C;
+        String key = ObdGuard.cmdFor(pid);
+        String sig = Obd2Decoder.signalId(pid);
+        SignalBank.Level lv = scheduler.levelOf(pid);
+        requestLog.recovery("reteste_010C");
+        long c0 = clock.nowMs();
+        scheduler.attempted(pid, c0);
+        ElmSession.Reply r;
+        try {
+            r = session.send(key);
+        } catch (ObdException.Timeout ex) {
+            if (!ex.isNothingSent()) {
+                long t = clock.nowMs();
+                metrics.record(key, ObdPidMetrics.Outcome.TIMEOUT, t - c0, t);
+                scheduler.onTimeout(pid);
+                if (sig != null) bank.miss(sig, lv, t, SignalBank.Q_TIMEOUT, SignalBank.Origin.OBD);
+            }
+            android.util.Log.w(LOG_TAG, "reteste curto 010C sem resposta");
+            return false;
+        }
+        long tr = clock.nowMs();
+        Obd2Decoder.Value v = ElmSession.decodeReply(r);
+        if (v != null) {
+            metrics.record(key, ObdPidMetrics.Outcome.DATA, tr - c0, tr);
+            bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
+            scheduler.onData(pid, tr);
+            lastDataAt = tr;
+            publish(false);
+            return true;
+        }
+        metrics.record(key, ObdPidMetrics.outcomeOf(r.status), tr - c0, tr);
+        if (sig != null) bank.miss(sig, lv, tr, "NO DATA".equals(r.status) ? SignalBank.Q_NO_DATA : SignalBank.Q_ERROR, SignalBank.Origin.OBD);
+        scheduler.onNoData(pid, tr, ecuAlive(tr));
+        return false;
+    }
+
     /** Socket perdido/sem init: a próxima conexão tem direito a um reinit imediato (sem cooldown herdado). */
     private void onConnFailure() {
         connFailures++;
@@ -1307,18 +1405,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             // Campo 12-06: ECU lenta (DATA em 400-700 ms) soltava rajadas de NO DATA no prazo; motor girando há pouco =
             // um reteste curto (010C, leitura, lista fechada) antes do ATZ+busca de protocolo. Uma vez por sequência.
             softRetested = true;
-            try {
-                ElmSession.Reply r = session.send(ObdGuard.cmdFor(0x0C));
-                if (ElmSession.decodeReply(r) != null) {
-                    android.util.Log.i(LOG_TAG, "reteste curto 010C respondeu: sem reinit");
-                    lastDataAt = clock.nowMs();
-                    noDataPasses = 0;
-                    timeoutPasses = 0;
-                    softRetested = false;
-                    return;
-                }
-            } catch (ObdException.Timeout ex) {
-                android.util.Log.w(LOG_TAG, "reteste curto 010C sem resposta");
+            if (cancelledByCall() || callNow()) {   // chamada ativa: nenhuma escrita a mais (mesma regra do laço da passada)
+                softRetested = false;
+            } else if (softRetest010C()) {
+                android.util.Log.i(LOG_TAG, "reteste curto 010C respondeu: sem reinit");
+                noDataPasses = 0;
+                timeoutPasses = 0;
+                softRetested = false;
+                return;
             }
         }
         if (noDataPasses >= NO_DATA_PASSES_BEFORE_REINIT && reinitAllowed(now) && recoveryAllowed(now)) {

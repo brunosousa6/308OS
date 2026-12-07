@@ -1,0 +1,28 @@
+{
+"schema":"obd_export/1",
+"apk":"0.0.0-golden",
+"commit":"0000000",
+"profile":"can_010d_reduced",
+"session_id":"golden01",
+"connection_id":1,
+"reinit_seq":0,
+"provenance":"replay",
+"simulated":true,
+"transport":{"kind":"bt"},
+"window":{"start_mono_ms":1000,"end_mono_ms":5450,"export_mono_ms":6000,"start_epoch_ms":1799999995000,"end_epoch_ms":1799999999450,"export_epoch_ms":1800000000000},
+"coverage":{"ring_cap":64,"retained":10,"total":10,"dropped":0,"cleared":0,"complete":true,"note":"anel de 64 comandos, nao e historico completo; janela longa = logcat"},
+"layers":{"level":"ao_vivo","transport_open":true,"elm_responding":true,"protocol_confirmed":true,"live":true,"valid_pids":4,"last_valid_age_ms":450},
+"transactions":[
+{"seq":1,"t_mono":1000,"conn":1,"reinit":0,"cmd":"ATZ","cls":"OK","ms":400},
+{"seq":2,"t_mono":1450,"conn":1,"reinit":0,"cmd":"ATDPN","cls":"OK","ms":400},
+{"seq":3,"t_mono":1900,"conn":1,"reinit":0,"cmd":"010C","cls":"DATA","ms":400},
+{"seq":4,"t_mono":2350,"conn":1,"reinit":0,"cmd":"010D","cls":"DATA","ms":400},
+{"seq":5,"t_mono":2800,"conn":1,"reinit":0,"cmd":"010B","cls":"DATA","ms":400},
+{"seq":6,"t_mono":3250,"conn":1,"reinit":0,"cmd":"0105","cls":"DATA","ms":400},
+{"seq":7,"t_mono":3700,"conn":1,"reinit":0,"cmd":"010C","cls":"DATA","ms":400},
+{"seq":8,"t_mono":4150,"conn":1,"reinit":0,"cmd":"010B","cls":"DATA","ms":400},
+{"seq":9,"t_mono":4600,"conn":1,"reinit":0,"cmd":"010C","cls":"NO DATA","ms":400},
+{"seq":10,"t_mono":5050,"conn":1,"reinit":0,"cmd":"010D","cls":"DATA","ms":400}],
+"speed":{"profile":"can_010d_reduced","edges_dropped":0,"edges":[{"t_mono":1900,"covered":false,"age_ms":-1,"reason":"sem_amostra"},{"t_mono":3000,"covered":true,"age_ms":120,"reason":"valida"}]},
+"masking":"sem resposta bruta; transporte so tipo; sem MAC/host/VIN"
+}

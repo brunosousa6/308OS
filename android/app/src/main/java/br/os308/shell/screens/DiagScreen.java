@@ -16,6 +16,9 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.NwdCanProvider;
+import br.os308.shell.vehicle.Obd2VehicleProvider;
+import br.os308.shell.vehicle.ObdLayers;
+import br.os308.shell.vehicle.ObdRequestLog;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.VehicleApi;
@@ -30,7 +33,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class DiagScreen extends Screen {
     private VehicleInteractiveView top;
-    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn;
+    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg;
     private boolean showDefaults;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -57,6 +60,14 @@ public final class DiagScreen extends Screen {
         info.addView(ui.title("Fontes de dados (308 Vehicle API)"));
         providers = ui.label("");
         info.addView(providers, ui.margins(ui.matchW(), 0, 6, 0, 12));
+        info.addView(ui.title("OBD-II (camadas · anel de requisições)"));
+        obdDiag = ui.label("");
+        info.addView(obdDiag, ui.margins(ui.matchW(), 0, 6, 0, 6));
+        LinearLayout oacts = ui.row();
+        oacts.addView(ui.button("Exportar OBD (JSON)", false, v -> exportObd()), Ui.weight(1));
+        info.addView(oacts, ui.matchW());
+        obdMsg = ui.label("");
+        info.addView(obdMsg, ui.margins(ui.matchW(), 0, 4, 0, 12));
         LinearLayout acts = ui.row();
         acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
         if (BuildConfig.SIM_PANEL) acts.addView(ui.button("Painel SIMULADO", false, v -> host.show("simpanel")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
@@ -83,6 +94,61 @@ public final class DiagScreen extends Screen {
         sv.addView(info);
         root.addView(sv, Ui.weight(1.3f));
         return root;
+    }
+
+    private static Obd2VehicleProvider obdProvider() {
+        for (VehicleProvider vp : VehicleApi.get().providers()) if (vp instanceof Obd2VehicleProvider) return (Obd2VehicleProvider) vp;
+        return null;
+    }
+
+    /** Camadas (conectado != ao vivo) e resumo do anel, com as perdas declaradas. Nada de E/S; o JSON só é montado no botão. */
+    private void refreshObd() {
+        Obd2VehicleProvider o = obdProvider();
+        if (o == null || o.transport() == null) {
+            obdDiag.setText("OBD-II sem adaptador configurado (nenhuma camada ativa).");
+            return;
+        }
+        ObdLayers l = o.layers();
+        ObdRequestLog rl = o.requestLog();
+        StringBuilder b = new StringBuilder();
+        b.append("Camada: ").append(l.level()).append(" · protocolo ").append(l.protocolId == null ? "não confirmado" : l.protocolId)
+                .append(" · PIDs válidos ").append(l.validPids).append(" · último dado há ")
+                .append(l.lastValidAgeMs < 0 ? "—" : (l.lastValidAgeMs / 1000) + " s").append('\n');
+        b.append("Anel: ").append(rl.size()).append('/').append(ObdRequestLog.CAP).append(" · total ").append(rl.total())
+                .append(" · descartados ").append(rl.dropped()).append(rl.cleared() > 0 ? " · apagados " + rl.cleared() : "")
+                .append(" (não é histórico completo)\n");
+        b.append("Conexão #").append(o.connectionId()).append(" · reinit ").append(o.reinitSeq()).append(" · perfil ")
+                .append(o.scheduler().profile().id);
+        Boolean cov = o.scheduler().speedCovered();
+        if (cov != null) b.append(" · velocidade ").append(cov ? "do CAN (010D reduzido)" : "do OBD (010D ativo)");
+        if (o.isSimulated()) b.append(" · SIMULADO");
+        obdDiag.setText(b.toString());
+    }
+
+    /** Grava o JSON limitado e mascarado em getExternalFilesDir/obd (sem permissão nova). Fora da UI thread. */
+    private void exportObd() {
+        final Obd2VehicleProvider o = obdProvider();
+        if (o == null || o.transport() == null) { obdMsg.setText("Sem provedor OBD para exportar."); return; }
+        final java.io.File dir0 = host.getExternalFilesDir(null);
+        if (dir0 == null) { obdMsg.setText("Sem armazenamento do app para exportar."); return; }
+        final String json = o.exportJson(BuildConfig.VERSION_NAME, BuildConfig.GIT_SHA, System.currentTimeMillis());
+        Thread t = new Thread(() -> {
+            String msg;
+            try {
+                java.io.File dir = new java.io.File(dir0, "obd");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("não criou a pasta obd");
+                java.io.File f = new java.io.File(dir, "obd_export_" + System.currentTimeMillis() + ".json");
+                java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                try { out.write(json.getBytes("UTF-8")); } finally { out.close(); }
+                msg = "Exportado: obd/" + f.getName() + " (" + json.length() + " B; anel limitado, sem resposta bruta/MAC)";
+            } catch (java.io.IOException | RuntimeException e) {
+                msg = "Falha ao exportar: " + e.getClass().getSimpleName();
+            }
+            final String m = msg;
+            host.runOnUiThread(() -> obdMsg.setText(m));
+        }, "obd-export");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static String num(Float f, int d, String unit) { return f == null ? "—" : Ui.fmt(f, d) + (unit.isEmpty() ? "" : " " + unit); }
@@ -118,6 +184,7 @@ public final class DiagScreen extends Screen {
     @Override
     public void onVehicle(VehicleSnapshot s) {
         refreshDump();
+        refreshObd();
         // carroceria (portas/ré/luzes/sensores): snapshot do CAN mesmo com o OBD-II ativo; motor/viagem: modelo único (BoardModel)
         VehicleSnapshot b = VehicleApi.get().bodyOr(s);
         top.setBodyState(VehicleBodyState.fromSnapshot(b));

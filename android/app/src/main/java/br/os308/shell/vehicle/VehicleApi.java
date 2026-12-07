@@ -137,6 +137,7 @@ public final class VehicleApi {
         providers.add(new TwinReplayProvider("short_trip"));   // Digital Twin: replay SIMULADO do cenário curto
         Obd2VehicleProvider obd0 = new Obd2VehicleProvider();
         obd0.setUpdateListener(obdUpdate);
+        obd0.setSpeedSource(obdSpeedSource);   // P2-06: só tem efeito com o perfil experimental (padrão BASELINE)
         providers.add(obd0);
         providers.add(new NwdVehicleProvider());
         providers.add(nwdCan);                                 // NWD CAN, somente leitura: só liga se o usuário escolher (ADR-006)
@@ -233,6 +234,7 @@ public final class VehicleApi {
         }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
+        fresh.setSpeedSource(obdSpeedSource);   // P2-06
         old.setUpdateListener(null);
         providers.set(idx, fresh);
         if (active == old) active = fresh.status() == VehicleProvider.Status.AVAILABLE ? fresh : none;
@@ -324,6 +326,11 @@ public final class VehicleApi {
     public VehicleSnapshot lastObd() { return active instanceof Obd2VehicleProvider ? last : lastObd; }
 
     private volatile VehicleSnapshot lastCan;
+
+    /** P2-06: velocidade CAN (C1) entregue ao scheduler OBD sem expor classes NWD. */
+    private final ObdSpeedSource obdSpeedSource = new ObdSpeedSource() {
+        @Override public SpeedSample speed() { return speedSample(); }
+    };
 
     /** Último snapshot do NWD CAN: o da fonte ativa se ela for o CAN; senão o da leitura em paralelo (ou null). */
     /**

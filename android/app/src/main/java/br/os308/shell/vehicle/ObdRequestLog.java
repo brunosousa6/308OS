@@ -17,8 +17,14 @@ public final class ObdRequestLog {
     public static final class Entry {
         public final String cmd, cls, raw, protocol, recovery;
         public final long startMs, endMs;
+        /** P2-06: ordinal global (1 = primeiro já registrado), conexão RFCOMM e sequência de reinit vigentes ao registrar (0 = não informado). */
+        public final long seq;
+        public final int conn, reinit;
 
-        Entry(String cmd, long startMs, long endMs, String raw, String cls, String protocol, String recovery) {
+        Entry(String cmd, long startMs, long endMs, String raw, String cls, String protocol, String recovery, long seq, int conn, int reinit) {
+            this.seq = seq;
+            this.conn = conn;
+            this.reinit = reinit;
             this.cmd = cmd;
             this.startMs = startMs;
             this.endMs = endMs;
@@ -38,8 +44,15 @@ public final class ObdRequestLog {
 
     private final Entry[] ring = new Entry[CAP];
     private int head, size;
-    private long total;
+    private long total, cleared;
+    private int conn, reinit;
     private String pendingRecovery;
+
+    /** Contexto aplicado às próximas entradas (P2-06): conexão RFCOMM (sobe a cada transport.open) e reinit do adaptador. */
+    public synchronized void context(int conn, int reinit) {
+        this.conn = conn;
+        this.reinit = reinit;
+    }
 
     /** Texto seguro para log: só ASCII imprimível, quebras de linha viram '|', com teto. */
     public static String sanitize(String raw) {
@@ -92,7 +105,8 @@ public final class ObdRequestLog {
     public synchronized void recovery(String reason) { pendingRecovery = reason; }
 
     public synchronized void add(String cmd, long startMs, long endMs, String raw, String cls, String protocol) {
-        Entry e = new Entry(cmd, startMs, endMs, mask(cmd, raw), cls, protocol == null ? "-" : protocol, pendingRecovery);
+        Entry e = new Entry(cmd, startMs, endMs, mask(cmd, raw), cls, protocol == null ? "-" : protocol, pendingRecovery,
+                total + 1, conn, reinit);
         pendingRecovery = null;
         ring[(head + size) % CAP] = e;
         if (size < CAP) size++;
@@ -112,7 +126,14 @@ public final class ObdRequestLog {
     /** Total já registrado (inclui os que o anel descartou). */
     public synchronized long total() { return total; }
 
+    /** Entradas que o anel descartou por estar cheio (NÃO inclui as apagadas por {@link #clear()}). */
+    public synchronized long dropped() { return total - cleared - size; }
+
+    /** Entradas apagadas por {@link #clear()} (perda declarada, distinta do descarte por teto). */
+    public synchronized long cleared() { return cleared; }
+
     public synchronized void clear() {
+        cleared += size;
         head = 0;
         size = 0;
         pendingRecovery = null;
