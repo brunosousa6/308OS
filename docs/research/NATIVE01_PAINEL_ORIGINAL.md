@@ -1,0 +1,67 @@
+# NATIVE-01 — painel original do carro: hora e "tela superior" (evidência estática, offline)
+
+Data: 2026-12-07. Somente análise local (sem ADB, sem UART, sem rede). Escopo: APKs NWD extraídos e relatórios existentes; não repete `NWD_TRIPINFO_RE.md` / `NWD_CANSETTING_RE_2.md` (citados).
+Classes: **C** = confirmado (manifest/código/dumpsys/log de campo), **P** = provável, **N** = não verificado.
+
+Abreviações de caminho (todos no repositório, fora do Git quando em `diagnostics/`):
+- `J/` = `diagnostics/nwd_re/session_20261127_121524_full/jadx/`; `RAW/` = `diagnostics/nwd_re/session_20261127_121524_full/raw/<pacote>.json` (manifest-inspect do toolkit: `inspect.manifest.components`, `exported_effective`).
+- `PK/` = `diagnostics/session_20261127_121524_full/packages/` (dumpsys do aparelho real; tabela de resolução).
+- APKs: `diagnostics/session_20261127_175531/apks/*.apk`; o `can.setting` em uso é `firmware/extracted/S212101/carconfig/app/.app/CanAllInOne.apk` (`NWD_CANSETTING_RE_2.md:8`).
+- Para regenerar recursos: `tools\bin\apktool.cmd d -s -f -o <pasta-fora-do-git> <apk>` (usado só para `res/xml/headers_menus_peugeot.xml` e `assets/UiName.ini`).
+
+## 1. Conclusão
+
+1. **Hora (relógio do Android da central)**: o handler existe e é exportado: `com.android.settings/.Settings$DateTimeSettingsActivity` (C). É o mesmo destino que o próprio launcher da NWD abre ao tocar no calendário (C).
+2. **Nenhum APK NWD analisado tem página de relógio/hora do carro para este Peugeot** (C no escopo grepado): o menu Peugeot/Raise do `can.setting` não traz item de hora (§3.2); `feature_cartime_settings` existe só em `headers_menus_besturn.xml` e `headers_menus_mazda.xml`; `car.setting` não tem string/asset de relógio (§3.1). **Se o relógio do painel do carro segue o do Android: N** (não há código que envie a hora do Android à caixa Raise Peugeot).
+3. **"Tela superior"**: **não há evidência estática que a identifique** (N). Candidatos reais, em ordem de plausibilidade: (a) aba **Central** do `com.nwd.can.setting` (cor do painel/instrumentos, idioma "aparece no painel", unidades, luz ambiente, travas): é o único menu do carro Peugeot que fala com o painel de instrumentos; (b) `com.android.car.setting` (ajustes da central NWD: brilho/desligar tela, áudio, volante, navegação), que **não** é "ajustes do carro" apesar de `SettingsScreen.java:218` rotulá-lo "Ajustes do veículo (NWD)"; (c) `Settings$DisplaySettingsActivity` do Android. A identificação final é **ensaio físico** (aceite físico do NATIVE-01), e o app deve oferecê-los como entradas separadas e rotuladas, sem presumir qual é.
+4. **`Apps.CAR_SETTING` não é o menu do carro.** O botão "Ir para ajustes do carro" de dentro do `car.setting` (`GotoCarSet`) aponta para `com.nwd.can.setting.ui.common.AliosCarSettingActivity`, que **não existe** neste `can.setting` (0 em manifest e fontes; 0 em `PK/dumpsys_com.nwd.can.setting.txt`), então essa ponte da NWD provavelmente falha nesta ROM (P; falha de `startActivity` não vista em log).
+
+## 2. Recomendação de ComponentName (primário + fallback + ausência)
+
+| Entrada no Shell | Primário | Fallback ordenado | Se ausente |
+|---|---|---|---|
+| **Hora e data (Android)** | `ComponentName("com.android.settings", "com.android.settings.Settings$DateTimeSettingsActivity")`, `Intent.ACTION_MAIN` + `CATEGORY_LAUNCHER` + `FLAG_ACTIVITY_NEW_TASK` (idêntico a `J/com.android.launcher/sources/com/visualframe/calendarwidget/CalendarWidget.java:142-147`) | 1) `new Intent("android.settings.DATE_SETTINGS")` conferido com `resolveActivity` (filtro registrado no aparelho: `PK/dumpsys_com.android.settings.txt:1419-1421`); 2) `Settings.ACTION_SETTINGS` (já usado em `SettingsScreen.java:217`) com aviso "abra Data e hora manualmente" | Toast claro "Ajuste de hora não encontrado neste sistema" e **não** abrir outra tela em silêncio |
+| **Painel/Central do carro (NWD CAN)** | `getLaunchIntentForPackage("com.nwd.can.setting")` → `com.nwd.can.setting.ui.MainActivity` (MAIN/LAUNCHER, `launchMode=singleTask`; `J/com.nwd.can.setting/resources/AndroidManifest.xml:53-58`; `Apps.NWD_CAN`) | 1) `ComponentName("com.nwd.can.setting","com.nwd.can.setting.ui.MainActivity")` explícito; 2) nada além disso (ver §4 sobre `FragmentActivity`) | Toast "Menu do carro (NWD CAN) não instalado: `<pacote>`" (já é o texto de `Apps.launch`, `Apps.java:43`) |
+| **Tela/brilho e ajustes da central NWD** | `ComponentName("com.android.car.setting","com.android.car.setting.home_horizontalActivity")` = `Apps.CAR_SETTING` (MAIN/LAUNCHER, exported efetivo; `RAW/com.android.car.setting.json`; **abriu com sucesso no campo**, ver §3.1) | `new Intent("android.settings.DISPLAY_SETTINGS")` com `resolveActivity` (`Settings$DisplaySettingsActivity`, ações `android.settings.DISPLAY_SETTINGS` e `com.android.settings.DISPLAY_SETTINGS`; `RAW/com.android.settings.json`) | Toast e mantém só a entrada que resolveu |
+
+Regras de lançamento: sempre `resolveActivity`/`getLaunchIntentForPackage` antes; capturar `ActivityNotFoundException` e `SecurityException` (`Apps.start` já faz, `Apps.java:50-60`); não abrir nenhuma tela alternativa sem o usuário escolher; abrir o menu **não** autoriza alterar nada.
+
+## 3. Evidência por candidato (exported, intent-filter, extras, pré-condições, retorno)
+
+### 3.1 `com.android.car.setting` (ajustes da central NWD; `Apps.CAR_SETTING`)
+- Manifest: pacote `com.android.car.setting`, v1.0.1.3, `sharedUserId=com.android.settings`, targetSdk 19 (`RAW/com.android.car.setting.json`, `inspect.manifest`). Componentes: `home_horizontalActivity` (MAIN/LAUNCHER, `exported=null`, intent-filter ⇒ exportado efetivo) e `com.visualframe.carsetting.ZtxzActivity` (sem filtro ⇒ **não exportada**) (C).
+- Extras exigidos: nenhum (C: lançamento sem extras funcionou).
+- **Campo (C):** `diagnostics/session_20261206_101445/logcat_campo_0_5_3.txt:41744-41745`: `START u0 {act=MAIN cat=[LAUNCHER] flg=0x10200000 cmp=com.android.car.setting/.home_horizontalActivity} from uid 10060` (uid 10060 = `br.os308.shell`, `:2089`) e início do processo; `:41746-41760` mostra `NameNotFoundException: com.nwd.thememall` impresso por `NwdMultiWindowManager.<init>` (tratado: `printStackTrace`, não derruba o `onCreate`; P de que a tela apareceu, pois não há captura de tela).
+- Conteúdo: telas de `visualframe/carsetting/`: `BackLightSetting`, `AudioSetting`, `SteerWheelSetting`, `NavigationSetting`, `SystemInfo`, `SystemUpdater`, `FactorySetting`, `GSensorSetting`... (listagem de `J/com.android.car.setting/sources/com/visualframe/carsetting/`). `assets/UiName.ini` traz `[backlight_setting]` com `screenoff_time` (0/30/60/120/300/600) (C, apktool).
+- **Sem relógio:** busca `hora|relógio|fuso|data|calend` em `res/values-pt/strings.xml` = 0; `time|date|clock` em `assets/home_horizontal.dat` = 0; `startActivity` do app só vai a `nwd.can.setting`, `nwd.audioset`, `nwd.android.toolsmanager`, `nwd.factory.setting`, `nwd.hicar.app`, GPS etc. (`BaseInterface.java:1312-1344`, `DefaultSetting.java:311`, `FactorySetting.java:75`, `BaseLogic.java:82-90` em `J/com.android.car.setting/sources/com/visualframe/...`). A constante `SourceConstant.CLASS_DATATIME_SETTING = "com.android.settings.Settings$DateTimeSettingsActivity"` (`.../com/nwd/kernel/source/SourceConstant.java:68,121`) existe mas o `car.setting` não a usa (só o launcher, §3.3).
+- Retorno: `launchMode=singleTask`; volta pelo Back/Home físico ou pelo ícone do Shell na recents. O Shell não tem como "fechar" o app (C). Botão de voltar na tela do `car.setting`: **N**.
+- Ponte `GotoCarSet`/`GotoCarFunc` → `AliosCarSettingActivity`/`AliosCarFunctionActivity` em `can.setting` (`BaseInterface.java:1314-1326`): classes ausentes (ver §1.4). **Não usar.**
+
+### 3.2 `com.nwd.can.setting` (menu do carro, caixa Raise Peugeot)
+- Manifest `J/com.nwd.can.setting/resources/AndroidManifest.xml`: `MainActivity` (`:53-58`, MAIN/LAUNCHER, singleTask), `FragmentActivity` (`:74-79`, action `android.intent.action.startFragmentActivity`, DEFAULT, singleTask), `CanService` exportado sem permissão (`:36-41`); nenhum componente declara permissão (`NWD_CANSETTING_RE_2.md:39`). `sharedUserId=android.uid.system`.
+- Menu Peugeot (`res/xml/headers_menus_peugeot.xml`, apktool): Viagem (`TripFragment`), **Central** (`CentralSettingFragment`), Velocidade (`SpeedFrgment`), Teclas (`PanelKeyFragment`), AMP, TPMS, Diagnóstico, Versão, A/C, 360, CD. **Nenhum item de hora.** Itens da Central no código Peugeot (`J/com.nwd.can.setting/sources/com/nwd/can/service/impl/carcase/peugeot_3008/raise/CanManager.java:156-194`): `mMeter_MeterColor` (cor do painel), `mUser_LanguageSetting` (string `array_language_meter_popup` = "Aparece no painel"), `mUnit_Temp/Oil`, `mLamp_AmbientLighting`, `mLight_GoHomeTime/WelcomeLampTime` (tempos de luz, não relógio), travas e assistências. O parser Raise é `RAISE_FD` (`CanManager.java:219`).
+- Hora do carro: `grep` de `clock|time` em `peugeot_3008/raise/*` só acha os tempos de luz (`CanManager.java:169-172`, `CanProtocalUtil.java:389,401,720-721`); nenhum emissor de hora à caixa nos caminhos Peugeot/comum Raise (`RaiseCommonCanProtocalUtil`, `CommonProtocalManager`; `Calendar` só em `porsche/hiworld` e `service/util/DateUtil.java`). `MENU_TIME_SETTING="feature_cartime_settings"` (`service/abs/AbsParams.java:80`) só é usado nos menus `besturn` e `mazda`. (C no escopo; **o carro pode mostrar hora por outra via: N**.)
+- **Deep link por aba não é confiável**: o extra `idkey` é lido (`MainActivity`) mas `SettingFragment.initDefaultPage` termina com `setCurrentItem(tpmsViewPosition)` incondicional (`NWD_CANSETTING_RE_2.md:44`). Qual aba abre primeiro: N.
+- **Pré-condição / efeito colateral (P):** `CentralSettingFragment.onResume` (`.../setting/ui/common/fragment/CentralSettingFragment.java:171-185`) agenda `sendEmptyMessageDelayed(10,100)`; o handler chama `mCanSettingController.queryInfo(0)` (`:95`). O mapeamento de `queryInfo(0)` para o quadro enviado à caixa não foi decodificado aqui (N); trate a abertura da Central como **a NWD possivelmente escrevendo uma consulta 0x8F na UART**, iniciada pelo usuário no app da NWD (análogo à aba de Viagem, `NWD_CANSETTING_RE_2.md:20-26`). Isso é a NWD, não o Shell; o Shell só inicia a Activity.
+- Retorno: singleTask; Back/Home. Se `can.help` ou `mycar` forem usados para reiniciar o `can.setting`, não fazem parte deste caminho.
+
+### 3.3 `com.android.settings` (Android 7.1.1, `sharedUserId=android.uid.system`)
+- `Settings$DateTimeSettingsActivity`: exportada efetiva, sem permissão; ações `android.settings.DATE_SETTINGS`, `MAIN`, `QUICK_CLOCK`, `com.android.settings.action.SETTINGS` (`RAW/com.android.settings.json`; `PK/dumpsys_com.android.settings.txt:132,471,1053,1419-1421`). `DateTimeSettingsSetupWizard` também exportada (não usar).
+- Precedente da própria NWD: `J/com.android.launcher/sources/com/visualframe/calendarwidget/CalendarWidget.java:139-150`: `setClassName("com.android.settings", CLASS_DATATIME_SETTING)`, `addFlags(0x10000000 = FLAG_ACTIVITY_NEW_TASK; DeviceState.java:18)`, `MAIN` + `LAUNCHER`; falha só vira `Log.d("start setting error.")`.
+- `Settings$DisplaySettingsActivity`: exportada, ações `android.settings.DISPLAY_SETTINGS` / `com.android.settings.DISPLAY_SETTINGS` (`RAW/com.android.settings.json`).
+- Extras: nenhum. Pré-condição: o ajuste de hora na central pode ser sobrescrito por GPS/rede (`auto_time`); N se esta ROM força isso.
+
+## 4. O que NÃO usar como acesso padrão
+- `com.nwd.can.setting/.ui.FragmentActivity` com `fragmentclass=...`: existe (C, `J/.../ui/FragmentActivity.java:28-29,86-103`, exportado por ter intent-filter), mas **nunca com `TripFragment`** (dispara 0x8F, `NWD_CANSETTING_RE_2.md:43`) e não é necessário para chegar à Central (MainActivity já lista as abas). Se um dia for habilitado para `CentralSettingFragment`: opção avançada, desligada, só após ensaio físico; efeito de foco/`ACTION_CLOSE_AC` não medido (N).
+- `ZtxzActivity` (não exportada), `AliosCar*Activity` (ausentes), `com.nwd.factory.setting` (login de fábrica), `ResetConfigReceiver` (reset de fábrica; `NWD_CANSETTING_RE_2.md:110`), `DateTimeSettingsSetupWizard`.
+- Não remover, substituir nem desabilitar apps NWD (instrução NATIVE-01 item 4). Nada aqui envia comandos ao MCU/caixa a partir do 308 OS; ADR-004/ADR-006 intactos.
+
+## 5. Teste offline sugerido (para a UI, sem hardware)
+- Função pura `resolveNative(PackageManager)` testada com fake: (i) componente presente → intent explícito; (ii) ausente + ação resolve → fallback; (iii) nada resolve → mensagem e **sem** `startActivity`. Verificar que o `ComponentName` não é substituído silenciosamente por outro app.
+
+## 6. Lacunas exatas (arquivo que falta / não verificado)
+1. **Qual menu é a "tela superior" do carro**: sem evidência estática; precisa do ensaio físico (abrir os 3 caminhos e registrar o que aparece; foto).
+2. **Hora do painel do carro segue o Android?** Não há emissor de hora no caminho Peugeot/Raise. Falta evidência de campo (mudar a hora do Android e ver o painel) ou o `system/app/CanAllInOne.apk` (hash diferente do em uso, não analisado; `NWD_CANSETTING_RE_2.md:8`).
+3. `queryInfo(0)` da Central: decodificar o quadro correspondente em `peugeot_3008/raise/CanManager.java` (linhas ~114-190, `queryInfo`) antes de afirmar se há escrita 0x8F.
+4. Aba padrão de `can.setting` `MainActivity` e botão voltar em `car.setting`: N.
+5. Manifest do `car.setting` completo no jadx (`J/com.android.car.setting/resources` vazio): usado `RAW/*.json` e apktool.

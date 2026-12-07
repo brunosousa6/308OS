@@ -1,5 +1,7 @@
 # Estabilidade do ELM327 — análise da sessão de campo 2026-12-06
 
+> **Correção 2026-12-07 (STAB-00):** a expectativa de `A6` (CAN 11 bit) e a sugestão de fixar `ATSP6`/`ATSPA6` em H1 estão **superadas**. Em campo (07/12, 0.6.2, `diagnostics/session_20261207_field062/RESULTADOS.md`, C-00e) o `ATDPN` após o 1º DATA retornou **`A5`** = seleção automática do protocolo 5 (ISO 14230-4 KWP fast init), não CAN. É 1 de 3 conexões planejadas: não fixar protocolo; `obd_fixed_proto` segue desligado. O texto abaixo é mantido como histórico.
+
 Dados: `docs/research/ELM_TIMELINE_20261206.md` (agregados gerados por `tools/field_timeline.py`; o CSV por transação fica em `diagnostics/session_20261206_101445/elm_timeline.csv`, fora do Git).
 
 ## Fatos (confirmados nos logs)

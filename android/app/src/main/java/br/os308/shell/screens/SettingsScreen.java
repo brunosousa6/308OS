@@ -215,8 +215,13 @@ public final class SettingsScreen extends Screen {
         right.addView(ui.button("Perfis (quem dirige)", true, v -> host.show("profiles")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Definir 308 OS como tela inicial", true, v -> Apps.start(host, new Intent(Settings.ACTION_HOME_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Configurações do Android", false, v -> Apps.start(host, new Intent(Settings.ACTION_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(ui.button("Ajustes do veículo (NWD)", false, v -> Apps.launch(host, Apps.CAR_SETTING)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Áudio do sistema (NWD)", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        // NATIVE-01: configurações originais, entradas separadas e rotuladas (docs/research/NATIVE01_PAINEL_ORIGINAL.md)
+        right.addView(ui.title("Configurações originais do carro"), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        for (br.os308.shell.core.NativeSettings.Entry e : br.os308.shell.core.NativeSettings.ALL) {
+            right.addView(ui.button(e.label, false, v -> br.os308.shell.core.NativeSettings.open(host, e)), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        }
+        right.addView(ui.label("Abre o menu original; volte pelo botão Início. Nada é alterado automaticamente."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(ui.title("Configurações (backup)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         right.addView(ui.button("Exportar configurações", false, v -> exportSettings()), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Importar o backup mais recente", false, v -> importSettings()), ui.margins(ui.matchW(), 0, 8, 0, 0));

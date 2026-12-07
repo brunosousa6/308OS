@@ -1,0 +1,11 @@
+Leia integralmente 308OS_PACOTE_CLAUDE_2026-12-07/308OS_INSTRUCOES_CLAUDE_ESTABILIZACAO.md e use os anexos do mesmo diretório conforme as etapas. Se a pasta estiver em outro caminho, localize o arquivo pelo nome antes de começar.
+
+Execute o pacote até concluir todo o trabalho autorizado que puder ser feito offline. O objetivo é estabilizar o APP do 308 OS: dados confiáveis, histórico por viagem, áudio, volante, painel original do carro e Android Auto minimizado/dividido. A próxima visita deve focar o app. Não avance para ROM.
+
+Recupere o estado e preserve tudo que já está em andamento. Compare o HEAD atual com a base revisada 1f1526e54c1cdad97fee5f6414c7f965f618d9eb; não reimplemente correções já comprovadas. Use os agentes e skills locais existentes, principal Opus medium, Sonnet para implementação/RE/revisão e Haiku para tarefas delimitadas de triagem e testes, com no máximo três subagentes simultâneos. Verifique modelos e esforços realmente aplicados.
+
+Comece por STAB-00, DATA-01 e TRIP-01. Uma pendência de campo não deve paralisar as outras frentes. Preserve a UI aprovada, os aplicativos NWD e as guardas existentes. A eventual consulta CAN ativa exige a proposta específica descrita no CAN-02; não contorne a proibição atual de 0x8F.
+
+Faça as correções, testes pertinentes, revisão independente e gates de integração; gere o APK candidato identificado por versão/commit/SHA-256, verifique o retorno e prepare o roteiro de visita. Respeite o CLAUDE.md vigente para commits/push, sem configurações globais novas nem operações físicas fora da autorização da sessão.
+
+Atualize STATUS.md, SESSION_HANDOFF.md, TASKS.md e docs/STATE_MATRIX.md. No fim, entregue um resumo simples do que foi corrigido, do que ainda é hipótese, dos testes executados e do que falta validar no carro. Não termine apenas com um plano ou uma pergunta genérica sobre continuar.
