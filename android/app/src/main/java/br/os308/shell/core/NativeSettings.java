@@ -23,6 +23,8 @@ public final class NativeSettings {
         static Target component(String pkg, String cls) { return new Target(pkg, cls, null, null); }
         static Target launcher(String pkg) { return new Target(pkg, null, null, null); }
         static Target action(String action, String note) { return new Target(null, null, action, note); }
+        /** Ação implícita do Android (sem pacote): nunca é o painel/menu da NWD. */
+        public boolean isAndroidFallback() { return pkg == null && action != null; }
         public boolean isLauncher() { return pkg != null && cls == null && action == null; }
         @Override public String toString() { return action != null ? action : (cls != null ? pkg + "/" + cls : pkg); }
     }
@@ -34,7 +36,7 @@ public final class NativeSettings {
     }
 
     /** Hora e data do Android (o próprio launcher da NWD abre este componente). Último recurso: Configurações, com aviso. */
-    public static final Entry CLOCK = new Entry("clock", "Hora e data", "Ajuste de hora não encontrado neste sistema",
+    public static final Entry CLOCK = new Entry("clock", "Hora da central (Android)", "Ajuste de hora não encontrado neste sistema",
             Target.component("com.android.settings", "com.android.settings.Settings$DateTimeSettingsActivity"),
             Target.action("android.settings.DATE_SETTINGS", null),
             Target.action(android.provider.Settings.ACTION_SETTINGS, "Abra \"Data e hora\" nas Configurações"));
@@ -46,7 +48,7 @@ public final class NativeSettings {
     public static final Entry HEADUNIT = new Entry("headunit", "Tela e ajustes da central (NWD)", "Ajustes da central NWD não encontrados",
             Target.component(Apps.CAR_SETTING, "com.android.car.setting.home_horizontalActivity"),
             Target.launcher(Apps.CAR_SETTING),
-            Target.action("android.settings.DISPLAY_SETTINGS", null));
+            Target.action("android.settings.DISPLAY_SETTINGS", "Tela do Android: não é o painel NWD"));
 
     public static final Entry[] ALL = {CLOCK, CAR, HEADUNIT};
 

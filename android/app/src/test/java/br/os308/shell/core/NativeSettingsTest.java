@@ -46,4 +46,26 @@ public class NativeSettingsTest {
             for (NativeSettings.Target t : e.targets)
                 assertFalse(String.valueOf(t.cls).contains("FragmentActivity"));
     }
+
+    @Test public void clockLabelSaysAndroidClock() {
+        assertEquals("Hora da central (Android)", NativeSettings.CLOCK.label);
+    }
+
+    @Test public void headunitDisplayFallbackIsDeclaredNotNwdPanel() {
+        NativeSettings.Target t = NativeSettings.pick(NativeSettings.HEADUNIT, only("android.settings.DISPLAY_SETTINGS"));
+        assertTrue(t.isAndroidFallback());
+        assertNotNull(t.note);
+        assertTrue(t.note, t.note.contains("não é o painel NWD"));
+    }
+
+    @Test public void androidFallbackNeverPresentedAsNwdPanel() {
+        for (NativeSettings.Entry e : NativeSettings.ALL)
+            for (NativeSettings.Target t : e.targets)
+                if (t.isAndroidFallback()) {
+                    boolean generic = t.toString().equals("android.settings.SETTINGS") || t.toString().equals("android.settings.DISPLAY_SETTINGS");
+                    if (generic) assertNotNull(e.id + " " + t, t.note);
+                    assertFalse(e.id + " " + t, String.valueOf(t.note).toLowerCase().contains("painel nwd") && !t.note.contains("não é o painel NWD"));
+                }
+        for (NativeSettings.Target t : NativeSettings.CAR.targets) assertFalse(t.isAndroidFallback());
+    }
 }
