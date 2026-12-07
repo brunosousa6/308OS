@@ -193,6 +193,7 @@ public final class BoardFeed {
         long mono = MonoClock.ELAPSED.nowMs();   // durações/integração: nunca o horário civil (muda por GPS/NTP, DATA-01)
         if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
         model.update(now, mono, s, obd, can);
+        if (CanLatencyProbe.on) CanLatencyProbe.get().onModelEnd(MonoClock.ELAPSED.nowMs());   // P2-03: fim do modelo (sonda desligada = 1 leitura de boolean)
         feedMyTrips(now, mono, s, obd, can);
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;

@@ -326,6 +326,12 @@ public final class VehicleApi {
     private volatile VehicleSnapshot lastCan;
 
     /** Último snapshot do NWD CAN: o da fonte ativa se ela for o CAN; senão o da leitura em paralelo (ou null). */
+    /**
+     * C1/P2-06: amostra imutável da velocidade CAN para o scheduler OBD (valor, origem, idade, VALID/RETAINED/ABSENT, geração).
+     * Calculada na hora, no relógio ELAPSED do merger; null se o CAN não está rodando. Só VALID pode dispensar 010D.
+     */
+    public SpeedSample speedSample() { return nwdCanRunning() ? nwdCan.speedSample(MonoClock.ELAPSED.nowMs()) : null; }
+
     public VehicleSnapshot lastCan() { return active == nwdCan ? last : lastCan; }
 
     /** O NWD CAN está sendo lido (como fonte ativa ou em paralelo ao OBD-II)? */
