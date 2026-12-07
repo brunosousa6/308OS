@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 tarde (offline: pacote de estabilização executado; **0.7.0-alpha vc 28 pronta, não instalada**; roteiro `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`). Antes: 2026-12-07 08:20 (CENTRAL LIGADA: **0.6.6-alpha** instalada — Home como no emulador aprovado, Minha viagem sobrevive à atualização; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
+**Última atualização:** 2026-12-07 noite (offline: pacote de confiabilidade V2 executado; **0.7.1-alpha vc 29 pronta, não instalada**; roteiro `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`)
 
 ---
 
@@ -15,7 +15,7 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | ████████░░ 85% | 🟡 | Instalada 0.6.6; candidata 0.7.0 (validade por sinal, cobertura de combustível, roteador de mídia, painel original) testada só offline; estabilidade física pendente (V-01…V-05) |
+| App Android (308 OS Shell) | ████████░░ 85% | 🟡 | Instalada 0.6.6; candidata 0.7.1 vc 29 (confiabilidade V2; antes 0.7.0: validade por sinal, cobertura de combustível, roteador de mídia, painel original) testada só offline; estabilidade física pendente (V-01…V-05) |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 noite (offline) — pacote de confiabilidade V2 → 0.7.1-alpha (vc 29)
+- **Feito:** P2-00…P2-17 offline em 5 ondas (A1 CAN/tempo, A2 OBD, A3 viagem, A4 banco, A5 AA/áudio, A6 painel/volante), revisão independente (0 bloqueantes; 3 importantes corrigidos) e candidato vc 29 `8df4afd` (launcher `bfab7557…49d3`, eval `a220e8b5…68c7`, assinante `7b38b249…eb681`, 6 ativos de marca).
+- **Testes reais:** JVM 1358/0 (app), aaengine 74/0, Python OK (2 pulados), scripts PS 184/0, lint sem erro novo, AVD API 25 SQLite 122 PASS (antes da correção do nome do banco de ensaio).
+- **Pendente de campo:** cadência/fuso NWD, sonda, 3 conexões OBD, caminho físico do backup, som/EQ no T3, hora/tela superior/volante. Nada foi instalado; nada de TX.
+- **Agentes:** principal Opus; 6 técnicos + revisor em Sonnet (esforço médio solicitado, não observado); roteiro de visita em Sonnet baixo.
 
 ### 2026-12-07 tarde (offline) — pacote de estabilização do app → 0.7.0-alpha (vc 28)
 - **Feito:** STAB-00 (base = 1f1526e; A6/ATSP6 marcado como superado), DATA-01, TRIP-01, UI-01, NATIVE-01, AUDIO-01, MEDIA-01, OBD-01, CAN-01 (sonda desligada), AA-01; ADR-018 só proposta. Revisão independente: 0 críticos, 3 importantes corrigidos (renovação por objeto idêntico, velocidade retida, leitura v1 de reserva) + menores.
