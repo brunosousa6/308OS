@@ -68,7 +68,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     @Volatile private var desired = false    // o Shell quer sessão: ligado => reconecta com backoff
     @Volatile private var destroyed = false
     @Volatile private var night = false
-    @Volatile private var suspendMask = 0
+    private val reasons = SuspendReasons(object : SuspendReasons.Gate {
+        override fun setPresentationAudioSuspended(on: Boolean) = comm.setPresentationAudioSuspended(on)
+    })
+    private val suspendMask: Int get() = reasons.mask
     /** 0.6.0: estratégia da sessão sem Surface (EngineState.SURFACELESS_*), definida pelo Shell antes do connectUsb. */
     @Volatile private var surfaceless = EngineState.SURFACELESS_OFF
     /** Só sob [lock]: o startReading() do handshake já foi disparado nesta sessão (Surface tardia não o repete). */
@@ -179,6 +182,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     override fun onCreate() {
         super.onCreate()
         app = App.provide(this)
+        reasons.onServiceCreated()   // o CommManager sobrevive ao serviço: sem razão herdada, o portão de PCM não fica preso
         if (ConscryptInitializer.isNeededForTls12()) ConscryptInitializer.initialize()
         AppLog.init(app.settings, this)
         AppLog.i("AaEngineService: criado (processo :aa)")
@@ -515,12 +519,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         unsuppressVideo()   // a supressão é por sessão: a próxima (com Surface) não pode herdá-la
         clearMedia()
         if (st.isUserExit) desired = false
-        if (suspendMask != 0) {
-            // a máscara é por sessão (o Shell reafirma ré/chamada ao receber onSuspended(0)/o estado novo); o portão de PCM acompanha
-            suspendMask = 0
-            comm.setPresentationAudioSuspended(false)
-            broadcast { it.onSuspended(0) }
-        }
+        // V3-04: a razão (ré/chamada) é física e a autoridade é o Shell: fim de sessão NÃO zera a máscara nem abre o portão de PCM
+        // (o transporte novo nasce fechado e o TransportStarted aplica pauseForSleep). Só a liberação explícita do Shell solta.
+        reasons.onSessionEnded()
         setState(EngineState.IDLE, if (st.isUserExit) "Sessão encerrada" else "Sessão terminou")
         if (desired && !destroyed) scheduleRetry(st)
     }
@@ -698,12 +699,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
     /** Pausa/retoma vídeo e áudio sem derrubar a sessão, com o mesmo par que o OHU usa em tela apagada/despertar. */
     private fun setSuspend(bit: Int, on: Boolean) {
-        val before = suspendMask
-        suspendMask = if (on) before or bit else before and bit.inv()
-        if (suspendMask == before) return
-        broadcast { it.onSuspended(suspendMask) }
-        // portão persistente de PCM: vale já (antes do TransportStarted) e dura até a razão acabar; descarta a cauda ao fechar
-        comm.setPresentationAudioSuspended(suspendMask != 0)
+        val before = reasons.set(bit, on)   // máscara + portão de PCM sob o mesmo lock; -1 = sem mudança
+        if (before < 0) return
+        val mask = reasons.mask
+        broadcast { it.onSuspended(mask) }
         if (comm.connectionState.value !is CommManager.ConnectionState.TransportStarted) return
         if (before == 0) comm.pauseForSleep()
         else if (suspendMask == 0) synchronized(lock) {

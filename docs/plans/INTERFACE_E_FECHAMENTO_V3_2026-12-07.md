@@ -22,4 +22,32 @@ Conforme `02_AGENTES_E_ESFORCO.md` §4. Cessões: C1 recebe `PrepareUpdateReceiv
 | ID | Estado | Evidência |
 |---|---|---|
 | V3-00 | concluída | este documento |
-| V3-01…V3-17 | em execução | ondas 1–5 |
+| V3-01 | concluída (JVM) | C2a sonnet/low (parâmetro de invocação); só teste alterado; `RaiseFdTest` 9/9 verde 3× seguidas (`--rerun-tasks`) pelo principal — `docs/plans/v3/V3-01_C2a.md` |
+| V3-04 | concluída (JVM) | C3a sonnet/medium; defeito por leitura: `onEnded` abria o portão PCM antes da reafirmação do Shell; correção em `:aaengine` (`SuspendReasons.kt`); `SuspendReasonsTest` 6/6, `SuspendablePcmIngressTest` 7/7, `AaSuspendReasonsTest` 12/12, `EmbeddedAaProjectionTest` 16/16 — `docs/plans/v3/V3-04_C3a.md`; sem prova no T3 |
+| V3-02, V3-03, V3-05…V3-17 | em execução | ondas 1–5 |
+
+Limitação registrada: o hook context-mode nega gradle no Bash dos subagentes; o principal executa os testes por `ctx_execute`.
+
+## Decisão do principal — composição única de rotas (V3-06, antes de U0 editar)
+| ID (inalterado) | Nome de UI | Aba-mãe (`tabFor`) | Observação |
+|---|---|---|---|
+| `home` | Início | home | Home mantém atalho direto para Minhas viagens |
+| `history` | Minhas viagens (aba: **Viagens**) | `history` se existir; senão `trip` | subnavegação única Atual \| Histórico \| Resumos; `requestCurrent()` preservado |
+| `tripab` (**novo**) | Computador original (Trip A / Trip B) | `trip` | apresentação extraída do painel atual de `HistoryScreen` (U1); somente leitura; mesma fonte Raise |
+| `trip` | Carro (aba) / Veículo (título) | trip | entradas: Painel (`bordo`), Veículo, Computador original (`tripab`), Mais |
+| `bordo` | Painel | trip | "Zerar viagem" → opções secundárias "Reiniciar percurso do painel" (mesmo efeito: `BoardFeed.resetTrip()`) |
+| `obd`, `charts`, `maint`, `diag`, `bordoraw`, `parking` | Motor, Gráficos, Manutenção, Diagnóstico, Dados brutos, Estacionar | trip | em Carro → Mais; IDs antigos continuam abrindo |
+| `nav` | Mapa | nav | |
+| `auto` | Android Auto | aba `auto` se explicitamente configurada; senão `nav`; senão `home` | seleção de aba não muda a regra de levantar a projeção |
+| `navapps`, `splitmedia` | Apps de navegação, Tela dividida antiga | nav | |
+| `music` | Mídia | music | |
+| `player`, `bluetooth`, `radio` | Arquivos, Telefone, Rádio | music | |
+| `eq` | Som | music | resumo primeiro; Audio Studio em "Ajustes avançados de som" |
+| `apps` | Apps | apps se existir; senão nenhuma | sai do padrão; continua no editor e em atalho |
+| `settings` | Ajustes | (engrenagem) | categorias são **subpáginas internas** de `SettingsScreen` (sem IDs novos) → herdam `DriveMode.screenBlocked("settings")` |
+| `theme`, `profiles` | Tema, Perfis | home | `theme` continua bloqueado dirigindo |
+
+- Barra padrão **sem `theme_json` salvo**: `home, history, nav, music, trip` (Início \| Viagens \| Mapa \| Mídia \| Carro). `ThemeSpec.TAB_IDS` ganha `history`; `MAX_TABS` continua 6.
+- **Tema salvo**: lista e ordem preservadas, sem regravar; editor passa a oferecer Viagens.
+- `ThemeSpec.defaults()`: destaque noturno `#2EA8FF` com texto `#0B1220`; cores salvas pelo usuário não migram.
+- Única rota nova: `tripab`. Ela é só leitura, por isso não entra em `DriveMode`.

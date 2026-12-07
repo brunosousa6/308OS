@@ -142,17 +142,22 @@ public class RaiseFdTest {
     }
 
     @Test public void storePersistsRealOnly() {
-        NwdTripStore s = new NwdTripStore();
+        NwdTripStore s = new NwdTripStore(new br.os308.shell.FakeMono());
         s.put(NwdTripFrame.fromLog(L33), 5000, false);
         s.put(NwdTripFrame.fromLog(L34), 6000, true);   // simulado não é gravado
         s.put(NwdTripFrame.fromLog(L35), 7000, false);
         String saved = s.save();
         assertFalse(saved.contains(",6000,"));
-        NwdTripStore b = new NwdTripStore();
+        br.os308.shell.FakeMono clk = new br.os308.shell.FakeMono(1_000_000L);
+        NwdTripStore b = new NwdTripStore(clk);
         assertEquals(2, b.restore(saved, 10_000));
         assertTrue(b.latest(0x33).restored);
         assertEquals("hora civil original preservada", 5000, b.latest(0x33).wallMs);
-        assertEquals("idade = agora civil - gravada", b.nowMs() - 5000, b.latest(0x33).atMs);
+        assertEquals("carimbo mono = mono controlado - (agora civil - gravada)", 1_000_000L - (10_000 - 5000), b.latest(0x33).atMs);
+        assertEquals("idade inicial", 5000, b.nowMs() - b.latest(0x33).atMs);
+        clk.advance(3000);
+        assertEquals("carimbo restaurado nao muda", 995_000L, b.latest(0x33).atMs);
+        assertEquals("idade cresce com o mono", 8000, b.nowMs() - b.latest(0x33).atMs);
         assertNull(b.latest(0x34));
         assertEquals(0, new NwdTripStore().restore("x;1,2;51,5,ZZ;51,99999,FD093400610032003D0D", 10_000));   // lixo / futuro
     }
