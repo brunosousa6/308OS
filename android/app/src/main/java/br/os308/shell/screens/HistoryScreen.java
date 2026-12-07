@@ -499,18 +499,24 @@ public final class HistoryScreen extends Screen {
         histVer = ver;
         bg.execute(() -> {   // leitura do banco FORA da thread principal
             final List<MyTrip> list = repo.listClosed();
-            final String sg = sig(list, "");
-            view().post(() -> applyHistory(list, sg));
+            // P2-10: lista vazia com erro de leitura = histórico ilegível (nunca "nenhuma viagem"); erro de escrita = não gravado
+            final String rErr = repo.readError(), wErr = repo.writeError();
+            final String sg = sig(list, (rErr == null ? "" : "R" + rErr) + (wErr == null ? "" : "W" + wErr));
+            view().post(() -> applyHistory(list, sg, rErr, wErr));
         });
     }
 
-    private void applyHistory(List<MyTrip> list, String sg) {
+    private void applyHistory(List<MyTrip> list, String sg, String rErr, String wErr) {
         if (sg.equals(histSig)) return;   // nada mudou: não reconstruir (preserva a rolagem)
         histSig = sg;
         double km = 0;
         for (MyTrip t : list) km += t.distKm;
-        histInfo.setText(list.isEmpty() ? "Nenhuma viagem gravada ainda. A viagem começa com a ignição ligada e termina com a ignição desligada."
-                : list.size() + " viagem(ns) · " + BoardModel.formatDec(km, 1) + " km no total · toque numa viagem para ver os detalhes");
+        String info = rErr != null && list.isEmpty() ? "Histórico ilegível no momento (" + rErr + "). As viagens não foram apagadas por esta tela."
+                : list.isEmpty() ? "Nenhuma viagem gravada ainda. A viagem começa com a ignição ligada e termina com a ignição desligada."
+                : list.size() + " viagem(ns) · " + BoardModel.formatDec(km, 1) + " km no total · toque numa viagem para ver os detalhes";
+        if (rErr != null && !list.isEmpty()) info += " · leitura incompleta (" + rErr + ")";
+        if (wErr != null) info += " · ATENÇÃO: última gravação falhou (" + wErr + "), viagem atual pode não estar salva";
+        histInfo.setText(info);
         histBox.removeAllViews();
         for (MyTrip t : list) histBox.addView(histRow(t), ui.margins(ui.matchW(), 0, 0, 0, 6));
     }
