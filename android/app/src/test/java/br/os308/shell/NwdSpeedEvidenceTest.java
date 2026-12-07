@@ -17,43 +17,52 @@ import br.os308.shell.vehicle.SpeedSample;
 public class NwdSpeedEvidenceTest {
     private static final int SP = NwdCarMerger.SPEED;
 
-    /** Reprodução do achado E01: 80 km/h em t1,t2; mesmo objeto em t20 e t21. t21 não pode voltar a renovar. */
+    /** Quadro de origem B (protocolo comum) com 80 km/h e o grupo CAN (velocidade média) escolhido. */
+    private static br.os308.shell.vehicle.NwdCarInfo f80(long at, int avg) {
+        return comum(at, map("mInstantanSpeed", 80, "mEquallySpeed", avg));
+    }
+
+    /** Reprodução do achado E01: 80 km/h em t1,t2 (grupo mudou = evidência); mesmo objeto em t20 e t21 não renova. */
     @Test public void segundoReplayAposSilencioNaoRejuvenesce() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(20_000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(21_000, map("mInstantanSpeed", 80)));
+        m.onCarInfo(f80(1000, 0));
+        m.onCarInfo(f80(2000, 1));                                     // grupo mudou: confirma (b)
+        m.onCarInfo(f80(3000, 1));                                     // idêntico, fluxo vivo (c)
+        assertEquals(80f, m.freshFloatAt(SP, 3100), 0f);
+        m.onCarInfo(f80(20_000, 1));
+        m.onCarInfo(f80(21_000, 1));
         assertNull("replay em t21 não é observação nova", m.freshFloatAt(SP, 21_100));
         assertEquals(NwdCarMerger.ST_STALE, m.observeAt(SP, 21_100).state);
-        assertEquals("idade = última evidência (t2)", 19_100, m.observeAt(SP, 21_100).ageMs);
+        assertEquals("idade = última evidência (t3)", 18_100, m.observeAt(SP, 21_100).ageMs);
         assertEquals(1, m.renewalsC());
         assertEquals(2, m.renewalsRejectedLate());
     }
 
     @Test public void quadroDePortaOuTemperaturaNaoPreparaRenovacaoPorRepeticao() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(10_000, map("mInstantanSpeed", 80, "mSafetyBelt", (byte) 0)));   // evento de outro campo (recusado)
-        m.onCarInfo(comum(10_500, map("mInstantanSpeed", 80, "mSafetyBelt", (byte) 0)));   // repete o recusado, logo depois
+        m.onCarInfo(f80(1000, 0));
+        m.onCarInfo(f80(2000, 1));
+        m.onCarInfo(comum(10_000, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));   // outro campo (recusado)
+        m.onCarInfo(comum(10_500, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));   // repete o recusado
         assertNull(m.freshFloatAt(SP, 10_600));
     }
 
     @Test public void ordemInvertidaNaoRenovaNemRegrideEstado() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(30_000, map("mInstantanSpeed", 80, "mSafetyBelt", (byte) 0)));
-        m.onCarInfo(comum(1500, map("mInstantanSpeed", 80)));          // chegou fora de ordem (atrasado)
+        m.onCarInfo(f80(1000, 0));
+        m.onCarInfo(f80(2000, 1));
+        m.onCarInfo(f80(3000, 1));
+        m.onCarInfo(comum(30_000, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));
+        m.onCarInfo(f80(1500, 1));                                     // chegou fora de ordem (atrasado)
         assertNull(m.freshFloatAt(SP, 30_100));
         assertEquals(1, m.renewalsC());
+        assertEquals(1, m.outOfOrderFrames());
     }
 
     @Test public void alternanciaDeOrigemNaoMisturaEvidencia() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));
+        m.onCarInfo(f80(1000, 0));
+        m.onCarInfo(f80(2000, 1));
         // objeto do carcase (origem A) com a mesma velocidade copiada, depois de silêncio: só carrega
         m.onCarInfo(carcase80(20_000));
         m.onCarInfo(carcase80(21_000));
@@ -68,30 +77,35 @@ public class NwdSpeedEvidenceTest {
     @Test public void velocidadeConstanteComEvidenciaNovaDoGrupoContinuaValida() {
         NwdCarMerger m = new NwdCarMerger();
         long t = 1000;
-        for (int k = 0; k < 30; k++, t += 1000) {   // 80 constante; a velocidade média (mesmo quadro CAN) muda: grupo recebido de novo
-            m.onCarInfo(comum(t, map("mInstantanSpeed", 80, "mEquallySpeed", 60 + k)));
-        }
+        for (int k = 0; k < 30; k++, t += 1000) m.onCarInfo(f80(t, 60 + k));   // 80 constante; o grupo muda a cada quadro
         assertEquals(80f, m.freshFloatAt(SP, t + 500), 0f);
         assertEquals(NwdCarMerger.ST_FRESH, m.observeAt(SP, t + 500).state);
     }
 
-    @Test public void primeiraVelocidadeAposClearEhRetidaAteEvidenciaDoGrupo() {
+    /** Revisão independente: replays idênticos (2, 3...) após clear/rebind NÃO confirmam; só a mudança do grupo confirma. */
+    @Test public void doisETresReplaysIdenticosAposRebindContinuamRetidos() {
         NwdCarMerger m = new NwdCarMerger();
         int g0 = m.generation();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));
-        assertNull("1ª entrega (possível cache do serviço) ainda não prova aquisição", m.freshFloatAt(SP, 1100));
-        NwdCarMerger.Obs o = m.observeAt(SP, 1100);
-        assertEquals(NwdCarMerger.ST_STALE, o.state);
-        assertTrue(o.unconfirmed);
-        assertEquals(80f, (Float) o.value, 0f);
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));          // quadro idêntico com fluxo vivo: confirma
-        assertEquals(80f, m.freshFloatAt(SP, 2100), 0f);
-        m.clear();
-        assertEquals(g0 + 1, m.generation());
-        m.onCarInfo(comum(3000, map("mInstantanSpeed", 81)));
-        assertNull(m.freshFloatAt(SP, 3100));
-        m.onCarInfo(comum(4000, map("mInstantanSpeed", 82)));          // o grupo mudou: confirma
-        assertEquals(82f, m.freshFloatAt(SP, 4100), 0f);
+        for (int round = 0; round < 2; round++) {
+            long t = 1000 + round * 100_000L;
+            m.onCarInfo(f80(t, 0));
+            assertNull("1ª entrega (possível cache) não prova aquisição", m.freshFloatAt(SP, t + 100));
+            NwdCarMerger.Obs o = m.observeAt(SP, t + 100);
+            assertEquals(NwdCarMerger.ST_STALE, o.state);
+            assertTrue(o.unconfirmed);
+            assertEquals(80f, (Float) o.value, 0f);
+            m.onCarInfo(f80(t + 500, 0));                              // 2º replay idêntico em < 3 s
+            assertNull(m.freshFloatAt(SP, t + 600));
+            m.onCarInfo(f80(t + 1000, 0));                             // 3º replay idêntico
+            m.onCarInfo(f80(t + 1500, 0));                             // 4º
+            assertNull("replays idênticos nunca viram velocidade atual", m.freshFloatAt(SP, t + 1600));
+            assertTrue(m.observeAt(SP, t + 1600).unconfirmed);
+            m.onCarInfo(f80(t + 2000, 1));                             // o grupo mudou: confirma
+            assertEquals(80f, m.freshFloatAt(SP, t + 2100), 0f);
+            assertTrue(!m.observeAt(SP, t + 2100).unconfirmed);
+            m.clear();
+            assertEquals(g0 + round + 1, m.generation());
+        }
     }
 
     /** E04: sono de 20 min com uptime (nanoTime) parado e elapsed andando; o cache anterior não volta vivo. */
@@ -100,8 +114,8 @@ public class NwdSpeedEvidenceTest {
         NwdCanProvider p = new NwdCanProvider(null, null, elapsed);
         NwdCarMerger m = p.merger();
         long t0 = elapsed.nowMs();
-        m.onCarInfo(comum(t0, map("mInstantanSpeed", 80)));
-        m.onCarInfo(comum(t0 + 1000, map("mInstantanSpeed", 80)));
+        m.onCarInfo(f80(t0, 0));
+        m.onCarInfo(f80(t0 + 1000, 1));
         elapsed.advance(1000 + 20 * 60_000L);                          // o relógio que conta o sono avançou 20 min
         assertNull(m.freshFloatAt(SP, elapsed.nowMs()));
         assertEquals(NwdCarMerger.ST_STALE, m.observe(SP, 0).state);   // observe() usa o relógio do provider (o merger recebeu o mesmo)
@@ -117,6 +131,7 @@ public class NwdSpeedEvidenceTest {
         assertEquals(SpeedSample.State.ABSENT, p.speedSample(clk.nowMs()).state);
         long t = clk.nowMs();
         p.merger().onCarInfo(comum(t, map("mInstantanSpeed", 50)));
+        assertEquals("1ª entrega: retida", SpeedSample.State.RETAINED, p.speedSample(t + 100).state);
         p.merger().onCarInfo(comum(t + 1000, map("mInstantanSpeed", 51)));
         SpeedSample v = p.speedSample(t + 1500);
         assertEquals(SpeedSample.State.VALID, v.state);

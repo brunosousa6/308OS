@@ -439,9 +439,10 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
                 f.put("trip_open", cp.get("open"));
                 f.put("trip_segs", cp.get("segs"));
                 f.put("trip_ids_sha256", cp.get("ids"));
+                f.put("trip_content_sha256", cp.get("content"));
                 f.put("trip_user_version", cp.get("uv"));
                 boolean coherent = live.get("n").equals(cp.get("n")) && live.get("segs").equals(cp.get("segs"))
-                        && live.get("ids").equals(cp.get("ids")) && sha.equals(TripBackup.sha256(dst));
+                        && live.get("ids").equals(cp.get("ids")) && live.get("content").equals(cp.get("content")) && !ro && sha.equals(TripBackup.sha256(dst));
                 f.put("trip_coherent", String.valueOf(coherent));
                 boolean ok = coherent && "ok".equals(cp.get("integrity"));
                 f.put("trip_backup", ok ? "ok" : "failed");
@@ -496,7 +497,31 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         m.put("open", String.valueOf(open));
         m.put("segs", String.valueOf(segs));
         m.put("ids", TripBackup.idsHash(ids));
+        m.put("content", contentHash(db));
         return m;
+    }
+
+    /** Hash do CONTEÚDO (id, estado, fim, checkpoint, km, litros, preço e cada trecho): contagens iguais com dados diferentes não passam. */
+    private static String contentHash(SQLiteDatabase db) {
+        List<String> lines = new ArrayList<>();
+        Cursor c = db.rawQuery("SELECT id, closed, end_ms, checkpoint_ms, dist_km, obd_fuel_l, moving_ms, stopped_ms, price_per_l FROM "
+                + TripDbSchema.T_TRIPS, null);
+        try {
+            while (c.moveToNext()) {
+                StringBuilder b = new StringBuilder("T");
+                for (int i = 0; i < 9; i++) b.append('|').append(c.isNull(i) ? "N" : c.getString(i));
+                lines.add(b.toString());
+            }
+        } finally { c.close(); }
+        Cursor s = db.rawQuery("SELECT trip_id, idx, start_ms, km, fuel_l, fuel_km FROM " + TripDbSchema.T_SEGS, null);
+        try {
+            while (s.moveToNext()) {
+                StringBuilder b = new StringBuilder("S");
+                for (int i = 0; i < 6; i++) b.append('|').append(s.getString(i));
+                lines.add(b.toString());
+            }
+        } finally { s.close(); }
+        return TripBackup.idsHash(lines);
     }
 
     private static Map<String, String> verifyCopy(java.io.File copy) {

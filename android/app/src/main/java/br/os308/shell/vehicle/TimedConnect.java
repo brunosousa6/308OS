@@ -305,7 +305,14 @@ public final class TimedConnect {
                         next = closeQueue.poll();
                         if (next == null) { closerRunning = false; return; }
                     }
-                    next.close();
+                    try {
+                        next.close();
+                    } catch (RuntimeException ignored) {   // o laço continua; Release já marcou done no finally
+                    } catch (Error e) {                    // o fechador vai morrer: libera a vaga e sobe outro se ainda há fila
+                        synchronized (closerLock) { closerRunning = false; }
+                        reschedule();
+                        throw e;
+                    }
                 }
             }
         };
@@ -314,6 +321,13 @@ public final class TimedConnect {
         } catch (Throwable t) {                 // sem thread: último recurso, na thread atual (nunca perder o close)
             loop.run();
         }
+    }
+
+    /** Depois de um Error no fechador: se ainda há fila, sobe outro fechador (a instância não pode ficar BLOCKED para sempre). */
+    private void reschedule() {
+        Release r;
+        synchronized (closerLock) { r = closeQueue.poll(); }
+        if (r != null) schedule(r);
     }
 
     /**

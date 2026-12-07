@@ -209,7 +209,9 @@ public class CallAbortConnectTest {
 
     /** Mesmo P0 no 2º connect (registro inseguro, depois de uma recusa imediata do seguro): também passa por flight.call(). */
     @Test public void chamadaDuranteOPreflightDoConnectInseguroNuncaChamaConnect() throws Exception {
-        final TimedConnect flight = new TimedConnect();
+        // close INLINE: o closeDetached(...,300) do seguro recusado conclui antes de seguir. Com o fechador em thread (producao) um close
+        // lento (>300 ms) deixa a instancia BLOCKED e o fallback inseguro NAO e tentado DE PROPOSITO (nao ha connect sobre close pendente)
+        final TimedConnect flight = new TimedConnect(TimedConnect.newWorkerEnv(), TimedConnect.ABORT_GRACE_MS, TimedConnect.INLINE_SPAWNER);
         final CountDownLatch gate = new CountDownLatch(1);
         final PreflightConnector conn = new PreflightConnector(flight, new CountDownLatch[] {null, gate}, new boolean[] {true, false});
         final BluetoothTransport t = new BluetoothTransport("AA:BB:CC:DD:EE:FF", conn, 5_000, flight);

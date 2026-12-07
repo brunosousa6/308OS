@@ -43,14 +43,15 @@ public class NwdSignalAgeTest {
     public void quadrosDeOutrosCamposNaoRejuvenescemAVelocidade() {
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(carcaseComVel(900, "18℃", 50));
-        m.onCarInfo(carcaseComVel(900, "18℃", 50));   // idêntico, fluxo vivo: confirma a aquisição (P2-01)
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 50, "mSafetyBelt", (byte) 1)));
+        m.onCarInfo(comum(900, map("mInstantanSpeed", 50)));
+        m.onCarInfo(comum(900, map("mInstantanSpeed", 50, "mEquallySpeed", 1)));   // o grupo mudou: confirma (P2-01)
+        m.onCarInfo(comum(1000, map("mInstantanSpeed", 50, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));   // belt 1 seria quadro IDÊNTICO ao anterior (c)
         assertEquals(50f, m.freshFloatAt(NwdCarMerger.SPEED, 1500), 0f);
         // por 10 s só chegam quadros disparados por OUTRO campo (temperatura externa, cinto), todos levando a velocidade antiga
         for (int k = 1; k <= 10; k++) {
             long t = 1000 + 1000L * k;
             m.onCarInfo(carcaseComVel(t, (18 + k) + "℃", 50));
-            m.onCarInfo(comum(t + 10, map("mInstantanSpeed", 50, "mSafetyBelt", (byte) (k % 2), "mEngineSpeed", 800 + k)));
+            m.onCarInfo(comum(t + 10, map("mInstantanSpeed", 50, "mEquallySpeed", 1, "mSafetyBelt", (byte) (k % 2), "mEngineSpeed", 800 + k)));
         }
         long now = 11_100;
         assertNull("velocidade vencida não vira atual por quadro de outro campo", m.freshFloatAt(NwdCarMerger.SPEED, now));
@@ -70,10 +71,10 @@ public class NwdSignalAgeTest {
         long t = 1000;
         for (int k = 0; k < 20; k++, t += 1000) m.onCarInfo(comum(t, map("mInstantanSpeed", 50 + k)));   // amostras novas
         assertEquals(69f, m.freshFloatAt(NwdCarMerger.SPEED, t + 1500), 0f);
-        // constante: o objeto completo REPUBLICADO (quadro idêntico ao anterior da mesma origem) é entrega real
+        // constante: velocidade igual com evidência nova do grupo (velocidade média muda) continua válida (P2-01)
         NwdCarMerger c = new NwdCarMerger();
         t = 1000;
-        for (int k = 0; k < 20; k++, t += 1000) c.onCarInfo(comum(t, map("mInstantanSpeed", 80)));
+        for (int k = 0; k < 20; k++, t += 1000) c.onCarInfo(comum(t, map("mInstantanSpeed", 80, "mEquallySpeed", k)));   // 80 constante; o grupo CAN muda a cada quadro
         assertEquals(80f, c.freshFloatAt(NwdCarMerger.SPEED, t + 1500), 0f);
         assertEquals(NwdCarMerger.ST_FRESH, c.observeAt(NwdCarMerger.SPEED, t + 1500).state);
         // ...mas depois de SPEED_LIMIT_MS sem quadro nenhum ela vence
@@ -83,21 +84,23 @@ public class NwdSignalAgeTest {
     @Test
     public void quadroIdenticoSoRenovaComFluxoVivo_reentregaAposSilencioNaoRenova() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));            // (a) 1º quadro
-        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));            // (c) idêntico, anterior há 1 s: fluxo vivo
+        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));                         // (a) 1º quadro: retido, não confirmado
+        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80, "mEquallySpeed", 1)));      // (b) o grupo mudou: confirma
+        m.onCarInfo(comum(3000, map("mInstantanSpeed", 80, "mEquallySpeed", 1)));      // (c) idêntico, evidência há 1 s: fluxo vivo
         assertEquals(1, m.renewalsA());
+        assertEquals(1, m.renewalsB());
         assertEquals(1, m.renewalsC());
-        assertEquals(80f, m.freshFloatAt(NwdCarMerger.SPEED, 3000), 0f);
-        // silêncio de 18 s (rebind/reinício do serviço) e reentrega do MESMO objeto: não rejuvenesce
-        m.onCarInfo(comum(20_000, map("mInstantanSpeed", 80)));
+        assertEquals(80f, m.freshFloatAt(NwdCarMerger.SPEED, 3100), 0f);
+        // silêncio de 17 s (rebind/reinício do serviço) e reentrega do MESMO objeto: não rejuvenesce
+        m.onCarInfo(comum(20_000, map("mInstantanSpeed", 80, "mEquallySpeed", 1)));
         assertNull("reentrega idêntica após silêncio não renova", m.freshFloatAt(NwdCarMerger.SPEED, 20_100));
         assertEquals(NwdCarMerger.ST_STALE, m.observeAt(NwdCarMerger.SPEED, 20_100).state);
         assertEquals(1, m.renewalsC());
         assertEquals(1, m.renewalsRejectedLate());
         // a mudança real do grupo renova (b)
-        m.onCarInfo(comum(21_000, map("mInstantanSpeed", 81)));
+        m.onCarInfo(comum(21_000, map("mInstantanSpeed", 81, "mEquallySpeed", 1)));
         assertEquals(81f, m.freshFloatAt(NwdCarMerger.SPEED, 21_100), 0f);
-        assertEquals(1, m.renewalsB());
+        assertEquals(2, m.renewalsB());
         m.clear();
         assertEquals(0, m.renewalsA() + m.renewalsB() + m.renewalsC() + m.renewalsRejectedLate());
     }
@@ -121,8 +124,8 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));
-        l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));   // confirma a aquisição (P2-01)
-        l.sink.onCarInfo(comum(1000, map("mInstantanSpeed", 60)));
+        l.sink.onCarInfo(comum(900, map("mInstantanSpeed", 60)));
+        l.sink.onCarInfo(comum(900, map("mInstantanSpeed", 60, "mEquallySpeed", 1)));   // o grupo mudou: confirma (P2-01)
         VehicleSnapshot s0 = read(p, 1500);
         assertEquals(60f, s0.speedKmh, 0f);
         VehicleSnapshot.Signal g0 = s0.carSignals.get("speed_kmh");
@@ -149,7 +152,7 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(comum(900_000, map("mInstantanSpeed", 70)));
-        l.sink.onCarInfo(comum(900_000, map("mInstantanSpeed", 70)));   // confirma (P2-01)
+        l.sink.onCarInfo(comum(900_000, map("mInstantanSpeed", 70, "mEquallySpeed", 1)));   // grupo mudou: confirma (P2-01)
         // hora civil do carro recuou 3 anos: só o monotônico decide
         VehicleSnapshot s = p.read(1_000L, 900_500L);
         assertEquals(70f, s.speedKmh, 0f);
@@ -163,7 +166,7 @@ public class NwdSignalAgeTest {
         assertFalse(p.merger().has(NwdCarMerger.SPEED));
         // retorno após reboot: o monotônico recomeça pequeno e o quadro novo vale (nunca comparado com o boot anterior)
         l.sink.onCarInfo(comum(100, map("mInstantanSpeed", 33)));
-        l.sink.onCarInfo(comum(100, map("mInstantanSpeed", 33)));   // confirma (P2-01)
+        l.sink.onCarInfo(comum(100, map("mInstantanSpeed", 33, "mEquallySpeed", 1)));   // grupo mudou: confirma (P2-01)
         assertEquals(33f, p.merger().freshFloatAt(NwdCarMerger.SPEED, 150), 0f);
         VehicleSnapshot r = p.read(7L, 200L);
         assertEquals(33f, r.speedKmh, 0f);
@@ -203,8 +206,8 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));
-        l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));   // confirma a aquisição (P2-01)
-        l.sink.onCarInfo(comum(1000, map("mInstantanSpeed", 60)));
+        l.sink.onCarInfo(comum(900, map("mInstantanSpeed", 60)));
+        l.sink.onCarInfo(comum(900, map("mInstantanSpeed", 60, "mEquallySpeed", 1)));   // o grupo mudou: confirma (P2-01)
         BoardModel model = new BoardModel();
         double atFive = -1;
         for (long t = 1000; t <= 40_000; t += 1000) {

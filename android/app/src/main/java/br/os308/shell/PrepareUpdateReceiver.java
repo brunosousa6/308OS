@@ -40,6 +40,12 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
     static final long OBD_WAIT_MS = 3500L;
     /** P2-10: limite do backup do banco de viagens no PREPARE (o PC deve esperar >= 15 s pela linha). */
     static final long TRIP_BACKUP_WAIT_MS = 4000L;
+    /** Orçamento único do comando (broadcast de fundo: o sistema tolera ~60 s); o AA recebe no máximo isto menos OBD e backup. */
+    static final long TOTAL_BUDGET_MS = 20000L;
+    static final long AA_MAX_MS = TOTAL_BUDGET_MS - OBD_WAIT_MS - TRIP_BACKUP_WAIT_MS;
+
+    /** Timeout do AA pedido pelo PC, limitado ao orçamento único (0/negativo = padrão do AA). */
+    static long aaTimeout(long requested) { return requested <= 0 ? requested : Math.min(requested, AA_MAX_MS); }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -80,7 +86,7 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
         }, "prepare-update-obd");
         o.setDaemon(true);
         o.start();
-        final String aa = AaUpdatePrepare.run(app, prepare, timeoutMs);
+        final String aa = AaUpdatePrepare.run(app, prepare, aaTimeout(timeoutMs));
         try { o.join(OBD_WAIT_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         String obdLine = obd[0];
         if (obdLine == null) obdLine = prepare ? "obd=timeout(liberando)" : "obd=timeout(retomando)";

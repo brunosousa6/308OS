@@ -30,6 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Saída: linhas {@code PASS/FAIL/INFO} no {@code stream}; resultCode 0 só se não houve FAIL. DADOS SINTÉTICOS.
  */
 public class A4Instrumentation extends Instrumentation {
+    /** Banco de ENSAIO: nunca o banco real (mytrips.db). */
+    static final String LAB_DB = "a4_lab.db";
     private Bundle args;
     private final StringBuilder out = new StringBuilder();
     private final AtomicInteger fails = new AtomicInteger();
@@ -225,8 +227,16 @@ public class A4Instrumentation extends Instrumentation {
         } catch (Exception e) { return "?"; }
     }
 
+    private static boolean isEmulator() {
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            return "1".equals(String.valueOf(sp.getMethod("get", String.class).invoke(null, "ro.kernel.qemu")));
+        } catch (Exception e) { return false; }
+    }
+
     // ---- fases
     private void run(String phase) throws Exception {
+        if (!isEmulator()) { fail("RECUSADO: não é emulador (ro.kernel.qemu != 1); este ensaio apaga/recria bancos de laboratório"); return; }
         info("pacote alvo: " + pkgInfo());
         info("android sdk=" + android.os.Build.VERSION.SDK_INT + " qemu=" + System.getProperty("ro.kernel.qemu") + " pid=" + Process.myPid());
         switch (phase) {
@@ -248,8 +258,8 @@ public class A4Instrumentation extends Instrumentation {
 
     private void seed() throws Exception {
         String[] ddl = asset("vc27_schema.sql").trim().split("\n");
-        wipe(TripDbSchema.DB_NAME);
-        Vc27Helper h = new Vc27Helper(TripDbSchema.DB_NAME, ddl);
+        wipe(LAB_DB);
+        Vc27Helper h = new Vc27Helper(LAB_DB, ddl);
         SQLiteDatabase d = h.getWritableDatabase();
         d.execSQL("PRAGMA synchronous=FULL");
         long t0 = 1_760_000_000_000L;
@@ -265,11 +275,11 @@ public class A4Instrumentation extends Instrumentation {
             d.setTransactionSuccessful();
         } finally { d.endTransaction(); }
         d.close();
-        Map<String, String> r = raw(db(TripDbSchema.DB_NAME));
+        Map<String, String> r = raw(db(LAB_DB));
         info("semente vc27: " + r);
         eq(5, r.get("n"), "viagens semeadas"); eq(1, r.get("open"), "aberta"); eq(1, r.get("sim"), "simulada"); eq(5, r.get("segs"), "trechos");
         eq(1, r.get("uv"), "user_version"); eq(26, r.get("cols"), "colunas v1");
-        eq("ok", integrityOfCopy(db(TripDbSchema.DB_NAME)), "integrity_check (cópia)");
+        eq("ok", integrityOfCopy(db(LAB_DB)), "integrity_check (cópia)");
         r.put("phase", "seed");
         saveExpect(r);
     }
@@ -283,8 +293,8 @@ public class A4Instrumentation extends Instrumentation {
 
     private void upgrade() throws Exception {
         Map<String, String> ex = loadExpect();
-        SqliteTripRepository repo = open(TripDbSchema.DB_NAME);
-        File f = db(TripDbSchema.DB_NAME);
+        SqliteTripRepository repo = open(LAB_DB);
+        File f = db(LAB_DB);
         Map<String, String> r = raw(f);
         info("após abrir com o código novo: " + r);
         eq(ex.get("ids"), r.get("ids"), "mesmos IDs"); eq(ex.get("n"), r.get("n"), "mesma contagem"); eq(ex.get("segs"), r.get("segs"), "mesmos trechos");
@@ -340,7 +350,7 @@ public class A4Instrumentation extends Instrumentation {
 
     private void check() throws Exception {
         Map<String, String> ex = loadExpect();
-        File f = db(TripDbSchema.DB_NAME);
+        File f = db(LAB_DB);
         Map<String, String> r = raw(f);
         info("estado lido: " + r + " esperado(fase " + ex.get("phase") + ")=" + ex);
         for (String k : new String[] {"n", "closed", "open", "ids", "segs", "segkm"}) eq(ex.get(k), r.get(k), "persistiu após reinício: " + k);
@@ -349,7 +359,7 @@ public class A4Instrumentation extends Instrumentation {
         info("t-open-1: " + rowOf(f, "t-open-1", "closed", "reason", "calc_ver", "quality", "retained_ms"));
         info("t-closed-1: " + rowOf(f, "t-closed-1", "calc_ver", "quality", "retained_ms"));
         if (args.getString("repo", "1").equals("1")) {
-            SqliteTripRepository repo = open(TripDbSchema.DB_NAME);
+            SqliteTripRepository repo = open(LAB_DB);
             eq(ex.get("closed"), repo.listClosed().size() + Integer.parseInt(ex.get("sim")), "listClosed (+simuladas) = fechadas cruas");
             eq(ex.get("open"), repo.listOpen().size(), "listOpen = abertas cruas");
         }
@@ -420,10 +430,10 @@ public class A4Instrumentation extends Instrumentation {
     }
 
     private void crashBegin() throws Exception {
-        SqliteTripRepository repo = open(TripDbSchema.DB_NAME);
-        Map<String, String> before = raw(db(TripDbSchema.DB_NAME));
+        SqliteTripRepository repo = open(LAB_DB);
+        Map<String, String> before = raw(db(LAB_DB));
         saveExpect(before);
-        SQLiteDatabase d = SQLiteDatabase.openDatabase(db(TripDbSchema.DB_NAME).getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+        SQLiteDatabase d = SQLiteDatabase.openDatabase(db(LAB_DB).getPath(), null, SQLiteDatabase.OPEN_READWRITE);
         d.enableWriteAheadLogging();
         d.beginTransaction();
         ContentValues v = new ContentValues();
@@ -441,19 +451,19 @@ public class A4Instrumentation extends Instrumentation {
 
     private void crashCheck() throws Exception {
         Map<String, String> ex = loadExpect();
-        File f = db(TripDbSchema.DB_NAME);
+        File f = db(LAB_DB);
         Map<String, String> r = raw(f);
         for (String k : new String[] {"n", "ids", "segs"}) eq(ex.get(k), r.get(k), "interrupção no meio da transação: nada parcial (" + k + ")");
         check(rowOf(f, "t-crash-1", "id").startsWith("(ausente"), "viagem da transação interrompida não existe");
         eq("ok", integrityOfCopy(f), "integrity_check");
-        SqliteTripRepository repo = open(TripDbSchema.DB_NAME);
+        SqliteTripRepository repo = open(LAB_DB);
         eq(ex.get("closed"), repo.listClosed().size() + Integer.parseInt(ex.get("sim")), "repositório lê as fechadas após a interrupção");
     }
 
-    private File backupDir() { return SqliteTripRepository.defaultBackupDir(ctx); }
+    private File backupDir() { return new File(SqliteTripRepository.defaultBackupDir(ctx), "a4_lab"); }
 
     private void backup() throws Exception {
-        SqliteTripRepository repo = new SqliteTripRepository(ctx);
+        SqliteTripRepository repo = new SqliteTripRepository(ctx, LAB_DB);
         repo.setAsync(true);
         repo.probe();
         File dir = backupDir();
@@ -472,12 +482,12 @@ public class A4Instrumentation extends Instrumentation {
         eq(f.get("trip_sha256"), TripBackup.sha256(cp), "sha256 do arquivo = manifesto");
         check(new File(dir, f.get("trip_file") + ".manifest").isFile(), "manifesto presente");
         check(TripBackup.confirmed(TripBackup.parse(TripBackup.line(f) + ";aa=prepared;usb=released;audio=released;obd=released")), "contrato por campos confirma");
-        Map<String, String> live = raw(db(TripDbSchema.DB_NAME));
+        Map<String, String> live = raw(db(LAB_DB));
         eq(live.get("n"), f.get("trip_n"), "contagem do backup = vivo"); eq(live.get("ids"), f.get("trip_ids_sha256"), "IDs do backup = vivo");
         // novas escritas continuam funcionando depois do backup (nada ficou congelado)
         MyTrip q2 = new MyTrip(); q2.id = "t-after-backup"; q2.startMs = 9_900; q2.closed = true; q2.endMs = 9_990;
         check(repo.commit(q2, null), "escrita após o backup funciona");
-        saveExpect(raw(db(TripDbSchema.DB_NAME)));
+        saveExpect(raw(db(LAB_DB)));
         info("backup_file=" + cp.getPath());
     }
 
@@ -509,7 +519,7 @@ public class A4Instrumentation extends Instrumentation {
 
     /** "Cancelar/abortar preparação não congela": fila ocupada + timeout curto -> timeout visível; depois tudo volta ao normal. */
     private void gate() throws Exception {
-        final SqliteTripRepository repo = new SqliteTripRepository(ctx);
+        final SqliteTripRepository repo = new SqliteTripRepository(ctx, LAB_DB);
         repo.setAsync(true);
         repo.probe();
         final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
@@ -534,13 +544,13 @@ public class A4Instrumentation extends Instrumentation {
         check(dn.await(5, java.util.concurrent.TimeUnit.SECONDS) && ok[0], "escrita posterior ao cancelamento conclui (retomada)");
         Thread.sleep(500);
         eq(before == null ? 0 : before.length, dir.list() == null ? 0 : dir.list().length, "tarefa abandonada não gerou backup tardio");
-        eq(1, count(raw(db(TripDbSchema.DB_NAME)), "t-gate-1"), "retomada não duplica (t-gate-1 uma vez)");
+        eq(1, count(raw(db(LAB_DB)), "t-gate-1"), "retomada não duplica (t-gate-1 uma vez)");
         Map<String, String> g = repo.exportBackup(backupDir(), 5000);
         eq("ok", g.get("trip_backup"), "novo backup após a retomada");
     }
 
     private int count(Map<String, String> unused, String id) {
-        SQLiteDatabase d = SQLiteDatabase.openDatabase(db(TripDbSchema.DB_NAME).getPath(), null, SQLiteDatabase.OPEN_READONLY);
+        SQLiteDatabase d = SQLiteDatabase.openDatabase(db(LAB_DB).getPath(), null, SQLiteDatabase.OPEN_READONLY);
         try {
             Cursor c = d.rawQuery("SELECT COUNT(*) FROM trips WHERE id=?", new String[] {id});
             try { c.moveToFirst(); return (int) c.getLong(0); } finally { c.close(); }
@@ -586,6 +596,10 @@ public class A4Instrumentation extends Instrumentation {
 
     /** Roda com o APK da vc 27 instalado: reflexão sobre as classes DO APP ALVO (código da vc 27), sem linkar com o novo. */
     private void vc27() throws Exception {
+        // O código da vc27 só conhece o nome fixo mytrips.db: em EMULADOR (guarda em run), o banco de laboratório é copiado para lá.
+        wipe("mytrips.db");
+        copyFile(db(LAB_DB), db("mytrips.db"));
+        if (new File(db(LAB_DB).getPath() + "-wal").exists()) copyFile(new File(db(LAB_DB).getPath() + "-wal"), new File(db("mytrips.db").getPath() + "-wal"));
         ClassLoader cl = ctx.getClassLoader();
         Class<?> rc = Class.forName("br.os308.shell.vehicle.SqliteTripRepository", true, cl);
         Object repo = rc.getConstructor(Context.class).newInstance(ctx);
@@ -595,7 +609,7 @@ public class A4Instrumentation extends Instrumentation {
         try { Class.forName("br.os308.shell.vehicle.TripBackup", false, cl); hasEx = true; } catch (ClassNotFoundException e) { /* vc27 não tem */ }
         info("código alvo tem TripBackup (novo)? " + hasEx);
         probe.invoke(repo);
-        File f = db(TripDbSchema.DB_NAME);
+        File f = db("mytrips.db");
         Map<String, String> before = raw(f);
         info("vc27 abriu o banco já com as colunas aditivas: " + before);
         List<?> closed = (List<?>) lc.invoke(repo);

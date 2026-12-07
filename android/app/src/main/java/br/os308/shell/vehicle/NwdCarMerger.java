@@ -265,7 +265,8 @@ public final class NwdCarMerger {
             // (c) só vale com o fluxo vivo: a ÚLTIMA EVIDÊNCIA (não a última recepção) da MESMA origem foi há <= SPEED_LIMIT_MS.
             // Quadro recusado atualiza só a recepção (lastAt): reentrega após silêncio, 1ª ou 2ª, nunca renova.
             long dEv = c.receivedAtMs - evAt[o];
-            boolean repeatLive = repeat && dEv >= 0 && dEv <= SPEED_LIMIT_MS;
+            // valor ainda NÃO confirmado (1ª entrega após clear/rebind) só se confirma por MUDANÇA do grupo: repetição idêntica, 2ª ou 3ª, é cache
+            boolean repeatLive = repeat && !unconfirmed[SPEED] && dEv >= 0 && dEv <= SPEED_LIMIT_MS;
             boolean repeatLate = repeat && !repeatLive;
             Object[] sig = sigOf(SPEED, c), prevSig = lastSig[o];
             boolean first = prevSig == null, sigChanged = !ooo && !first && !java.util.Arrays.equals(sig, prevSig);
@@ -276,6 +277,7 @@ public final class NwdCarMerger {
             }
             frames[o]++;
             boolean evidence = false;
+            boolean anchors;
             for (int i = 0; i < COUNT; i++) {
                 Object v = extract(i, c);
                 if (v == null) continue;
@@ -285,12 +287,13 @@ public final class NwdCarMerger {
                     if (repeatLate) renewRejectedLate++;
                     continue;
                 }
+                anchors = true;
                 if (gated(i)) {   // contadores de diagnóstico (precedência a > b > c)
-                    if (val[i] == null) { renewA++; unconfirmed[i] = true; }   // aquisição desconhecida: pode ser cache do serviço
+                    if (val[i] == null) { renewA++; unconfirmed[i] = true; anchors = false; }   // aquisição desconhecida: pode ser cache; NÃO ancora evAt
                     else if (first && !v.equals(val[i])) { renewA++; unconfirmed[i] = false; }
                     else if (sigChanged) { renewB++; unconfirmed[i] = false; }
                     else { renewC++; unconfirmed[i] = false; }
-                    evidence = true;
+                    evidence = anchors;
                 }
                 val[i] = v;
                 at[i] = c.receivedAtMs;

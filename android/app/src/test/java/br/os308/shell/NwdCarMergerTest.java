@@ -299,7 +299,7 @@ public class NwdCarMergerTest {
         p.activate();
         long t = 1000;
         l.sink.onCarInfo(comum(t, map("mCoolantTemp", 90f, "mEngineSpeed", 2000, "mInstantanSpeed", 50)));
-        l.sink.onCarInfo(comum(t, map("mCoolantTemp", 90f, "mEngineSpeed", 2000, "mInstantanSpeed", 50)));   // confirma (P2-01)
+        l.sink.onCarInfo(comum(t, map("mCoolantTemp", 90f, "mEngineSpeed", 2000, "mInstantanSpeed", 50, "mEquallySpeed", 1)));   // grupo mudou: confirma (P2-01)
         for (int k = 0; k < 4; k++) {
             t += 200;
             l.sink.onCarInfo(carcase(t, "18℃"));
