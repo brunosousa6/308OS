@@ -4,6 +4,10 @@
 
 ## [Não lançado]
 
+## [0.8.0-alpha] — 2026-12-07 (versionCode 30)
+
+Candidata local arquivada no fechamento V3. A rodada V4 audita a mesma candidata e mantém a instalação bloqueada pelo backup legado vc27. [Hashes e assinatura](docs/plans/v4/V4-00_INVENTARIO.md).
+
 ## [0.7.1-alpha] — 2026-12-07 (versionCode 29) — candidato de confiabilidade V2, NÃO instalado
 APK: `backups/apk/29_SHA256SUMS.txt` (launcher `bfab7557…49d3`, eval `a220e8b5…68c7`), commit `8df4afd`, assinante `7b38b249…eb681`. Roteiro: `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`. Substitui a 0.7.0 (vc 28, nunca instalada). Retorno: vc 27.
 - **CAN/tempo (P2-01/02/03):** recepção ≠ evidência; replay após silêncio ou após rebind não renova velocidade; relógio ELAPSED; idade de TripInfo pela publicação; sonda v2 e relatório sem falso "sem lentidão"; `SpeedSample` para o OBD.

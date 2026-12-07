@@ -1,11 +1,17 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 · checkpoint V4 offline
+
+- Base `6817078` e CI verde confirmados; candidata vc30 arquivada, com hash e assinatura conferidos. Último registro físico vc27. Instalação bloqueada pelo backup legado; nenhuma ação na central.
+- Retomar com as fixtures de viagem e AA em `android/app/src/androidTest/`, runner `Visual25Instrumentation` e wrapper `scripts/avd_rom_sim.ps1`. Fechar captura, backup, gates, revisão independente e roteiro.
+- [Inventário](docs/plans/v4/V4-00_INVENTARIO.md) · [Relatório V4](docs/plans/v4/RELATORIO_FINAL.md).
+
 ## 2026-12-07 noite (offline) — PACOTE V3 INTERFACE E FECHAMENTO EM INTEGRAÇÃO
 - Commit local `663cf88` contém V3-03/05/06/07-08/09/10-11, V3-12 e relatório V3-14. Push falhou porque não há credencial Git local; integração GitHub conectada tem leitura sem escopo Git Data write. Aguardar relogin ou acesso de escrita antes de publicar.
 - Preservei a árvore iniciada pela sessão anterior: V3-03/05 com correções CAN/EQ já pendentes; V3-06/07-08/09/10-11 integrados; V3-12 captura binária revisada e validação adicional API25. Runner V3-13 compila no AndroidTest, mas não tem fixtures completas e nenhuma tela foi aprovada/capturada.
 - Correções da revisão independente V3-14: mapeamento de rótulo/valor no Motor AA, aba pai `music` para Som (`eq`), fonte de dados do veículo em Conexões. Conjunto JVM dirigido passou após as correções.
 - Modelo/esforço disponível/aplicado: coordenador GPT-6 (sem seletor nesta sessão); execução simples via `gpt-6-luna/low`, Android via `gpt-6-luna/medium`, revisão delimitada `gpt-6-luna/high`. RTK local usado; Graphify/Caveman/Superpowers indisponíveis. PowerShell 7 shim inacessível; PowerShell 5.1 incompatível com o módulo de testes.
-- Versão avançada pelo task para 0.8.0-alpha vc30. Próxima ação: completar fixtures, capturas/revisão visual, gates completos, APK candidato e roteiro. `backups/apk/30_*` ainda inexistente.
+- Versão avançada pelo task para 0.8.0-alpha vc30. Próxima ação: completar fixtures, capturas/revisão visual, gates completos, APK candidato e roteiro. O candidato foi arquivado no fechamento V3.
 - Central segue fora de escopo da rodada offline. V3-02 instalação permanece bloqueada até passar o gate de backup/snapshot.
 
 ## 2026-12-07 noite (offline) — PACOTE CONFIABILIDADE V2 EXECUTADO — LER PRIMEIRO
