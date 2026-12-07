@@ -109,6 +109,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private boolean callConfirmed;
     private final Runnable unknownRelease = new Runnable() { @Override public void run() { releaseUnknown(); } };
     private int suspendMask;
+    /** Último valor de chamada enviado ao :aa por esta ligação (-1 = nada/ignorado): renovações do hub não geram RPC. */
+    private int sentCall = -1;
     private volatile String navAction = "", navRoad = "";
     private volatile int navDistance = -1;
     /** Estratégia sem Surface a enviar ao :aa (0 = legado: o handshake espera a Surface). Definida pelo modo de apresentação. */
@@ -306,7 +308,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
 
     /** Binder ligado e callback registrado. */
     public synchronized void onBound() {
-        resendCall();   // chamada em curso (iniciada antes da conexão ou durante o :aa morto): o :aa novo nasce sem a suspensão
+        sentCall = -1;
+        reaffirmSuspend();   // ré/chamada em curso (iniciadas antes da conexão ou durante o :aa morto): o :aa novo nasce sem a máscara
         if (!wantReconnectBind) return;
         wantReconnectBind = false;
         if (desired) {
@@ -314,7 +317,6 @@ public final class EmbeddedAaProjection extends BaseProjection {
             if (AaUpdateHold.isHeld(now)) blockedByHold(now);   // a retenção começou durante a ligação do Binder
             else { releasePendingEngineHold(); engine.setSurfaceless(surfaceless); engine.connectUsb(); }
         }
-        if (reverse) engine.suspendForReverse(true);   // ré já ativa antes de ligar
         engine.setSurfaceless(surfaceless);   // também sem connectUsb pendente (religação do Binder com sessão já pedida)
     }
 
@@ -322,7 +324,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         try {
             applyEngineState(st, reason);
         } finally {
-            resendCall();   // o fim de sessão no :aa zera a máscara (onEnded): reafirma a chamada ao (re)conectar
+            reaffirmSuspend();   // o fim de sessão no :aa zera a máscara (onEnded): reafirma ré E chamada ao (re)conectar
         }
     }
 
@@ -357,7 +359,35 @@ public final class EmbeddedAaProjection extends BaseProjection {
         }
     }
 
-    public synchronized void onEngineSuspended(int mask) { suspendMask = mask; }
+    /**
+     * Máscara real do :aa (callback; também ao registrar e em onEnded). O Shell é a autoridade das razões: se o :aa perdeu uma razão
+     * desejada (fim de sessão, religação no mesmo Binder) ela é reafirmada; se guarda uma que o Shell já soltou, é solta. Só age na
+     * divergência, nunca por tique: sem RPC contínuo.
+     */
+    public synchronized void onEngineSuspended(int mask) {
+        suspendMask = mask;
+        int want = desiredMask();
+        if (want == mask || !engine.bound()) return;
+        sentCall = -1;
+        syncReason(SUSPEND_REVERSE, mask, want);
+        syncReason(SUSPEND_CALL, mask, want);
+    }
+
+    private int desiredMask() { return (reverse ? SUSPEND_REVERSE : 0) | (callSuspended ? SUSPEND_CALL : 0); }
+
+    private void syncReason(int bit, int have, int want) {
+        if ((have & bit) == (want & bit)) return;
+        boolean on = (want & bit) != 0;
+        if (bit == SUSPEND_REVERSE) engine.suspendForReverse(on);
+        else { engine.suspendForCall(on); sentCall = on ? 1 : 0; }
+    }
+
+    /** Reafirma TODAS as razões ativas (ré e chamada) a um :aa que acabou de ligar/reconectar. Idempotente no :aa. */
+    private void reaffirmSuspend() {
+        if (!engine.bound()) return;
+        if (reverse) engine.suspendForReverse(true);
+        if (callSuspended) { engine.suspendForCall(true); sentCall = 1; }
+    }
 
     public void onEngineProjectionRequested() {
         boolean raise;
@@ -419,6 +449,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
             wantReconnectBind = false;
             awaitingSurface = false;
             suspendMask = 0;
+            sentCall = -1;
             clearInfo();
             if (wasLive) resyncPresentation(false);   // o :aa morreu: onBound() reenvia a estratégia antes do connectUsb
             engine.unbind();
@@ -481,16 +512,23 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (unknownPending) { unknownPending = false; timing.cancel(unknownRelease); }
     }
 
-    private void sendCall() { if (engine.bound()) engine.suspendForCall(callSuspended); }
-
-    /** Só reenvia quando há suspensão a afirmar (o :aa novo já nasce sem ela). */
-    private void resendCall() { if (callSuspended && engine.bound()) engine.suspendForCall(true); }
+    /** Só sai RPC quando o valor desejado muda: reentregas/renovações do hub com o mesmo estado não tocam o Binder. */
+    private void sendCall() {
+        if (!engine.bound()) return;
+        int v = callSuspended ? 1 : 0;
+        if (sentCall == v) return;
+        sentCall = v;
+        engine.suspendForCall(callSuspended);
+    }
 
     /** A suspensão por chamada desejada pelo Shell (teste/diagnóstico). */
     public synchronized boolean callSuspended() { return callSuspended; }
 
-    /** A projeção deve estar escondida (ré ativa, ou o motor informou suspensão). */
-    public synchronized boolean isSuspended() { return reverse || suspendMask != 0; }
+    /**
+     * A projeção deve estar escondida (ré ativa, chamada conhecida ou o motor informou suspensão). A INTENÇÃO local (ré/chamada
+     * conhecidas) bloqueia toque/tecla/raise já, sem esperar o ACK/callback do :aa.
+     */
+    public synchronized boolean isSuspended() { return reverse || callSuspended || suspendMask != 0; }
 
     /** A SurfaceView deve existir: sessão rodando, ou handshake concluído esperando a Surface do Shell. */
     public synchronized boolean wantsSurface() {

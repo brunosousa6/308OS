@@ -242,7 +242,8 @@ public final class HomeScreen extends Screen {
         // mesmo MyTrip em distância, duração e marcas (TripPresenter: igual ao Histórico e à coluna do AA)
         br.os308.shell.widget.TripPresenter.MyTripView v = br.os308.shell.widget.TripPresenter.myTrip(t);
         String tag = v.legacy ? " · legado" : v.partial ? " · média parcial" : "";
-        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + tag);   // retomada: detalhe na tela Viagens
+        String ret = br.os308.shell.widget.TripPresenter.retentionShort(t);
+        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + tag + (ret.isEmpty() ? "" : " · " + ret));   // retomada: detalhe na tela Viagens
         tripState.setTextColor(v.legacy || v.partial ? ui.p.warn : ui.p.ok);
         tripKm.setText(v.distance);
         tripDur.setText(v.duration);

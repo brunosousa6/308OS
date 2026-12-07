@@ -891,6 +891,9 @@ class AapTransport(
         return result
     }
 
+    /** Portão persistente de PCM (ré/chamada): CommManager o reaplica a cada transporte novo. Ver [SuspendablePcmIngress]. */
+    internal fun setPresentationAudioSuspended(on: Boolean) = aapAudio.ingress.setSuspended(on)
+
     internal fun pauseForSleep() {
         AppLog.i("AapTransport: Pausing media/audio/mic and hardware video decoder for sleep")
         aapAudio.pauseAllAudio()

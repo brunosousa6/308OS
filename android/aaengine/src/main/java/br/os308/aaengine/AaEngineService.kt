@@ -436,6 +436,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
                         sendNight()
                         requestVideoOnSurface()
                         applyVideoFocus(announce = true)
+                        // suspensão definida antes de o transporte nascer (ou reafirmada pelo Shell na sessão nova): setSuspend retornou
+                        // cedo por causa do estado, então a pausa de vídeo/mic/áudio é aplicada aqui (o portão de PCM já nasceu fechado)
+                        if (suspendMask != 0) comm.pauseForSleep()
                     }
                     is CommManager.ConnectionState.Error -> { synchronized(lock) { readStarted = false }; unsuppressVideo(); setState(EngineState.ERROR, st.message) }
                     is CommManager.ConnectionState.Disconnected -> onEnded(st)
@@ -512,7 +515,12 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         unsuppressVideo()   // a supressão é por sessão: a próxima (com Surface) não pode herdá-la
         clearMedia()
         if (st.isUserExit) desired = false
-        if (suspendMask != 0) { suspendMask = 0; broadcast { it.onSuspended(0) } }
+        if (suspendMask != 0) {
+            // a máscara é por sessão (o Shell reafirma ré/chamada ao receber onSuspended(0)/o estado novo); o portão de PCM acompanha
+            suspendMask = 0
+            comm.setPresentationAudioSuspended(false)
+            broadcast { it.onSuspended(0) }
+        }
         setState(EngineState.IDLE, if (st.isUserExit) "Sessão encerrada" else "Sessão terminou")
         if (desired && !destroyed) scheduleRetry(st)
     }
@@ -694,6 +702,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         suspendMask = if (on) before or bit else before and bit.inv()
         if (suspendMask == before) return
         broadcast { it.onSuspended(suspendMask) }
+        // portão persistente de PCM: vale já (antes do TransportStarted) e dura até a razão acabar; descarta a cauda ao fechar
+        comm.setPresentationAudioSuspended(suspendMask != 0)
         if (comm.connectionState.value !is CommManager.ConnectionState.TransportStarted) return
         if (before == 0) comm.pauseForSleep()
         else if (suspendMask == 0) synchronized(lock) {

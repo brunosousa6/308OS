@@ -33,6 +33,10 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     private volatile IAaEngine live;
     private boolean binding;
     private EmbeddedAaProjection target;
+    /** Geração do vínculo (P2-12): callback/morte de um vínculo anterior, já na fila da main, não toca o vínculo atual. */
+    private final AaBindingGeneration gen = new AaBindingGeneration();
+    private IAaEngineCallback.Stub activeCb;
+    private IBinder.DeathRecipient activeDeath;
 
     public AndroidAaEngine(Context c) { this.ctx = c.getApplicationContext(); }
 
@@ -92,18 +96,27 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
         IAaEngine s = svc;
         svc = null;
         live = null;
+        gen.end();
         br.os308.shell.audio.AaDspTelemetry.set(null);
         if (s != null) {
-            try { s.unregisterCallback(cb); } catch (RemoteException | RuntimeException ignored) { }
-            try { s.asBinder().unlinkToDeath(death, 0); } catch (RuntimeException ignored) { }
+            IAaEngineCallback.Stub c = activeCb;
+            IBinder.DeathRecipient d = activeDeath;
+            if (c != null) { try { s.unregisterCallback(c); } catch (RemoteException | RuntimeException ignored) { } }
+            if (d != null) { try { s.asBinder().unlinkToDeath(d, 0); } catch (RuntimeException ignored) { } }
         }
+        activeCb = null;
+        activeDeath = null;
         if (binding) {
             binding = false;
             try { ctx.unbindService(conn); } catch (RuntimeException ignored) { }
         }
     }
 
-    private final IBinder.DeathRecipient death = () -> main.post(this::died);
+    /** Morte de um vínculo específico: carimbada com a geração; a de um vínculo antigo é ignorada. */
+    private void died(int g) {
+        if (!gen.accepts(g)) return;
+        died();
+    }
 
     private void died() {
         br.os308.shell.audio.AaDspTelemetry.set(null);
@@ -115,10 +128,15 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     private final ServiceConnection conn = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder b) {
             IAaEngine s = IAaEngine.Stub.asInterface(b);
+            final int g = gen.begin();
+            IBinder.DeathRecipient d = () -> main.post(() -> died(g));
+            IAaEngineCallback.Stub c = newCallback(g);
             try {
                 if (s.protocolVersion() != EngineState.PROTOCOL_VERSION) throw new RemoteException();
-                b.linkToDeath(death, 0);
-                s.registerCallback(cb);
+                b.linkToDeath(d, 0);
+                activeDeath = d;
+                s.registerCallback(c);
+                activeCb = c;
             } catch (RemoteException | RuntimeException e) {
                 died();
                 return;
@@ -136,20 +154,23 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
         @Override public void onBindingDied(ComponentName n) { died(); }
     };
 
-    private final IAaEngineCallback.Stub cb = new IAaEngineCallback.Stub() {
-        @Override public void onState(int state, String reason) { post(t -> t.onEngineState(state, reason)); }
-        @Override public void onSuspended(int mask) { post(t -> t.onEngineSuspended(mask)); }
-        @Override public void onProjectionRequested() { post(EmbeddedAaProjection::onEngineProjectionRequested); }
-        @Override public void onHomeRequested(int tgt) { post(t -> t.onEngineHome(tgt)); }
-        @Override public void onNavigation(String a, int d, String r) { post(t -> t.onEngineNavigation(a, d, r)); }
-        @Override public void onNavigationEnded() { post(EmbeddedAaProjection::onEngineNavigationEnded); }
-        @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(t -> t.onEngineMedia(title, artist, dur, pos, st)); }
-    };
+    private IAaEngineCallback.Stub newCallback(final int g) {
+        return new IAaEngineCallback.Stub() {
+            @Override public void onState(int state, String reason) { post(g, t -> t.onEngineState(state, reason)); }
+            @Override public void onSuspended(int mask) { post(g, t -> t.onEngineSuspended(mask)); }
+            @Override public void onProjectionRequested() { post(g, EmbeddedAaProjection::onEngineProjectionRequested); }
+            @Override public void onHomeRequested(int tgt) { post(g, t -> t.onEngineHome(tgt)); }
+            @Override public void onNavigation(String a, int d, String r) { post(g, t -> t.onEngineNavigation(a, d, r)); }
+            @Override public void onNavigationEnded() { post(g, EmbeddedAaProjection::onEngineNavigationEnded); }
+            @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(g, t -> t.onEngineMedia(title, artist, dur, pos, st)); }
+        };
+    }
 
     private interface Call { void run(EmbeddedAaProjection t); }
 
-    private void post(Call c) {
-        main.post(() -> { EmbeddedAaProjection t = target; if (t != null && live != null) c.run(t); });
+    /** Só entrega se o vínculo que gerou o callback (geração {@code g}) ainda é o vivo: callback de A não altera B. */
+    private void post(int g, Call c) {
+        main.post(() -> { EmbeddedAaProjection t = target; if (t != null && live != null && gen.accepts(g)) c.run(t); });
     }
 
     /** Telemetria do DSP de mídia para o Audio Studio (chamada ≤ 4 Hz com a tela visível; null se o motor não responder). */
@@ -167,10 +188,11 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     private void rpc(Rpc r) {
         IAaEngine s = live;
         if (s == null) return;
+        final int g = gen.current();
         try {
             r.run(s);
         } catch (RemoteException | RuntimeException e) {
-            main.post(this::died);   // DeadObject etc.; nunca derruba o chamador
+            main.post(() -> died(g));   // DeadObject etc.; nunca derruba o chamador (nem o vínculo seguinte ao que falhou)
         }
     }
 

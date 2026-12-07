@@ -157,13 +157,13 @@ public final class AaTripColumn {
                 return;
             }
             String age = TripPresenter.savedAge(t, nowMs);
-            Double sp = t.avgSpeedKmh();
-            set(0, v.distance, "gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + (age.isEmpty() ? "" : " · " + age));
+            String ret = TripPresenter.retentionShort(t);
+            set(0, v.distance, (ret.isEmpty() ? "" : ret + " · ") + "gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + (age.isEmpty() ? "" : " · " + age));
             set(1, v.avg + (v.avgUnit.isEmpty() ? "" : " " + v.avgUnit), v.quality);
             set(2, v.duration, "mesma viagem");
             set(3, v.liters, v.partial ? "parcial: litros só de parte" : v.estimated ? "estimado" : "");
             set(4, t.hasFuel() ? Math.round(100 * t.coverageTotal()) + "%" : "—", v.coverage);
-            set(5, sp == null ? "—" : BoardModel.formatDec(sp, 0) + " km/h", "");
+            set(5, v.speed, v.total);
             return;
         }
         BoardModel m = BoardFeed.get().model();

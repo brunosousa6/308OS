@@ -123,11 +123,13 @@ public class MediaRouterTest {
         final List<CallState> seen = new ArrayList<>();
         h.update(CallState.ACTIVE, 10);
         h.addListener(s -> seen.add(s.state));
-        h.update(CallState.ACTIVE, 20);                  // sem mudança: não avisa
+        h.update(CallState.ACTIVE, 20);                  // renovação ÚNICA: a reentrega era velha (relógio do sistema vs. 10)
+        h.update(CallState.ACTIVE, 25);                  // nova renovação com o mesmo enum: não avisa
         h.update(CallState.IDLE, 5);                     // leitura mais velha: ignorada
         h.update(CallState.IDLE, 30);
-        assertEquals(2, seen.size());
+        assertEquals(3, seen.size());
         assertEquals(CallState.ACTIVE, seen.get(0));
-        assertEquals(CallState.IDLE, seen.get(1));
+        assertEquals(CallState.ACTIVE, seen.get(1));
+        assertEquals(CallState.IDLE, seen.get(2));
     }
 }

@@ -144,9 +144,11 @@ public final class NwdMediaControl {
     private void verifyRestore(final NwdEqBaseline want, final NwdMediaOutcome ok) {
         main.postDelayed(new Runnable() {
             @Override public void run() {
-                java.util.List<String> bad = NwdEqBaseline.mismatches(want, readBaseline());
-                if (bad.isEmpty()) ok.markReflected(true);
-                else ok.markNotConfirmed(bad.toString());
+                NwdEqBaseline got = readBaseline();
+                java.util.List<String> bad = NwdEqBaseline.mismatches(want, got);
+                if (got == null || got.isEmpty()) ok.markNotConfirmed("leitura de volta indisponível; referência mantida");
+                else if (bad.isEmpty()) { ok.markReflected(true); reference.onRestoreVerified(want, got); }
+                else ok.markNotConfirmed(bad.toString() + "; referência mantida");
                 fire(ok);
             }
         }, 1500);
@@ -286,7 +288,10 @@ public final class NwdMediaControl {
             if (!v.allowed) return NwdMediaOutcome.refused(v.reason, now);
             if (v.family == 'E' && captureBaseline) {
                 // antes do 1º ajuste e antes de sair qualquer comando: o "como estava" é gravado (síncrono) e NUNCA sobrescrito
-                reference.captureIfAbsent(readBaseline(), System.currentTimeMillis());
+                // garantia de recuperação: referência existente mas NÃO gravada (store.save falhou, mesmo repetindo) => nenhum ajuste sai
+                if (!reference.secureBeforeAdjust(readBaseline(), System.currentTimeMillis())) {
+                    return NwdMediaOutcome.refused("ajuste não enviado: não foi possível gravar a referência do EQ (como estava); repita", now);
+                }
             }
             if (c.kind == NwdMediaGuard.Kind.BROADCAST) {
                 NwdRadioCommands.send(app, v);

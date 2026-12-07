@@ -55,6 +55,22 @@ internal class AapAudio(
     private val presentationGenerations = LongArray(sourceTimesUs.size) { Long.MIN_VALUE }
     private val presentationNeedsFreshBatch = BooleanArray(sourceTimesUs.size)
 
+    /**
+     * Portão persistente da suspensão de apresentação (ré/chamada, P2-11): com ele fechado nenhum DATA novo chega ao sink local,
+     * mas o ACK do protocolo continua (ver AapMessageHandlerType). Vive aqui, onde o PCM entra no decoder.
+     */
+    internal val ingress = SuspendablePcmIngress(object : SuspendablePcmIngress.Sink {
+        override fun write(channel: Int, start: Int, buf: ByteArray, len: Int) = decode(channel, start, buf, len)
+        override fun discardQueued() = discardPlaybackTail()
+    })
+
+    /** Joga fora as faixas e a cauda enfileirada e solta o foco de reprodução; o próximo DATA (após a retomada) reconstrói. */
+    private fun discardPlaybackTail() {
+        AppLog.i("AapAudio: suspensão de apresentação - descartando a cauda de áudio")
+        restartAudio()
+        postPlaybackRelease(playbackLease.clear())
+    }
+
     internal fun bindPresentationController(controller: GalPresentationController) {
         presentationController = controller
     }
@@ -446,8 +462,8 @@ internal class AapAudio(
             if (AudioMediaPayload.requiresAck(message.type)) {
                 sourceTimesUs[message.channel] = AudioMediaPayload.timestampUs(message)
                 hasSourceTime[message.channel] = true
-                notePcmTiming(message, message.size - offset)
-                decode(message.channel, offset, message.data, message.size - offset)
+                // suspenso (ré/chamada): o bloco é lido e ACKado pelo chamador, mas nunca chega ao sink
+                ingress.offer(message.channel, offset, message.data, message.size - offset)
             } else {
                 val csdSize = message.size - offset
                 if (csdSize in 2..64) pendingCsd[message.channel] =
@@ -467,11 +483,11 @@ internal class AapAudio(
         return true
     }
 
-    private fun notePcmTiming(message: AapMessage, size: Int) {
-        val monitor = pcmTiming[message.channel] ?: return
+    private fun notePcmTiming(channel: Int, size: Int) {
+        val monitor = pcmTiming[channel] ?: return
         // AAC timestamps can be repeated for several access units from the same capture batch.
-        if ((audioDecoder.sinkCodecFor(message.channel, decoderSession) ?: sinkCodecs[message.channel] ?: defaultCodec).isAac) return
-        val format = sinkFormats[message.channel] ?: AudioConfigs.get(message.channel)
+        if ((audioDecoder.sinkCodecFor(channel, decoderSession) ?: sinkCodecs[channel] ?: defaultCodec).isAac) return
+        val format = sinkFormats[channel] ?: AudioConfigs.get(channel)
         val bytesPerFrame = format.numberOfChannels * format.numberOfBits / 8
         if (bytesPerFrame <= 0 || format.sampleRate <= 0) return
         val durationUs = (size / bytesPerFrame).toLong() * 1_000_000L / format.sampleRate
@@ -480,8 +496,8 @@ internal class AapAudio(
         } else {
             SystemClock.elapsedRealtime() * 1000L
         }
-        val report = monitor.onPacket(sourceTimesUs[message.channel], arrivalUs, durationUs) ?: return
-        val line = "AapAudio: ${Channel.name(message.channel)} $report"
+        val report = monitor.onPacket(sourceTimesUs[channel], arrivalUs, durationUs) ?: return
+        val line = "AapAudio: ${Channel.name(channel)} $report"
         AppLog.i(line)
         if (report.hasGap) AudioDiagnostics.record(arrivalUs / 1000L, line)
     }
@@ -686,6 +702,7 @@ internal class AapAudio(
         finishPcmTiming(channel, "Start")
         if (Channel.isAudio(channel)) hasSourceTime[channel] = false
         if (!enableAudioSink || !Channel.isAudio(channel)) return
+        if (ingress.suspended) return   // Start durante ré/chamada: nem aquece a saída nem toma foco; o DATA seguinte também é descartado
         audioDecoder.preparePlayback(channel, decoderSession)?.let { onAudioPlaybackStarted(channel, it) }
     }
 
@@ -696,6 +713,7 @@ internal class AapAudio(
             length = AUDIO_BUFS_SIZE
         }
 
+        notePcmTiming(channel, len)
         val track = audioDecoder.getTrack(channel, decoderSession)
         if (track == null) {
             startAudioTrack(channel)

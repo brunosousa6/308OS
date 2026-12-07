@@ -85,7 +85,7 @@ public class EqReferenceAndActivityTest {
         assertFalse(r.has());
     }
 
-    @Test public void restore_clearsOnlyOnFullSuccess_partialKeepsAndReportsNofM() {
+    @Test public void restore_sendNeverClears_partialReportsNofM_andReferenceKept() {
         MemStore st = new MemStore();
         NwdEqReference r = new NwdEqReference(st, "FW1");
         r.captureIfAbsent(eq(0, 7, 7, 7), 1);
@@ -94,9 +94,51 @@ public class EqReferenceAndActivityTest {
         assertTrue(partial.contains("referência mantida"));
         assertTrue(r.has());
         assertTrue(new NwdEqReference(st, "FW1").has());
-        assertEquals("restaurar EQ", r.onRestore(6, 6, null));
+        // envio aceito (6 de 6) NÃO é efeito confirmado: a referência continua até a leitura de volta
+        assertTrue(r.onRestore(6, 6, null).contains("referência mantida"));
+        assertTrue(r.has());
+        assertTrue(new NwdEqReference(st, "FW1").has());
+    }
+
+    @Test public void restoreVerified_clearsOnlyWhenReadbackMatches() {
+        MemStore st = new MemStore();
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        NwdEqBaseline orig = eq(0, 7, 7, 7);
+        r.captureIfAbsent(orig, 1);
+        assertFalse("readback ausente", r.onRestoreVerified(orig, null));
+        assertFalse("readback vazio", r.onRestoreVerified(orig, new NwdEqBaseline()));
+        assertFalse("readback divergente", r.onRestoreVerified(orig, eq(0, 12, 7, 7)));
+        assertTrue(r.has());
+        assertTrue(new NwdEqReference(st, "FW1").has());
+        assertFalse("outra referência que não a restaurada", r.onRestoreVerified(eq(0, 7, 7, 7), eq(0, 7, 7, 7)));
+        assertTrue(r.onRestoreVerified(orig, eq(0, 7, 7, 7)));
         assertFalse(r.has());
         assertFalse(new NwdEqReference(st, "FW1").has());
+    }
+
+    @Test public void saveFailure_retriesSameImageWithoutRecapturingAlteredEq_andBlocksFirstAdjust() {
+        MemStore st = new MemStore();
+        st.failSave = true;
+        NwdEqReference r = new NwdEqReference(st, "FW1");
+        assertFalse("1º ajuste bloqueado: sem gravação", r.secureBeforeAdjust(eq(0, 7, 7, 7), 100));
+        assertTrue(r.has());
+        assertFalse(r.persisted());
+        // o EQ já foi alterado no meio-tempo; a nova tentativa grava a imagem ORIGINAL com o instante original
+        assertFalse("ainda falhando", r.secureBeforeAdjust(eq(0, 12, 3, 9), 900));
+        st.failSave = false;
+        assertTrue(r.secureBeforeAdjust(eq(0, 12, 3, 9), 1700));
+        assertTrue(r.persisted());
+        assertEquals(Integer.valueOf(7), r.get().treble);
+        assertEquals(100, r.savedAtMs());
+        NwdEqReference after = new NwdEqReference(st, "FW1");
+        assertEquals(Integer.valueOf(7), after.get().treble);
+        assertEquals(100, after.savedAtMs());
+    }
+
+    @Test public void emptyReading_doesNotBlockAdjust_butHasNoReference() {
+        NwdEqReference r = new NwdEqReference(new MemStore(), "FW1");
+        assertTrue(r.secureBeforeAdjust(new NwdEqBaseline(), 1));
+        assertFalse(r.has());
     }
 
     @Test public void restoreNeverRunsByItself_noAutoReapply() {

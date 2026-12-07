@@ -52,6 +52,12 @@ public final class CallStateHub {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private volatile Snapshot last = new Snapshot(CallState.UNKNOWN, Long.MIN_VALUE, false);
     private volatile Runnable refresher;
+    /**
+     * Ouvintes que receberam uma REENTREGA velha (não fresca): aguardam UMA renovação, mesmo que o enum não mude (ACTIVE velho,
+     * ACTIVE novo). Sem isto o consumidor ficaria com "chamada não confirmada" e um UNKNOWN posterior cairia na carência curta.
+     * Quem já recebeu leitura fresca não é renotificado com o mesmo enum (sem tique/RPC).
+     */
+    private final java.util.Set<Listener> awaitingRenewal = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final br.os308.shell.vehicle.MonoClock clock;
 
     public CallStateHub() { this(br.os308.shell.vehicle.MonoClock.SYSTEM); }
@@ -68,7 +74,8 @@ public final class CallStateHub {
 
     /**
      * Publica uma leitura feita em {@code observedAtMs} (relógio monotônico do chamador). Leitura mais velha que a aplicada é
-     * ignorada. Os ouvintes só são avisados quando o estado muda (ou na primeira leitura).
+     * ignorada. Os ouvintes são avisados quando o estado muda (ou na primeira leitura) e, com o MESMO estado, só aqueles que
+     * ainda seguravam uma reentrega velha (renovação de evidência, uma vez).
      * @return true se a leitura foi aplicada.
      */
     public boolean update(CallState s, long observedAtMs) {
@@ -82,7 +89,12 @@ public final class CallStateHub {
             notify = !cur.known || cur.state != st;
             last = ns;
         }
-        if (notify) for (Listener l : listeners) fire(l, ns);
+        if (notify) {
+            awaitingRenewal.clear();
+            for (Listener l : listeners) fire(l, ns);
+        } else {
+            for (Listener l : listeners) if (awaitingRenewal.remove(l)) fire(l, ns);
+        }
         return true;
     }
 
@@ -92,7 +104,9 @@ public final class CallStateHub {
         listeners.addIfAbsent(l);
         Snapshot s = last;
         if (s.known) {   // reentrega com idade/qualidade; `last` NÃO é alterado
-            fire(l, new Snapshot(s.state, s.observedAtMs, true, true, Math.max(0L, clock.nowMs() - s.observedAtMs)));
+            Snapshot re = new Snapshot(s.state, s.observedAtMs, true, true, Math.max(0L, clock.nowMs() - s.observedAtMs));
+            if (re.fresh()) awaitingRenewal.remove(l); else awaitingRenewal.add(l);
+            fire(l, re);
         }
         Runnable r = refresher;
         if (r != null) {
@@ -100,7 +114,7 @@ public final class CallStateHub {
         }
     }
 
-    public void removeListener(Listener l) { listeners.remove(l); }
+    public void removeListener(Listener l) { listeners.remove(l); awaitingRenewal.remove(l); }
 
     private static void fire(Listener l, Snapshot s) {
         try { l.onCallState(s); } catch (RuntimeException ignored) { /* um ouvinte com defeito não derruba os outros */ }
@@ -109,6 +123,7 @@ public final class CallStateHub {
     /** Só para testes. */
     public synchronized void resetForTest() {
         listeners.clear();
+        awaitingRenewal.clear();
         refresher = null;
         last = new Snapshot(CallState.UNKNOWN, Long.MIN_VALUE, false);
     }

@@ -1088,6 +1088,8 @@ class CommManager(
                             nightOverlayState = com.andrerinas.openheadunit.App.provide(context).nightOverlayState
                         )
                         candidate.setProjectionVideoFocusSuppressed(projectionVideoFocusSuppressed)
+                        // a suspensão pode ter sido definida ANTES de o transporte existir (P2-11): o portão de PCM nasce já fechado
+                        candidate.setPresentationAudioSuspended(presentationAudioSuspended)
                         // A late quit belongs only to the transport that installed this callback.
                         candidate.onQuit = { isClean -> transportedQuited(candidate, isClean) }
                         candidate.onAudioFocusStateChanged = { isPlaying -> onAudioFocusStateChanged?.invoke(isPlaying) }
@@ -1637,6 +1639,16 @@ class CommManager(
 
     fun pauseForSleep() {
         _transport?.pauseForSleep()
+    }
+
+    /** Suspensão de apresentação (ré/chamada) desejada: persiste entre transportes e vale antes do TransportStarted. */
+    @Volatile private var presentationAudioSuspended = false
+    fun setPresentationAudioSuspended(on: Boolean) {
+        val t = synchronized(transportLifecycleLock) {
+            presentationAudioSuspended = on
+            _transport
+        }
+        t?.setPresentationAudioSuspended(on)   // fora do lock: descartar a cauda para/espera threads de áudio
     }
 
     /** A keyframe for the second display only; a no-op before its stream exists. */
