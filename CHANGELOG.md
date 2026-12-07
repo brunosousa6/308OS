@@ -4,6 +4,15 @@
 
 ## [Não lançado]
 
+## [0.7.1-alpha] — 2026-12-07 (versionCode 29) — candidato de confiabilidade V2, NÃO instalado
+APK: `backups/apk/29_SHA256SUMS.txt` (launcher `bfab7557…49d3`, eval `a220e8b5…68c7`), commit `8df4afd`, assinante `7b38b249…eb681`. Roteiro: `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`. Substitui a 0.7.0 (vc 28, nunca instalada). Retorno: vc 27.
+- **CAN/tempo (P2-01/02/03):** recepção ≠ evidência; replay após silêncio ou após rebind não renova velocidade; relógio ELAPSED; idade de TripInfo pela publicação; sonda v2 e relatório sem falso "sem lentidão"; `SpeedSample` para o OBD.
+- **OBD (P2-04/05/06):** cancelar não espera close bloqueante; `obd_goals` com proveniência/janela/3 conexões; exportação limitada no Diagnóstico; reteste 010C pelo caminho comum; perfil de carga mínima existe mas está desligado.
+- **Viagem (P2-07/08/09):** "parcial" e "legado" nunca viram "completa"; média pela distância registrada; retenção visível em todas as saídas; cauda parada fora do combustível (E11); CSV esquema 2.
+- **Banco (P2-10):** histórico ilegível/gravação falha visíveis; corrupção em quarentena; backup consistente no PREPARE_UPDATE lido por campos (`tools/prepare_check.py`); retorno vc27 ensaiado no AVD API 25.
+- **AA/áudio (P2-11/12/13):** PCM descartado durante suspensão com ACK mantido; ré/chamada reafirmadas por vínculo com geração; EQ: 1º ajuste só com referência gravada.
+- **Painel/volante (P2-14/15):** "Hora da central (Android)"; fallback Android não se passa por painel NWD; exportação JSONL do volante (não ligada à UI); ADR-018 corrigida, continua PROPOSTA; nenhum TX novo.
+
 ## [0.7.0-alpha] — 2026-12-07 (versionCode 28) — candidato de estabilização, NÃO instalado
 APK: `backups/apk/28_SHA256SUMS.txt` (launcher `c95aa942…0371`, eval `2c4691ee…c0e3`), commit `6ba7db5`. Roteiro: `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`.
 - **Dados (DATA-01):** idade por sinal; callback de outro campo não rejuvenesce a velocidade; velocidade CAN vale 3 s para integrar (pendente de calibração); OBD recente vence CAN vencido; sem distância com velocidade vencida.

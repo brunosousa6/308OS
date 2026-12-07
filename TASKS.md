@@ -1,6 +1,12 @@
 # TASKS — backlog do 308 OS
 
-## AGORA (2026-12-07) — estabilização do app; próxima visita = `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`
+## AGORA (2026-12-07 noite) — confiabilidade V2; próxima visita = `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`
+- [ ] Instalar **0.7.1 vc 29** `backups/apk/29_launcher_bfab75576968.apk` só depois de `PREPARE_UPDATE` confirmado por `tools/prepare_check.py` (exit 0) e `adb pull` do backup + manifesto.
+- [ ] Campo: P2-01/02 (cadência/fuso), P2-03 sonda, P2-05/06 três conexões OBD com `--provenance campo`, P2-10 caminho físico do backup, P2-11/12/13 som/EQ no T3, P2-14 hora/tela superior/volante.
+- [ ] Decidir: ligar perfil OBD de carga mínima (pré-condição: consumo pela velocidade CAN); ligar exportação do volante na UI; ADR-018 (continua PROPOSTA).
+- [ ] Teste frágil: `RaiseFdTest.storePersistsRealOnly` (relógio real, 1 ms) → relógio injetado.
+
+## ANTERIOR (2026-12-07) — estabilização do app (superada pela V2); próxima visita = `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`
 Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências exatas:
 - [ ] Instalar **0.7.0 vc 28** `backups/apk/28_launcher_c95aa9420799.apk` (PREPARE_UPDATE + backup db/-wal/-shm) e conferir migração e retorno à vc 27 no aparelho.
 - [ ] V-01: qual entrada é a "tela superior"; hora do painel segue a do Android?; A/B sonoro com bypass.

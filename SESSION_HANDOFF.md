@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 noite (offline) — PACOTE CONFIABILIDADE V2 EXECUTADO — LER PRIMEIRO
+- **Candidato pronto, NÃO instalado: 0.7.1-alpha vc 29** (`8df4afd`) `backups/apk/29_launcher_bfab75576968.apk` (`29_SHA256SUMS.txt`), mesmo assinante; **a 0.7.0 vc 28 fica superada**. Retorno: vc 27 com `-r -d`.
+- Próxima "central ligada": runbook + **`docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`** (backup por campos com `tools/prepare_check.py` antes de instalar; nada de `su -c cp`).
+- Estado por tarefa: `docs/plans/CONFIABILIDADE_APP_ETAPA2_2026-12-07.md`. Notas por agente: `docs/plans/A1…A6B_NOTAS.md`.
+- Perfil OBD LOW_LOAD e exportação do volante existem no código, mas **não estão ligados**. ADR-018 continua PROPOSTA; NwdTxGuard intacto.
+
 ## 2026-12-07 tarde (offline) — PACOTE DE ESTABILIZAÇÃO EXECUTADO — LER PRIMEIRO
 - **Candidato pronto, NÃO instalado: 0.7.0-alpha vc 28** (`6ba7db5`) `backups/apk/28_launcher_c95aa9420799.apk` (`28_SHA256SUMS.txt`). Instalada: 0.6.6 vc 27 (confirmar). Mesmo assinante → `install -r`; retorno à vc 27 com `-r -d` (schema SQLite continua 1, colunas aditivas; validar no aparelho).
 - Próxima "central ligada": runbook + **`docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`** (V-01…V-05 + trajeto passivo). ROM fora.

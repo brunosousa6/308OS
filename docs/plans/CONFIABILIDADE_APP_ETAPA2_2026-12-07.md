@@ -37,4 +37,17 @@ Estados: não iniciada · em execução · corrigida e testada offline · penden
 | ID | Estado | Nota |
 |---|---|---|
 | P2-00 | corrigida e testada offline | este documento |
-| P2-01…P2-17 | não iniciada | ondas 1–5 |
+| P2-01 | corrigida e testada offline; campo pendente | replay após silêncio e 2–4 replays após rebind não renovam (NwdSpeedEvidenceTest); cadência real do serviço NV |
+| P2-02 | corrigida e testada offline; campo pendente | TripInfo lido 30 s depois mantém 30 s; backlog/hora ausente/futura/fora de ordem; fuso do logcat NV |
+| P2-03 | instrumentada | sonda v2 + canlat_report sem "sem lentidão" por cadência; layout/pixel sem gancho = "não medidos" |
+| P2-04 | corrigida e testada offline | cancelar ≠ liberar; close pendente bloqueia; Error no close não trava |
+| P2-05 | corrigida e testada offline | obd_goals: proveniência, janela 180 s, 3 conexões, exit 0/1/2/3 |
+| P2-06 | instrumentada + perfil experimental DESLIGADO (sem pref) | exportação no Diagnóstico; reteste 010C comum; LOW_LOAD só com SpeedSample VALID |
+| P2-07/08 | corrigidas e testadas offline | parcial/legado; média pela distância registrada; retenção visível; CSV esquema 2 |
+| P2-09 | corrigida e testada offline (E11 confirmado) | cauda parada fora do combustível; reinício planejado por época de boot |
+| P2-10 | corrigida e ensaiada no AVD API 25 (SQLite 3.9.2); campo pendente | 122 PASS; vc27↔novo; backup por campos + `tools/prepare_check.py`; caminho físico NV |
+| P2-11/12/13 | corrigidas e testadas offline (JVM); campo pendente | SuspendablePcmIngress; máscara+geração; EQ recuperável; efeito no T3 NV |
+| P2-14 | evidência estática + rótulos; campo pendente | `docs/research/P2_14_PAINEL_VOLANTE.md`; hora = central Android; tela superior = hipótese (`_keep`) |
+| P2-15 | hipótese documentada; ADR-018 corrigida, PROPOSTA | `P2_15_TX5_ALTERNATIVAS.md`; PoC só em src/test; NwdTxGuard intacto |
+| P2-16 | revisão independente feita | 0 bloqueantes; 3 importantes corrigidos em `3e8b163` |
+| P2-17 | candidato 0.7.1-alpha vc 29 | `8df4afd`; launcher `bfab7557…49d3`, eval `a220e8b5…68c7`; assinante `7b38b249…eb681`; 6 ativos de marca |

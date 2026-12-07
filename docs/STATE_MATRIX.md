@@ -10,6 +10,9 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## Confiabilidade V2 (pacote 2026-12-07) — candidato 0.7.1-alpha vc 29 (NÃO instalado; instalada: 0.6.6 vc 27)
+Estado por tarefa P2-00…P2-17: `docs/plans/CONFIABILIDADE_APP_ETAPA2_2026-12-07.md`. Visita: `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`. A 0.7.0 (vc 28) fica superada e não deve ser instalada.
+
 ## Estabilização do app (pacote 2026-12-07) — candidato 0.7.0-alpha vc 28 (NÃO instalado; instalada: 0.6.6 vc 27)
 Estados do pacote: corrigido e testado offline (🟣) · pendente de campo · validado em campo (🟢) · bloqueado por decisão (🔴). Acompanhamento: `docs/plans/ESTABILIZACAO_APP_2026-12-07.md`.
 | Item | Estado | Evidência | Próximo passo |
