@@ -643,6 +643,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         fixedActive = false;
         protoChecked = false;
         protoTries = 0;
+        requestLog.recovery("fallback_auto");
         android.util.Log.w(LOG_TAG, "protocolo fixo falhou (" + why + "): voltando ao automatico (ATSP0), confianca zerada");
         try {
             session.send("ATSP0");
@@ -667,6 +668,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         if (id != null) {
             protoChecked = true;
+            connProtoId = id;
             protoConfirmations++;
             m.confirm(id);
         } else if (++protoTries >= PROTO_MAX_TRIES) {
@@ -698,13 +700,39 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         this.scheduler = new ObdScheduler(replay);
         this.session = transport == null ? null : new ElmSession(transport, timeoutMs, retries, 5000);   // prazos de E/S em tempo real (a leitura bloqueia de verdade)
         if (session != null && transport.isSimulated()) session.setStrictPrompt(false);   // replay: sem fluxo de bytes real
-        if (session != null && !transport.isSimulated()) {
+        if (session != null) {
+            final boolean real = !transport.isSimulated();
             session.setTracer(new ElmSession.Tracer() {
                 @Override public void trace(String cmd, String st, long ms, String raw) {
-                    android.util.Log.d(RAW_TAG, cmd + " " + st + " " + ms + "ms '" + raw + "'");
+                    long end = Obd2VehicleProvider.this.clock.nowMs();
+                    requestLog.add(cmd, end - ms, end, raw, st, connProtoId);
+                    if (real) android.util.Log.d(RAW_TAG, cmd + " " + st + " " + ms + "ms '" + raw + "'");
                 }
             });
         }
+    }
+
+    /** Registro por requisição (anel de {@link ObdRequestLog#CAP}); só memória. */
+    private final ObdRequestLog requestLog = new ObdRequestLog();
+    /** ATDPN lido depois de um DATA NESTA conexão (null = ainda não confirmado). Só observação; não fixa nada. */
+    private volatile String connProtoId;
+
+    public ObdRequestLog requestLog() { return requestLog; }
+
+    /**
+     * Camadas separadas (transporte / ELM / protocolo / PID válido / sinal atual com idade). "Conectado" não é "ao vivo":
+     * {@link ObdLayers#live} só vale com DATA dentro de {@link ObdScheduler#ALIVE_WINDOW_MS}.
+     */
+    public ObdLayers layers() {
+        long now = clock.nowMs();
+        ObdLinkState ls = link.state();
+        boolean open = ls == ObdLinkState.VERIFYING_ELM || ls == ObdLinkState.CONNECTED;
+        boolean elm = ls == ObdLinkState.CONNECTED && session != null && session.adapterVerified();
+        long age = lastDataAt == SignalBank.NEVER ? -1 : Math.max(0, now - lastDataAt);
+        int valid = 0;
+        for (ObdPidMetrics.Row r : metrics.rows(now))
+            if (r.ageMs >= 0 && r.ageMs <= ObdScheduler.ALIVE_WINDOW_MS) valid++;
+        return new ObdLayers(open, elm, connProtoId, valid, age);
     }
 
     /** Sem transporte, com o motivo exibido na descrição (ex.: nenhum adaptador Bluetooth escolhido). Nenhuma E/S. */
@@ -999,6 +1027,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         discoveryRetryAt = SignalBank.NEVER;
         protoChecked = false;
         protoTries = 0;
+        connProtoId = null;
         fixedBusFailure = false;
         if (ext != null) ext.newConnection();
     }
@@ -1019,6 +1048,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         nextReinitAt = clock.nowMs() + Math.max(cooldown, wait);   // cooldown conta do INÍCIO (antes do init)
         recoveryUsed(clock.nowMs());
         link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, clock.nowMs());
+        connProtoId = null;
+        requestLog.recovery(atzWhileDesync ? "reinit_desync_atz" : "reinit_adaptador");
         android.util.Log.w(LOG_TAG, "reinit do adaptador #" + reinitCount + " (falha real; proximo so apos "
                 + cooldown / 1000 + " s)");
         if (fixedActive) {   // falha real em modo fixo: reinit sempre volta ao automático (ATSP0) e zera a confiança
@@ -1303,6 +1334,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 nextReinitAt = now + REINIT_COOLDOWN_MS;                  // cooldown e orçamento ANTES da reabertura
                 recoveryUsed(now);
                 link.to(ObdLinkState.RECOVERING, ObdCause.ADAPTER_TIMEOUT, now);
+                requestLog.recovery("fecha_socket_timeouts");
                 closeForReopen();                                         // fecha o socket (consistente com ready=false) e reabre depois
                 return;
             }
