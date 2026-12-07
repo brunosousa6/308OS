@@ -43,12 +43,17 @@ public final class KeyEventReceiver extends BroadcastReceiver {
         });
     }
 
-    /** Idempotente. */
+    /** Idempotente. Supressão: a central é API 25 (sem RECEIVER_* flags); em API >= 33 o ramo exportado explícito é usado. */
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     public static synchronized void start(Context ctx, SourceLabel source) {
         if (instance != null) return;
         KeyEventReceiver r = new KeyEventReceiver(source);
         try {
-            ctx.getApplicationContext().registerReceiver(r, new IntentFilter(ACTION), null, new Handler(Looper.getMainLooper()));
+            Context app = ctx.getApplicationContext();
+            Handler h = new Handler(Looper.getMainLooper());
+            // broadcast de outro app (NWD): exportado; mesmo padrão de NwdMediaMonitor (API 25 usa a assinatura antiga)
+            if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, new IntentFilter(ACTION), null, h, Context.RECEIVER_EXPORTED);
+            else app.registerReceiver(r, new IntentFilter(ACTION), null, h);
             instance = r;
         } catch (RuntimeException e) {
             Log.w(TAG, "receiver de teclas não registrado: " + e.getClass().getSimpleName());

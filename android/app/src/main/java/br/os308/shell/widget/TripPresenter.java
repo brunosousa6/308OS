@@ -127,7 +127,15 @@ public final class TripPresenter {
     public static String coverage(MyTrip t) {
         if (!t.hasFuel()) return "sem dado de combustível";
         String d = "cobertura " + Math.round(100 * t.coverageTotal()) + "% da distância";
-        return t.legacyFuel() ? d : d + " · " + Math.round(100 * t.coverageTime()) + "% do tempo";
+        String r = retainedNote(t);
+        return (t.legacyFuel() ? d : d + " · " + Math.round(100 * t.coverageTime()) + "% do tempo") + r;
+    }
+
+    /** Velocidade CAN retida (fora de distKm): " · +1,2 km com velocidade retida (3 min)"; "" sem retenção. */
+    public static String retainedNote(MyTrip t) {
+        if (t.retainedKm <= 0.05 && t.retainedMs <= 0) return "";
+        return " · +" + String.format(java.util.Locale.ROOT, "%.1f", t.retainedKm).replace('.', ',') + " km com velocidade retida ("
+                + duration(t.retainedMs) + ")";
     }
 
     /**
