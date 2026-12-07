@@ -26,6 +26,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  *    com mais de um canal ativo (mídia + guia/voz) ou ganho > 1, onde protege a SOMA FINAL (e a mídia já está com ducking);
  *    não foi alterado nem empilhado sobre a mídia sozinha.
  */
+/** Relógio monotônico em ns SEM boxing (um `() -> Long` alocaria um Long a cada bloco de 10 ms). */
+internal fun interface NanoClock { fun nanos(): Long }
+
 class MediaDsp {
     companion object {
         /** Instância do processo :aa (um único Binder de configuração). */
@@ -39,6 +42,9 @@ class MediaDsp {
     private var config: DspConfig = bypassConfig()
     @Volatile private var configReceived = false
     private val stages = CopyOnWriteArrayList<MediaDspStage>()
+
+    /** Relógio monotônico (ns) das medições de atividade; injetável nos testes. */
+    @Volatile internal var nanoClock: NanoClock = NanoClock { System.nanoTime() }
 
     /** Aplica o JSON do Shell. JSON inválido/vazio é ignorado (mantém a config atual) e devolve false. */
     fun setConfigJson(json: String?): Boolean {
@@ -64,7 +70,7 @@ class MediaDsp {
     fun currentConfig(): DspConfig = synchronized(lock) { config }
 
     internal fun newStage(sampleRate: Int, channels: Int): MediaDspStage = synchronized(lock) {
-        val stage = MediaDspStage(DspChain(sampleRate, channels))
+        val stage = MediaDspStage(DspChain(sampleRate, channels), nanoClock)
         stage.chain.setConfig(config)
         stages.add(stage)
         stage
@@ -82,21 +88,30 @@ class MediaDsp {
      * JSON curto para a futura tela Audio Studio: `{"v":1,"cfg":true,"bypass":false,"streams":1,"peak":0.512,"clip":0,"gr":0.0}`.
      * peak = maior |amostra| (0..1) desde o último reset (no bypass, da entrada); clip = amostras que passariam de 0 dBFS
      * antes do limitador; gr = maior redução de ganho do limitador em dB; cfg = o Shell já enviou uma configuração.
+     *
+     * AUDIO-01: `streams` conta estágios ALOCADOS (processador preparado) e NÃO prova PCM fluindo. As chaves `blocks` (blocos de 10 ms
+     * com canal ativo processados, acumulado) e `ageMs` (ms desde o último bloco ativo, calculado AQUI para não comparar relógios entre
+     * processos; -1 = nunca houve) dizem se o áudio foi realmente processado há pouco. Os blocos de esvaziamento (silêncio) não contam.
      */
     fun statsJson(): String {
         var peak = 0f
         var gr = 0f
         var clip = 0L
         var n = 0
+        var blocks = 0L
+        var lastNs = 0L
         for (s in stages) {
             n++
+            blocks += s.activeBlocks
+            lastNs = maxOf(lastNs, s.lastActiveNs)
             peak = maxOf(peak, s.chain.peak())
             gr = maxOf(gr, s.chain.maxGainReductionDb())
             clip += s.chain.clipCount()
         }
         val bypass = synchronized(lock) { config.bypass() }
-        return String.format(Locale.US, "{\"v\":1,\"cfg\":%b,\"bypass\":%b,\"streams\":%d,\"peak\":%.3f,\"clip\":%d,\"gr\":%.1f}",
-            configReceived, bypass, n, peak, clip, gr)
+        val ageMs = if (lastNs == 0L) -1L else maxOf(0L, (nanoClock.nanos() - lastNs) / 1_000_000L)
+        return String.format(Locale.US, "{\"v\":1,\"cfg\":%b,\"bypass\":%b,\"streams\":%d,\"peak\":%.3f,\"clip\":%d,\"gr\":%.1f,\"blocks\":%d,\"ageMs\":%d}",
+            configReceived, bypass, n, peak, clip, gr, blocks, ageMs)
     }
 }
 
@@ -108,7 +123,7 @@ class MediaDsp {
  * ciclos de 10 ms para esvaziar o estado dos filtros, de modo que o primeiro bloco depois de uma pausa não comece com a
  * cauda velha (estalo). Depois disso o estágio fica parado (custo zero).
  */
-internal class MediaDspStage(val chain: DspChain) {
+internal class MediaDspStage(val chain: DspChain, private val clock: NanoClock = NanoClock { System.nanoTime() }) {
     companion object { const val FLUSH_CYCLES = 100 }
 
     private val channels = chain.channels()
@@ -116,10 +131,19 @@ internal class MediaDspStage(val chain: DspChain) {
     var processedBlocks = 0L
         private set
 
+    /** Blocos com canal ATIVO (PCM de verdade) e o instante do último; escritos só no thread do mixer, lidos pelo Binder. */
+    @Volatile var activeBlocks = 0L
+        private set
+    @Volatile var lastActiveNs = 0L
+        private set
+
     /** [buf] intercalado, [frames] quadros, in-place. */
     fun process(buf: ShortArray, frames: Int, active: Boolean) {
         if (active) {
             idleCycles = 0
+            activeBlocks++
+            val t = clock.nanos()   // interface própria: sem boxing de Long por bloco (thread do mixer não aloca)
+            lastActiveNs = if (t == 0L) 1L else t   // 0 é "nunca"
         } else {
             if (idleCycles >= FLUSH_CYCLES) return
             idleCycles++

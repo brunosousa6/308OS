@@ -34,7 +34,8 @@ public final class NwdMediaControl {
     private volatile long busySince;
     private volatile NwdMediaOutcome last;
     private volatile char lastFamily = ' ';
-    private volatile NwdEqBaseline baseline;
+    /** Referência do EQ ("como estava"), PERSISTIDA antes do primeiro ajuste (AUDIO-01); a restauração é sempre explícita. */
+    private final NwdEqReference reference;
     /** Assinatura do que a NWD publica (BT/rádio) no instante do último envio, e o rótulo esperado (sintonia direta). */
     private volatile String lastSig, lastExpect;
     private final ExecutorService exec = Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -50,6 +51,7 @@ public final class NwdMediaControl {
         this.main = main;
         this.monitor = monitor;
         this.link = new NwdMediaBinderLink(app);
+        this.reference = new NwdEqReference(new NwdEqBaselineStore.Prefs(app), android.os.Build.FINGERPRINT);
     }
 
     public void addListener(Listener l) { listeners.addIfAbsent(l); }
@@ -59,7 +61,13 @@ public final class NwdMediaControl {
     /** Último resultado (null = nenhum). */
     public NwdMediaOutcome last() { return last; }
 
-    public boolean hasEqBaseline() { return baseline != null; }
+    public boolean hasEqBaseline() { return reference.has(); }
+
+    /** Instante (relógio de parede) em que a referência foi capturada; 0 = nenhuma. */
+    public long eqReferenceSavedAt() { return reference.savedAtMs(); }
+
+    /** A referência sobrevive ao processo (gravada no armazenamento). */
+    public boolean eqReferencePersisted() { return reference.persisted(); }
 
     // ---- API da UI (qualquer thread; o trabalho roda em fundo)
 
@@ -90,35 +98,58 @@ public final class NwdMediaControl {
 
     public void eqSet(int type, int value) { submit(NwdMediaGuard.Command.eqSetAudioParam(type, value)); }
 
-    /** Reaplica o estado salvo antes do primeiro ajuste (ordem em {@link NwdEqBaseline#restorePlan}); limpa-o depois. */
+    /**
+     * Reaplica a referência salva antes do primeiro ajuste (ordem em {@link NwdEqBaseline#restorePlan}). SÓ por ação explícita do
+     * usuário: nada a chama no boot, na troca de tela ou de perfil. Cada comando passa pelo guarda; falha para no primeiro e informa
+     * "N de M aplicados" mantendo a referência. A referência só é apagada se TODOS foram aceitos; depois confere a leitura de volta
+     * (Settings) e marca refletido / não confirmado, sem afirmar efeito sonoro.
+     */
     public void eqRestore() {
-        final NwdEqBaseline b = baseline;
+        final NwdEqBaseline b = reference.get();
         if (b == null) {
-            deliver(NwdMediaOutcome.refused("nada a restaurar (nenhum ajuste feito neste uso)", SystemClock.elapsedRealtime()), 'E');
+            deliver(NwdMediaOutcome.refused("nada a restaurar (nenhum ajuste feito com referência salva)", SystemClock.elapsedRealtime()), 'E');
             return;
         }
         if (!claim()) return;
         exec.execute(new Runnable() {
             @Override public void run() {
                 try {
+                    java.util.List<NwdMediaGuard.Command> plan = b.restorePlan();
+                    int applied = 0;
                     NwdMediaOutcome first = null;
-                    boolean allOk = true;
-                    for (NwdMediaGuard.Command c : b.restorePlan()) {
+                    for (NwdMediaGuard.Command c : plan) {
                         NwdMediaOutcome o = runOne(c, false, null, null);
-                        if (o.state != NwdMediaOutcome.State.SENT) { allOk = false; first = o; break; }
+                        if (o.state != NwdMediaOutcome.State.SENT) { first = o; break; }
+                        applied++;
                         try { Thread.sleep(RESTORE_GAP_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
                     }
-                    if (allOk) {
-                        baseline = null;
-                        deliver(NwdMediaOutcome.sent("restaurar EQ", SystemClock.elapsedRealtime()), 'E');
+                    String msg = reference.onRestore(plan.size(), applied, first == null ? null : first.detail);
+                    if (applied >= plan.size()) {
+                        NwdMediaOutcome ok = NwdMediaOutcome.sent(msg, SystemClock.elapsedRealtime());
+                        deliver(ok, 'E');
+                        verifyRestore(b, ok);
+                    } else if (applied == 0 && first != null) {
+                        deliver(first, 'E');                       // nada foi aplicado: o motivo da recusa/falha como está
                     } else {
-                        deliver(first, 'E');
+                        deliver(NwdMediaOutcome.failed(msg, SystemClock.elapsedRealtime()), 'E');
                     }
                 } finally {
                     pending.decrementAndGet();
                 }
             }
         });
+    }
+
+    /** Leitura de volta depois da restauração: coincide com a referência (refletido) ou não (não confirmado). */
+    private void verifyRestore(final NwdEqBaseline want, final NwdMediaOutcome ok) {
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                java.util.List<String> bad = NwdEqBaseline.mismatches(want, readBaseline());
+                if (bad.isEmpty()) ok.markReflected(true);
+                else ok.markNotConfirmed(bad.toString());
+                fire(ok);
+            }
+        }, 1500);
     }
 
     /**
@@ -253,9 +284,9 @@ public final class NwdMediaControl {
         try {
             NwdMediaGuard.Verdict v = guard.check(c, readSnapshot(), now);
             if (!v.allowed) return NwdMediaOutcome.refused(v.reason, now);
-            if (v.family == 'E' && captureBaseline && baseline == null) {
-                NwdEqBaseline b = readBaseline();   // antes do 1º ajuste: o "como estava"
-                if (!b.isEmpty()) baseline = b;
+            if (v.family == 'E' && captureBaseline) {
+                // antes do 1º ajuste e antes de sair qualquer comando: o "como estava" é gravado (síncrono) e NUNCA sobrescrito
+                reference.captureIfAbsent(readBaseline(), System.currentTimeMillis());
             }
             if (c.kind == NwdMediaGuard.Kind.BROADCAST) {
                 NwdRadioCommands.send(app, v);
@@ -282,17 +313,36 @@ public final class NwdMediaControl {
                 @Override public void run() { radioRequestFrequency(); }
             }, 700);
         } else if (NwdMediaGuard.DESC_SETTING.equals(c.target) && c.tx == 6) {
-            final String key = NwdEqBaseline.keyOfType(c.arg(0));
+            final int type = c.arg(0);
+            final String key = NwdEqBaseline.keyOfType(type);
             final Integer want = Integer.valueOf(c.arg(1));
+            ok.withEqType(type);
             if (key == null) return;
             main.postDelayed(new Runnable() {
-                @Override public void run() {
-                    if (want.equals(NwdMediaDecode.parseInt(setting(key)))) {
-                        ok.markReflected(true);
-                        fire(ok);
-                    }
-                }
+                @Override public void run() { checkReadback(ok, key, want, false); }
             }, 800);
+            main.postDelayed(new Runnable() {   // fim da espera: conclui como indisponível / não confirmado (e o preset relê a tabela)
+                @Override public void run() { checkReadback(ok, key, want, true); }
+            }, NwdMediaOutcome.WAIT_MS + 200);
+        }
+    }
+
+    /**
+     * Leitura de volta do Settings (main). Igual ao pedido: refletido (só Settings). No fim da espera: chave ausente =
+     * indisponível; outro valor = não confirmado. O preset (tx 6 tipo 5) dispara aviso também no fim, para a UI reler a tabela
+     * que a NWD recarregou (agudos/médios/graves). Não prova efeito sonoro.
+     */
+    private void checkReadback(NwdMediaOutcome ok, String key, Integer want, boolean last) {
+        if (ok.isReflected() && !last) return;
+        Integer cur = num(key);
+        if (cur != null && cur.equals(want)) {
+            if (!ok.isReflected()) ok.markReflected(true);
+            fire(ok);
+        } else if (last) {
+            // um ajuste mais novo já substituiu este: o valor publicado é o do novo, não conclui "não confirmado" para o velho
+            if (NwdMediaControl.this.last != ok && NwdMediaControl.this.last != null && NwdMediaControl.this.last.eqType() == ok.eqType()) return;
+            if (cur == null) ok.markUnavailable(); else ok.markNotConfirmed(String.valueOf(cur));
+            fire(ok);
         }
     }
 

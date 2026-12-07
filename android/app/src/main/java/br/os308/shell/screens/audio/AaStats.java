@@ -2,7 +2,9 @@ package br.os308.shell.screens.audio;
 
 /**
  * Telemetria do DSP de mídia do motor Android Auto: {"v":1,"cfg":b,"bypass":b,"streams":n,"peak":0..1,"clip":n,"gr":dB}
- * (IAaEngine.getDspStats). Leitor tolerante sem org.json (é stub nos testes JVM do app): chaves ausentes ficam em zero/false.
+ * (IAaEngine.getDspStats), mais (AUDIO-01) {@code "blocks"} (blocos ativos processados) e {@code "ageMs"} (ms desde o último bloco ativo,
+ * -1 = nunca), calculados no :aa. {@code streams} conta estágios ALOCADOS: não prova PCM fluindo. Motor antigo sem as duas chaves:
+ * {@link #hasActivity} = false (atividade NÃO VERIFICADA, nunca "0 ms atrás"). Leitor tolerante sem org.json (é stub nos testes JVM do app): chaves ausentes ficam em zero/false.
  */
 public final class AaStats {
     /** Config recebida pelo motor; motor em bypass; nº de fluxos de mídia ativos. */
@@ -11,9 +13,22 @@ public final class AaStats {
     public final float peak;
     public final long clip;
     public final float gr;
+    /** O motor informou atividade de PCM (chaves blocks/ageMs presentes). */
+    public final boolean hasActivity;
+    public final long blocks, ageMs;
 
     public AaStats(boolean cfg, boolean bypass, int streams, float peak, long clip, float gr) {
+        this(cfg, bypass, streams, peak, clip, gr, false, 0, -1);
+    }
+
+    public AaStats(boolean cfg, boolean bypass, int streams, float peak, long clip, float gr, boolean hasActivity, long blocks, long ageMs) {
         this.cfg = cfg; this.bypass = bypass; this.streams = streams; this.peak = peak; this.clip = clip; this.gr = gr;
+        this.hasActivity = hasActivity; this.blocks = blocks; this.ageMs = ageMs;
+    }
+
+    /** Estágio alocado E áudio realmente processado há no máximo {@code recentMs} (motor sem contador: false). */
+    public boolean processedRecently(long recentMs) {
+        return streams > 0 && hasActivity && ageMs >= 0 && ageMs <= recentMs;
     }
 
     /** null se o texto não parece um objeto de stats. */
@@ -21,7 +36,9 @@ public final class AaStats {
         if (json == null) return null;
         String s = json.trim();
         if (s.length() < 2 || s.charAt(0) != '{') return null;
-        return new AaStats(bool(s, "cfg"), bool(s, "bypass"), (int) num(s, "streams"), (float) num(s, "peak"), (long) num(s, "clip"), (float) num(s, "gr"));
+        boolean act = raw(s, "blocks") != null && raw(s, "ageMs") != null;
+        return new AaStats(bool(s, "cfg"), bool(s, "bypass"), (int) num(s, "streams"), (float) num(s, "peak"), (long) num(s, "clip"),
+                (float) num(s, "gr"), act, (long) num(s, "blocks"), act ? (long) num(s, "ageMs") : -1);
     }
 
     private static String raw(String s, String key) {

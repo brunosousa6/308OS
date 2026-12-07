@@ -353,7 +353,7 @@ public final class EqScreen extends Screen implements StudioHost {
             prefix = "Pico da faixa: ";
             if (meterSrc != 0) meter.clear();
             meter.update(t.peak, t.clipCount, now);
-        } else if (aa != null && aa.streams > 0) {
+        } else if (aa != null && aa.processedRecently(SourceStatus.RECENT_MS)) {   // fluxo alocado não prova PCM
             src = 1;
             prefix = "Pico (AA): ";
             if (meterSrc != 1) meter.clear();
@@ -388,6 +388,9 @@ public final class EqScreen extends Screen implements StudioHost {
     private final int[] faderMax = new int[4];
     private EqCurveView curve;
     private TextView loudBtn;
+    private TextView presetLabel;
+    private int[] presetVal;
+    private TextView refInfo;
     private boolean loud;
     private LinearLayout advBox;
     private View advPane;
@@ -419,8 +422,11 @@ public final class EqScreen extends Screen implements StudioHost {
 
     private final NwdMediaControl.Listener nwdListener = new NwdMediaControl.Listener() {
         @Override public void onOutcome(NwdMediaOutcome o) {
-            if (o != null && o.isWarn()) { stopSending(); buildNwd(); }   // recusado/falhou: relê o Settings e reposiciona os controles (e reexibe o motivo)
-            else showOutcome(o);
+            if (o != null && o.isWarn()) { stopSending(); buildNwd(); return; }   // recusado/falhou: relê o Settings e reposiciona os controles (e reexibe o motivo)
+            if (o != null && o == nwdControl.last()) showOutcome(o);              // resultado velho não reescreve a nota
+            if (refInfo != null) refInfo.setText(referenceText());
+            // preset nativo: a NWD recarrega agudos/médios/graves; depois da leitura de volta a tela mostra o PUBLICADO, não o local
+            if (o != null && o.eqType() == 5 && o.isResolved()) syncFromPublished();
         }
     };
 
@@ -555,18 +561,22 @@ public final class EqScreen extends Screen implements StudioHost {
         LinearLayout pr = ui.row();
         pr.setGravity(Gravity.CENTER_VERTICAL);
         final int[] preset = {settingValue(cur, 5)};
-        final TextView pl = ui.body("Preset da central: " + preset[0]);
+        final TextView pl = ui.body(presetText(cur.eq));
+        presetLabel = pl;
+        presetVal = preset;
         pr.addView(ui.button("‹", false, v -> sendPreset(pl, preset, -1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 0, 0, 8, 0));
         pr.addView(pl, Ui.weight(1));
         pr.addView(ui.button("›", false, v -> sendPreset(pl, preset, +1)), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
         advBox.addView(pr, ui.margins(ui.matchW(), 0, 6, 0, 4));
-        advBox.addView(ui.text("Presets 1-5 recarregam agudos/médios/graves; a aba Som pode não refletir o preset.", 12, ui.p.textDim, false), ui.matchW());
+        advBox.addView(ui.text("Presets 1-5 recarregam agudos/médios/graves; depois da leitura de volta os controles passam a mostrar o valor publicado pela NWD (isso não mede o som).", 12, ui.p.textDim, false), ui.matchW());
         advBox.addView(ui.text("O sentido da posição do som não foi conferido no carro. Se sair trocado, inverta:", 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 8, 0, 4));
         LinearLayout fl = ui.row();
         fl.addView(flip("Inverter lados", "eq_flip_x"), ui.margins(Ui.weight(1), 0, 0, 8, 0));
         fl.addView(flip("Inverter frente", "eq_flip_y"), Ui.weight(1));
         advBox.addView(fl, ui.matchW());
         advBox.addView(ui.button("Restaurar como estava", false, v -> { stopSending(); nwdControl.eqRestore(); }), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        refInfo = ui.text(referenceText(), 12, ui.p.textDim, false);
+        advBox.addView(refInfo, ui.margins(ui.matchW(), 4, 0, 0, 0));
         showOutcome(nwdControl.last());
     }
 
@@ -605,8 +615,37 @@ public final class EqScreen extends Screen implements StudioHost {
 
     private void sendPreset(TextView label, int[] preset, int delta) {
         preset[0] = (preset[0] + delta + 6) % 6;
-        label.setText("Preset da central: " + preset[0]);
+        label.setText("Preset da central: " + preset[0] + " (solicitado)");   // só vira "publicado" depois da leitura de volta
         send(5, preset[0]);
+    }
+
+    /** Texto do preset conforme o Settings: valor publicado, ou indisponível se a NWD não publica a chave. */
+    private static String presetText(Integer published) {
+        return published == null ? "Preset da central: indisponível (a NWD não publica mcu_eq)" : "Preset da central: " + published + " (publicado pela NWD)";
+    }
+
+    private String referenceText() {
+        if (nwdControl == null || !nwdControl.hasEqBaseline()) return "Sem referência salva: ela é gravada antes do primeiro ajuste.";
+        String when = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                .format(new java.util.Date(nwdControl.eqReferenceSavedAt()));
+        return "Referência salva em " + when + (nwdControl.eqReferencePersisted() ? "" : " (só em memória: não foi possível gravar)")
+                + ". Nada é restaurado sozinho.";
+    }
+
+    /**
+     * Relê o EQ publicado pela NWD e reposiciona os controles SEM enviar nada (usado depois de um preset nativo, que recarrega
+     * agudos/médios/graves). Se há ajustes na fila, não mexe: o usuário está operando.
+     */
+    private void syncFromPublished() {
+        if (sending || nwdControl == null || presetLabel == null) return;
+        NwdEqBaseline cur = nwdControl.readBaseline();
+        for (int i = 0; i < 4; i++) {
+            if (faders[i] != null) faders[i].setValue(settingValue(cur, EqScene.TYPES[i]));
+        }
+        loud = settingValue(cur, 17) == 1;
+        if (presetVal != null) presetVal[0] = settingValue(cur, 5);
+        presetLabel.setText(presetText(cur.eq));
+        if (loudBtn != null && curve != null) paintDesk();
     }
 
 

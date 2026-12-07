@@ -56,7 +56,7 @@ public final class SourcePane {
             int color;
             switch (s.level) {
                 case ACTIVE: color = ui.p.ok; break;
-                case BYPASS: case UNKNOWN: color = ui.p.warn; break;
+                case BYPASS: case UNKNOWN: case READY: color = ui.p.warn; break;
                 default: color = ui.p.textDim; break;
             }
             badge[i].setText(s.badge());

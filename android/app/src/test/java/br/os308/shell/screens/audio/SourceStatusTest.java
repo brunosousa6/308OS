@@ -44,10 +44,14 @@ public class SourceStatusTest {
     @Test public void androidAutoStates() {
         assertEquals(Level.UNKNOWN, SourceStatus.androidAuto(null).level);
         assertFalse(SourceStatus.androidAuto(null).inUse);
-        SourceStatus act = SourceStatus.androidAuto(new AaStats(true, false, 1, 0.5f, 0, 0f));
+        // AUDIO-01: fluxo alocado NÃO prova PCM; ACTIVE/BYPASS exigem atividade recente informada pelo motor
+        SourceStatus prepared = SourceStatus.androidAuto(new AaStats(true, false, 1, 0.5f, 0, 0f));
+        assertEquals(Level.READY, prepared.level);
+        assertFalse(prepared.inUse);
+        SourceStatus act = SourceStatus.androidAuto(new AaStats(true, false, 1, 0.5f, 0, 0f, true, 900, 40));
         assertEquals(Level.ACTIVE, act.level);
-        assertEquals("Mídia processada; navegação/voz sem DSP", act.text);
-        SourceStatus byp = SourceStatus.androidAuto(new AaStats(true, true, 1, 0.5f, 0, 0f));
+        assertEquals("Mídia processada agora há pouco; navegação/voz sem DSP", act.text);
+        SourceStatus byp = SourceStatus.androidAuto(new AaStats(true, true, 1, 0.5f, 0, 0f, true, 900, 40));
         assertEquals(Level.BYPASS, byp.level);
         SourceStatus idle = SourceStatus.androidAuto(new AaStats(true, false, 0, 0f, 0, 0f));
         assertEquals(Level.IDLE, idle.level);

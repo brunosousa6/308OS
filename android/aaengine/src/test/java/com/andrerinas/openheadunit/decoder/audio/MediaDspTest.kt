@@ -218,4 +218,39 @@ class MediaDspTest {
         repeat(MediaDspStage.FLUSH_CYCLES + 50) { stage.process(buf, frames, false) }
         assertEquals(ativo + MediaDspStage.FLUSH_CYCLES, stage.processedBlocks)
     }
+
+    // AUDIO-01: "processador preparado" (estágio alocado) não é "áudio processado recentemente"
+    private fun field(json: String, key: String): Long = Regex("\"" + key + "\":(-?[0-9]+)").find(json)!!.groupValues[1].toLong()
+
+    @Test fun estagioAlocadoSemPcmNaoContaComoAtividade() {
+        val hub = MediaDsp()
+        var now = 5_000_000_000L
+        hub.nanoClock = NanoClock { now }
+        val media = rig(hub, media = true)
+        val j = hub.statsJson()
+        assertEquals("estágio alocado", 1, field(j, "streams"))
+        assertEquals("nenhum bloco ativo", 0, field(j, "blocks"))
+        assertEquals("nunca processou", -1, field(j, "ageMs"))
+        media.render(30)                                   // ciclos sem PCM: o canal está inativo
+        now += 500_000_000L
+        assertEquals(-1, field(hub.statsJson(), "ageMs"))
+        assertEquals(0, field(hub.statsJson(), "blocks"))
+    }
+
+    @Test fun pcmFluindoGeraBlocosEIdadeBaixa_eDepoisEnvelhece() {
+        val hub = MediaDsp()
+        var now = 5_000_000_000L
+        hub.nanoClock = NanoClock { now }
+        val media = rig(hub, media = true)
+        feed(media, sine(12000, 48000))
+        media.render(10)
+        now += 20_000_000L
+        val j = hub.statsJson()
+        assertTrue("blocos ativos > 0: " + j, field(j, "blocks") > 0)
+        assertTrue("idade baixa: " + j, field(j, "ageMs") in 0..40)
+        now += 3_000_000_000L                              // 3 s sem PCM novo
+        val k = hub.statsJson()
+        assertTrue("envelheceu: " + k, field(k, "ageMs") >= 3000)
+        assertEquals(field(j, "blocks"), field(k, "blocks"))   // sem novos blocos ativos (o esvaziamento de silêncio não conta)
+    }
 }

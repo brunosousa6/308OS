@@ -12,6 +12,8 @@ import android.view.Surface;
 
 import br.os308.audiodsp.DspConfig;
 import br.os308.shell.audio.DspSettings;
+import br.os308.shell.media.CallStateHub;
+import br.os308.shell.vehicle.CallMonitor;
 
 import br.os308.aaengine.EngineState;
 import br.os308.aaengine.IAaEngine;
@@ -53,6 +55,15 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
         rpc(s -> s.setDspConfig(json));   // oneway: não bloqueia a thread chamadora
     }
 
+    /**
+     * Estado de chamada do carro (CallStateHub), entregue na thread principal e na ordem de onBound(). O ouvinte fica inscrito
+     * enquanto este motor está ligado ao :aa; ao religar, o addListener já entrega o estado atual (chamada iniciada antes da conexão).
+     */
+    private final CallStateHub.Listener callListener = snap -> main.post(() -> {
+        EmbeddedAaProjection t = target;
+        if (t != null) t.onCallState(snap.state);
+    });
+
     private Intent intent() { return new Intent().setComponent(new ComponentName(ctx.getPackageName(), SERVICE_CLASS)); }
 
     @Override public boolean present() { return ctx.getPackageManager().resolveService(intent(), 0) != null; }
@@ -63,6 +74,8 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     public boolean bind(EmbeddedAaProjection t) {
         target = t;
         DspSettings.get(ctx).addListener(dspListener);
+        CallMonitor.start(ctx);                         // observação de chamada independente do OBD (idempotente)
+        CallStateHub.shared().addListener(callListener);
         if (bound()) return true;
         try {
             binding = ctx.bindService(intent(), conn, Context.BIND_AUTO_CREATE);
@@ -75,6 +88,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     @Override
     public void unbind() {
         DspSettings.get(ctx).removeListener(dspListener);
+        CallStateHub.shared().removeListener(callListener);
         IAaEngine s = svc;
         svc = null;
         live = null;

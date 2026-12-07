@@ -2,6 +2,9 @@ package br.os308.shell.projection;
 
 import android.view.Surface;
 
+import br.os308.shell.media.MediaCommand;
+import br.os308.shell.media.MediaCommandRouter;
+
 /**
  * Backend do motor Android Auto INCORPORADO (ADR-016, Etapa B): o motor (:aaengine, AGPL-3.0) roda no processo ":aa" e este
  * backend o comanda por Binder. Só escolhido explicitamente pelo usuário (nunca por selectBest): ainda sem validação no carro.
@@ -17,6 +20,12 @@ public final class EmbeddedAaProjection extends BaseProjection {
     // Espelham br.os308.aaengine.EngineState (inlinadas pelo compilador no AndroidAaEngine; o teste confere o espelho)
     static final int ST_IDLE = 0, ST_CONNECTING = 1, ST_RUNNING = 2, ST_ERROR = 3;
     static final int SUSPEND_REVERSE = 1, SUSPEND_CALL = 2;
+    /**
+     * Leitura de chamada UNKNOWN (chave ausente/falha) durante uma suspensão por chamada: mantém a suspensão por este tempo e solta
+     * se nenhum estado válido chegar. Nunca fica presa (o teto de 10 min do OBD não vale aqui; ACTIVE não precisa de teto porque
+     * o estado só muda com leitura válida).
+     */
+    public static final long UNKNOWN_GRACE_MS = 5000;
 
     /** Costura com o Binder do serviço :aa. Chamadas nunca lançam: falha de Binder vira onEngineDied(). */
     public interface Engine {
@@ -84,6 +93,14 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private final Runnable resumeTask = new Runnable() { @Override public void run() { resumeTick(); } };
     private boolean selected, desired, awaitingSurface, wantReconnectBind;
     private boolean reverse;
+    /**
+     * Suspensão por chamada que o Shell QUER (retida: sobrevive à morte/religação do :aa, que zera a própria máscara). Política do AA,
+     * SEM o assentamento de 10 s do OBD (CallGuard.SETTLE_MS): ao fim da chamada o áudio/vídeo volta já.
+     */
+    private boolean callSuspended;
+    /** Há uma carência de UNKNOWN em curso (a suspensão por chamada será solta se nenhuma leitura válida chegar). */
+    private boolean unknownPending;
+    private final Runnable unknownRelease = new Runnable() { @Override public void run() { releaseUnknown(); } };
     private int suspendMask;
     private volatile String navAction = "", navRoad = "";
     private volatile int navDistance = -1;
@@ -100,6 +117,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         super(State.UNAVAILABLE, "");
         this.engine = engine;
         this.timing = timing;
+        registerRouter();   // o cartão do AA já existe antes da seleção; sem sessão o sink recusa (nunca redireciona)
         refresh();
     }
 
@@ -263,11 +281,12 @@ public final class EmbeddedAaProjection extends BaseProjection {
         set(State.DISCONNECTED, "Sessão encerrada pelo Shell. O motor continua ligado até trocar de projeção.");
     }
 
-    @Override public synchronized void onSelected() { selected = true; refresh(); }
+    @Override public synchronized void onSelected() { selected = true; registerRouter(); refresh(); }
 
     @Override
     public synchronized void onDeselected() {
         selected = false;
+        unregisterRouter();
         desired = false;
         resumeWanted = false;
         timing.cancel(resumeTask);
@@ -280,6 +299,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
 
     /** Binder ligado e callback registrado. */
     public synchronized void onBound() {
+        resendCall();   // chamada em curso (iniciada antes da conexão ou durante o :aa morto): o :aa novo nasce sem a suspensão
         if (!wantReconnectBind) return;
         wantReconnectBind = false;
         if (desired) {
@@ -292,6 +312,14 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     public synchronized void onEngineState(int st, String reason) {
+        try {
+            applyEngineState(st, reason);
+        } finally {
+            resendCall();   // o fim de sessão no :aa zera a máscara (onEnded): reafirma a chamada ao (re)conectar
+        }
+    }
+
+    private void applyEngineState(int st, String reason) {
         // Callback tardio: já na fila da main quando o :aa morreu (onEngineDied -> unbind). Sem Binder (nem ligação em curso)
         // o motor não tem sessão: aplicar RUNNING deixaria CONNECTED sem engine. O AndroidAaEngine.post() já filtra por
         // `live`; aqui fica a mesma garantia na máquina de estados (defesa em profundidade).
@@ -402,10 +430,47 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (engine.bound()) engine.suspendForReverse(active);
     }
 
-    /** Chamada ativa: o app ainda não tem sinal de chamada do carro; este ponto fica pronto para quando houver. */
-    public synchronized void onCall(boolean active) {
-        if (engine.bound()) engine.suspendForCall(active);
+    /** Compatibilidade: chamada ativa/inativa conhecida. Equivale a {@link #onCallState} com ACTIVE/IDLE. */
+    public void onCall(boolean active) { onCallState(active ? br.os308.shell.vehicle.CallState.ACTIVE : br.os308.shell.vehicle.CallState.IDLE); }
+
+    /**
+     * Estado de chamada do carro (CallStateHub, entregue na thread principal). RETÉM o estado: se o :aa ainda não está ligado, é
+     * reenviado em onBound()/onEngineState(). IDLE solta já; chamada suspende; UNKNOWN mantém a suspensão atual só por
+     * {@link #UNKNOWN_GRACE_MS} (e não suspende se não havia). Independe do OBD e da preferência de pausa do OBD.
+     */
+    public synchronized void onCallState(br.os308.shell.vehicle.CallState s) {
+        if (s == null) s = br.os308.shell.vehicle.CallState.UNKNOWN;
+        if (s.isCall()) {
+            cancelUnknown();
+            callSuspended = true;
+        } else if (s == br.os308.shell.vehicle.CallState.IDLE) {
+            cancelUnknown();
+            callSuspended = false;
+        } else if (callSuspended && !unknownPending) {   // UNKNOWN com suspensão ativa: carência, depois solta
+            unknownPending = true;
+            timing.postDelayed(unknownRelease, UNKNOWN_GRACE_MS);
+        }
+        sendCall();
     }
+
+    private synchronized void releaseUnknown() {
+        if (!unknownPending) return;
+        unknownPending = false;
+        callSuspended = false;
+        sendCall();
+    }
+
+    private void cancelUnknown() {
+        if (unknownPending) { unknownPending = false; timing.cancel(unknownRelease); }
+    }
+
+    private void sendCall() { if (engine.bound()) engine.suspendForCall(callSuspended); }
+
+    /** Só reenvia quando há suspensão a afirmar (o :aa novo já nasce sem ela). */
+    private void resendCall() { if (callSuspended && engine.bound()) engine.suspendForCall(true); }
+
+    /** A suspensão por chamada desejada pelo Shell (teste/diagnóstico). */
+    public synchronized boolean callSuspended() { return callSuspended; }
 
     /** A projeção deve estar escondida (ré ativa, ou o motor informou suspensão). */
     public synchronized boolean isSuspended() { return reverse || suspendMask != 0; }
@@ -426,8 +491,62 @@ public final class EmbeddedAaProjection extends BaseProjection {
 
     public void sendKey(int code) { if (state() == State.CONNECTED && !isSuspended()) engine.sendKey(code); }
 
-    /** Tecla de mídia (anterior/tocar-pausar/próxima) do cartão da Home: vale minimizado, sem Surface. */
-    public void sendMediaKey(int code) { sendKey(code); }
+    /**
+     * Tecla de mídia (anterior/tocar-pausar/próxima) do cartão da Home: vale minimizado, sem Surface. Entra no roteador único com
+     * origem CARD_AA e destino AA EXPLÍCITO: nunca é convertida em comando de outra fonte (nem se o AA estiver suspenso/desligado).
+     */
+    public void sendMediaKey(int code) {
+        MediaCommand.Action a = actionOf(code);
+        if (a == null) { sendKey(code); return; }   // tecla do AA que não é de mídia: segue direto
+        MediaCommandRouter.shared().dispatch(MediaCommand.aaCard(a));
+    }
+
+    private static MediaCommand.Action actionOf(int code) {
+        switch (code) {
+            case android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return MediaCommand.Action.PLAY_PAUSE;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PLAY: return MediaCommand.Action.PLAY;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PAUSE: return MediaCommand.Action.PAUSE;
+            case android.view.KeyEvent.KEYCODE_MEDIA_NEXT: return MediaCommand.Action.NEXT;
+            case android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS: return MediaCommand.Action.PREVIOUS;
+            default: return null;
+        }
+    }
+
+    private static int codeOf(MediaCommand.Action a) {
+        switch (a) {
+            case PLAY: return android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
+            case PAUSE: return android.view.KeyEvent.KEYCODE_MEDIA_PAUSE;
+            case NEXT: return android.view.KeyEvent.KEYCODE_MEDIA_NEXT;
+            case PREVIOUS: return android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            default: return android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        }
+    }
+
+    /** Sink AA do roteador: só aceita com sessão em pé e visível/ativa (não suspensa); nunca redireciona. */
+    private final MediaCommandRouter.Sink aaSink = new MediaCommandRouter.Sink() {
+        @Override public boolean deliver(MediaCommand c) {
+            if (state() != State.CONNECTED || isSuspended()) return false;
+            engine.sendKey(codeOf(c.action));
+            return true;
+        }
+    };
+
+    /** AA "tocando" para a política de fonte ativa: sessão de pé, não suspensa e o telefone reporta MEDIA_PLAYING (1). */
+    private final java.util.function.BooleanSupplier aaPlayingProbe = new java.util.function.BooleanSupplier() {
+        @Override public boolean getAsBoolean() { return state() == State.CONNECTED && !isSuspended() && mediaState == 1; }
+    };
+
+    private void registerRouter() {
+        MediaCommandRouter r = MediaCommandRouter.shared();
+        r.setSink(MediaCommand.Target.AA, aaSink);
+        r.setAaPlayingProbe(aaPlayingProbe);
+    }
+
+    private void unregisterRouter() {
+        MediaCommandRouter r = MediaCommandRouter.shared();
+        r.clearSink(MediaCommand.Target.AA, aaSink);
+        r.clearAaPlayingProbe(aaPlayingProbe);
+    }
 
     public void setNightMode(String mode) { if (engine.bound()) engine.setNightMode(mode); }
 

@@ -1,0 +1,133 @@
+package br.os308.shell;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import br.os308.shell.media.CallStateHub;
+import br.os308.shell.media.MediaCommand;
+import br.os308.shell.media.MediaCommand.Action;
+import br.os308.shell.media.MediaCommand.Origin;
+import br.os308.shell.media.MediaCommand.Target;
+import br.os308.shell.media.MediaCommandRouter;
+import br.os308.shell.media.MediaCommandRouter.Result;
+import br.os308.shell.media.MediaSourcePolicy;
+import br.os308.shell.media.NwdMediaDecode.A2dp;
+import br.os308.shell.media.NwdMediaDecode.Call;
+import br.os308.shell.vehicle.CallState;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Test;
+
+/** MEDIA-01: roteador único, destino explícito preservado e política de fonte ativa. */
+public class MediaRouterTest {
+    private static final class Probe implements MediaCommandRouter.Sink {
+        final List<String> got = new ArrayList<>();
+        boolean accept = true;
+        @Override public boolean deliver(MediaCommand c) { got.add(c.action + ":" + c.origin); return accept; }
+    }
+
+    private static MediaCommandRouter router(boolean aaPlaying, Call call, boolean sessPlaying, boolean sessPresent, boolean radio, A2dp a2dp) {
+        MediaCommandRouter r = new MediaCommandRouter();
+        r.setPolicy(c -> MediaSourcePolicy.resolve(c.origin, call, sessPlaying, sessPresent, radio, a2dp, aaPlaying));
+        return r;
+    }
+
+    @Test public void aaCardWhileFmPlays_goesToAaOnly() {
+        MediaCommandRouter r = router(false, Call.NONE, false, false, true, A2dp.CONNECTED);   // FM é a fonte
+        Probe aa = new Probe(), fm = new Probe();
+        r.setSink(Target.AA, aa);
+        r.setSink(Target.RADIO, fm);
+        assertEquals(Result.DELIVERED, r.dispatch(MediaCommand.aaCard(Action.PLAY_PAUSE)));
+        assertEquals(1, aa.got.size());
+        assertEquals(0, fm.got.size());
+    }
+
+    @Test public void explicitAaTargetNeverFallsBack_whenAaDisconnectsOrRefuses() {
+        MediaCommandRouter r = router(false, Call.NONE, false, false, true, A2dp.PLAYING);
+        Probe aa = new Probe(), fm = new Probe(), bt = new Probe();
+        r.setSink(Target.AA, aa);
+        r.setSink(Target.RADIO, fm);
+        r.setSink(Target.BLUETOOTH, bt);
+        aa.accept = false;                                              // AA suspenso: recusa
+        assertEquals(Result.REFUSED, r.dispatch(MediaCommand.aaCard(Action.NEXT)));
+        r.clearSink(Target.AA, aa);                                     // AA desconecta com o comando pendente
+        assertEquals(Result.NO_SINK, r.dispatch(MediaCommand.aaCard(Action.NEXT)));
+        assertEquals(0, fm.got.size());
+        assertEquals(0, bt.got.size());
+    }
+
+    @Test public void oldSinkCannotClearNewerSink() {
+        MediaCommandRouter r = new MediaCommandRouter();
+        Probe oldS = new Probe(), newS = new Probe();
+        r.setSink(Target.AA, oldS);
+        r.setSink(Target.AA, newS);
+        r.clearSink(Target.AA, oldS);
+        assertEquals(Result.DELIVERED, r.dispatch(MediaCommand.aaCard(Action.PLAY)));
+        assertEquals(1, newS.got.size());
+    }
+
+    @Test public void steeringFollowsActiveSource_notConnectedBluetooth() {
+        // BT apenas conectado (pausado), nada tocando: o volante não acorda o BT nem manda tecla de sistema
+        MediaCommandRouter r = router(false, Call.NONE, false, false, false, A2dp.CONNECTED);
+        Probe bt = new Probe(), key = new Probe();
+        r.setSink(Target.BLUETOOTH, bt);
+        r.setSink(Target.SYSTEM_KEY, key);
+        assertEquals(Result.IGNORED, r.dispatch(MediaCommand.steering(Action.PLAY_PAUSE)));
+        assertEquals(0, bt.got.size() + key.got.size());
+        // o cartão genérico (que mostra os controles do BT) continua podendo retomá-lo
+        assertEquals(Result.DELIVERED, r.dispatch(MediaCommand.generic(Action.PLAY_PAUSE)));
+        assertEquals(1, bt.got.size());
+    }
+
+    @Test public void steeringGoesToPlayingBluetoothOverPausedSession() {
+        MediaCommandRouter r = router(false, Call.NONE, false, true, false, A2dp.PLAYING);
+        Probe bt = new Probe(), sess = new Probe();
+        r.setSink(Target.BLUETOOTH, bt);
+        r.setSink(Target.SESSION, sess);
+        r.dispatch(MediaCommand.steering(Action.NEXT));
+        assertEquals(1, bt.got.size());
+        assertEquals(0, sess.got.size());
+    }
+
+    @Test public void steeringDuringCall_doesNothing_cardOpensPhone() {
+        MediaCommandRouter r = router(false, Call.ACTIVE, false, false, false, A2dp.PLAYING);
+        Probe phone = new Probe();
+        r.setSink(Target.PHONE, phone);
+        assertEquals(Result.IGNORED, r.dispatch(MediaCommand.steering(Action.NEXT)));
+        assertEquals(Result.DELIVERED, r.dispatch(MediaCommand.generic(Action.PLAY_PAUSE)));
+        assertEquals(1, phone.got.size());
+    }
+
+    @Test public void genericFollowsPlayingAa_butNotWhenNwdIsOnRadio() {
+        assertEquals(Target.AA, MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, false, A2dp.CONNECTED, true));
+        assertEquals(Target.RADIO, MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, true, A2dp.CONNECTED, true));
+        assertEquals(Target.SESSION, MediaSourcePolicy.resolve(Origin.CARD_GENERIC, Call.NONE, true, true, false, A2dp.DISCONNECTED, true));
+    }
+
+    @Test public void systemKeyOnlyFromGenericCardWithoutAnySource() {
+        assertEquals(Target.SYSTEM_KEY, MediaSourcePolicy.resolve(Origin.CARD_GENERIC, Call.NONE, false, false, false, A2dp.DISCONNECTED, false));
+        assertNull(MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, false, A2dp.DISCONNECTED, false));
+        assertNull(MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, false, A2dp.UNKNOWN, false));
+    }
+
+    @Test public void sinkException_isReportedAsRefused() {
+        MediaCommandRouter r = new MediaCommandRouter();
+        r.setSink(Target.AA, c -> { throw new IllegalStateException("x"); });
+        assertEquals(Result.REFUSED, r.dispatch(MediaCommand.aaCard(Action.PAUSE)));
+    }
+
+    @Test public void callHubDeliversCurrentStateOnAddAndOnlyOnChange() {
+        CallStateHub h = new CallStateHub();
+        final List<CallState> seen = new ArrayList<>();
+        h.update(CallState.ACTIVE, 10);
+        h.addListener(s -> seen.add(s.state));
+        h.update(CallState.ACTIVE, 20);                  // sem mudança: não avisa
+        h.update(CallState.IDLE, 5);                     // leitura mais velha: ignorada
+        h.update(CallState.IDLE, 30);
+        assertEquals(2, seen.size());
+        assertEquals(CallState.ACTIVE, seen.get(0));
+        assertEquals(CallState.IDLE, seen.get(1));
+    }
+}

@@ -15,8 +15,12 @@ public final class SourceStatus {
     }
 
     /** ACTIVE = DSP no caminho; BYPASS = no caminho mas contornado (som original); NONE = sem DSP nesta fonte;
-     *  IDLE = nada tocando/carregado; UNKNOWN = sem informação (não verificado). */
-    public enum Level { ACTIVE, BYPASS, NONE, IDLE, UNKNOWN }
+     *  IDLE = nada tocando/carregado; UNKNOWN = sem informação (não verificado);
+     *  READY = processador PREPARADO (estágio alocado), mas sem prova de áudio processado recentemente. */
+    public enum Level { ACTIVE, BYPASS, NONE, IDLE, UNKNOWN, READY }
+
+    /** "Recentemente": último bloco ativo processado há no máximo isto (ms). */
+    public static final long RECENT_MS = 2500;
 
     public static final String NWD_ROUTE = "DSP não disponível nesta fonte (rota da NWD) — use os controles de hardware";
 
@@ -36,6 +40,7 @@ public final class SourceStatus {
             case BYPASS: return "BYPASS";
             case NONE: return "SEM DSP";
             case IDLE: return "SEM ÁUDIO";
+            case READY: return "DSP PREPARADO";
             default: return "NÃO VERIFICADO";
         }
     }
@@ -65,12 +70,21 @@ public final class SourceStatus {
                     "Não verificado: sem telemetria do motor (Android Auto desconectado ou não exposta ao Shell)", false);
         }
         boolean media = stats.streams > 0;
+        if (media && !stats.hasActivity) {
+            return new SourceStatus(Source.ANDROID_AUTO, Level.READY,
+                    "DSP preparado (fluxo alocado), mas o motor não informa atividade de áudio: processamento não verificado", false);
+        }
+        if (media && (stats.ageMs < 0 || stats.ageMs > RECENT_MS)) {
+            return new SourceStatus(Source.ANDROID_AUTO, Level.READY,
+                    "DSP preparado" + (stats.bypass ? " (em bypass)" : "") + ", sem áudio processado nos últimos "
+                            + (RECENT_MS / 1000.0 + "").replace('.', ',') + " s" + (stats.ageMs < 0 ? " (nenhum desde a conexão)" : ""), false);
+        }
         if (media && !stats.bypass) {
-            return new SourceStatus(Source.ANDROID_AUTO, Level.ACTIVE, "Mídia processada; navegação/voz sem DSP", true);
+            return new SourceStatus(Source.ANDROID_AUTO, Level.ACTIVE, "Mídia processada agora há pouco; navegação/voz sem DSP", true);
         }
         if (media) {
             return new SourceStatus(Source.ANDROID_AUTO, Level.BYPASS,
-                    "Mídia passa pelo motor em bypass (som original); navegação/voz sem DSP", true);
+                    "Mídia passa pelo motor em bypass (som original), processada há pouco; navegação/voz sem DSP", true);
         }
         return new SourceStatus(Source.ANDROID_AUTO, Level.IDLE,
                 "Motor conectado, sem mídia tocando" + (stats.bypass ? " (DSP em bypass)" : "") + "; só a mídia é processada, navegação/voz não", false);

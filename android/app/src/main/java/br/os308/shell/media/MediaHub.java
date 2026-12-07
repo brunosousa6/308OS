@@ -81,6 +81,7 @@ public final class MediaHub {
     private MediaSessionManager msm;
     private final NwdMediaMonitor nwd;
     private final NwdMediaControl control;
+    private final MediaCommandRouter router = MediaCommandRouter.shared();
     private NowPlaying lastPublished;
     private boolean tickScheduled;
     private boolean radioFreqRequested;
@@ -124,6 +125,7 @@ public final class MediaHub {
             }
         });
         control = new NwdMediaControl(app, handler, nwd);
+        registerSinks();
         control.addListener(new NwdMediaControl.Listener() {
             @Override public void onOutcome(NwdMediaOutcome o) {
                 publish();
@@ -167,6 +169,9 @@ public final class MediaHub {
             }
         }
         nwd.start();   // idempotente
+        br.os308.shell.keys.KeyEventReceiver.start(app, new br.os308.shell.keys.KeyEventReceiver.SourceLabel() {   // logger passivo (idempotente)
+            @Override public String label() { return activeSourceLabel(); }
+        });
         bind();
         ensureTick();
     }
@@ -378,61 +383,103 @@ public final class MediaHub {
 
     public void removeListener(Listener l) { listeners.remove(l); }
 
-    /**
-     * Decisão dos botões (pura em {@link NwdMediaDecode#control}). Chamada: abre o app de telefone. Rádio (fonte 4):
-     * anterior/próxima viram seek -/+ direto (ADR-008); play/pausa não tem comando direto permitido: abre o rádio NWD.
-     * A2DP conectado/tocando: comando direto de BT (ADR-008). Nunca envia tecla de mídia ao sistema nesses casos.
-     */
-    private boolean openNwdApp(NwdMediaDecode.Control c) {
-        if (c == NwdMediaDecode.Control.OPEN_PHONE) {
-            Apps.launch(app, Apps.NWD_PHONE);
-            return true;
+    // ---- comandos: tudo passa pelo MediaCommandRouter (MEDIA-01); estes três são os controles genéricos (cartão da Home/Música)
+
+    public void playPause() { dispatch(MediaCommand.generic(MediaCommand.Action.PLAY_PAUSE)); }
+
+    public void next() { dispatch(MediaCommand.generic(MediaCommand.Action.NEXT)); }
+
+    public void previous() { dispatch(MediaCommand.generic(MediaCommand.Action.PREVIOUS)); }
+
+    /** Ponto único de entrada de comandos de mídia (tela, volante, AA). O destino explícito do comando é respeitado. */
+    public MediaCommandRouter.Result dispatch(MediaCommand c) { return router.dispatch(c); }
+
+    /** Fonte ativa para comandos ACTIVE: política pura {@link MediaSourcePolicy} sobre o que a NWD/sessão publicam agora. */
+    private final MediaCommandRouter.Policy activePolicy = new MediaCommandRouter.Policy() {
+        @Override public MediaCommand.Target resolve(MediaCommand c) {
+            MediaController mc = controller;
+            return MediaSourcePolicy.resolve(c.origin, nwd.call(), mc != null && isPlaying(), mc != null, nwd.radioSource(),
+                    nwd.a2dp(), router.isAaPlaying());
         }
-        return false;
+    };
+
+    private void registerSinks() {
+        router.setPolicy(activePolicy);
+        router.setSink(MediaCommand.Target.SESSION, new MediaCommandRouter.Sink() {
+            @Override public boolean deliver(MediaCommand c) {
+                MediaController mc = controller;
+                if (mc == null) return false;
+                switch (c.action) {
+                    case PLAY_PAUSE: if (isPlaying()) mc.getTransportControls().pause(); else mc.getTransportControls().play(); break;
+                    case PLAY: mc.getTransportControls().play(); break;
+                    case PAUSE: mc.getTransportControls().pause(); break;
+                    case NEXT: mc.getTransportControls().skipToNext(); break;
+                    default: mc.getTransportControls().skipToPrevious();
+                }
+                return true;
+            }
+        });
+        router.setSink(MediaCommand.Target.RADIO, new MediaCommandRouter.Sink() {
+            @Override public boolean deliver(MediaCommand c) {
+                // ADR-008: sem play/pausa direto de rádio; próxima/anterior = seek (sempre atrás do guarda)
+                switch (c.action) {
+                    case NEXT: control.radioSeek(true); return true;
+                    case PREVIOUS: control.radioSeek(false); return true;
+                    default:
+                        if (c.origin == MediaCommand.Origin.STEERING) return false;   // volante nunca abre app
+                        Apps.launch(app, Apps.NWD_RADIO);
+                        return true;
+                }
+            }
+        });
+        router.setSink(MediaCommand.Target.BLUETOOTH, new MediaCommandRouter.Sink() {
+            @Override public boolean deliver(MediaCommand c) {
+                switch (c.action) {
+                    case NEXT: control.btNext(); return true;
+                    case PREVIOUS: control.btPrevious(); return true;
+                    case PLAY: control.btPlayPause(false); return true;
+                    case PAUSE: control.btPlayPause(true); return true;
+                    default: control.btPlayPause(nwd.a2dp() == NwdMediaDecode.A2dp.PLAYING); return true;
+                }
+            }
+        });
+        router.setSink(MediaCommand.Target.PHONE, new MediaCommandRouter.Sink() {
+            @Override public boolean deliver(MediaCommand c) {
+                if (c.origin == MediaCommand.Origin.STEERING) return false;   // telefone segue nativo
+                Apps.launch(app, Apps.NWD_PHONE);
+                return true;
+            }
+        });
+        router.setSink(MediaCommand.Target.SYSTEM_KEY, new MediaCommandRouter.Sink() {
+            @Override public boolean deliver(MediaCommand c) {
+                if (c.origin != MediaCommand.Origin.CARD_GENERIC) return false;
+                sendKey(keyOf(c.action));
+                return true;
+            }
+        });
     }
 
-    private NwdMediaDecode.Control route() {
-        MediaController c = controller;
-        return NwdMediaDecode.control(nwd.call(), c != null && isPlaying(), c != null, nwd.radioSource(), nwd.a2dp());
-    }
-
-    public void playPause() {
-        NwdMediaDecode.Control c = route();
-        if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.OPEN_RADIO) {
-            Apps.launch(app, Apps.NWD_RADIO);          // sem play/pausa direto de rádio no ADR-008
-        } else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) {
-            control.btPlayPause(nwd.a2dp() == NwdMediaDecode.A2dp.PLAYING);
-        } else if (c == NwdMediaDecode.Control.SESSION && controller != null) {
-            if (isPlaying()) controller.getTransportControls().pause();
-            else controller.getTransportControls().play();
-        } else {
-            sendKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+    private static int keyOf(MediaCommand.Action a) {
+        switch (a) {
+            case PLAY: return KeyEvent.KEYCODE_MEDIA_PLAY;
+            case PAUSE: return KeyEvent.KEYCODE_MEDIA_PAUSE;
+            case NEXT: return KeyEvent.KEYCODE_MEDIA_NEXT;
+            case PREVIOUS: return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            default: return KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
         }
-    }
-
-    public void next() {
-        NwdMediaDecode.Control c = route();
-        if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.OPEN_RADIO) control.radioSeek(true);
-        else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) control.btNext();
-        else if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToNext();
-        else sendKey(KeyEvent.KEYCODE_MEDIA_NEXT);
-    }
-
-    public void previous() {
-        NwdMediaDecode.Control c = route();
-        if (openNwdApp(c)) return;
-        if (c == NwdMediaDecode.Control.OPEN_RADIO) control.radioSeek(false);
-        else if (c == NwdMediaDecode.Control.OPEN_BLUETOOTH) control.btPrevious();
-        else if (c == NwdMediaDecode.Control.SESSION && controller != null) controller.getTransportControls().skipToPrevious();
-        else sendKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
     }
 
     private void sendKey(int code) {
         long t = SystemClock.uptimeMillis();
         audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
         audio.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
+    }
+
+    /** Fonte ativa para o logger de teclas (texto curto; só diagnóstico). */
+    public String activeSourceLabel() {
+        MediaController mc = controller;
+        return NwdMediaDecode.pick(nwd.call(), mc != null && isPlaying(), mc != null, nwd.radioSource(), nwd.a2dp())
+                + "|a2dp=" + nwd.a2dp() + "|radio=" + nwd.radioSource() + "|aa=" + router.isAaPlaying() + "|sess=" + (mc != null);
     }
 
     // ---- rádio próprio (ADR-013): leitura do estado do rádio da NWD para a RadioScreen
