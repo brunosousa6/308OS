@@ -33,12 +33,57 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     private volatile long version;
     private volatile boolean async;
     private volatile boolean failed;
+    /** Último erro de escrita/migração e de leitura (null = nenhum): a UI distingue "vazio" de "ilegível" e "salvo" de "falhou". */
+    private volatile String writeError;
+    private volatile String readError;
+    private volatile String corruption;
+    /** Exclusão mútua entre escrita síncrona, escrita da fila e exportação de backup (o backup vê uma transação coerente). */
+    private final Object lock = new Object();
+    private final Context appCtx;
+    private volatile int superseded;
     /** Colunas que a leitura pede: v1 até o PRAGMA provar as aditivas (migração falha/banco só-leitura = lê v1, campos novos = legado). */
     private volatile String[] readCols = TripDbSchema.TRIP_COLS_V1;
 
     public SqliteTripRepository(Context ctx) {
-        super(ctx.getApplicationContext(), TripDbSchema.DB_NAME, null, TripDbSchema.VERSION);
+        this(ctx, TripDbSchema.DB_NAME);
     }
+
+    /** Nome de banco explícito: ensaios de restauração abrem a cópia por esta mesma classe, sem tocar o banco real. */
+    public SqliteTripRepository(Context ctx, String dbName) {
+        this(ctx, dbName, new Quarantine());
+    }
+
+    private SqliteTripRepository(Context ctx, String dbName, Quarantine q) {
+        super(ctx.getApplicationContext(), dbName, null, TripDbSchema.VERSION, q);
+        appCtx = ctx.getApplicationContext();
+        q.owner = this;
+    }
+
+    /**
+     * Banco corrompido: o tratador PADRÃO do Android APAGA o arquivo e recria vazio (histórico perdido sem aviso). Aqui o arquivo
+     * (e -wal/-shm) é só renomeado para {@code <nome>.corrompido-<ms>}: nada é destruído, o app volta a gravar num banco novo e
+     * {@link #readError()} diz, enquanto o processo viver, que o histórico anterior está ilegível e onde está guardado.
+     */
+    private static final class Quarantine implements android.database.DatabaseErrorHandler {
+        volatile SqliteTripRepository owner;
+
+        @Override public void onCorruption(SQLiteDatabase db) {
+            String path = db.getPath();
+            try { db.close(); } catch (RuntimeException ignored) { /* já inutilizável */ }
+            String tag = ".corrompido-" + System.currentTimeMillis();
+            java.io.File main = new java.io.File(path);
+            boolean moved = main.renameTo(new java.io.File(path + tag));
+            for (String sfx : new String[] {"-wal", "-shm", "-journal"}) {
+                java.io.File sc = new java.io.File(path + sfx);
+                if (sc.exists() && !sc.renameTo(new java.io.File(path + tag + sfx))) sc.delete();
+            }
+            Log.e(TAG, "banco corrompido " + (moved ? "guardado como " : "NÃO movido: ") + path + tag);
+            if (owner != null) owner.corruption = "banco corrompido; histórico anterior " + (moved ? "guardado em " + main.getName() + tag : "ilegível") ;
+        }
+    }
+
+    /** Quantos commits de checkpoint antigo foram descartados por já existir o fechamento (diagnóstico/teste). */
+    public int supersededCount() { return superseded; }
 
     public void setAsync(boolean on) { async = on; }
 
@@ -103,6 +148,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
             Log.i(TAG, "migração aditiva: " + alters.length + " coluna(s) acrescentada(s) em trips");
         } catch (RuntimeException e) {
             Log.w(TAG, "migração aditiva falhou: " + e.getMessage());
+            writeError = "migração: " + e.getClass().getSimpleName() + ": " + e.getMessage();
             failed = true;
         }
     }
@@ -141,6 +187,10 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
 
     @Override public boolean healthy() { return !failed; }
 
+    @Override public String readError() { return corruption != null ? corruption : readError; }
+
+    @Override public String writeError() { return writeError; }
+
     private Runnable commitTask(final MyTrip trip, final List<TripSegment> newSegments) {
         final MyTrip copy = trip.copy();
         final List<TripSegment> segs = newSegments == null ? new ArrayList<TripSegment>() : new ArrayList<>(newSegments);
@@ -148,6 +198,14 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
             SQLiteDatabase db = getWritableDatabase();
             db.beginTransaction();
             try {
+                // Contrato de ordem (A3/P2-10): o fechamento nunca é sobrescrito por um checkpoint antigo (REPLACE reabriria a viagem).
+                // Nenhum caminho legítimo reabre uma linha fechada (resume() só age sobre órfãs abertas).
+                if (!copy.closed && isClosedRow(db, copy.id)) {
+                    superseded++;
+                    Log.w(TAG, "checkpoint descartado: a viagem " + copy.id + " já está fechada");
+                    db.setTransactionSuccessful();
+                    return;
+                }
                 db.insertWithOnConflict(TripDbSchema.T_TRIPS, null, values(TripDbSchema.toRow(copy)), SQLiteDatabase.CONFLICT_REPLACE);
                 for (TripSegment s : segs) {
                     db.insertWithOnConflict(TripDbSchema.T_SEGS, null, values(TripDbSchema.segToRow(copy.id, s)), SQLiteDatabase.CONFLICT_REPLACE);
@@ -157,6 +215,11 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
                 db.endTransaction();
             }
         };
+    }
+
+    private static boolean isClosedRow(SQLiteDatabase db, String id) {
+        Cursor c = db.rawQuery("SELECT closed FROM " + TripDbSchema.T_TRIPS + " WHERE id=?", new String[] {id});
+        try { return c.moveToFirst() && c.getLong(0) == 1L; } finally { c.close(); }
     }
 
     @Override
@@ -197,9 +260,10 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     private boolean exec(Runnable w) {
         boolean ok = true;
         try {
-            w.run();
+            synchronized (lock) { w.run(); }
         } catch (RuntimeException e) {   // SQLiteException e afins: nunca derruba o app, mas FICA registrado (healthy=false)
             Log.w(TAG, "escrita falhou: " + e.getMessage());
+            writeError = "escrita: " + e.getClass().getSimpleName() + ": " + e.getMessage();
             failed = true;
             ok = false;
         }
@@ -243,8 +307,10 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
             } finally {
                 c.close();
             }
-        } catch (SQLiteException e) {
+            readError = null;
+        } catch (RuntimeException e) {   // SQLiteException, IllegalStateException (banco corrompido/ilegível...)
             Log.w(TAG, "leitura falhou: " + e.getMessage());
+            readError = "leitura: " + e.getClass().getSimpleName() + ": " + e.getMessage();
         }
         return out;
     }
@@ -272,11 +338,204 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
             } finally {
                 c.close();
             }
-        } catch (SQLiteException e) {
+            readError = null;
+        } catch (RuntimeException e) {
             Log.w(TAG, "leitura de trechos falhou: " + e.getMessage());
+            readError = "trechos: " + e.getClass().getSimpleName() + ": " + e.getMessage();
         }
         return out;
     }
 
     @Override public long version() { return version; }
+
+    // ---- backup consistente (P2-10): sem VACUUM INTO nem sqlite3 no API 25
+
+    /** Resultado do backup em campos ({@code trip_*}), pronto para entrar na linha do PREPARE_UPDATE. */
+    public Map<String, String> exportBackup(final java.io.File dir, long timeoutMs) {
+        final Map<String, String> f = new LinkedHashMap<>();
+        final java.util.concurrent.atomic.AtomicBoolean abandoned = new java.util.concurrent.atomic.AtomicBoolean();
+        // Na MESMA fila das escritas: tudo o que foi enfileirado antes termina antes (fila drenada); o que chegar depois espera
+        // este passo curto. Não há "gate" persistente: cancelar/abortar não congela nada, e a espera é limitada pelo timeout.
+        java.util.concurrent.Future<Map<String, String>> fut = io.submit(new java.util.concurrent.Callable<Map<String, String>>() {
+            @Override public Map<String, String> call() {
+                if (abandoned.get()) return null;
+                return exportNow(dir);
+            }
+        });
+        try {
+            return fut.get(Math.max(1000L, timeoutMs), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            abandoned.set(true);
+            fut.cancel(false);
+            f.put("trip_backup", "timeout");   // NÃO é confirmação
+            f.put("trip_queue", "pending");
+            return f;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            f.put("trip_backup", "interrupted");
+            return f;
+        } catch (java.util.concurrent.ExecutionException e) {
+            f.put("trip_backup", "failed");
+            f.put("trip_err", String.valueOf(e.getCause()));
+            return f;
+        }
+    }
+
+    private Map<String, String> exportNow(java.io.File dir) {
+        Map<String, String> f = new LinkedHashMap<>();
+        java.io.File dst = null;
+        try {
+            synchronized (lock) {
+                if (dir == null || (!dir.isDirectory() && !dir.mkdirs())) {
+                    f.put("trip_backup", "failed");
+                    f.put("trip_err", "destino indisponível");
+                    return f;
+                }
+                SQLiteDatabase db;
+                boolean ro = false;
+                try {
+                    db = getWritableDatabase();
+                } catch (RuntimeException e) {
+                    db = getReadableDatabase();   // somente leitura: ainda dá para copiar o que existe (sem garantia de quiescência)
+                    ro = true;
+                }
+                f.put("trip_queue", "drained");
+                f.put("trip_ro", String.valueOf(ro));
+                f.put("trip_sqlite", sqliteVersion(db));
+                if (!ro) {
+                    long[] ck = checkpoint(db);
+                    f.put("trip_ckpt_busy", String.valueOf(ck[0]));
+                    f.put("trip_ckpt_log", String.valueOf(ck[1]));
+                    if (ck[0] != 0) {
+                        f.put("trip_backup", "failed");
+                        f.put("trip_err", "checkpoint ocupado (busy=" + ck[0] + ")");
+                        return f;
+                    }
+                }
+                java.io.File src = new java.io.File(db.getPath());
+                java.io.File wal = new java.io.File(src.getPath() + "-wal");
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
+                dst = new java.io.File(dir, "mytrips-" + stamp + ".db");
+                // Transação de escrita (EXCLUSIVE = lock de escritor no WAL) durante a cópia: nenhum outro escritor a altera.
+                Map<String, String> live;
+                if (!ro) db.beginTransaction();
+                try {
+                    live = counts(db);
+                    TripBackup.copyDurable(src, dst);
+                    f.put("trip_wal_after", String.valueOf(wal.exists() ? wal.length() : 0L));
+                } finally {
+                    if (!ro) db.endTransaction();   // sem setTransactionSuccessful = rollback (nada foi escrito)
+                }
+                f.put("trip_dir", dir.getAbsolutePath());
+                f.put("trip_file", dst.getName());
+                f.put("trip_bytes", String.valueOf(dst.length()));
+                String sha = TripBackup.sha256(dst);
+                f.put("trip_sha256", sha);
+                // Valida a CÓPIA, aberta somente-leitura: integridade e contagens/IDs iguais às do banco vivo no mesmo instante.
+                Map<String, String> cp = verifyCopy(dst);
+                f.put("trip_integrity", cp.get("integrity"));
+                f.put("trip_n", cp.get("n"));
+                f.put("trip_closed", cp.get("closed"));
+                f.put("trip_open", cp.get("open"));
+                f.put("trip_segs", cp.get("segs"));
+                f.put("trip_ids_sha256", cp.get("ids"));
+                f.put("trip_user_version", cp.get("uv"));
+                boolean coherent = live.get("n").equals(cp.get("n")) && live.get("segs").equals(cp.get("segs"))
+                        && live.get("ids").equals(cp.get("ids")) && sha.equals(TripBackup.sha256(dst));
+                f.put("trip_coherent", String.valueOf(coherent));
+                boolean ok = coherent && "ok".equals(cp.get("integrity"));
+                f.put("trip_backup", ok ? "ok" : "failed");
+                f.put("trip_created_ms", String.valueOf(System.currentTimeMillis()));
+                TripBackup.writeText(new java.io.File(dir, dst.getName() + ".manifest"), TripBackup.manifest(f));
+                deleteSidecars(dst);
+                prune(dir, 3);
+            }
+        } catch (Exception e) {   // IOException, RuntimeException: erro visível, nunca "ok"
+            Log.w(TAG, "backup falhou: " + e);
+            f.put("trip_backup", "failed");
+            f.put("trip_err", e.getClass().getSimpleName() + ": " + e.getMessage());
+            if (dst != null) deleteSidecars(dst);
+        }
+        return f;
+    }
+
+    private static String sqliteVersion(SQLiteDatabase db) {
+        try {
+            Cursor c = db.rawQuery("select sqlite_version()", null);
+            try { return c.moveToFirst() ? c.getString(0) : "?"; } finally { c.close(); }
+        } catch (RuntimeException e) { return "?"; }
+    }
+
+    /** PRAGMA wal_checkpoint(TRUNCATE) -> {busy, log, checkpointed}; falha de consulta = busy 1 (não confirmado). */
+    private static long[] checkpoint(SQLiteDatabase db) {
+        try {
+            Cursor c = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null);
+            try {
+                if (c.moveToFirst()) return new long[] {c.getLong(0), c.getLong(1), c.getLong(2)};
+            } finally { c.close(); }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "wal_checkpoint falhou: " + e.getMessage());
+        }
+        return new long[] {1, -1, -1};
+    }
+
+    /** Contagens e hash dos IDs (viagens + trechos) do banco aberto. */
+    private static Map<String, String> counts(SQLiteDatabase db) {
+        Map<String, String> m = new LinkedHashMap<>();
+        List<String> ids = new ArrayList<>();
+        long closed = 0, open = 0;
+        Cursor c = db.rawQuery("SELECT id, closed FROM " + TripDbSchema.T_TRIPS, null);
+        try {
+            while (c.moveToNext()) { ids.add(c.getString(0)); if (c.getLong(1) == 1L) closed++; else open++; }
+        } finally { c.close(); }
+        long segs = 0;
+        Cursor s = db.rawQuery("SELECT COUNT(*) FROM " + TripDbSchema.T_SEGS, null);
+        try { if (s.moveToFirst()) segs = s.getLong(0); } finally { s.close(); }
+        m.put("n", String.valueOf(ids.size()));
+        m.put("closed", String.valueOf(closed));
+        m.put("open", String.valueOf(open));
+        m.put("segs", String.valueOf(segs));
+        m.put("ids", TripBackup.idsHash(ids));
+        return m;
+    }
+
+    private static Map<String, String> verifyCopy(java.io.File copy) {
+        SQLiteDatabase d = SQLiteDatabase.openDatabase(copy.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+        try {
+            Map<String, String> m = counts(d);
+            String ic = "?";
+            Cursor c = d.rawQuery("PRAGMA integrity_check", null);
+            try { if (c.moveToFirst()) ic = c.getString(0); } finally { c.close(); }
+            m.put("integrity", ic);
+            m.put("uv", String.valueOf(d.getVersion()));
+            return m;
+        } finally {
+            d.close();
+        }
+    }
+
+    private static void deleteSidecars(java.io.File db) {
+        new java.io.File(db.getPath() + "-wal").delete();
+        new java.io.File(db.getPath() + "-shm").delete();
+        new java.io.File(db.getPath() + "-journal").delete();
+    }
+
+    /** Mantém só os {@code keep} backups mais recentes (nome com data, ordem lexicográfica). */
+    private static void prune(java.io.File dir, int keep) {
+        String[] names = dir.list();
+        if (names == null) return;
+        java.util.List<String> dbs = new ArrayList<>();
+        for (String n : names) if (n.startsWith("mytrips-") && n.endsWith(".db")) dbs.add(n);
+        java.util.Collections.sort(dbs);
+        for (int i = 0; i < dbs.size() - keep; i++) {
+            new java.io.File(dir, dbs.get(i)).delete();
+            new java.io.File(dir, dbs.get(i) + ".manifest").delete();
+        }
+    }
+
+    /** Pasta de backup no armazenamento do app (sem permissão no API 19+); null se o armazenamento externo não estiver montado. */
+    public static java.io.File defaultBackupDir(Context ctx) {
+        java.io.File base = ctx.getApplicationContext().getExternalFilesDir(null);
+        return base == null ? null : new java.io.File(base, "backup");
+    }
 }

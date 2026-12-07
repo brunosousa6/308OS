@@ -55,6 +55,8 @@ android {
         applicationId 'br.os308.shell'
         minSdk 25            // Android 7.1.1 da central
         targetSdk 34
+        // P2-10: ensaio de armazenamento no AVD API 25 (Instrumentation própria, sem AndroidX Test; só o APK de teste a usa)
+        testInstrumentationRunner 'br.os308.shell.vehicle.A4Instrumentation'
         versionCode versionProps.getProperty('VERSION_CODE').toInteger()
         versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}${versionProps.getProperty('VERSION_SUFFIX', '')}"
         // commit curto só no BuildConfig (não no versionName); "nogit" se o git não estiver disponível

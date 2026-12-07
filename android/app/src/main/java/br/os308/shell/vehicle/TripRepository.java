@@ -19,6 +19,15 @@ public interface TripRepository {
     /** false depois de uma escrita que falhou (armazenamento indisponível): a UI avisa que o histórico não é persistente. */
     boolean healthy();
 
+    /**
+     * Motivo da última falha de LEITURA/abertura (null = a última leitura funcionou). Permite à UI distinguir "histórico vazio"
+     * de "histórico ilegível" (P2-10): uma lista vazia com {@code readError() != null} NÃO é "nenhuma viagem".
+     */
+    String readError();
+
+    /** Motivo da última falha de ESCRITA/migração (null = nenhuma). Uma escrita que falhou nunca é "salva". */
+    String writeError();
+
     /** Apaga a viagem e seus trechos. */
     void delete(String id);
 

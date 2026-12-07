@@ -15,10 +15,14 @@ public final class MemoryTripRepository implements TripRepository {
     public int commits;
     /** Testes: simula armazenamento que recusa escritas. */
     public volatile boolean failWrites;
+    /** Testes: simula armazenamento ilegível (leitura com erro). */
+    public volatile boolean failReads;
 
     @Override
     public synchronized boolean commit(MyTrip trip, List<TripSegment> newSegments) {
         if (failWrites) return false;
+        MyTrip old = trips.get(trip.id);
+        if (old != null && old.closed && !trip.closed) return true;   // checkpoint antigo nunca reabre/sobrescreve o fechamento (mesma regra do SQLite)
         trips.put(trip.id, trip.copy());
         List<TripSegment> l = segs.get(trip.id);
         if (l == null) segs.put(trip.id, l = new ArrayList<>());
@@ -35,6 +39,10 @@ public final class MemoryTripRepository implements TripRepository {
     }
 
     @Override public boolean healthy() { return !failWrites; }
+
+    @Override public String readError() { return failReads ? "leitura simulada com erro" : null; }
+
+    @Override public String writeError() { return failWrites ? "escrita simulada com erro" : null; }
 
     @Override
     public synchronized void delete(String id) {
@@ -55,6 +63,7 @@ public final class MemoryTripRepository implements TripRepository {
     @Override
     public synchronized List<MyTrip> listClosed() {
         List<MyTrip> out = new ArrayList<>();
+        if (failReads) return out;
         for (MyTrip t : trips.values()) if (t.closed && !t.simulated) out.add(t.copy());
         Collections.sort(out, (a, b) -> Long.compare(b.startMs, a.startMs));
         return out;

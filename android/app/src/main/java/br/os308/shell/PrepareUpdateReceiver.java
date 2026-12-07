@@ -38,6 +38,8 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
 
     /** Teto da espera pela liberação do OBD (a liberação bloqueia); o total do comando fica abaixo de ~8 s. */
     static final long OBD_WAIT_MS = 3500L;
+    /** P2-10: limite do backup do banco de viagens no PREPARE (o PC deve esperar >= 15 s pela linha). */
+    static final long TRIP_BACKUP_WAIT_MS = 4000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -87,7 +89,15 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
             EmbeddedAaProjection e = embedded();
             if (e != null) e.onUpdateHoldReleased();
         }
-        return AaUpdatePrepare.merge(aa, obdLine);
+        String line = AaUpdatePrepare.merge(aa, obdLine);
+        if (prepare) {
+            // P2-10: backup consistente do banco de viagens pelo próprio app (sem cp/sqlite3/VACUUM INTO no API 25); só no PREPARE
+            String trip;
+            try { trip = br.os308.shell.vehicle.MyTripService.backupForUpdate(app, TRIP_BACKUP_WAIT_MS); }
+            catch (RuntimeException e) { trip = "trip_backup=failed;trip_err=" + e.getClass().getSimpleName(); }
+            line = line + ";" + trip;
+        }
+        return line;
     }
 
     private static EmbeddedAaProjection embedded() {

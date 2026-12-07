@@ -162,6 +162,21 @@ public final class MyTripService {
 
     public TripRepository repo() { return repo; }
 
+    /** P2-10: exporta o banco para getExternalFilesDir/backup e devolve campos "trip_*" (linha k=v;k=v; ver TripBackup.REQUIRED). */
+    public static String backupForUpdate(android.content.Context c, long timeoutMs) {
+        MyTripService s = get();
+        TripRepository r = s == null ? null : s.repo();
+        java.util.Map<String, String> f;
+        if (r instanceof SqliteTripRepository) {
+            f = ((SqliteTripRepository) r).exportBackup(SqliteTripRepository.defaultBackupDir(c), timeoutMs);
+        } else {
+            f = new java.util.LinkedHashMap<>();
+            f.put("trip_backup", "failed");
+            f.put("trip_err", r == null ? "servico_ausente" : "repositorio_em_memoria");   // histórico não persistente: NÃO é backup
+        }
+        return TripBackup.line(f);
+    }
+
     public MyTripRecorder recorder() { return rec; }
 
     // ---- configuração
