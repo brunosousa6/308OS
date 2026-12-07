@@ -31,7 +31,9 @@ def fields_for(path, name="b.db"):
     segs = c.execute("select count(*) from trip_segments").fetchone()[0]
     c.close()
     return {"trip_backup": "ok", "trip_integrity": "ok", "trip_queue": "drained", "trip_coherent": "true", "trip_file": name,
-            "trip_sha256": pc._sha(path), "trip_n": str(len(ids)), "trip_closed": str(closed), "trip_open": str(len(ids) - closed),
+            "trip_sha256": pc._sha(path), "trip_bytes": str(os.path.getsize(path)),
+            "trip_content_sha256": hashlib.sha256(b"fixture").hexdigest(),
+            "trip_n": str(len(ids)), "trip_closed": str(closed), "trip_open": str(len(ids) - closed),
             "trip_segs": str(segs), "trip_ids_sha256": pc.ids_hash(ids)}
 
 
@@ -76,6 +78,15 @@ class Gate(unittest.TestCase):
         bk, f = self.native()
         st = pc.gate(line(f), 29, bk)
         self.assertEqual((st["transporte_liberado"], st["backup_confirmado"], st["instalacao_liberada"], st["exit"]), (True, True, True, 0), st)
+
+    def test_identidade_incompativel_com_resposta_de_outra_versao(self):
+        bk, f = self.native()
+        for vc in (None, 26, 27, 28):
+            with self.subTest(vc=vc):
+                st = pc.gate(line(f), vc, bk)
+                self.assertTrue(st["transporte_liberado"])
+                self.assertFalse(st["instalacao_liberada"])
+                self.assertEqual(st["exit"], 1)
 
     def test_trip_backup_ok_sem_arquivo_no_pc_nao_libera(self):
         _, f = self.native()
@@ -125,11 +136,113 @@ class Gate(unittest.TestCase):
                "trip_ids_sha256": pc.ids_hash(["t1", "t2", "t3"])}
         write_manifest(bk, "b.db", ref)
         before = {n: hashlib.sha256(Path(bk, n).read_bytes()).hexdigest() for n in os.listdir(bk)}
+        replay = Path(self.td, "replay.db")
+        shutil.copyfile(Path(bk, "b.db"), replay)
+        shutil.copyfile(Path(bk, "b.db-wal"), str(replay) + "-wal")
+        con = sqlite3.connect(replay)
+        try:
+            self.assertEqual(con.execute("select count(*) from trips").fetchone()[0], 3)
+            self.assertEqual(con.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+        finally:
+            con.close()
         ok, why = pc.verify_backup(bk, ref)
-        self.assertTrue(ok, why)                     # com -wal ao lado, o verificador enxerga as 3 viagens
+        self.assertFalse(ok)
+        self.assertIn("sidecar", why[0])
         after = {n: hashlib.sha256(Path(bk, n).read_bytes()).hexdigest() for n in os.listdir(bk)}
         self.assertEqual(before, after)              # original intacto (verificação em cópia)
         self.assertEqual(sorted(os.listdir(bk)), ["b.db", "b.db-wal", "b.db.manifest"])
+
+    def test_snapshot_transacional_com_escritor_ativo_e_retorno_em_outra_base(self):
+        writer, path = make_live(self.td)
+        reader = sqlite3.connect(path)
+        saved = sqlite3.connect(os.path.join(self.td, "snapshot.db"))
+        self.addCleanup(writer.close)
+        self.addCleanup(reader.close)
+        self.addCleanup(saved.close)
+        reader.execute("BEGIN")
+        ids = "SELECT id FROM trips ORDER BY id"
+        expected = reader.execute(ids).fetchall()     # fixa a visão do leitor
+        wal = path + "-wal"
+        before = pc._sha(wal)
+        writer.execute("INSERT INTO trips VALUES ('t4', 1)")
+        writer.commit()
+        self.assertNotEqual(before, pc._sha(wal))
+        reader.backup(saved)
+        self.assertEqual(saved.execute(ids).fetchall(), expected)
+        self.assertEqual(len(expected), 3)
+        self.assertEqual(saved.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+        self.assertEqual(len(writer.execute(ids).fetchall()), 4)
+        restored = sqlite3.connect(os.path.join(self.td, "restaurado.db"))
+        self.addCleanup(restored.close)
+        saved.backup(restored)
+        restored.execute("DELETE FROM trips")
+        restored.rollback()
+        self.assertEqual(restored.execute(ids).fetchall(), expected)
+        self.assertEqual(restored.execute("SELECT * FROM trip_segments").fetchall(), [("t1", 0)])
+
+    def test_transferencia_truncada_ou_vazia(self):
+        for length in (0, 128):
+            with self.subTest(length=length):
+                bk, f = self.native()
+                with open(os.path.join(bk, "b.db"), "r+b") as out:
+                    out.truncate(length)
+                self.assertFalse(pc.gate(line(f), 29, bk)["backup_confirmado"])
+
+    def test_base_vazia_integra_com_historico_esperado(self):
+        bk, f = self.native()
+        path = os.path.join(bk, "b.db")
+        c = sqlite3.connect(path)
+        c.execute("DELETE FROM trip_segments")
+        c.execute("DELETE FROM trips")
+        c.commit()
+        self.assertEqual(c.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+        c.close()
+        # Isola a checagem das contagens: o SHA do arquivo recebido também está no manifesto.
+        f.update(trip_sha256=pc._sha(path), trip_bytes=str(os.path.getsize(path)))
+        write_manifest(bk, "b.db", f)
+        st = pc.gate(line(f), 29, bk)
+        self.assertEqual(st["exit"], 1)
+        self.assertTrue(any("trip_n resposta=3 cópia=0" in reason for reason in st["motivos"]))
+
+    def test_integridade_corrompida_com_sha_e_contagens_corretos(self):
+        bk, f = self.native()
+        path = os.path.join(bk, "b.db")
+        c = sqlite3.connect(path)
+        c.execute("CREATE INDEX por_estado ON trips(closed)")
+        c.execute("PRAGMA writable_schema=ON")
+        c.execute("UPDATE sqlite_schema SET sql='CREATE INDEX por_estado ON trips(id)' WHERE name='por_estado'")
+        c.commit()
+        c.close()
+        f.update(trip_sha256=pc._sha(path), trip_bytes=str(os.path.getsize(path)))
+        write_manifest(bk, "b.db", f)
+        st = pc.gate(line(f), 29, bk)
+        self.assertEqual(st["exit"], 1)
+        self.assertTrue(any("integrity_check=" in msg for msg in st["motivos"]), st)
+
+    def test_manifesto_diverge_da_fila_e_conteudo(self):
+        bk, f = self.native()
+        for key, value in (("trip_queue", "pending"), ("trip_content_sha256", "0" * 64), ("trip_file", "antigo.db")):
+            with self.subTest(key=key):
+                write_manifest(bk, "b.db", dict(f, **{key: value}))
+                self.assertFalse(pc.gate(line(f), 29, bk)["instalacao_liberada"])
+
+    def test_wal_de_outra_captura_preserva_contagens_mas_altera_trecho(self):
+        bk, f = self.native()
+        path = Path(bk, "b.db")
+        other = Path(self.td, "outro.db")
+        shutil.copyfile(path, other)
+        c = sqlite3.connect(other)
+        try:
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("UPDATE trip_segments SET idx=64")
+            c.commit()
+            shutil.copyfile(str(other) + "-wal", str(path) + "-wal")
+        finally:
+            c.close()
+        self.assertEqual(pc._sha(path), f["trip_sha256"])
+        st = pc.gate(line(f), 29, bk)
+        self.assertFalse(st["instalacao_liberada"])
+        self.assertIn("sidecar", st["motivos"][0])
 
     def test_cli_gate_timeout_e_json(self):
         import contextlib, io

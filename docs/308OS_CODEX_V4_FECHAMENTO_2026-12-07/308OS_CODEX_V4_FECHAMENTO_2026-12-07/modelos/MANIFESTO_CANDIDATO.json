@@ -1,0 +1,39 @@
+{
+  "estado": "MODELO_PREENCHER",
+  "repo": "brunosousa6/308OS",
+  "commit": null,
+  "version_name": null,
+  "version_code": null,
+  "data_geracao": null,
+  "android_min_sdk": 25,
+  "launcher_apk": {
+    "path": null,
+    "sha256": null,
+    "cert_sha256": null,
+    "assina_igual_vc27": null
+  },
+  "eval_apk": {
+    "path": null,
+    "sha256": null,
+    "uso": "somente laboratorio"
+  },
+  "ci": {
+    "run_url": null,
+    "commit_sha": null,
+    "conclusion": null
+  },
+  "visual": {
+    "cenarios_total": 20,
+    "aprovados": 0,
+    "inconclusivos": 0,
+    "reprovados": 0,
+    "nao_executados": 20
+  },
+  "backup_legado": {
+    "prova_no_emulador": false,
+    "aceite_metodo": false
+  },
+  "instalacao_apta": false,
+  "instalada_na_central": false,
+  "restricoes": "Nao promover candidato sem backup e assinatura comprovados. CA e CI nao sao campo."
+}

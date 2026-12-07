@@ -63,7 +63,7 @@ def ids_hash(ids):
 
 
 def verify_backup(directory, fields):
-    """Verifica o backup JÁ NO PC. Trabalha numa CÓPIA (db + -wal se existir): o original nunca é aberto.
+    """Verifica o export nativo JÁ NO PC. Só o arquivo principal tem SHA no manifesto.
     Retorna (ok, [motivos]). Compara sha, manifesto, integrity_check, contagens e trip_ids_sha256 (trip_content_sha256 NÃO é
     recalculado no PC: formatação de REAL difere entre Java e Python -> não verificado)."""
     why = []
@@ -73,30 +73,36 @@ def verify_backup(directory, fields):
     src = os.path.join(directory, name)
     if not os.path.isfile(src):
         return False, ["arquivo ausente: " + name]
-    sha = _sha(src)
-    if sha != fields.get("trip_sha256"):
-        why.append("sha256 diverge da resposta")
+    if any(os.path.exists(src + suffix) for suffix in ("-wal", "-shm", "-journal")):
+        return False, ["export nativo acompanhado de sidecar SQLite; isolar nova transferência"]
     man = os.path.join(directory, name + ".manifest")
     if not os.path.isfile(man):
         why.append("manifesto ausente")
     else:
         with open(man, "r", encoding="utf-8", errors="replace") as fh:
             mf = parse(fh.read())
-        for k in ("trip_sha256", "trip_n", "trip_closed", "trip_open", "trip_segs", "trip_ids_sha256", "trip_coherent", "trip_backup"):
-            if mf.get(k) != fields.get(k):
+        for k in ("trip_file", "trip_bytes", "trip_sha256", "trip_n", "trip_closed", "trip_open", "trip_segs",
+                  "trip_ids_sha256", "trip_content_sha256", "trip_integrity", "trip_queue", "trip_coherent", "trip_backup"):
+            if not fields.get(k) or mf.get(k) != fields[k]:
                 why.append("manifesto != resposta em " + k)
+        if not re.fullmatch("[0-9a-f]{64}", fields.get("trip_content_sha256", "")):
+            why.append("trip_content_sha256 ausente/inválido")
     if why:
         return False, why
     with tempfile.TemporaryDirectory() as td:
         dst = os.path.join(td, name)
         shutil.copyfile(src, dst)
-        if os.path.isfile(src + "-wal"):
-            shutil.copyfile(src + "-wal", dst + "-wal")
+        if _sha(dst) != fields.get("trip_sha256") or str(os.path.getsize(dst)) != fields.get("trip_bytes"):
+            return False, ["sha256 ou tamanho da cópia diverge da resposta"]
         try:
             con = sqlite3.connect(dst)
             try:
                 ic = con.execute("PRAGMA integrity_check").fetchone()[0]
+                if ic != "ok":
+                    return False, ["integrity_check=" + ic]
                 ids = [r[0] for r in con.execute("SELECT id FROM trips")]
+                if not all(isinstance(i, str) for i in ids):
+                    return False, ["ID de viagem inválido na cópia"]
                 closed = con.execute("SELECT COUNT(*) FROM trips WHERE closed=1").fetchone()[0]
                 segs = con.execute("SELECT COUNT(*) FROM trip_segments").fetchone()[0]
             finally:
@@ -105,8 +111,6 @@ def verify_backup(directory, fields):
             return False, ["SQLite: " + str(e)]
     got = {"trip_n": str(len(ids)), "trip_closed": str(closed), "trip_open": str(len(ids) - closed),
            "trip_segs": str(segs), "trip_ids_sha256": ids_hash(ids)}
-    if ic != "ok":
-        why.append("integrity_check=" + ic)
     for k, v in got.items():
         if fields.get(k) != v:
             why.append("%s resposta=%s cópia=%s" % (k, fields.get(k), v))
@@ -137,6 +141,9 @@ def gate(raw, version_code, backup_dir=None, timed_out=False):
         else:
             st["motivos"].append("sem trip_* e versão %s não reconhecida como legada: sem aprovação por semelhança" % version_code)
         return st
+    if version_code is None or version_code < 29:
+        st["motivos"].append("identidade instalada incompatível com resposta de backup nativo")
+        return st
     miss = [m for m in missing(f) if m.split("=")[0].startswith("trip_")]
     if miss:
         st["motivos"].append("backup nativo não confirmado: " + ", ".join(miss))
@@ -144,7 +151,10 @@ def gate(raw, version_code, backup_dir=None, timed_out=False):
     if not backup_dir:
         st["motivos"].append("arquivo do backup não verificado no PC (trip_backup=ok do aparelho não basta)")
         return st
-    ok, why = verify_backup(backup_dir, f)
+    try:
+        ok, why = verify_backup(backup_dir, f)
+    except OSError as e:
+        ok, why = False, ["falha de leitura/cópia do backup: " + str(e)]
     st["backup_confirmado"] = ok
     st["motivos"].extend(why)
     st["instalacao_liberada"] = ok and st["transporte_liberado"]

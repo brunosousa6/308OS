@@ -1,0 +1,206 @@
+{
+  "pacote": "308OS_CODEX_V4_FECHAMENTO_2026-12-07",
+  "repo": "brunosousa6/308OS",
+  "base_commit": "68170782525bfa6d63c66ec57ef57f343a1a3266",
+  "ci_status": "success",
+  "ci_url": "https://github.com/brunosousa6/308OS/actions/runs/47908096793",
+  "total_tarefas": 15,
+  "total_cenarios": 20,
+  "arquivos": [
+    {
+      "caminho": "00_LEIA_PRIMEIRO.md",
+      "sha256": "10c92c8fee1430c05d597fb645f4ad88c2f553775164a952462d1302d29e4cc9",
+      "bytes": 3407
+    },
+    {
+      "caminho": "01_ORQUESTRACAO_CODEX.md",
+      "sha256": "a53e329676be7d6633ceab0055c35401c85184116fb5612c058978280c182d67",
+      "bytes": 4902
+    },
+    {
+      "caminho": "02_ESTADO_VERIFICADO_E_FONTES.md",
+      "sha256": "7f992fd9ed6114806233c77edcc7f6e7eb70d9612c53aab25f02372c1874743b",
+      "bytes": 2862
+    },
+    {
+      "caminho": "03_AGENTES_MODELOS_ESFORCO.md",
+      "sha256": "f098a4e38b80a662c093291d9cfb0d903d08b8c312aa84062147b0255ca3fd29",
+      "bytes": 2300
+    },
+    {
+      "caminho": "04_GATES_TECNICOS.md",
+      "sha256": "53cf9f756ca24bd3693875bc5f1b91b47e71c9e17f56e154f33b177ba7c2db8b",
+      "bytes": 3091
+    },
+    {
+      "caminho": "05_MATRIZ_VISUAL_E_CRITERIOS.md",
+      "sha256": "93c1d31e2cf3ff6ab4981ed1e7cfb30c351641836557f4ea143ace71a44ce3c7",
+      "bytes": 1917
+    },
+    {
+      "caminho": "06_BACKUP_LEGADO_E_CAMPO.md",
+      "sha256": "28b6dc051bf5b38308bcea89120b8b786e6802bdebd28cef81dd14ec2d4cc89d",
+      "bytes": 2715
+    },
+    {
+      "caminho": "07_RELEASE_E_HOMOLOGACAO.md",
+      "sha256": "ad67f11c1d426b8df5524b5dd05fcbde9d9d36877f0bba277e1ed959f500c53c",
+      "bytes": 2130
+    },
+    {
+      "caminho": "08_SKILLS_E_ECONOMIA.md",
+      "sha256": "8c73df0b0819c96d4dfbc3d18e9ad608dd852db6206059095be5370dddb35e74",
+      "bytes": 2333
+    },
+    {
+      "caminho": "09_PROMPT_INICIAL_COPIAR.txt",
+      "sha256": "b64cb72df57c0616b886cf5692ec571a600814606b5784645de597ef3a40e9ad",
+      "bytes": 1932
+    },
+    {
+      "caminho": "10_RISCOS_E_DECISOES.md",
+      "sha256": "3e88a3c6477176d8b2c68a094e75862c1a8a3fa6cbe81b70783fb87550d687b6",
+      "bytes": 2436
+    },
+    {
+      "caminho": "11_MATRIZ_TAREFAS.csv",
+      "sha256": "1254ea5f55cf941948193ca37447e056230181feae60beed5c6d87d5e3da409f",
+      "bytes": 3784
+    },
+    {
+      "caminho": "12_MATRIZ_VISUAL.csv",
+      "sha256": "aa7a9214562cef55d4fd6e65a19d2b4d32d0482a31d5e29f3d50b5009aff0305",
+      "bytes": 2128
+    },
+    {
+      "caminho": "agentes/A0_ESTADO_E_GATES.md",
+      "sha256": "84313896762f74bf923b571fbd4b1a7cd54cfd759ac7a5d133a667c8898c4da2",
+      "bytes": 1013
+    },
+    {
+      "caminho": "agentes/A1_FIXTURES_VIAGEM.md",
+      "sha256": "401af0d48078027e7a678ef8b8311197485e28081433fe53edc8af8b19806155",
+      "bytes": 1001
+    },
+    {
+      "caminho": "agentes/A2_FIXTURES_AA_RAISE_SOM.md",
+      "sha256": "4269c6652d93db469e02caf5aa5d9080fe4a65a9c37087cb5dd3b9c36e369e98",
+      "bytes": 939
+    },
+    {
+      "caminho": "agentes/A3_QA_VISUAL.md",
+      "sha256": "5553f6894c4c478fe90eeeab4d77ea55bb0d9da9a205ffeedababc240fae4805",
+      "bytes": 945
+    },
+    {
+      "caminho": "agentes/A4_BACKUP_LEGADO.md",
+      "sha256": "40ec8c84f6a5bbec6645491ba001e09748c7f6e961191d535b7bf3c97a42c710",
+      "bytes": 1054
+    },
+    {
+      "caminho": "agentes/A5_REGRESSAO_FUNCIONAL.md",
+      "sha256": "5182728235f0af0ca2855daeb4519a915badaa0fd4e5dfcbe3dca1193bdede64",
+      "bytes": 931
+    },
+    {
+      "caminho": "agentes/A6_REVISAO_INDEPENDENTE.md",
+      "sha256": "3ce6b696d6f4683dd9fba22bd2a74cb64379c49827b580d830b6e7065972510b",
+      "bytes": 994
+    },
+    {
+      "caminho": "agentes/A7_RELEASE_E_VISITA.md",
+      "sha256": "bd47a25c14955309dfad8c1fb53cc2dfc68563b757a80d10051fec3d329931ce",
+      "bytes": 976
+    },
+    {
+      "caminho": "agentes/M0_COORDENADOR.md",
+      "sha256": "92e910f680b3d0141e1434e19dd18dc14c2f31b04109fad01c5908a063f536ac",
+      "bytes": 1025
+    },
+    {
+      "caminho": "modelos/MANIFESTO_CANDIDATO.json",
+      "sha256": "05200df7451737e5fe2338a2e02cdc96c5713ccc91c891bb462e320e72bce36f",
+      "bytes": 857
+    },
+    {
+      "caminho": "modelos/RELATORIO_FINAL.md",
+      "sha256": "ce34079e25e51de1f903dcf0294efe075a5f758ebb4ddabd110525461edac5fd",
+      "bytes": 1021
+    },
+    {
+      "caminho": "tarefas/V4-00_INVENTARIO_E_BASE_PROTEGIDA.md",
+      "sha256": "68a80033f998cbe9845314118e86e7f5dce2b849ed553836a7df8b7f81c1b810",
+      "bytes": 1093
+    },
+    {
+      "caminho": "tarefas/V4-01_RECONCILIAR_DOCUMENTACAO_VIVA.md",
+      "sha256": "19f23de1dd417dadb802f3cb5dd04ef80ac07d42e82b86b09212f693c6280d05",
+      "bytes": 1127
+    },
+    {
+      "caminho": "tarefas/V4-02_FIXTURES_MYTRIP_E_HISTORICO_PARA_UI.md",
+      "sha256": "31164f281e02a8badf24de7aee169f17c897b98a2251bd469ecf0a1b0627469b",
+      "bytes": 1284
+    },
+    {
+      "caminho": "tarefas/V4-03_FIXTURES_RAISE__AA__CHAMADA_E_SOM.md",
+      "sha256": "3895326e0e64b7d9d52e16695911f3d7c933bc24dd7cb300e5701ed4b7d90863",
+      "bytes": 1238
+    },
+    {
+      "caminho": "tarefas/V4-04_INSTRUMENTACAO_E_20_CAPTURAS_NO_AVD.md",
+      "sha256": "fcdc024966a915e1fff6776a19f5d610d6405607bbcb8a090e5b93a004b7631f",
+      "bytes": 1230
+    },
+    {
+      "caminho": "tarefas/V4-05_CORRIGIR_PROBLEMAS_VISUAIS_COMPROVADOS.md",
+      "sha256": "a00d792839e803d68704842ca016624e269b27c652154620a54a0291f2a3fe8c",
+      "bytes": 1186
+    },
+    {
+      "caminho": "tarefas/V4-06_ENSAIO_DE_BACKUP_LEGADO_SQLITE_WAL.md",
+      "sha256": "a9967386539aacc3012a03ff2572ff24fa9dc6afe65c6aa56353d788c745e3e0",
+      "bytes": 1287
+    },
+    {
+      "caminho": "tarefas/V4-07_VERIFICADOR_E_RUNBOOK_POR_VERSAO.md",
+      "sha256": "ce8397e726b1fc7413e87db24696e882d5a955ffb6815a439944df0921047b8a",
+      "bytes": 1254
+    },
+    {
+      "caminho": "tarefas/V4-08_REGRESSOES_CAN_E_COMBUSTIVEL_MYTRIP.md",
+      "sha256": "b7be701cbc1a3e37cf54722be5ad09c1c6a131c3a9aad8f201a5d7529055ab5d",
+      "bytes": 1229
+    },
+    {
+      "caminho": "tarefas/V4-09_REGRESSOES_AA_OBD_EQ_E_CONDU_O.md",
+      "sha256": "7c840e0c063beca4fd9e655bf1eee97d373a290fcbc396636b5f1fc569b257a2",
+      "bytes": 1243
+    },
+    {
+      "caminho": "tarefas/V4-10_GATES_COMPLETOS_E_AMBIENTE_LOCAL.md",
+      "sha256": "534b83a81ff797eb3bae88fe919ab2e2f64a1b1654709cf8c4c41d19119245b2",
+      "bytes": 1171
+    },
+    {
+      "caminho": "tarefas/V4-11_REVISAO_INDEPENDENTE_CODIGO_VISUAL_BACKUP.md",
+      "sha256": "ed351da4cacdccd04d7656db4cea8086332c44f34e94746e78c65b8fc0be4eda",
+      "bytes": 1172
+    },
+    {
+      "caminho": "tarefas/V4-12_CANDIDATO_RASTREAVEL_E_ASSINATURA.md",
+      "sha256": "307e25bde2bb8414ba002267b326ce83c498bbfa6c3c4eddeedf767cba6cbf31",
+      "bytes": 1230
+    },
+    {
+      "caminho": "tarefas/V4-13_ROTEIRO_DE_VISITA_SEGURA.md",
+      "sha256": "4dddfa655b9c537569b02f7f43ac77559a115af1e81ee3d7a6eb8839cf61d4d4",
+      "bytes": 1166
+    },
+    {
+      "caminho": "tarefas/V4-14_FECHAMENTO_E_HANDOFF.md",
+      "sha256": "b56c9f4aa5ed81de1a1fe6ef8aa02b8d066de8f63adf24bd0e6b07f68f49ab81",
+      "bytes": 1104
+    }
+  ]
+}

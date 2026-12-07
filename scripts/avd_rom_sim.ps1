@@ -21,6 +21,8 @@ param(
   [string]$Avd = 'os308_t3_71',
   [string]$Serial,
   [string]$Output,
+  [ValidatePattern('^UI-(0[1-9]|1[0-9]|20)$')][string]$VisualCase,
+  [ValidatePattern('^[a-z]+$')][string]$Variant,
   # Porta do console do emulador. 5554-5585 ficam dentro das faixas que o Windows reserva para o WSL/Hyper-V
   # (netsh interface ipv4 show excludedportrange): 5676 é a última porta par aceita fora delas (2026-11-30).
   [int]$Port = 5676
@@ -38,6 +40,8 @@ $script:CaptureSerialProvided = $PSBoundParameters.ContainsKey('Serial')
 $script:RequestedSerial = $Serial
 $Serial = "emulator-$Port"   # o emulador se registra sozinho no adb local; nunca adb connect, nunca o IP da central
 if ($Capture -and ($Create -or $Start -or $Apply -or $Check -or $DryRun)) { throw '-Capture é uma operação isolada; não combinar com outras operações ou -DryRun' }
+if (($VisualCase -or $Variant) -and -not $Capture) { throw '-VisualCase e -Variant exigem -Capture' }
+if ($Variant -and -not $VisualCase) { throw '-Variant exige -VisualCase' }
 function Connect-Emu { }   # mantido por compatibilidade; nada a fazer com serial emulator-*
 
 function Invoke-Emu([string[]]$a) {
@@ -66,13 +70,24 @@ function Assert-Emulator {
   if ($Capture) {
     $sdk = (& $Adb -s $Serial shell getprop ro.build.version.sdk 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or -not (Test-CaptureApi $sdk)) { throw "recusado: captura exige API 25 (SDK=$sdk)" }
+    $size = Invoke-Emu @('shell', 'wm', 'size')
+    $density = Invoke-Emu @('shell', 'wm', 'density')
+    if ($size -notmatch '(?m)^(?:Physical|Override) size: 1024x600\s*$' -or
+        $density -notmatch '(?m)^(?:Physical|Override) density: 160\s*$' -or
+        $size -match '(?m)^Override size: (?!1024x600\s*$)' -or
+        $density -match '(?m)^Override density: (?!160\s*$)') {
+      throw "recusado: captura exige 1024x600 a 160 dpi ($size; $density)"
+    }
   }
 }
 function Resolve-CapturePath([string]$RootPath, [string]$RelativePath) {
   if ([IO.Path]::IsPathRooted($RelativePath)) { throw 'destino recusado: caminho deve ser relativo ao projeto' }
-  $captureRoot = [IO.Path]::GetFullPath((Join-Path $RootPath 'diagnostics/ui_v3'))
   $dest = [IO.Path]::GetFullPath((Join-Path $RootPath $RelativePath))
-  if (-not $dest.StartsWith($captureRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetExtension($dest) -cne '.png') { throw 'destino recusado: use PNG abaixo de diagnostics/ui_v3/' }
+  $underCaptureRoot = foreach ($name in 'ui_v3', 'ui_v4') {
+    $captureRoot = [IO.Path]::GetFullPath((Join-Path $RootPath "diagnostics/$name"))
+    if ($dest.StartsWith($captureRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { $true }
+  }
+  if (-not $underCaptureRoot -or [IO.Path]::GetExtension($dest) -cne '.png') { throw 'destino recusado: use PNG abaixo de diagnostics/ui_v3/ ou diagnostics/ui_v4/' }
   return $dest
 }
 function Get-PngInfo([byte[]]$Bytes) {
@@ -163,14 +178,29 @@ if ($Apply) {
 
 if ($Capture) {
   if ($Create -or $Start -or $Apply -or $Check -or $DryRun) { throw '-Capture é uma operação isolada; não combinar com outras operações ou -DryRun' }
-  if (-not $Output) { throw '-Capture requer -Output em diagnostics/ui_v3/<conjunto>/<nome>.png' }
+  if (-not $Output) { throw '-Capture requer -Output em diagnostics/ui_v3/ ou diagnostics/ui_v4/' }
   Assert-Emulator
   $dest = Resolve-CapturePath $Root $Output
+  if (Test-Path -LiteralPath $dest) { throw "captura já existe: $dest" }
   $dir = Split-Path -Parent $dest; New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $part = "$dest.$PID.$([guid]::NewGuid().ToString('N')).part"
+  $command = @('exec-out', 'screencap', '-p')
+  $runnerPassed = $null
+  if ($VisualCase) {
+    $shot = [guid]::NewGuid().ToString('N')
+    $argsVisual = @('shell', 'am', 'instrument', '-w', '-e', 'case', $VisualCase, '-e', 'shot', $shot)
+    if ($Variant) { $argsVisual += @('-e', 'variant', $Variant) }
+    $argsVisual += 'br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation'
+    $result = & $Adb -s $Serial @argsVisual 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "instrumentação ADB falhou: $result" }
+    Set-Content -LiteralPath ([IO.Path]::ChangeExtension($dest, 'log')) -Encoding utf8 -Value $result
+    $runnerPassed = $result -match 'V4VISUAL fails=0'
+    if ($result -notmatch 'PASS  captura Android 1024x600') { throw "runner não gerou PNG: $result" }
+    $command = @('exec-out', 'run-as', 'br.os308.shell.eval', 'cat', "cache/v4-visual-$shot.png")
+  }
   try {
     $psi = [Diagnostics.ProcessStartInfo]::new(); $psi.FileName = $Adb; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    foreach ($arg in @('-s', $Serial, 'exec-out', 'screencap', '-p')) { [void]$psi.ArgumentList.Add($arg) }
+    foreach ($arg in (@('-s', $Serial) + $command)) { [void]$psi.ArgumentList.Add($arg) }
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $proc = [Diagnostics.Process]::new(); $proc.StartInfo = $psi
     if (-not $proc.Start()) { throw 'não foi possível iniciar adb para captura' }
@@ -183,7 +213,7 @@ if ($Capture) {
     if ($png.Width -ne 1024 -or $png.Height -ne 600) { throw "captura com dimensões inesperadas: $($png.Width)x$($png.Height), esperado 1024x600" }
     Move-Item -LiteralPath $part -Destination $dest
     $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
-    Write-Output ([pscustomobject]@{ path = $dest; serial = $Serial; width = $png.Width; height = $png.Height; bytes = $bytes.Length; sha256 = $hash } | ConvertTo-Json -Compress)
+    Write-Output ([pscustomobject]@{ path = $dest; serial = $Serial; width = $png.Width; height = $png.Height; density = 160; api = 25; bytes = $bytes.Length; sha256 = $hash; scenario = $VisualCase; variant = $Variant; runner_passed = $runnerPassed } | ConvertTo-Json -Compress)
   } finally { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
 }
 if ($Check) {

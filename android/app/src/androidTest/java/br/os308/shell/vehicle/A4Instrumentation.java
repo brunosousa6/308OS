@@ -252,7 +252,111 @@ public class A4Instrumentation extends Instrumentation {
             case "boot_mark": bootMark(); break;
             case "boot_check": bootCheck(); break;
             case "vc27": vc27(); break;
+            case "v4legacy": v4Legacy(); break;
             default: info("fase desconhecida");
+        }
+    }
+
+    private String legacyBroadcast(String action) throws InterruptedException {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        String[] response = {null};
+        android.content.Intent intent = new android.content.Intent("br.os308.shell.action." + action)
+                .setClassName(ctx.getPackageName(), "br.os308.shell.PrepareUpdateReceiver");
+        ctx.sendOrderedBroadcast(intent, null, new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context context, android.content.Intent completed) {
+                response[0] = getResultData();
+                done.countDown();
+            }
+        }, null, 0, null, null);
+        if (!done.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
+            throw new IllegalStateException(action + " excedeu 30 s");
+        }
+        return response[0];
+    }
+
+    private static byte[] fileDigest(File file) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) != -1;) md.update(buf, 0, n);
+        }
+        return md.digest();
+    }
+
+    private static String scalar(SQLiteDatabase db, String query) {
+        try (Cursor c = db.rawQuery(query, null)) {
+            if (!c.moveToFirst()) throw new IllegalStateException(query);
+            return c.getString(0);
+        }
+    }
+
+    private void v4Legacy() throws Exception {
+        if (android.os.Build.VERSION.SDK_INT != 25 || !"br.os308.shell.eval".equals(ctx.getPackageName())
+                || ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode != 27) {
+            throw new IllegalStateException("v4legacy exige Eval vc27 no emulador API 25");
+        }
+        try {
+            String result = legacyBroadcast("PREPARE_UPDATE");
+            info("PREPARE_UPDATE: " + result);
+            java.util.Map<String, String> fields = new java.util.HashMap<>();
+            if (result != null) for (String field : result.split(";")) {
+                String[] kv = field.split("=", 2);
+                if (kv.length == 2) fields.put(kv[0], kv[1]);
+            }
+            for (String key : new String[]{"aa", "usb", "audio", "obd"}) {
+                check(fields.containsKey(key), "PREPARE_UPDATE devolveu " + key);
+            }
+            boolean producedBackup = false;
+            for (String key : fields.keySet()) if (key.startsWith("trip_")) producedBackup = true;
+            check(!producedBackup, "vc27 sem campos trip_*");
+        } finally {
+            info("CANCEL_UPDATE: " + legacyBroadcast("CANCEL_UPDATE"));
+        }
+
+        String source = "v4_writer_lab.db", copy = "v4_copy_lab.db";
+        wipe(source);
+        wipe(copy);
+        File live = db(source), wal = new File(live + "-wal"), scratch = db(copy);
+        try (Vc27Helper helper = new Vc27Helper(source, asset("vc27_schema.sql").trim().split("\n"))) {
+            SQLiteDatabase writer = helper.getWritableDatabase();
+            info("sqlite=" + scalar(writer, "SELECT sqlite_version()"));
+            eq("wal", scalar(writer, "PRAGMA journal_mode"), "modo WAL");
+            eq("0", scalar(writer, "PRAGMA wal_checkpoint(TRUNCATE)"), "checkpoint inicial livre");
+            trip(writer, "v4-1", 1000, 2000, 1, "LAB", 2000, 0, 1, null, "", 1, "gps", "lab");
+            seg(writer, "v4-1", 0, 1000, 1);
+            check(wal.length() > 0, "commits no WAL com escritor aberto");
+            copyFile(live, scratch);
+            eq("0", raw(scratch).get("n"), "arquivo principal isolado perdeu a viagem");
+            eq("ok", integrityOfCopy(scratch), "cópia desatualizada ainda tem integridade estrutural");
+            wipe(copy);
+            copyFile(live, scratch);
+            File copyWal = new File(scratch + "-wal");
+            copyFile(wal, copyWal);   // o ensaio controla o único escritor durante esta janela
+            check(java.util.Arrays.equals(fileDigest(wal), fileDigest(copyWal)), "WAL igual durante a pausa controlada");
+            trip(writer, "v4-2", 3000, 4000, 1, "LAB", 4000, 0, 2, null, "", 1, "gps", "lab");
+            check(!java.util.Arrays.equals(fileDigest(wal), fileDigest(copyWal)), "novo commit muda o hash do WAL");
+            try (SQLiteDatabase saved = SQLiteDatabase.openDatabase(scratch.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                eq("1", scalar(saved, "SELECT COUNT(*) FROM trips"), "snapshot da pausa");
+                eq("v4-1", scalar(saved, "SELECT id FROM trips"), "ID preservado");
+                eq("1", scalar(saved, "SELECT COUNT(*) FROM trip_segments"), "trecho preservado");
+                eq("ok", scalar(saved, "PRAGMA integrity_check"), "snapshot íntegro no laboratório");
+            }
+            eq("2", scalar(writer, "SELECT COUNT(*) FROM trips"), "escritor avançou após snapshot");
+            writer.beginTransaction();
+            try {
+                writer.delete("trips", null, null);
+            } finally {
+                writer.endTransaction();   // sem commit
+            }
+            eq("2", scalar(writer, "SELECT COUNT(*) FROM trips"), "rollback da transação de laboratório");
+            copyFile(live, scratch);
+            try (java.io.RandomAccessFile partial = new java.io.RandomAccessFile(scratch, "rw")) {
+                partial.setLength(scratch.length() / 2);
+            }
+            check(!java.util.Arrays.equals(fileDigest(live), fileDigest(scratch)), "transferência truncada diverge");
+        } finally {
+            wipe(source);
+            wipe(copy);
         }
     }
 

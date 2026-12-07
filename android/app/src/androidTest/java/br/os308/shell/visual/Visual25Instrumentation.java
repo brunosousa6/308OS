@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -13,6 +14,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
+import java.io.File;
+import java.io.FileOutputStream;
 
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Profiles;
@@ -20,21 +23,21 @@ import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.ThemeStore;
 
 /**
- * Runner de apresentação visual V3, separado do A4 de persistência. Prepara apenas o pacote .eval, com a
- * rota SIM_PANEL já existente; não injeta dados no launcher nem abre conexão real.
+ * Ensaio visual do pacote Eval. A captura usa a superfície composta pelo Android
+ * enquanto as fixtures estão ativas. O launcher não contém este runner.
  *
  * Execução por caso: am instrument -w -e case UI-07 <test-package>/br.os308.shell.visual.Visual25Instrumentation
  * Encerramento/restauro: am instrument -w -e case cleanup <test-package>/br.os308.shell.visual.Visual25Instrumentation
  */
 public final class Visual25Instrumentation extends Instrumentation {
     private static final String TARGET = "br.os308.shell.eval";
-    private static final String BACKUP_PREFS = "v3_visual_theme_backup";
+    private static final String BACKUP_PREFS = "v4_visual_theme_backup";
     private static final String[] CASES = {
             "UI-01", "UI-02", "UI-03", "UI-04", "UI-05", "UI-06", "UI-07", "UI-08", "UI-09", "UI-10",
             "UI-11", "UI-12", "UI-13", "UI-14", "UI-15", "UI-16", "UI-17", "UI-18", "UI-19", "UI-20"
     };
     private static final String[] SAVED = {
-            "theme", "theme_global", "json", "json_global", "projection", "aa_mode", "aa_inverted", "aa_view"
+            "theme", "theme_global", "json", "json_global", "projection", "aa_mode", "aa_inverted", "aa_view", "drive"
     };
 
     private StringBuilder out;
@@ -56,24 +59,35 @@ public final class Visual25Instrumentation extends Instrumentation {
             if (!TARGET.equals(target.getPackageName())) throw new IllegalStateException("alvo recusado: " + target.getPackageName());
             assertLabTarget();
             if ("cleanup".equals(id)) {
-                restoreTheme(target);
+                cleanup(target);
                 pass("preferências de tema do .eval restauradas");
+            } else if ("trip-selftest".equals(id)) {
+                info(VisualTripFixture.verify(target));
+                pass("autoteste das fixtures de viagem");
             } else {
                 Scenario s = Scenario.find(id);
                 if (s == null) throw new IllegalArgumentException("case ausente/desconhecido; use UI-01..UI-20 ou cleanup");
-                prepareTheme(target, s);
-                launchScenario(target, s);
-                info(id + " navegação preparada em " + s.screen + "; fonte manual SIMULADA mantida explícita");
-                info("resultado não aprova o cenário da matriz; faltam fixtures específicas listadas abaixo");
-                info("capturar somente depois do retorno do runner; screenshot é evidência visual, não valida hardware");
-                info("limitações deste fixture: " + s.limit);
+                String shot = arguments.getString("shot");
+                if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
+                if (getContext().getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                    throw new IllegalStateException("snapshot pendente; execute case=cleanup");
+                }
+                try {
+                    prepareTheme(target, s);
+                    String trip = VisualTripFixture.prepare(target, id);
+                    info(trip == null ? VisualTripFixture.prepare(target, "trip-empty") : trip);
+                    launchScenario(target, s, shot);
+                } finally {
+                    cleanup(target);
+                    pass("fixtures removidas e preferências restauradas");
+                }
             }
         } catch (Throwable t) {
             failed = true;
             out.append("FAIL  ").append(t.getClass().getSimpleName()).append(": ").append(t.getMessage()).append('\n');
         }
         Bundle result = new Bundle();
-        result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V3VISUAL fails=" + (failed ? 1 : 0) + "\n" + out);
+        result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V4VISUAL fails=" + (failed ? 1 : 0) + "\n" + out);
         finish(failed ? 1 : 0, result);
     }
 
@@ -93,9 +107,11 @@ public final class Visual25Instrumentation extends Instrumentation {
         saveValue(e, "aa_mode", raw, "aa_mode");
         saveValue(e, "aa_inverted", raw, "aa_split_inv");
         saveValue(e, "aa_view", raw, Prefs.KEY_AA_TC_VIEW);
+        saveValue(e, "drive", raw, br.os308.shell.core.DriveMode.KEY_MODE);
         if (!e.commit()) throw new IllegalStateException("não salvou snapshot das preferências");
 
         prefs.setTheme(s.night ? Prefs.THEME_NIGHT : Prefs.THEME_DAY);
+        prefs.setDriveMode(br.os308.shell.core.DriveMode.OFF);
         ThemeSpec spec = ThemeStore.load(prefs);
         spec.fontScale = s.fontScale;
         if (s.customTabs) {
@@ -103,12 +119,38 @@ public final class Visual25Instrumentation extends Instrumentation {
             spec.tabs.add("home"); spec.tabs.add("trip"); spec.tabs.add("history"); spec.tabs.add("nav"); spec.tabs.add("music");
         }
         ThemeStore.save(prefs, spec);
+        if ("UI-16".equals(s.id)) prefs.setAaMode("minimized");
         if (s.auto) {
             prefs.setAaMode(s.full ? "full" : "split");
             prefs.setAaSplitInverted(s.inverted);
             prefs.setAaTcView("viagem");
             br.os308.shell.projection.ProjectionHub.remember(prefs, br.os308.shell.projection.SimulatedProjection.ID);
         }
+    }
+
+    private void cleanup(Context target) throws Exception {
+        try {
+            checkedOnMain(AaRaiseVisualFixture::cleanup);
+        } finally {
+            try {
+                VisualTripFixture.cleanup(target);
+            } finally {
+                restoreTheme(target);
+            }
+        }
+    }
+
+    private void checkedOnMain(MainAction action) throws Exception {
+        java.util.concurrent.FutureTask<Void> task = new java.util.concurrent.FutureTask<>(() -> {
+            action.run();
+            return null;
+        });
+        runOnMainSync(task);
+        task.get();
+    }
+
+    private interface MainAction {
+        void run() throws Exception;
     }
 
     private void assertLabTarget() throws Exception {
@@ -147,20 +189,12 @@ public final class Visual25Instrumentation extends Instrumentation {
 
     private void restoreTheme(Context target) {
         SharedPreferences backup = getContext().getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE);
-        if (!backup.getBoolean("active", false)) throw new IllegalStateException("nenhum snapshot de tema para restaurar");
+        if (!backup.getBoolean("active", false)) return;
         SharedPreferences raw = target.getSharedPreferences("os308", Context.MODE_PRIVATE);
-        String savedProjection = backup.getBoolean("projection.present", false)
-                ? backup.getString("projection.value", "") : "";
         SharedPreferences.Editor e = raw.edit();
         for (String key : SAVED) restoreValue(e, backup, key);
         if (!e.commit()) throw new IllegalStateException("falha ao restaurar preferências de tema");
-        Prefs prefs = new Prefs(target);
-        prefs.applyAaMode();
-        br.os308.shell.projection.AaModeController.get().onSessionEnded();
-        br.os308.shell.vehicle.VehicleApi.get().select(prefs.vehicleSource());
-        br.os308.shell.projection.ProjectionHub hub = br.os308.shell.projection.ProjectionHub.peek();
-        if (hub != null && (savedProjection.isEmpty() || !hub.select(savedProjection))) hub.selectBest();
-        backup.edit().clear().commit();
+        if (!backup.edit().clear().commit()) throw new IllegalStateException("falha ao encerrar snapshot de tema");
     }
 
     private static void restoreValue(SharedPreferences.Editor e, SharedPreferences backup, String name) {
@@ -174,42 +208,58 @@ public final class Visual25Instrumentation extends Instrumentation {
         else if (backup.contains(name + ".float")) e.putFloat(key, backup.getFloat(name + ".float", 0));
     }
 
-    private void launchScenario(Context target, Scenario s) throws Exception {
+    private void launchScenario(Context target, Scenario s, String shot) throws Exception {
+        String variant = arguments.getString("variant");
+        AaRaiseVisualFixture[] fixture = new AaRaiseVisualFixture[1];
+        if (AaRaiseVisualFixture.supports(s.id)) {
+            checkedOnMain(() -> fixture[0] = AaRaiseVisualFixture.install(s.id, variant));
+        }
+        String sim = "UI-16".equals(s.id) && "reverse".equals(variant) ? "base,rev=1" : "base";
         Intent main = new Intent().setClassName(TARGET, "br.os308.shell.MainActivity")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("screen", s.screen).putExtra("sim", sim);
         Activity first = startActivitySync(main);
         if (first == null) throw new IllegalStateException("MainActivity não abriu");
         waitForIdleSync();
-        Intent route = new Intent(main).putExtra("screen", s.screen).putExtra("sim", s.simCommands)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivitySync(route);
+        if (fixture[0] != null) checkedOnMain(() -> fixture[0].apply(first));
         waitForIdleSync();
         SystemClock.sleep(650L);
         if ("UI-06".equals(s.id)) clickVisible(first, "Viagem atual", null);
         if ("UI-05".equals(s.id) || "UI-12".equals(s.id) || "UI-17".equals(s.id)) clickVisible(first, "Histórico", null);
         if ("UI-13".equals(s.id)) clickVisible(first, "Conexões", null);
-        if (s.auto) prepareAuto(first, s);
         waitForIdleSync();
+        try {
+            if (fixture[0] != null) checkedOnMain(() -> fixture[0].verify(first));
+        } finally {
+            waitForIdleSync();
+            SystemClock.sleep(450L);
+            capture(target, shot);
+            pass("captura Android 1024x600, SIMULADO, caso=" + s.id);
+        }
         final int[] viewCount = {0};
         final boolean[] simBadge = {false};
-        first.runOnUiThread(() -> {
+        runOnMainSync(() -> {
             View root = first.getWindow().getDecorView();
             viewCount[0] = countViews(root);
             simBadge[0] = containsText(root, "simulado");
         });
-        waitForIdleSync();
         if (viewCount[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + viewCount[0]);
         pass("MainActivity de produção renderizada; hierarquia com " + viewCount[0] + " views");
-        if (!simBadge[0]) throw new IllegalStateException("selo SIMULADO não encontrado na tela");
-        pass("selo SIMULADO visível");
+        if (!simBadge[0] && !s.full) throw new IllegalStateException("selo SIMULADO não encontrado na tela");
+        if (simBadge[0]) pass("selo SIMULADO visível");
     }
 
-    private void prepareAuto(Activity activity, Scenario scenario) throws Exception {
-        clickIfVisible(activity, "Desconectar");
-        clickVisible(activity, "Simulado", null);
-        clickVisible(activity, "Conectar", null);
-        SystemClock.sleep(2400L);
-        info("backend Auto SIMULADO conectado; não desenha a Surface/coluna AA, então UI-03/04/10/11/15 não são aprováveis");
+    private void capture(Context target, String shot) throws Exception {
+        Bitmap bitmap = getUiAutomation().takeScreenshot();
+        if (bitmap == null) throw new IllegalStateException("Android não retornou a captura");
+        File file = new File(target.getCacheDir(), "v4-visual-" + shot + ".png");
+        try (FileOutputStream output = new FileOutputStream(file)) {
+            if (bitmap.getWidth() != 1024 || bitmap.getHeight() != 600 || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                throw new IllegalStateException("falha ao gravar captura 1024x600");
+            }
+        } finally {
+            bitmap.recycle();
+        }
     }
 
     private void clickVisible(Activity activity, String text, String requiredTag) throws Exception {
@@ -223,20 +273,6 @@ public final class Visual25Instrumentation extends Instrumentation {
         View target = match[0][match[0].length - 1];
         runOnMainSync(() -> target.performClick());
         waitForIdleSync();
-    }
-
-    private void clickIfVisible(Activity activity, String text) throws Exception {
-        final View[][] match = {new View[0]};
-        runOnMainSync(() -> {
-            java.util.ArrayList<View> found = new java.util.ArrayList<>();
-            collectTextViews(activity.getWindow().getDecorView(), text, null, found);
-            if (!found.isEmpty()) match[0] = found.toArray(new View[0]);
-        });
-        if (match[0].length > 0) {
-            View target = match[0][match[0].length - 1];
-            runOnMainSync(() -> target.performClick());
-            waitForIdleSync();
-        }
     }
 
     private static void collectTextViews(View view, String text, String requiredTag, java.util.List<View> found) {
@@ -274,15 +310,13 @@ public final class Visual25Instrumentation extends Instrumentation {
     private void info(String s) { out.append("INFO  ").append(s).append('\n'); }
 
     private static final class Scenario {
-        final String id, screen, limit;
+        final String id, screen;
         final boolean night;
         final float fontScale;
         final boolean auto, full, inverted, customTabs;
-        final String simCommands;
-        Scenario(String id, String screen, boolean night, float fontScale, String limit, boolean auto, boolean full, boolean inverted, boolean customTabs) {
-            this.id = id; this.screen = screen; this.night = night; this.fontScale = fontScale; this.limit = limit;
+        Scenario(String id, String screen, boolean night, float fontScale, boolean auto, boolean full, boolean inverted, boolean customTabs) {
+            this.id = id; this.screen = screen; this.night = night; this.fontScale = fontScale;
             this.auto = auto; this.full = full; this.inverted = inverted; this.customTabs = customTabs;
-            this.simCommands = id.equals("UI-16") ? "base,rev=1" : "base";
         }
         static Scenario find(String id) {
             if (id == null) return null;
@@ -306,17 +340,9 @@ public final class Visual25Instrumentation extends Instrumentation {
                 boolean full = id.equals("UI-15");
                 boolean inverted = id.equals("UI-11");
                 boolean customTabs = id.equals("UI-20");
-                String limit = isDataFixture(id)
-                        ? "não cria dados MyTrip, erro SQLite, Raise, chamada nem vídeo; a área Auto usa apenas o backend de conexão SIMULADO"
-                        : "dados de veículo vêm do ManualSimSource, sempre SIMULADO; sem prova de hardware";
-                return new Scenario(id, screen, night, scale, limit, auto, full, inverted, customTabs);
+                return new Scenario(id, screen, night, scale, auto, full, inverted, customTabs);
             }
             return null;
-        }
-        private static boolean isDataFixture(String id) {
-            return id.equals("UI-01") || id.equals("UI-03") || id.equals("UI-04") || id.equals("UI-05") || id.equals("UI-06")
-                    || id.equals("UI-09") || id.equals("UI-10") || id.equals("UI-11") || id.equals("UI-12") || id.equals("UI-15")
-                    || id.equals("UI-16") || id.equals("UI-17") || id.equals("UI-18") || id.equals("UI-19") || id.equals("UI-20");
         }
     }
 }

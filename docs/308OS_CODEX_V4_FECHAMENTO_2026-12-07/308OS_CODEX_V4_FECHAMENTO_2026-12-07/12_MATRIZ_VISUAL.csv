@@ -1,0 +1,21 @@
+id;tela;tema;escala;fixture;responsavel_fixture;criterio;status_inicial;captura;manifesto
+UI-01;Home;dia;1.0;viagem estimada completa;A1;media, qualidade, atalhos, identidade;NAO_EXECUTADO;;
+UI-02;Home;noite;1.0;viagem estimada completa;A1;contraste padrao, qualidade;NAO_EXECUTADO;;
+UI-03;AA dividido;dia;1.0;Minha viagem completa e AA fake;A1+A2;3 metricas, controles, Surface SIMULADO;NAO_EXECUTADO;;
+UI-04;AA dividido;noite;1.0;Minha viagem completa e AA fake;A1+A2;contraste e toque;NAO_EXECUTADO;;
+UI-05;Historico;dia;1.0;lista viagens qualidade variada;A1;data, distancia, duracao, media, origem;NAO_EXECUTADO;;
+UI-06;Minha viagem / Atual;noite;1.2;estimativa parcial, distancia retida;A1;metricas e 2 eixos de qualidade;NAO_EXECUTADO;;
+UI-07;Ajustes;dia;1.0;categorias;A3;categorias e retorno;NAO_EXECUTADO;;
+UI-08;Ajustes;noite;1.0;categorias;A3;contraste;NAO_EXECUTADO;;
+UI-09;Home;noite;1.2;AA minimizado e consumo parcial;A1+A2;selo critico sem corte;NAO_EXECUTADO;;
+UI-10;AA dividido;noite;1.2;minha viagem parcial;A1+A2;3 metricas e selo legivel;NAO_EXECUTADO;;
+UI-11;AA dividido invertido;noite;1.2;igual UI-10 e coluna invertida;A1+A2;conteudo/click invariantes;NAO_EXECUTADO;;
+UI-12;Historico;dia;1.2;legado, media ausente, texto longo;A1;ausente nao vira zero;NAO_EXECUTADO;;
+UI-13;Ajustes/Conexoes;dia;1.2;texto longo/edicao bloqueada;A3;rolagem e guardas de condução;NAO_EXECUTADO;;
+UI-14;Som;dia;1.2;fonte FM/BT sem DSP do app;A2;rotulos de processamento reais;NAO_EXECUTADO;;
+UI-15;AA cheia;noite;1.2;Surface fake e controles Shell;A2;alvos 64dp, eventos na camada certa;NAO_EXECUTADO;;
+UI-16;Home AA bloqueado;noite;1.0;chamada e re simuladas;A2;motivo proprio, mode consistente;NAO_EXECUTADO;;
+UI-17;Historico;noite;1.0;erro de leitura/grava laboratorio;A1;erro != lista vazia;NAO_EXECUTADO;;
+UI-18;Computador original Trip A;dia;1.0;Raise antigo;A2;idade e origem explicitas;NAO_EXECUTADO;;
+UI-19;Computador original Trip B;dia;1.2;Raise ausente/incompleto;A2;nao confundir com MyTrip;NAO_EXECUTADO;;
+UI-20;Home personalizada;dia;1.0;theme_json/abas/atalhos;A3;configuracao preservada;NAO_EXECUTADO;;

@@ -1,0 +1,9 @@
+Assuma a coordenacao do projeto C:\308OS pelo Codex, usando o PACOTE CODEX V4 FECHAMENTO (pasta fornecida). Leia 00_LEIA_PRIMEIRO.md, 01_ORQUESTRACAO_CODEX.md, a matriz 11 e os contratos dos agentes. Confirme o HEAD/CI e concilie com o estado local antes de alterar qualquer coisa.
+
+Objetivo: concluir o que falta do 308OS 0.8.0-alpha vc30, sem recriar o frontend V3. Priorize: (1) fixtures e 20 capturas reais no emulador Android API25 1024x600; (2) provar ou manter bloqueada a primeira atualizacao vc27 com backup consistente; (3) regressao CAN, viagem, OBD, AA, EQ; (4) testes completos, revisao independente, release e roteiro de campo.
+
+Voce e o arquiteto/integrador. Delegue a no maximo 3 agentes paralelos, respeitando donos de arquivo e dependencias. Use modelo economico/esforco baixo para diagnostico/relatorios, medio para Android e fixtures, alto somente para SQLite concorrente ou revisao critica. Se nao houver subagentes/model selector, execute o mesmo plano sequencialmente e registre a limitacao. Use as skills 308os e RTK/Graphify/Superpowers/Caveman somente quando realmente disponiveis e aplicaveis; maximize economia de tokens sem pular testes.
+
+Fase OFFLINE: sem tocar a central. Preserve dados, tema, audio original e guardas ADB. Nao fazer ROM, CAN TX, UART direta, flash, force-stop na central ou comandos destrutivos. Emulacao/simulacao sempre marcada; nao afirmar validacao fisica.
+
+Entregue evidencias por tarefa, screenshots reais, comparacao de assinatura/hash e novo candidato somente se o codigo exigir; sincronize STATUS, SESSION_HANDOFF, CHANGELOG e STATE_MATRIX. Commit/push so para brunosousa6/308OS apos conferir a conta e o remoto; nunca force push nem revele token. Termine com tabela: realizado, testado, bloqueado, instalacao apta ou nao, trabalho pendente no carro. Nao pergunte por aprovacoes rotineiras; se algo depender de autorizacao fisica, registre e siga nas tarefas independentes.
