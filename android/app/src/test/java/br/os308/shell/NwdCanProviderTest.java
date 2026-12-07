@@ -37,7 +37,7 @@ public class NwdCanProviderTest {
     private static NwdCarInfo confirma(NwdCarInfo c) {
         NwdCarInfo d = frame(c.receivedAtMs);
         d.equallySpeed = c.equallySpeed + 1;
-        d.instantanSpeed = c.instantanSpeed;
+        d.instantanSpeed = c.instantanSpeed + 1; // só mudança da instantânea comprova nova observação no V3-03
         return d;
     }
 
@@ -84,7 +84,7 @@ public class NwdCanProviderTest {
         l.sink.onCarInfo(frame(1000));
         l.sink.onCarInfo(confirma(frame(1000)));
         VehicleSnapshot s = p.read(2000, 2000);
-        assertEquals(72f, s.speedKmh, 0f);
+        assertEquals(73f, s.speedKmh, 0f);
         assertEquals(2100f, s.rpm, 0f);
         assertEquals(88f, s.coolantTempC, 0f);
         assertEquals(13.9f, s.batteryV, 0f);
@@ -142,7 +142,7 @@ public class NwdCanProviderTest {
         a.receivedWallMs = wall;
         l.sink.onCarInfo(a);
         l.sink.onCarInfo(confirma(a));
-        assertEquals(72f, p.read(wall).speedKmh, 0f);
+        assertEquals(73f, p.read(wall).speedKmh, 0f);
         // NTP/GPS empurra a hora de parede 1 h para trás; o monotônico segue
         mono[0] = 6_000;
         NwdCarInfo b = frame(mono[0]);

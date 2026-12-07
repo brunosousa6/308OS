@@ -20,7 +20,7 @@ public final class Shortcuts {
     private static final Map<String, String> SCREENS = new LinkedHashMap<>();
     static {
         String[][] t = {{"nav", "Mapa"}, {"music", "Mídia"}, {"radio", "Rádio"}, {"player", "Arquivos"}, {"bluetooth", "Telefone"},
-                {"auto", "Android Auto"}, {"trip", "Veículo"}, {"bordo", "Painel"}, {"tripab", "Computador original"},
+                {"auto", "Android Auto"}, {"trip", "Carro"}, {"bordo", "Painel"}, {"tripab", "Computador original"},
                 {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Minhas viagens"},
                 {"charts", "Gráficos"}, {"obd", "Motor"}, {"apps", "Apps"}, {"profiles", "Perfis"}};
         for (String[] e : t) SCREENS.put(e[0], e[1]);

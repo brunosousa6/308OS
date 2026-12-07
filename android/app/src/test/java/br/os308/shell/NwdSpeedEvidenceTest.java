@@ -22,40 +22,45 @@ public class NwdSpeedEvidenceTest {
         return comum(at, map("mInstantanSpeed", 80, "mEquallySpeed", avg));
     }
 
+    private static br.os308.shell.vehicle.NwdCarInfo speed(long at, int instant, int avg) {
+        return comum(at, map("mInstantanSpeed", instant, "mEquallySpeed", avg));
+    }
+
     /** Reprodução do achado E01: 80 km/h em t1,t2 (grupo mudou = evidência); mesmo objeto em t20 e t21 não renova. */
     @Test public void segundoReplayAposSilencioNaoRejuvenesce() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(f80(1000, 0));
-        m.onCarInfo(f80(2000, 1));                                     // grupo mudou: confirma (b)
-        m.onCarInfo(f80(3000, 1));                                     // idêntico, fluxo vivo (c)
-        assertEquals(80f, m.freshFloatAt(SP, 3100), 0f);
-        m.onCarInfo(f80(20_000, 1));
-        m.onCarInfo(f80(21_000, 1));
+        m.onCarInfo(speed(1000, 80, 0));
+        m.onCarInfo(speed(2000, 81, 1));
+        m.onCarInfo(speed(3000, 81, 2));
+        assertEquals(81f, m.freshFloatAt(SP, 3100), 0f);
+        m.onCarInfo(speed(20_000, 81, 3));
+        m.onCarInfo(speed(21_000, 81, 4));
         assertNull("replay em t21 não é observação nova", m.freshFloatAt(SP, 21_100));
         assertEquals(NwdCarMerger.ST_STALE, m.observeAt(SP, 21_100).state);
         assertEquals("idade = última evidência (t3)", 18_100, m.observeAt(SP, 21_100).ageMs);
-        assertEquals(1, m.renewalsC());
+        assertEquals(1, m.renewalsB());
+        assertEquals(0, m.renewalsC());
         assertEquals(2, m.renewalsRejectedLate());
     }
 
     @Test public void quadroDePortaOuTemperaturaNaoPreparaRenovacaoPorRepeticao() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(f80(1000, 0));
-        m.onCarInfo(f80(2000, 1));
-        m.onCarInfo(comum(10_000, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));   // outro campo (recusado)
-        m.onCarInfo(comum(10_500, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));   // repete o recusado
+        m.onCarInfo(speed(1000, 80, 0));
+        m.onCarInfo(speed(2000, 81, 1));
+        m.onCarInfo(comum(10_000, map("mInstantanSpeed", 81, "mEquallySpeed", 2, "mSafetyBelt", (byte) 0)));
+        m.onCarInfo(comum(10_500, map("mInstantanSpeed", 81, "mEquallySpeed", 3, "mSafetyBelt", (byte) 0)));
         assertNull(m.freshFloatAt(SP, 10_600));
     }
 
     @Test public void ordemInvertidaNaoRenovaNemRegrideEstado() {
         NwdCarMerger m = new NwdCarMerger();
-        m.onCarInfo(f80(1000, 0));
-        m.onCarInfo(f80(2000, 1));
-        m.onCarInfo(f80(3000, 1));
-        m.onCarInfo(comum(30_000, map("mInstantanSpeed", 80, "mEquallySpeed", 1, "mSafetyBelt", (byte) 0)));
-        m.onCarInfo(f80(1500, 1));                                     // chegou fora de ordem (atrasado)
+        m.onCarInfo(speed(1000, 80, 0));
+        m.onCarInfo(speed(2000, 81, 1));
+        m.onCarInfo(speed(3000, 81, 2));
+        m.onCarInfo(comum(30_000, map("mInstantanSpeed", 81, "mEquallySpeed", 3, "mSafetyBelt", (byte) 0)));
+        m.onCarInfo(speed(1500, 80, 1));
         assertNull(m.freshFloatAt(SP, 30_100));
-        assertEquals(1, m.renewalsC());
+        assertEquals(1, m.renewalsB());
         assertEquals(1, m.outOfOrderFrames());
     }
 
@@ -74,11 +79,11 @@ public class NwdSpeedEvidenceTest {
                 "mInstantanSpeed", 80, "mEngineSpeed", 800, "mDrivingMile", 123456)), at);
     }
 
-    @Test public void velocidadeConstanteComEvidenciaNovaDoGrupoContinuaValida() {
+    @Test public void mudancaDaVelocidadeInstantaneaContinuaValida() {
         NwdCarMerger m = new NwdCarMerger();
         long t = 1000;
-        for (int k = 0; k < 30; k++, t += 1000) m.onCarInfo(f80(t, 60 + k));   // 80 constante; o grupo muda a cada quadro
-        assertEquals(80f, m.freshFloatAt(SP, t + 500), 0f);
+        for (int k = 0; k < 30; k++, t += 1000) m.onCarInfo(speed(t, 60 + k, 60 + k));
+        assertEquals(89f, m.freshFloatAt(SP, t + 500), 0f);
         assertEquals(NwdCarMerger.ST_FRESH, m.observeAt(SP, t + 500).state);
     }
 
