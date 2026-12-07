@@ -22,6 +22,8 @@ public final class TripEstimator {
      */
     public static final double MIN_BASE_KM = 2.0;
     public static final long MAX_GAP_MS = 5000;
+    /** Velocidade máxima para o motor parado comprovado valer como combustível zero (km/h). */
+    public static final double ZERO_PROVEN_MAX_KMH = 1.0;
     /** Distância mínima da viagem local para ser exibida. */
     public static final double MIN_TRIP_KM = 0.05;
     /** Tempo mínimo de dado válido para exibir a velocidade média. */
@@ -33,6 +35,10 @@ public final class TripEstimator {
     private double distKm;
     private double fuelL;
     private double fuelBaseKm;
+    /** Tempo (ms) com velocidade válida E informação de combustível (vazão válida ou motor parado comprovado). */
+    private long fuelKnownMs;
+    /** Parte de {@link #fuelKnownMs} em que o combustível é ZERO COMPROVADO (motor parado comprovado e carro parado). */
+    private long fuelZeroMs;
     private boolean simulated;
     /** % de etanol lido pelo OBD (PID 52); null = premissa de gasolina. */
     private Double ethanolPct;
@@ -74,7 +80,15 @@ public final class TripEstimator {
      * Como {@link #feed(long, Double, Double, boolean)}; {@code cutoff}: injeção cortada (desaceleração, ver
      * {@link FuelCutoff}) — o intervalo conta distância e base com combustível ZERO (só com vazão/ar válidos).
      */
-    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim, boolean cutoff) {
+    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim, boolean cutoff) { feed(nowMs, speedKmh, mafGs, sim, cutoff, false); }
+
+    /**
+     * TRIP-01: {@code engineOff} = motor parado COMPROVADO por leitura real e atual (rotação válida em 0), nunca deduzido de ACC.
+     * Só conta como "zero comprovado" com o carro parado (&lt;= 1 km/h): rodando com rotação 0 pode ser leitura ruim, então fica
+     * "desconhecido". Nenhum intervalo com velocidade válida e SEM vazão nem motor parado comprovado conta como combustível
+     * conhecido: é lacuna de combustível (tempo e distância), mesmo com velocidade zero.
+     */
+    public void feed(long nowMs, Double speedKmh, Double mafGs, boolean sim, boolean cutoff, boolean engineOff) {
         long prev = lastMs;
         lastMs = nowMs;
         if (prev < 0) return;
@@ -89,6 +103,11 @@ public final class TripEstimator {
         if (lh != null) {
             if (!cutoff) fuelL += lh * dt / 3_600_000.0;
             fuelBaseKm += km;
+            fuelKnownMs += dt;
+        } else if (engineOff && speedKmh <= ZERO_PROVEN_MAX_KMH) {
+            fuelKnownMs += dt;
+            fuelZeroMs += dt;
+            fuelBaseKm += km;   // km desprezível (parado); litros: zero comprovado
         }
         if (sim) simulated = true;
     }
@@ -116,6 +135,12 @@ public final class TripEstimator {
 
     /** Tempo (ms) com velocidade válida integrada. */
     public long timeMs() { return timeMs; }
+
+    /** Tempo (ms) com velocidade válida e combustível conhecido (vazão válida ou zero comprovado); acumulado desde o reset. */
+    public long fuelKnownMs() { return fuelKnownMs; }
+
+    /** Tempo (ms) de combustível zero comprovado (motor parado comprovado com o carro parado). */
+    public long fuelZeroMs() { return fuelZeroMs; }
 
     /** Base (km) com velocidade e vazão válidas; a média só vale quando &gt;= {@link #MIN_BASE_KM}. */
     public double baseKm() { return fuelBaseKm; }
@@ -158,6 +183,8 @@ public final class TripEstimator {
         timeMs = 0;
         fuelL = 0;
         fuelBaseKm = 0;
+        fuelKnownMs = 0;
+        fuelZeroMs = 0;
         simulated = false;
     }
 }

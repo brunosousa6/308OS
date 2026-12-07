@@ -12,6 +12,7 @@ import br.os308.shell.vehicle.MonoClock;
 import br.os308.shell.vehicle.NwdCanDecode;
 import br.os308.shell.vehicle.NwdCanLink;
 import br.os308.shell.vehicle.NwdCanProvider;
+import br.os308.shell.vehicle.NwdCarMerger;
 import br.os308.shell.vehicle.NwdCarInfo;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -151,7 +152,12 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
-        assertTrue(p.read(1000 + NwdCanProvider.STALE_MS, 1000 + NwdCanProvider.STALE_MS).speedKmh != null);                  // no limite ainda vale
+        // DATA-01: a velocidade tem limite próprio (SPEED_LIMIT_MS, conservador, pendente de calibração); os demais campos, STALE_MS
+        assertTrue(p.read(1000 + NwdCarMerger.SPEED_LIMIT_MS, 1000 + NwdCarMerger.SPEED_LIMIT_MS).speedKmh != null);        // no limite ainda vale
+        VehicleSnapshot sv = p.read(1000 + NwdCarMerger.SPEED_LIMIT_MS + 1, 1000 + NwdCarMerger.SPEED_LIMIT_MS + 1);
+        assertNull("velocidade vence aos 3 s, não aos 30 s", sv.speedKmh);
+        assertTrue(sv.stale.contains("speed_kmh"));
+        assertTrue("rotação segue valendo até STALE_MS", p.read(1000 + NwdCanProvider.STALE_MS, 1000 + NwdCanProvider.STALE_MS).rpm != null);
         VehicleSnapshot s = p.read(1000 + NwdCanProvider.STALE_MS + 1, 1000 + NwdCanProvider.STALE_MS + 1);
         assertNull(s.speedKmh);
         assertNull(s.rpm);

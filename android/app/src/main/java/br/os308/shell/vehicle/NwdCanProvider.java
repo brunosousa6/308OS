@@ -262,6 +262,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         applyBroadcastSignals(s, nowMs, false);              // antes do ramo "desatualizado": são por evento, não por quadro
         if (monoMs - c.receivedAtMs > STALE_MS) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
+            speedSignal(s, monoMs);
             applyBoard(s, monoMs);
             applyEvidence(s, monoMs, true);
             return s;
@@ -285,6 +286,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "outside_temp_c", NwdCarMerger.OUTSIDE, s.outsideTempC != null);
         mark(s, "battery_v", NwdCarMerger.BATTERY, s.batteryV != null);
         s.unavailable.add("parking_brake");
+        speedSignal(s, monoMs);
         mark(s, "lights.turn_left", NwdCarMerger.TURN_L, s.lights.turnLeft != null);
         mark(s, "lights.turn_right", NwdCarMerger.TURN_R, s.lights.turnRight != null);
         mark(s, "acc_on", NwdCarMerger.ACC, s.accOn != null);
@@ -296,6 +298,22 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         mark(s, "odometer_km", NwdCarMerger.ODO, s.odometerKm != null);
         applyEvidence(s, monoMs, true);
         return s;
+    }
+
+    /**
+     * Contrato do sinal de velocidade (DATA-01): valor (só o RETIDO fica em {@code Signal.value} quando vencido; o campo
+     * {@code speedKmh} do snapshot só leva o valor atual), origem, idade da última OBSERVAÇÃO (monotônica; medição não é
+     * informada pelo serviço, então não é inventada), limite de idade ({@link NwdCarMerger#SPEED_LIMIT_MS}, pendente de
+     * calibração) e estado LIVE/STALE. O BoardModel usa a idade/limite daqui (não a do snapshot) e cai para o OBD quando vencido.
+     */
+    private void speedSignal(VehicleSnapshot s, long monoMs) {
+        NwdCarMerger.Obs o = merger.observeAt(NwdCarMerger.SPEED, monoMs);
+        if (o.state == NwdCarMerger.ST_ABSENT) return;
+        boolean live = o.state == NwdCarMerger.ST_FRESH;
+        long at = monoMs - o.ageMs;
+        s.carSignals.put("speed_kmh", new VehicleSnapshot.Signal("speed_kmh", (Float) o.value, at, at, o.ageMs, o.limitMs,
+                ORIGIN_CARINFO, live ? "observada" : "retida (sem nova observação)",
+                live ? SignalBank.State.LIVE : SignalBank.State.STALE));
     }
 
     static final String ORIGIN_DOORS = "NWD CAN · DoorInfo (só na mudança)";

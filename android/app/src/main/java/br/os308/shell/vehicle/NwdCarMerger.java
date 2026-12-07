@@ -17,6 +17,13 @@ package br.os308.shell.vehicle;
  */
 public final class NwdCarMerger {
     public static final long STALE_MS = NwdCanProvider.STALE_MS;
+    /**
+     * Validade da velocidade CAN para INTEGRAR DISTÂNCIA e para ser tratada como "atual" (DATA-01). Política conservadora
+     * explícita: o serviço da NWD só publica CarInfo quando o objeto muda, então não há cadência medida da velocidade em campo.
+     * PENDENTE DE CALIBRAÇÃO (medir a cadência real do sub-tipo 3 com a central ligada); até lá, 3 s = SNAPSHOT_MAX_AGE_MS
+     * do BoardModel. Nunca reutilizar {@link #STALE_MS} (30 s, só exibição de campos lentos) para integrar.
+     */
+    public static final long SPEED_LIMIT_MS = 3_000;
 
     public static final int ORG_NONE = 0, ORG_CARCASE = 1, ORG_COMMON = 2;
     public static final int ST_ABSENT = 0, ST_FRESH = 1, ST_STALE = 2;
@@ -74,7 +81,12 @@ public final class NwdCarMerger {
 
     // ---- estado (escrito em thread de Binder, lido na principal)
     private final Object[] val = new Object[COUNT];
+    /** Instante da última OBSERVAÇÃO do campo (renovação por evidência; ver {@link #onCarInfo}). */
     private final long[] at = new long[COUNT];
+    /** Instante do último quadro que apenas CARREGOU o campo (sem evidência de nova observação): só diagnóstico. */
+    private final long[] rx = new long[COUNT];
+    /** Assinatura do grupo do campo no último quadro de cada origem (campos "gated"); null = origem ainda sem quadro. */
+    private final Object[][] lastSig = new Object[3][];
     private final int[] org = new int[COUNT];
     private final Object[][] lastRaw = new Object[3][];
     private final long[] lastAt = new long[3];
@@ -101,6 +113,8 @@ public final class NwdCarMerger {
     public synchronized void clear() {
         java.util.Arrays.fill(val, null);
         java.util.Arrays.fill(at, 0L);
+        java.util.Arrays.fill(rx, 0L);
+        java.util.Arrays.fill(lastSig, null);
         java.util.Arrays.fill(org, 0);
         java.util.Arrays.fill(lastRaw, null);
         java.util.Arrays.fill(lastAt, 0L);
@@ -180,15 +194,47 @@ public final class NwdCarMerger {
     }
 
     /**
+     * Campos cuja renovação exige EVIDÊNCIA de nova observação (DATA-01). Hoje só a velocidade (a única integrada em distância):
+     * campos lentos (odômetro, Trips, temperaturas, tensão) e por evento (ACC, setas, cintos, freio) mantêm a semântica
+     * "o carro confirmou o último valor", porque o serviço só publica na mudança e estes podem ficar horas constantes.
+     * RPM é candidato a entrar aqui depois da calibração de cadência (não integra nada, então não entrou).
+     */
+    static boolean gated(int i) { return i == SPEED; }
+
+    /** Limite de idade do campo para valer como atual: velocidade = {@link #SPEED_LIMIT_MS}; demais = {@link #STALE_MS}. */
+    public static long limitMs(int i) { return i == SPEED ? SPEED_LIMIT_MS : STALE_MS; }
+
+    /**
+     * Assinatura do grupo de CAN (sub-tipo 3) do qual a velocidade faz parte: velocidade, velocidade média e mSpeedUnit chegam
+     * no mesmo quadro CAN (RaiseCommonCanProtocalUtil.java:269-271). Mudou = o sub-tipo 3 foi recebido de novo.
+     */
+    private static Object[] sigOf(int i, NwdCarInfo c) {
+        return new Object[]{Integer.valueOf(c.instantanSpeed), Integer.valueOf(c.equallySpeed), Byte.valueOf(c.speedUnit)};
+    }
+
+    /**
      * Incorpora um CarInfo (thread de Binder). Instante antigo demais (fora de ordem) não regride o campo.
      * {@code c.receivedAtMs} está na linha do tempo MONOTÔNICA ({@link MonoClock}): o relógio de parede pode recuar
      * (NTP/GPS) e então todo quadro novo pareceria "antigo" e seria descartado, com o dado antigo passando por atual.
+     *
+     * <p>DATA-01 - rejuvenescimento: um quadro com o campo não nulo NÃO prova que o campo foi observado de novo (o objeto do
+     * carcase leva velocidade/rotação/odômetro COPIADOS pelo AbsSender, e um quadro disparado por porta/ACC/temperatura leva o
+     * valor antigo dos demais). Para os campos {@link #gated}, o instante só renova (e o valor só é aceito) quando há evidência:
+     * (a) o campo ainda não tinha valor (ou é o 1º quadro da origem e o valor difere do guardado), (b) o grupo do campo (velocidade, velocidade média, mSpeedUnit) mudou em relação ao
+     * quadro anterior da MESMA origem, ou (c) o quadro repete por inteiro o anterior da mesma origem (objeto republicado, ou seja,
+     * entrega real do objeto completo). LIMITE: como o serviço só publica na mudança, velocidade constante com todo o resto
+     * mudando (rotação) não se distingue de "outro campo mudou" e envelhece depois de {@link #SPEED_LIMIT_MS}; o OBD cobre.
+     * Quadros sem {@code raw} (testes) só têm o critério (a)/(b); o (c) exige o bruto.
      */
     public void onCarInfo(NwdCarInfo c) {
         if (c == null) return;
         synchronized (this) {
             int o = originOf(c);
             logChanges(c, o);
+            boolean repeat = c.raw != null && lastRaw[o] != null && java.util.Arrays.equals(c.raw, lastRaw[o]);
+            Object[] sig = sigOf(SPEED, c), prevSig = lastSig[o];
+            boolean first = prevSig == null, sigChanged = !first && !java.util.Arrays.equals(sig, prevSig);
+            lastSig[o] = sig;
             lastRaw[o] = c.raw;
             lastAt[o] = c.receivedAtMs;
             frames[o]++;
@@ -196,8 +242,13 @@ public final class NwdCarMerger {
                 Object v = extract(i, c);
                 if (v == null) continue;
                 if (val[i] != null && c.receivedAtMs < at[i]) continue;
+                if (gated(i) && val[i] != null && !repeat && !(first ? !v.equals(val[i]) : sigChanged)) {
+                    if (c.receivedAtMs > rx[i]) rx[i] = c.receivedAtMs;   // carregou o campo, sem nova observação: não renova
+                    continue;
+                }
                 val[i] = v;
                 at[i] = c.receivedAtMs;
+                rx[i] = c.receivedAtMs;
                 org[i] = o;
             }
         }
@@ -209,13 +260,22 @@ public final class NwdCarMerger {
     public static final class Obs {
         public final int state, origin;
         public final Object value;
+        /** Idade da última OBSERVAÇÃO (monotônica), não do último quadro que carregou o campo. */
         public final long ageMs;
+        /** Idade do último quadro que carregou o campo (diagnóstico; &lt;= ageMs; -1 = sem valor). */
+        public final long carriedAgeMs;
+        /** Limite de idade deste campo para valer como atual. */
+        public final long limitMs;
 
-        Obs(int state, Object value, long ageMs, int origin) {
+        Obs(int state, Object value, long ageMs, int origin) { this(state, value, ageMs, origin, ageMs, STALE_MS); }
+
+        Obs(int state, Object value, long ageMs, int origin, long carriedAgeMs, long limitMs) {
             this.state = state;
             this.value = value;
             this.ageMs = ageMs;
             this.origin = origin;
+            this.carriedAgeMs = carriedAgeMs;
+            this.limitMs = limitMs;
         }
     }
 
@@ -226,12 +286,12 @@ public final class NwdCarMerger {
     public synchronized Obs observeAt(int i, long monoNowMs) {
         if (val[i] == null) return new Obs(ST_ABSENT, null, 0, ORG_NONE);
         long age = Math.max(0, monoNowMs - at[i]);
-        return new Obs(age > STALE_MS ? ST_STALE : ST_FRESH, val[i], age, org[i]);
+        return new Obs(age > limitMs(i) ? ST_STALE : ST_FRESH, val[i], age, org[i], Math.max(0, monoNowMs - rx[i]), limitMs(i));
     }
 
     /** Valor só quando atual (nunca republica valor desatualizado); null caso contrário. */
     public synchronized Object freshAt(int i, long monoNowMs) {
-        return val[i] != null && monoNowMs - at[i] <= STALE_MS ? val[i] : null;
+        return val[i] != null && monoNowMs - at[i] <= limitMs(i) ? val[i] : null;
     }
 
     public synchronized Float freshFloatAt(int i, long monoNowMs) {

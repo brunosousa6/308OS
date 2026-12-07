@@ -30,6 +30,8 @@ public final class MyTripRecorder {
     public static final long MIN_MOVING_MS = 30_000, CHECKPOINT_MS = 15_000, IGN_OFF_CONFIRM_MS = 3_000, ACC_FRESH_MS = 10_000,
             MAX_DT_MS = 600_000, MAX_STEP_MS = TripEstimator.MAX_GAP_MS, RESUME_MS = 180_000, IGN_MAX_IDLE_MS = 6L * 3_600_000,
             DEFAULT_IDLE_TIMEOUT_MS = 30L * 60_000, NO_ACC_MOVE_MS = 30_000, IGN_OFF_NO_SPEED_MS = 60_000, RAISE_FRESH_MS = 5_000;
+    /** Mudança do horário civil (hora do carro/GPS/NTP) acima disto entre dois ticks conta como "relógio civil alterado". */
+    public static final long CIVIL_JUMP_MS = 5_000;
 
     public interface Listener { void onClosed(MyTrip t); }
 
@@ -47,6 +49,16 @@ public final class MyTripRecorder {
     private long tailStopped, tailGap;
     private boolean hasPrev, sentOnce, inflight;
     private double prevKm, prevFuel, prevBase, cpKm;
+    private long prevKnown, prevZero;
+    /** Horário civil = monotônico + offset (atualizado a cada feed). Toda a lógica interna anda no MONOTÔNICO (DATA-01/TRIP-01). */
+    private long offset;
+    private boolean offsetKnown;
+    private long openMono;
+    private String fuelMethodNow, fuelParamsNow;
+    private long baseRaiseGapMs;
+    private double baseRaiseGapKm;
+    private long legacyKnown, legacyLast = -1;
+    private double legacyFuel, legacyBase;
     private long noAccMoveMs;
     private double segKm, segFuel, segBase;
     private long segStart;
@@ -97,6 +109,29 @@ public final class MyTripRecorder {
      */
     public synchronized void feed(long now, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm,
                      RaiseTrip raiseTrip, String speedSrc) {
+        // chamadores sem contadores de combustível (testes antigos): infere "conhecido" do avanço de litros/base do estimador
+        long step = legacyLast < 0 ? 0 : Math.max(0, Math.min(now - legacyLast, MAX_STEP_MS));
+        if (cumFuelL > legacyFuel || cumBaseKm > legacyBase) legacyKnown += step;
+        legacyLast = now;
+        legacyFuel = cumFuelL;
+        legacyBase = cumBaseKm;
+        feed(now, now, speed, sim, acc, cumKm, cumFuelL, cumBaseKm, legacyKnown, 0L, raiseTrip, speedSrc);
+    }
+
+    /**
+     * Forma completa (TRIP-01/DATA-01). {@code wallNow} = horário civil (só para registrar início/fim/checkpoint); {@code monoNow} =
+     * relógio MONOTÔNICO (durações, dt, timeouts): uma mudança da hora do carro nunca fabrica nem apaga tempo/distância.
+     * {@code cumKnownMs}/{@code cumZeroMs} = {@link TripEstimator#fuelKnownMs()}/{@link TripEstimator#fuelZeroMs()}: tempo com
+     * combustível conhecido e, dentro dele, zero comprovado. Tempo com velocidade e SEM isso é lacuna de combustível, também com
+     * velocidade zero e ACC ligada (ACC não prova motor desligado nem consumo zero).
+     */
+    public synchronized void feed(long wallNow, long monoNow, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL,
+                     double cumBaseKm, long cumKnownMs, long cumZeroMs, RaiseTrip raiseTrip, String speedSrc) {
+        final long now = monoNow;
+        long newOffset = wallNow - monoNow;
+        if (offsetKnown && Math.abs(newOffset - offset) > CIVIL_JUMP_MS && open && t != null) t.civilJumps++;
+        offset = newOffset;
+        offsetKnown = true;
         if (sim) {
             hasPrev = false;   // o dado simulado não entra nem fecha: só interrompe a integração
             return;
@@ -146,8 +181,9 @@ public final class MyTripRecorder {
                 t.speedSrc = TripHistory.SRC_OTHER.equals(t.speedSrc) ? speedSrc : TripHistory.SRC_MIXED;
             }
             if (justOpened && speedSrc != null) t.speedSrc = speedSrc;
-            if (!justOpened) account(now, dt, speed, cumKm, cumFuelL, cumBaseKm);
-            else markBase(cumKm, cumFuelL, cumBaseKm);
+            if (fuelMethodNow != null) mergeFuelModel();
+            if (!justOpened) account(now, dt, speed, cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
+            else markBase(cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
             if (speed != null) t.lastSpeed = speed;
             if (raiseTrip != null) observeRaise(now, raiseTrip);
             if (checkEnd(now, speed, acc)) {
@@ -163,8 +199,26 @@ public final class MyTripRecorder {
     }
 
     /** Encerra a viagem aberta agora (botão "Encerrar viagem"). */
-    public synchronized void finish(long now) {
-        if (open) closeAt(Math.max(now, t.startMs + 1), MyTrip.CloseReason.MANUAL);
+    public synchronized void finish(long wallNow) {
+        if (open) closeAt(Math.max(wallNow - offset, openMono + 1), MyTrip.CloseReason.MANUAL);
+    }
+
+    /**
+     * Método e parâmetros da estimativa de combustível em vigor ("maf" ou "map_sd"; "ve=0.80;fator=1.00;..."): gravados por viagem
+     * (a VE padrão 0,80 NÃO está calibrada para este motor; viagem 100% coberta por ela continua ESTIMADA). null = sem estimativa agora.
+     */
+    public synchronized void setFuelModel(String method, String params) {
+        fuelMethodNow = method == null || method.isEmpty() ? null : method;
+        fuelParamsNow = params == null ? "" : params;
+    }
+
+    private void mergeFuelModel() {
+        if (t.fuelMethod == null || t.fuelMethod.isEmpty()) t.fuelMethod = fuelMethodNow;
+        else if (!java.util.Arrays.asList(t.fuelMethod.split("\\+")).contains(fuelMethodNow)) t.fuelMethod += "+" + fuelMethodNow;
+        if (t.fuelParams == null || t.fuelParams.isEmpty()) t.fuelParams = fuelParamsNow;
+        else if (!fuelParamsNow.isEmpty() && !t.fuelParams.contains(fuelParamsNow) && t.fuelParams.length() < 240) {
+            t.fuelParams += "|" + fuelParamsNow;   // parâmetros mudaram no meio da viagem (ex.: fator de calibração)
+        }
     }
 
     // ---- internos
@@ -177,7 +231,10 @@ public final class MyTripRecorder {
         prevMoving = false;
         t = new MyTrip();
         t.id = UUID.randomUUID().toString();
-        t.startMs = now;
+        t.startMs = civil(now);
+        openMono = now;
+        t.calcVersion = MyTrip.CALC_VERSION;
+        t.quality = MyTrip.QUALITY_V2;
         t.startedWithoutIgnition = noIgn;
         t.ignitionSeen = Boolean.TRUE.equals(acc);
         resetCounters();
@@ -186,8 +243,17 @@ public final class MyTripRecorder {
         segStart = now;
     }
 
+    private long civil(long mono) { return mono + offset; }
+
     private void resetCounters() {
         t.movingMs = t.stoppedMs = t.gapMs = 0;
+        t.fuelKnownMs = t.fuelZeroMs = 0;
+        t.fuelGapMs = 0;
+        t.fuelGapKm = 0;
+        t.raiseGapMs = 0;
+        t.raiseGapKm = 0;
+        baseRaiseGapMs = 0;
+        baseRaiseGapKm = 0;
         tailStopped = tailGap = 0;
         hasPrev = false;
         cpKm = 0;
@@ -201,13 +267,23 @@ public final class MyTripRecorder {
         baseRaiseL = baseRaiseKm = baseRaiseObdL = baseRaiseObdKm = 0;
     }
 
-    private void markBase(double km, double fuel, double base) {
-        prevKm = km; prevFuel = fuel; prevBase = base;
+    private void markBase(double km, double fuel, double base, long known, long zero) {
+        prevKm = km; prevFuel = fuel; prevBase = base; prevKnown = known; prevZero = zero;
         hasPrev = true;
     }
 
-    private void account(long now, long dt, Double speed, double cumKm, double cumFuelL, double cumBaseKm) {
+    private void account(long now, long dt, Double speed, double cumKm, double cumFuelL, double cumBaseKm, long cumKnown, long cumZero) {
         if (dt > 0) {
+            if (t.fuelGapMs >= 0) {   // registro legado retomado não ganha contabilidade parcial (continua "legado")
+                long dKnown = 0, dZero = 0;
+                if (!(speed == null || dt > MAX_STEP_MS) && hasPrev && cumKnown >= prevKnown && cumZero >= prevZero) {
+                    dKnown = Math.min(dt, cumKnown - prevKnown);
+                    dZero = Math.min(dKnown, cumZero - prevZero);
+                }
+                t.fuelKnownMs += dKnown;
+                t.fuelZeroMs += dZero;
+                t.fuelGapMs += dt - dKnown;   // sem velocidade, intervalo grande ou sem vazão/zero comprovado: lacuna de combustível
+            }
             if (speed == null || dt > MAX_STEP_MS) {
                 t.gapMs += dt;
                 tailGap += dt;
@@ -227,14 +303,15 @@ public final class MyTripRecorder {
             t.distKm += dk;
             t.obdFuelL += df;
             t.obdFuelKm += db;
+            if (t.fuelGapKm >= 0) t.fuelGapKm += Math.max(0, dk - db);   // distância SEM combustível (separada da lacuna de velocidade)
             segKm += dk; segFuel += df; segBase += db;
             if (segKm >= SEG_KM) closeSegment(now);
         }
-        markBase(cumKm, cumFuelL, cumBaseKm);
+        markBase(cumKm, cumFuelL, cumBaseKm, cumKnown, cumZero);
     }
 
     private void closeSegment(long now) {
-        TripSegment s = new TripSegment(segIdx++, segStart, segKm, segFuel, Math.min(segBase, segKm));
+        TripSegment s = new TripSegment(segIdx++, civil(segStart), segKm, segFuel, Math.min(segBase, segKm));
         pending.add(s);
         all.add(s);
         segKm = segFuel = segBase = 0;
@@ -254,7 +331,8 @@ public final class MyTripRecorder {
         if (arrival <= raiseArr[i] + 1000) return;
         raiseArr[i] = arrival;
         if (age > RAISE_FRESH_MS && t.distKm > 0.2) return;   // quadro velho visto no meio da viagem: sem acumulado próprio do instante
-        raise[i].observe(km.value, Double.valueOf(avg.raw), t.distKm, t.obdFuelL, t.obdFuelKm, t.gapMs);
+        raise[i].observe(km.value, Double.valueOf(avg.raw), t.distKm, t.obdFuelL, t.obdFuelKm, t.gapMs, Math.max(0, t.fuelGapMs),
+                Math.max(0, t.fuelGapKm));
     }
 
     private boolean checkEnd(long now, Double speed, Boolean acc) {
@@ -284,7 +362,7 @@ public final class MyTripRecorder {
         boolean due = force || !sentOnce || now - lastCheckpoint >= CHECKPOINT_MS || t.distKm - cpKm >= CHECKPOINT_KM || now < lastCheckpoint;
         if (!due || (inflight && !force)) return;
         MyTrip s = snapshot(now);
-        s.checkpointMs = now;
+        s.checkpointMs = civil(now);
         final List<TripSegment> send = new ArrayList<>(pending);
         final String id = t.id;
         sentOnce = true;
@@ -313,7 +391,11 @@ public final class MyTripRecorder {
         s.raiseKm = baseRaiseKm;
         s.raiseObdL = baseRaiseObdL;
         s.raiseObdKm = baseRaiseObdKm;
+        s.raiseGapMs = baseRaiseGapMs;
+        s.raiseGapKm = baseRaiseGapKm;
         if (best.any()) {
+            s.raiseGapMs += best.fuelGapMs;
+            s.raiseGapKm += best.fuelGapKm;
             s.raiseL += best.liters;
             s.raiseKm += best.km;
             s.raiseObdL += best.obdLiters;
@@ -331,7 +413,7 @@ public final class MyTripRecorder {
         if (!open) return;
         if (segKm >= 0.2) closeSegment(endMs);
         MyTrip s = snapshot(endMs);
-        s.endMs = Math.max(endMs, t.startMs + 1);
+        s.endMs = Math.max(civil(endMs), t.startMs + 1);
         s.closed = true;
         s.reason = reason;
         s.checkpointMs = s.endMs;
@@ -367,7 +449,7 @@ public final class MyTripRecorder {
         for (int i = 0; i < list.size(); i++) {
             MyTrip o = list.get(i);
             boolean newest = i == list.size() - 1;
-            if (newest && canResume(o, now, acc, planned)) {
+            if (newest && canResume(o, civil(now), acc, planned)) {
                 resume(o, now);
             } else {
                 o.closed = true;
@@ -404,8 +486,12 @@ public final class MyTripRecorder {
     public synchronized void setPlannedRestart(boolean planned) { plannedRestart = planned; }
 
     private void resume(MyTrip o, long now) {
-        long moving = o.movingMs, stopped = o.stoppedMs, gap = o.gapMs + Math.max(0, now - o.checkpointMs);   // a queda é tempo sem dado
+        long outage = Math.max(0, civil(now) - o.checkpointMs);   // a queda é tempo sem dado
+        long moving = o.movingMs, stopped = o.stoppedMs, gap = o.gapMs + outage;
         double rl = o.raiseL, rk = o.raiseKm, rol = o.raiseObdL, rok = o.raiseObdKm;
+        boolean legacy = o.legacyFuel();
+        long fKnown = o.fuelKnownMs, fZero = o.fuelZeroMs, fGap = o.fuelGapMs + outage, rGapMs = o.raiseGapMs;
+        double fGapKm = o.fuelGapKm, rGapKm = o.raiseGapKm;
         open = true;
         persisted = true;
         sentOnce = true;
@@ -419,6 +505,21 @@ public final class MyTripRecorder {
         t.stoppedMs = stopped;
         t.gapMs = gap;
         baseRaiseL = rl; baseRaiseKm = rk; baseRaiseObdL = rol; baseRaiseObdKm = rok;
+        if (legacy) {   // continua legado: nada de contabilidade parcial que pareça completa
+            t.fuelGapMs = -1;
+            t.fuelGapKm = -1;
+            t.fuelKnownMs = fKnown;
+            t.fuelZeroMs = fZero;
+            t.calcVersion = MyTrip.CALC_LEGACY;
+        } else {
+            t.fuelKnownMs = fKnown;
+            t.fuelZeroMs = fZero;
+            t.fuelGapMs = fGap;
+            t.fuelGapKm = fGapKm;
+            baseRaiseGapMs = rGapMs;
+            baseRaiseGapKm = rGapKm;
+        }
+        openMono = now;
         segIdx = repo.segments(o.id).size();
         lastMovingMs = now;
         lastCheckpoint = now;

@@ -189,9 +189,10 @@ public final class BoardFeed {
         if (obd == s) obd = null;
         if (can == s) can = null;
         long now = System.currentTimeMillis();
+        long mono = MonoClock.ELAPSED.nowMs();   // durações/integração: nunca o horário civil (muda por GPS/NTP, DATA-01)
         if (Math.abs(now - savedAt) >= SAVE_MS) saveTrip();
-        model.update(now, s, obd, can);
-        feedMyTrips(now, s, obd, can);
+        model.update(now, mono, s, obd, can);
+        feedMyTrips(now, mono, s, obd, can);
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;
             SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
@@ -207,7 +208,7 @@ public final class BoardFeed {
         if (store != null) MyTripService.get().attach(ctx, store);
     }
 
-    private void feedMyTrips(long now, VehicleSnapshot s, VehicleSnapshot obd, VehicleSnapshot can) {
+    private void feedMyTrips(long now, long mono, VehicleSnapshot s, VehicleSnapshot obd, VehicleSnapshot can) {
         MyTripService svc = MyTripService.get();
         if (!svc.ready()) return;
         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED);
@@ -215,7 +216,8 @@ public final class BoardFeed {
         boolean sim = sp.isSimulated() || (s != null && s.simulated) || (obd != null && obd.simulated) || (can != null && can.simulated);
         String src = !live ? null : sp.kind == BoardModel.Kind.CAN ? TripHistory.SRC_CAN
                 : sp.kind == BoardModel.Kind.OBD ? TripHistory.SRC_OBD : TripHistory.SRC_OTHER;
-        svc.onTick(now, live ? sp.value : null, sim, realAcc(now, s, can, obd), model.localTrip(), model.raise(), src, lastPricePerL());
+        svc.onTick(now, mono, live ? sp.value : null, sim, realAcc(now, s, can, obd), model.localTrip(), model.raise(), src, lastPricePerL(),
+                model.fuelMethodTag(), model.fuelParamsText());
     }
 
     /** ACC/ignição REAL e atual (não simulada, snapshot com até 10 s) de qualquer fonte; null = desconhecida. */

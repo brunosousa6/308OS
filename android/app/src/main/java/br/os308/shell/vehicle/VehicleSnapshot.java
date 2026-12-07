@@ -92,6 +92,12 @@ public final class VehicleSnapshot {
     }
 
     public final java.util.Map<String, Signal> signals = new java.util.LinkedHashMap<>();
+    /**
+     * Contrato de validade por sinal do NWD CAN (aditivo, DATA-01; hoje só "speed_kmh"): idade da última OBSERVAÇÃO e limite
+     * próprio. Fica separado de {@link #signals} (semântica OBD: quem tem {@code signals} não vazio é tratado como "validade
+     * por sinal" por SensorCharts/EngineInfo/BoardModel). O BoardModel usa estes carimbos em vez da idade do snapshot.
+     */
+    public final java.util.Map<String, Signal> carSignals = new java.util.LinkedHashMap<>();
     /** Só os valores VENCIDOS (STALE) aplicados aos mesmos campos, para exibição "vencido há N s"; null = nenhum. */
     public VehicleSnapshot heldView;
     /** Contador de montagem (diferencia snapshots do mesmo provedor; não é relógio). */

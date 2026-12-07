@@ -49,7 +49,42 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     @Override
     public void onOpen(SQLiteDatabase db) {
         super.onOpen(db);
-        if (!db.isReadOnly()) db.execSQL("PRAGMA synchronous=FULL");
+        if (!db.isReadOnly()) {
+            db.execSQL("PRAGMA synchronous=FULL");
+            addMissingColumns(db);
+        }
+    }
+
+    /**
+     * Migração ADITIVA e idempotente (TRIP-01) SEM subir user_version (a vc 27 reverteria com onDowngrade): lê as colunas atuais
+     * de {@code trips} e acrescenta só as ausentes, com defaults "legado/desconhecido" ({@link TripDbSchema#addMissingColumns}).
+     * Em transação: falha no meio não deixa metade das colunas. Falha geral é registrada e o repositório segue legível (as
+     * consultas pedem colunas ausentes -> a leitura devolve vazio e {@code healthy} cai pela escrita, nunca derruba o app).
+     */
+    private void addMissingColumns(SQLiteDatabase db) {
+        try {
+            java.util.List<String> have = new ArrayList<>();
+            Cursor c = db.rawQuery("PRAGMA table_info(" + TripDbSchema.T_TRIPS + ")", null);
+            try {
+                int ni = c.getColumnIndex("name");
+                while (c.moveToNext()) have.add(c.getString(ni));
+            } finally {
+                c.close();
+            }
+            String[] alters = TripDbSchema.addMissingColumns(have);
+            if (alters.length == 0) return;
+            db.beginTransaction();
+            try {
+                for (String a : alters) db.execSQL(a);
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            Log.i(TAG, "migração aditiva: " + alters.length + " coluna(s) acrescentada(s) em trips");
+        } catch (RuntimeException e) {
+            Log.w(TAG, "migração aditiva falhou: " + e.getMessage());
+            failed = true;
+        }
     }
 
     @Override

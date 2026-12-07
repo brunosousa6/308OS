@@ -189,12 +189,19 @@ public final class BoardModel {
             this.simulated = s.simulated;
         }
 
+        /** Carimbo por sinal: OBD ({@code signals}) ou NWD CAN ({@code carSignals}, DATA-01); null = só a idade do snapshot. */
+        private VehicleSnapshot.Signal sig(String signalId) {
+            if (signalId == null) return null;
+            VehicleSnapshot.Signal g = s.signals.get(signalId);
+            return g != null ? g : s.carSignals.get(signalId);
+        }
+
         /**
          * Idade do dado de UM sinal: com carimbo por sinal é a dele (+ o tempo desde a montagem do snapshot); senão a do
          * snapshot.
          */
         long ageOf(String signalId, long nowMs) {
-            VehicleSnapshot.Signal g = signalId == null ? null : s.signals.get(signalId);
+            VehicleSnapshot.Signal g = sig(signalId);
             long sinceBuild = Math.max(0, nowMs - s.timestampMs);
             if (g != null && g.ageMs >= 0) return g.ageMs + sinceBuild;
             return sinceBuild;
@@ -205,7 +212,7 @@ public final class BoardModel {
          * STALE mesmo que o snapshot tenha sido montado com ele LIVE. Sem carimbo/limite (CAN, simulado): false.
          */
         boolean signalExpired(String signalId, long nowMs) {
-            VehicleSnapshot.Signal g = signalId == null ? null : s.signals.get(signalId);
+            VehicleSnapshot.Signal g = sig(signalId);
             return g != null && g.limitMs > 0 && ageOf(signalId, nowMs) > g.limitMs;
         }
     }
@@ -274,7 +281,21 @@ public final class BoardModel {
      * Recalcula todas as métricas. {@code snaps}: snapshots atuais das fontes disponíveis, em qualquer ordem (null é
      * ignorado). Fontes reais desconhecidas ("none", legado) são ignoradas; simuladas valem, rotuladas SIMULADO.
      */
-    public void update(long nowMs, VehicleSnapshot... snaps) {
+    public void update(long nowMs, VehicleSnapshot... snaps) { update(nowMs, nowMs, snaps); }
+
+    private String fuelMethodTag, fuelParamsText;
+
+    /** Método da estimativa de combustível do último update ("maf" lido ou "map_sd" estimado por MAP/RPM/IAT); null = nenhuma. */
+    public String fuelMethodTag() { return fuelMethodTag; }
+
+    /** Parâmetros dessa estimativa (VE efetiva, fator, AFR, etanol): texto curto gravado por viagem. */
+    public String fuelParamsText() { return fuelParamsText; }
+
+    /**
+     * {@code monoMs}: relógio MONOTÔNICO só para integrar a viagem local (dt entre ticks): salto da hora civil ({@code nowMs}) não
+     * fabrica nem apaga distância. {@code nowMs} segue sendo a base das idades dos snapshots (carimbados em horário civil).
+     */
+    public void update(long nowMs, long monoMs, VehicleSnapshot... snaps) {
         List<Src> primary = new ArrayList<>(), secondary = new ArrayList<>();
         if (snaps != null) {
             for (VehicleSnapshot s : snaps) {
@@ -314,7 +335,14 @@ public final class BoardModel {
         if (fn != null) trip.setEthanolPct(fn.ethanol);   // flex: mistura real (PID 52) quando lida
         boolean cutoff = fn != null && fn.cutoff;
         boolean simFlag = speed.state == State.LIVE && (speed.isSimulated() || (maf != null && mafSim));
-        trip.feed(nowMs, speedLive, maf, simFlag, cutoff);
+        Reading rpmNow = r[Metric.RPM.ordinal()];
+        // motor parado COMPROVADO: rotação real, atual e < 1 rpm (ACC ligada sozinha não prova nada)
+        boolean engineOff = rpmNow.state == State.LIVE && rpmNow.value != null && rpmNow.value < 1.0 && !rpmNow.isSimulated();
+        trip.feed(monoMs, speedLive, maf, simFlag, cutoff, engineOff);
+        fuelMethodTag = fn == null ? null : fn.sdBased ? "map_sd" : "maf";
+        fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s",
+                effectiveVe(), veFactor, VehicleProfile.get().fuelAfr(fn.ethanol == null ? 0.0 : fn.ethanol),
+                fn.ethanol == null ? "premissa" : String.format(java.util.Locale.US, "%.0f", fn.ethanol));
         recorder.feed(nowMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
         trackOdometer(srcs, nowMs);
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra

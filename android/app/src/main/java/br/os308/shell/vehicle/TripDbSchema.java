@@ -9,6 +9,12 @@ import java.util.Map;
  *
  * <p>Esquema v1: {@code trips} (uma linha por viagem; aberta = {@code closed=0}, é o checkpoint) e {@code trip_segments}
  * (trechos de ~1 km para o gráfico). Migração futura: incremente {@link #VERSION} e acrescente o ALTER em {@link #upgrade}.
+ *
+ * <p>TRIP-01 (colunas aditivas, SEM subir {@link #VERSION}): subir {@code user_version} faria o SQLiteOpenHelper da vc 27 lançar
+ * onDowngrade e esconder o histórico ao reverter o APK. Em vez disso o repositório, ao abrir, lê {@code PRAGMA table_info} e
+ * aplica {@link #addMissingColumns} (ALTER TABLE ADD COLUMN só das ausentes, idempotente, com defaults "legado/desconhecido":
+ * {@code fuel_gap_ms=-1}, {@code calc_ver=0}, {@code quality='legado'}). O código antigo lê com lista explícita de colunas
+ * (colunas extras são ignoradas) e grava com REPLACE (a linha reescrita volta aos defaults legados, o que é o sentido correto).
  */
 public final class TripDbSchema {
     public static final String DB_NAME = "mytrips.db";
@@ -17,10 +23,40 @@ public final class TripDbSchema {
     public static final String T_TRIPS = "trips", T_SEGS = "trip_segments";
 
     /** Colunas de {@code trips}, na ordem do DDL. */
-    public static final String[] TRIP_COLS = {
+    public static final String[] TRIP_COLS_V1 = {
         "id", "start_ms", "end_ms", "closed", "reason", "checkpoint_ms", "last_speed", "dist_km", "moving_ms", "stopped_ms",
         "gap_ms", "obd_fuel_l", "obd_fuel_km", "raise_l", "raise_km", "raise_obd_l", "raise_obd_km", "raise_trip", "price_per_l",
         "price_src", "simulated", "speed_src", "resumes", "origin", "ignition_seen", "no_ign_start"};
+
+    /** Colunas aditivas do TRIP-01 e o fragmento de DDL (tipo + DEFAULT legado/desconhecido), na ordem do ALTER. */
+    static final String[][] EXTRA_COLS = {
+        {"calc_ver", "INTEGER NOT NULL DEFAULT 0"},
+        {"quality", "TEXT NOT NULL DEFAULT 'legado'"},
+        {"fuel_known_ms", "INTEGER NOT NULL DEFAULT 0"},
+        {"fuel_zero_ms", "INTEGER NOT NULL DEFAULT 0"},
+        {"fuel_gap_ms", "INTEGER NOT NULL DEFAULT -1"},
+        {"fuel_gap_km", "REAL NOT NULL DEFAULT -1"},
+        {"raise_gap_ms", "INTEGER NOT NULL DEFAULT 0"},
+        {"raise_gap_km", "REAL NOT NULL DEFAULT 0"},
+        {"fuel_method", "TEXT NOT NULL DEFAULT ''"},
+        {"fuel_params", "TEXT NOT NULL DEFAULT ''"},
+        {"civil_jumps", "INTEGER NOT NULL DEFAULT 0"}};
+
+    /** Todas as colunas de {@code trips} lidas/gravadas hoje (v1 + aditivas). */
+    public static final String[] TRIP_COLS = concat(TRIP_COLS_V1, extraNames());
+
+    private static String[] extraNames() {
+        String[] n = new String[EXTRA_COLS.length];
+        for (int i = 0; i < n.length; i++) n[i] = EXTRA_COLS[i][0];
+        return n;
+    }
+
+    private static String[] concat(String[] a, String[] b) {
+        String[] r = new String[a.length + b.length];
+        System.arraycopy(a, 0, r, 0, a.length);
+        System.arraycopy(b, 0, r, a.length, b.length);
+        return r;
+    }
 
     public static final String[] SEG_COLS = {"trip_id", "idx", "start_ms", "km", "fuel_l", "fuel_km"};
 
@@ -32,7 +68,16 @@ public final class TripDbSchema {
             + "raise_km REAL NOT NULL DEFAULT 0, raise_obd_l REAL NOT NULL DEFAULT 0, raise_obd_km REAL NOT NULL DEFAULT 0, "
             + "raise_trip TEXT NOT NULL DEFAULT '', price_per_l REAL, price_src TEXT NOT NULL DEFAULT '', simulated INTEGER NOT NULL DEFAULT 0, speed_src TEXT, "
             + "resumes INTEGER NOT NULL DEFAULT 0, origin TEXT NOT NULL DEFAULT 'auto', ignition_seen INTEGER NOT NULL DEFAULT 0, "
-            + "no_ign_start INTEGER NOT NULL DEFAULT 0)";
+            + "no_ign_start INTEGER NOT NULL DEFAULT 0" + extraDdl() + ")";
+    private static String extraDdl() {
+        StringBuilder b = new StringBuilder();
+        for (String[] c : EXTRA_COLS) b.append(", ").append(c[0]).append(' ').append(c[1]);
+        return b.toString();
+    }
+
+    /** DDL v1 original (banco criado pela vc 27 e anteriores): base dos testes de migração. */
+    public static final String DDL_TRIPS_V1 = DDL_TRIPS.substring(0, DDL_TRIPS.length() - extraDdl().length() - 1) + ")";
+
     public static final String DDL_SEGS = "CREATE TABLE trip_segments ("
             + "trip_id TEXT NOT NULL, idx INTEGER NOT NULL, start_ms INTEGER NOT NULL, km REAL NOT NULL, fuel_l REAL NOT NULL, "
             + "fuel_km REAL NOT NULL, PRIMARY KEY (trip_id, idx))";
@@ -47,6 +92,20 @@ public final class TripDbSchema {
     public static String[] upgrade(int from) {
         // v1 é a primeira versão: nada a migrar. Futuro: if (from < 2) -> "ALTER TABLE trips ADD COLUMN ..."
         return new String[0];
+    }
+
+    /**
+     * ALTER TABLE ADD COLUMN apenas das colunas aditivas ausentes em {@code existing} (nomes de {@code PRAGMA table_info(trips)}).
+     * Idempotente: com todas presentes devolve vazio. Defaults = legado/desconhecido (linhas antigas nunca viram "completas").
+     */
+    public static String[] addMissingColumns(java.util.Collection<String> existing) {
+        java.util.Set<String> have = new java.util.HashSet<>();
+        if (existing != null) for (String e : existing) if (e != null) have.add(e.toLowerCase(java.util.Locale.ROOT));
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String[] c : EXTRA_COLS) {
+            if (!have.contains(c[0])) out.add("ALTER TABLE " + T_TRIPS + " ADD COLUMN " + c[0] + " " + c[1]);
+        }
+        return out.toArray(new String[0]);
     }
 
     // ---- mapeamento (valores Long, Double, String ou null; booleanos como 0/1)
@@ -79,6 +138,17 @@ public final class TripDbSchema {
         m.put("origin", t.origin);
         m.put("ignition_seen", t.ignitionSeen ? 1L : 0L);
         m.put("no_ign_start", t.startedWithoutIgnition ? 1L : 0L);
+        m.put("calc_ver", (long) t.calcVersion);
+        m.put("quality", t.quality == null ? MyTrip.QUALITY_LEGACY : t.quality);
+        m.put("fuel_known_ms", t.fuelKnownMs);
+        m.put("fuel_zero_ms", t.fuelZeroMs);
+        m.put("fuel_gap_ms", t.fuelGapMs);
+        m.put("fuel_gap_km", t.fuelGapKm);
+        m.put("raise_gap_ms", t.raiseGapMs);
+        m.put("raise_gap_km", t.raiseGapKm);
+        m.put("fuel_method", t.fuelMethod == null ? "" : t.fuelMethod);
+        m.put("fuel_params", t.fuelParams == null ? "" : t.fuelParams);
+        m.put("civil_jumps", (long) t.civilJumps);
         return m;
     }
 
@@ -119,6 +189,21 @@ public final class TripDbSchema {
         t.origin = o == null ? MyTrip.ORIGIN_AUTO : o;
         t.ignitionSeen = l(m.get("ignition_seen")) != 0;
         t.startedWithoutIgnition = l(m.get("no_ign_start")) != 0;
+        // aditivas (TRIP-01): linha de banco v1 (colunas ausentes/nulas) = legado/desconhecido, nunca "completo"
+        t.calcVersion = (int) l(m.get("calc_ver"));
+        String q = (String) m.get("quality");
+        t.quality = q == null || q.isEmpty() ? MyTrip.QUALITY_LEGACY : q;
+        t.fuelKnownMs = l(m.get("fuel_known_ms"));
+        t.fuelZeroMs = l(m.get("fuel_zero_ms"));
+        t.fuelGapMs = m.get("fuel_gap_ms") instanceof Number ? l(m.get("fuel_gap_ms")) : -1;
+        t.fuelGapKm = m.get("fuel_gap_km") instanceof Number ? d(m.get("fuel_gap_km")) : -1;
+        t.raiseGapMs = l(m.get("raise_gap_ms"));
+        t.raiseGapKm = d(m.get("raise_gap_km"));
+        String fm = (String) m.get("fuel_method");
+        t.fuelMethod = fm == null ? "" : fm;
+        String fp = (String) m.get("fuel_params");
+        t.fuelParams = fp == null ? "" : fp;
+        t.civilJumps = (int) l(m.get("civil_jumps"));
         return t;
     }
 

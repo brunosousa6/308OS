@@ -189,10 +189,21 @@ public final class MyTripService {
     /** Chamado pelo BoardFeed a cada atualização (thread principal). {@code sim}: algum dado deste instante é simulado. */
     public void onTick(long now, Double speed, boolean sim, Boolean acc, TripEstimator est, RaiseTrip raise, String speedSrc,
                        Double lastFuelPrice) {
+        onTick(now, now, speed, sim, acc, est, raise, speedSrc, lastFuelPrice, null, null);
+    }
+
+    /**
+     * Forma completa: {@code now} = horário civil (só registro), {@code mono} = monotônico (durações; DATA-01/TRIP-01),
+     * {@code fuelMethod}/{@code fuelParams} = método e parâmetros da estimativa em vigor (null = sem estimativa neste tick).
+     * Desconexão do OBD ou do Android Auto NÃO é entrada do gravador: só a ACC real, a velocidade e o timeout abrem/fecham viagem.
+     */
+    public void onTick(long now, long mono, Double speed, boolean sim, Boolean acc, TripEstimator est, RaiseTrip raise, String speedSrc,
+                       Double lastFuelPrice, String fuelMethod, String fuelParams) {
         MyTripRecorder r = rec;
         if (r == null) return;
         r.setPrice(pricePerL(lastFuelPrice), priceSource(lastFuelPrice));
-        r.feed(now, speed, sim, acc, est.distKm(), est.fuelL(), est.baseKm(), raise, speedSrc);
+        r.setFuelModel(fuelMethod, fuelParams);
+        r.feed(now, mono, speed, sim, acc, est.distKm(), est.fuelL(), est.baseKm(), est.fuelKnownMs(), est.fuelZeroMs(), raise, speedSrc);
     }
 
     // ---- CSV
