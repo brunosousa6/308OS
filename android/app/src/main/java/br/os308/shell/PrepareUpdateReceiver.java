@@ -62,6 +62,8 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
 
     /** AA e OBD em paralelo (cada um com seu limite); devolve a linha única. */
     static String execute(final Context app, final boolean prepare, final long timeoutMs) {
+        try { br.os308.shell.vehicle.MyTripService.markPlannedRestart(app, prepare); }   // Minha viagem retoma no processo novo
+        catch (RuntimeException e) { Log.w(AaImmersive.TAG, "marca de reinício da viagem: " + e); }
         if (prepare) {
             AaUpdateHold.hold(SystemClock.elapsedRealtime());
             // antes do encerramento (que zera o desejo de conexão): guarda a autoconexão desejada e agenda a retomada do TTL

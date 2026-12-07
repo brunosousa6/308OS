@@ -300,8 +300,14 @@ public final class HistoryScreen extends Screen {
         detailPanel.setVisibility(mine && detailId != null ? View.VISIBLE : View.GONE);
     }
 
+    /** Pedido da Home ("Detalhes" de Minha viagem): a próxima abertura vai direto para Minha viagem > Viagem atual. */
+    private static volatile boolean wantCurrent;
+
+    public static void requestCurrent() { wantCurrent = true; }
+
     @Override
     public void onShow() {
+        if (wantCurrent) { wantCurrent = false; mode = M_MINE; sub = S_CUR; detailId = null; }
         if (content == null) return;
         BoardFeed.get().attachMyTrips(ui.ctx().getApplicationContext());   // reforço: o gancho oficial é na MainActivity
         histSig = sumSig = "";

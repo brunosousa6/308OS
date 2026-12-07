@@ -22,6 +22,7 @@ public final class HeroMetrics {
             case "odometer": return "Hodômetro";
             case "rpm": return "Rotação";
             case "outside_temp": return "Externa";
+            case "mytrip_avg": return "Média viagem";
             default: return id;
         }
     }
@@ -32,7 +33,7 @@ public final class HeroMetrics {
             case "range": case "trip": case "odometer": return "km";
             case "fuel": return "%";
             case "coolant": case "outside_temp": return "°C";
-            case "consumption_avg": return "km/L";
+            case "consumption_avg": case "mytrip_avg": return "km/L";
             case "battery": return "V";
             case "rpm": return "rpm";
             default: return "";
@@ -57,7 +58,7 @@ public final class HeroMetrics {
 
     private static int decimals(String id) {
         switch (id) {
-            case "consumption_avg": case "trip": case "battery": case "outside_temp": return 1;
+            case "consumption_avg": case "trip": case "battery": case "outside_temp": case "mytrip_avg": return 1;
             default: return 0;
         }
     }
@@ -107,6 +108,16 @@ public final class HeroMetrics {
             return o == null ? "—" : fmt(id, o);
         }
         return value(id, s, obd, nowMs);
+    }
+
+    /**
+     * "Média viagem" da Home (emulador aprovado 2026-12-06): média de Minha viagem (km ÷ L), a mesma da tela Viagens;
+     * "~" quando parte dos litros é estimada; "—" sem viagem ou sem base.
+     */
+    public static String myTripAvg(MyTrip t) {
+        Double a = t == null ? null : t.avgKmPerL();
+        if (a == null || a.isNaN() || a.isInfinite() || a <= 0) return "—";
+        return fmt("mytrip_avg", a) + (t.estimatedL() > 0 ? "~" : "");
     }
 
     private static String fmt(String id, double f) {

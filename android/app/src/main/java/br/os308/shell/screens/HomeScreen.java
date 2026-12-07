@@ -162,6 +162,8 @@ public final class HomeScreen extends Screen {
             right.addView(card, lp);
             first = false;
         }
+        tripCard = tripCard();
+        right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 10, 0, 0));
         strip = ui.row();   // atalhos configuráveis (Ajustes > Atalhos); lista vazia esconde a faixa
         right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(68)), 0, 10, 0, 0));
         refreshShortcuts();
@@ -189,6 +191,58 @@ public final class HomeScreen extends Screen {
         return f;
     }
 
+    private View tripCard;
+    private TextView tripState, tripKm, tripDur;
+
+    /** "Minha viagem" na Home (emulador aprovado 2026-12-06): estado, km, duração e Detalhes (abre Carro > Viagens > Viagem atual). */
+    private View tripCard() {
+        LinearLayout c = ui.row();
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setBackground(ui.cardBg(ui.p.surface));
+        c.setPadding(ui.dp(14), ui.dp(4), ui.dp(8), ui.dp(4));
+        LinearLayout t = ui.col();
+        TextView title = ui.text("Minha viagem", 16, ui.p.text, true);
+        title.setSingleLine(true);
+        t.addView(title);
+        tripState = ui.label("aguardando ignição");
+        tripState.setTextSize(12);
+        tripState.setSingleLine(true);
+        tripState.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(tripState);
+        c.addView(t, Ui.weight(1f));
+        LinearLayout vals = ui.col();   // km em destaque, duração embaixo (1024x600: cabe ao lado do título sem quebrar)
+        vals.setGravity(Gravity.END);
+        tripKm = ui.text("—", 20, ui.p.text, true);
+        tripKm.setSingleLine(true);
+        vals.addView(tripKm);
+        tripDur = ui.label("—");
+        tripDur.setTextSize(13);
+        tripDur.setSingleLine(true);
+        vals.addView(tripDur);
+        c.addView(vals, ui.margins(new LinearLayout.LayoutParams(ui.dp(104), android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 6, 0, 8, 0));
+        TextView b = ui.button("Detalhes", false, v -> { HistoryScreen.requestCurrent(); host.show("history"); });
+        b.setTextSize(15);
+        b.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        c.addView(b, new LinearLayout.LayoutParams(ui.dp(100), ui.dp(48)));
+        return c;
+    }
+
+    private void bindTripCard(br.os308.shell.vehicle.MyTrip t, br.os308.shell.vehicle.MyTripRecorder rec) {
+        if (tripState == null) return;
+        if (t == null) {
+            tripState.setText(rec == null ? "indisponível" : "aguardando ignição");
+            tripState.setTextColor(ui.p.textDim);
+            tripKm.setText("—");
+            tripDur.setText("—");
+            return;
+        }
+        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs));   // retomada: detalhe na tela Viagens
+        tripState.setTextColor(ui.p.ok);
+        tripKm.setText(br.os308.shell.vehicle.BoardModel.formatDec(t.distKm, 1) + " km");
+        long m = Math.round(t.durationMs() / 60000.0);
+        tripDur.setText(m >= 60 ? (m / 60) + " h " + String.format(java.util.Locale.ROOT, "%02d", m % 60) : m + " min");
+    }
+
     /**
      * Cartão do Android Auto (0.6.0). Sem sessão: estado e atalho para a tela Auto (campo 2026-12-04: abrir o HUR daqui roubava o USB
      * do motor embutido; o cartão abre a tela Auto do 308 OS). Com sessão (minimizada): navegação, mídia e Dividir/Abrir.
@@ -209,7 +263,7 @@ public final class HomeScreen extends Screen {
     private void applyAaWeights(boolean live) {
         setWeight(aaCard.view(), live ? 1.7f : 0.55f);
         if (navCardView != null) { setWeight(navCardView, live ? 0f : 0.95f); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
-        if (music != null) setWeight(music.view, live ? 1.2f : 1.4f);
+        if (music != null) { setWeight(music.view, live ? 0f : 1.4f); music.view.setVisibility(live ? View.GONE : View.VISIBLE); }   // AA ao vivo: a mídia já está no cartão do AA (emulador aprovado)
     }
 
     private static void setWeight(View v, float w) {
@@ -308,7 +362,13 @@ public final class HomeScreen extends Screen {
         br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas
         // carroceria (portas/ré/luzes) vem do CAN mesmo com o OBD-II ativo; motor/viagem, do modelo único (BoardModel)
         VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
-        for (int i = 0; i < 4; i++) mv[i].setText(HeroMetrics.value(ui.theme.heroMetrics.get(i), board, bs, obd, now));
+        br.os308.shell.vehicle.MyTripRecorder rec = br.os308.shell.vehicle.MyTripService.get().recorder();
+        br.os308.shell.vehicle.MyTrip cur = rec == null ? null : rec.current();
+        for (int i = 0; i < 4; i++) {
+            String id = ui.theme.heroMetrics.get(i);
+            mv[i].setText("mytrip_avg".equals(id) ? HeroMetrics.myTripAvg(cur) : HeroMetrics.value(id, board, bs, obd, now));
+        }
+        bindTripCard(cur, rec);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         boolean spLive = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
         floor.setSpeed(spLive ? Float.valueOf(sp.value.floatValue()) : null);

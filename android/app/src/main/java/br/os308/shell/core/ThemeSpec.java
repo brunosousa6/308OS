@@ -23,7 +23,7 @@ public final class ThemeSpec {
     public static final String[] TAB_IDS = {"home", "trip", "nav", "music", "apps", "auto", "eq", "diag", "settings"};
     public static final String[] HOME_CARDS = {"nav", "media", "auto"};
     public static final String[] SPLIT_CARDS = {"map", "media", "car"};
-    public static final String[] METRICS = {"speed", "range", "fuel", "coolant", "consumption_avg", "trip", "battery", "odometer", "rpm", "outside_temp"};
+    public static final String[] METRICS = {"speed", "range", "fuel", "coolant", "consumption_avg", "trip", "battery", "odometer", "rpm", "outside_temp", "mytrip_avg"};
     public static final String[] DOORS = {"driver", "passenger", "rear_left", "rear_right", "trunk", "hood"};
     public static final String[] TEXT_KEYS = {"brand", "home_title", "car_title", "split_title", "sim_label"};
     public static final int MAX_TABS = 6;
@@ -68,7 +68,7 @@ public final class ThemeSpec {
         t.tabs.addAll(Arrays.asList("home", "trip", "nav", "music", "apps"));
         t.homeCards.addAll(Arrays.asList(HOME_CARDS));
         t.splitCards.addAll(Arrays.asList(SPLIT_CARDS));
-        t.heroMetrics.addAll(Arrays.asList("speed", "range", "fuel", "coolant"));
+        t.heroMetrics.addAll(Arrays.asList("speed", "range", "mytrip_avg", "coolant"));   // emulador aprovado 2026-12-06: "Média viagem" (Minha viagem), não o nível
         t.points.put("driver", new float[] {0.68f, 0.45f});
         t.points.put("passenger", new float[] {0.80f, 0.45f});
         t.points.put("rear_left", new float[] {0.80f, 0.50f});

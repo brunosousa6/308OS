@@ -86,10 +86,39 @@ public final class MyTripService {
         t.start();
     }
 
+    // ---- reinício planejado (PREPARE_UPDATE): a viagem em andamento é retomada no processo novo, mesmo parado
+    private static final String RESTART_PREFS = "308os_update", KEY_PREPARED = "prepared_elapsed";
+
+    /** Marca (síncrona: o processo morre logo depois) o PREPARE_UPDATE com o relógio desde o boot; um reboot de verdade a invalida. */
+    public static void markPlannedRestart(Context c, boolean prepare) {
+        if (c == null) return;
+        android.content.SharedPreferences.Editor e = c.getSharedPreferences(RESTART_PREFS, Context.MODE_PRIVATE).edit();
+        if (prepare) e.putLong(KEY_PREPARED, android.os.SystemClock.elapsedRealtime()); else e.remove(KEY_PREPARED);
+        e.commit();
+    }
+
+    /** Lógica pura: marca deste boot e recente (até {@link MyTripRecorder#PLANNED_RESUME_MS}). */
+    static boolean isPlannedRestart(long preparedElapsed, long nowElapsed) {
+        return preparedElapsed > 0 && nowElapsed >= preparedElapsed && nowElapsed - preparedElapsed <= MyTripRecorder.PLANNED_RESUME_MS;
+    }
+
+    /** Lê e apaga a marca (vale uma vez). */
+    private static boolean consumePlannedRestart(Context c) {
+        if (c == null) return false;
+        android.content.SharedPreferences sp = c.getSharedPreferences(RESTART_PREFS, Context.MODE_PRIVATE);
+        long at = sp.getLong(KEY_PREPARED, 0L);
+        if (at == 0L) return false;
+        sp.edit().remove(KEY_PREPARED).apply();
+        boolean planned = isPlannedRestart(at, android.os.SystemClock.elapsedRealtime());
+        Log.i(TAG, "reinício planejado: " + planned);
+        return planned;
+    }
+
     /** Testes/fallback: instala um repositório já pronto. */
     synchronized void install(TripRepository r) {
         MyTripRecorder nr = new MyTripRecorder(r);
         nr.setIdleTimeoutMs(idleMinutes() * 60_000L);
+        try { nr.setPlannedRestart(consumePlannedRestart(app)); } catch (RuntimeException e) { Log.w(TAG, "marca de reinício: " + e); }
         try {
             nr.loadOrphans(r.listOpen());
         } catch (RuntimeException e) {

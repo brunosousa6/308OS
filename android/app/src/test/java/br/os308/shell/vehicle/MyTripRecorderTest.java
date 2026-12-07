@@ -180,6 +180,44 @@ public class MyTripRecorderTest {
         assertFalse("relógio voltou", MyTripRecorder.canResume(o, T0 - 1000, true));
     }
 
+    /** Campo 2026-12-07 08:09: atualização do app (PREPARE_UPDATE) no trânsito parado dividiu a viagem. Reinício PLANEJADO retoma. */
+    @Test
+    public void reinicioPlanejadoRetomaMesmoParado() {
+        MyTrip o = new MyTrip();
+        o.checkpointMs = T0;
+        o.lastSpeed = 0;
+        assertTrue(MyTripRecorder.canResume(o, T0 + 60_000, true, true));
+        assertTrue(MyTripRecorder.canResume(o, T0 + 60_000, null, true));
+        assertFalse("ACC falsa", MyTripRecorder.canResume(o, T0 + 60_000, false, true));
+        assertFalse("sem reinício planejado continua não retomando", MyTripRecorder.canResume(o, T0 + 60_000, true, false));
+        assertFalse("planejado mas muito depois", MyTripRecorder.canResume(o, T0 + MyTripRecorder.PLANNED_RESUME_MS + 1, true, true));
+    }
+
+    @Test
+    public void marcaDeReinicioPlanejadoSoNesteBootERecente() {
+        assertTrue(MyTripService.isPlannedRestart(1_000_000, 1_060_000));
+        assertFalse("sem marca", MyTripService.isPlannedRestart(0, 1_060_000));
+        assertFalse("reboot: relógio do boot recomeçou", MyTripService.isPlannedRestart(1_000_000, 50_000));
+        assertFalse("velha", MyTripService.isPlannedRestart(1_000_000, 1_000_000 + MyTripRecorder.PLANNED_RESUME_MS + 1));
+    }
+
+    @Test
+    public void reinicioPlanejadoRetomaNoGravador() {
+        MemoryTripRepository repo = new MemoryTripRepository();
+        Rig r = new Rig(repo);
+        r.drive(100, 50, true);
+        r.run(5, 0.0, MAF, true);                                  // parou no trânsito
+        String id = repo.listOpen().get(0).id;
+        Rig r2 = new Rig(repo);                                    // processo novo (atualização)
+        r2.now = r.now + 60_000;
+        r2.rec.setPlannedRestart(true);
+        r2.rec.loadOrphans(repo.listOpen());
+        r2.run(3, 0.0, MAF, true);
+        assertTrue(r2.rec.active());
+        assertEquals("mesma viagem", id, r2.rec.current().id);
+        assertTrue(repo.listClosed().isEmpty());
+    }
+
     @Test
     public void simuladoNaoGravaNemTocaViagemReal() {
         Rig r = new Rig();

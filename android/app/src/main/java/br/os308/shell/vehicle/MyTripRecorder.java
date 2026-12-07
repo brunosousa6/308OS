@@ -362,10 +362,12 @@ public final class MyTripRecorder {
     private void resolveOrphans(long now, Boolean acc) {
         List<MyTrip> list = orphans;
         orphans = null;
+        boolean planned = plannedRestart;
+        plannedRestart = false;
         for (int i = 0; i < list.size(); i++) {
             MyTrip o = list.get(i);
             boolean newest = i == list.size() - 1;
-            if (newest && canResume(o, now, acc)) {
+            if (newest && canResume(o, now, acc, planned)) {
                 resume(o, now);
             } else {
                 o.closed = true;
@@ -381,9 +383,25 @@ public final class MyTripRecorder {
      * DECISÃO DE PROJETO: o limite de retomada é {@link #START_KMH} (5 km/h). Reboot com o carro andando <= 5 km/h (fila, manobra) fecha a
      * viagem como queda de energia e a próxima abre outra: não dá para distinguir de "carro desligado" sem ACC; o custo é uma viagem
      * dividida, nunca duas ignições fundidas. Retoma só se a central caiu RODANDO e voltou rápido (reboot no meio da viagem); parado no último checkpoint = carro desligado. */
-    static boolean canResume(MyTrip o, long now, Boolean acc) {
-        return now >= o.checkpointMs && now - o.checkpointMs <= RESUME_MS && o.lastSpeed > START_KMH && !Boolean.FALSE.equals(acc);
+    static boolean canResume(MyTrip o, long now, Boolean acc) { return canResume(o, now, acc, false); }
+
+    /**
+     * Reinício PLANEJADO (o app recebeu PREPARE_UPDATE neste boot; campo 2026-12-07 08:09): não é queda de energia nem nova
+     * ignição, então retoma mesmo parado, até {@link #PLANNED_RESUME_MS} depois do último checkpoint. ACC falsa nunca retoma.
+     */
+    static boolean canResume(MyTrip o, long now, Boolean acc, boolean planned) {
+        if (Boolean.FALSE.equals(acc) || now < o.checkpointMs) return false;
+        if (planned) return now - o.checkpointMs <= PLANNED_RESUME_MS;
+        return now - o.checkpointMs <= RESUME_MS && o.lastSpeed > START_KMH;
     }
+
+    /** Janela de retomada após reinício planejado (atualização do app). */
+    public static final long PLANNED_RESUME_MS = 10L * 60_000L;
+
+    private boolean plannedRestart;
+
+    /** Este processo nasceu de uma atualização planejada (marcada pelo PREPARE_UPDATE): vale só para as órfãs da carga. */
+    public synchronized void setPlannedRestart(boolean planned) { plannedRestart = planned; }
 
     private void resume(MyTrip o, long now) {
         long moving = o.movingMs, stopped = o.stoppedMs, gap = o.gapMs + Math.max(0, now - o.checkpointMs);   // a queda é tempo sem dado

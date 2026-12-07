@@ -3,9 +3,18 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
+- Home: "gravando desde HH:MM" também na viagem retomada (texto cabia cortado).
+
+## [0.6.6-alpha] — 2026-12-07 manhã (versionCode 27) — INSTALADA 08:18
+APK: `backups/apk/27_SHA256SUMS.txt`. Inclui 0.6.3–0.6.5. Validado em campo (carro rodando).
+- **Home como no emulador aprovado (2026-12-06):** "Média viagem" (média de Minha viagem, "~" se estimada) no lugar de Combustível %; cartão **Minha viagem** (estado, km, duração, Detalhes → Carro › Viagens › Minha viagem › Viagem atual); com AA ativo o cartão de música sai (a mídia está no cartão do AA).
+- **Minha viagem sobrevive à atualização do app:** PREPARE_UPDATE grava uma marca (relógio desde o boot); o processo novo retoma a viagem mesmo parado no trânsito, até 10 min. Campo: 0.6.4 dividiu a viagem às 08:09; 0.6.6 retomou (`reinício planejado: true`).
+- 0.6.4/0.6.5: versões intermediárias do mesmo trabalho (instaladas 08:09 e 08:14).
+- OBD (commit 26c7f72): UNABLE TO CONNECT logo após DATA recente reprova em 2 s (antes recuo até 10 s; blocos de ~22 s em movimento).
+- +9 testes (1131 JVM).
 
 ## [0.6.3-alpha] — 2026-12-07 manhã (versionCode 24)
-APK: hashes em `backups/apk/24_SHA256SUMS.txt` (launcher com pacote de marca). **Não instalada** (carro em movimento).
+APK: hashes em `backups/apk/24_SHA256SUMS.txt` (launcher com pacote de marca). Não instalada (incluída na 0.6.6).
 - Carro > Viagem: a distância e a média da Trip A do carro, mesmo vencidas, não são mais trocadas pela viagem local estimada (outra grandeza, persistida). Campo 2026-12-07: o cartão mostrou 92,1 km local no lugar dos 68 km do painel. +1 teste (1122 JVM).
 
 ## [0.6.2-alpha] — 2026-12-06 noite (versionCode 23)

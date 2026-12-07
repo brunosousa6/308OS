@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 07:58 (CENTRAL LIGADA: 0.6.2-alpha com marca instalada e em uso; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
+**Última atualização:** 2026-12-07 08:20 (CENTRAL LIGADA: **0.6.6-alpha** instalada — Home como no emulador aprovado, Minha viagem sobrevive à atualização; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 manhã (CENTRAL LIGADA 10.170.112.34, 08:00–08:20) — 0.6.3 → 0.6.6 em campo (usuário dirigindo, liberou mexer)
+- **Usuário:** "esse app não foi o que eu aprovei ontem, não vejo viagem e médias". Os recursos existiam (Carro › Viagens), mas a **Home não seguia o emulador aprovado**: faltavam "Média viagem" e o cartão "Minha viagem". Corrigido na 0.6.4–0.6.6 (`backups/apk/27_launcher_50171e1f71b2.apk`, instalada 08:18).
+- **Achado de campo e correção:** atualizar o app no trânsito parado dividia a viagem (regra de retomada exige > 5 km/h). Agora o PREPARE_UPDATE marca o reinício planejado e a viagem é retomada; confirmado no carro (`reinício planejado: true`, 1,0 km/4 min mantidos).
+- **OBD em movimento:** 7 blocos de perda de ~22 s (antes 1–2 min); cada um = ~6,7 s de NO DATA → reinit → UNABLE TO CONNECT 5,5 s → ~9 s de recuo de "carro desligado". Recuo cortado para 2 s com DATA recente (26c7f72). Linha do tempo: `diagnostics/session_20261207_field062/ELM_TIMELINE.md`.
+- Trip A/média do carro vencidas não são mais trocadas pela viagem local (0.6.3). 1131 testes JVM verdes.
+- **Pendente decisão do usuário:** no emulador, Carro tem abas Trip A | Trip B | Minha viagem | Motor (OBD); no app elas ficam dentro de Carro › Viagens (e Motor é aba própria).
 
 ### 2026-12-07 manhã (CENTRAL LIGADA 10.170.112.34, 07:53–07:58) — 0.6.2 em campo, carro rodando
 - **Instalada e HOME:** **0.6.2-alpha (vc 23) com marca** `backups/apk/23_launcher_brand_17c90f94e729.apk` (`17c90f94…9edc`). O `23_launcher_482694394cbf.apk` guardado saiu **sem** `assets/marca`: recompilado no HEAD. PREPARE_UPDATE liberou AA/USB/áudio/OBD em 40 ms; `install -r` 34 s. Rollback: `18_*` (0.5.5).

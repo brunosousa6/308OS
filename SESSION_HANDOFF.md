@@ -1,7 +1,7 @@
 # SESSION_HANDOFF
 
-## 2026-12-07 07:58 (campo) — LER PRIMEIRO
-- Central agora na **0.6.2-alpha (vc 23) com marca**: `backups/apk/23_launcher_brand_17c90f94e729.apk`. Use ESTE para reinstalar; o `23_launcher_482694394cbf.apk` não tem `assets/marca`.
+## 2026-12-07 08:20 (campo) — LER PRIMEIRO
+- Central agora na **0.6.6-alpha (vc 27)**: `backups/apk/27_launcher_50171e1f71b2.apk` (com marca). Rollback: `23_launcher_brand_17c90f94e729.apk` (0.6.2; o `23_launcher_482694394cbf.apk` não tem `assets/marca`). Home segue o emulador aprovado; decisão pendente: abas do Carro como no emulador?
 - Feito: C-00d parcial (`mcu_state=1` motor ligado), C-00e 1/3 (A5), C-00f/C-00g parciais. Pendentes: ACC→1º DATA, chamada com OBD (C-00b), AA aberto/dividido, km/L × Trip A. Achado a investigar offline: distância "trip local" 92,1 km × Trip A 68 km. Detalhes: `diagnostics/session_20261207_field062/RESULTADOS.md`.
 
 ## 2026-12-06 noite (offline) — LER PRIMEIRO

@@ -109,7 +109,7 @@ public class ThemeSpecTest {
         assertEquals(4, new java.util.HashSet<>(t.heroMetrics).size());                 // sem repetição
         for (String m : t.heroMetrics) assertTrue(Arrays.asList(ThemeSpec.METRICS).contains(m));
         t = ThemeSpec.parse(wrap("\"hero_metrics\":[]"));
-        assertEquals(Arrays.asList("speed", "range", "fuel", "coolant"), t.heroMetrics);
+        assertEquals(Arrays.asList("speed", "range", "mytrip_avg", "coolant"), t.heroMetrics);
     }
 
     @Test
