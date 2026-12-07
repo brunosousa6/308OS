@@ -52,7 +52,7 @@ public class TimedConnectSingleFlightTest {
         assertEquals("nenhuma thread/operação nova", 1, env.starts);
         env.runQueued();
         assertFalse(tc.isBlocked());
-        assertEquals("fechado ao chegar tarde", 2, s.closes.get());
+        assertEquals("fechado uma vez so (sem close duplicado ao chegar tarde)", 1, s.closes.get());
     }
 
     @Test public void prazoQueVoltaDentroDaEsperaLimitadaNaoBloqueia() throws Exception {
@@ -130,7 +130,7 @@ public class TimedConnectSingleFlightTest {
         final AtomicInteger closes = new AtomicInteger();
         final CountDownLatch lateCloseEntered = new CountDownLatch(1), gate = new CountDownLatch(1);
         @Override public void close() {
-            if (closes.incrementAndGet() == 2) {
+            if (closes.incrementAndGet() == 1) {
                 lateCloseEntered.countDown();
                 try { gate.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) { /* nada */ }
             }
@@ -140,7 +140,7 @@ public class TimedConnectSingleFlightTest {
     /** I5: o close() tardio roda FORA do monitor da operação: com ele preso, isBlocked()/isDone() ainda respondem. */
     @Test public void closeTardioNaoSegurAMonitorDaOperacao() throws Exception {
         InstantExpiryEnv env = new InstantExpiryEnv();
-        TimedConnect tc = new TimedConnect(env, 0);
+        final TimedConnect tc = new TimedConnect(env, 0, TimedConnect.THREAD_SPAWNER);   // close fora da thread chamadora
         final CountDownLatch release = new CountDownLatch(1);
         SlowCloseSock s = new SlowCloseSock();
         env.expire = true;
@@ -154,8 +154,8 @@ public class TimedConnectSingleFlightTest {
         } catch (TimedConnect.Failure f) {
             assertTrue(f.blocked);
         }
-        release.countDown();                                   // a thread abandonada volta e fecha o socket (preso)
-        assertTrue(s.lateCloseEntered.await(5, TimeUnit.SECONDS));
+        assertTrue("o close preso roda no fechador, o chamador já voltou", s.lateCloseEntered.await(5, TimeUnit.SECONDS));
+        release.countDown();                                   // a thread abandonada volta: não repete o close
         final boolean[] blocked = {true};
         Thread probe = new Thread(new Runnable() {
             @Override public void run() { blocked[0] = tc.isBlocked(); }
@@ -164,8 +164,12 @@ public class TimedConnectSingleFlightTest {
         probe.start();
         probe.join(3000);
         assertFalse("isBlocked() não pode esperar o close() tardio", probe.isAlive());
-        assertFalse("a operação terminou: livre mesmo com o close tardio em andamento", blocked[0]);
+        assertTrue("close devido ainda não retornou: continua BLOCKED (nada novo abre)", blocked[0]);
         s.gate.countDown();
+        long end = System.currentTimeMillis() + 5000;
+        while (tc.isBlocked() && System.currentTimeMillis() < end) Thread.sleep(5);
+        assertFalse("close retornou: livre", tc.isBlocked());
+        assertEquals("um close só", 1, s.closes.get());
     }
 
     /** I6: um worker persistente por TimedConnect; abandonada = nenhuma thread nova, e o MESMO worker volta a servir. */
@@ -180,7 +184,7 @@ public class TimedConnectSingleFlightTest {
         assertEquals("50 escritas, 1 thread", 1, threads.size());
         assertEquals("obd-bt-worker", threads.iterator().next().getName());
         final CountDownLatch release = new CountDownLatch(1), entered = new CountDownLatch(1);
-        final CountDownLatch lateClose = new CountDownLatch(2);
+        final CountDownLatch lateClose = new CountDownLatch(1);
         Sock s = new Sock() { @Override public void close() { super.close(); lateClose.countDown(); } };
         env.expire = true;
         try {
@@ -199,7 +203,9 @@ public class TimedConnectSingleFlightTest {
         for (int i = 0; i < 20; i++) callExpectingFailure(tc, rec, new Sock(), ObdCause.PENDING_BLOCKED, true);
         assertEquals("nenhuma thread nova com a pendente viva", 1, threads.size());
         release.countDown();
-        assertTrue(lateClose.await(5, TimeUnit.SECONDS));       // voltou e fechou o socket tardio
+        assertTrue(lateClose.await(5, TimeUnit.SECONDS));       // socket fechado (uma vez, no prazo)
+        long end = System.currentTimeMillis() + 5000;           // a pendente voltou
+        while (tc.isBlocked() && System.currentTimeMillis() < end) Thread.sleep(5);
         env.expire = false;
         tc.call(rec, new Sock(), 1000, "conectar");
         assertEquals("o mesmo worker voltou a servir", 1, threads.size());

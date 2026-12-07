@@ -166,7 +166,7 @@ public final class BluetoothTransport extends ElmTransport {
             }
         }
         if (gen != generation.get()) {   // callback tardio de geração antiga: não adota o socket
-            l.close();
+            closeLink(l);
             throw new ObdException.Transport("resultado de geracao antiga descartado", ObdCause.STALE_GENERATION);
         }
         link = l;
@@ -195,7 +195,17 @@ public final class BluetoothTransport extends ElmTransport {
     @Override public void close() {
         Link l = link;
         link = null;
-        if (l != null) l.close();
+        if (l != null) closeLink(l);
+    }
+
+    /**
+     * close() do enlace fora da thread chamadora (na GOC pode bloquear): o fechador da instância executa; aqui só se espera
+     * {@link TimedConnect#CLOSE_WAIT_MS}. Se não retornar, a instância fica BLOCKED (nada abre por cima) até retornar.
+     */
+    private void closeLink(final Link l) {
+        flight.closeDetached(new java.io.Closeable() {
+            @Override public void close() { l.close(); }
+        }, TimedConnect.CLOSE_WAIT_MS);
     }
 
     private Link need() {

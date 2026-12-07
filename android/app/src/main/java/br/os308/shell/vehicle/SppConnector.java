@@ -28,6 +28,10 @@ public final class SppConnector {
      * ({@link TimedConnect.Failure} quando o prazo esgotou ou havia operação pendente). {@code warn}: aviso do preflight
      * anexado à mensagem (vazio = nada).
      */
+    private static Closeable sockCloser(final RawSocket s) {
+        return new Closeable() { @Override public void close() { s.close(); } };
+    }
+
     public static BluetoothTransport.Link connect(final RawSocket s, TimedConnect flight, long timeoutMs, String warn)
             throws IOException {
         try {
@@ -39,11 +43,13 @@ public final class SppConnector {
         } catch (TimedConnect.Failure ex) {
             // prazo esgotado: o TimedConnect já fechou o socket; recusa por operação pendente ou aborto por chamada: nada foi
             // iniciado em s (close idempotente), fecha o novo para não segurar a vaga SPP
-            if (ex.cause == ObdCause.PENDING_BLOCKED || ex.cause == ObdCause.CANCELLED) s.close();
+            // (o close vai para o fechador da instância: a thread de coleta não fica presa num close() bloqueante)
+            if (ex.cause == ObdCause.PENDING_BLOCKED) flight.closeDetached(sockCloser(s), 0);
+            else if (ex.cause == ObdCause.CANCELLED) flight.closeDetached(sockCloser(s), 0);   // idempotente com a liberação da Flight
             if (warn == null || warn.isEmpty()) throw ex;
             throw new TimedConnect.Failure(ex.getMessage() + " [" + warn + "]", ex.cause, ex.blocked);
         } catch (IOException ex) {
-            s.close();
+            flight.closeDetached(sockCloser(s), TimedConnect.CLOSE_WAIT_MS);
             if (warn == null || warn.isEmpty()) throw ex;
             throw new IOException(ex + " [" + warn + "]", ex);
         }

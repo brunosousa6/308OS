@@ -2,8 +2,11 @@ package br.os308.shell.vehicle;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Operação de socket com prazo real e SINGLE-FLIGHT. Na K2001N o BluetoothSocket é encaminhado à pilha GOC e close() NÃO
@@ -17,6 +20,11 @@ import java.util.Map;
  *       terminar (o reinício da GOC costuma encerrá-la); nenhuma thread nova é criada enquanto isso;</li>
  *   <li>se a operação abandonada terminar depois, o socket é fechado na hora (não segura a única vaga SPP; fora do monitor da
  *       operação) e o resultado é descartado;</li>
+ *   <li>CANCELAR a operação lógica e LIBERAR o recurso são coisas distintas (P2-04): cancelar/abandonar devolve o chamador na
+ *       hora; o close() (que na GOC pode bloquear) roda numa ÚNICA thread fechadora por instância ({@link Spawner}), no máximo
+ *       uma por adaptador, nunca na thread de coleta/observer/UI. Enquanto um close devido não retornar a instância continua
+ *       {@link #isBlocked() BLOCKED} (nenhum connect/write novo, nenhum socket novo para "escapar"); "liberado" só quando o
+ *       close() realmente retornou. Cada recurso é fechado uma vez ({@link Release}: quem chegar depois não repete);</li>
  *   <li>um worker persistente por instância ({@link #newWorkerEnv}), não uma thread por escrita; interrupção do chamador
  *       (reloadObd/close) é {@link ObdCause#CANCELLED}, não prazo esgotado.</li>
  * </ul>
@@ -33,12 +41,14 @@ public final class TimedConnect {
         final Object mon = new Object();
         final String what;
         final Closeable socket;
+        final Release release;
         IOException err;
         boolean finished, abandoned, cancelled;
 
         Flight(String what, Closeable socket) {
             this.what = what;
             this.socket = socket;
+            this.release = new Release(socket, null);
         }
 
         public boolean isDone() { synchronized (mon) { return finished; } }
@@ -47,6 +57,74 @@ public final class TimedConnect {
 
         public String what() { return what; }
     }
+
+    /**
+     * Liberação de UM recurso: close() executado no máximo uma vez (quem chegar depois volta na hora, sem repetir). {@code done}
+     * só vira true quando o close() do alvo RETORNOU; {@code owed} = o fechamento é devido (operação abandonada/cancelada) e a
+     * instância não pode iniciar nada novo até ele concluir.
+     */
+    public static final class Release implements Closeable {
+        private final Closeable target;
+        private final AtomicInteger orphans;   // contador da instância (liberação avulsa) ou null (a de uma Flight)
+        private final AtomicBoolean claimed = new AtomicBoolean();
+        volatile boolean owed, done;
+
+        Release(Closeable target, AtomicInteger orphans) {
+            this.target = target;
+            this.orphans = orphans;
+        }
+
+        @Override public void close() {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                quietClose(target);
+            } finally {
+                synchronized (this) { done = true; notifyAll(); }
+                if (orphans != null) orphans.decrementAndGet();
+            }
+        }
+
+        public boolean isDone() { return done; }
+
+        /** Fechamento devido e ainda não retornado. */
+        public boolean isPending() { return owed && !done; }
+
+        boolean awaitDone(long ms) {
+            long end = System.nanoTime() + Math.max(ms, 0L) * 1_000_000L;
+            synchronized (this) {
+                while (!done) {
+                    long rem = (end - System.nanoTime()) / 1_000_000L;
+                    if (rem <= 0) return false;
+                    try {
+                        wait(rem);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return done;
+                    }
+                }
+                return true;
+            }
+        }
+    }
+
+    /** Onde roda a thread fechadora (única por instância). */
+    public interface Spawner {
+        void spawn(Runnable r, String name);
+    }
+
+    /** Produção: thread daemon própria (close() na GOC pode bloquear). */
+    public static final Spawner THREAD_SPAWNER = new Spawner() {
+        @Override public void spawn(Runnable r, String name) {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            t.start();
+        }
+    };
+
+    /** Determinístico: executa na hora, na thread que pede (testes e API estática antiga). */
+    public static final Spawner INLINE_SPAWNER = new Spawner() {
+        @Override public void spawn(Runnable r, String name) { r.run(); }
+    };
 
     /** Threads e espera injetáveis. */
     public interface Env {
@@ -165,25 +243,91 @@ public final class TimedConnect {
         }
     }
 
+    /** Teto de espera da thread de coleta por um close avulso (Transport.close); não é prazo de connect. */
+    public static final long CLOSE_WAIT_MS = 300;
+
     private final Env env;
     private final long abortGraceMs;
-    private Flight pending;          // operação em curso OU abandonada ainda viva; protegido por this
+    private final Spawner spawner;
+    private Flight pending;          // operação em curso OU abandonada ainda viva (ou com close devido); protegido por this
     private int started, refused;
+    private final Object closerLock = new Object();
+    private final ArrayDeque<Release> closeQueue = new ArrayDeque<>();   // protegido por closerLock
+    private boolean closerRunning;                                       // idem: no máximo UMA thread fechadora
+    private final AtomicInteger orphans = new AtomicInteger();           // closes avulsos ainda não retornados
 
-    public TimedConnect() { this(newWorkerEnv(), ABORT_GRACE_MS); }
+    /** Produção: worker persistente + fechador em thread própria. */
+    public TimedConnect() { this(newWorkerEnv(), ABORT_GRACE_MS, THREAD_SPAWNER); }
 
-    public TimedConnect(Env env) { this(env, ABORT_GRACE_MS); }
+    /** Testes/legado: fechamento inline (determinístico). */
+    public TimedConnect(Env env) { this(env, ABORT_GRACE_MS, INLINE_SPAWNER); }
 
-    public TimedConnect(Env env, long abortGraceMs) {
+    public TimedConnect(Env env, long abortGraceMs) { this(env, abortGraceMs, INLINE_SPAWNER); }
+
+    public TimedConnect(Env env, long abortGraceMs, Spawner spawner) {
         this.env = env;
         this.abortGraceMs = abortGraceMs;
+        this.spawner = spawner;
     }
 
-    /** Há operação abandonada ainda sem voltar (BLOCKED)? */
-    public synchronized boolean isBlocked() { return pending != null && !pending.isDone(); }
+    private boolean blockedLocked() {
+        return (pending != null && (!pending.isDone() || pending.release.isPending())) || orphans.get() > 0;
+    }
+
+    /** Há operação abandonada ainda sem voltar OU close devido ainda sem retornar (BLOCKED)? */
+    public synchronized boolean isBlocked() { return blockedLocked(); }
+
+    /** Um close devido (cancelamento/abandono ou avulso) ainda não retornou? */
+    public synchronized boolean isClosePending() {
+        return (pending != null && pending.release.isPending()) || orphans.get() > 0;
+    }
 
     /** Descrição da operação pendente (ex.: "conectar"); null se livre. */
-    public synchronized String pendingWhat() { return isBlocked() ? pending.what : null; }
+    public synchronized String pendingWhat() {
+        if (!blockedLocked()) return null;
+        return pending != null && (!pending.isDone() || pending.release.isPending()) ? pending.what : "fechar";
+    }
+
+    /** Agenda o close devido na ÚNICA thread fechadora: fila + um thread, nunca uma thread por pedido. */
+    private void schedule(Release r) {
+        boolean spawn;
+        synchronized (closerLock) {
+            closeQueue.add(r);
+            spawn = !closerRunning;
+            if (spawn) closerRunning = true;
+        }
+        if (!spawn) return;
+        Runnable loop = new Runnable() {
+            @Override public void run() {
+                while (true) {
+                    Release next;
+                    synchronized (closerLock) {
+                        next = closeQueue.poll();
+                        if (next == null) { closerRunning = false; return; }
+                    }
+                    next.close();
+                }
+            }
+        };
+        try {
+            spawner.spawn(loop, "obd-bt-closer");
+        } catch (Throwable t) {                 // sem thread: último recurso, na thread atual (nunca perder o close)
+            loop.run();
+        }
+    }
+
+    /**
+     * Fecha {@code c} FORA da thread atual (close() na GOC pode bloquear), mantendo a instância BLOCKED até retornar. Espera no
+     * máximo {@code waitMs} (0 = não espera) e devolve se o close já retornou. Para recursos sem Flight (transporte, socket novo).
+     */
+    public boolean closeDetached(Closeable c, long waitMs) {
+        if (c == null) return true;
+        Release r = new Release(c, orphans);
+        orphans.incrementAndGet();
+        r.owed = true;
+        schedule(r);
+        return waitMs > 0 ? r.awaitDone(waitMs) : r.done;
+    }
 
     private volatile boolean aborted;   // protegido por this na escrita; lido sem lock pelo Action (antes do connect)
 
@@ -205,9 +349,10 @@ public final class TimedConnect {
             if (f.finished) return null;
             f.cancelled = true;
             f.abandoned = true;      // se voltar tarde, a própria operação fecha o socket
+            f.release.owed = true;   // close devido: a instância fica BLOCKED até ele RETORNAR (não só até ser pedido)
             f.mon.notifyAll();
         }
-        return f.socket;
+        return f.release;            // close() uma vez só: o fechador da instância e o do provedor não duplicam
     }
 
     /** Aborta de forma pegajosa e fecha o socket da pendente na thread atual (use {@link #armAbort()} se close() puder bloquear). */
@@ -248,9 +393,10 @@ public final class TimedConnect {
                 refused++;
                 throw new Failure("operacao cancelada (" + what + "): chamada ativa", ObdCause.CANCELLED, false);
             }
-            if (pending != null && !pending.isDone()) {
+            if (blockedLocked()) {
                 refused++;
-                throw new Failure("operacao anterior ainda pendente (" + pending.what + "): nada novo iniciado",
+                String w = pending != null && (!pending.isDone() || pending.release.isPending()) ? pending.what : "fechar";
+                throw new Failure("operacao anterior ainda pendente (" + w + "): nada novo iniciado",
                         ObdCause.PENDING_BLOCKED, true);
             }
             pending = f;
@@ -272,9 +418,10 @@ public final class TimedConnect {
                     f.err = e;
                     f.finished = true;
                     closeLate = f.abandoned;
+                    if (closeLate) f.release.owed = true;
                     f.mon.notifyAll();
                 }
-                if (closeLate) quietClose(socket);   // chegou tarde: libera o SPP (fora do monitor: close() pode demorar)
+                if (closeLate) f.release.close();   // chegou tarde: libera o SPP nesta thread já abandonada (fora do monitor)
             }
         };
         try {
@@ -282,18 +429,21 @@ public final class TimedConnect {
         } catch (Throwable t) {
             synchronized (f.mon) {
                 f.finished = true;
+                f.release.owed = true;
                 f.mon.notifyAll();
             }
-            synchronized (this) { if (pending == f) pending = null; }
-            quietClose(socket);
+            schedule(f.release);                 // a pendente só deixa de bloquear quando o close retornar
             throw new ObdException.Transport("nao foi possivel iniciar a operacao de socket (" + what + "): " + t, t);
         }
         boolean done = env.await(f, Math.max(timeoutMs, 1L));
         if (!done) {
             boolean cancelled = Thread.currentThread().isInterrupted() || f.isCancelled();   // reloadObd/close/chamada: não é prazo esgotado
-            synchronized (f.mon) { f.abandoned = !f.finished; }
+            synchronized (f.mon) {
+                f.abandoned = !f.finished;
+                if (f.abandoned) f.release.owed = true;
+            }
             if (f.abandoned) {
-                quietClose(socket);                         // a única forma de abortar vem de outra thread
+                schedule(f.release);      // a única forma de abortar vem de OUTRA thread; a de coleta NUNCA fica presa no close
                 if (!cancelled && abortGraceMs > 0) env.await(f, abortGraceMs);
             }
             boolean lateDone = f.isDone();
@@ -307,7 +457,8 @@ public final class TimedConnect {
         if (done && f.isCancelled()) {
             // aborto por chamada que perdeu a corrida contra o fim da operação (o close da pendente a concluiu antes de o
             // chamador acordar): o resultado não vale (nem sucesso, nem o IOException do nosso próprio close); sempre CANCELLED
-            quietClose(socket);
+            synchronized (f.mon) { f.release.owed = true; }
+            schedule(f.release);
             throw new Failure("operacao cancelada (" + what + "): chamada ativa", ObdCause.CANCELLED, false);
         }
         if (f.err != null) throw f.err;
@@ -338,7 +489,7 @@ public final class TimedConnect {
 
     /** Uma operação avulsa (sem memória entre chamadas). Preferir uma instância compartilhada. */
     public static void run(final Action connect, final Closeable socket, long timeoutMs, String what) throws IOException {
-        new TimedConnect(SYSTEM_ENV, 0).call(connect, socket, timeoutMs, what);
+        new TimedConnect(SYSTEM_ENV, 0, INLINE_SPAWNER).call(connect, socket, timeoutMs, what);
     }
 
     static void quietClose(Closeable c) {

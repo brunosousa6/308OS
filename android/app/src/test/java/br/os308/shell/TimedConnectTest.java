@@ -53,8 +53,9 @@ public class TimedConnectTest {
         long ms = (System.nanoTime() - t0) / 1_000_000L;
         assertTrue("demorou " + ms, ms < 1500);
         assertEquals(1, s.closes.get());
-        release.countDown();   // o connect "chega tarde": o socket é fechado de novo (libera o SPP)
-        assertTrue(waitCloses(s, 2));
+        release.countDown();   // o connect "chega tarde": o socket já foi fechado uma vez; não há close duplicado
+        Thread.sleep(150);
+        assertEquals(1, s.closes.get());
     }
 
     private static boolean waitCloses(Sock s, int n) throws InterruptedException {

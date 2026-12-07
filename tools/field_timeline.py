@@ -26,6 +26,7 @@ RAW_RE = re.compile(r"^(\S+) (.+?) (\d+)ms '(.*)'$")
 FD_RE = re.compile(r"distribution--1------((?:FD|2E)[0-9A-F]+)\s*$")
 
 # classe da linha obdraw -> classe canônica
+CLOCK_JUMP_FWD_S = 3600.0
 CLASSES = ("DATA", "NO_DATA", "UNABLE", "SEARCHING", "STOPPED", "TIMEOUT", "OK", "OTHER", "EMPTY")
 
 
@@ -61,6 +62,7 @@ class Event:
 class Report:
     events: list = field(default_factory=list)
     frames: list = field(default_factory=list)  # (t, hex)
+    clock_anomalies: list = field(default_factory=list)  # (arquivo, t_anterior, t_novo): relógio alterado dentro do mesmo arquivo
 
 
 def parse_time(m) -> float | None:
@@ -78,6 +80,7 @@ def parse_files(paths: list[Path]) -> Report:
     rep = Report()
     seen: set = set()
     for p in paths:
+        last_t = None
         with p.open("r", encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 m = LINE_RE.match(line.rstrip("\r\n"))
@@ -86,6 +89,10 @@ def parse_files(paths: list[Path]) -> Report:
                 t = parse_time(m)
                 if t is None:
                     continue
+                # logcat é cronológico: recuo > 1 s ou salto > 1 h dentro do MESMO arquivo = relógio alterado (ordem não confiável)
+                if last_t is not None and (t < last_t - 1.0 or t - last_t > CLOCK_JUMP_FWD_S):
+                    rep.clock_anomalies.append((p.name, last_t, t))
+                last_t = t
                 tag, msg = m.group(8).strip(), m.group(10)
                 key = (t, tag, msg)
                 if key in seen:      # arquivos de captura se sobrepõem

@@ -87,7 +87,7 @@ public class BtLinkScenariosTest {
         env.defer = false;
         env.runQueued();
         assertFalse(t.isBlocked());
-        assertEquals("fechado de novo ao chegar tarde", 2, conn.raws.get(0).closes);
+        assertEquals("fechado uma vez so (sem close duplicado)", 1, conn.raws.get(0).closes);
         assertFalse(t.isConnected());
         t.open();                                           // agora sim, uma nova operação
         assertTrue(t.isConnected());

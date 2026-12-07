@@ -37,7 +37,7 @@ public class CallAbortConnectTest {
 
     @Test public void abortPendingAcordaQuemEsperaESocketFecha() throws Exception {
         final TimedConnect flight = new TimedConnect();
-        final CountDownLatch released = new CountDownLatch(1);
+        final CountDownLatch released = new CountDownLatch(1), inAction = new CountDownLatch(1);
         final AtomicInteger socketCloses = new AtomicInteger();
         ExecutorService ex = Executors.newSingleThreadExecutor();
         try {
@@ -45,7 +45,8 @@ public class CallAbortConnectTest {
                 @Override public Object call() throws Exception {
                     flight.call(new TimedConnect.Action() {
                         @Override public void run() throws IOException {
-                            try { released.await(); } catch (InterruptedException e) { throw new IOException(e); }
+                            inAction.countDown();
+                        try { released.await(); } catch (InterruptedException e) { throw new IOException(e); }
                         }
                     }, new Closeable() {
                         @Override public void close() { socketCloses.incrementAndGet(); released.countDown(); }   // close aborta (caso bom)
@@ -53,7 +54,7 @@ public class CallAbortConnectTest {
                     return null;
                 }
             });
-            waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return flight.isBlocked(); } });
+            assertTrue("connect falso entrado", inAction.await(3, TimeUnit.SECONDS));
             long t0 = System.nanoTime();
             assertTrue(flight.abortPending());
             try {
@@ -75,13 +76,14 @@ public class CallAbortConnectTest {
     /** Connect preso que o close NÃO aborta (a GOC): quem espera volta na hora, mas nada novo inicia enquanto a thread não voltar. */
     @Test public void connectPresoCancelaMantemSingleFlight() throws Exception {
         final TimedConnect flight = new TimedConnect();
-        final CountDownLatch hard = new CountDownLatch(1);
+        final CountDownLatch hard = new CountDownLatch(1), inAction = new CountDownLatch(1);
         final AtomicInteger connectorCalls = new AtomicInteger();
         BluetoothTransport.Connector conn = new BluetoothTransport.Connector() {
             @Override public BluetoothTransport.Link open(String a, boolean secure, int to) throws IOException {
                 connectorCalls.incrementAndGet();
                 flight.call(new TimedConnect.Action() {
                     @Override public void run() throws IOException {
+                        inAction.countDown();   // evento real: o connect falso foi entrado
                         try { hard.await(); } catch (InterruptedException e) { throw new IOException(e); }
                     }
                 }, new Closeable() { @Override public void close() { /* a GOC ignora o close */ } }, 60_000, "conectar");
@@ -98,7 +100,7 @@ public class CallAbortConnectTest {
             Future<Object> f = ex.submit(new Callable<Object>() {
                 @Override public Object call() { t.open(); return null; }
             });
-            waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return flight.isBlocked(); } });
+            assertTrue("connect falso entrado", inAction.await(3, TimeUnit.SECONDS));
             t.abortForCall();
             try {
                 f.get(3, TimeUnit.SECONDS);
@@ -242,13 +244,14 @@ public class CallAbortConnectTest {
      */
     @Test public void provedorComBluetoothTransportRealCancelaConnectPresoEFechaPeloExecutor() throws Exception {
         final TimedConnect flight = new TimedConnect();
-        final CountDownLatch hard = new CountDownLatch(1);
+        final CountDownLatch hard = new CountDownLatch(1), inConnect = new CountDownLatch(1);
         final AtomicInteger socketCloses = new AtomicInteger(), connects = new AtomicInteger();
         BluetoothTransport.Connector conn = new BluetoothTransport.Connector() {
             @Override public BluetoothTransport.Link open(String a, boolean secure, int to) throws IOException {
                 SppConnector.connect(new SppConnector.RawSocket() {
                     @Override public void connect() throws IOException {
                         connects.incrementAndGet();
+                        inConnect.countDown();   // evento REAL: o connect falso foi entrado (isBlocked só prova "registrado")
                         try { hard.await(); } catch (InterruptedException e) { throw new IOException(e); }   // a GOC ignora o close
                     }
                     @Override public InputStream in() { return null; }
@@ -275,14 +278,14 @@ public class CallAbortConnectTest {
             Future<Object> pass = ex.submit(new Callable<Object>() {
                 @Override public Object call() { p.snapshot(0); return null; }   // thread de coleta: preso no connect
             });
-            waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return flight.isBlocked(); } });
+            assertTrue("connect falso entrado", inConnect.await(3, TimeUnit.SECONDS));
             assertEquals(1, connects.get());
             guard.onState(br.os308.shell.vehicle.CallState.ACTIVE, clk.nowMs());   // observer/polling: chamada começou
             assertTrue("aborto pegajoso armado no transporte", flight.isAborted());
             assertEquals("a parte rápida é inline; o close do socket vai para o executor", 1, fila.size());
             pass.get(3, TimeUnit.SECONDS);                       // quem esperava o connect voltou na hora
             fila.get(0).run();                                   // a thread curta dedicada
-            assertTrue("socket pendente fechado pelo fechador", socketCloses.get() >= 1);
+            waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return socketCloses.get() >= 1; } });
             assertEquals("nenhum connect novo", 1, connects.get());
             assertEquals(1, flight.startedCount());
             assertTrue("a thread presa continua viva (single-flight)", flight.isBlocked());
