@@ -1,0 +1,31 @@
+{
+  "schema": "308os.theme-contrast-review/1",
+  "method": "Luminância relativa sRGB; razão (L_mais_claro + 0.05)/(L_mais_escuro + 0.05). Cores opacas do código.",
+  "formula_source": "https://www.w3.org/WAI/WCAG21/Techniques/general/G18",
+  "source_sha": "c3c0155ec207bb8475184ba84f7733df869a63a0",
+  "source_path": "android/app/src/main/java/br/os308/shell/core/ThemeSpec.java",
+  "results": [
+    {
+      "name": "botão primário padrão noite",
+      "fg": "#FFFFFF",
+      "bg": "#2EA8FF",
+      "ratio": 2.5731443378823844,
+      "measurement": "cálculo sRGB sobre cores opacas do código; não medição de tela"
+    },
+    {
+      "name": "botão primário padrão dia",
+      "fg": "#FFFFFF",
+      "bg": "#0B63F6",
+      "ratio": 5.08507851039642,
+      "measurement": "cálculo sRGB sobre cores opacas do código; não medição de tela"
+    },
+    {
+      "name": "alternativa texto escuro no azul noite",
+      "fg": "#0B1220",
+      "bg": "#2EA8FF",
+      "ratio": 7.2763520705834575,
+      "measurement": "cálculo sRGB sobre cores opacas do código; não medição de tela"
+    }
+  ],
+  "limitations": "Cálculo de referência executado no PC; não é medição de tela, de composição com alpha ou de legibilidade física."
+}

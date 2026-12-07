@@ -1,0 +1,63 @@
+{
+  "schema": "308os.ui-capture/1",
+  "case_id": "UI-XX",
+  "status": "nao_executado",
+  "provenance": "sintetico",
+  "simulated": true,
+  "code": {
+    "sha": null,
+    "dirty": null
+  },
+  "apk": {
+    "path": null,
+    "sha256": null,
+    "version_name": null,
+    "version_code": null,
+    "package": null,
+    "flavor": null,
+    "emu_flag": null
+  },
+  "device": {
+    "serial": null,
+    "emulator_confirmed": null,
+    "sdk": null,
+    "system_image": null,
+    "width_px": null,
+    "height_px": null,
+    "density_dpi": null,
+    "content_bounds": null
+  },
+  "ui": {
+    "theme_name": null,
+    "theme_json_sha256": null,
+    "theme_font_scale": null,
+    "android_font_scale": null,
+    "mode": null,
+    "profile_fixture": null,
+    "brand_manifest_sha256": null,
+    "aa_mode": null,
+    "aa_column_side": null
+  },
+  "fixture": {
+    "id": null,
+    "version": null,
+    "quality_origin": null,
+    "quality_coverage": null,
+    "clock": null,
+    "notes": []
+  },
+  "capture": {
+    "method": null,
+    "lossless": null,
+    "png_path": null,
+    "png_sha256": null,
+    "hierarchy_path": null
+  },
+  "review": {
+    "reviewer": null,
+    "result": "nao_executado",
+    "findings": [],
+    "evidence": [],
+    "limitations": []
+  }
+}

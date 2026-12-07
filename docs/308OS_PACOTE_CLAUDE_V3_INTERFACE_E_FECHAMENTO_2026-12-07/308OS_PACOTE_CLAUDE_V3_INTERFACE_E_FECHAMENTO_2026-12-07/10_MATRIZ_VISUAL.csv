@@ -1,0 +1,21 @@
+﻿id;tela;modo_cor;escala_tema;cenario;modo_aa;lado;aceite;api_alvo;resolucao;densidade_dpi;proveniencia;resultado_inicial;png;manifesto
+UI-01;Home;dia;1.0;viagem estimada com cobertura completa;nenhum;não aplicável;média/qualidade/atalhos e identidade;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-02;Home;noite;1.0;mesma fixture de UI-01;nenhum;não aplicável;contraste padrão, média/qualidade;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-03;AA dividido;dia;1.0;Minha viagem estimada completa;split;normal;três métricas e controles, área de vídeo SIMULADA;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-04;AA dividido;noite;1.0;mesma fixture de UI-03;split;normal;contraste, fonte e alvos;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-05;Histórico;dia;1.0;lista com diferentes viagens e qualidades;nenhum;não aplicável;data/distância/duração/média e selos;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-06;Minha viagem / Atual;noite;1.2;viagem estimada parcial com distância retida separada;nenhum;não aplicável;"distância/duração/média e dois eixos de qualidade legíveis; detalhes acessíveis; preço e regra de encerramento automático nos Ajustes";API25;1024x600;160;SIMULADO;nao_executado;;
+UI-07;Ajustes;dia;1.0;página inicial de categorias;nenhum;não aplicável;categorias e engrenagem/retorno;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-08;Ajustes;noite;1.0;mesma fixture de UI-07;nenhum;não aplicável;contraste de categorias;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-09;Home;noite;1.2;consumo parcial e distância retida separada;minimizado;não aplicável;qualidade crítica sem corte;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-10;AA dividido;noite;1.2;Minha viagem estimada parcial;split;normal;qualidade sem corte e três métricas;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-11;AA dividido;noite;1.2;mesma fixture de UI-10;split;invertido;mesmo conteúdo e alvos no lado invertido;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-12;Histórico;dia;1.2;legado, média ausente e textos longos;nenhum;não aplicável;"ausência não vira zero; legado não completo";API25;1024x600;160;SIMULADO;nao_executado;;
+UI-13;Ajustes / Conexões;dia;1.2;textos longos e opções preservadas;nenhum;não aplicável;rolagem, retorno, layout e bloqueio de edição;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-14;Som;dia;1.2;Bluetooth/FM sem DSP do app;nenhum;não aplicável;fonte e controle nativo corretos;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-15;AA cheio;noite;1.2;fixture de vídeo e controles Shell;full;não aplicável;alvos mínimos e eventos consumidos na camada correta;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-16;Home;noite;1.0;AA bloqueado por chamada e ré;minimizado;não aplicável;motivo em linha própria e modo atual coerente com o bloqueio;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-17;Histórico;noite;1.0;erro de leitura/gravação de laboratório;nenhum;não aplicável;erro visível distinto de lista vazia;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-18;Computador original / Trip A;dia;1.0;leituras antigas com idade;nenhum;não aplicável;origem original e dado antigo explícitos;API25;1024x600;160;SIMULADO;nao_executado;;
+UI-19;Computador original / Trip B;dia;1.2;campos ausentes/incompletos;nenhum;não aplicável;"sem dado por campo; não usar cobertura MyTrip";API25;1024x600;160;SIMULADO;nao_executado;;
+UI-20;Home personalizada;dia;1.0;theme_json salvo com abas/atalhos existentes;nenhum;não aplicável;personalização e acesso a viagens preservados;API25;1024x600;160;SIMULADO;nao_executado;;

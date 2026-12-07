@@ -1,0 +1,19 @@
+﻿id;prioridade;dono;modelo;esforco;dependencias;tarefa;aceite;estado_inicial;evidencia;limite_ou_bloqueio
+V3-00;P0;H0;haiku;low;;Estado e contratos;Inventário, delta, CI, AVD e artefatos confirmados;nao_iniciada;;
+V3-01;P1;C2a;sonnet;low;V3-00;Teste de relógio;"FakeMono; igualdade exata; sem sleep/retry";nao_iniciada;;
+V3-02;P0 instalação;C1;sonnet;medium;V3-00;Backup e primeira atualização;"Engenharia offline concluída com ramos ensaiados, procedimento concreto e condição restante; prontidão da instalação separada";nao_iniciada;;"Conclusão offline satisfaz a dependência de V3-14 mesmo com instalação bloqueada; não autoriza instalar"
+V3-03;P1;C2b;sonnet;medium;V3-01;CAN e evidência;"Cache contínuo não renova VALID; constante comprovada/fallback";nao_iniciada;;
+V3-04;P1;C3a;sonnet;medium;V3-00;Suspensão AA entre sessões;"Contraprova com callback atrasado; PCM bloqueado e ACK preservado";nao_iniciada;;
+V3-05;P1;C3b;sonnet;medium;V3-04;EQ recuperável;"Referência suficiente persistida; zero envio sem retorno demonstrável";nao_iniciada;;
+V3-06;P1;U0;sonnet;low;V3-00;Base de UI e navegação;Nomes/rotas, tema preservado, contraste e gates;nao_iniciada;;
+V3-07;P1;U1;sonnet;low;V3-03,V3-06;Home;"Viagem e qualidade legíveis; marca e atalho preservados";nao_iniciada;;
+V3-08;P1;U1;sonnet;low;V3-06,V3-07;Viagens e computador original;Qualidade em dois eixos, histórico direto, fontes separadas;nao_iniciada;;
+V3-09;P1;U2;sonnet;medium;V3-04,V3-06;AA de uso diário;"Conectar respeita preferência; três métricas; sem reconnect por layout";nao_iniciada;;
+V3-10;P1;U3;sonnet;low;V3-06;Ajustes por categoria;Preferências preservadas e gates herdados;nao_iniciada;;
+V3-11;P1;U3;sonnet;low;V3-05,V3-10;Som por fonte;Fonte/processamento honestos e Audio Studio acessível;nao_iniciada;;
+V3-12;P1;Q1;sonnet;low;V3-00;Ferramentas visuais;"Captura PNG na rota de laboratório revisada; canal do piloto u2 verificado ou piloto não adotado; Pixelmatch opcional";nao_iniciada;;
+V3-13;P1;Q2+H1;sonnet+haiku;medium+low;V3-07,V3-08,V3-09,V3-10,V3-11,V3-12;20 cenários API25;"Versão gravada antes do congelamento; capturas atuais, fixtures isoladas, erros tratados";nao_iniciada;;
+V3-14;P1;R;sonnet;medium;V3-01,V3-02,V3-03,V3-04,V3-05,V3-13;Revisão independente;"Diff e imagens revisados; achados classificados/resolvidos";nao_iniciada;;
+V3-15;P1;H1+principal;haiku+opus;low+medium;V3-14;Gates finais;Testes/lint/build/CI final e limites documentados;nao_iniciada;;
+V3-16;P1;principal;opus;medium;V3-15;Arquivar candidato;"Arquivar APKs da versão e SHA já validados; hash, assinatura, ABI, assets e origem; não incrementar versão após gates";nao_iniciada;;
+V3-17;P1;principal;opus;medium;V3-16;Visita e fechamento;Roteiro executável e estado de instalação separado do offline;nao_iniciada;;

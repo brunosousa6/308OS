@@ -1,0 +1,61 @@
+{
+  "schema": "308os.candidate/1",
+  "status": "nao_gerado",
+  "version_name": null,
+  "version_code": null,
+  "code_sha": null,
+  "worktree_clean": null,
+  "ci": {
+    "run_id": null,
+    "head_sha": null,
+    "status": null,
+    "conclusion": null
+  },
+  "artifacts": [
+    {
+      "flavor": "launcher",
+      "path": null,
+      "sha256": null,
+      "signer_sha256": null,
+      "abi": [],
+      "emu_flag": false,
+      "brand_assets": []
+    },
+    {
+      "flavor": "eval",
+      "path": null,
+      "sha256": null,
+      "signer_sha256": null,
+      "abi": [],
+      "emu_flag": false,
+      "brand_assets": []
+    }
+  ],
+  "validation": {
+    "jvm": null,
+    "python": null,
+    "powershell": null,
+    "lint": null,
+    "api25_ui": null,
+    "api25_sqlite": null,
+    "review": null,
+    "version_code_under_test": null,
+    "code_sha_under_test": null
+  },
+  "install_readiness": {
+    "state": "nao_verificado",
+    "installed_version_confirmed": null,
+    "backup_capability": null,
+    "bootstrap_procedure": null,
+    "blocking_conditions": []
+  },
+  "installed_on_car": false,
+  "field_tests": [],
+  "rollback": {
+    "app": null,
+    "database": null,
+    "known_metadata_loss": null
+  },
+  "version_frozen_before_validation": null,
+  "documentation_sha": null
+}

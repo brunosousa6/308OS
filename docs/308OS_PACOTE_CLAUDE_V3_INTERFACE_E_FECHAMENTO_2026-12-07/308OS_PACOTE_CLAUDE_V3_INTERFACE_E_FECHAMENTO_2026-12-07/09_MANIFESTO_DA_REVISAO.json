@@ -1,0 +1,162 @@
+{
+  "schema": "308os.instruction-package/3",
+  "title": "308 OS — Interface e Fechamento de Confiabilidade V3",
+  "date_local": "2026-12-07",
+  "timezone": "America/Sao_Paulo",
+  "last_remote_verification_utc": "2026-12-07T18:20:19Z",
+  "purpose": "Pacote de instruções para futura execução pelo Claude Code, com trabalho offline no app.",
+  "repository": {
+    "name": "brunosousa6/308OS",
+    "url": "https://github.com/brunosousa6/308OS",
+    "branch": "main",
+    "reviewed_sha": "c3c0155ec207bb8475184ba84f7733df869a63a0",
+    "rule": "Comparar delta e preservar mudanças posteriores; não resetar para a base."
+  },
+  "known_candidate": {
+    "version_name": "0.7.1-alpha",
+    "version_code": 29,
+    "release_code_sha": "8df4afde2146a6eccdc698cade3b628c9d500fac",
+    "installation_status": "Não instalado, segundo handoff e relato; não houve consulta física nesta preparação.",
+    "binary_hashes_independently_recomputed": false
+  },
+  "ci": {
+    "run_id": 47883051690,
+    "head_sha": "c3c0155ec207bb8475184ba84f7733df869a63a0",
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/brunosousa6/308OS/actions/runs/47883051690"
+  },
+  "next_candidate": {
+    "proposed_version_name": "0.8.0-alpha",
+    "proposed_version_code": 30,
+    "condition": "Somente se ainda disponível; usar o próximo versionCode real. Versão gravada antes de capturas/revisão/gates.",
+    "generated_in_this_preparation": false
+  },
+  "scope": {
+    "app": true,
+    "pc": true,
+    "identified_api25_emulator": true,
+    "central_access": false,
+    "rom_changes": false,
+    "can_active_tx_0x8f": false,
+    "swc_new_actions": false,
+    "github_mutations": false
+  },
+  "work_definition": {
+    "task_ids": [
+      "V3-00",
+      "V3-01",
+      "V3-02",
+      "V3-03",
+      "V3-04",
+      "V3-05",
+      "V3-06",
+      "V3-07",
+      "V3-08",
+      "V3-09",
+      "V3-10",
+      "V3-11",
+      "V3-12",
+      "V3-13",
+      "V3-14",
+      "V3-15",
+      "V3-16",
+      "V3-17"
+    ],
+    "visual_case_ids": [
+      "UI-01",
+      "UI-02",
+      "UI-03",
+      "UI-04",
+      "UI-05",
+      "UI-06",
+      "UI-07",
+      "UI-08",
+      "UI-09",
+      "UI-10",
+      "UI-11",
+      "UI-12",
+      "UI-13",
+      "UI-14",
+      "UI-15",
+      "UI-16",
+      "UI-17",
+      "UI-18",
+      "UI-19",
+      "UI-20"
+    ],
+    "agent_briefs": 12,
+    "max_concurrent_subagents": 3,
+    "version_freeze_before": [
+      "V3-13",
+      "V3-14",
+      "V3-15"
+    ],
+    "archive_step": "V3-16",
+    "offline_dependency_rule": "V3-02 com engenharia offline concluída e condição física documentada satisfaz V3-14, sem liberar instalação."
+  },
+  "claude_execution_models": {
+    "principal": "opus/medium",
+    "mechanical_execution": "haiku/low quando suportado",
+    "presentation_and_scripts": "sonnet/low",
+    "persistence_time_lifecycle_and_android_instrumentation": "sonnet/medium",
+    "record": "ID efetivo e esforço solicitado/configurado/observado separados. agent_models.py não comprova sozinho o esforço."
+  },
+  "tools_researched": [
+    {
+      "name": "OpenATX uiautomator2",
+      "version": "3.10.0",
+      "commit": "23714fcc4a26dec6005761709fd87b4d522b4e8c",
+      "license": "MIT",
+      "decision": "Piloto opcional no emulador, condicionado a transporte permitido; não instalado.",
+      "skill_url": "https://github.com/openatx/uiautomator2/blob/23714fcc4a26dec6005761709fd87b4d522b4e8c/skills/uiautomator2/SKILL.md"
+    },
+    {
+      "name": "Pixelmatch",
+      "version": "8.0.0",
+      "commit": "bddb61314b2db3ad7e6f1ec57b38bf2dbae81184",
+      "license": "ISC",
+      "decision": "Opcional no PC com Node já disponível; não instalado."
+    },
+    {
+      "name": "Anthropic frontend-design",
+      "decision": "Referência seletiva; não instalar nem migrar tecnologia."
+    },
+    {
+      "name": "Maestro / Appium UiAutomator2 atual / Roborazzi",
+      "decision": "Não adotar nesta rodada; justificativas e limites no documento 06."
+    }
+  ],
+  "performed_in_preparation": [
+    "Leitura remota de fontes e documentos do repositório no SHA indicado",
+    "Consulta ao resultado do CI publicado",
+    "Pesquisa de fontes oficiais e repositórios externos",
+    "Cálculo sRGB dos pares opacos do tema padrão",
+    "Autoria do pacote e revisão cruzada de consistência",
+    "Verificação de estrutura, hashes e arquivo ZIP antes da entrega"
+  ],
+  "not_performed_in_preparation": [
+    "Mudança no app ou no GitHub",
+    "Compilação de APK",
+    "Execução de testes JVM/Android/Python/PowerShell do aplicativo",
+    "Instalação de ferramenta externa",
+    "Captura nova do app",
+    "Acesso ou instalação na central",
+    "Teste de OBD, CAN, áudio, volante ou Android Auto físico"
+  ],
+  "evidence_files": [
+    "evidencias/github_e_ci.json",
+    "evidencias/contraste_padrao.json",
+    "evidencias/ACHADOS_E_REVISAO_DO_PACOTE.md"
+  ],
+  "source_index": {
+    "reliability": "03_CORRECOES_DE_CONFIABILIDADE.md",
+    "frontend": "04_ESPECIFICACAO_FRONTEND.md",
+    "external_tools": "06_SKILLS_FERRAMENTAS_E_REPOSITORIOS.md"
+  },
+  "integrity": {
+    "hash_list": "SHA256SUMS.txt",
+    "validator": "VALIDAR_PACOTE.py",
+    "meaning": "Detecta inconsistência/alteração dos arquivos do pacote; não é assinatura nem validação do aplicativo."
+  }
+}

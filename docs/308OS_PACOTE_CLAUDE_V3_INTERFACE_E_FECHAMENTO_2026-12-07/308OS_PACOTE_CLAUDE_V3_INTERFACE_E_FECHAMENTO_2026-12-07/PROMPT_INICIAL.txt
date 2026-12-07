@@ -1,0 +1,20 @@
+Execute o pacote 308OS V3 — Interface e Fechamento — que entreguei nesta pasta.
+
+Comece por 00_LEIA_PRIMEIRO.md, 01_INSTRUCOES_MESTRAS.md e 02_AGENTES_E_ESFORCO.md. Recupere o estado real do repositório 308OS e compare com a base c3c0155ec207bb8475184ba84f7733df869a63a0. Preserve avanços posteriores e minhas alterações. O CI dessa base está verde; isso não elimina os defeitos e riscos específicos documentados.
+
+Quero implementação e entrega verificável, não apenas outro planejamento. Siga até concluir todo o trabalho offline permitido: correções da última rodada, interface atualizada, capturas Android reais API25, revisão independente, gates, novo APK candidato identificado e roteiro de visita.
+
+Prioridades:
+1. Fechar a primeira atualização vc27/vc28 sem exigir uma função de backup que só existe no APK novo. Preservar backup consistente ANTES da instalação; verificar autorizações existentes; não contornar guardas. Se faltar operação autorizada, preparar/ensaiar o procedimento concreto e bloquear somente a instalação.
+2. Corrigir o teste de relógio, a renovação de velocidade CAN sem nova evidência, a exceção de EQ sem referência suficiente e provar o gate de suspensão AA entre sessões.
+3. Implementar a especificação de interface: nomes e navegação simples; Home e Minhas viagens legíveis; origem/cobertura claras; Conectar AA respeitando preferência; coluna dividida de três métricas; Ajustes por categorias; Som com fonte e processamento compreensíveis.
+4. Preservar temas/perfis/atalhos, IDs, marca, algoritmos de viagem e regras de acesso existentes. Não trocar framework nem ampliar o escopo para ROM.
+5. Validar 20 cenários no emulador API25 com PNGs atuais, dados de laboratório SIMULADOS e runner de UI separado do ensaio de banco. Mock HTML não aprova a interface Java.
+
+Você é o arquiteto/gestor. Use os papéis e arquivos individuais de agentes do pacote. Opus/medium no principal; Sonnet/low nas tarefas simples de UI/scripts; Sonnet/medium em persistência/tempo/AA/EQ e instrumentação; Haiku/low no inventário e execução mecânica, quando suportado. No máximo 3 subagentes simultâneos, arquivos com dono único, esforços configurados pelo mecanismo real e evidência registrada. Não herdar Opus em todos os agentes.
+
+Use efetivamente RTK, Graphify, Superpowers, Caveman quando exposto e as skills 308os aplicáveis. A pesquisa GitHub já está no documento06: piloto opcional de uiautomator2 com skill oficial no emulador, condicionado ao canal de ADB permitido; Pixelmatch opcional no PC. Se ferramentas adicionais não couberem, continue pela rota de captura do laboratório existente, revisada conforme documento05. Não contornar guardas nem instalar uma coleção de plugins ou alterar configuração global para cumprir a lista.
+
+Execute as ondas e critérios dos documentos03–07. Commit e push conforme a autorização já existente do projeto; preserve APKs e backups anteriores fora do Git. Grave a nova versão antes de congelar código para capturas/revisão/gates; depois arquive os APKs dessa identidade, com manifestos reais. Não instalar na central nesta rodada offline, não enviar CAN 0x8F e não tratar simulação como campo.
+
+Não pare para pedir aprovação de escolhas rotineiras que este pacote já definiu. Se houver um bloqueio real, conclua as frentes independentes e apresente a operação exata, sua evidência, a regra de origem e o mínimo que ainda falta. Termine com resumo simples: o que mudou, o que foi testado, qual candidato existe, o que falta para instalar e o que só o carro pode validar.
