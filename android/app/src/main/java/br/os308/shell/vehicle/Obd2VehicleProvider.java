@@ -106,6 +106,19 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         boolean fruitful = lastReinitAt != SignalBank.NEVER && lastDataAt != SignalBank.NEVER && lastDataAt > lastReinitAt;
         return fruitful ? REINIT_FAST_COOLDOWN_MS : REINIT_COOLDOWN_MS;
     }
+    /**
+     * Campo 2026-12-07 (KWP "A5", carro rodando): depois do reinit a 1ª busca dá UNABLE TO CONNECT (5,5 s) e a seguinte
+     * volta (5/5), mas o recuo de "carro mudo" a adiava ~9 s. Com DATA há até {@link #NO_ECU_RECENT_DATA_MS}, a ECU estava
+     * viva: reprova em {@link #NO_ECU_FAST_RETRY_MS}. Sem DATA recente vale o recuo exponencial (1→10 s).
+     */
+    public static final long NO_ECU_FAST_RETRY_MS = 2000, NO_ECU_RECENT_DATA_MS = 60_000;
+
+    /** Espera após uma passada no_ecu. */
+    public static long noEcuWaitMs(int quietPasses, long nowMs, long lastDataAt) {
+        long backoff = Math.min(1000L << Math.min(Math.max(quietPasses - 1, 0), 4), 10_000L);
+        boolean recent = lastDataAt != SignalBank.NEVER && nowMs >= lastDataAt && nowMs - lastDataAt <= NO_ECU_RECENT_DATA_MS;
+        return recent ? Math.min(backoff, NO_ECU_FAST_RETRY_MS) : backoff;
+    }
     static final long[] REINIT_BACKOFF_MS = {0, 2000, 5000, 10000};
     /** Espera entre tentativas de reconectar o socket (índice = falhas seguidas; o último vale daí em diante). */
     static final long[] RECONNECT_BACKOFF_MS = {1000, 2000, 5000, 10000, 30000};
@@ -376,7 +389,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (sppSlotStuck()) wait = Math.max(wait, STUCK_SLOT_BACKOFF_MS);
             wait = Math.max(wait, link.holdRemaining(clock.nowMs()));   // graça pós-Broken pipe etc.: prazo, não flag
         }
-        else if ("no_ecu".equals(st)) wait = Math.min(1000L << Math.min(Math.max(quietPasses - 1, 0), 4), 10_000L);   // carro mudo: espaça
+        else if ("no_ecu".equals(st)) wait = noEcuWaitMs(quietPasses, clock.nowMs(), lastDataAt);   // carro mudo: espaça (DATA recente: rápido)
         else if ("no_response".equals(st)) wait = 500;
         else if ("standby".equals(st) || "waiting_goc".equals(st) || "call_active".equals(st)) wait = 1000;
         if (!replay && !ready) {   // BLOCKED / espera obrigatória: espaça a espera (5-10 s), sem girar a cada 1 s
