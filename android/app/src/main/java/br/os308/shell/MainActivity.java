@@ -466,12 +466,29 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     public void setAaMode(br.os308.shell.projection.AaMode m) {
         // ré: a câmera tem prioridade absoluta; nenhum pedido de projeção traz a tela Auto enquanto a ré (ou a suspensão do motor) vale
         EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
-        if (m != br.os308.shell.projection.AaMode.MINIMIZED && (reverseConfirmed || (emb != null && emb.isSuspended()))) return;
+        br.os308.shell.widget.AaModeGate.Decision d = br.os308.shell.widget.AaModeGate.check(m, reverseConfirmed, emb != null && emb.isSuspended());
+        if (!d.allowed) {   // AA-01: nunca silencioso; o modo atual não muda (os controles seguem mostrando o modo real)
+            aaBlockReason = d.reason;
+            android.widget.Toast.makeText(this, d.reason, android.widget.Toast.LENGTH_SHORT).show();
+            if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();
+            return;
+        }
+        aaBlockReason = null;
         br.os308.shell.projection.AaModeController.get().setMode(m);
         applyAaStrategy();
         if (m == br.os308.shell.projection.AaMode.MINIMIZED) { if ("auto".equals(currentKey)) show("home"); }
         else if (!"auto".equals(currentKey)) show("auto");
         else if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();   // já na Auto: novo layout
+    }
+
+    private String aaBlockReason;
+
+    /** Motivo visível do último pedido de modo bloqueado (ré/suspensão); null quando não há bloqueio vigente. Some sozinho ao acabar. */
+    public String aaBlockNote() {
+        if (aaBlockReason == null) return null;
+        EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
+        if (!br.os308.shell.widget.AaModeGate.stillBlocked(reverseConfirmed, emb != null && emb.isSuspended())) aaBlockReason = null;
+        return aaBlockReason;
     }
 
     /** Projeção do AA em tela cheia: sem barras do Shell (as do sistema já ficam sempre escondidas). */

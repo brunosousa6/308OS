@@ -32,6 +32,7 @@ import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.AaSurfaceView;
+import br.os308.shell.widget.AaModeGate;
 import br.os308.shell.widget.AaTripColumn;
 
 /**
@@ -55,6 +56,8 @@ public final class AutoScreen extends Screen {
     private AaTripColumn tripCol;
     private LinearLayout liveRow, modeRow;
     private final List<TextView> modeChips = new ArrayList<>();
+    private final List<TextView> nowChips = new ArrayList<>();   // mudar o modo AGORA (sessão viva)
+    private TextView modeNow;
     private AaMode aaShown;            // modo hoje desenhado (null = sem projeção visível)
     private boolean aaWaitingLayout;
     private long lastTripMs;
@@ -188,7 +191,7 @@ public final class AutoScreen extends Screen {
         main.addView(actions, ui.matchW());
 
         // 0.6.0: modo do Android Auto (vale ao iniciar cada sessão; padrão Minimizado) + Dividir/Abrir com a sessão viva e minimizada
-        main.addView(ui.label("Modo do Android Auto ao conectar"), ui.margins(ui.matchW(), 0, 10, 0, 4));
+        main.addView(ui.label("Preferência para a PRÓXIMA conexão (não muda a sessão atual)"), ui.margins(ui.matchW(), 0, 10, 0, 4));
         modeRow = ui.row();
         String[][] modes = {{"Minimizado", AaMode.MINIMIZED.id}, {"Dividido", AaMode.SPLIT.id}, {"Tela cheia", AaMode.FULL.id}};
         for (String[] m : modes) {
@@ -200,14 +203,22 @@ public final class AutoScreen extends Screen {
             modeRow.addView(t, ui.margins(Ui.weight(1), modeChips.size() == 1 ? 0 : 8, 0, 0, 0));
         }
         main.addView(modeRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        // AA-01: "mudar AGORA" (sessão viva): Minimizar / Dividir / Tela cheia, o modo atual destacado; o motivo de um bloqueio fica visível
+        modeNow = ui.label("");
+        modeNow.setVisibility(View.GONE);
+        main.addView(modeNow, ui.margins(ui.matchW(), 0, 8, 0, 0));
         liveRow = ui.row();
-        TextView lvSplit = ui.button("Dividir", false, v -> host.setAaMode(AaMode.SPLIT));
-        TextView lvOpen = ui.button("Abrir projeção", true, v -> host.setAaMode(AaMode.FULL));
-        for (TextView b : new TextView[] {lvSplit, lvOpen}) { b.setTextSize(16); b.setMinHeight(ui.dp(48)); }
-        liveRow.addView(lvSplit, Ui.weight(1));
-        liveRow.addView(lvOpen, ui.margins(Ui.weight(1), 8, 0, 0, 0));
+        String[][] nowModes = {{"Minimizar", AaMode.MINIMIZED.id}, {"Dividir", AaMode.SPLIT.id}, {"Tela cheia", AaMode.FULL.id}};
+        for (String[] nm : nowModes) {
+            TextView b = ui.button(nm[0], false, v -> host.setAaMode(AaMode.fromId(nm[1])));
+            b.setTag(nm[1]);
+            b.setTextSize(16);
+            b.setMinHeight(ui.dp(48));
+            nowChips.add(b);
+            liveRow.addView(b, ui.margins(Ui.weight(1), nowChips.size() == 1 ? 0 : 8, 0, 0, 0));
+        }
         liveRow.setVisibility(View.GONE);
-        main.addView(liveRow, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 8, 0, 0));
+        main.addView(liveRow, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 4, 0, 0));
 
         // Só com o Open Headunit ativo: comandos da API de automação dele (ADR-015, Etapa A)
         ohuRow = ui.row();
@@ -302,7 +313,17 @@ public final class AutoScreen extends Screen {
             t.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
             t.setTextColor(on ? ui.p.accentText : ui.p.text);
         }
-        liveRow.setVisibility(emb != null && emb.sessionLive() && ctl.mode() == AaMode.MINIMIZED ? View.VISIBLE : View.GONE);
+        boolean live = emb != null && emb.sessionLive();
+        liveRow.setVisibility(live ? View.VISIBLE : View.GONE);
+        String block = host.aaBlockNote();
+        modeNow.setVisibility(live || block != null ? View.VISIBLE : View.GONE);
+        modeNow.setText(AaModeGate.modeLine(ctl.mode(), ctl.pref()) + (block == null ? "" : "\n" + block));
+        modeNow.setTextColor(block == null ? ui.p.textDim : ui.p.warn);
+        for (TextView t : nowChips) {
+            boolean on = ctl.mode().id.equals(t.getTag());   // modo REAL (um pedido bloqueado não o altera)
+            t.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
+            t.setTextColor(on ? ui.p.accentText : ui.p.text);
+        }
         boolean showAa = emb != null && shown && ctl.surfaceAllowed(emb.wantsSurface(), emb.isSuspended());
         AaMode want = showAa ? ctl.mode() : null;
         aaView.bind(emb);

@@ -29,6 +29,7 @@ import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripSummaries;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.RaiseNote;
+import br.os308.shell.widget.TripPresenter;
 
 /**
  * Viagens do carro: Trip A | Trip B (computador de bordo ORIGINAL da Peugeot, quadros Raise, SOMENTE leitura) | Minha viagem
@@ -410,8 +411,9 @@ public final class HistoryScreen extends Screen {
         v[1].setText(dur(t.durationMs()));
         v[2].setText(dur(t.movingMs));
         v[3].setText(dur(t.stoppedMs));
-        v[4].setText(num(t.avgKmPerL(), 1) + (t.avgKmPerL() != null && t.estimatedL() > 0 ? "~" : ""));
-        v[5].setText(t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + (t.incomplete() ? "*" : "") : "—");
+        TripPresenter.MyTripView pv = TripPresenter.myTrip(t);   // mesma média/litros/marcas da Home e da coluna do AA
+        v[4].setText(pv.avg);
+        v[5].setText(pv.liters);
         v[6].setText(num(t.avgSpeedKmh(), 0));
         v[7].setText(t.cost() == null ? "—" : "R$ " + BoardModel.formatDec(t.cost(), 2));
     }
@@ -436,8 +438,10 @@ public final class HistoryScreen extends Screen {
         curStatus.setText("Gravando desde " + hour(t.startMs) + (ign ? " · ignição confiável" : " · SEM ignição confiável (fim por tempo parado, confiança baixa)")
                 + (t.resumes > 0 ? " · retomada após queda" : ""));
         curStatus.setTextColor(ign ? ui.p.text : ui.p.warn);
-        curQuality.setText("Fonte: " + t.fuelSourceText() + " · " + cov(t) + (t.incomplete() && t.hasFuel() ? " · litros PARCIAIS (*), sem custo" : "")
-                + (t.gapMs > 30_000 ? " · " + dur(t.gapMs) + " sem dado" : "") + (t.avgKmPerL() != null && t.estimatedL() > 0 ? " · ~ = estimado" : ""));
+        TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
+        curQuality.setText("Minha viagem · Fonte: " + t.fuelSourceText() + " · " + cov(t) + " · " + pv.quality + (t.incomplete() && t.hasFuel() ? " · litros PARCIAIS (*), sem custo" : "")
+                + (t.gapMs > 30_000 ? " · " + dur(t.gapMs) + " sem dado" : "") + (pv.estimated ? " · ~ = estimado" : "")
+                + (TripPresenter.savedAge(t, System.currentTimeMillis()).isEmpty() ? "" : " · " + TripPresenter.savedAge(t, System.currentTimeMillis())));
     }
 
     private String fullFmtOf(long ms) {
@@ -521,8 +525,8 @@ public final class HistoryScreen extends Screen {
         tmp.setTime(t.startMs);
         row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km  ·  " + dur(t.durationMs())
                 + "  ·  " + num(t.avgSpeedKmh(), 0) + " km/h", 16, ui.p.text, true), ui.matchW());
-        Double c = t.avgKmPerL();
-        TextView l2 = ui.label("Consumo " + (c == null ? "—" : BoardModel.formatDec(c, 1) + " km/L" + (t.estimatedL() > 0 ? " est." : " medido"))
+        TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
+        TextView l2 = ui.label("Consumo " + (pv.avgUnit.isEmpty() ? "—" : pv.avg + " km/L" + (pv.estimated ? " est." : " medido") + (pv.partial ? " parcial" : "") + (pv.legacy ? " legado" : ""))
                 + "  ·  " + (t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + " L" + (t.incomplete() ? " (parcial)" : "") : "— L") + "  ·  "
                 + (t.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(t.cost(), 2)) + "  ·  " + (t.hasFuel() ? Math.round(100 * t.coverageTotal()) + "% coberto" : "sem combustível"));
         l2.setTextSize(13);

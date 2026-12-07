@@ -127,11 +127,21 @@ public final class AaHomeCard {
         return artist == null || artist.isEmpty() ? title : title + " · " + artist;
     }
 
+    private String notice;
+
+    /** Motivo de um pedido de modo bloqueado (ré/suspensão) a exibir no cartão; null/vazio = nenhum (AA-01). */
+    public void setNotice(String n) { notice = n; }
+
+    /** "conectado · minimizado" ou, com bloqueio vigente, "conectado · minimizado · Bloqueado: ré engatada ..." (função pura). */
+    public static String stateLine(br.os308.shell.projection.AaMode mode, String notice) {
+        return "conectado · " + mode.label() + (notice == null || notice.isEmpty() ? "" : " · " + notice);
+    }
+
     /** Repinta. [subtitle] é o texto de estado de sempre (UsbPhone.embeddedSubtitle). Main thread. */
     public void refresh(String subtitle) {
         boolean on = emb != null && emb.sessionLive();
         if (on != liveShown) { liveShown = on; live.setVisibility(on ? View.VISIBLE : View.GONE); }
-        state.setText(on ? "conectado · " + br.os308.shell.projection.AaModeController.get().mode().label() : subtitle);
+        state.setText(on ? stateLine(br.os308.shell.projection.AaModeController.get().mode(), notice) : subtitle);
         if (!on) return;
         String n = navText(emb.navAction(), emb.navDistance(), emb.navRoad());
         if (!n.equals(lastNav)) { lastNav = n; nav.setText(n); navRow.setVisibility(n.isEmpty() ? View.GONE : View.VISIBLE); }

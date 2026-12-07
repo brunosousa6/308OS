@@ -49,6 +49,9 @@ public final class Prefs implements KeyValueStore.Writable {
     public static final String KEY_AA_TC_VIEW = "aa_tc_view";
     public boolean aaTcMotor() { return "motor".equals(getString(KEY_AA_TC_VIEW, "bordo")); }
     public void setAaTcMotor(boolean motor) { putString(KEY_AA_TC_VIEW, motor ? "motor" : "bordo"); }
+    /** Aba da coluna do AA: "bordo" (computador de bordo, Trip A), "viagem" (Minha viagem) ou "motor" (OBD); outro valor vale "bordo". */
+    public String aaTcView() { String v = getString(KEY_AA_TC_VIEW, "bordo"); return "motor".equals(v) || "viagem".equals(v) ? v : "bordo"; }
+    public void setAaTcView(String v) { putString(KEY_AA_TC_VIEW, "motor".equals(v) || "viagem".equals(v) ? v : "bordo"); }
     /** Chave alternativa (campo): "keep" mantém o foco de vídeo no minimizado; padrão "release". */
     public String aaMinFocus() { return getString(br.os308.shell.projection.AaModeController.KEY_FOCUS, "release"); }
     /** Chave alternativa (campo): "scale" usa letterbox escalado no dividido; padrão "crop". */

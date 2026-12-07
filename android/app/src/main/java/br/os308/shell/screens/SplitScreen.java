@@ -168,7 +168,7 @@ public final class SplitScreen extends Screen {
     public void onVehicle(VehicleSnapshot s) {
         // base única: consumo médio do BoardModel; nível de combustível do CAN, senão do OBD-II (o que houver de real); carroceria do CAN
         VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
-        if (avg != null) avg.setText(br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.AVG).display());
+        if (avg != null) { br.os308.shell.vehicle.BoardModel bm = br.os308.shell.vehicle.BoardFeed.get().model(); br.os308.shell.widget.TripPresenter.Cell c = br.os308.shell.widget.TripPresenter.board(bm.reading(br.os308.shell.vehicle.BoardModel.Metric.AVG), bm.raise()); avg.setText(c.value + (c.mark == br.os308.shell.widget.TripPresenter.Mark.STALE ? " (vencido)" : c.mark == br.os308.shell.widget.TripPresenter.Mark.ESTIMATED ? "~" : "")); }
         if (fuel != null) {
             VehicleSnapshot obd = VehicleApi.get().lastObd();
             Float lvl = bs.fuelLevelPct != null ? bs.fuelLevelPct : (obd != null && obd.simulated == bs.simulated ? obd.fuelLevelPct : null);

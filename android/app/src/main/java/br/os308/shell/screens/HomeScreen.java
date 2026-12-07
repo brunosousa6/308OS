@@ -193,6 +193,9 @@ public final class HomeScreen extends Screen {
 
     private View tripCard;
     private TextView tripState, tripKm, tripDur;
+    private final br.os308.shell.widget.LiveDebounce[] heroLive = {new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000),
+            new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000)};
+    private final String[] heroLast = new String[4];
 
     /** "Minha viagem" na Home (emulador aprovado 2026-12-06): estado, km, duração e Detalhes (abre Carro > Viagens > Viagem atual). */
     private View tripCard() {
@@ -236,11 +239,13 @@ public final class HomeScreen extends Screen {
             tripDur.setText("—");
             return;
         }
-        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs));   // retomada: detalhe na tela Viagens
-        tripState.setTextColor(ui.p.ok);
-        tripKm.setText(br.os308.shell.vehicle.BoardModel.formatDec(t.distKm, 1) + " km");
-        long m = Math.round(t.durationMs() / 60000.0);
-        tripDur.setText(m >= 60 ? (m / 60) + " h " + String.format(java.util.Locale.ROOT, "%02d", m % 60) : m + " min");
+        // mesmo MyTrip em distância, duração e marcas (TripPresenter: igual ao Histórico e à coluna do AA)
+        br.os308.shell.widget.TripPresenter.MyTripView v = br.os308.shell.widget.TripPresenter.myTrip(t);
+        String tag = v.legacy ? " · legado" : v.partial ? " · média parcial" : "";
+        tripState.setText("gravando desde " + String.format(java.util.Locale.ROOT, "%tH:%<tM", t.startMs) + tag);   // retomada: detalhe na tela Viagens
+        tripState.setTextColor(v.legacy || v.partial ? ui.p.warn : ui.p.ok);
+        tripKm.setText(v.distance);
+        tripDur.setText(v.duration);
     }
 
     /**
@@ -306,6 +311,7 @@ public final class HomeScreen extends Screen {
         if (aaCard == null || !shown) return;
         br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
         aaCard.bind(emb);
+        aaCard.setNotice(host.aaBlockNote());   // AA-01: motivo visível do bloqueio por ré/suspensão
         aaCard.refresh(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
         applyAaWeights(aaCard.liveShown());
@@ -366,7 +372,12 @@ public final class HomeScreen extends Screen {
         br.os308.shell.vehicle.MyTrip cur = rec == null ? null : rec.current();
         for (int i = 0; i < 4; i++) {
             String id = ui.theme.heroMetrics.get(i);
-            mv[i].setText("mytrip_avg".equals(id) ? HeroMetrics.myTripAvg(cur) : HeroMetrics.value(id, board, bs, obd, now));
+            String hv = "mytrip_avg".equals(id) ? br.os308.shell.widget.TripPresenter.avgText(cur) : HeroMetrics.value(id, board, bs, obd, now);
+            // histerese: velocidade CAN em cruzeiro cruza o limite de 3 s e volta; "—" só após 2 s contínuos sem dado (só texto)
+            long mono = android.os.SystemClock.elapsedRealtime();
+            boolean has = !"—".equals(hv);
+            if (heroLive[i].update(has, mono)) { if (has) heroLast[i] = hv; else hv = heroLast[i] == null ? hv : heroLast[i]; }
+            mv[i].setText(hv);
         }
         bindTripCard(cur, rec);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);

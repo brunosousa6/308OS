@@ -1,0 +1,155 @@
+package br.os308.shell.widget;
+
+import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.MyTrip;
+import br.os308.shell.vehicle.RaiseTrip;
+
+/**
+ * Apresentação ÚNICA de viagem (UI-01): funções puras (sem android.*) que produzem textos e marcas. Home, Bordo, Histórico e a
+ * coluna do Android Auto chamam isto; o mesmo {@link MyTrip} / {@link BoardModel.Reading} rende o mesmo texto em todas as telas.
+ *
+ * Dois escopos, nunca trocados um pelo outro:
+ * - COMPUTADOR DE BORDO (Trip A/B do Raise, velocidade, instantâneo, autonomia): {@link #board}; vem de {@link BoardModel.Reading}.
+ *   Se o Raise não vale, a leitura de distância/média cai para a estimativa LOCAL do app e o rótulo diz "viagem local", nunca "Trip A".
+ * - MINHA VIAGEM (registro por trajeto do app): {@link #myTrip}; distância, média, duração e litros do MESMO {@link MyTrip}.
+ *
+ * Marcas (sufixos do valor): "~" = estimada pelo OBD (nunca vira "medida" por cobertura 100%); "*" = parcial (cobertura abaixo
+ * do mínimo; a média vale só para parte da viagem). Legado = registro anterior ao TRIP-01 (cobertura por tempo desconhecida).
+ */
+public final class TripPresenter {
+    private TripPresenter() { }
+
+    public enum Mark { OK, ESTIMATED, STALE, PARTIAL, LEGACY, UNAVAILABLE, SIMULATED }
+
+    // ---------------------------------------------------------------- computador de bordo
+
+    /** Uma leitura do computador de bordo pronta para exibir. */
+    public static final class Cell {
+        public final String value, unit, tag;
+        public final Mark mark;
+        Cell(String value, String unit, String tag, Mark mark) { this.value = value; this.unit = unit; this.tag = tag; this.mark = mark; }
+        /** "11,8 km/L" ou "—". */
+        public String text() { return unit.isEmpty() ? value : value + " " + unit; }
+        /** Vencido ou sem dado: o número não deve parecer atual. */
+        public boolean dim() { return mark == Mark.STALE || mark == Mark.UNAVAILABLE; }
+    }
+
+    /** Escopo da leitura: "Trip A" (Raise), "viagem local" (estimativa do app) ou "" (métrica instantânea/painel). */
+    public static String scopeOf(BoardModel.Reading r) {
+        if (r.metric != BoardModel.Metric.TRIP && r.metric != BoardModel.Metric.AVG) return "";
+        if (r.origin == BoardModel.Origin.RAISE) return "Trip A";
+        if (r.origin == BoardModel.Origin.ESTIMATED || r.estimated) return "viagem local";
+        return "";
+    }
+
+    /** Rótulo da linha: "Distância · Trip A" / "Média · viagem local"; demais métricas mantêm o rótulo do modelo. */
+    public static String boardName(BoardModel.Reading r) {
+        String sc = scopeOf(r);
+        if (r.metric == BoardModel.Metric.TRIP) return sc.isEmpty() ? "Distância" : "Distância · " + sc;
+        if (r.metric == BoardModel.Metric.AVG) return sc.isEmpty() ? "Consumo médio" : "Consumo médio · " + sc;
+        return r.metric.label;
+    }
+
+    /** Etiqueta curta (cabe na coluna do AA): "SIMULADO", "Trip A · vencido há 2 min", "estimado", "sem dado", "". */
+    public static Cell board(BoardModel.Reading r, RaiseTrip rt) {
+        String value = r.display(), unit = r.unit();
+        String sc = scopeOf(r);
+        String pre = sc.isEmpty() ? "" : sc + " · ";
+        if (r.isSimulated()) return new Cell(value, unit, "SIMULADO" + (r.state == BoardModel.State.STALE ? " · vencido há " + BoardModel.ageText(r.ageMs) : ""), Mark.SIMULATED);
+        if (r.value == null || r.state == BoardModel.State.MISSING) return new Cell("—", "", pre + "sem dado", Mark.UNAVAILABLE);
+        if (r.state == BoardModel.State.STALE) {
+            String restored = restoredNote(r, rt);
+            return new Cell(value, unit, pre + (restored != null ? restored : "vencido há " + BoardModel.ageText(r.ageMs)), Mark.STALE);
+        }
+        if (r.estimated) return new Cell(value, unit, pre + "estimado", Mark.ESTIMATED);
+        return new Cell(value, unit, sc, Mark.OK);
+    }
+
+    private static String restoredNote(BoardModel.Reading r, RaiseTrip rt) {
+        RaiseTrip.Item it = RaiseNote.item(rt, r.metric);
+        if (it == null || r.origin != BoardModel.Origin.RAISE) return null;
+        return RaiseNote.stateText(it);   // "restaurado há X" ou "vencido há X"
+    }
+
+    // ---------------------------------------------------------------- Minha viagem
+
+    /** Visão de UMA viagem do registro do app: todos os campos do mesmo objeto (mesmo id/intervalo). */
+    public static final class MyTripView {
+        public final String id;
+        public final String distance;     // "12,3 km"
+        public final String duration;     // "1h05" / "12 min"
+        public final String avg;          // "9,8~*" ou "—"
+        public final String avgUnit;      // "km/L" ou ""
+        public final String liters;       // "1,25*" ou "—"
+        public final String quality;      // "estimada · parcial", "medida · completa", "legado"...
+        public final String coverage;     // "cobertura 92% (tempo 88%)"
+        public final Mark avgMark;
+        public final boolean estimated, partial, legacy;
+        MyTripView(String id, String distance, String duration, String avg, String avgUnit, String liters, String quality, String coverage,
+                   Mark avgMark, boolean estimated, boolean partial, boolean legacy) {
+            this.id = id; this.distance = distance; this.duration = duration; this.avg = avg; this.avgUnit = avgUnit; this.liters = liters;
+            this.quality = quality; this.coverage = coverage; this.avgMark = avgMark; this.estimated = estimated; this.partial = partial; this.legacy = legacy;
+        }
+        /** Linha única "12,3 km · média 9,8~* km/L · 1h05" (histórico/AA/Home): sempre os três do mesmo id. */
+        public String summary() { return distance + " · média " + avg + (avgUnit.isEmpty() ? "" : " " + avgUnit) + " · " + duration; }
+    }
+
+    /** Fornece a visão; null para "sem viagem". */
+    public static MyTripView myTrip(MyTrip t) {
+        if (t == null) return null;
+        Double a = t.avgKmPerL();
+        boolean usable = a != null && !a.isNaN() && !a.isInfinite() && a > 0;
+        MyTrip.FuelBasis fb = t.fuelBasis();
+        boolean est = fb == MyTrip.FuelBasis.ESTIMATED || fb == MyTrip.FuelBasis.MIXED;
+        boolean partial = usable && t.avgIsPartial();
+        boolean legacy = t.legacyFuel();
+        String avg = !usable ? "—" : BoardModel.formatDec(a, 1) + (est ? "~" : "") + (partial ? "*" : "");
+        Mark m = !usable ? Mark.UNAVAILABLE : legacy ? Mark.LEGACY : partial ? Mark.PARTIAL : est ? Mark.ESTIMATED : Mark.OK;
+        String liters = t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + (t.incomplete() ? "*" : "") : "—";
+        return new MyTripView(t.id, BoardModel.formatDec(t.distKm, 1) + " km", duration(t.durationMs()), avg, usable ? "km/L" : "", liters,
+                quality(t, usable, est, partial, legacy), coverage(t), m, est, partial, legacy);
+    }
+
+    /** Qualidade em palavras, mesma em todas as telas. */
+    static String quality(MyTrip t, boolean usable, boolean est, boolean partial, boolean legacy) {
+        if (!t.hasFuel()) return "sem dado de combustível" + (legacy ? " · legado" : "");
+        StringBuilder sb = new StringBuilder();
+        MyTrip.FuelBasis fb = t.fuelBasis();
+        sb.append(fb == MyTrip.FuelBasis.MIXED ? "medida + estimada" : est ? "estimada" : "medida");
+        if (!usable) sb.append(" · sem média (menos de ").append((int) MyTrip.MIN_FUEL_KM).append(" km com litros)");
+        else if (legacy) sb.append(partial ? " · parcial" : "");   // legado nunca é "completa"
+        else sb.append(partial ? " · parcial" : " · completa");
+        if (legacy) sb.append(" · legado (cobertura desconhecida)");
+        return sb.toString();
+    }
+
+    /** "cobertura 92% da distância · 88% do tempo" (tempo só em registros novos). */
+    public static String coverage(MyTrip t) {
+        if (!t.hasFuel()) return "sem dado de combustível";
+        String d = "cobertura " + Math.round(100 * t.coverageTotal()) + "% da distância";
+        return t.legacyFuel() ? d : d + " · " + Math.round(100 * t.coverageTime()) + "% do tempo";
+    }
+
+    /**
+     * Pronto para o estado "estimado" da velocidade retida (campo retainedMs do MyTrip, ainda não existe): sufixo de qualidade
+     * " · inclui 3 min de velocidade estimada"; "" sem retenção. Cabe ao chamador passar o valor quando o contrato chegar.
+     */
+    public static String retainedNote(long retainedMs) {
+        return retainedMs <= 0 ? "" : " · inclui " + duration(retainedMs) + " de velocidade estimada";
+    }
+
+    /** Valor da média para a Home ("9,8~*" / "—"), idêntico ao dos demais. */
+    public static String avgText(MyTrip t) { MyTripView v = myTrip(t); return v == null ? "—" : v.avg; }
+
+    /** "1h05" / "12 min" (função pura). */
+    public static String duration(long ms) {
+        long m = Math.max(ms, 0L) / 60000L;
+        return m >= 60 ? (m / 60) + "h" + (m % 60 < 10 ? "0" : "") + (m % 60) : m + " min";
+    }
+
+    /** Idade do último registro salvo (checkpoint; relógio civil) ou "" sem checkpoint. Não é a idade do dado ao vivo. */
+    public static String savedAge(MyTrip t, long nowWallMs) {
+        if (t == null || t.checkpointMs <= 0 || nowWallMs < t.checkpointMs) return "";
+        return "salvo há " + BoardModel.ageText(nowWallMs - t.checkpointMs);
+    }
+}
