@@ -365,7 +365,8 @@ public final class HistoryScreen extends Screen {
         curQuality.setText("Base do consumo: " + pv.fuelBasis + "  ·  Cobertura: " + pv.coverageState
                 + (pv.avgUnit.isEmpty() ? "  ·  Média indisponível" : "")
                 + (t.hasFuel() && !t.fuelComplete() ? "  ·  litros parciais; custo indisponível" : "")
-                + (pv.estimated ? "  ·  ~ = estimado" : ""));
+                + (pv.estimated ? "  ·  ~ = estimado" : "")
+                + (pv.retention.isEmpty() ? "" : "\n" + pv.retention));
     }
 
     private String fullFmtOf(long ms) {

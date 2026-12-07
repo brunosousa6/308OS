@@ -58,7 +58,7 @@ function Test-EmulatorSerial([string]$Candidate, [int]$ExpectedPort) {
 function Test-CaptureApi([string]$Sdk) { return ($Sdk -eq '25') }
 function Assert-Emulator {
   if ($Capture -and -not $script:CaptureSerialProvided) { throw '-Capture exige -Serial explícito' }
-  if (-not (Test-EmulatorSerial $script:RequestedSerial $Port) -or $Serial -ne "emulator-$Port") { throw 'recusado: serial explícito deve corresponder a emulator-<porta par 5554-5682>' }
+  if ($script:CaptureSerialProvided -and -not (Test-EmulatorSerial $script:RequestedSerial $Port)) { throw 'recusado: serial explícito deve corresponder a emulator-<porta par 5554-5682>' }
   if ($DryRun) { return }
   foreach ($prop in 'ro.product.device','ro.hardware') {
     $value = (& $Adb -s $Serial shell getprop $prop 2>&1 | Out-String).Trim()
@@ -92,7 +92,7 @@ function Resolve-CapturePath([string]$RootPath, [string]$RelativePath) {
 }
 function Get-PngInfo([byte[]]$Bytes) {
   $sig = [byte[]](137,80,78,71,13,10,26,10)
-  if ($Bytes.Length -lt 24 -or -not [Convert]::ToHexString($Bytes[0..7]).Equals([Convert]::ToHexString($sig))) { throw 'captura inválida: assinatura PNG ausente' }
+  if ($Bytes.Length -lt 24 -or [BitConverter]::ToString($Bytes, 0, 8) -cne [BitConverter]::ToString($sig)) { throw 'captura inválida: assinatura PNG ausente' }
   if ([Text.Encoding]::ASCII.GetString($Bytes, 12, 4) -ne 'IHDR') { throw 'captura inválida: IHDR ausente' }
   $w = [uint32]([uint32]$Bytes[16] * 16777216 + [uint32]$Bytes[17] * 65536 + [uint32]$Bytes[18] * 256 + [uint32]$Bytes[19])
   $h = [uint32]([uint32]$Bytes[20] * 16777216 + [uint32]$Bytes[21] * 65536 + [uint32]$Bytes[22] * 256 + [uint32]$Bytes[23])
@@ -177,7 +177,6 @@ if ($Apply) {
 }
 
 if ($Capture) {
-  if ($Create -or $Start -or $Apply -or $Check -or $DryRun) { throw '-Capture é uma operação isolada; não combinar com outras operações ou -DryRun' }
   if (-not $Output) { throw '-Capture requer -Output em diagnostics/ui_v3/ ou diagnostics/ui_v4/' }
   Assert-Emulator
   $dest = Resolve-CapturePath $Root $Output
@@ -192,15 +191,17 @@ if ($Capture) {
     if ($Variant) { $argsVisual += @('-e', 'variant', $Variant) }
     $argsVisual += 'br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation'
     $result = & $Adb -s $Serial @argsVisual 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) { throw "instrumentação ADB falhou: $result" }
+    $instrumentExit = $LASTEXITCODE
     Set-Content -LiteralPath ([IO.Path]::ChangeExtension($dest, 'log')) -Encoding utf8 -Value $result
+    if ($instrumentExit -ne 0) { throw "instrumentação ADB falhou: $result" }
     $runnerPassed = $result -match 'V4VISUAL fails=0'
     if ($result -notmatch 'PASS  captura Android 1024x600') { throw "runner não gerou PNG: $result" }
     $command = @('exec-out', 'run-as', 'br.os308.shell.eval', 'cat', "cache/v4-visual-$shot.png")
   }
   try {
     $psi = [Diagnostics.ProcessStartInfo]::new(); $psi.FileName = $Adb; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-    foreach ($arg in (@('-s', $Serial) + $command)) { [void]$psi.ArgumentList.Add($arg) }
+    # These tokens are fixed or validated serial/shot values without spaces.
+    $psi.Arguments = (@('-s', $Serial) + $command) -join ' '
     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $proc = [Diagnostics.Process]::new(); $proc.StartInfo = $psi
     if (-not $proc.Start()) { throw 'não foi possível iniciar adb para captura' }
@@ -214,7 +215,10 @@ if ($Capture) {
     Move-Item -LiteralPath $part -Destination $dest
     $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
     Write-Output ([pscustomobject]@{ path = $dest; serial = $Serial; width = $png.Width; height = $png.Height; density = 160; api = 25; bytes = $bytes.Length; sha256 = $hash; scenario = $VisualCase; variant = $Variant; runner_passed = $runnerPassed } | ConvertTo-Json -Compress)
-  } finally { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+  } finally {
+    Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+    if ($VisualCase) { Invoke-Emu @('shell', 'run-as', 'br.os308.shell.eval', 'rm', "cache/v4-visual-$shot.png") | Out-Null }
+  }
 }
 if ($Check) {
   Connect-Emu

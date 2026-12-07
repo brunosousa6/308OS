@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-07 · V4, QA visual e backup legado
+
+20 cenários no API 25 com fixtures, 25 verificações de backup legado no API 25 e 53 testes de backup no PC. Correções visuais entram na vc31. O WAL mudou durante a amostra física da vc27, mantendo o gate de atualização fechado. [Relatório V4](docs/plans/v4/RELATORIO_FINAL.md).
+
 ### 2026-12-07 · V4 retomada em paralelo
 
 Base publicada `2cbad96` com CI verde. A3 executa QA API25 e A4 ensaia o backup legado offline. Após a abertura da porta ADB, a vc27 foi confirmada na central. [Relatório V4](docs/plans/v4/RELATORIO_FINAL.md).

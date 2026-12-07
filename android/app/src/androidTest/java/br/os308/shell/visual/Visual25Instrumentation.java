@@ -19,6 +19,7 @@ import java.io.FileOutputStream;
 
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Profiles;
+import br.os308.shell.core.Shortcuts;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.ThemeStore;
 
@@ -37,7 +38,8 @@ public final class Visual25Instrumentation extends Instrumentation {
             "UI-11", "UI-12", "UI-13", "UI-14", "UI-15", "UI-16", "UI-17", "UI-18", "UI-19", "UI-20"
     };
     private static final String[] SAVED = {
-            "theme", "theme_global", "json", "json_global", "projection", "aa_mode", "aa_inverted", "aa_view", "drive"
+            "theme", "theme_global", "json", "json_global", "shortcuts", "drive_block",
+            "projection", "aa_mode", "aa_inverted", "aa_view", "drive"
     };
 
     private StringBuilder out;
@@ -69,7 +71,7 @@ public final class Visual25Instrumentation extends Instrumentation {
                 if (s == null) throw new IllegalArgumentException("case ausente/desconhecido; use UI-01..UI-20 ou cleanup");
                 String shot = arguments.getString("shot");
                 if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
-                if (getContext().getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
                     throw new IllegalStateException("snapshot pendente; execute case=cleanup");
                 }
                 try {
@@ -84,7 +86,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             }
         } catch (Throwable t) {
             failed = true;
-            out.append("FAIL  ").append(t.getClass().getSimpleName()).append(": ").append(t.getMessage()).append('\n');
+            out.append("FAIL  ").append(android.util.Log.getStackTraceString(t)).append('\n');
         }
         Bundle result = new Bundle();
         result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V4VISUAL fails=" + (failed ? 1 : 0) + "\n" + out);
@@ -92,39 +94,43 @@ public final class Visual25Instrumentation extends Instrumentation {
     }
 
     private void prepareTheme(Context target, Scenario s) throws Exception {
-        SharedPreferences backup = getContext().getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE);
+        SharedPreferences backup = target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE);
         if (backup.getBoolean("active", false)) throw new IllegalStateException("snapshot de tema pendente; execute case=cleanup antes de novo caso");
         Prefs prefs = new Prefs(target);
         SharedPreferences raw = target.getSharedPreferences("os308", Context.MODE_PRIVATE);
-        String scopedTheme = Profiles.scoped("theme", prefs.profiles().active().id);
-        String scopedJson = Profiles.scoped("theme_json", prefs.profiles().active().id);
+        String profile = prefs.profiles().active().id;
+        String scopedTheme = Profiles.scoped("theme", profile);
+        String scopedJson = Profiles.scoped("theme_json", profile);
         SharedPreferences.Editor e = backup.edit().clear().putBoolean("active", true);
         saveValue(e, "theme", raw, scopedTheme);
         saveValue(e, "theme_global", raw, "theme");
         saveValue(e, "json", raw, scopedJson);
         saveValue(e, "json_global", raw, "theme_json");
+        saveValue(e, "shortcuts", raw, Profiles.scoped(Shortcuts.KEY, profile));
         saveValue(e, "projection", raw, "projection_backend");
         saveValue(e, "aa_mode", raw, "aa_mode");
         saveValue(e, "aa_inverted", raw, "aa_split_inv");
         saveValue(e, "aa_view", raw, Prefs.KEY_AA_TC_VIEW);
         saveValue(e, "drive", raw, br.os308.shell.core.DriveMode.KEY_MODE);
+        saveValue(e, "drive_block", raw, br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG);
         if (!e.commit()) throw new IllegalStateException("não salvou snapshot das preferências");
 
         prefs.setTheme(s.night ? Prefs.THEME_NIGHT : Prefs.THEME_DAY);
         prefs.setDriveMode(br.os308.shell.core.DriveMode.OFF);
-        ThemeSpec spec = ThemeStore.load(prefs);
+        ThemeSpec spec = s.customTabs ? ThemeSpec.preset("Âmbar") : ThemeSpec.defaults();
         spec.fontScale = s.fontScale;
         if (s.customTabs) {
             spec.tabs.clear();
             spec.tabs.add("home"); spec.tabs.add("trip"); spec.tabs.add("history"); spec.tabs.add("nav"); spec.tabs.add("music");
+            prefs.setShortcuts(java.util.Arrays.asList("s:radio", "s:charts", "s:maint", "s:profiles"));
         }
         ThemeStore.save(prefs, spec);
-        if ("UI-16".equals(s.id)) prefs.setAaMode("minimized");
+        if ("UI-09".equals(s.id) || "UI-16".equals(s.id)) prefs.setAaMode("minimized");
+        if ("UI-13".equals(s.id)) prefs.putBool(br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG, true);
         if (s.auto) {
             prefs.setAaMode(s.full ? "full" : "split");
             prefs.setAaSplitInverted(s.inverted);
             prefs.setAaTcView("viagem");
-            br.os308.shell.projection.ProjectionHub.remember(prefs, br.os308.shell.projection.SimulatedProjection.ID);
         }
     }
 
@@ -188,7 +194,7 @@ public final class Visual25Instrumentation extends Instrumentation {
     }
 
     private void restoreTheme(Context target) {
-        SharedPreferences backup = getContext().getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE);
+        SharedPreferences backup = target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE);
         if (!backup.getBoolean("active", false)) return;
         SharedPreferences raw = target.getSharedPreferences("os308", Context.MODE_PRIVATE);
         SharedPreferences.Editor e = raw.edit();
@@ -226,7 +232,13 @@ public final class Visual25Instrumentation extends Instrumentation {
         SystemClock.sleep(650L);
         if ("UI-06".equals(s.id)) clickVisible(first, "Viagem atual", null);
         if ("UI-05".equals(s.id) || "UI-12".equals(s.id) || "UI-17".equals(s.id)) clickVisible(first, "Histórico", null);
-        if ("UI-13".equals(s.id)) clickVisible(first, "Conexões", null);
+        if ("UI-13".equals(s.id)) {
+            checkedOnMain(() -> verifyDrivingGate((br.os308.shell.MainActivity) first));
+            clickVisible(first, "Conexões", null);
+            pass("Ajustes bloqueados pelo modo condução, abertos após desativá-lo");
+            // The Android Toast confirms the negative guard, then expires before recording the settings screen.
+            SystemClock.sleep(1900L);
+        }
         waitForIdleSync();
         try {
             if (fixture[0] != null) checkedOnMain(() -> fixture[0].verify(first));
@@ -241,12 +253,25 @@ public final class Visual25Instrumentation extends Instrumentation {
         runOnMainSync(() -> {
             View root = first.getWindow().getDecorView();
             viewCount[0] = countViews(root);
-            simBadge[0] = containsText(root, "simulado");
+            simBadge[0] = containsText(root, "simulado") || containsText(root, "simulação");
         });
         if (viewCount[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + viewCount[0]);
         pass("MainActivity de produção renderizada; hierarquia com " + viewCount[0] + " views");
-        if (!simBadge[0] && !s.full) throw new IllegalStateException("selo SIMULADO não encontrado na tela");
-        if (simBadge[0]) pass("selo SIMULADO visível");
+        if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
+        pass("selo de simulação encontrado na hierarquia");
+    }
+
+    private static void verifyDrivingGate(br.os308.shell.MainActivity host) {
+        host.show("home");
+        host.prefs().setDriveMode(br.os308.shell.core.DriveMode.ON);
+        host.refreshDriveMode();
+        host.show("settings");
+        if (!host.driveActive() || containsText(host.getWindow().getDecorView(), "aparência")) {
+            throw new IllegalStateException("modo condução não bloqueou Ajustes");
+        }
+        host.prefs().setDriveMode(br.os308.shell.core.DriveMode.OFF);
+        host.refreshDriveMode();
+        host.show("settings");
     }
 
     private void capture(Context target, String shot) throws Exception {
@@ -331,7 +356,8 @@ public final class Visual25Instrumentation extends Instrumentation {
                     case "UI-14": screen = "eq"; break;
                     default: return null;
                 }
-                boolean night = "UI-02".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
+                boolean night = "UI-02".equals(id) || "UI-04".equals(id) || "UI-06".equals(id) || "UI-08".equals(id)
+                        || "UI-09".equals(id) || "UI-10".equals(id)
                         || "UI-11".equals(id) || "UI-15".equals(id) || "UI-16".equals(id) || "UI-17".equals(id);
                 float scale = "UI-06".equals(id) || "UI-09".equals(id) || "UI-10".equals(id) || "UI-11".equals(id)
                         || "UI-12".equals(id) || "UI-13".equals(id) || "UI-14".equals(id) || "UI-15".equals(id)

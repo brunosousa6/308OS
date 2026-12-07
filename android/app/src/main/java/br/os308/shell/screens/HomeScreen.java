@@ -152,18 +152,20 @@ public final class HomeScreen extends Screen {
 
         // ---- cartões da direita, na ordem do tema
         music = new MusicCard(ui, false, true);
+        music.view.setPadding(music.view.getPaddingLeft(), ui.dp(8), music.view.getPaddingRight(), ui.dp(8));
         LinearLayout right = ui.col();
         cards = right;
         boolean first = true;
         for (String id : th.homeCards) {
             View card = "nav".equals(id) ? (navCardView = navCard()) : "media".equals(id) ? music.view : autoCard();
-            float w = "nav".equals(id) ? 0.95f : "media".equals(id) ? 1.4f : 0.55f;   // mídia precisa caber os botões (>=48 dp) a 1024x600; o cartão do AA cresce com a sessão (applyAaWeights)
+            float w = "nav".equals(id) ? 0.8f : "media".equals(id) ? 1.4f : 0.7f;
             LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
             right.addView(card, lp);
             first = false;
         }
         tripCard = tripCard();
-        right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(92)), 0, 10, 0, 0));
+        int tripHeight = ui.dp(92 * Math.max(1f, th.fontScale));
+        right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, tripHeight), 0, 10, 0, 0));
         strip = ui.row();   // atalhos configuráveis (Ajustes > Atalhos); lista vazia esconde a faixa
         right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(68)), 0, 10, 0, 0));
         refreshShortcuts();
@@ -223,11 +225,11 @@ public final class HomeScreen extends Screen {
         tripDur.setTextSize(16);
         tripDur.setSingleLine(true);
         vals.addView(tripDur);
-        c.addView(vals, ui.margins(new LinearLayout.LayoutParams(ui.dp(104), android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 6, 0, 8, 0));
+        c.addView(vals, ui.margins(ui.wrap(), 6, 0, 8, 0));
         TextView b = ui.button("Detalhes", false, v -> { HistoryScreen.requestCurrent(); host.show("history"); });
         b.setTextSize(15);
         b.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-        c.addView(b, new LinearLayout.LayoutParams(ui.dp(100), ui.dp(48)));
+        c.addView(b, new LinearLayout.LayoutParams(ui.dp(90), ui.dp(48)));
         return c;
     }
 
@@ -271,8 +273,8 @@ public final class HomeScreen extends Screen {
      * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
      */
     private void applyAaWeights(boolean live) {
-        setWeight(aaCard.view(), live ? 1.7f : 0.55f);
-        if (navCardView != null) { setWeight(navCardView, live ? 0f : 0.95f); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
+        setWeight(aaCard.view(), live ? 1.7f : 0.7f);
+        if (navCardView != null) { setWeight(navCardView, live ? 0f : 0.8f); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
         if (music != null) { setWeight(music.view, live ? 0f : 1.4f); music.view.setVisibility(live ? View.GONE : View.VISIBLE); }   // AA ao vivo: a mídia já está no cartão do AA (emulador aprovado)
     }
 

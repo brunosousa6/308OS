@@ -2,6 +2,7 @@ package br.os308.shell.visual;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -64,7 +65,8 @@ final class AaRaiseVisualFixture {
     }
 
     static boolean supports(String id) {
-        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-14".equals(id) || "UI-15".equals(id)
+        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
+                || "UI-11".equals(id) || "UI-14".equals(id) || "UI-15".equals(id)
                 || "UI-16".equals(id) || "UI-18".equals(id) || "UI-19".equals(id);
     }
 
@@ -95,7 +97,9 @@ final class AaRaiseVisualFixture {
         switch (id) {
             case "UI-03":
             case "UI-04":
-                if (useDefault) return "UI-04".equals(id) ? "inverted" : "normal";
+            case "UI-10":
+            case "UI-11":
+                if (useDefault) return "UI-11".equals(id) ? "inverted" : "normal";
                 if ("normal".equals(variant) || "inverted".equals(variant)) return variant;
                 break;
             case "UI-14":
@@ -117,7 +121,8 @@ final class AaRaiseVisualFixture {
     }
 
     private boolean isProjection() {
-        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-15".equals(id) || "UI-16".equals(id);
+        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
+                || "UI-11".equals(id) || "UI-15".equals(id) || "UI-16".equals(id);
     }
 
     private void installProjection() {
@@ -174,10 +179,10 @@ final class AaRaiseVisualFixture {
         NwdTripStore isolated = new NwdTripStore(() -> RAISE_CLOCK_MS);
         if ("UI-18".equals(id)) {
             // FD type 34: consumption 8.3 L/100 km, average speed 32 km/h, distance 314 km.
-            putRaise(isolated, "FD083400530020013AEA", RAISE_CLOCK_MS - RAISE_AGE_MS);
+            putRaise(isolated, "FD093400530020013AEB", RAISE_CLOCK_MS - RAISE_AGE_MS);
         } else if ("incomplete".equals(variant)) {
             // FD type 35: invalid consumption and speed sentinels, valid distance 271 km.
-            putRaise(isolated, "FD0835FFFFFFFF010F49", RAISE_CLOCK_MS);
+            putRaise(isolated, "FD0935FFFFFFFF010F4A", RAISE_CLOCK_MS);
         }
         need(isolated.save() == null, "o quadro simulado entrou no formato persistente");
         BoardFeed feed = BoardFeed.get();
@@ -211,9 +216,12 @@ final class AaRaiseVisualFixture {
         switch (id) {
             case "UI-03":
             case "UI-04":
+            case "UI-10":
+            case "UI-11":
             case "UI-15":
                 applyProjection();
                 break;
+            case "UI-09":
             case "UI-16":
                 modes.setMode(AaMode.MINIMIZED);
                 host.applyAaStrategy();
@@ -225,7 +233,6 @@ final class AaRaiseVisualFixture {
             case "UI-14":
                 installAudio();
                 host.show("eq");
-                click("Fonte atual");
                 break;
             default:
                 host.show("tripab");
@@ -267,8 +274,14 @@ final class AaRaiseVisualFixture {
         switch (id) {
             case "UI-03":
             case "UI-04":
+            case "UI-10":
+            case "UI-11":
             case "UI-15":
                 verifyProjection();
+                break;
+            case "UI-09":
+                need(modes.mode() == AaMode.MINIMIZED && projection.sessionLive() && shownSurface(decor()) == null,
+                        "Android Auto minimizado deveria estar ativo sem Surface");
                 break;
             case "UI-16":
                 verifyBlock();
@@ -290,9 +303,8 @@ final class AaRaiseVisualFixture {
         attachBadge(box, AA_LABEL, Gravity.CENTER);
         if ("UI-15".equals(id)) {
             need(modes.mode() == AaMode.FULL && box.getWidth() == root.getWidth(), "modo cheio fora da geometria esperada");
-            TextView split = needText(root, "Dividir", true);
-            TextView min = needText(root, "Minimizar", true);
-            need(split.getHeight() >= 64 && min.getHeight() >= 64, "controles AA abaixo de 64 dp");
+            TextView split = fullControl(root, "Dividir");
+            fullControl(root, "Minimizar");
             int sent = engine.touches;
             tap(box, false);
             need(engine.touches >= sent + 2, "toque sintético da Surface não chegou à costura simulada");
@@ -330,7 +342,7 @@ final class AaRaiseVisualFixture {
         host.show("home");
         needText(decor(), reason, false);
         need(shownSurface(decor()) == null, "bloqueio mostrou uma Surface");
-        attachBadge((ViewGroup) decor(), "SIMULADO · " + (reversing ? "ré" : "chamada"), Gravity.TOP | Gravity.END);
+        attachTopBadge("SIMULADO · " + (reversing ? "ré" : "chamada"));
     }
 
     private void verifyAudio() {
@@ -342,7 +354,7 @@ final class AaRaiseVisualFixture {
         needText(card, "EM USO", true);
         needText(card, "O DSP do app não está nesta rota.", false);
         card.requestRectangleOnScreen(new android.graphics.Rect(0, 0, card.getWidth(), card.getHeight()), true);
-        attachBadge((ViewGroup) decor(), "SIMULADO · " + source, Gravity.TOP | Gravity.END);
+        attachTopBadge("SIMULADO · " + source);
     }
 
     private void verifyRaise() {
@@ -362,7 +374,7 @@ final class AaRaiseVisualFixture {
             need(raise.bKm.state == ("missing".equals(variant) ? BoardModel.State.MISSING : BoardModel.State.LIVE),
                     "ausência e quadro parcial de Trip B foram confundidos");
         }
-        attachBadge((ViewGroup) root, "SIMULADO · Raise", Gravity.TOP | Gravity.END);
+        attachTopBadge("SIMULADO · Raise");
     }
 
     static void cleanup() {
@@ -438,6 +450,11 @@ final class AaRaiseVisualFixture {
         root.addView(badge, size);
     }
 
+    private void attachTopBadge(String label) {
+        attachBadge((ViewGroup) decor(), label, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        badge.setTranslationX(135);
+    }
+
     private View decor() {
         return host.getWindow().getDecorView();
     }
@@ -469,6 +486,28 @@ final class AaRaiseVisualFixture {
         TextView found = text(view, label, exact);
         need(found != null, "texto visível ausente: " + label);
         return found;
+    }
+
+    private static TextView fullControl(View root, String label) {
+        TextView button = visibleFullControl(root, label);
+        need(button != null, "controle AA visível abaixo de 64 dp ou ausente: " + label);
+        return button;
+    }
+
+    private static TextView visibleFullControl(View view, String label) {
+        if (!view.isShown()) return null;
+        if (view instanceof TextView && view.isClickable() && label.contentEquals(((TextView) view).getText())) {
+            Rect bounds = new Rect();
+            if (view.getGlobalVisibleRect(bounds) && bounds.height() >= 64 && bounds.top < 16) return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView button = visibleFullControl(group.getChildAt(i), label);
+                if (button != null) return button;
+            }
+        }
+        return null;
     }
 
     private static TextView text(View view, String label, boolean exact) {

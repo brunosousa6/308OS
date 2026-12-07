@@ -3,12 +3,13 @@
 
 Uso: python tools/prepare_check.py [ARQUIVO|-] [--json]     (sem argumento ou '-': stdin)
 Aceita o involucro `data="..."` do `am broadcast`, ordem livre, campos extras; a 1a ocorrencia de um campo vence.
-Subcomando V3-02: `gate` (ver gate_main): estados transporte/backup/capacidade/instalacao; 4 = timeout do PC.
+Subcomando `gate`: estados transporte/backup/capacidade/instalacao; 4 = timeout de PREPARE ou pull no PC.
 Saidas: 0 = todos os REQUIRED confirmados; 1 = nao confirmado (ausente, timeout, pending ou valor diferente);
         3 = linha ilegivel (vazia, arquivo ausente, sem nenhum campo k=v).
 Nunca trata ausencia/timeout como liberado.
 """
-import hashlib, json, os, re, shutil, sqlite3, sys, tempfile
+import argparse, hashlib, json, os, re, shutil, sqlite3, sys, tempfile
+from pathlib import Path
 
 # copia de TripBackup.REQUIRED (android/.../vehicle/TripBackup.java); tests/test_prepare_check.py confere contra o fonte
 REQUIRED = [("aa", "prepared"), ("usb", "released"), ("audio", "released"), ("obd", "released"), ("trip_backup", "ok"),
@@ -68,22 +69,28 @@ def verify_backup(directory, fields):
     recalculado no PC: formatação de REAL difere entre Java e Python -> não verificado)."""
     why = []
     name = fields.get("trip_file", "")
-    if not name or os.path.basename(name) != name:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.db", name):
         return False, ["trip_file ausente/inválido"]
     src = os.path.join(directory, name)
     if not os.path.isfile(src):
         return False, ["arquivo ausente: " + name]
-    if any(os.path.exists(src + suffix) for suffix in ("-wal", "-shm", "-journal")):
+    if any(os.path.lexists(src + suffix) for suffix in ("-wal", "-shm", "-journal")):
         return False, ["export nativo acompanhado de sidecar SQLite; isolar nova transferência"]
     man = os.path.join(directory, name + ".manifest")
+    if any(os.path.lexists(path + ".part") for path in (src, man)):
+        return False, ["transferência parcial (.part) de banco ou manifesto; isolar nova transferência"]
     if not os.path.isfile(man):
         why.append("manifesto ausente")
     else:
         with open(man, "r", encoding="utf-8", errors="replace") as fh:
             mf = parse(fh.read())
-        for k in ("trip_file", "trip_bytes", "trip_sha256", "trip_n", "trip_closed", "trip_open", "trip_segs",
-                  "trip_ids_sha256", "trip_content_sha256", "trip_integrity", "trip_queue", "trip_coherent", "trip_backup"):
-            if not fields.get(k) or mf.get(k) != fields[k]:
+        required = ("trip_file", "trip_bytes", "trip_sha256", "trip_n", "trip_closed", "trip_open", "trip_segs",
+                    "trip_ids_sha256", "trip_content_sha256", "trip_integrity", "trip_queue", "trip_coherent", "trip_backup")
+        for k in required:
+            if not fields.get(k):
+                why.append("resposta sem " + k)
+        for k in sorted(fields.keys() | mf.keys()):
+            if k.startswith("trip_") and mf.get(k) != fields.get(k):
                 why.append("manifesto != resposta em " + k)
         if not re.fullmatch("[0-9a-f]{64}", fields.get("trip_content_sha256", "")):
             why.append("trip_content_sha256 ausente/inválido")
@@ -95,7 +102,7 @@ def verify_backup(directory, fields):
         if _sha(dst) != fields.get("trip_sha256") or str(os.path.getsize(dst)) != fields.get("trip_bytes"):
             return False, ["sha256 ou tamanho da cópia diverge da resposta"]
         try:
-            con = sqlite3.connect(dst)
+            con = sqlite3.connect(Path(dst).as_uri() + "?mode=ro&immutable=1", uri=True)
             try:
                 ic = con.execute("PRAGMA integrity_check").fetchone()[0]
                 if ic != "ok":
@@ -117,12 +124,12 @@ def verify_backup(directory, fields):
     return not why, why
 
 
-def gate(raw, version_code, backup_dir=None, timed_out=False):
+def gate(raw, version_code, backup_dir=None, timed_out=False, pull_timed_out=False):
     """Quatro estados distintos. instalacao_liberada exige transporte E backup_confirmado (arquivo verificado no PC)."""
     st = {"transporte_liberado": False, "capacidade_ausente": False, "backup_confirmado": False,
           "instalacao_liberada": False, "motivos": [], "exit": EXIT_NOT_CONFIRMED}
     if timed_out:
-        st["motivos"].append("timeout do comando no PC: não confirmado")
+        st["motivos"].append("timeout do PREPARE no PC: não confirmado")
         st["exit"] = EXIT_TIMEOUT
         return st
     f = parse(raw)
@@ -148,6 +155,10 @@ def gate(raw, version_code, backup_dir=None, timed_out=False):
     if miss:
         st["motivos"].append("backup nativo não confirmado: " + ", ".join(miss))
         return st
+    if pull_timed_out:
+        st["motivos"].append("timeout do pull no PC: backup não confirmado")
+        st["exit"] = EXIT_TIMEOUT
+        return st
     if not backup_dir:
         st["motivos"].append("arquivo do backup não verificado no PC (trip_backup=ok do aparelho não basta)")
         return st
@@ -164,24 +175,23 @@ def gate(raw, version_code, backup_dir=None, timed_out=False):
 
 
 def gate_main(args):
-    """gate [ARQUIVO|-] --version-code N [--backup-dir DIR] [--timed-out] [--json]"""
-    def opt(n):
-        return args[args.index(n) + 1] if n in args and args.index(n) + 1 < len(args) else None
-    vc = opt("--version-code")
-    try:
-        vc = int(vc) if vc is not None else None
-    except ValueError:
-        vc = None
-    timed = "--timed-out" in args
-    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--version-code", "--backup-dir"))]
+    parser = argparse.ArgumentParser(prog="prepare_check.py gate", allow_abbrev=False)
+    parser.add_argument("response", nargs="?", default="-")
+    parser.add_argument("--version-code", type=int)
+    parser.add_argument("--backup-dir")
+    timeout = parser.add_mutually_exclusive_group()
+    timeout.add_argument("--timed-out", action="store_true", help="o comando PREPARE expirou no PC")
+    timeout.add_argument("--pull-timed-out", action="store_true", help="a transferência do banco ou manifesto expirou no PC")
+    parser.add_argument("--json", action="store_true")
+    opts = parser.parse_args(args)
     raw = ""
-    if not timed:
+    if not opts.timed_out:
         try:
-            raw = sys.stdin.read() if not pos or pos[0] == "-" else open(pos[0], "r", encoding="utf-8", errors="replace").read()
+            raw = sys.stdin.read() if opts.response == "-" else Path(opts.response).read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             raw = ""
-    st = gate(raw, vc, opt("--backup-dir"), timed)
-    if "--json" in args:
+    st = gate(raw, opts.version_code, opts.backup_dir, opts.timed_out, opts.pull_timed_out)
+    if opts.json:
         print(json.dumps(st, ensure_ascii=False))
     else:
         print(("INSTALACAO LIBERADA" if st["instalacao_liberada"] else "INSTALACAO BLOQUEADA") + " | transporte_liberado=%s backup_confirmado=%s capacidade_ausente=%s | %s"

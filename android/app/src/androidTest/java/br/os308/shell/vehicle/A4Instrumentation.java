@@ -295,6 +295,7 @@ public class A4Instrumentation extends Instrumentation {
                 || ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode != 27) {
             throw new IllegalStateException("v4legacy exige Eval vc27 no emulador API 25");
         }
+        info("SIMULADO simulated=true: viagens sintéticas em bancos descartáveis");
         try {
             String result = legacyBroadcast("PREPARE_UPDATE");
             info("PREPARE_UPDATE: " + result);
@@ -313,10 +314,11 @@ public class A4Instrumentation extends Instrumentation {
             info("CANCEL_UPDATE: " + legacyBroadcast("CANCEL_UPDATE"));
         }
 
-        String source = "v4_writer_lab.db", copy = "v4_copy_lab.db";
+        String source = "v4_writer_lab.db", copy = "v4_copy_lab.db", restored = "v4_restored_lab.db";
         wipe(source);
         wipe(copy);
-        File live = db(source), wal = new File(live + "-wal"), scratch = db(copy);
+        wipe(restored);
+        File live = db(source), wal = new File(live + "-wal"), scratch = db(copy), restore = db(restored);
         try (Vc27Helper helper = new Vc27Helper(source, asset("vc27_schema.sql").trim().split("\n"))) {
             SQLiteDatabase writer = helper.getWritableDatabase();
             info("sqlite=" + scalar(writer, "SELECT sqlite_version()"));
@@ -326,29 +328,47 @@ public class A4Instrumentation extends Instrumentation {
             seg(writer, "v4-1", 0, 1000, 1);
             check(wal.length() > 0, "commits no WAL com escritor aberto");
             copyFile(live, scratch);
-            eq("0", raw(scratch).get("n"), "arquivo principal isolado perdeu a viagem");
-            eq("ok", integrityOfCopy(scratch), "cópia desatualizada ainda tem integridade estrutural");
+            try (SQLiteDatabase onlyMain = SQLiteDatabase.openDatabase(scratch.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                eq("0", scalar(onlyMain, "SELECT COUNT(*) FROM trips"), "arquivo principal isolado perdeu a viagem");
+                eq("ok", scalar(onlyMain, "PRAGMA integrity_check"), "cópia desatualizada ainda tem integridade estrutural");
+            }
             wipe(copy);
             copyFile(live, scratch);
             File copyWal = new File(scratch + "-wal");
             copyFile(wal, copyWal);   // o ensaio controla o único escritor durante esta janela
+            check(java.util.Arrays.equals(fileDigest(live), fileDigest(scratch)), "DB igual durante a pausa controlada");
             check(java.util.Arrays.equals(fileDigest(wal), fileDigest(copyWal)), "WAL igual durante a pausa controlada");
+            copyFile(scratch, restore);
+            copyFile(copyWal, new File(restore + "-wal"));
             trip(writer, "v4-2", 3000, 4000, 1, "LAB", 4000, 0, 2, null, "", 1, "gps", "lab");
             check(!java.util.Arrays.equals(fileDigest(wal), fileDigest(copyWal)), "novo commit muda o hash do WAL");
-            try (SQLiteDatabase saved = SQLiteDatabase.openDatabase(scratch.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
-                eq("1", scalar(saved, "SELECT COUNT(*) FROM trips"), "snapshot da pausa");
+            try (SQLiteDatabase saved = SQLiteDatabase.openDatabase(restore.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                eq("1", scalar(saved, "SELECT COUNT(*) FROM trips"), "restauração da pausa em outro banco");
                 eq("v4-1", scalar(saved, "SELECT id FROM trips"), "ID preservado");
                 eq("1", scalar(saved, "SELECT COUNT(*) FROM trip_segments"), "trecho preservado");
-                eq("ok", scalar(saved, "PRAGMA integrity_check"), "snapshot íntegro no laboratório");
+                eq("ok", scalar(saved, "PRAGMA integrity_check"), "restauração íntegra no laboratório");
+                saved.beginTransaction();
+                try {
+                    saved.delete("trips", null, null);
+                } finally {
+                    saved.endTransaction();   // sem commit
+                }
+                eq("1", scalar(saved, "SELECT COUNT(*) FROM trips"), "rollback no destino descartável");
             }
             eq("2", scalar(writer, "SELECT COUNT(*) FROM trips"), "escritor avançou após snapshot");
-            writer.beginTransaction();
-            try {
-                writer.delete("trips", null, null);
-            } finally {
-                writer.endTransaction();   // sem commit
+            // O escritor faz checkpoint ENTRE as duas leituras sequenciais. O WAL novo só altera trechos.
+            wipe(copy);
+            byte[] originalMain = fileDigest(live);
+            copyFile(live, scratch);
+            eq("0", scalar(writer, "PRAGMA wal_checkpoint(TRUNCATE)"), "checkpoint entre DB e WAL");
+            seg(writer, "v4-2", 0, 3000, 2);
+            copyFile(wal, copyWal);
+            check(!java.util.Arrays.equals(originalMain, fileDigest(live)), "DB mudou entre hash e cópia do WAL");
+            try (SQLiteDatabase mixed = SQLiteDatabase.openDatabase(scratch.getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                eq("ok", scalar(mixed, "PRAGMA integrity_check"), "cópia de gerações diferentes ainda passa integrity_check");
+                eq("0", scalar(mixed, "SELECT COUNT(*) FROM trips"), "cópia mista perdeu os IDs das viagens");
+                eq("2", scalar(mixed, "SELECT COUNT(*) FROM trip_segments"), "cópia mista contém trechos sem viagens");
             }
-            eq("2", scalar(writer, "SELECT COUNT(*) FROM trips"), "rollback da transação de laboratório");
             copyFile(live, scratch);
             try (java.io.RandomAccessFile partial = new java.io.RandomAccessFile(scratch, "rw")) {
                 partial.setLength(scratch.length() / 2);
@@ -357,6 +377,7 @@ public class A4Instrumentation extends Instrumentation {
         } finally {
             wipe(source);
             wipe(copy);
+            wipe(restored);
         }
     }
 

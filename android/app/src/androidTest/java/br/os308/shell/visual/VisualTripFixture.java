@@ -16,6 +16,7 @@ import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripRecorder;
 import br.os308.shell.vehicle.MyTripService;
 import br.os308.shell.vehicle.SqliteTripRepository;
+import br.os308.shell.vehicle.TripDbSchema;
 import br.os308.shell.vehicle.TripHistory;
 import br.os308.shell.vehicle.TripSegment;
 import br.os308.shell.widget.TripPresenter;
@@ -51,6 +52,11 @@ final class VisualTripFixture {
             check(dir.mkdir(), "cache de viagem ocupado; execute case=cleanup antes de semear");
             try {
                 String path = new File(dir, DB_NAME).getAbsolutePath();
+                // Start with an on-disk lab schema. Compatibility of Android's first open / migration is an independent gate.
+                try (SQLiteDatabase sql = SQLiteDatabase.openOrCreateDatabase(path, null)) {
+                    for (String ddl : TripDbSchema.create()) sql.execSQL(ddl);
+                    sql.setVersion(TripDbSchema.VERSION);
+                }
                 SqliteTripRepository db = new SqliteTripRepository(context, path);
                 installedDb = db;
                 db.probe();
@@ -244,7 +250,8 @@ final class VisualTripFixture {
         check(db.listClosed().isEmpty() && db.readError() == null,
                 "histórico de produção deve excluir todos os registros simulados");
         List<MyTrip> rows = lab.listClosed();
-        check(lab.readError() == null && lab.writeError() == null, "fixture saudável tem erro de SQLite");
+        check(lab.readError() == null && lab.writeError() == null,
+                "fixture saudável tem erro de SQLite: leitura=" + lab.readError() + ", gravação=" + lab.writeError());
         switch (state) {
             case COMPLETE:
                 check(rows.isEmpty(), "a fixture atual não deve listar a viagem em andamento");

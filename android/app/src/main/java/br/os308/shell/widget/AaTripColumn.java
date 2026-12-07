@@ -97,6 +97,7 @@ public final class AaTripColumn {
         List<ObdEngineView.Item> motor = view_ == 2 ? ObdEngineView.tcColumn(null, false) : null;
         for (int i = 0; i < cards.length; i++) {
             last[i] = null; lastTag[i] = null; lastLive[i] = null;
+            ui.scaleText(values[i], view_ == 1 ? 28f : 32f);
             boolean visible;
             if (view_ == 2) {
                 int motorIndex = motorRowForDisplay(i);
@@ -133,7 +134,7 @@ public final class AaTripColumn {
                 set(0, "—", why); set(1, "—", "Sem dados de consumo"); set(5, "—", why); return;
             }
             String retention = TripPresenter.retentionShort(trip);
-            set(0, model.distance, (retention.isEmpty() ? "" : retention + " · ") + "Viagem atual");
+            set(0, model.distance, retention.isEmpty() ? "Viagem atual" : retention);
             set(1, model.avg + (model.avgUnit.isEmpty() ? "" : " " + model.avgUnit), model.quality);
             set(5, model.duration, "mesma viagem");
             return;

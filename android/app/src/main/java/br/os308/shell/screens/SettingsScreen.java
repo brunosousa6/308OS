@@ -263,7 +263,7 @@ public final class SettingsScreen extends Screen {
         ScrollView sr = rightScroll = new ScrollView(ui.ctx());
         sr.addView(right);
         columns.addView(sr, Ui.weight(1));
-        root.addView(columns, Ui.weight(1));
+        root.addView(columns, Ui.vweight(1));
         selectCategory(selectedCategory);
         return root;
     }
