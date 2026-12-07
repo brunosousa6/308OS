@@ -405,8 +405,12 @@ public final class BoardModel {
     }
 
     private void promote(Reading[] r, Metric m, RaiseTrip.Item it, boolean allowed) {
-        // experimental (não confirmado) nunca sobrescreve; vencido (STALE, só quadro FD) só ocupa o lugar de leitura que não está ao vivo
-        boolean stale = it.state == State.STALE && it.value != null && m != Metric.INST && r[m.ordinal()].state != State.LIVE;
+        // experimental (não confirmado) nunca sobrescreve; vencido (STALE, só quadro FD) só ocupa o lugar de leitura que não está ao vivo,
+        // salvo distância/média da viagem ESTIMADAS: a viagem local é outra grandeza (persistida, não zera com a Trip A) e não
+        // pode trocar o número do painel só porque o quadro venceu (campo 2026-12-07: 92,1 km local × 68 km da Trip A)
+        Reading cur = r[m.ordinal()];
+        boolean localTrip = (m == Metric.TRIP || m == Metric.AVG) && cur.estimated && cur.origin == Origin.ESTIMATED;
+        boolean stale = it.state == State.STALE && it.value != null && m != Metric.INST && (cur.state != State.LIVE || localTrip);
         if (!allowed || it.experimental || !(it.live() || stale) || !it.unitKnown || !inRange(m, it.value)) return;
         Origin o = it.simulated ? Origin.SIMULATED : Origin.RAISE;
         r[m.ordinal()] = new Reading(m, it.value, o, it.simulated ? Kind.SIM : Kind.OTHER, false, it.live() ? State.LIVE : State.STALE, it.ageMs, null, null);

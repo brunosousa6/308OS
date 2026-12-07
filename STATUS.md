@@ -98,6 +98,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Instalada e HOME:** **0.6.2-alpha (vc 23) com marca** `backups/apk/23_launcher_brand_17c90f94e729.apk` (`17c90f94…9edc`). O `23_launcher_482694394cbf.apk` guardado saiu **sem** `assets/marca`: recompilado no HEAD. PREPARE_UPDATE liberou AA/USB/áudio/OBD em 40 ms; `install -r` 34 s. Rollback: `18_*` (0.5.5).
 - **C-00d:** `mcu_state=1` com motor ligado/andando; ACC→1º DATA não medido (motor já ligado). Start→1º DATA ≈17 s (1ª rodada `SEARCHING…NO DATA` + reinit #1). Em movimento: ok/partial alternando, 1 bloco no_data→reinit→no_ecu de ~22 s.
 - **C-00e:** ATDPN = **A5** (1/3 conexões). **C-00f parcial:** AA reconecta minimizado em **5 s** (antes ~55 s), mídia sem descontinuidades. **C-00g parcial:** `mytrips.db` gravando; **achado:** "Distância da viagem" foi a 92,1 km (trip local) quando o dado do carro venceu, contra 68 km da Trip A.
+- **Corrigido offline em seguida (0.6.3, vc 24, não instalada):** Trip A/média do carro vencidas não são mais trocadas pela viagem local estimada (+1 teste, 1122 JVM verdes). APK `backups/apk/24_launcher_1818bfb88926.apk`; instalar com o carro parado.
 - Teste só passivo depois de ver o carro em movimento. Evidências: `diagnostics/session_20261207_field062/RESULTADOS.md` (fora do Git).
 
 ### 2026-12-06 noite (offline) — 0.5.7, OBD automático, AA em 3 modos, ROM 7.1-0.4, Grupo 1

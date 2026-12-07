@@ -113,6 +113,34 @@ public class RaiseFdTest {
         assertEquals(61.0, m.raise().aKm.value, 0);
     }
 
+    /**
+     * Campo 2026-12-07 07:57: Trip A do carro vencida (carro parado, sem quadro novo) e viagem LOCAL persistida (92,1 km,
+     * outra identidade) ao vivo pela velocidade OBD → o cartão mostrava 92,1 "Estimado" no lugar dos 68 km do painel.
+     * Distância e média de viagem: o original vencido vale mais que a estimativa local (são grandezas diferentes).
+     */
+    @Test public void staleOriginalTripIsNotReplacedByLocalEstimate() {
+        br.os308.shell.FakeMono clk = new br.os308.shell.FakeMono(5_000_000L);
+        NwdTripStore s = new NwdTripStore(clk);
+        s.put(NwdTripFrame.fromLog(L34), clk.nowMs());
+        s.put(NwdTripFrame.fromLog(L34), clk.nowMs());
+        BoardModel m = new BoardModel();
+        m.setRaiseStore(s);
+        assertTrue(m.localTrip().restore("1;92.1;3600000;0;0"));
+        clk.advance(120_000);                                   // quadro FD vencido há 2 min
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 5; i++, now += 1000) {
+            VehicleSnapshot v = new VehicleSnapshot();
+            v.source = "obd2_elm327";
+            v.timestampMs = now;
+            v.speedKmh = 10f;
+            m.update(now, v);
+        }
+        BoardModel.Reading trip = m.reading(BoardModel.Metric.TRIP);
+        assertEquals(BoardModel.Origin.RAISE, trip.origin);
+        assertEquals(BoardModel.State.STALE, trip.state);
+        assertEquals(61.0, trip.value, 0);
+    }
+
     @Test public void storePersistsRealOnly() {
         NwdTripStore s = new NwdTripStore();
         s.put(NwdTripFrame.fromLog(L33), 5000, false);

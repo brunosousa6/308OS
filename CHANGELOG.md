@@ -4,8 +4,12 @@
 
 ## [Não lançado]
 
+## [0.6.3-alpha] — 2026-12-07 manhã (versionCode 24)
+APK: hashes em `backups/apk/24_SHA256SUMS.txt` (launcher com pacote de marca). **Não instalada** (carro em movimento).
+- Carro > Viagem: a distância e a média da Trip A do carro, mesmo vencidas, não são mais trocadas pela viagem local estimada (outra grandeza, persistida). Campo 2026-12-07: o cartão mostrou 92,1 km local no lugar dos 68 km do painel. +1 teste (1122 JVM).
+
 ## [0.6.2-alpha] — 2026-12-06 noite (versionCode 23)
-APK: hashes em `backups/apk/23_SHA256SUMS.txt`. **Não instalada.** Substitui a 0.6.1.
+APK: hashes em `backups/apk/23_SHA256SUMS.txt`. **Instalada em 2026-12-07 07:54** (build com marca `23_launcher_brand_17c90f94e729.apk`). Substitui a 0.6.1.
 - Home volta ao layout aprovado pelo usuário (sem chips OBD); dados OBD extras ficam em Carro > Motor (OBD). Leão e foto real seguem do pacote de marca da central.
 
 ## [0.6.1-alpha] — 2026-12-06 noite (versionCode 22)
