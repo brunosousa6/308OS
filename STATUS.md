@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 · checkpoint V4 offline · candidata local 0.8.0-alpha vc30 conferida · instalação bloqueada
+**Última atualização:** 2026-12-07 · V4 em execução · porta ADB da central inacessível · instalação bloqueada
 
 ---
 
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 · V4 retomada em paralelo
+
+Base publicada `2cbad96` com CI verde. A3 executa QA API25 e A4 ensaia o backup legado offline. O pré-teste TCP de campo não alcançou a porta ADB. [Relatório V4](docs/plans/v4/RELATORIO_FINAL.md).
 
 ### 2026-12-07 · checkpoint V4 offline
 

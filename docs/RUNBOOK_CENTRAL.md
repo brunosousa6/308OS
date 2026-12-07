@@ -2,6 +2,8 @@
 
 **Gatilho:** o usuário escreve algo como **"central ligada/conectada em <IP>"** (ou só "central ligada": usar o último IP, **10.170.112.34** — hotspot do celular, 2026-11-30; antes 192.168.1.127).
 
+> **Portões vigentes na V4.** O coordenador conecta com `scripts/01_connect.ps1`, verifica modelo, API, APK e HOME e usa os coletores protegidos em leitura. O roteiro de instalação e configuração abaixo é histórico. A instalação exige backup consistente conforme a versão instalada, hashes e assinatura conferidos, retorno documentado e autorização específica. Em vc27/28, resposta do PREPARE_UPDATE sem `trip_*` não comprova backup. Com o usuário dirigindo, somente coleta passiva preparada antes da partida. Siga o [relatório V4](plans/v4/RELATORIO_FINAL.md) e o [gate V3-02](plans/v3/V3-02_C1.md).
+
 **Lições da visita de 2026-11-30:**
 - O logcat da central tem só **1 MB por buffer** e a NWD escreve muito: uma volta não fica no buffer. Para dirigir, **gravar no PC** (`adb logcat ... > arquivo`, em segundo plano) e conferir **antes** que a chave `debug_carinfo_log` está `true` nas prefs do app (o usuário liga em Diagnóstico → "Log 308os.carinfo"; sem isso não sai nenhuma linha `308os.carinfo`).
 - `/cache/update.zip` (768 MB, 2021) existe nesta central. **Analisado offline em 2026-11-30** (`docs/recovery/CACHE_UPDATE_ZIP_RE.md`): o recovery da NWD só instala com argumento (`--update_package`/`--update_usb`) vindo de `/usbhost/nwd_update_param.xml` (pendrive), do BCB (misc) ou de `/cache/recovery/command`; sem argumento ele espera 5 s e volta ao Android. O zip sozinho **não** dispara instalação. Passo 8 passa a ser **seguro condicionado** às leituras abaixo — e de **baixo valor por Wi-Fi** (no recovery não há Wi-Fi; o adbd do recovery provavelmente fica `unauthorized` e só por cabo USB). Só fazer com notebook + cabo no carro.
@@ -9,7 +11,7 @@
 - **Desvio registrado:** em 2026-11-30 a coleta de hardware e os toques na tela (`uiautomator`, `input tap`, `am start` da tela da NWD, autorizados pelo usuário) foram feitos com `adb` direto, fora da guarda. Tudo foi leitura ou navegação, mas **daqui em diante a coleta de hardware é só pelo `scripts/12_collect_hw_a10.ps1`** (cat/ls/readlink pela guarda). Navegação de tela continua exigindo pedido explícito do usuário.
 - Coleta de hardware para o A10: `pwsh scripts/12_collect_hw_a10.ps1 -Ip <IP>` (só leitura; ~1 min). Repetir só se mudar algo (ex.: depois de plugar USB para mapear portas).
 - O usuário autorizou o Claude a agir enquanto dirige (coleta passiva e trabalho offline); as proibições abaixo continuam.
-**Roteiro principal vigente: Passo 3f (0.5.x-alpha)**; os passos 0, 1, 2 e 9 continuam valendo; 3b–3e são históricos (superados).
+**Referência histórica de 2026-11-30:** Passo 3f (0.5.x-alpha). Na V4, aplique os portões acima antes de usar os passos históricos.
 O Claude executa este roteiro **na ordem**, sem pedir instruções, e só para nos pontos marcados **[PERGUNTAR]**.
 Base: ADR-010 (ROM alfa), ADR-011 (trilha Android 10), `NEXT_CONNECTION.md` §6b. Atualizado em 2026-11-30.
 
