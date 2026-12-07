@@ -1,5 +1,12 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 tarde (offline) — PACOTE DE ESTABILIZAÇÃO EXECUTADO — LER PRIMEIRO
+- **Candidato pronto, NÃO instalado: 0.7.0-alpha vc 28** (`6ba7db5`) `backups/apk/28_launcher_c95aa9420799.apk` (`28_SHA256SUMS.txt`). Instalada: 0.6.6 vc 27 (confirmar). Mesmo assinante → `install -r`; retorno à vc 27 com `-r -d` (schema SQLite continua 1, colunas aditivas; validar no aparelho).
+- Próxima "central ligada": runbook + **`docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`** (V-01…V-05 + trajeto passivo). ROM fora.
+- Feito: STAB-00, DATA-01, TRIP-01, UI-01, NATIVE-01, AUDIO-01, MEDIA-01, OBD-01, CAN-01 (sonda), AA-01 — corrigidos e testados offline; revisão independente `docs/reviews/REVIEW_20261207_ESTABILIZACAO.md` (0 críticos; 3 importantes corrigidos). Acompanhamento: `docs/plans/ESTABILIZACAO_APP_2026-12-07.md`.
+- Bloqueio por decisão: CAN-02/ADR-018 (consulta 0x8F). `NwdTxGuard` intacto.
+- Hipóteses abertas: causa dos 92,1 × 68 km (rejuvenescimento de velocidade é risco demonstrado, não causa provada); limite de 3 s da velocidade CAN; tick de 1 s do VehicleApi como fonte de lentidão.
+
 ## 2026-12-07 08:20 (campo) — LER PRIMEIRO
 - Central agora na **0.6.6-alpha (vc 27)**: `backups/apk/27_launcher_50171e1f71b2.apk` (com marca). Rollback: `23_launcher_brand_17c90f94e729.apk` (0.6.2; o `23_launcher_482694394cbf.apk` não tem `assets/marca`). Home segue o emulador aprovado; decisão pendente: abas do Carro como no emulador?
 - Feito: C-00d parcial (`mcu_state=1` motor ligado), C-00e 1/3 (A5), C-00f/C-00g parciais. Pendentes: ACC→1º DATA, chamada com OBD (C-00b), AA aberto/dividido, km/L × Trip A. Achado a investigar offline: distância "trip local" 92,1 km × Trip A 68 km. Detalhes: `diagnostics/session_20261207_field062/RESULTADOS.md`.

@@ -3,6 +3,16 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
+
+## [0.7.0-alpha] — 2026-12-07 (versionCode 28) — candidato de estabilização, NÃO instalado
+APK: `backups/apk/28_SHA256SUMS.txt` (launcher `c95aa942…0371`, eval `2c4691ee…c0e3`), commit `6ba7db5`. Roteiro: `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`.
+- **Dados (DATA-01):** idade por sinal; callback de outro campo não rejuvenesce a velocidade; velocidade CAN vale 3 s para integrar (pendente de calibração); OBD recente vence CAN vencido; sem distância com velocidade vencida.
+- **Viagem (TRIP-01):** lacuna de combustível por tempo e distância; parada sem combustível conhecido deixa a viagem parcial (antes podia sair "completa"); velocidade retida ≤30 s contabilizada à parte; colunas novas aditivas (schema continua 1, retorno à vc 27 possível).
+- **Telas (UI-01/AA-01):** apresentação única de viagem em Home/Histórico/Dividido/coluna AA; Trip A/B e Minha viagem rotuladas e nunca trocadas; vencido/estimado/parcial/legado iguais em todas; modo AA agora × próxima conexão; motivo de bloqueio por ré/suspensão.
+- **Painel original (NATIVE-01):** Ajustes → Configurações originais do carro (Hora e data, Menu do carro NWD CAN, Tela e ajustes da central NWD), com reserva declarada e sem abrir tela errada.
+- **Mídia (AUDIO-01/MEDIA-01):** roteador único com origem/destino; chamada observada mesmo com OBD desligado e reenviada ao AA em rebind; referência de EQ nativa persistida; DSP preparado × PCM recente; logger passivo de teclas do volante (sem mapeamento).
+- **OBD (OBD-01):** estados por camada; registro por requisição (64, VIN mascarado). **CAN (CAN-01):** sonda de latência desligada (arquivo-flag `canlat.on`).
+- Ferramentas: `tools/obd_goals.py`, `tools/canlat_report.py`. ADR-018 (consulta ativa) só PROPOSTA.
 - Home: "gravando desde HH:MM" também na viagem retomada (texto cabia cortado).
 
 ## [0.6.6-alpha] — 2026-12-07 manhã (versionCode 27) — INSTALADA 08:18

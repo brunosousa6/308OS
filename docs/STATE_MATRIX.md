@@ -10,6 +10,21 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## Estabilização do app (pacote 2026-12-07) — candidato 0.7.0-alpha vc 28 (NÃO instalado; instalada: 0.6.6 vc 27)
+Estados do pacote: corrigido e testado offline (🟣) · pendente de campo · validado em campo (🟢) · bloqueado por decisão (🔴). Acompanhamento: `docs/plans/ESTABILIZACAO_APP_2026-12-07.md`.
+| Item | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| DATA-01 validade por sinal | 🟣 offline · pendente de campo | `NwdSignalAgeTest`, `TripRetainedSpeedTest` | V-02: medir cadência, calibrar `SPEED_LIMIT_MS` (3 s) |
+| TRIP-01 cobertura de combustível/migração | 🟣 offline · pendente de campo | `TripFuelCoverageTest` (600×1 s parado = parcial) | instalar com backup; conferir migração no aparelho |
+| UI-01 escopos de viagem | 🟣 offline · pendente de campo | `TripPresenterTest` (18) | V-05/trajeto passivo |
+| NATIVE-01 painel original | 🟣 offline · pendente de campo | `NativeSettingsTest`, `docs/research/NATIVE01_PAINEL_ORIGINAL.md` | V-01: identificar "tela superior" |
+| AUDIO-01 referência sonora | 🟣 offline · pendente de campo | `EqReferenceAndActivityTest` | V-01 A/B com bypass |
+| MEDIA-01 roteador/chamada/volante | 🟣 offline · pendente de campo (mapa do volante vazio) | `MediaRouterTest`, `AaCallStateTest`, `KeyEventAdapterTest` | V-04 captura de teclas; chamada real |
+| CAN-01 latência | 🟣 instrumentado; causa **indeterminada** | `CanLatencyProbeTest`, `docs/research/CAN01_MATRIZ_LATENCIA.md` | V-02 tela NWD fechada × aberta |
+| CAN-02 consulta ativa | 🔴 bloqueado por decisão do usuário (0x8F proibido) | `docs/decisions/ADR-018-…-proposta.md` | decisão específica do usuário |
+| OBD-01 por camada | 🟣 offline · medido, ainda experimental | `ObdLayersTest`; `tools/obd_goals.py` (baseline 07/12 reprovada) | V-03: 3 conexões contra metas |
+| AA-01 modos/dados | 🟣 offline · pendente de campo | `TripPresenterTest` (gate/geometria) | V-05 mesma sessão USB |
+
 ## P0 (2026-12-05) — bordo/veículo e Audio DSP (🔵 = implementado e testado offline, NÃO validado no carro)
 | Item | Estado | Evidência | Próximo passo |
 |---|---|---|---|

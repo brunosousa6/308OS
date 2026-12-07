@@ -44,16 +44,20 @@ Estados permitidos: não iniciado · em execução · corrigido e testado offlin
 
 Restrição de retorno comunicada ao agente T: migração aditiva sem subir `TripDbSchema.VERSION` (a vc 27 não abre um banco de versão maior: `onDowngrade` lança exceção).
 
-## 4. Frentes
+## 4. Frentes (fechamento offline 2026-12-07 tarde)
 | ID | Estado | Nota |
 |---|---|---|
 | STAB-00 | corrigido e testado offline | este documento |
-| DATA-01 | em execução | agente T |
-| TRIP-01 | em execução | agente T, após DATA-01 |
-| UI-01 | não iniciado | depende de DATA/TRIP |
-| NATIVE-01 | em execução | evidência RE |
-| AUDIO-01 / MEDIA-01 | em execução | agente M |
-| CAN-01 / CAN-02 | em execução | agente R; TX segue proibido |
-| OBD-01 | não iniciado | após liberar arquivos de telemetria |
-| AA-01 | não iniciado | após UI-01 |
-| RELEASE-01 | não iniciado | gate final |
+| DATA-01 | corrigido e testado offline · pendente de campo | limite 3 s a calibrar |
+| TRIP-01 | corrigido e testado offline · pendente de campo | migração no aparelho não verificada |
+| UI-01 | corrigido e testado offline · pendente de campo | TripPresenter único |
+| NATIVE-01 | corrigido e testado offline · pendente de campo | "tela superior" só fisicamente |
+| AUDIO-01 | corrigido e testado offline · pendente de campo | A/B sonoro |
+| MEDIA-01 | corrigido e testado offline · pendente de campo | mapa do volante vazio até captura |
+| CAN-01 | instrumentado; causa indeterminada · pendente de campo | sonda `canlat.on` |
+| CAN-02 | bloqueado por decisão específica | ADR-018 proposta |
+| OBD-01 | corrigido e testado offline · medido, ainda experimental | baseline 07/12 reprova metas |
+| AA-01 | corrigido e testado offline · pendente de campo | mesma sessão USB |
+| RELEASE-01 | corrigido e testado offline | 0.7.0 vc 28, `6ba7db5`, gates verdes; não instalado |
+
+Commits: e8ca967 (NATIVE-01/STAB-00), 7bb8705 (OBD-01), 265b864 (DATA/TRIP), 1490ead (AUDIO/MEDIA), 7dae7f1 (CAN-01), 0abc73c (UI/AA), correções da revisão, 6ba7db5 (release).

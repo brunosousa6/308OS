@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 08:20 (CENTRAL LIGADA: **0.6.6-alpha** instalada — Home como no emulador aprovado, Minha viagem sobrevive à atualização; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
+**Última atualização:** 2026-12-07 tarde (offline: pacote de estabilização executado; **0.7.0-alpha vc 28 pronta, não instalada**; roteiro `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`). Antes: 2026-12-07 08:20 (CENTRAL LIGADA: **0.6.6-alpha** instalada — Home como no emulador aprovado, Minha viagem sobrevive à atualização; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
 
 ---
 
@@ -15,7 +15,7 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | ████████░░ 85% | 🟢 | HOME na central; OBD-II real, rádio próprio e mix CAN+OBD validados em campo (2026-12-01); falta música BT e perfis |
+| App Android (308 OS Shell) | ████████░░ 85% | 🟡 | Instalada 0.6.6; candidata 0.7.0 (validade por sinal, cobertura de combustível, roteador de mídia, painel original) testada só offline; estabilidade física pendente (V-01…V-05) |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 tarde (offline) — pacote de estabilização do app → 0.7.0-alpha (vc 28)
+- **Feito:** STAB-00 (base = 1f1526e; A6/ATSP6 marcado como superado), DATA-01, TRIP-01, UI-01, NATIVE-01, AUDIO-01, MEDIA-01, OBD-01, CAN-01 (sonda desligada), AA-01; ADR-018 só proposta. Revisão independente: 0 críticos, 3 importantes corrigidos (renovação por objeto idêntico, velocidade retida, leitura v1 de reserva) + menores.
+- **Agentes:** android-developer ×5 (Sonnet médio; CAN-01 Sonnet baixo), reverse-engineer (Sonnet médio), toolkit-developer (Sonnet baixo), code-reviewer (Sonnet médio); principal Opus. Máx. 3 simultâneos; worktrees isolados, integração pelo principal.
+- **Testes (reais, no commit 6ba7db5):** JVM app 1249 (eval) + 1249 (launcher), aaengine 67, audiodsp 30, nwdsim 136, Python 528 (2 skip), PowerShell 184, lint 8 módulos — 0 falhas. CallAbortConnectTest falhou 1× sob carga e passou isolado 3/3 (intermitente, anterior).
+- **APK:** `backups/apk/28_launcher_c95aa9420799.apk` (mesmo assinante da vc 27). Não instalado.
+- **Pendente de campo:** tudo em `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`. **Decisão do usuário:** ADR-018.
 
 ### 2026-12-07 manhã (CENTRAL LIGADA 10.170.112.34, 08:00–08:20) — 0.6.3 → 0.6.6 em campo (usuário dirigindo, liberou mexer)
 - **Usuário:** "esse app não foi o que eu aprovei ontem, não vejo viagem e médias". Os recursos existiam (Carro › Viagens), mas a **Home não seguia o emulador aprovado**: faltavam "Média viagem" e o cartão "Minha viagem". Corrigido na 0.6.4–0.6.6 (`backups/apk/27_launcher_50171e1f71b2.apk`, instalada 08:18).

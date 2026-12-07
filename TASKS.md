@@ -1,5 +1,17 @@
 # TASKS — backlog do 308 OS
 
+## AGORA (2026-12-07) — estabilização do app; próxima visita = `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`
+Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências exatas:
+- [ ] Instalar **0.7.0 vc 28** `backups/apk/28_launcher_c95aa9420799.apk` (PREPARE_UPDATE + backup db/-wal/-shm) e conferir migração e retorno à vc 27 no aparelho.
+- [ ] V-01: qual entrada é a "tela superior"; hora do painel segue a do Android?; A/B sonoro com bypass.
+- [ ] V-02: sonda `canlat.on` tela NWD fechada × aberta → calibrar `SPEED_LIMIT_MS` (3 s) e decidir sobre o tick de 1 s do VehicleApi.
+- [ ] V-03: 3 conexões OBD contra `tools/obd_goals.py`.
+- [ ] V-04: captura das teclas do volante por fonte → preencher `SteeringKeyMap` (hoje vazio).
+- [ ] V-05: AA minimizado → aberto → dividido → invertido → cheio → minimizado; ré/chamada.
+- [ ] Trajeto passivo: Minha viagem × Trip A no mesmo intervalo (caso 92,1 × 68 km).
+- [ ] (decisão do usuário) ADR-018: autorizar ou não consulta ativa TripInfo (0x8F hoje proibido).
+- [ ] CallAbortConnectTest intermitente sob carga da suíte completa (passa isolado): estabilizar o teste.
+
 ## AGORA (2026-12-06 tarde) — retomar do branch `wip/2026-12-06-tarde`
 - [ ] Achado 1 da revisão (P0, cancelamento pegajoso antes de `sock.connect()`) + teste com BluetoothTransport real; achados 2–8 (`docs/reviews/REVIEW_20261206_CALLSTATE.md`).
 - [ ] Revisar UI 0.5.7 (Aberturas, 48dp, idade/grau Raise, "OBD pausado (chamada)"); mesclar; **0.5.7 vc 20**; arquivar APK.
