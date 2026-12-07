@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 · V4 pausada a pedido do usuário · diagnóstico vc27 encerrado · instalação bloqueada
+**Última atualização:** 2026-12-07 18:45 · vc31 Eval instalada e testada na central em paralelo à vc27 · substituição do launcher aguarda o gate de snapshot
 
 ---
 
@@ -93,6 +93,9 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 18:45 · vc31 Eval na central
+- `br.os308.shell.eval` 0.8.1-alpha vc31 (`31_eval_bfcb16763b7c.apk`) instalado com autorização do usuário. A vc27 HOME ficou intacta: pid inalterado e nenhum crash. Home, Carro, Viagens, Histórico, Ajustes, tema e bloqueio em condução aprovados no carro. AA, OBD e áudio não foram testados no Eval por concorrência com a vc27. Achados e tabela no [relatório V4](docs/plans/v4/RELATORIO_FINAL.md). A4 trabalha no snapshot legado por SIGSTOP.
 
 ### 2026-12-07 · pausa segura V4
 
