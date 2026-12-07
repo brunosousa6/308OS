@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "package_name": "308OS_PACOTE_CLAUDE_CONFIABILIDADE_V2_2026-12-07",
+  "date_local": "2026-12-07",
+  "timezone": "America/Sao_Paulo",
+  "purpose": "Instruções incrementais para execução no Claude Code; não é implementação do app",
+  "repository": "https://github.com/brunosousa6/308OS",
+  "reviewed_commit": "217f1d7076547bdbd39627090b6eeed24275be79",
+  "previous_candidate_code_commit": "6ba7db513a16870f932c594c5437075a282457a2",
+  "previous_candidate": {
+    "version_name": "0.7.0-alpha",
+    "version_code": 28,
+    "apk_path_documented": "backups/apk/28_launcher_c95aa9420799.apk",
+    "sha256_documented": "c95aa94207999d9b6f3ae987bbf5280edcab31cc70ee5b6ffa33c08bda970371",
+    "signer_sha256_documented": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+    "apk_obtained_in_this_review": false,
+    "apk_hash_recomputed_in_this_review": false,
+    "installed_on_head_unit_in_this_review": false,
+    "installation_status_source": "Fechamento da sessão anterior e documentos do projeto: não instalado"
+  },
+  "installed_version_expected": {
+    "version_code": 27,
+    "version_name": "0.6.6-alpha",
+    "confirmed_on_device": false
+  },
+  "ci_observed": {
+    "run_id": 47837712446,
+    "url": "https://github.com/brunosousa6/308OS/actions/runs/47837712446",
+    "head_sha": "217f1d7076547bdbd39627090b6eeed24275be79",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "python",
+        "id": 146693078868,
+        "conclusion": "success"
+      },
+      {
+        "name": "android",
+        "id": 146693079391,
+        "conclusion": "success"
+      },
+      {
+        "name": "powershell",
+        "id": 146693079456,
+        "conclusion": "success"
+      }
+    ],
+    "meaning": "Testes existentes passaram; não cobre automaticamente os novos contraexemplos"
+  },
+  "review_methods": [
+    "Leitura dirigida do código e dos testes no snapshot fixado",
+    "Leitura dos documentos e do pacote anterior",
+    "Revisões paralelas de CAN/NWD, OBD e AA/áudio; revisão de viagens/persistência pela sessão principal",
+    "Consulta ao CI remoto e a fontes primárias oficiais",
+    "Dois contraexemplos Python CAN e três OBD",
+    "Três probes JVM de viagens; um de cancelamento OBD; quatro observações AA/EQ",
+    "Revisão independente das instruções e incorporação dos ajustes materiais"
+  ],
+  "probe_environment": {
+    "python": "Python3 local",
+    "java": "Java21 com jdk.compiler, source/target 8",
+    "android_runtime_executed": false,
+    "provenance": "synthetic",
+    "source_files_modified": false,
+    "result_files": [
+      "evidencias/RESULTADO_PYTHON.json",
+      "evidencias/RESULTADO_JVM.txt"
+    ],
+    "exit_zero_is_acceptance": false
+  },
+  "not_performed": [
+    "Build Android completo nesta revisão",
+    "Nova execução local das suítes completas do projeto",
+    "Teste real de SQLite/API25",
+    "Acesso à central, instalação ou trajeto",
+    "Nova descompilação dos APKs privados NWD",
+    "Escrita CAN, alteração ROM/MCU ou mudanças no código do aplicativo"
+  ],
+  "execution_plan": {
+    "offline_tasks": 18,
+    "technical_scopes": 6,
+    "maximum_parallel_subagents": 3,
+    "principal": {
+      "model_alias": "opus",
+      "effort": "medium"
+    },
+    "implementation": {
+      "model_alias": "sonnet",
+      "effort": "medium; low nos subescopos explicitados de A2"
+    },
+    "routine": {
+      "model_alias": "haiku",
+      "effort": "low se suportado"
+    },
+    "independent_reviewer": {
+      "model_alias": "sonnet",
+      "effort": "medium"
+    },
+    "model_plan_is_not_claim_about_review_runtime": true,
+    "effort_evidence": "Registrar configuração e limites; agent_models.py não prova esforço"
+  },
+  "active_can_query": {
+    "adr": "ADR-018",
+    "approved_in_this_package": false,
+    "real_transport_implemented": false,
+    "offline_scope": "Análise/proposta e lógica pura com transporte falso"
+  },
+  "external_code_references": [
+    {
+      "repository": "andreknieriem/open-headunit",
+      "commit": "388a2a2f293ba55c98af425cad65dbc198062c99",
+      "license_declared": "AGPL-3.0"
+    },
+    {
+      "repository": "prototux/PSA-RE",
+      "commit": "67f7581e7622410efdbb29c7eda3b86982b9b450",
+      "license_declared": "Apache-2.0"
+    },
+    {
+      "repository": "aosp-mirror/platform_frameworks_base",
+      "tag": "android-7.1.1_r1"
+    }
+  ],
+  "integrity_file": "SHA256SUMS.txt",
+  "future_executor_instruction": "Comparar HEAD atual; não resetar avanços posteriores nem declarar tarefa aplicada só por existir este pacote"
+}

@@ -1,0 +1,1 @@
+package br.os308.shell.media; public interface NwdEqBaselineStore { String load(); boolean save(String r); void clear(); }

@@ -1,0 +1,17 @@
+Execute o pacote 308OS_PACOTE_CLAUDE_CONFIABILIDADE_V2_2026-12-07 no repositório 308OS.
+
+Leia 00_LEIA_PRIMEIRO.md, 01_INSTRUCOES_MESTRAS.md, 02_AGENTES_E_ESFORCO.md e os achados de 03_ACHADOS_E_REPRODUCOES.md, além das regras/estado atuais do projeto. A base examinada é 217f1d7076547bdbd39627090b6eeed24275be79; compare com o HEAD atual e preserve qualquer avanço posterior.
+
+O objetivo é concluir as tarefas offline P2-00 a P2-17 aplicáveis, corrigir os casos demonstrados, revisar a integração e preparar um novo candidato e a visita. Não termine só com plano nem considere todo o restante dependente do carro. Uma dependência física deve bloquear somente a tarefa específica.
+
+Atue como principal Opus/medium. Use os tipos de agente existentes com no máximo três subagentes simultâneos, obedecendo às ondas e aos briefs da pasta agentes/. Sonnet/medium nos seis escopos técnicos; Sonnet/low nas etapas curtas de metas/exportação OBD após contratos definidos; Haiku/low, quando suportado, para leitura/execução mecânica; revisor independente Sonnet/medium. A2 e A6 têm subetapas sequenciais. Registre modelo e esforço configurados, evidência disponível e limitações; agent_models.py não prova esforço.
+
+Antes das edições, fixe C1–C4: idade/proveniência, qualidade de viagem, estados de AA/áudio e suficiência da evidência. Respeite um dono por arquivo e os arquivos compartilhados reservados ao principal. H0 não tem Bash; inventário de comandos fica com principal/test-runner. Revisor/log-analyzer não editam. Não amplie ferramentas ou permissões para contornar as fronteiras existentes.
+
+Priorize: replay/idade de CAN e TripInfo; cancelamento OBD que ainda bloqueia no close; falsos positivos dos avaliadores; viagem parcial/legado/CSV; armazenamento e backup consistentes; suspensão e reconexão AA; referência EQ persistente. Preserve a vc28 e produza outro candidato com identidade própria. Perfil OBD experimental desligado por padrão.
+
+Foco no app, API25 e hardware atual. Sem central na sessão offline, ROM, MCU, UART paralela ou envio CAN tx5/0x8F. ADR-018 continua sem aprovação: somente pesquisa, correção da proposta e PoC com transporte falso. A ausência dessa aprovação não interrompe as outras tarefas. Não invente causa física para os 92,1 versus 68 km ou para a instabilidade OBD.
+
+Use as skills reais e fontes delimitadas em 02 e 05. Transforme as reproduções sintéticas em regressões do projeto. Testes e revisão devem corresponder ao commit integrado final; não esconder flake com retries. Use emulador API25 para persistência quando disponível; se indisponível, registre o gate pendente sem afirmar validação.
+
+Ao terminar, atualize estado/release/runbook, faça commit e push conforme a autorização já existente no projeto e entregue uma síntese simples: corrigido, apenas instrumentado, hipótese, pendente de campo; candidato/commit/hash/assinatura; testes realmente executados; retorno; agentes/modelos/esforços/skills. Não instale na central nesta sessão. Use o roteiro 04_VISITA_E_CRITERIOS.md para deixar a próxima visita pronta.

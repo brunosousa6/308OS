@@ -1,0 +1,22 @@
+PROVENIENCIA=sintetico; BASE=217f1d7076547bdbd39627090b6eeed24275be79; HARDWARE=false
+
+[trips]
+SYNTHETIC: 5% fuel time unknown; partialKnown=true; incomplete=false; cost=6.0; CSVquality=completa
+SYNTHETIC: legacy=true; tripCost=6.0; summaryIncomplete=false; summaryCost=6.0
+SYNTHETIC: distKm=10.0; retainedKm=2.0; totalKm=12.0; durationHours=1.0; avgSpeedKmh=12.0
+id;inicio;fim;duracao_s;distancia_km;em_movimento_s;parado_s;sem_dado_s;consumo_km_l;litros;litros_medidos_raise;litros_estimados_obd;cobertura_medida_pct;cobertura_estimada_pct;velocidade_media_kmh;preco_litro;preco_origem;custo;motivo_fim;confianca_fim;qualidade;fonte_velocidade;fonte_combustivel;origem;lacuna_combustivel_s;metodo_combustivel
+synthetic-trip-audit;2026-12-07 08:00:00;2026-12-07 09:00:00;3600;10,00;3600;0;0;10,00;1,000;;1,000;0;100;12,0;6,00;sem preço;6,00;em andamento;desconhecida;completa;outra;OBD (estimado);auto;0;
+
+[obd]
+returned_socket=true
+close_thread=collector
+waiter_finished_while_close_blocked=false
+flight_still_single=true
+final=Failure
+
+[aa_audio]
+reverse before sessionEnd engineMask=1
+reverse after reconnect same binder engineMask=0 shellSuspended=true
+hub events=[ACTIVE fresh=false, UNKNOWN fresh=true] unknownDelay=5000 expectedConfirmed=600000
+EQ retry has=true persisted=false saves=1
+EQ after sends before readback has=false persisted=false

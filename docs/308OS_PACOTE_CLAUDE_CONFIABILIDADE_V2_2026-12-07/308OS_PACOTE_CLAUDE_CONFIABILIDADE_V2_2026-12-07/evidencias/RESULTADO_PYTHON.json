@@ -1,0 +1,91 @@
+{
+  "proveniencia": "sintetico",
+  "base_esperada": "217f1d7076547bdbd39627090b6eeed24275be79",
+  "hardware": false,
+  "canlat": [
+    {
+      "summaries": 1,
+      "events": [],
+      "segments": {
+        "read_gap_t2b": {
+          "med_max": 1000,
+          "p90_max": 1000,
+          "max": 1000,
+          "n_last": 10
+        },
+        "cb_gap": {
+          "med_max": 1000,
+          "p90_max": 1000,
+          "max": 1000,
+          "n_last": 10
+        }
+      },
+      "veredito": "nenhum trecho com mediana > 250 ms",
+      "overrun_total": 0
+    },
+    {
+      "summaries": 1,
+      "events": [],
+      "segments": {
+        "t0_t1": {
+          "med_max": 1,
+          "p90_max": 1,
+          "max": 1,
+          "n_last": 10
+        },
+        "t0_t2_slow": {
+          "med_max": 800,
+          "p90_max": 800,
+          "max": 800,
+          "n_last": 10
+        },
+        "t0_t3_slow": {
+          "med_max": 900,
+          "p90_max": 900,
+          "max": 900,
+          "n_last": 10
+        }
+      },
+      "veredito": "nenhum trecho com mediana > 250 ms",
+      "overrun_total": 0
+    }
+  ],
+  "obd_only_one_protocol": {
+    "connections": 3,
+    "per_connection_A5": [
+      [
+        "APROVADO",
+        null
+      ],
+      [
+        "SEM DADOS",
+        null
+      ],
+      [
+        "SEM DADOS",
+        null
+      ]
+    ],
+    "summary_A5": "APROVADO",
+    "original_simulated_field": false
+  },
+  "obd_terminal_loss": {
+    "window_s": 60,
+    "valid_010D_at_s": [
+      1,
+      2
+    ],
+    "reported_rate_010D": [
+      "APROVADO",
+      1.0
+    ]
+  },
+  "obd_late_first_0105": {
+    "window_s": 60,
+    "first_0105_at_s": 60,
+    "reported_gap_0105": [
+      "APROVADO",
+      0.0
+    ]
+  }
+}
