@@ -228,6 +228,7 @@ public final class NwdCarMerger {
      */
     public void onCarInfo(NwdCarInfo c) {
         if (c == null) return;
+        boolean probeSpeed = false, probeSlow = false;
         synchronized (this) {
             int o = originOf(c);
             logChanges(c, o);
@@ -250,8 +251,11 @@ public final class NwdCarMerger {
                 at[i] = c.receivedAtMs;
                 rx[i] = c.receivedAtMs;
                 org[i] = o;
+                if (i == SPEED) probeSpeed = true;
+                else if (i == OUTSIDE) probeSlow = true;
             }
         }
+        if (CanLatencyProbe.on) CanLatencyProbe.get().onMerge(c.receivedAtMs, MonoClock.SYSTEM.nowMs(), probeSpeed, probeSlow);   // CAN-01 T1-A
         flushLog(c.receivedAtMs);
     }
 

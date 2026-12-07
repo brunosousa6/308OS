@@ -73,6 +73,7 @@ public final class VehicleApi {
     private void step() {
         lastStepAt = MonoClock.SYSTEM.nowMs();
         long now = System.currentTimeMillis();
+        CanLatencyProbe.get().poll(lastStepAt, now, MonoClock.ELAPSED.nowMs());   // CAN-01: só mede (flag a cada 10 s)
         VehicleSnapshot s = active != null ? active.read(now) : null;
         syncCan();
         // OBD-II em paralelo (2026-12-01): com adaptador configurado e outra fonte ativa (ex.: NWD CAN), o OBD é lido
@@ -187,6 +188,7 @@ public final class VehicleApi {
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
         prefs = new Prefs(ctx);
         appCtx = ctx;
+        try { CanLatencyProbe.init(ctx.getExternalFilesDir(null)); } catch (RuntimeException e) { /* sem flag */ }
         mcuState = new SettingsMcuState(ctx);
         applyCarInfoLog();
         reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2

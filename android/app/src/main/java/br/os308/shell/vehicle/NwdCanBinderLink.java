@@ -373,6 +373,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
             data.enforceInterface(CB_DESCRIPTOR);
             long now = System.currentTimeMillis();
             long mono = MonoClock.SYSTEM.nowMs();
+            if (code == CB_CAR_INFO && CanLatencyProbe.on) CanLatencyProbe.get().onCallback(mono);   // CAN-01 T0-A
             if (enabled && sink != null) {
                 if (code == CB_CAN_DATA) {
                     byte[] b = data.createByteArray();
@@ -385,7 +386,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
                     try {
                         NwdCarInfo c = NwdCarInfoParser.parse(new ParcelReader(data), mono);   // validade: relógio monotônico
                         c.receivedWallMs = now;
-                        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo " + c.summary());
+                        if (CanLatencyProbe.on || Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo " + c.summary());   // CAN-01: mesmo flag
                         sink.onCarInfo(c);
                     } catch (RuntimeException e) {          // inclui NwdParseException
                         Log.w(TAG, "carinfo rejeitado: " + e.getMessage());

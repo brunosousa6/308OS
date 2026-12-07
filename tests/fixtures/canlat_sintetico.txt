@@ -1,0 +1,5 @@
+12-07 08:00:00.000 I/308os.canlat(100): canlat start clocks=mono(nanoTime),civil(currentTimeMillis),elapsed
+12-07 08:00:30.000 I/308os.canlat(100): canlat sum civil=1000 elapsed=5000 cb=60 speed_renew=20 overrun=0 cb_gap=n59/500/900/1200 speed_renew_gap=n19/1500/2000/2500 t0_t1=n60/1/2/5 t0_t2_speed=n20/400/900/990 t0_t3_speed=n20/420/950/1000 t2_t3=n20/2/4/9 read_gap_t2b=n29/1000/1000/1010 t0_t2_slow=n0/0/0/0 t0_t3_slow=n0/0/0/0 fmt=n/med/p90/max_ms
+12-07 08:01:00.000 I/308os.canlat(100): canlat sum civil=31000 elapsed=35000 cb=120 speed_renew=41 overrun=1 cb_gap=n119/500/900/1200 speed_renew_gap=n40/1500/2000/2500 t0_t1=n120/1/2/5 t0_t2_speed=n41/450/900/990 t0_t3_speed=n41/470/950/1000 t2_t3=n41/2/4/9 read_gap_t2b=n59/1000/1000/1010 t0_t2_slow=n3/300/600/700 t0_t3_slow=n3/310/610/710 fmt=n/med/p90/max_ms
+12-07 08:01:05.000 D/other(1): ruido
+12-07 08:02:00.000 I/308os.canlat(100): canlat stop

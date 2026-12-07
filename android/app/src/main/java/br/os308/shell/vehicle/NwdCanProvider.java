@@ -229,6 +229,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
 
     /** {@code monoMs} na mesma linha do tempo de {@code NwdCarInfo.receivedAtMs} (MonoClock). */
     public VehicleSnapshot read(long nowMs, long monoMs) {
+        if (CanLatencyProbe.on) CanLatencyProbe.get().onRead(monoMs);   // CAN-01 T2-A/T2b
         NwdCanLink l = link;
         if (l == null) return null;
         NwdCanLink.State st = l.state();
