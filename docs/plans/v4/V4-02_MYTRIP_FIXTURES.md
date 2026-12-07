@@ -16,5 +16,5 @@ O adaptador de teste recupera por ID somente as viagens semeadas para o históri
 ## Verificação
 
 - **PASS** JVM dirigido. 72 testes, 0 falhas. Comando a partir de `android/` — `./gradlew :app:testEvalDebugUnitTest --tests br.os308.shell.TripPresenterTest --tests br.os308.shell.TripRetainedNoteTest --tests 'br.os308.shell.vehicle.MyTrip*Test' --tests br.os308.shell.vehicle.TripReliabilityV2Test --console=plain`. Resultado em `android/app/build/reports/tests/testEvalDebugUnitTest/index.html`.
-- Semeadura API 25 no AVD selecionado pelo coordenador — `adb -s <serial-avd> shell am instrument -w -e case trip-selftest br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation`. Execução do coordenador pendente neste registro.
+- **PASS** no AVD API 25 com `adb -s emulator-5676 shell am instrument -w -e case trip-selftest br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation`. O SQLite de laboratório foi provisionado com o esquema atual antes da conexão pelo repositório real. A reprodução negativa da primeira abertura do banco e os caminhos dos logs estão no [relatório de capturas](V4-04_CAPTURAS.md).
 - O aceite das imagens, incluindo coluna do AA e leitura do texto a 1,2×, pertence à matriz visual V4-04.

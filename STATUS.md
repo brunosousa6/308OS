@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 · V4 em execução · central vc27 conectada para diagnóstico · instalação bloqueada
+**Última atualização:** 2026-12-07 · V4 pausada a pedido do usuário · diagnóstico vc27 encerrado · instalação bloqueada
 
 ---
 
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 · pausa segura V4
+
+Regressões dirigidas A5 aprovadas. A correção da abertura e migração SQLite passou pelo teste comparativo no API25. Captura encerrada e central desconectada do ADB no PC. Restam gates íntegros, revisão independente e pacote vc31 assinável para homologação. [Relatório V4](docs/plans/v4/RELATORIO_FINAL.md).
 
 ### 2026-12-07 · V4, QA visual e backup legado
 

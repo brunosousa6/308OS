@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-07 · pausa segura V4 a pedido do usuário
+
+- Interface e regressões dirigidas publicadas na linha `main`. O SQLite passou pelo teste comparativo API25 com código vc31. A vc30 local permanece arquivada.
+- Central permaneceu na vc27. O WAL ativo mudou durante a cópia e a instalação continuou bloqueada. Coleta encerrada, transporte ADB desconectado e AVD desligado.
+- Retomar a partir do [relatório V4](docs/plans/v4/RELATORIO_FINAL.md). Gates integrais, revisão A6 e candidato rastreável A7 pendentes.
+
 ## 2026-12-07 · retomada V4 com diagnóstico físico
 
 - Central `t3-k2001-nwd` API 25. Launcher instalado e HOME 0.6.6-alpha vc27, com SHA-1 correspondente ao APK arquivado.

@@ -10,14 +10,15 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
-## V4 (2026-12-07) · 0.8.0-alpha vc30
+## V4 (2026-12-07) · 0.8.1-alpha vc31
 
 | Frente | Estado | Evidência |
 |---|---|---|
-| Candidata local | Hashes e assinatura conferidos | [Inventário V4](plans/v4/V4-00_INVENTARIO.md) |
-| Visual API25 | Integração em curso; 0/20 aceitas neste checkpoint | [Relatório V4](plans/v4/RELATORIO_FINAL.md) |
-| Instalação vc27 → vc30 | Bloqueada: backup legado consistente pendente | PREPARE_UPDATE vc27 sem trip_* |
-| Campo | Pendente; último registro vc27 | Central fora da rodada offline |
+| Candidata local | vc30 arquivada. Empacotamento vc31 pendente | [Inventário V4](plans/v4/V4-00_INVENTARIO.md) e [relatório V4](plans/v4/RELATORIO_FINAL.md) |
+| Visual API25 | 🟡 20/20 casos concluídos com Eval sintético | [Documentação V4](plans/v4/V4-01_DOCS.md); sem validação em hardware |
+| Backup legado da vc27 | 🔴 bloqueado. WAL físico mudou durante a coleta | [A4](plans/v4/V4-06_BACKUP_ENSAIO.md) e [gate por versão](plans/v4/V4-07_GATE_RUNBOOK.md) |
+| Campo | Diagnóstico parcial no APK instalado vc27 | [Relatório V4](plans/v4/RELATORIO_FINAL.md) |
+| Regressão geral | Testes dirigidos concluídos. Gates completos pendentes | [Gates V4](plans/v4/V4-10_GATES.md) |
 
 ## Confiabilidade V2 (pacote 2026-12-07) — candidato 0.7.1-alpha vc 29 (NÃO instalado; instalada: 0.6.6 vc 27)
 Estado por tarefa P2-00…P2-17: `docs/plans/CONFIABILIDADE_APP_ETAPA2_2026-12-07.md`. Visita: `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`. A 0.7.0 (vc 28) fica superada e não deve ser instalada.

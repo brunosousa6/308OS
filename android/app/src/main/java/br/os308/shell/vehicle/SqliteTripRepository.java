@@ -98,15 +98,16 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         super.onOpen(db);
         if (!db.isReadOnly()) {
             db.execSQL("PRAGMA synchronous=FULL");
-            addMissingColumns(db);
+            readCols = addMissingColumns(db);
+        } else {
+            readCols = TripDbSchema.readableCols(columnsOf(db));
         }
-        readCols = TripDbSchema.readableCols(columnsOf(db));   // também com banco só-leitura: a leitura nunca fica "vazia"
     }
 
     /** Colunas atuais de {@code trips}; null se o PRAGMA falhar. */
-    private static java.util.List<String> columnsOf(SQLiteDatabase db) {
+    private static List<String> columnsOf(SQLiteDatabase db) {
         try {
-            java.util.List<String> have = new ArrayList<>();
+            List<String> have = new ArrayList<>();
             Cursor c = db.rawQuery("PRAGMA table_info(" + TripDbSchema.T_TRIPS + ")", null);
             try {
                 int ni = c.getColumnIndex("name");
@@ -123,33 +124,33 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     /**
      * Migração ADITIVA e idempotente (TRIP-01) SEM subir user_version (a vc 27 reverteria com onDowngrade): lê as colunas atuais
      * de {@code trips} e acrescenta só as ausentes, com defaults "legado/desconhecido" ({@link TripDbSchema#addMissingColumns}).
-     * Em transação: falha no meio não deixa metade das colunas. Falha geral é registrada e o repositório segue legível (as
-     * consultas pedem colunas ausentes -> a leitura devolve vazio e {@code healthy} cai pela escrita, nunca derruba o app).
+     * A transação fixa a inspeção e os ALTERs na conexão primária do WAL, inclusive após criar o banco. Em caso de falha,
+     * a transação é revertida e a leitura continua usando as colunas que o banco expõe.
      */
-    private void addMissingColumns(SQLiteDatabase db) {
+    private String[] addMissingColumns(SQLiteDatabase db) {
         try {
-            java.util.List<String> have = new ArrayList<>();
-            Cursor c = db.rawQuery("PRAGMA table_info(" + TripDbSchema.T_TRIPS + ")", null);
-            try {
-                int ni = c.getColumnIndex("name");
-                while (c.moveToNext()) have.add(c.getString(ni));
-            } finally {
-                c.close();
-            }
-            String[] alters = TripDbSchema.addMissingColumns(have);
-            if (alters.length == 0) return;
+            String[] alters;
             db.beginTransaction();
             try {
+                List<String> have = columnsOf(db);
+                if (have == null || have.isEmpty()) {
+                    throw new SQLiteException("esquema de " + TripDbSchema.T_TRIPS + " indisponível");
+                }
+                alters = TripDbSchema.addMissingColumns(have);
                 for (String a : alters) db.execSQL(a);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();
             }
-            Log.i(TAG, "migração aditiva: " + alters.length + " coluna(s) acrescentada(s) em trips");
+            if (alters.length > 0) {
+                Log.i(TAG, "migração aditiva: " + alters.length + " coluna(s) acrescentada(s) em trips");
+            }
+            return TripDbSchema.TRIP_COLS;
         } catch (RuntimeException e) {
             Log.w(TAG, "migração aditiva falhou: " + e.getMessage());
             writeError = "migração: " + e.getClass().getSimpleName() + ": " + e.getMessage();
             failed = true;
+            return TripDbSchema.readableCols(columnsOf(db));
         }
     }
 

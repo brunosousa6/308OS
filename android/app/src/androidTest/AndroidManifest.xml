@@ -10,4 +10,8 @@
         android:name="br.os308.shell.visual.Visual25Instrumentation"
         android:targetPackage="br.os308.shell.eval"
         android:label="308OS V3 visual fixtures (SIMULADO)" />
+    <instrumentation
+        android:name="br.os308.shell.vehicle.V4TripSchemaInstrumentation"
+        android:targetPackage="br.os308.shell.eval"
+        android:label="308OS V4 isolated SQLite schema regression" />
 </manifest>
