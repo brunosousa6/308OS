@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
+**Última atualização:** 2026-12-07 07:58 (CENTRAL LIGADA: 0.6.2-alpha com marca instalada e em uso; ATDPN A5; AA reconecta em 5 s). Antes: 2026-12-06 noite (offline: 0.6.2 pronta (UI aprovada no emulador), imagem ROM 7.1-0.4 gerada; 0.5.7 gerada; OBD automático; AA minimizado/dividido/cheio; ROM 7.1-0.4 construível; Grupo 1 verificado; emulador web da UI)
 
 ---
 
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-07 manhã (CENTRAL LIGADA 10.170.112.34, 07:53–07:58) — 0.6.2 em campo, carro rodando
+- **Instalada e HOME:** **0.6.2-alpha (vc 23) com marca** `backups/apk/23_launcher_brand_17c90f94e729.apk` (`17c90f94…9edc`). O `23_launcher_482694394cbf.apk` guardado saiu **sem** `assets/marca`: recompilado no HEAD. PREPARE_UPDATE liberou AA/USB/áudio/OBD em 40 ms; `install -r` 34 s. Rollback: `18_*` (0.5.5).
+- **C-00d:** `mcu_state=1` com motor ligado/andando; ACC→1º DATA não medido (motor já ligado). Start→1º DATA ≈17 s (1ª rodada `SEARCHING…NO DATA` + reinit #1). Em movimento: ok/partial alternando, 1 bloco no_data→reinit→no_ecu de ~22 s.
+- **C-00e:** ATDPN = **A5** (1/3 conexões). **C-00f parcial:** AA reconecta minimizado em **5 s** (antes ~55 s), mídia sem descontinuidades. **C-00g parcial:** `mytrips.db` gravando; **achado:** "Distância da viagem" foi a 92,1 km (trip local) quando o dado do carro venceu, contra 68 km da Trip A.
+- Teste só passivo depois de ver o carro em movimento. Evidências: `diagnostics/session_20261207_field062/RESULTADOS.md` (fora do Git).
 
 ### 2026-12-06 noite (offline) — 0.5.7, OBD automático, AA em 3 modos, ROM 7.1-0.4, Grupo 1
 - **0.5.7-alpha (vc 20) gerada, NÃO instalada:** `backups/apk/20_launcher_6d08df075a13.apk` (`20_SHA256SUMS.txt`). Revisão do estado de chamada fechada (5 testes corrigidos de propósito, item 7, corrida do TimedConnect, P0 com BluetoothTransport real).
