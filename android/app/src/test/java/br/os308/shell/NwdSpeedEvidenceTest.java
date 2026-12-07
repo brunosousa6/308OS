@@ -33,11 +33,11 @@ public class NwdSpeedEvidenceTest {
         m.onCarInfo(speed(2000, 81, 1));
         m.onCarInfo(speed(3000, 81, 2));
         assertEquals(81f, m.freshFloatAt(SP, 3100), 0f);
-        m.onCarInfo(speed(20_000, 81, 3));
-        m.onCarInfo(speed(21_000, 81, 4));
+        m.onCarInfo(speed(20_000, 81, 2));
+        m.onCarInfo(speed(21_000, 81, 2));
         assertNull("replay em t21 não é observação nova", m.freshFloatAt(SP, 21_100));
         assertEquals(NwdCarMerger.ST_STALE, m.observeAt(SP, 21_100).state);
-        assertEquals("idade = última evidência (t3)", 18_100, m.observeAt(SP, 21_100).ageMs);
+        assertEquals("idade = última mudança da instantânea (t2)", 19_100, m.observeAt(SP, 21_100).ageMs);
         assertEquals(1, m.renewalsB());
         assertEquals(0, m.renewalsC());
         assertEquals(2, m.renewalsRejectedLate());
@@ -50,6 +50,16 @@ public class NwdSpeedEvidenceTest {
         m.onCarInfo(comum(10_000, map("mInstantanSpeed", 81, "mEquallySpeed", 2, "mSafetyBelt", (byte) 0)));
         m.onCarInfo(comum(10_500, map("mInstantanSpeed", 81, "mEquallySpeed", 3, "mSafetyBelt", (byte) 0)));
         assertNull(m.freshFloatAt(SP, 10_600));
+    }
+
+    @Test public void mudancaDaMediaSozinhaNaoRenovaVelocidadeInstantanea() {
+        NwdCarMerger m = new NwdCarMerger();
+        m.onCarInfo(speed(1000, 80, 0));
+        m.onCarInfo(speed(2000, 81, 1));
+        m.onCarInfo(speed(5200, 81, 2)); // instantânea constante; média mudou após expirar
+        assertNull(m.freshFloatAt(SP, 5200));
+        assertEquals(NwdCarMerger.ST_STALE, m.observeAt(SP, 5200).state);
+        assertEquals(3200L, m.observeAt(SP, 5200).ageMs);
     }
 
     @Test public void ordemInvertidaNaoRenovaNemRegrideEstado() {
@@ -105,8 +115,8 @@ public class NwdSpeedEvidenceTest {
             m.onCarInfo(f80(t + 1500, 0));                             // 4º
             assertNull("replays idênticos nunca viram velocidade atual", m.freshFloatAt(SP, t + 1600));
             assertTrue(m.observeAt(SP, t + 1600).unconfirmed);
-            m.onCarInfo(f80(t + 2000, 1));                             // o grupo mudou: confirma
-            assertEquals(80f, m.freshFloatAt(SP, t + 2100), 0f);
+            m.onCarInfo(speed(t + 2000, 81, 1));                        // a instantânea mudou: confirma
+            assertEquals(81f, m.freshFloatAt(SP, t + 2100), 0f);
             assertTrue(!m.observeAt(SP, t + 2100).unconfirmed);
             m.clear();
             assertEquals(g0 + round + 1, m.generation());

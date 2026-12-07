@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-07 noite — fechamento V3 offline, candidato vc30
+- Gradle: `BUILD SUCCESSFUL`, 332 tarefas; JVM, lint, Eval/Launcher assemble e compilação AndroidTest concluídos. Lint do app preserva 2 achados legados filtrados pela baseline.
+- APKs locais arquivados em `backups/apk/30_v3_candidate/`; hashes e pendências em `docs/plans/v3/V3-15_FECHAMENTO_OFFLINE.md`. Não instalados.
+- Restam capturas/revisão visual API25 por fixtures ausentes, gate Python isolado (LLVM/PATH e timeout concorrente), PowerShell 7 e visita ao carro após snapshot. Push Git ainda sem credencial de escrita.
+
 ### 2026-12-07 noite — V3 Interface e Fechamento (em andamento, offline)
 - **Feito:** V3-03/05/06/07-08/09/10-11 implementados; captura isolada `-Capture` (V3-12) preparada com validação de PNG, caminho, serial/porta e API25; revisão independente V3-14 corrigiu dois achados importantes (rótulos/valores Motor e rota Som/Mídia) e um ajuste menor em categorias de Ajustes.
 - **Testes dirigidos:** conjunto agregado JVM 9 classes passou; reteste após revisão (AA, rotas/tema, viagem, EQ) passou. JDK 17. `git diff --check` limpo, com avisos de conversão CRLF/LF.

@@ -165,3 +165,9 @@ Evidências (fora do Git): `diagnostics/session_20261204_field040/` — `RESULTA
 
 ## Testes
 Ver Indicadores do STATUS.md (valores antigos desta seção removidos em 2026-12-04 por contradizerem o STATUS).
+## 2026-12-07 noite — fechamento V3 offline
+- Ler `docs/plans/v3/V3-15_FECHAMENTO_OFFLINE.md` para resumo dos gates, hashes do candidato vc30 e pendências.
+- Gate Gradle terminou com sucesso (332 tarefas); candidato Eval/Launcher arquivado, nenhum instalado.
+- Há correção de teste ainda a commitar e os commits `663cf88`/`dd1fc4c` são locais. Push continua bloqueado por autenticação de escrita ausente; reautenticar e publicar `main`.
+- Não considerar o pacote integralmente encerrado: ainda faltam capturas e revisão visual API25, reteste Python/PowerShell e visita ao carro após backup V3-02.
+
