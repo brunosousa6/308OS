@@ -24,7 +24,8 @@ Conforme `02_AGENTES_E_ESFORCO.md` §4. Cessões: C1 recebe `PrepareUpdateReceiv
 | V3-00 | concluída | este documento |
 | V3-01 | concluída (JVM) | C2a sonnet/low (parâmetro de invocação); só teste alterado; `RaiseFdTest` 9/9 verde 3× seguidas (`--rerun-tasks`) pelo principal — `docs/plans/v3/V3-01_C2a.md` |
 | V3-04 | concluída (JVM) | C3a sonnet/medium; defeito por leitura: `onEnded` abria o portão PCM antes da reafirmação do Shell; correção em `:aaengine` (`SuspendReasons.kt`); `SuspendReasonsTest` 6/6, `SuspendablePcmIngressTest` 7/7, `AaSuspendReasonsTest` 12/12, `EmbeddedAaProjectionTest` 16/16 — `docs/plans/v3/V3-04_C3a.md`; sem prova no T3 |
-| V3-02, V3-03, V3-05…V3-17 | em execução | ondas 1–5 |
+| V3-02 | engenharia offline concluída; **instalação BLOQUEADA** | C1 sonnet/medium; `tools/prepare_check.py gate` (backup só conta após verificação no PC numa cópia; timeout PC 30 s > 20 s do receiver; transferência com timeout próprio); `tests/test_prepare_gate.py` + `test_prepare_check` 19 OK; suíte Python 594 OK. Condição: vc27 não devolve `trip_*` e não há caminho conforme para parar os escritores — libera com (A) ensaio da "janela estável" no emulador aceito como snapshot coerente, ou (B) autorização específica do usuário para `am force-stop br.os308.shell` (hoje negado por `Adb308.psm1`). Ensaios 5.1–5.3 no emulador pendentes — `docs/plans/v3/V3-02_C1.md` |
+| V3-03, V3-05…V3-17 | em execução | ondas 1–5 |
 
 Limitação registrada: o hook context-mode nega gradle no Bash dos subagentes; o principal executa os testes por `ctx_execute`.
 

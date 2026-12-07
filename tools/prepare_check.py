@@ -3,11 +3,12 @@
 
 Uso: python tools/prepare_check.py [ARQUIVO|-] [--json]     (sem argumento ou '-': stdin)
 Aceita o involucro `data="..."` do `am broadcast`, ordem livre, campos extras; a 1a ocorrencia de um campo vence.
+Subcomando V3-02: `gate` (ver gate_main): estados transporte/backup/capacidade/instalacao; 4 = timeout do PC.
 Saidas: 0 = todos os REQUIRED confirmados; 1 = nao confirmado (ausente, timeout, pending ou valor diferente);
         3 = linha ilegivel (vazia, arquivo ausente, sem nenhum campo k=v).
 Nunca trata ausencia/timeout como liberado.
 """
-import json, re, sys
+import hashlib, json, os, re, shutil, sqlite3, sys, tempfile
 
 # copia de TripBackup.REQUIRED (android/.../vehicle/TripBackup.java); tests/test_prepare_check.py confere contra o fonte
 REQUIRED = [("aa", "prepared"), ("usb", "released"), ("audio", "released"), ("obd", "released"), ("trip_backup", "ok"),
@@ -38,8 +39,150 @@ def missing(fields):
     return [f"{k}={fields.get(k, 'ausente')}" for k, v in REQUIRED if fields.get(k) != v]
 
 
+# ---------------------------------------------------------------- V3-02: gate por estágios (aditivo; CLI antiga intacta)
+# Versões cujo PREPARE_UPDATE NÃO produz trip_* (confirmado no fonte 1f1526e/6ba7db5; a identidade real vem do dumpsys na visita).
+LEGACY_NO_BACKUP = (27, 28)
+EXIT_GATE_OK, EXIT_NOT_CONFIRMED, EXIT_UNREADABLE, EXIT_TIMEOUT = 0, 1, 3, 4
+TRANSPORT = ("aa", "usb", "audio", "obd")
+
+
+def _sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for b in iter(lambda: fh.read(65536), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def ids_hash(ids):
+    h = hashlib.sha256()
+    for i in sorted(ids):
+        h.update(i.encode("utf-8"))
+        h.update(b"\x0a")
+    return h.hexdigest()
+
+
+def verify_backup(directory, fields):
+    """Verifica o backup JÁ NO PC. Trabalha numa CÓPIA (db + -wal se existir): o original nunca é aberto.
+    Retorna (ok, [motivos]). Compara sha, manifesto, integrity_check, contagens e trip_ids_sha256 (trip_content_sha256 NÃO é
+    recalculado no PC: formatação de REAL difere entre Java e Python -> não verificado)."""
+    why = []
+    name = fields.get("trip_file", "")
+    if not name or os.path.basename(name) != name:
+        return False, ["trip_file ausente/inválido"]
+    src = os.path.join(directory, name)
+    if not os.path.isfile(src):
+        return False, ["arquivo ausente: " + name]
+    sha = _sha(src)
+    if sha != fields.get("trip_sha256"):
+        why.append("sha256 diverge da resposta")
+    man = os.path.join(directory, name + ".manifest")
+    if not os.path.isfile(man):
+        why.append("manifesto ausente")
+    else:
+        with open(man, "r", encoding="utf-8", errors="replace") as fh:
+            mf = parse(fh.read())
+        for k in ("trip_sha256", "trip_n", "trip_closed", "trip_open", "trip_segs", "trip_ids_sha256", "trip_coherent", "trip_backup"):
+            if mf.get(k) != fields.get(k):
+                why.append("manifesto != resposta em " + k)
+    if why:
+        return False, why
+    with tempfile.TemporaryDirectory() as td:
+        dst = os.path.join(td, name)
+        shutil.copyfile(src, dst)
+        if os.path.isfile(src + "-wal"):
+            shutil.copyfile(src + "-wal", dst + "-wal")
+        try:
+            con = sqlite3.connect(dst)
+            try:
+                ic = con.execute("PRAGMA integrity_check").fetchone()[0]
+                ids = [r[0] for r in con.execute("SELECT id FROM trips")]
+                closed = con.execute("SELECT COUNT(*) FROM trips WHERE closed=1").fetchone()[0]
+                segs = con.execute("SELECT COUNT(*) FROM trip_segments").fetchone()[0]
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            return False, ["SQLite: " + str(e)]
+    got = {"trip_n": str(len(ids)), "trip_closed": str(closed), "trip_open": str(len(ids) - closed),
+           "trip_segs": str(segs), "trip_ids_sha256": ids_hash(ids)}
+    if ic != "ok":
+        why.append("integrity_check=" + ic)
+    for k, v in got.items():
+        if fields.get(k) != v:
+            why.append("%s resposta=%s cópia=%s" % (k, fields.get(k), v))
+    return not why, why
+
+
+def gate(raw, version_code, backup_dir=None, timed_out=False):
+    """Quatro estados distintos. instalacao_liberada exige transporte E backup_confirmado (arquivo verificado no PC)."""
+    st = {"transporte_liberado": False, "capacidade_ausente": False, "backup_confirmado": False,
+          "instalacao_liberada": False, "motivos": [], "exit": EXIT_NOT_CONFIRMED}
+    if timed_out:
+        st["motivos"].append("timeout do comando no PC: não confirmado")
+        st["exit"] = EXIT_TIMEOUT
+        return st
+    f = parse(raw)
+    if not f:
+        st["motivos"].append("linha ilegível")
+        st["exit"] = EXIT_UNREADABLE
+        return st
+    st["transporte_liberado"] = all(f.get(k) == v for k, v in REQUIRED if k in TRANSPORT)
+    if not st["transporte_liberado"]:
+        st["motivos"].append("transporte: " + ", ".join(m for m in missing(f) if m.split("=")[0] in TRANSPORT))
+    has_trip = any(k.startswith("trip_") for k in f)
+    if not has_trip:
+        if version_code in LEGACY_NO_BACKUP:
+            st["capacidade_ausente"] = True
+            st["motivos"].append("backup nativo indisponível (vc%s legada); exige método independente antes de instalar" % version_code)
+        else:
+            st["motivos"].append("sem trip_* e versão %s não reconhecida como legada: sem aprovação por semelhança" % version_code)
+        return st
+    miss = [m for m in missing(f) if m.split("=")[0].startswith("trip_")]
+    if miss:
+        st["motivos"].append("backup nativo não confirmado: " + ", ".join(miss))
+        return st
+    if not backup_dir:
+        st["motivos"].append("arquivo do backup não verificado no PC (trip_backup=ok do aparelho não basta)")
+        return st
+    ok, why = verify_backup(backup_dir, f)
+    st["backup_confirmado"] = ok
+    st["motivos"].extend(why)
+    st["instalacao_liberada"] = ok and st["transporte_liberado"]
+    if st["instalacao_liberada"]:
+        st["exit"] = EXIT_GATE_OK
+    return st
+
+
+def gate_main(args):
+    """gate [ARQUIVO|-] --version-code N [--backup-dir DIR] [--timed-out] [--json]"""
+    def opt(n):
+        return args[args.index(n) + 1] if n in args and args.index(n) + 1 < len(args) else None
+    vc = opt("--version-code")
+    try:
+        vc = int(vc) if vc is not None else None
+    except ValueError:
+        vc = None
+    timed = "--timed-out" in args
+    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--version-code", "--backup-dir"))]
+    raw = ""
+    if not timed:
+        try:
+            raw = sys.stdin.read() if not pos or pos[0] == "-" else open(pos[0], "r", encoding="utf-8", errors="replace").read()
+        except OSError:
+            raw = ""
+    st = gate(raw, vc, opt("--backup-dir"), timed)
+    if "--json" in args:
+        print(json.dumps(st, ensure_ascii=False))
+    else:
+        print(("INSTALACAO LIBERADA" if st["instalacao_liberada"] else "INSTALACAO BLOQUEADA") + " | transporte_liberado=%s backup_confirmado=%s capacidade_ausente=%s | %s"
+              % (st["transporte_liberado"], st["backup_confirmado"], st["capacidade_ausente"], "; ".join(st["motivos"])))
+    return st["exit"]
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "gate":
+        return gate_main(args[1:])
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
     try:
