@@ -58,7 +58,8 @@ public class AaCallStateTest {
         long now;
         final List<Runnable> pending = new ArrayList<>();
         @Override public long now() { return now; }
-        @Override public void postDelayed(Runnable r, long d) { pending.add(r); }
+        long lastDelay = -1;
+        @Override public void postDelayed(Runnable r, long d) { pending.add(r); lastDelay = d; }
         @Override public void cancel(Runnable r) { pending.remove(r); }
         void runAll() { List<Runnable> c = new ArrayList<>(pending); pending.clear(); for (Runnable r : c) r.run(); }
     }
@@ -171,7 +172,8 @@ public class AaCallStateTest {
         assertEquals(0, eng.mask);
     }
 
-    @Test public void unknownDuringCall_keepsOnlyForGraceThenReleases() {
+    /** O timer de UNKNOWN solta a suspensao quando dispara: nao fica presa sem leitura valida. */
+    @Test public void unknownDuringCall_releasesWhenTheTimerFires() {
         connectLive();
         p.onCallState(CallState.ACTIVE);
         p.onCallState(CallState.UNKNOWN);
@@ -179,6 +181,27 @@ public class AaCallStateTest {
         assertEquals(1, tm.pending.size());
         tm.runAll();
         assertEquals("sem leitura válida: solta, não fica presa", 0, eng.mask);
+        assertFalse(p.callSuspended());
+    }
+
+    /** REVISÃO 2026-12-07 (item 5): UNKNOWN depois de chamada CONFIRMADA não solta em 5 s (teto do CallGuard); reentrega velha sim. */
+    @Test public void unknownAfterConfirmedCall_holdsUntilCeiling_notFiveSeconds() {
+        connectLive();
+        p.onCallState(CallState.ACTIVE, true);
+        p.onCallState(CallState.UNKNOWN, true);
+        assertEquals(EmbeddedAaProjection.UNKNOWN_CONFIRMED_HOLD_MS, tm.lastDelay);
+        assertTrue(EmbeddedAaProjection.UNKNOWN_CONFIRMED_HOLD_MS > EmbeddedAaProjection.UNKNOWN_GRACE_MS);
+        assertEquals(2, eng.mask);
+        p.onCallState(CallState.IDLE, true);                  // IDLE confirmado solta já
+        assertEquals(0, eng.mask);
+    }
+
+    @Test public void callFromStaleReplay_keepsShortGraceOnUnknown() {
+        connectLive();
+        p.onCallState(CallState.ACTIVE, false);               // reentrega velha do hub: não confirmada
+        p.onCallState(CallState.UNKNOWN, true);
+        assertEquals(EmbeddedAaProjection.UNKNOWN_GRACE_MS, tm.lastDelay);
+        tm.runAll();
         assertFalse(p.callSuspended());
     }
 

@@ -86,6 +86,22 @@ public final class MyTrip {
     /** Vezes em que o horário civil foi alterado durante a viagem (duração vem do contador monotônico; início/fim são civis). */
     public int civilJumps;
 
+    // ---- Revisão 2026-12-07: velocidade CAN RETIDA (sem nova observação, idade <= 30 s). Contabilidade SEPARADA, estimada: nunca
+    // soma em distKm (medido) nem muda a cobertura de combustível. retainedMs e retainedStoppedMs são SUBCONJUNTOS de movingMs e
+    // stoppedMs. Linhas anteriores: 0 (o gravador antigo nunca integrou velocidade retida).
+    /** Tempo (ms) em movimento por velocidade retida (já incluído em movingMs). */
+    public long retainedMs;
+    /** Distância (km) ESTIMADA pela velocidade retida; fora de {@link #distKm}. */
+    public double retainedKm;
+    /** Tempo (ms) parado por zero retido com ACC ligada e link CAN vivo (já incluído em stoppedMs). */
+    public long retainedStoppedMs;
+
+    /** Distância medida + estimada pela velocidade retida (km). */
+    public double totalKm() { return distKm + retainedKm; }
+
+    /** Nenhum tempo/distância desta viagem veio de velocidade retida: "completa medida" quanto à velocidade. */
+    public boolean measuredOnly() { return retainedMs <= 0 && retainedKm <= 0 && retainedStoppedMs <= 0; }
+
     public MyTrip copy() {
         MyTrip t = new MyTrip();
         t.id = id; t.startMs = startMs; t.endMs = endMs; t.closed = closed; t.reason = reason; t.checkpointMs = checkpointMs;
@@ -97,6 +113,7 @@ public final class MyTrip {
         t.calcVersion = calcVersion; t.quality = quality; t.fuelKnownMs = fuelKnownMs; t.fuelZeroMs = fuelZeroMs;
         t.fuelGapMs = fuelGapMs; t.fuelGapKm = fuelGapKm; t.raiseGapMs = raiseGapMs; t.raiseGapKm = raiseGapKm;
         t.fuelMethod = fuelMethod; t.fuelParams = fuelParams; t.civilJumps = civilJumps;
+        t.retainedMs = retainedMs; t.retainedKm = retainedKm; t.retainedStoppedMs = retainedStoppedMs;
         return t;
     }
 
@@ -192,7 +209,7 @@ public final class MyTrip {
     /** Velocidade média (km/h) contando as paradas; null sem tempo. */
     public Double avgSpeedKmh() {
         long d = durationMs();
-        return d <= 0 || distKm <= 0 ? null : Double.valueOf(distKm / (d / 3_600_000.0));
+        return d <= 0 || totalKm() <= 0 ? null : Double.valueOf(totalKm() / (d / 3_600_000.0));
     }
 
     /** Qualidade: confiança do fim da viagem. */

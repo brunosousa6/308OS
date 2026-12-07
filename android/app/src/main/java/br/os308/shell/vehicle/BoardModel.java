@@ -217,6 +217,24 @@ public final class BoardModel {
         }
     }
 
+    /**
+     * Velocidade CAN RETIDA (km/h): último valor observado, sem nova observação mas com idade <= {@link NwdCarMerger#STALE_MS} (30 s)
+     * e quadro CAN recente. Só existe quando nenhuma velocidade está LIVE (OBD fresco sempre vence) e nunca de fonte simulada.
+     * Não é medição: alimenta SÓ a contabilidade "retida/estimada" da viagem ({@link MyTrip#retainedKm}), nunca a distância medida.
+     */
+    private static Double retainedCanSpeed(List<Src> srcs, long nowMs) {
+        for (Src s : srcs) {
+            if (s.kind != Kind.CAN || !s.fresh || s.simulated) continue;
+            VehicleSnapshot.Signal g = s.s.carSignals.get("speed_kmh");
+            if (g == null || g.state != SignalBank.State.STALE || g.value == null) continue;
+            if (s.ageOf("speed_kmh", nowMs) > NwdCarMerger.STALE_MS) continue;
+            double v = g.value;
+            if (Double.isNaN(v) || Double.isInfinite(v) || v < 0 || v > 300) continue;
+            return Double.valueOf(v);
+        }
+        return null;
+    }
+
     private static final class Held {
         final double value;
         final Origin origin;
@@ -338,6 +356,7 @@ public final class BoardModel {
         Reading rpmNow = r[Metric.RPM.ordinal()];
         // motor parado COMPROVADO: rotação real, atual e < 1 rpm (ACC ligada sozinha não prova nada)
         boolean engineOff = rpmNow.state == State.LIVE && rpmNow.value != null && rpmNow.value < 1.0 && !rpmNow.isSimulated();
+        trip.setRetainedKmh(speedLive == null ? retainedCanSpeed(srcs, nowMs) : null);   // só para a contabilidade separada da viagem
         trip.feed(monoMs, speedLive, maf, simFlag, cutoff, engineOff);
         fuelMethodTag = fn == null ? null : fn.sdBased ? "map_sd" : "maf";
         fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s",

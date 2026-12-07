@@ -58,11 +58,41 @@ public final class ObdRequestLog {
         return sb.toString();
     }
 
+    /** Pedido de modo 09 (VIN 0902, calibração, CVN): a resposta carrega identificadores do veículo. Aceita espaços e minúsculas. */
+    static boolean isMode09(String cmd) {
+        if (cmd == null) return false;
+        StringBuilder b = new StringBuilder(4);
+        for (int i = 0; i < cmd.length() && b.length() < 2; i++) {
+            char c = cmd.charAt(i);
+            if (c != ' ') b.append(c);
+        }
+        return "09".contentEquals(b);
+    }
+
+    /**
+     * Texto da resposta para guardar: respostas de MODO 09 (VIN em ISO-TP multiquadro só tem "4902" no 1º quadro, então a decisão é
+     * pelo PEDIDO) com qualquer dígito (payload hex, com ou sem cabeçalho/linhas numeradas) viram um marcador sem conteúdo; status
+     * do ELM sem dígito ("NO DATA", "?") ficam. Também mascara qualquer resposta que contenha 49 02 (VIN) mesmo a outro pedido
+     * (pode haver falso positivo raro; é só diagnóstico).
+     */
+    static String mask(String cmd, String raw) {
+        if (raw == null) return "";
+        boolean digit = false;
+        StringBuilder compact = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c >= '0' && c <= '9') digit = true;
+            if (c != ' ' && c != (char) 13 && c != (char) 10) compact.append(Character.toUpperCase(c));
+        }
+        if ((isMode09(cmd) && digit) || compact.indexOf("4902") >= 0) return "[modo 09 omitido " + raw.length() + " car]";
+        return sanitize(raw);
+    }
+
     /** O próximo comando registrado leva este motivo (reinit, fechamento para reabrir, desync...). */
     public synchronized void recovery(String reason) { pendingRecovery = reason; }
 
     public synchronized void add(String cmd, long startMs, long endMs, String raw, String cls, String protocol) {
-        Entry e = new Entry(cmd, startMs, endMs, sanitize(raw), cls, protocol == null ? "-" : protocol, pendingRecovery);
+        Entry e = new Entry(cmd, startMs, endMs, mask(cmd, raw), cls, protocol == null ? "-" : protocol, pendingRecovery);
         pendingRecovery = null;
         ring[(head + size) % CAP] = e;
         if (size < CAP) size++;

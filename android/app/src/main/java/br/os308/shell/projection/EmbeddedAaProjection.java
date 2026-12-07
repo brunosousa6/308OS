@@ -26,6 +26,11 @@ public final class EmbeddedAaProjection extends BaseProjection {
      * o estado só muda com leitura válida).
      */
     public static final long UNKNOWN_GRACE_MS = 5000;
+    /**
+     * UNKNOWN depois de chamada CONFIRMADA por leitura nova (ou reentrega recente): mantém a suspensão por este teto (o mesmo
+     * teto de UNKNOWN do CallGuard do OBD) em vez de soltar em {@link #UNKNOWN_GRACE_MS}; não fica presa se a leitura quebrar.
+     */
+    public static final long UNKNOWN_CONFIRMED_HOLD_MS = br.os308.shell.vehicle.CallGuard.UNKNOWN_CEILING_MS;
 
     /** Costura com o Binder do serviço :aa. Chamadas nunca lançam: falha de Binder vira onEngineDied(). */
     public interface Engine {
@@ -100,6 +105,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private boolean callSuspended;
     /** Há uma carência de UNKNOWN em curso (a suspensão por chamada será solta se nenhuma leitura válida chegar). */
     private boolean unknownPending;
+    /** A suspensão atual por chamada vem de leitura nova/recente (não de reentrega velha). */
+    private boolean callConfirmed;
     private final Runnable unknownRelease = new Runnable() { @Override public void run() { releaseUnknown(); } };
     private int suspendMask;
     private volatile String navAction = "", navRoad = "";
@@ -438,17 +445,26 @@ public final class EmbeddedAaProjection extends BaseProjection {
      * reenviado em onBound()/onEngineState(). IDLE solta já; chamada suspende; UNKNOWN mantém a suspensão atual só por
      * {@link #UNKNOWN_GRACE_MS} (e não suspende se não havia). Independe do OBD e da preferência de pausa do OBD.
      */
-    public synchronized void onCallState(br.os308.shell.vehicle.CallState s) {
+    public void onCallState(br.os308.shell.vehicle.CallState s) { onCallState(s, true); }
+
+    /**
+     * @param confirmed o estado veio de leitura nova (ou reentrega recente). Chamada confirmada + UNKNOWN: a suspensão se mantém até
+     * {@link #UNKNOWN_CONFIRMED_HOLD_MS} (áudio do AA não pode vazar por cima de uma chamada real por um UNKNOWN de 5 s);
+     * chamada vinda de reentrega VELHA (não confirmada) segue com a carência curta {@link #UNKNOWN_GRACE_MS}.
+     */
+    public synchronized void onCallState(br.os308.shell.vehicle.CallState s, boolean confirmed) {
         if (s == null) s = br.os308.shell.vehicle.CallState.UNKNOWN;
         if (s.isCall()) {
             cancelUnknown();
             callSuspended = true;
+            callConfirmed = confirmed;
         } else if (s == br.os308.shell.vehicle.CallState.IDLE) {
             cancelUnknown();
             callSuspended = false;
+            callConfirmed = false;
         } else if (callSuspended && !unknownPending) {   // UNKNOWN com suspensão ativa: carência, depois solta
             unknownPending = true;
-            timing.postDelayed(unknownRelease, UNKNOWN_GRACE_MS);
+            timing.postDelayed(unknownRelease, callConfirmed ? UNKNOWN_CONFIRMED_HOLD_MS : UNKNOWN_GRACE_MS);
         }
         sendCall();
     }
@@ -457,6 +473,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (!unknownPending) return;
         unknownPending = false;
         callSuspended = false;
+        callConfirmed = false;
         sendCall();
     }
 

@@ -90,6 +90,8 @@ public final class NwdCarMerger {
     private final int[] org = new int[COUNT];
     private final Object[][] lastRaw = new Object[3][];
     private final long[] lastAt = new long[3];
+    /** Renovações da velocidade por critério: (a) sem valor/1º quadro diferente, (b) grupo mudou, (c) quadro idêntico com fluxo vivo. */
+    private int renewA, renewB, renewC, renewRejectedLate;
     private final int[] frames = new int[3];
     private final MonoClock clock;
 
@@ -118,6 +120,7 @@ public final class NwdCarMerger {
         java.util.Arrays.fill(org, 0);
         java.util.Arrays.fill(lastRaw, null);
         java.util.Arrays.fill(lastAt, 0L);
+        renewA = renewB = renewC = renewRejectedLate = 0;
         java.util.Arrays.fill(frames, 0);
         pending.setLength(0);
     }
@@ -201,6 +204,12 @@ public final class NwdCarMerger {
      */
     static boolean gated(int i) { return i == SPEED; }
 
+    /** Renovações da velocidade pelo critério (a), (b) e (c) e reentregas idênticas após silêncio recusadas (diagnóstico). */
+    public synchronized int renewalsA() { return renewA; }
+    public synchronized int renewalsB() { return renewB; }
+    public synchronized int renewalsC() { return renewC; }
+    public synchronized int renewalsRejectedLate() { return renewRejectedLate; }
+
     /** Limite de idade do campo para valer como atual: velocidade = {@link #SPEED_LIMIT_MS}; demais = {@link #STALE_MS}. */
     public static long limitMs(int i) { return i == SPEED ? SPEED_LIMIT_MS : STALE_MS; }
 
@@ -221,8 +230,8 @@ public final class NwdCarMerger {
      * carcase leva velocidade/rotação/odômetro COPIADOS pelo AbsSender, e um quadro disparado por porta/ACC/temperatura leva o
      * valor antigo dos demais). Para os campos {@link #gated}, o instante só renova (e o valor só é aceito) quando há evidência:
      * (a) o campo ainda não tinha valor (ou é o 1º quadro da origem e o valor difere do guardado), (b) o grupo do campo (velocidade, velocidade média, mSpeedUnit) mudou em relação ao
-     * quadro anterior da MESMA origem, ou (c) o quadro repete por inteiro o anterior da mesma origem (objeto republicado, ou seja,
-     * entrega real do objeto completo). LIMITE: como o serviço só publica na mudança, velocidade constante com todo o resto
+     * quadro anterior da MESMA origem, ou (c) o quadro repete por inteiro o anterior da mesma origem E esse anterior chegou há no máximo
+     * {@link #SPEED_LIMIT_MS} (fluxo vivo republicando; reentrega idêntica após silêncio maior NÃO renova). LIMITE: como o serviço só publica na mudança, velocidade constante com todo o resto
      * mudando (rotação) não se distingue de "outro campo mudou" e envelhece depois de {@link #SPEED_LIMIT_MS}; o OBD cobre.
      * Quadros sem {@code raw} (testes) só têm o critério (a)/(b); o (c) exige o bruto.
      */
@@ -233,6 +242,10 @@ public final class NwdCarMerger {
             int o = originOf(c);
             logChanges(c, o);
             boolean repeat = c.raw != null && lastRaw[o] != null && java.util.Arrays.equals(c.raw, lastRaw[o]);
+            // (c) só vale com o fluxo vivo: o quadro anterior da MESMA origem chegou há <= SPEED_LIMIT_MS. Reentrega idêntica
+            // depois de silêncio maior (rebind/reinício do serviço) NÃO renova a velocidade retida.
+            boolean repeatLive = repeat && c.receivedAtMs - lastAt[o] <= SPEED_LIMIT_MS;
+            boolean repeatLate = repeat && !repeatLive;
             Object[] sig = sigOf(SPEED, c), prevSig = lastSig[o];
             boolean first = prevSig == null, sigChanged = !first && !java.util.Arrays.equals(sig, prevSig);
             lastSig[o] = sig;
@@ -243,9 +256,15 @@ public final class NwdCarMerger {
                 Object v = extract(i, c);
                 if (v == null) continue;
                 if (val[i] != null && c.receivedAtMs < at[i]) continue;
-                if (gated(i) && val[i] != null && !repeat && !(first ? !v.equals(val[i]) : sigChanged)) {
+                if (gated(i) && val[i] != null && !repeatLive && !(first ? !v.equals(val[i]) : sigChanged)) {
                     if (c.receivedAtMs > rx[i]) rx[i] = c.receivedAtMs;   // carregou o campo, sem nova observação: não renova
+                    if (repeatLate) renewRejectedLate++;
                     continue;
+                }
+                if (gated(i)) {   // contadores de diagnóstico (precedência a > b > c)
+                    if (val[i] == null || (first && !v.equals(val[i]))) renewA++;
+                    else if (sigChanged) renewB++;
+                    else renewC++;
                 }
                 val[i] = v;
                 at[i] = c.receivedAtMs;

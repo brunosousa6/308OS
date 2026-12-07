@@ -40,7 +40,21 @@ public final class TripDbSchema {
         {"raise_gap_km", "REAL NOT NULL DEFAULT 0"},
         {"fuel_method", "TEXT NOT NULL DEFAULT ''"},
         {"fuel_params", "TEXT NOT NULL DEFAULT ''"},
-        {"civil_jumps", "INTEGER NOT NULL DEFAULT 0"}};
+        {"civil_jumps", "INTEGER NOT NULL DEFAULT 0"},
+        {"retained_ms", "INTEGER NOT NULL DEFAULT 0"},
+        {"retained_km", "REAL NOT NULL DEFAULT 0"},
+        {"retained_stopped_ms", "INTEGER NOT NULL DEFAULT 0"}};
+
+    /**
+     * Colunas que a LEITURA pode pedir dadas as que existem em {@code trips}: v1 (piso) + as aditivas presentes, na ordem do
+     * esquema. Migração falha ou banco só-leitura: lê só o que há (campos novos = legado/0) em vez de um SELECT inválido que
+     * apareceria como histórico vazio. null/vazio (PRAGMA falhou) = só v1.
+     */
+    public static String[] readableCols(java.util.Collection<String> have) {
+        java.util.List<String> out = new java.util.ArrayList<>(java.util.Arrays.asList(TRIP_COLS_V1));
+        if (have != null) for (String[] e : EXTRA_COLS) if (have.contains(e[0])) out.add(e[0]);
+        return out.toArray(new String[0]);
+    }
 
     /** Todas as colunas de {@code trips} lidas/gravadas hoje (v1 + aditivas). */
     public static final String[] TRIP_COLS = concat(TRIP_COLS_V1, extraNames());
@@ -149,6 +163,9 @@ public final class TripDbSchema {
         m.put("fuel_method", t.fuelMethod == null ? "" : t.fuelMethod);
         m.put("fuel_params", t.fuelParams == null ? "" : t.fuelParams);
         m.put("civil_jumps", (long) t.civilJumps);
+        m.put("retained_ms", t.retainedMs);
+        m.put("retained_km", t.retainedKm);
+        m.put("retained_stopped_ms", t.retainedStoppedMs);
         return m;
     }
 
@@ -204,6 +221,9 @@ public final class TripDbSchema {
         String fp = (String) m.get("fuel_params");
         t.fuelParams = fp == null ? "" : fp;
         t.civilJumps = (int) l(m.get("civil_jumps"));
+        t.retainedMs = l(m.get("retained_ms"));
+        t.retainedKm = d(m.get("retained_km"));
+        t.retainedStoppedMs = l(m.get("retained_stopped_ms"));
         return t;
     }
 

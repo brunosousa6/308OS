@@ -61,7 +61,7 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
      */
     private final CallStateHub.Listener callListener = snap -> main.post(() -> {
         EmbeddedAaProjection t = target;
-        if (t != null) t.onCallState(snap.state);
+        if (t != null) t.onCallState(snap.state, snap.fresh());
     });
 
     private Intent intent() { return new Intent().setComponent(new ComponentName(ctx.getPackageName(), SERVICE_CLASS)); }

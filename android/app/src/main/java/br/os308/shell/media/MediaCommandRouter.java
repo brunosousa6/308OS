@@ -1,6 +1,7 @@
 package br.os308.shell.media;
 
 import java.util.EnumMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * ÚNICO roteador de comandos de mídia (MEDIA-01). Cada comando leva origem e destino:
@@ -35,7 +36,7 @@ public final class MediaCommandRouter {
     private volatile Policy policy;
     private volatile java.util.function.BooleanSupplier aaPlaying;
     private volatile String lastRoute = "";
-    private volatile int delivered, dropped;
+    private final AtomicInteger delivered = new AtomicInteger(), dropped = new AtomicInteger();
 
     public MediaCommandRouter() { }
 
@@ -83,14 +84,14 @@ public final class MediaCommandRouter {
 
     private Result done(MediaCommand c, MediaCommand.Target t, Result r) {
         lastRoute = c + " => " + t + " " + r;
-        if (r == Result.DELIVERED) delivered++; else dropped++;
+        if (r == Result.DELIVERED) delivered.incrementAndGet(); else dropped.incrementAndGet();
         return r;
     }
 
     /** Último roteamento (diagnóstico/log). */
     public String lastRoute() { return lastRoute; }
 
-    public int deliveredCount() { return delivered; }
+    public int deliveredCount() { return delivered.get(); }
 
-    public int droppedCount() { return dropped; }
+    public int droppedCount() { return dropped.get(); }
 }

@@ -33,6 +33,8 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     private volatile long version;
     private volatile boolean async;
     private volatile boolean failed;
+    /** Colunas que a leitura pede: v1 até o PRAGMA provar as aditivas (migração falha/banco só-leitura = lê v1, campos novos = legado). */
+    private volatile String[] readCols = TripDbSchema.TRIP_COLS_V1;
 
     public SqliteTripRepository(Context ctx) {
         super(ctx.getApplicationContext(), TripDbSchema.DB_NAME, null, TripDbSchema.VERSION);
@@ -52,6 +54,24 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         if (!db.isReadOnly()) {
             db.execSQL("PRAGMA synchronous=FULL");
             addMissingColumns(db);
+        }
+        readCols = TripDbSchema.readableCols(columnsOf(db));   // também com banco só-leitura: a leitura nunca fica "vazia"
+    }
+
+    /** Colunas atuais de {@code trips}; null se o PRAGMA falhar. */
+    private static java.util.List<String> columnsOf(SQLiteDatabase db) {
+        try {
+            java.util.List<String> have = new ArrayList<>();
+            Cursor c = db.rawQuery("PRAGMA table_info(" + TripDbSchema.T_TRIPS + ")", null);
+            try {
+                int ni = c.getColumnIndex("name");
+                while (c.moveToNext()) have.add(c.getString(ni));
+            } finally {
+                c.close();
+            }
+            return have;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
@@ -215,9 +235,11 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     private List<MyTrip> query(String where, String[] args, String order) {
         List<MyTrip> out = new ArrayList<>();
         try {
-            Cursor c = getReadableDatabase().query(TripDbSchema.T_TRIPS, TripDbSchema.TRIP_COLS, where, args, null, null, order);
+            SQLiteDatabase db = getReadableDatabase();   // abre (e calcula readCols no onOpen) ANTES de ler o campo
+            final String[] cols = readCols;
+            Cursor c = db.query(TripDbSchema.T_TRIPS, cols, where, args, null, null, order);
             try {
-                while (c.moveToNext()) out.add(TripDbSchema.fromRow(rowOf(c, TripDbSchema.TRIP_COLS)));
+                while (c.moveToNext()) out.add(TripDbSchema.fromRow(rowOf(c, cols)));
             } finally {
                 c.close();
             }

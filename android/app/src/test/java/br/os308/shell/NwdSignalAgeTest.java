@@ -80,6 +80,28 @@ public class NwdSignalAgeTest {
     }
 
     @Test
+    public void quadroIdenticoSoRenovaComFluxoVivo_reentregaAposSilencioNaoRenova() {
+        NwdCarMerger m = new NwdCarMerger();
+        m.onCarInfo(comum(1000, map("mInstantanSpeed", 80)));            // (a) 1º quadro
+        m.onCarInfo(comum(2000, map("mInstantanSpeed", 80)));            // (c) idêntico, anterior há 1 s: fluxo vivo
+        assertEquals(1, m.renewalsA());
+        assertEquals(1, m.renewalsC());
+        assertEquals(80f, m.freshFloatAt(NwdCarMerger.SPEED, 3000), 0f);
+        // silêncio de 18 s (rebind/reinício do serviço) e reentrega do MESMO objeto: não rejuvenesce
+        m.onCarInfo(comum(20_000, map("mInstantanSpeed", 80)));
+        assertNull("reentrega idêntica após silêncio não renova", m.freshFloatAt(NwdCarMerger.SPEED, 20_100));
+        assertEquals(NwdCarMerger.ST_STALE, m.observeAt(NwdCarMerger.SPEED, 20_100).state);
+        assertEquals(1, m.renewalsC());
+        assertEquals(1, m.renewalsRejectedLate());
+        // a mudança real do grupo renova (b)
+        m.onCarInfo(comum(21_000, map("mInstantanSpeed", 81)));
+        assertEquals(81f, m.freshFloatAt(NwdCarMerger.SPEED, 21_100), 0f);
+        assertEquals(1, m.renewalsB());
+        m.clear();
+        assertEquals(0, m.renewalsA() + m.renewalsB() + m.renewalsC() + m.renewalsRejectedLate());
+    }
+
+    @Test
     public void estadoPorEventoMantemSemantica_accNaoEnvelheceComQuadrosDeOutroCampo() {
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(comum(1000, map("mInstantanSpeed", 0)));

@@ -57,22 +57,60 @@ public final class KeyEventReceiver extends BroadcastReceiver {
 
     public static synchronized KeyEventLog log() { return instance == null ? null : instance.log; }
 
-    @Override public void onReceive(Context context, Intent intent) {
-        if (intent == null || !ACTION.equals(intent.getAction())) return;
-        Bundle ex = intent.getExtras();
-        Object code = ex == null ? null : ex.get(EXTRA_VALUE);
-        Object type = ex == null ? null : ex.get(EXTRA_TYPE);
-        long dropped = log.rateDropped();
-        KeyEventLog.Record r = adapter.onEvent(SystemClock.elapsedRealtime(), intent.getAction(), code, type, summary(ex),
-                source == null ? "" : source.label());
-        if (log.rateDropped() == dropped) Log.i(TAG, r.toString());   // logcat com o mesmo teto do anel
+    /** Leitura dos extras (Bundle no app; falso nos testes: Bundle é final). Pode lançar ao desempacotar Parcelable desconhecido. */
+    interface Extras {
+        Object get(String key);
+        Iterable<String> keys();
     }
 
-    private static String summary(Bundle ex) {
+    /** Resultado da leitura defensiva dos extras. */
+    static final class Parsed {
+        Object code, type;
+        String summary = "";
+    }
+
+    /**
+     * Lê código, tipo e resumo dos extras SEM nunca propagar exceção: um Bundle com Parcelable de classe desconhecida lança
+     * BadParcelableException (RuntimeException) em get/keySet, e isto roda na thread principal. Falha = campos nulos e o resumo
+     * só com o nome da classe da exceção (o conteúdo dos extras não vai para o log).
+     */
+    static Parsed parse(Extras ex) {
+        Parsed p = new Parsed();
+        if (ex == null) return p;
+        try {
+            p.code = ex.get(EXTRA_VALUE);
+            p.type = ex.get(EXTRA_TYPE);
+            p.summary = summary(ex);
+        } catch (RuntimeException e) {
+            p.code = null;
+            p.type = null;
+            p.summary = "extras ilegíveis: " + e.getClass().getSimpleName();
+        }
+        return p;
+    }
+
+    @Override public void onReceive(Context context, Intent intent) {
+        try {
+            if (intent == null || !ACTION.equals(intent.getAction())) return;
+            final Bundle b = intent.getExtras();   // pode lançar com Parcelable desconhecido
+            Parsed p = parse(b == null ? null : new Extras() {
+                @Override public Object get(String key) { return b.get(key); }
+                @Override public Iterable<String> keys() { return b.keySet(); }
+            });
+            long dropped = log.rateDropped();
+            KeyEventLog.Record r = adapter.onEvent(SystemClock.elapsedRealtime(), intent.getAction(), p.code, p.type, p.summary,
+                    source == null ? "" : source.label());
+            if (log.rateDropped() == dropped) Log.i(TAG, r.toString());   // logcat com o mesmo teto do anel
+        } catch (RuntimeException e) {
+            Log.w(TAG, "tecla ignorada: " + e.getClass().getSimpleName());   // observador passivo nunca derruba a thread principal
+        }
+    }
+
+    private static String summary(Extras ex) {
         if (ex == null) return "";
         StringBuilder b = new StringBuilder();
         int n = 0;
-        for (String k : ex.keySet()) {
+        for (String k : ex.keys()) {
             if (n++ >= MAX_EXTRAS) { b.append(";..."); break; }
             Object v = ex.get(k);
             if (b.length() > 0) b.append(';');

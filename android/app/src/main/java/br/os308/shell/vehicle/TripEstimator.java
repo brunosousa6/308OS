@@ -40,6 +40,8 @@ public final class TripEstimator {
     /** Parte de {@link #fuelKnownMs} em que o combustível é ZERO COMPROVADO (motor parado comprovado e carro parado). */
     private long fuelZeroMs;
     private boolean simulated;
+    /** Velocidade CAN RETIDA do tick atual (ver {@code BoardModel.retainedCanSpeed}); null = nenhuma. NÃO integra nada aqui. */
+    private Double retainedKmh;
     /** % de etanol lido pelo OBD (PID 52); null = premissa de gasolina. */
     private Double ethanolPct;
 
@@ -111,6 +113,12 @@ public final class TripEstimator {
         }
         if (sim) simulated = true;
     }
+
+    /** Informa a velocidade retida do próximo/atual tick (só a contabilidade separada da viagem a lê). */
+    public void setRetainedKmh(Double kmh) { retainedKmh = kmh; }
+
+    /** Velocidade CAN retida (30 s, sem nova observação) neste tick, ou null. Não entra em distância, tempo nem combustível. */
+    public Double retainedKmh() { return retainedKmh; }
 
     /** Instante da última velocidade válida integrada (-1 = nunca): sem ela a viagem local deixa de ser "ao vivo". */
     public long lastSpeedMs() { return lastSpeedMs; }
@@ -186,5 +194,6 @@ public final class TripEstimator {
         fuelKnownMs = 0;
         fuelZeroMs = 0;
         simulated = false;
+        retainedKmh = null;
     }
 }

@@ -203,6 +203,7 @@ public final class MyTripService {
         if (r == null) return;
         r.setPrice(pricePerL(lastFuelPrice), priceSource(lastFuelPrice));
         r.setFuelModel(fuelMethod, fuelParams);
+        r.setRetainedKmh(est.retainedKmh());   // velocidade CAN retida do tick (contabilidade separada; null = nenhuma)
         r.feed(now, mono, speed, sim, acc, est.distKm(), est.fuelL(), est.baseKm(), est.fuelKnownMs(), est.fuelZeroMs(), raise, speedSrc);
     }
 

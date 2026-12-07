@@ -60,6 +60,10 @@ public final class MyTripRecorder {
     private long legacyKnown, legacyLast = -1;
     private double legacyFuel, legacyBase;
     private long noAccMoveMs;
+    /** Instante (mono) da última evidência de movimento sem ACC: o acúmulo só se "segura" por NO_ACC_MOVE_MS sem nova evidência. */
+    private long noAccEvidenceMs = Long.MIN_VALUE / 2;
+    /** Velocidade CAN retida do próximo feed (consumida e zerada por ele). */
+    private Double retainedNow;
     private double segKm, segFuel, segBase;
     private long segStart;
     private int segIdx;
@@ -81,6 +85,14 @@ public final class MyTripRecorder {
 
     /** Preço e sua origem ("usuario", "abastecimento" ou "padrao"), gravados na viagem ao fechar. */
     public void setPrice(Double p, String src) { price = p; priceSrc = p == null || src == null ? "" : src; }
+
+    /**
+     * Velocidade CAN RETIDA (km/h; sem nova observação, idade <= 30 s, nenhuma fonte fresca) do PRÓXIMO {@link #feed}; null = nenhuma.
+     * Só vale quando a velocidade do feed é null. Não abre viagem, não fecha, não toca a distância medida nem o combustível.
+     */
+    public synchronized void setRetainedKmh(Double kmh) {
+        retainedNow = kmh == null || kmh.isNaN() || kmh.isInfinite() || kmh < 0 ? null : kmh;
+    }
 
     public void setIdleTimeoutMs(long ms) { idleTimeoutMs = Math.max(60_000, ms); }
 
@@ -128,6 +140,8 @@ public final class MyTripRecorder {
     public synchronized void feed(long wallNow, long monoNow, Double speed, boolean sim, Boolean acc, double cumKm, double cumFuelL,
                      double cumBaseKm, long cumKnownMs, long cumZeroMs, RaiseTrip raiseTrip, String speedSrc) {
         final long now = monoNow;
+        final Double ret = speed == null ? retainedNow : null;
+        retainedNow = null;
         long newOffset = wallNow - monoNow;
         if (offsetKnown && Math.abs(newOffset - offset) > CIVIL_JUMP_MS && open && t != null) t.civilJumps++;
         offset = newOffset;
@@ -167,7 +181,12 @@ public final class MyTripRecorder {
                 noIgn = acc == null;
             } else if (Boolean.FALSE.equals(acc) && moving) {
                 noAccMoveMs += Math.max(0, Math.min(dt, MAX_STEP_MS));
+                noAccEvidenceMs = now;
                 if (noAccMoveMs >= NO_ACC_MOVE_MS) { start = true; noIgn = true; }
+            } else if (Boolean.FALSE.equals(acc) && speed == null && !(ret != null && ret <= MOVING_KMH)
+                    && now - noAccEvidenceMs <= NO_ACC_MOVE_MS) {
+                // ausência de velocidade (ou retida não-zero) NÃO é "parado": segura o acúmulo, sem somar, enquanto a última
+                // evidência de movimento for recente; só velocidade <= MOVING_KMH viva/retida reinicia
             } else {
                 noAccMoveMs = 0;
             }
@@ -182,7 +201,7 @@ public final class MyTripRecorder {
             }
             if (justOpened && speedSrc != null) t.speedSrc = speedSrc;
             if (fuelMethodNow != null) mergeFuelModel();
-            if (!justOpened) account(now, dt, speed, cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
+            if (!justOpened) account(now, dt, speed, ret, acc, cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
             else markBase(cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
             if (speed != null) t.lastSpeed = speed;
             if (raiseTrip != null) observeRaise(now, raiseTrip);
@@ -272,7 +291,7 @@ public final class MyTripRecorder {
         hasPrev = true;
     }
 
-    private void account(long now, long dt, Double speed, double cumKm, double cumFuelL, double cumBaseKm, long cumKnown, long cumZero) {
+    private void account(long now, long dt, Double speed, Double ret, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm, long cumKnown, long cumZero) {
         if (dt > 0) {
             if (t.fuelGapMs >= 0) {   // registro legado retomado não ganha contabilidade parcial (continua "legado")
                 long dKnown = 0, dZero = 0;
@@ -284,7 +303,17 @@ public final class MyTripRecorder {
                 t.fuelZeroMs += dZero;
                 t.fuelGapMs += dt - dKnown;   // sem velocidade, intervalo grande ou sem vazão/zero comprovado: lacuna de combustível
             }
-            if (speed == null || dt > MAX_STEP_MS) {
+            if (speed == null && dt <= MAX_STEP_MS && ret != null && ret > MOVING_KMH) {
+                // retida em movimento (idade <= 30 s): estimada, SEPARADA da distância medida; não é lacuna de tempo
+                t.movingMs += dt;
+                t.retainedMs += dt;
+                t.retainedKm += ret * dt / 3_600_000.0;
+            } else if (speed == null && dt <= MAX_STEP_MS && ret != null && Boolean.TRUE.equals(acc)) {
+                // zero retido com ACC real ligada e link CAN vivo: parado-retido, não lacuna
+                t.stoppedMs += dt;
+                t.retainedStoppedMs += dt;
+                tailStopped += dt;
+            } else if (speed == null || dt > MAX_STEP_MS) {
                 t.gapMs += dt;
                 tailGap += dt;
             } else if (speed > MOVING_KMH) {
@@ -429,7 +458,7 @@ public final class MyTripRecorder {
     }
 
     private void finalizeClose(MyTrip s, boolean wasPersisted) {
-        if (s.distKm < MIN_KM || (s.movingMs >= 0 && s.movingMs < MIN_MOVING_MS && s.distKm < 1.0)) {
+        if (s.totalKm() < MIN_KM || (s.movingMs >= 0 && s.movingMs < MIN_MOVING_MS && s.distKm < 1.0)) {
             if (wasPersisted) repo.delete(s.id);   // curta demais para ser viagem
             lastClosed = null;
             return;

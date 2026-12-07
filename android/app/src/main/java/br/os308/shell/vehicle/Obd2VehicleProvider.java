@@ -157,7 +157,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Janela em que um DATA recente (motor girando) justifica o reteste curto antes do reinit (campo 12-06). */
     static final long SOFT_RETEST_WINDOW_MS = 60_000;
     private int noDataPasses, timeoutPasses, reinitStreak, reinitCount, connFailures;
-    private long nextReinitAt = SignalBank.NEVER, lastDataAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
+    private long nextReinitAt = SignalBank.NEVER, lastInitAt = SignalBank.NEVER;
+    /** Instante do último dado; lido por outras threads (ARM32: long não volátil pode rasgar). */
+    private volatile long lastDataAt = SignalBank.NEVER;
     private long lastReinitAt = SignalBank.NEVER;
 
     // porta do SPP da GOC (campo 2026-12-05) e diagnóstico de vaga presa
