@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Declaração explícita do runner SQLite existente para preservar seu componente/uso. -->
+    <instrumentation
+        android:name="br.os308.shell.vehicle.A4Instrumentation"
+        android:targetPackage="br.os308.shell.eval"
+        android:label="308OS A4 storage fixtures" />
+    <!-- Runner visual separado, sem substituir o runner A4. -->
+    <instrumentation
+        android:name="br.os308.shell.visual.Visual25Instrumentation"
+        android:targetPackage="br.os308.shell.eval"
+        android:label="308OS V3 visual fixtures (SIMULADO)" />
+</manifest>

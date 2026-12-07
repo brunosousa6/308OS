@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 noite (offline: V3 em integração; versões 0.8.0-alpha vc30 ainda não congeladas; central sem conexão)
+**Última atualização:** 2026-12-07 noite (offline: V3-03…14 integrados; 0.8.0-alpha vc30 selecionada, sem APK candidato ainda; central sem conexão)
 
 ---
 
@@ -97,8 +97,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ### 2026-12-07 noite — V3 Interface e Fechamento (em andamento, offline)
 - **Feito:** V3-03/05/06/07-08/09/10-11 implementados; captura isolada `-Capture` (V3-12) preparada com validação de PNG, caminho, serial/porta e API25; revisão independente V3-14 corrigiu dois achados importantes (rótulos/valores Motor e rota Som/Mídia) e um ajuste menor em categorias de Ajustes.
 - **Testes dirigidos:** conjunto agregado JVM 9 classes passou; reteste após revisão (AA, rotas/tema, viagem, EQ) passou. JDK 17. `git diff --check` limpo, com avisos de conversão CRLF/LF.
+- **V3-13:** runner de instrumentação separado do A4 compila e só aceita `.eval` em emulador API25/1024×600/160 dpi. Ainda é navegação básica; nenhum dos 20 cenários foi aprovado pois faltam fixtures sintéticas MyTrip/histórico/Raise/AA/áudio. Ver `docs/plans/v3/V3-13_Q2.md`.
+- **Identidade:** `android/version.properties` avançou pelo task do Gradle para 0.8.0-alpha vc30 (pacote propôs vc30 como próximo após vc29). APK ainda não gerado/arquivado.
+- **Git remoto:** commit local `663cf88` criado; push direto falha por falta de credencial interativa/`gh` autenticado. Integração GitHub lê o repositório, mas não tem permissão de escrita Git Data. Pedir relogin/permissão de escrita para publicar.
 - **Ferramentas:** RTK disponível/usado por sessão local; Graphify, Caveman e Superpowers não encontrados. `pwsh` é shim inacessível e Windows PowerShell 5.1 falha ao carregar o módulo UTF-8/recursos usados pela suíte; execução dos testes PowerShell pendente de runtime PS7 funcional.
-- **Pendente:** V3-13 fixtures/runner visual API25; capturas reais; revisão visual; gates completos; APK candidato/manifesto; roteiro da visita. Não há validação no carro.
+- **Pendente:** fixtures visuais e capturas API25; revisão visual; gates completos; APK candidato/manifesto; roteiro da visita; push do commit quando a autenticação for restabelecida. Não há validação no carro.
 - **Bloqueio mantido:** instalação segue bloqueada até evidência de snapshot/backup conforme V3-02; nada instalado nem enviado à central.
 
 ### 2026-12-07 noite (offline) — pacote de confiabilidade V2 → 0.7.1-alpha (vc 29)

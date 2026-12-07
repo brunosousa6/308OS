@@ -1,10 +1,11 @@
 # SESSION_HANDOFF
 
 ## 2026-12-07 noite (offline) — PACOTE V3 INTERFACE E FECHAMENTO EM INTEGRAÇÃO
-- Preservei a árvore iniciada pela sessão anterior: V3-03/05 com correções CAN/EQ já pendentes; V3-06/07-08/09/10-11 integrados no working tree; V3-12 captura binária revisada e validação adicional API25.
+- Commit local `663cf88` contém V3-03/05/06/07-08/09/10-11, V3-12 e relatório V3-14. Push falhou porque não há credencial Git local; integração GitHub conectada tem leitura sem escopo Git Data write. Aguardar relogin ou acesso de escrita antes de publicar.
+- Preservei a árvore iniciada pela sessão anterior: V3-03/05 com correções CAN/EQ já pendentes; V3-06/07-08/09/10-11 integrados; V3-12 captura binária revisada e validação adicional API25. Runner V3-13 compila no AndroidTest, mas não tem fixtures completas e nenhuma tela foi aprovada/capturada.
 - Correções da revisão independente V3-14: mapeamento de rótulo/valor no Motor AA, aba pai `music` para Som (`eq`), fonte de dados do veículo em Conexões. Conjunto JVM dirigido passou após as correções.
 - Modelo/esforço disponível/aplicado: coordenador GPT-6 (sem seletor nesta sessão); execução simples via `gpt-6-luna/low`, Android via `gpt-6-luna/medium`, revisão delimitada `gpt-6-luna/high`. RTK local usado; Graphify/Caveman/Superpowers indisponíveis. PowerShell 7 shim inacessível; PowerShell 5.1 incompatível com o módulo de testes.
-- Próxima ação: integrar V3-13 fixtures API25; congelar em 0.8.0-alpha vc30 após isso; capturar/revisar 20 cenários; gates completos, candidato e roteiro. AVD/central ainda sem captura nesta sessão.
+- Versão avançada pelo task para 0.8.0-alpha vc30. Próxima ação: completar fixtures, capturas/revisão visual, gates completos, APK candidato e roteiro. `backups/apk/30_*` ainda inexistente.
 - Central segue fora de escopo da rodada offline. V3-02 instalação permanece bloqueada até passar o gate de backup/snapshot.
 
 ## 2026-12-07 noite (offline) — PACOTE CONFIABILIDADE V2 EXECUTADO — LER PRIMEIRO

@@ -32,7 +32,7 @@ Conforme `02_AGENTES_E_ESFORCO.md` §4. Cessões: C1 recebe `PrepareUpdateReceiv
 | V3-09 | concluída (JVM dirigida) | `docs/plans/v3/V3-09_U2.md`; apresentação Android Auto |
 | V3-10/11 | concluída (JVM dirigida) | `docs/plans/v3/V3-10_11_U3.md`; Ajustes e Som |
 | V3-12 | ferramenta pronta; testes PS pendentes | `docs/plans/v3/V3-12_Q1.md`; captura exige serial/porta e API25, PNG validado |
-| V3-13 | em execução | runner e fixtures reais de UI API25 |
+| V3-13 | runner compilado; evidência bloqueada por fixture | `docs/plans/v3/V3-13_Q2.md`; runner isolado existe, nenhum cenário UI-01…20 aprovado |
 | V3-14 | revisão de código aprovada | `docs/plans/v3/V3-14_R_review.md`; 2 importantes e 1 menor corrigidos; sem evidência API25 |
 | V3-15…V3-17 | pendentes | capturas/gates, artefatos e fechamento |
 
