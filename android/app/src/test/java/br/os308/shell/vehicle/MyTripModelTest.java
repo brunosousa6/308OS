@@ -125,6 +125,8 @@ public class MyTripModelTest {
     @Test
     public void csvUsaPontoEVirgulaVirgulaDecimalEColunaDeQualidade() {
         MyTrip t = trip(WED, 10, 10, 1.0, 6.0);
+        t.calcVersion = MyTrip.CALC_VERSION;   // cálculo atual com cobertura temporal conhecida (legado nunca é "completa")
+        t.fuelGapMs = 0;
         t.priceSrc = "padrao";
         MyTrip semComb = trip(WED + D, 5, 0, 0, null);
         List<MyTrip> l = new ArrayList<>();
@@ -147,6 +149,28 @@ public class MyTripModelTest {
         assertEquals("sem combustivel", s[20]);
         assertEquals("", s[15]);                  // sem preço
         assertFalse(lines[1].contains("."));
+    }
+
+    @Test
+    public void csvNuncaChamaViagemLegadaDeCompletaEExportaLacunaEMetodo() {
+        MyTrip legacy = trip(WED, 10, 10, 1.0, 6.0);
+        legacy.calcVersion = 0;
+        legacy.fuelGapMs = -1;
+        MyTrip cur = trip(WED + D, 10, 10, 1.0, 6.0);
+        cur.calcVersion = MyTrip.CALC_VERSION;
+        cur.fuelGapMs = 0;
+        cur.fuelMethod = "speed_density";
+        assertTrue(legacy.legacyFuel());
+        if (!legacy.incomplete()) assertEquals("legado (cobertura desconhecida)", TripCsv.qualityText(legacy));
+        List<MyTrip> l = new ArrayList<>();
+        l.add(legacy);
+        l.add(cur);
+        String[] lines = TripCsv.build(l, UTC).split("\r\n");
+        String[] h = lines[0].split(";", -1), a = lines[1].split(";", -1), b = lines[2].split(";", -1);
+        assertEquals(h.length, a.length);
+        assertNotEquals("completa", a[20]);
+        assertEquals("", a[h.length - 2]);              // lacuna desconhecida no legado: vazio, nunca 0
+        assertEquals("speed_density", b[h.length - 1]);
     }
 
     @Test

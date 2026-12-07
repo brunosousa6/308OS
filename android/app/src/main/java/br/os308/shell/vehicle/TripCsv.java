@@ -10,7 +10,8 @@ import java.util.TimeZone;
 public final class TripCsv {
     public static final String HEADER = "id;inicio;fim;duracao_s;distancia_km;em_movimento_s;parado_s;sem_dado_s;consumo_km_l;litros;"
             + "litros_medidos_raise;litros_estimados_obd;cobertura_medida_pct;cobertura_estimada_pct;velocidade_media_kmh;"
-            + "preco_litro;preco_origem;custo;motivo_fim;confianca_fim;qualidade;fonte_velocidade;fonte_combustivel;origem";
+            + "preco_litro;preco_origem;custo;motivo_fim;confianca_fim;qualidade;fonte_velocidade;fonte_combustivel;origem;"
+            + "lacuna_combustivel_s;metodo_combustivel";
 
     private TripCsv() { }
 
@@ -32,10 +33,19 @@ public final class TripCsv {
               .append(t.hasFuel() ? num(100 * t.coverageEstimated(), 0) : "").append(';')
               .append(num(t.avgSpeedKmh(), 1)).append(';').append(num(t.pricePerL, 2)).append(';').append(esc(t.pricePerL == null ? "" : t.priceSrcText())).append(';').append(num(t.cost(), 2)).append(';')
               .append(esc(t.reasonText())).append(';').append(esc(t.confidenceText())).append(';')
-              .append(!t.hasFuel() ? "sem combustivel" : t.incomplete() ? "cobertura incompleta" : "completa").append(';')
-              .append(esc(t.speedSrc)).append(';').append(esc(t.fuelSourceText())).append(';').append(esc(t.origin)).append("\r\n");
+              .append(qualityText(t)).append(';')
+              .append(esc(t.speedSrc)).append(';').append(esc(t.fuelSourceText())).append(';').append(esc(t.origin)).append(';')
+              .append(t.effectiveFuelGapMs() < 0 ? "" : String.valueOf(t.effectiveFuelGapMs() / 1000)).append(';')
+              .append(esc(t.fuelMethod)).append("\r\n");
         }
         return sb.toString();
+    }
+
+    /** UI-01: legado nunca é "completa" (cobertura de combustível no tempo desconhecida). */
+    static String qualityText(MyTrip t) {
+        if (!t.hasFuel()) return "sem combustivel";
+        if (t.incomplete()) return "cobertura incompleta";
+        return t.legacyFuel() ? "legado (cobertura desconhecida)" : "completa";
     }
 
     static String num(Double v, int dec) {
