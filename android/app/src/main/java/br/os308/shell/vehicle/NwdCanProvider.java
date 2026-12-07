@@ -53,23 +53,24 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     private volatile int bGen;
     private volatile boolean bOn;
     private volatile NwdCarInfo last;
-    private final NwdCarMerger merger = new NwdCarMerger();
+    private final NwdCarMerger merger;
     private volatile int frames;
     private volatile int layoutErrors;
     private volatile int legacyFrames;
     private volatile String lastLayoutError = "";
 
-    public NwdCanProvider() { this(null, null, MonoClock.SYSTEM); }
+    public NwdCanProvider() { this(null, null, MonoClock.ELAPSED); }
 
-    public NwdCanProvider(NwdCanLink link) { this(link, null, MonoClock.SYSTEM); }
+    public NwdCanProvider(NwdCanLink link) { this(link, null, MonoClock.ELAPSED); }
 
-    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts) { this(link, broadcasts, MonoClock.SYSTEM); }
+    public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts) { this(link, broadcasts, MonoClock.ELAPSED); }
 
     /** Relógio MONOTÔNICO injetável: idade da evidência de portas/ré/ILL (nunca de parede, que o GPS ajusta no boot). */
     public NwdCanProvider(NwdCanLink link, NwdBroadcastLink broadcasts, MonoClock clock) {
         this.link = link;
         this.blink = broadcasts;
-        this.clock = clock == null ? MonoClock.SYSTEM : clock;
+        this.clock = clock == null ? MonoClock.ELAPSED : clock;
+        this.merger = new NwdCarMerger(this.clock);
         this.body = new NwdBroadcastState(this.clock);
         this.doors = new NwdDoorState(this.clock);
     }
@@ -313,8 +314,21 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         boolean live = o.state == NwdCarMerger.ST_FRESH;
         long at = monoMs - o.ageMs;
         s.carSignals.put("speed_kmh", new VehicleSnapshot.Signal("speed_kmh", (Float) o.value, at, at, o.ageMs, o.limitMs,
-                ORIGIN_CARINFO, live ? "observada" : "retida (sem nova observação)",
+                ORIGIN_CARINFO, live ? "observada" : o.unconfirmed ? "retida (aquisição não confirmada)" : "retida (sem nova observação)",
                 live ? SignalBank.State.LIVE : SignalBank.State.STALE));
+    }
+
+    /**
+     * Contrato C1 de velocidade para o scheduler OBD: imutável, sem tipos NWD. VALID = observada com evidência dentro de
+     * {@link NwdCarMerger#SPEED_LIMIT_MS}; RETAINED = há valor mas sem prova atual (vencido ou aquisição não confirmada);
+     * ABSENT = nunca houve valor nesta geração. {@code monoMs} na base do relógio do provider (ELAPSED em produção).
+     */
+    public SpeedSample speedSample(long monoMs) {
+        int gen = merger.generation();
+        NwdCarMerger.Obs o = merger.observeAt(NwdCarMerger.SPEED, monoMs);
+        if (o.state == NwdCarMerger.ST_ABSENT) return new SpeedSample(null, false, ORIGIN_CARINFO, 0, SpeedSample.State.ABSENT, gen, monoMs);
+        return new SpeedSample((Float) o.value, false, ORIGIN_CARINFO, o.ageMs,
+                o.state == NwdCarMerger.ST_FRESH ? SpeedSample.State.VALID : SpeedSample.State.RETAINED, gen, monoMs);
     }
 
     static final String ORIGIN_DOORS = "NWD CAN · DoorInfo (só na mudança)";

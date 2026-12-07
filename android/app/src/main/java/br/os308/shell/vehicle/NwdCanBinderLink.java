@@ -372,7 +372,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
             }
             data.enforceInterface(CB_DESCRIPTOR);
             long now = System.currentTimeMillis();
-            long mono = MonoClock.SYSTEM.nowMs();
+            long mono = MonoClock.ELAPSED.nowMs();
             if (code == CB_CAR_INFO && CanLatencyProbe.on) CanLatencyProbe.get().onCallback(mono);   // CAN-01 T0-A
             if (enabled && sink != null) {
                 if (code == CB_CAN_DATA) {

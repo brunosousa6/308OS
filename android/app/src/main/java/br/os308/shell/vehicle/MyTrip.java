@@ -26,8 +26,11 @@ public final class MyTrip {
     }
 
     public static final String ORIGIN_AUTO = "auto", ORIGIN_MIGRATED = "migrado";
-    /** Versão do cálculo de cobertura de combustível: 0 = legado (sem contabilidade de lacuna de combustível), 2 = TRIP-01. */
-    public static final int CALC_LEGACY = 0, CALC_VERSION = 2;
+    /** Versão do cálculo: 0 = legado (sem contabilidade de lacuna de combustível), 2 = TRIP-01 (lacunas de combustível), 3 = + velocidade retida contabilizada (retenção conhecida; em <3 o 0 de retenção é DESCONHECIDO). */
+    public static final int CALC_LEGACY = 0, CALC_FUEL_MIN = 2, CALC_VERSION = 3;
+    /** Tolerância de lacuna de combustível para chamar de "completa": quantização de 1 Hz (3 ticks); 5% (180 s de 1 h) fica muito acima. */
+    public static final long COMPLETE_GAP_TOL_MS = 3_000;
+    public static final double COMPLETE_GAP_TOL_KM = 0.05;
     /** Qualidade do registro: "legado" (linha anterior ao TRIP-01 ou migrada: cobertura temporal DESCONHECIDA) ou "v2". */
     public static final String QUALITY_LEGACY = "legado", QUALITY_V2 = "v2";
     /** Km com dado de combustível necessários para exibir a média. */
@@ -147,7 +150,13 @@ public final class MyTrip {
     public double coverageTotal() { return Math.min(1.0, coverageMeasured() + coverageEstimated()); }
 
     /** Registro anterior ao TRIP-01 (ou migrado): a cobertura por TEMPO é desconhecida; nunca reclassificado como completo. */
-    public boolean legacyFuel() { return calcVersion < CALC_VERSION || fuelGapMs < 0; }
+    public boolean legacyFuel() { return calcVersion < CALC_FUEL_MIN || fuelGapMs < 0; }
+
+    /** A retenção (retainedKm/Ms/StoppedMs) foi contabilizada por este registro; abaixo disso o 0 é desconhecido, não zero. */
+    public boolean retentionKnown() { return calcVersion >= CALC_VERSION; }
+
+    /** Há alguma retenção a mostrar (inclui parado por velocidade retida com 0 km). */
+    public boolean hasRetention() { return retainedKm > 0.05 || retainedMs > 0 || retainedStoppedMs > 0; }
 
     /** Lacuna de combustível EFETIVA em ms (descontada a reconciliada por janela Raise); -1 = desconhecida (legado). */
     public long effectiveFuelGapMs() { return legacyFuel() ? -1 : Math.max(0, fuelGapMs - Math.min(fuelGapMs, raiseGapMs)); }
@@ -170,7 +179,19 @@ public final class MyTrip {
      * A viagem NÃO está coberta pelo combustível: distância OU tempo abaixo de {@link #MIN_COVERAGE}. Parada longa sem
      * informação de combustível (600 s de ACC ligada sem vazão) torna a viagem incompleta mesmo com 100% da distância coberta.
      */
-    public boolean incomplete() { return coverageTotal() < MIN_COVERAGE || (!legacyFuel() && coverageTime() < MIN_COVERAGE); }
+    public boolean incomplete() { return !fuelComplete(); }
+
+    /**
+     * Cobertura de combustível CONHECIDA e total: registro atual (não legado) com lacuna efetiva (tempo e distância, já
+     * descontada a reconciliada pelo Raise) dentro da quantização de 1 Hz. 95% do tempo coberto NÃO é completo; legado nunca é.
+     */
+    public boolean fuelComplete() {
+        if (legacyFuel() || !hasFuel() || !avgSufficient()) return false;
+        return effectiveFuelGapMs() <= COMPLETE_GAP_TOL_MS && effectiveFuelGapKm() <= COMPLETE_GAP_TOL_KM;
+    }
+
+    /** Suficiência: cobertura >= {@link #MIN_COVERAGE} para valer a pena mostrar uma média PARCIAL (não é completude). */
+    public boolean avgSufficient() { return coverageTotal() >= MIN_COVERAGE && (legacyFuel() || coverageTime() >= MIN_COVERAGE); }
 
     /** Estado dos litros da viagem: o que os números realmente são. */
     public enum FuelBasis { UNKNOWN, ESTIMATED, MEASURED, MIXED }
@@ -185,13 +206,13 @@ public final class MyTrip {
     }
 
     /** true quando a média/os litros valem só para parte da viagem ("parcial"); false = média da viagem completa. */
-    public boolean avgIsPartial() { return incomplete(); }
+    public boolean avgIsPartial() { return !fuelComplete(); }
 
     /** Há zero de combustível comprovado (motor parado comprovado) nesta viagem. */
     public boolean hasProvenZero() { return fuelZeroMs > 0; }
 
     /** Combustível desconhecido em tempo OU distância (para a UI dizer "parcial"). */
-    public boolean fuelPartialKnown() { return !legacyFuel() && (effectiveFuelGapMs() > 0 || effectiveFuelGapKm() > 0.05); }
+    public boolean fuelPartialKnown() { return !legacyFuel() && hasFuel() && !fuelComplete(); }
 
     /** Consumo médio km/L = km cobertos ÷ litros desses km; null sem cobertura mínima ou com litros zero (divisão por zero). */
     public Double avgKmPerL() {
@@ -202,12 +223,18 @@ public final class MyTrip {
 
     /** Custo estimado (R$); null sem preço ou com cobertura incompleta (litros parciais não viram custo). */
     public Double cost() {
-        if (pricePerL == null || !hasFuel() || incomplete()) return null;
+        if (pricePerL == null || !fuelComplete()) return null;
         return fuelL() * pricePerL;
     }
 
-    /** Velocidade média (km/h) contando as paradas; null sem tempo. */
+    /** Velocidade média (km/h) da distância REGISTRADA (distKm) pela duração, contando as paradas; null sem tempo. */
     public Double avgSpeedKmh() {
+        long d = durationMs();
+        return d <= 0 || distKm <= 0 ? null : Double.valueOf(distKm / (d / 3_600_000.0));
+    }
+
+    /** Velocidade média ESTIMADA do total (registrada + retida) pela mesma duração; número separado de {@link #avgSpeedKmh()}. */
+    public Double totalAvgSpeedKmh() {
         long d = durationMs();
         return d <= 0 || totalKm() <= 0 ? null : Double.valueOf(totalKm() / (d / 3_600_000.0));
     }

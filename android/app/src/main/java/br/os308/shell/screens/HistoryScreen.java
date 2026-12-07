@@ -439,7 +439,7 @@ public final class HistoryScreen extends Screen {
                 + (t.resumes > 0 ? " · retomada após queda" : ""));
         curStatus.setTextColor(ign ? ui.p.text : ui.p.warn);
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
-        curQuality.setText("Minha viagem · Fonte: " + t.fuelSourceText() + " · " + cov(t) + " · " + pv.quality + (t.incomplete() && t.hasFuel() ? " · litros PARCIAIS (*), sem custo" : "")
+        curQuality.setText("Minha viagem · Fonte: " + t.fuelSourceText() + " · " + cov(t) + " · " + pv.quality + (t.hasFuel() && !t.fuelComplete() ? " · litros PARCIAIS (*), sem custo" : "") + TripPresenter.retainedNote(t)
                 + (t.gapMs > 30_000 ? " · " + dur(t.gapMs) + " sem dado" : "") + (pv.estimated ? " · ~ = estimado" : "")
                 + (TripPresenter.savedAge(t, System.currentTimeMillis()).isEmpty() ? "" : " · " + TripPresenter.savedAge(t, System.currentTimeMillis())));
     }
@@ -523,11 +523,12 @@ public final class HistoryScreen extends Screen {
         row.setClickable(true);
         row.setOnClickListener(v -> openDetail(t.id));
         tmp.setTime(t.startMs);
-        row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km  ·  " + dur(t.durationMs())
+        row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km"
+                + (TripPresenter.retentionShort(t).isEmpty() ? "" : " " + TripPresenter.retentionShort(t)) + "  ·  " + dur(t.durationMs())
                 + "  ·  " + num(t.avgSpeedKmh(), 0) + " km/h", 16, ui.p.text, true), ui.matchW());
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
         TextView l2 = ui.label("Consumo " + (pv.avgUnit.isEmpty() ? "—" : pv.avg + " km/L" + (pv.estimated ? " est." : " medido") + (pv.partial ? " parcial" : "") + (pv.legacy ? " legado" : ""))
-                + "  ·  " + (t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + " L" + (t.incomplete() ? " (parcial)" : "") : "— L") + "  ·  "
+                + "  ·  " + (t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + " L" + (t.fuelComplete() ? "" : " (parcial)") : "— L") + "  ·  "
                 + (t.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(t.cost(), 2)) + "  ·  " + (t.hasFuel() ? Math.round(100 * t.coverageTotal()) + "% coberto" : "sem combustível"));
         l2.setTextSize(13);
         row.addView(l2, ui.matchW());
@@ -554,7 +555,8 @@ public final class HistoryScreen extends Screen {
         fillTiles(det, t);
         det[7].setText(t.cost() == null ? "—" : "R$ " + BoardModel.formatDec(t.cost(), 2));
         detInfo.setText("Fontes: velocidade " + TripHistory.srcLabel(t.speedSrc) + "; combustível " + t.fuelSourceText()
-                + (t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")") + ". " + cov(t) + ". Em movimento " + dur(t.movingMs)
+                + (t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")") + ". " + cov(t) + TripPresenter.retainedNote(t) + (TripPresenter.myTrip(t).total.isEmpty() ? "" : " · " + TripPresenter.myTrip(t).total)
+                + ". Em movimento " + dur(t.movingMs)
                 + ", parado " + dur(t.stoppedMs) + ", sem dado " + dur(t.gapMs) + ". Fim: " + t.reasonText() + ", confiança " + t.confidenceText()
                 + (t.resumes > 0 ? ". Retomada " + t.resumes + "x após queda de energia" : "") + (t.pricePerL == null ? "" : ". Preço R$ " + BoardModel.formatDec(t.pricePerL, 2) + "/L (" + t.priceSrcText() + ")")
                 + ". ID " + t.id.substring(0, Math.min(8, t.id.length())));
@@ -595,13 +597,14 @@ public final class HistoryScreen extends Screen {
             row.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
             row.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
             Double c = b.avgKmPerL();
-            row.addView(ui.text(b.label + "  ·  " + b.trips + (b.trips == 1 ? " viagem" : " viagens") + "  ·  " + BoardModel.formatDec(b.km, 1) + " km  ·  " + dur(b.durationMs),
+            row.addView(ui.text(b.label + "  ·  " + b.trips + (b.trips == 1 ? " viagem" : " viagens") + "  ·  " + BoardModel.formatDec(b.km, 1) + " km"
+                    + (b.retainedKm > 0.05 ? " +" + BoardModel.formatDec(b.retainedKm, 1) + " km retidos (estimado)" : "") + "  ·  " + dur(b.durationMs),
                     16, ui.p.text, true), ui.matchW());
             TextView l2 = ui.label("Consumo " + (c == null ? "—" : BoardModel.formatDec(c, 1) + " km/L est.") + "  ·  " + (b.fuelL > 0 ? BoardModel.formatDec(b.fuelL, 1) + " L" : "— L")
-                    + "  ·  " + (b.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? "+" : ""))
-                    + (b.incomplete ? "  ·  (!) cobertura incompleta em alguma viagem" : ""));
+                    + "  ·  " + (b.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? " parcial (+viagens sem custo)" : ""))
+                    + (b.incomplete ? "  ·  (!) cobertura incompleta em alguma viagem" : b.partial ? "  ·  parcial em alguma viagem" + (b.anyLegacy ? " (inclui legado)" : "") : ""));
             l2.setTextSize(13);
-            l2.setTextColor(b.incomplete ? ui.p.warn : ui.p.textDim);
+            l2.setTextColor(b.incomplete || b.partial ? ui.p.warn : ui.p.textDim);
             row.addView(l2, ui.matchW());
             sumBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
         }

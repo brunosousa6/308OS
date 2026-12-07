@@ -87,13 +87,20 @@ public final class MyTripService {
     }
 
     // ---- reinício planejado (PREPARE_UPDATE): a viagem em andamento é retomada no processo novo, mesmo parado
-    private static final String RESTART_PREFS = "308os_update", KEY_PREPARED = "prepared_elapsed";
+    private static final String RESTART_PREFS = "308os_update", KEY_PREPARED = "prepared_elapsed", KEY_PREPARED_EPOCH = "prepared_boot_epoch";
+    /** Tolerância da identidade de boot (ajuste civil acima disto = não planejado: divide a viagem, nunca funde). */
+    static final long BOOT_EPOCH_TOL_MS = 10_000;
 
     /** Marca (síncrona: o processo morre logo depois) o PREPARE_UPDATE com o relógio desde o boot; um reboot de verdade a invalida. */
     public static void markPlannedRestart(Context c, boolean prepare) {
         if (c == null) return;
         android.content.SharedPreferences.Editor e = c.getSharedPreferences(RESTART_PREFS, Context.MODE_PRIVATE).edit();
-        if (prepare) e.putLong(KEY_PREPARED, android.os.SystemClock.elapsedRealtime()); else e.remove(KEY_PREPARED);
+        if (prepare) {
+            long el = android.os.SystemClock.elapsedRealtime();
+            e.putLong(KEY_PREPARED, el).putLong(KEY_PREPARED_EPOCH, bootEpoch(System.currentTimeMillis(), el));
+        } else {
+            e.remove(KEY_PREPARED).remove(KEY_PREPARED_EPOCH);
+        }
         e.commit();
     }
 
@@ -102,14 +109,28 @@ public final class MyTripService {
         return preparedElapsed > 0 && nowElapsed >= preparedElapsed && nowElapsed - preparedElapsed <= MyTripRecorder.PLANNED_RESUME_MS;
     }
 
+    /** "Época do boot" = hora civil - elapsedRealtime: constante num boot (elapsed conta suspensão), muda num boot novo (PROVÁVEL; API 25). */
+    static long bootEpoch(long wallMs, long elapsedMs) { return wallMs - elapsedMs; }
+
+    /**
+     * Mesmo boot E recente. elapsed sozinho não prova o mesmo boot (outro boot pode ter elapsed parecido): exige também a época do
+     * boot igual (tolerância {@link #BOOT_EPOCH_TOL_MS}). Marca sem época (0) = NÃO planejada.
+     */
+    static boolean isPlannedRestart(long preparedElapsed, long preparedEpoch, long nowElapsed, long nowEpoch) {
+        if (preparedEpoch == 0L || !isPlannedRestart(preparedElapsed, nowElapsed)) return false;
+        return Math.abs(nowEpoch - preparedEpoch) <= BOOT_EPOCH_TOL_MS;
+    }
+
     /** Lê e apaga a marca (vale uma vez). */
     private static boolean consumePlannedRestart(Context c) {
         if (c == null) return false;
         android.content.SharedPreferences sp = c.getSharedPreferences(RESTART_PREFS, Context.MODE_PRIVATE);
         long at = sp.getLong(KEY_PREPARED, 0L);
         if (at == 0L) return false;
-        sp.edit().remove(KEY_PREPARED).apply();
-        boolean planned = isPlannedRestart(at, android.os.SystemClock.elapsedRealtime());
+        long ep = sp.getLong(KEY_PREPARED_EPOCH, 0L);
+        sp.edit().remove(KEY_PREPARED).remove(KEY_PREPARED_EPOCH).apply();
+        long el = android.os.SystemClock.elapsedRealtime();
+        boolean planned = isPlannedRestart(at, ep, el, bootEpoch(System.currentTimeMillis(), el));
         Log.i(TAG, "reinício planejado: " + planned);
         return planned;
     }

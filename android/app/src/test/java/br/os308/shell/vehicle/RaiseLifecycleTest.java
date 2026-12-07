@@ -84,12 +84,80 @@ public class RaiseLifecycleTest {
         assertEquals(f.sid, s.sessionId);
     }
 
-    @Test public void depoisDoAquecimentoOFluxoEAoVivoSemComparacaoCivil() {
+    /** P2-02/E02: a premissa antiga ("toda linha lida depois do aquecimento é nova") era falsa; backlog tardio continua backlog. */
+    @Test public void backlogAnteriorASessaoEntregueDepoisDoAquecimentoNaoViraAoVivo() {
         Rig r = new Rig();
         NwdTripLog.Loop.Feed f = r.begin();
         r.advance(NwdTripLog.WARMUP_MS + 1);
-        // o relógio da central pode estar atrasado em relação ao do log: já com o fluxo ao vivo, não se descarta por hora civil
-        assertEquals(NwdTripLog.Loop.Result.ACCEPTED, f.onLine(line("12-06 10:39:00.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertEquals(NwdTripLog.Loop.Result.PRE_SESSAO, f.onLine(line("12-06 10:39:00.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertNull("nada entra no store", r.store.latest(0x34));
+        assertEquals(1, r.loop.preSession());
+    }
+
+    /** Linha publicada 10:40:05 e lida 10:40:35: mantém os 30 s observáveis (sem atribuí-los ao barramento). */
+    @Test public void linhaLidaTrintaSegundosDepoisMantemIdadeDeTrinta() {
+        Rig r = new Rig();
+        NwdTripLog.Loop.Feed f = r.begin();
+        r.advance(35_000);                                              // 10:40:35
+        assertEquals(NwdTripLog.Loop.Result.ACCEPTED, f.onLine(line("12-06 10:40:05.000", H34A), r.mono.nowMs(), r.wall[0]));
+        NwdTripStore.Stamped s = r.store.latest(0x34);
+        assertEquals(r.mono.nowMs() - 30_000, s.atMs);
+        assertEquals(r.mono.nowMs(), s.readMs);
+        assertEquals(utc(2026, 12, 6, 10, 40, 5, 0), s.wallMs);
+        RaiseTrip t = RaiseTrip.compute(r.store, CFG, r.store.nowMs());
+        assertEquals(30_000L, t.aSpeed.ageMs);
+        r.advance(31_000);                                              // 61 s de idade: vence (TTL 60 s), não é "ao vivo" por ter sido lida agora
+        assertFalse(RaiseTrip.compute(r.store, CFG, r.store.nowMs()).aSpeed.live());
+    }
+
+    @Test public void horaAusenteFuturaEForaDeOrdemNaoViramAgora() {
+        Rig r = new Rig();
+        NwdTripLog.Loop.Feed f = r.begin();
+        r.advance(NwdTripLog.WARMUP_MS + 1000);
+        assertEquals(NwdTripLog.Loop.Result.NO_TIME, f.onLine("D/CAN ( 1): SourceFile--distribution--1------" + H34A, r.mono.nowMs(), r.wall[0]));
+        assertEquals(NwdTripLog.Loop.Result.FUTURE, f.onLine(line("12-06 10:41:00.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertNull(r.store.latest(0x34));
+        assertEquals(NwdTripLog.Loop.Result.ACCEPTED, f.onLine(line("12-06 10:40:03.000", H34B), r.mono.nowMs(), r.wall[0]));
+        // linha mais velha que a última aceita do tipo (ordem invertida) e repetição idêntica da mesma linha: recusadas
+        assertEquals(NwdTripLog.Loop.Result.OUT_OF_ORDER, f.onLine(line("12-06 10:40:02.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertEquals(NwdTripLog.Loop.Result.OUT_OF_ORDER, f.onLine(line("12-06 10:40:03.000", H34B), r.mono.nowMs(), r.wall[0]));
+        assertEquals(1, r.loop.noTime());
+        assertEquals(1, r.loop.future());
+        assertEquals(2, r.loop.outOfOrder());
+        assertEquals(1, r.store.count());                               // trecho não é reintegrado
+    }
+
+    @Test public void fusoDoLogcatDiferenteDoDoAppNaoViraDadoNovo() {
+        Rig r = new Rig();
+        NwdTripLog.Loop.Feed f = r.begin();
+        r.advance(NwdTripLog.WARMUP_MS + 1000);
+        // o logcat imprimiu em UTC-3 (3 h antes) enquanto o app lê em UTC: é backlog (antes da sessão), nunca "ao vivo"
+        assertEquals(NwdTripLog.Loop.Result.PRE_SESSAO, f.onLine(line("12-06 07:40:04.000", H34A), r.mono.nowMs(), r.wall[0]));
+        // e o inverso (3 h à frente) é futuro
+        assertEquals(NwdTripLog.Loop.Result.FUTURE, f.onLine(line("12-06 13:40:04.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertNull(r.store.latest(0x34));
+    }
+
+    @Test public void geracaoVelhaDoLeitorNaoPublicaLinhaAtrasada() {
+        Rig r = new Rig();
+        NwdTripLog.Loop.Feed f1 = r.begin();
+        NwdTripLog.Loop.Feed f2 = r.begin();
+        r.advance(NwdTripLog.WARMUP_MS + 2000);
+        assertEquals(NwdTripLog.Loop.Result.REFUSED, f1.onLine(line("12-06 10:40:04.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertNull(r.store.latest(0x34));
+        assertEquals(NwdTripLog.Loop.Result.ACCEPTED, f2.onLine(line("12-06 10:40:04.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertEquals(f2.sid, r.store.latest(0x34).sessionId);
+    }
+
+    @Test public void anoNaVirada_linhaComAnoExplicitoEViradaDeAnoNoFeed() {
+        Rig r = new Rig();
+        r.wall[0] = utc(2027, 1, 1, 0, 0, 0, 0);
+        NwdTripLog.Loop.Feed f = r.begin();
+        r.advance(NwdTripLog.WARMUP_MS + 1000);
+        // sem ano, 12-31 23:59:58 lido em 01-01 00:00:04 é do ano anterior: backlog
+        assertEquals(NwdTripLog.Loop.Result.PRE_SESSAO, f.onLine(line("12-31 23:59:58.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertEquals(NwdTripLog.Loop.Result.ACCEPTED, f.onLine(line("01-01 00:00:02.000", H34A), r.mono.nowMs(), r.wall[0]));
+        assertEquals(r.mono.nowMs() - 2000, r.store.latest(0x34).atMs);
     }
 
     @Test public void linhaSemHoraNoAquecimentoNaoPodeSerProvadaNova() {
@@ -215,7 +283,7 @@ public class RaiseLifecycleTest {
         NwdTripLog.Loop.Feed f = r.begin();
         r.advance(500);
         f.onLine(line("12-06 10:40:00.500", H33), r.mono.nowMs(), r.wall[0]);
-        f.onLine(line("12-06 10:40:00.600", H34A), r.mono.nowMs(), r.wall[0]);
+        f.onLine(line("12-06 10:40:00.500", H34A), r.mono.nowMs(), r.wall[0]);
         long savedWall = r.wall[0];
         String saved = r.store.save();
         assertTrue(saved.contains("," + savedWall + ","));

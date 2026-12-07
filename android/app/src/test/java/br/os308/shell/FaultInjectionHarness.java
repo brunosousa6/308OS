@@ -353,6 +353,7 @@ final class FaultInjectionHarness {
         NwdCarInfo c = new NwdCarInfo();
         c.receivedAtMs = at;
         c.instantanSpeed = 72;
+        c.equallySpeed = (int) ((at / 1000) % 100);   // o grupo CAN do sub-tipo 3 muda a cada quadro: evidência de nova observação (DATA-01/P2-01)
         c.engineSpeed = 2100;
         c.coolantTemp = 88f;
         c.batteryVoltage = 13.9f;

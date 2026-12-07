@@ -89,15 +89,24 @@ public final class NwdCarMerger {
     private final Object[][] lastSig = new Object[3][];
     private final int[] org = new int[COUNT];
     private final Object[][] lastRaw = new Object[3][];
+    /** RECEPÇÃO: instante do último quadro em ordem da origem (só diagnóstico/dump; nunca prova observação). */
     private final long[] lastAt = new long[3];
+    /** EVIDÊNCIA: instante do último quadro da origem que renovou a velocidade (a 'ancora' do critério c). Quadro recusado não a move. */
+    private final long[] evAt = {NO_EVIDENCE, NO_EVIDENCE, NO_EVIDENCE};
+    private static final long NO_EVIDENCE = Long.MIN_VALUE / 4;
+    /** Campo guardado mas ainda sem prova de aquisição (1ª entrega após clear/rebind pode ser cache do serviço): retido, não atual. */
+    private final boolean[] unconfirmed = new boolean[COUNT];
+    private int generation;
+    private int outOfOrder;
     /** Renovações da velocidade por critério: (a) sem valor/1º quadro diferente, (b) grupo mudou, (c) quadro idêntico com fluxo vivo. */
     private int renewA, renewB, renewC, renewRejectedLate;
     private final int[] frames = new int[3];
     private final MonoClock clock;
 
-    public NwdCarMerger() { this(MonoClock.SYSTEM); }
+    /** Relógio padrão = {@link MonoClock#ELAPSED} (conta o sono): receivedAtMs tem de vir da mesma base (contrato C1). */
+    public NwdCarMerger() { this(MonoClock.ELAPSED); }
 
-    public NwdCarMerger(MonoClock clock) { this.clock = clock == null ? MonoClock.SYSTEM : clock; }
+    public NwdCarMerger(MonoClock clock) { this.clock = clock == null ? MonoClock.ELAPSED : clock; }
 
     /** Destino das linhas de mudança (logcat); null = desligado. */
     public interface LogSink { void line(String text); }
@@ -121,6 +130,10 @@ public final class NwdCarMerger {
         java.util.Arrays.fill(lastRaw, null);
         java.util.Arrays.fill(lastAt, 0L);
         renewA = renewB = renewC = renewRejectedLate = 0;
+        outOfOrder = 0;
+        java.util.Arrays.fill(evAt, NO_EVIDENCE);
+        java.util.Arrays.fill(unconfirmed, false);
+        generation++;
         java.util.Arrays.fill(frames, 0);
         pending.setLength(0);
     }
@@ -209,6 +222,10 @@ public final class NwdCarMerger {
     public synchronized int renewalsB() { return renewB; }
     public synchronized int renewalsC() { return renewC; }
     public synchronized int renewalsRejectedLate() { return renewRejectedLate; }
+    /** Quadros recebidos fora de ordem (não alteram o estado da origem; diagnóstico). */
+    public synchronized int outOfOrderFrames() { return outOfOrder; }
+    /** Geração do merger: sobe a cada {@link #clear()} (ativação, queda do vínculo). Amostras de gerações antigas não valem. */
+    public synchronized int generation() { return generation; }
 
     /** Limite de idade do campo para valer como atual: velocidade = {@link #SPEED_LIMIT_MS}; demais = {@link #STALE_MS}. */
     public static long limitMs(int i) { return i == SPEED ? SPEED_LIMIT_MS : STALE_MS; }
@@ -241,30 +258,39 @@ public final class NwdCarMerger {
         synchronized (this) {
             int o = originOf(c);
             logChanges(c, o);
-            boolean repeat = c.raw != null && lastRaw[o] != null && java.util.Arrays.equals(c.raw, lastRaw[o]);
-            // (c) só vale com o fluxo vivo: o quadro anterior da MESMA origem chegou há <= SPEED_LIMIT_MS. Reentrega idêntica
-            // depois de silêncio maior (rebind/reinício do serviço) NÃO renova a velocidade retida.
-            boolean repeatLive = repeat && c.receivedAtMs - lastAt[o] <= SPEED_LIMIT_MS;
+            // ordem: quadro mais velho que o último da origem NÃO mexe no estado da origem (nem prepara renovação futura)
+            boolean ooo = frames[o] > 0 && c.receivedAtMs < lastAt[o];
+            if (ooo) outOfOrder++;
+            boolean repeat = !ooo && c.raw != null && lastRaw[o] != null && java.util.Arrays.equals(c.raw, lastRaw[o]);
+            // (c) só vale com o fluxo vivo: a ÚLTIMA EVIDÊNCIA (não a última recepção) da MESMA origem foi há <= SPEED_LIMIT_MS.
+            // Quadro recusado atualiza só a recepção (lastAt): reentrega após silêncio, 1ª ou 2ª, nunca renova.
+            long dEv = c.receivedAtMs - evAt[o];
+            boolean repeatLive = repeat && dEv >= 0 && dEv <= SPEED_LIMIT_MS;
             boolean repeatLate = repeat && !repeatLive;
             Object[] sig = sigOf(SPEED, c), prevSig = lastSig[o];
-            boolean first = prevSig == null, sigChanged = !first && !java.util.Arrays.equals(sig, prevSig);
-            lastSig[o] = sig;
-            lastRaw[o] = c.raw;
-            lastAt[o] = c.receivedAtMs;
+            boolean first = prevSig == null, sigChanged = !ooo && !first && !java.util.Arrays.equals(sig, prevSig);
+            if (!ooo) {
+                lastSig[o] = sig;
+                lastRaw[o] = c.raw;
+                lastAt[o] = c.receivedAtMs;
+            }
             frames[o]++;
+            boolean evidence = false;
             for (int i = 0; i < COUNT; i++) {
                 Object v = extract(i, c);
                 if (v == null) continue;
                 if (val[i] != null && c.receivedAtMs < at[i]) continue;
-                if (gated(i) && val[i] != null && !repeatLive && !(first ? !v.equals(val[i]) : sigChanged)) {
+                if (gated(i) && val[i] != null && (ooo || !(repeatLive || (first ? !v.equals(val[i]) : sigChanged)))) {
                     if (c.receivedAtMs > rx[i]) rx[i] = c.receivedAtMs;   // carregou o campo, sem nova observação: não renova
                     if (repeatLate) renewRejectedLate++;
                     continue;
                 }
                 if (gated(i)) {   // contadores de diagnóstico (precedência a > b > c)
-                    if (val[i] == null || (first && !v.equals(val[i]))) renewA++;
-                    else if (sigChanged) renewB++;
-                    else renewC++;
+                    if (val[i] == null) { renewA++; unconfirmed[i] = true; }   // aquisição desconhecida: pode ser cache do serviço
+                    else if (first && !v.equals(val[i])) { renewA++; unconfirmed[i] = false; }
+                    else if (sigChanged) { renewB++; unconfirmed[i] = false; }
+                    else { renewC++; unconfirmed[i] = false; }
+                    evidence = true;
                 }
                 val[i] = v;
                 at[i] = c.receivedAtMs;
@@ -273,8 +299,9 @@ public final class NwdCarMerger {
                 if (i == SPEED) probeSpeed = true;
                 else if (i == OUTSIDE) probeSlow = true;
             }
+            if (evidence && !ooo) evAt[o] = c.receivedAtMs;
         }
-        if (CanLatencyProbe.on) CanLatencyProbe.get().onMerge(c.receivedAtMs, MonoClock.SYSTEM.nowMs(), probeSpeed, probeSlow);   // CAN-01 T1-A
+        if (CanLatencyProbe.on) CanLatencyProbe.get().onMerge(c.receivedAtMs, clock.nowMs(), probeSpeed, probeSlow);   // CAN-01 T1-A
         flushLog(c.receivedAtMs);
     }
 
@@ -289,10 +316,13 @@ public final class NwdCarMerger {
         public final long carriedAgeMs;
         /** Limite de idade deste campo para valer como atual. */
         public final long limitMs;
+        /** Valor guardado sem prova de aquisição (1ª entrega após clear/rebind): nunca FRESH; tratar como retido. */
+        public final boolean unconfirmed;
 
-        Obs(int state, Object value, long ageMs, int origin) { this(state, value, ageMs, origin, ageMs, STALE_MS); }
+        Obs(int state, Object value, long ageMs, int origin) { this(state, value, ageMs, origin, ageMs, STALE_MS, false); }
 
-        Obs(int state, Object value, long ageMs, int origin, long carriedAgeMs, long limitMs) {
+        Obs(int state, Object value, long ageMs, int origin, long carriedAgeMs, long limitMs, boolean unconfirmed) {
+            this.unconfirmed = unconfirmed;
             this.state = state;
             this.value = value;
             this.ageMs = ageMs;
@@ -309,12 +339,12 @@ public final class NwdCarMerger {
     public synchronized Obs observeAt(int i, long monoNowMs) {
         if (val[i] == null) return new Obs(ST_ABSENT, null, 0, ORG_NONE);
         long age = Math.max(0, monoNowMs - at[i]);
-        return new Obs(age > limitMs(i) ? ST_STALE : ST_FRESH, val[i], age, org[i], Math.max(0, monoNowMs - rx[i]), limitMs(i));
+        return new Obs(age > limitMs(i) || unconfirmed[i] ? ST_STALE : ST_FRESH, val[i], age, org[i], Math.max(0, monoNowMs - rx[i]), limitMs(i), unconfirmed[i]);
     }
 
     /** Valor só quando atual (nunca republica valor desatualizado); null caso contrário. */
     public synchronized Object freshAt(int i, long monoNowMs) {
-        return val[i] != null && monoNowMs - at[i] <= limitMs(i) ? val[i] : null;
+        return val[i] != null && !unconfirmed[i] && monoNowMs - at[i] <= limitMs(i) ? val[i] : null;
     }
 
     public synchronized Float freshFloatAt(int i, long monoNowMs) {

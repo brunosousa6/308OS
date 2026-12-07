@@ -21,6 +21,11 @@ public final class TripSummaries {
         public double km, fuelL, fuelKm, costBase;
         public long durationMs;
         public boolean incomplete, anyCostMissing;
+        /** Alguma viagem com combustível parcial (inclui legado, cuja cobertura é desconhecida) ou sem combustível. */
+        public boolean partial, anyLegacy;
+        public int retentionUnknownTrips;
+        /** Σ distância estimada por velocidade retida (só viagens com retenção contabilizada); fora de {@link #km}. */
+        public double retainedKm;
         private double pricedL;
 
         Bucket(long startMs, String label) { this.startMs = startMs; this.label = label; }
@@ -30,6 +35,9 @@ public final class TripSummaries {
 
         /** Custo das viagens com preço e cobertura completa; null se nenhuma tem custo. */
         public Double cost() { return pricedL <= 0 ? null : Double.valueOf(costBase); }
+
+        /** Distância registrada + retida (estimada): número separado, nunca a distância principal. */
+        public double totalKm() { return km + retainedKm; }
 
         public double coverage() { return km <= 0 ? 0 : Math.min(1.0, fuelKm / km); }
     }
@@ -54,7 +62,10 @@ public final class TripSummaries {
             cur.durationMs += t.durationMs();
             cur.fuelL += t.fuelL();
             cur.fuelKm += t.fuelKm();
-            if (t.incomplete()) cur.incomplete = true;
+            if (!t.avgSufficient() || !t.hasFuel()) cur.incomplete = true;
+            if (!t.fuelComplete()) cur.partial = true;
+            if (t.legacyFuel()) cur.anyLegacy = true;
+            if (t.retentionKnown()) cur.retainedKm += t.retainedKm; else cur.retentionUnknownTrips++;
             Double c = t.cost();
             if (c != null) {
                 cur.costBase += c;

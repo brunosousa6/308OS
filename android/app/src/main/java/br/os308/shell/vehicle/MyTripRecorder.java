@@ -47,6 +47,9 @@ public final class MyTripRecorder {
     private MyTrip t;
     private long lastTick = -1, lastMovingMs, lastAccMs = -1, accFalseSince = -1, lastCheckpoint;
     private long tailStopped, tailGap;
+    /** E11: cópia dos contadores no último instante com movimento (tirada no 1º tick sem movimento); IDLE_TIMEOUT fecha com ela. */
+    private MyTrip movingMark;
+    private long movingMarkAt = Long.MIN_VALUE;
     private boolean hasPrev, sentOnce, inflight;
     private double prevKm, prevFuel, prevBase, cpKm;
     private long prevKnown, prevZero;
@@ -201,6 +204,10 @@ public final class MyTripRecorder {
             }
             if (justOpened && speedSrc != null) t.speedSrc = speedSrc;
             if (fuelMethodNow != null) mergeFuelModel();
+            if (!justOpened && !(speed != null && speed > MOVING_KMH) && movingMarkAt != lastMovingMs && lastTick >= 0) {
+                movingMark = snapshot(lastTick);   // 1x por parada (não por frame)
+                movingMarkAt = lastMovingMs;
+            }
             if (!justOpened) account(now, dt, speed, ret, acc, cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
             else markBase(cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
             if (speed != null) t.lastSpeed = speed;
@@ -274,6 +281,8 @@ public final class MyTripRecorder {
         baseRaiseGapMs = 0;
         baseRaiseGapKm = 0;
         tailStopped = tailGap = 0;
+        movingMark = null;
+        movingMarkAt = Long.MIN_VALUE;
         hasPrev = false;
         cpKm = 0;
         segKm = segFuel = segBase = 0;
@@ -375,10 +384,13 @@ public final class MyTripRecorder {
         boolean reliable = t.ignitionSeen && lastAccMs >= 0 && now - lastAccMs <= ACC_FRESH_MS;
         long idle = now - lastMovingMs;
         if ((!reliable && idle >= idleTimeoutMs) || (reliable && idle >= IGN_MAX_IDLE_MS)) {
-            t.stoppedMs = Math.max(0, t.stoppedMs - tailStopped);
-            t.gapMs = Math.max(0, t.gapMs - tailGap);
+            MyTrip base = movingMark != null && movingMarkAt == lastMovingMs ? movingMark : null;
+            if (base == null) {   // sem marco (não deveria ocorrer): ao menos a cauda de tempo
+                t.stoppedMs = Math.max(0, t.stoppedMs - tailStopped);
+                t.gapMs = Math.max(0, t.gapMs - tailGap);
+            }
             tailStopped = tailGap = 0;
-            closeAt(lastMovingMs, MyTrip.CloseReason.IDLE_TIMEOUT);
+            closeAt(lastMovingMs, MyTrip.CloseReason.IDLE_TIMEOUT, base);
             return true;
         }
         return false;
@@ -438,10 +450,18 @@ public final class MyTripRecorder {
         return s;
     }
 
-    private void closeAt(long endMs, MyTrip.CloseReason reason) {
+    private void closeAt(long endMs, MyTrip.CloseReason reason) { closeAt(endMs, reason, null); }
+
+    /** {@code base} (IDLE_TIMEOUT): contadores do último instante com movimento: tempo, litros, lacunas e retenção da MESMA janela. */
+    private void closeAt(long endMs, MyTrip.CloseReason reason, MyTrip base) {
         if (!open) return;
         if (segKm >= 0.2) closeSegment(endMs);
-        MyTrip s = snapshot(endMs);
+        MyTrip s = base != null ? base : snapshot(endMs);
+        if (base != null) {
+            s.pricePerL = price; s.priceSrc = priceSrc;
+            s.civilJumps = t.civilJumps; s.speedSrc = t.speedSrc; s.ignitionSeen = t.ignitionSeen;
+            s.resumes = t.resumes; s.fuelMethod = t.fuelMethod; s.fuelParams = t.fuelParams;
+        }
         s.endMs = Math.max(civil(endMs), t.startMs + 1);
         s.closed = true;
         s.reason = reason;
@@ -455,6 +475,8 @@ public final class MyTripRecorder {
         noAccMoveMs = 0;
         pending.clear();
         all.clear();
+        movingMark = null;
+        movingMarkAt = Long.MIN_VALUE;
     }
 
     private void finalizeClose(MyTrip s, boolean wasPersisted) {

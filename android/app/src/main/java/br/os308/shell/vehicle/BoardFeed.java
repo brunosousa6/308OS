@@ -184,7 +184,7 @@ public final class BoardFeed {
      * fontes (fusão por sinal no {@link BoardModel}). Gráficos: no máximo 1 amostra por segundo.
      */
     public void onVehicle(VehicleSnapshot s) {
-        if (CanLatencyProbe.on) CanLatencyProbe.get().onBoard(MonoClock.SYSTEM.nowMs());   // CAN-01 T3
+        if (CanLatencyProbe.on) CanLatencyProbe.get().onBoard(MonoClock.ELAPSED.nowMs());   // CAN-01 T3
         VehicleApi api = VehicleApi.get();
         VehicleSnapshot obd = api.lastObd(), can = api.lastCan();
         if (obd == s) obd = null;

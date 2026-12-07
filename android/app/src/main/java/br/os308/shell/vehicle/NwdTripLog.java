@@ -204,10 +204,13 @@ public final class NwdTripLog {
     /** Diferença entre o avanço civil e o monotônico acima da qual a hora civil é considerada saltada. */
     static final long CLOCK_JUMP_MS = 5000;
 
-    /** true = linha anterior ao início da sessão ({@code pre_sessao}): descartar. */
+    /**
+     * true = linha anterior ao início da sessão ({@code pre_sessao}): descartar. Vale SEMPRE que a linha tem hora (backlog
+     * entregue tarde, depois do aquecimento, continua sendo backlog); sem hora só é descartada no aquecimento (depois dele vira
+     * NO_TIME, tratado na qualidade temporal, nunca corrigido para "agora").
+     */
     static boolean preSessao(Long lineWall, long startWall, long sinceStartMono) {
-        if (sinceStartMono > WARMUP_MS) return false;
-        if (lineWall == null) return true;   // sem hora no aquecimento: não dá para provar que é nova
+        if (lineWall == null) return sinceStartMono <= WARMUP_MS;
         return lineWall < startWall - PRE_SESSION_TOL_MS;
     }
 
@@ -222,7 +225,7 @@ public final class NwdTripLog {
         private final TimeZone tz;
         private final Object lock = new Object();
         private volatile boolean stop;
-        private volatile int starts, accepted, preSession, clockJumps;
+        private volatile int starts, accepted, preSession, clockJumps, noTime, future, outOfOrder;
         private volatile long session;
 
         Loop(Source src, NwdTripStore store, boolean simulated) { this(src, store, simulated, 1000, 30_000); }
@@ -252,6 +255,13 @@ public final class NwdTripLog {
 
         int clockJumps() { return clockJumps; }
 
+        /** Linhas recusadas por qualidade temporal: sem hora / hora futura / fora de ordem (ou repetida). */
+        int noTime() { return noTime; }
+
+        int future() { return future; }
+
+        int outOfOrder() { return outOfOrder; }
+
         long sessionId() { return session; }
 
         void stop() {
@@ -262,13 +272,16 @@ public final class NwdTripLog {
             src.close();   // não bloqueante
         }
 
-        enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED }
+        enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED, NO_TIME, FUTURE, OUT_OF_ORDER }
 
         /** Uma sessão de leitura (um processo logcat): referências de início, id e a decisão por linha (pura, testável). */
         final class Feed {
             final long startMono, startWall, ref;
             /** 0 até {@link #activate()}: só uma sessão ATIVADA (open() bem-sucedido, leitor não parado) sobe a sessão do store. */
             volatile long sid;
+            /** Hora (civil) e conteúdo da última linha ACEITA por tipo: linha mais velha ou repetida = ordem invertida/replay. */
+            private final long[] lastLineWall = new long[3];
+            private final String[] lastLineHex = new String[3];
 
             Feed(long startMono, long startWall) {
                 this.startMono = startMono;
@@ -286,6 +299,10 @@ public final class NwdTripLog {
                 }
             }
 
+            private void refusedProbe() {
+                if (CanLatencyProbe.on) CanLatencyProbe.get().onTripRefused();
+            }
+
             Result onLine(String l, long nowMono, long nowWall) {
                 if (sid == 0) return Result.REFUSED;   // sessão não ativada
                 if (Math.abs((nowWall - nowMono) - ref) > CLOCK_JUMP_MS) {
@@ -294,15 +311,42 @@ public final class NwdTripLog {
                 }
                 NwdTripFrame f = NwdTripFrame.fromLog(l);
                 if (f == null) return Result.NOT_FRAME;
-                if (preSessao(parseWall(l, nowWall, tz), startWall, nowMono - startMono)) {
+                Long lineWall = parseWall(l, nowWall, tz);
+                if (preSessao(lineWall, startWall, nowMono - startMono)) {
                     preSession++;
+                    refusedProbe();
                     return Result.PRE_SESSAO;
                 }
+                // Qualidade temporal (P2-02): hora ausente/futura/fora de ordem NUNCA vira "agora" nem idade zero.
+                if (lineWall == null) {
+                    noTime++;
+                    refusedProbe();
+                    return Result.NO_TIME;
+                }
+                if (lineWall > nowWall + PRE_SESSION_TOL_MS) {
+                    future++;
+                    refusedProbe();
+                    return Result.FUTURE;
+                }
+                int ti = f.type - NwdTripFrame.INSTANT;
+                if (lastLineHex[ti] != null && (lineWall < lastLineWall[ti] || (lineWall == lastLineWall[ti] && f.hex.equals(lastLineHex[ti])))) {
+                    outOfOrder++;
+                    refusedProbe();
+                    return Result.OUT_OF_ORDER;
+                }
+                // Idade observável = leitura menos publicação (hora civil da linha), medida na MESMA base civil (sem salto: checado
+                // acima); depois disso envelhece em monotônico. Não é a hora do barramento.
+                long delay = Math.max(0L, nowWall - lineWall);
+                long pubMono = nowMono - delay;
                 // emulador: o "logcat da NWD" só pode vir do simulador (regra 3) => quadro marcado simulado
-                if (store.put(f, nowMono, nowWall, sid, simulated)) {
+                if (store.put(f, pubMono, nowMono, lineWall, sid, simulated)) {
                     accepted++;
+                    lastLineWall[ti] = lineWall;
+                    lastLineHex[ti] = f.hex;
+                    if (CanLatencyProbe.on) CanLatencyProbe.get().onTripLog(f.type, pubMono, nowMono);
                     return Result.ACCEPTED;
                 }
+                refusedProbe();
                 return Result.REFUSED;   // sessão antiga (leitor/processo abandonado)
             }
         }

@@ -31,6 +31,13 @@ public class MyTripModelTest {
         t.obdFuelKm = fuelKm;
         t.obdFuelL = fuelL;
         t.pricePerL = price;
+        // P2-07: fixture do cálculo atual (cobertura de combustível por tempo conhecida, sem lacuna de tempo; a de distância vem de km - fuelKm);
+        // trip() com calcVersion legado nunca sustenta custo completo (ver TripReliabilityV2Test).
+        t.calcVersion = MyTrip.CALC_VERSION;
+        t.quality = MyTrip.QUALITY_V2;
+        t.fuelKnownMs = 3_600_000L;
+        t.fuelGapMs = 0;
+        t.fuelGapKm = Math.max(0, km - fuelKm);
         return t;
     }
 
@@ -169,8 +176,8 @@ public class MyTripModelTest {
         String[] h = lines[0].split(";", -1), a = lines[1].split(";", -1), b = lines[2].split(";", -1);
         assertEquals(h.length, a.length);
         assertNotEquals("completa", a[20]);
-        assertEquals("", a[h.length - 2]);              // lacuna desconhecida no legado: vazio, nunca 0
-        assertEquals("speed_density", b[h.length - 1]);
+        assertEquals("", a[java.util.Arrays.asList(h).indexOf("lacuna_combustivel_s")]);              // lacuna desconhecida no legado: vazio, nunca 0
+        assertEquals("speed_density", b[java.util.Arrays.asList(h).indexOf("metodo_combustivel")]);   // colunas novas ficam no fim
     }
 
     @Test

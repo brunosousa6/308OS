@@ -15,8 +15,14 @@ public final class NwdTripStore {
     /** Quadro + instantes + origem. */
     public static final class Stamped {
         public final NwdTripFrame frame;
-        /** Chegada, base monotônica do store ({@link NwdTripStore#nowMs()}); para restaurado = agora menos a idade civil na restauração. */
+        /**
+         * ESTIMATIVA monotônica da PUBLICAÇÃO do quadro no log da NWD (base do store; P2-02): leitura menos o atraso medido entre a
+         * hora civil da linha e a hora civil da leitura. Quadro lido 30 s depois de publicado tem idade de 30 s. Não é o instante do
+         * barramento. Para restaurado = agora menos a idade civil na restauração.
+         */
         public final long atMs;
+        /** Instante (base do store) em que o app LEU o quadro; só diagnóstico/sonda (== atMs nas entradas legadas/teste). */
+        public final long readMs;
         /** Hora civil da chegada (só persistência/exibição); para restaurado = a gravada. */
         public final long wallMs;
         /** Sessão do leitor que o produziu (0 = legado/teste ou restaurado). */
@@ -26,8 +32,13 @@ public final class NwdTripStore {
         public final boolean restored;
 
         Stamped(NwdTripFrame frame, long atMs, long wallMs, long sessionId, boolean simulated, boolean restored) {
+            this(frame, atMs, atMs, wallMs, sessionId, simulated, restored);
+        }
+
+        Stamped(NwdTripFrame frame, long atMs, long readMs, long wallMs, long sessionId, boolean simulated, boolean restored) {
             this.frame = frame;
             this.atMs = atMs;
+            this.readMs = readMs;
             this.wallMs = wallMs;
             this.sessionId = sessionId;
             this.simulated = simulated;
@@ -67,12 +78,17 @@ public final class NwdTripStore {
      * continua confirmado pelo carro. @return false se recusado.
      */
     public synchronized boolean put(NwdTripFrame f, long atMono, long wallMs, long sessionId, boolean simulated) {
+        return put(f, atMono, atMono, wallMs, sessionId, simulated);
+    }
+
+    /** Como acima, com {@code readMono} = quando o app leu a linha ({@code atMono} = estimativa da publicação, <= readMono). */
+    public synchronized boolean put(NwdTripFrame f, long atMono, long readMono, long wallMs, long sessionId, boolean simulated) {
         if (f == null) return false;
         if (sessionId != 0 && sessionId < minSession) return false;
         int i = f.type - NwdTripFrame.INSTANT;
         Stamped old = last[i];
         if (old != null && !old.restored && old.frame.hex.equals(f.hex) && old.simulated == simulated) duplicates++;
-        last[i] = new Stamped(f, atMono, wallMs, sessionId, simulated, false);
+        last[i] = new Stamped(f, atMono, readMono, wallMs, sessionId, simulated, false);
         count++;
         return true;
     }

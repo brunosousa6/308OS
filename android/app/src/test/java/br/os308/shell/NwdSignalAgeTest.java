@@ -43,6 +43,7 @@ public class NwdSignalAgeTest {
     public void quadrosDeOutrosCamposNaoRejuvenescemAVelocidade() {
         NwdCarMerger m = new NwdCarMerger();
         m.onCarInfo(carcaseComVel(900, "18℃", 50));
+        m.onCarInfo(carcaseComVel(900, "18℃", 50));   // idêntico, fluxo vivo: confirma a aquisição (P2-01)
         m.onCarInfo(comum(1000, map("mInstantanSpeed", 50, "mSafetyBelt", (byte) 1)));
         assertEquals(50f, m.freshFloatAt(NwdCarMerger.SPEED, 1500), 0f);
         // por 10 s só chegam quadros disparados por OUTRO campo (temperatura externa, cinto), todos levando a velocidade antiga
@@ -120,6 +121,7 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));
+        l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));   // confirma a aquisição (P2-01)
         l.sink.onCarInfo(comum(1000, map("mInstantanSpeed", 60)));
         VehicleSnapshot s0 = read(p, 1500);
         assertEquals(60f, s0.speedKmh, 0f);
@@ -147,6 +149,7 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(comum(900_000, map("mInstantanSpeed", 70)));
+        l.sink.onCarInfo(comum(900_000, map("mInstantanSpeed", 70)));   // confirma (P2-01)
         // hora civil do carro recuou 3 anos: só o monotônico decide
         VehicleSnapshot s = p.read(1_000L, 900_500L);
         assertEquals(70f, s.speedKmh, 0f);
@@ -160,6 +163,7 @@ public class NwdSignalAgeTest {
         assertFalse(p.merger().has(NwdCarMerger.SPEED));
         // retorno após reboot: o monotônico recomeça pequeno e o quadro novo vale (nunca comparado com o boot anterior)
         l.sink.onCarInfo(comum(100, map("mInstantanSpeed", 33)));
+        l.sink.onCarInfo(comum(100, map("mInstantanSpeed", 33)));   // confirma (P2-01)
         assertEquals(33f, p.merger().freshFloatAt(NwdCarMerger.SPEED, 150), 0f);
         VehicleSnapshot r = p.read(7L, 200L);
         assertEquals(33f, r.speedKmh, 0f);
@@ -199,6 +203,7 @@ public class NwdSignalAgeTest {
         NwdCanProvider p = new NwdCanProvider(l);
         p.activate();
         l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));
+        l.sink.onCarInfo(carcaseComVel(900, "18℃", 60));   // confirma a aquisição (P2-01)
         l.sink.onCarInfo(comum(1000, map("mInstantanSpeed", 60)));
         BoardModel model = new BoardModel();
         double atFive = -1;

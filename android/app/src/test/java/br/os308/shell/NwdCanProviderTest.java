@@ -33,6 +33,14 @@ public class NwdCanProviderTest {
         @Override public void stop() { stops++; st = State.IDLE; sink = null; }
     }
 
+    /** Cópia com o grupo CAN do sub-tipo 3 (velocidade média) mudado: evidência de nova observação da velocidade (P2-01). */
+    private static NwdCarInfo confirma(NwdCarInfo c) {
+        NwdCarInfo d = frame(c.receivedAtMs);
+        d.equallySpeed = c.equallySpeed + 1;
+        d.instantanSpeed = c.instantanSpeed;
+        return d;
+    }
+
     private static NwdCarInfo frame(long at) {
         NwdCarInfo c = new NwdCarInfo();
         c.receivedAtMs = at;
@@ -74,6 +82,7 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
+        l.sink.onCarInfo(confirma(frame(1000)));
         VehicleSnapshot s = p.read(2000, 2000);
         assertEquals(72f, s.speedKmh, 0f);
         assertEquals(2100f, s.rpm, 0f);
@@ -132,6 +141,7 @@ public class NwdCanProviderTest {
         NwdCarInfo a = frame(mono[0]);                       // receivedAtMs = monotônico; parede só informativa
         a.receivedWallMs = wall;
         l.sink.onCarInfo(a);
+        l.sink.onCarInfo(confirma(a));
         assertEquals(72f, p.read(wall).speedKmh, 0f);
         // NTP/GPS empurra a hora de parede 1 h para trás; o monotônico segue
         mono[0] = 6_000;
@@ -152,6 +162,7 @@ public class NwdCanProviderTest {
         FakeLink l = new FakeLink();
         NwdCanProvider p = active(l);
         l.sink.onCarInfo(frame(1000));
+        l.sink.onCarInfo(confirma(frame(1000)));
         // DATA-01: a velocidade tem limite próprio (SPEED_LIMIT_MS, conservador, pendente de calibração); os demais campos, STALE_MS
         assertTrue(p.read(1000 + NwdCarMerger.SPEED_LIMIT_MS, 1000 + NwdCarMerger.SPEED_LIMIT_MS).speedKmh != null);        // no limite ainda vale
         VehicleSnapshot sv = p.read(1000 + NwdCarMerger.SPEED_LIMIT_MS + 1, 1000 + NwdCarMerger.SPEED_LIMIT_MS + 1);

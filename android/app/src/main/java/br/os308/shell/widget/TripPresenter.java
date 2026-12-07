@@ -85,13 +85,23 @@ public final class TripPresenter {
         public final String coverage;     // "cobertura 92% (tempo 88%)"
         public final Mark avgMark;
         public final boolean estimated, partial, legacy;
+        /** "+2,0 km retidos (estimado)" ou "" sem retenção (também com 0 km, só parado por velocidade retida). */
+        public final String retention;
+        /** "total estimado 12,0 km · 12 km/h" ou "" (número separado da distância registrada e da média principal). */
+        public final String total;
+        /** Velocidade média da distância registrada: "10 km/h" ou "—". */
+        public final String speed;
         MyTripView(String id, String distance, String duration, String avg, String avgUnit, String liters, String quality, String coverage,
-                   Mark avgMark, boolean estimated, boolean partial, boolean legacy) {
+                   Mark avgMark, boolean estimated, boolean partial, boolean legacy, String retention, String total, String speed) {
+            this.retention = retention; this.total = total; this.speed = speed;
             this.id = id; this.distance = distance; this.duration = duration; this.avg = avg; this.avgUnit = avgUnit; this.liters = liters;
             this.quality = quality; this.coverage = coverage; this.avgMark = avgMark; this.estimated = estimated; this.partial = partial; this.legacy = legacy;
         }
         /** Linha única "12,3 km · média 9,8~* km/L · 1h05" (histórico/AA/Home): sempre os três do mesmo id. */
-        public String summary() { return distance + " · média " + avg + (avgUnit.isEmpty() ? "" : " " + avgUnit) + " · " + duration; }
+        public String summary() {
+            return distance + (retention.isEmpty() ? "" : " " + retention) + " · média " + avg + (avgUnit.isEmpty() ? "" : " " + avgUnit)
+                    + " · " + duration;
+        }
     }
 
     /** Fornece a visão; null para "sem viagem". */
@@ -105,9 +115,14 @@ public final class TripPresenter {
         boolean legacy = t.legacyFuel();
         String avg = !usable ? "—" : BoardModel.formatDec(a, 1) + (est ? "~" : "") + (partial ? "*" : "");
         Mark m = !usable ? Mark.UNAVAILABLE : legacy ? Mark.LEGACY : partial ? Mark.PARTIAL : est ? Mark.ESTIMATED : Mark.OK;
-        String liters = t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + (t.incomplete() ? "*" : "") : "—";
+        String liters = t.hasFuel() ? BoardModel.formatDec(t.fuelL(), 2) + (t.fuelComplete() ? "" : "*") : "—";
+        Double sp = t.avgSpeedKmh(), spTot = t.totalAvgSpeedKmh();
+        String ret = retentionShort(t);
+        String total = ret.isEmpty() ? "" : "total estimado " + BoardModel.formatDec(t.totalKm(), 1) + " km"
+                + (spTot == null ? "" : " · " + Math.round(spTot) + " km/h");
         return new MyTripView(t.id, BoardModel.formatDec(t.distKm, 1) + " km", duration(t.durationMs()), avg, usable ? "km/L" : "", liters,
-                quality(t, usable, est, partial, legacy), coverage(t), m, est, partial, legacy);
+                quality(t, usable, est, partial, legacy), coverage(t), m, est, partial, legacy, ret, total,
+                sp == null ? "—" : Math.round(sp) + " km/h");
     }
 
     /** Qualidade em palavras, mesma em todas as telas. */
@@ -125,7 +140,7 @@ public final class TripPresenter {
 
     /** "cobertura 92% da distância · 88% do tempo" (tempo só em registros novos). */
     public static String coverage(MyTrip t) {
-        if (!t.hasFuel()) return "sem dado de combustível";
+        if (!t.hasFuel()) return "sem dado de combustível" + retainedNote(t);
         String d = "cobertura " + Math.round(100 * t.coverageTotal()) + "% da distância";
         String r = retainedNote(t);
         return (t.legacyFuel() ? d : d + " · " + Math.round(100 * t.coverageTime()) + "% do tempo") + r;
@@ -133,9 +148,18 @@ public final class TripPresenter {
 
     /** Velocidade CAN retida (fora de distKm): " · +1,2 km com velocidade retida (3 min)"; "" sem retenção. */
     public static String retainedNote(MyTrip t) {
-        if (t.retainedKm <= 0.05 && t.retainedMs <= 0) return "";
+        if (!t.hasRetention()) return "";
+        String stopped = t.retainedStoppedMs > 0 ? " · " + duration(t.retainedStoppedMs) + " parado por velocidade retida (zero)" : "";
+        if (t.retainedKm <= 0.05 && t.retainedMs <= 0) return stopped;
         return " · +" + String.format(java.util.Locale.ROOT, "%.1f", t.retainedKm).replace('.', ',') + " km com velocidade retida ("
-                + duration(t.retainedMs) + ")";
+                + duration(t.retainedMs) + ")" + stopped;
+    }
+
+    /** Marca curta (cabe em coluna compacta): "+2,0 km retidos (estimado)", "+ parado retido (estimado)" ou "". */
+    public static String retentionShort(MyTrip t) {
+        if (!t.hasRetention()) return "";
+        if (t.retainedKm <= 0.05 && t.retainedMs <= 0) return "+ parado retido (estimado)";
+        return "+" + String.format(java.util.Locale.ROOT, "%.1f", t.retainedKm).replace('.', ',') + " km retidos (estimado)";
     }
 
     /**
