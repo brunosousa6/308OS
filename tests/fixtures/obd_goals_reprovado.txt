@@ -1,0 +1,7 @@
+12-07 08:00:00.000 D/308os.obdraw(100): ATZ OTHER 50ms '\r\rELM327 v2.1\r\r>'
+12-07 08:00:01.000 D/308os.obdraw(100): ATZ OTHER 50ms '\r\rELM327 v2.1\r\r>'
+12-07 08:00:02.000 D/308os.obdraw(100): ATZ OTHER 50ms '\r\rELM327 v2.1\r\r>'
+12-07 08:00:03.000 D/308os.obdraw(100): ATDPN OTHER 50ms 'A3\r\r>'
+12-07 08:00:30.000 D/308os.obdraw(100): 010C UNABLE 5000ms 'UNABLE TO CONNECT\r\r>'
+12-07 08:00:40.000 D/308os.obdraw(100): 010C DATA 50ms '41 0C 0B B8\r\r>'
+12-07 08:01:40.000 D/308os.obdraw(100): 010C DATA 50ms '41 0C 0B B8\r\r>'

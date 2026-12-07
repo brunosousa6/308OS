@@ -96,7 +96,7 @@ def parse_files(paths: list[Path]) -> Report:
                     r = RAW_RE.match(msg)
                     if r:
                         tok = r.group(2).split()[0]
-                        ev = Event(t, "tx", r.group(1), classify(tok, r.group(4)), int(r.group(3)), src=p.name)
+                        ev = Event(t, "tx", r.group(1), classify(tok, r.group(4)), int(r.group(3)), detail=r.group(4)[:60], src=p.name)
                 elif tag == "308os.obd":
                     low = msg.lower()
                     if "reinit do adaptador" in low:
