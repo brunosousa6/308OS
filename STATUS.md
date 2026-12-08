@@ -109,6 +109,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
   - JVM 1415×2, aaengine 80, audiodsp 30, nwdsim 136;
   - lint e build: OK.
 - **Revisão:** 0 crítico; os 2 importantes foram corrigidos.
+- **FE-06:** `StateLine` adicionada na Home (cartão "Minha viagem") e em Apps.
+- **Launcher:** captura "depois" registrada.
+- **CI:** 48131034699 verde em `02adbec`.
+- **FE-20:** desempenho não medido.
 - **Relatórios:** [docs/ui/offline-2026-12/RESULTADOS.md](docs/ui/offline-2026-12/RESULTADOS.md).
 
 ### 2026-12-08 · V6 esteira offline (sem central)

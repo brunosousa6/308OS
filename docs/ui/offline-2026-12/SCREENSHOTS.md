@@ -44,3 +44,13 @@
 - **Launcher:** `before/LAUNCHER-HOME.png` é a referência visual validada em campo; o Launcher não tem runner nem fixture.
 - **AaSurfaceView:** o "fora da tela = 1" em UI-03/04/10/11/15/21 é a superfície do motor AA (1280×720), maior que a tela por desenho. Proibido mexer.
 - **UI-15:** na passada completa a fixture lançou uma exceção transitória; o caso foi reexecutado isoladamente e passou (nota no manifesto).
+
+## Launcher: Home antes e depois
+- **Antes:** `before/LAUNCHER-HOME.png` (`3ee5c86`).
+- **Depois:** `after2/LAUNCHER-HOME.png`, sha256 `92b09a5406dfed75…`, luma 48,7.
+- **Diferenças observadas:**
+  - "Minha viagem" sem viagem virou uma StateLine;
+  - o subtítulo do AA passou para baixo do título;
+  - "Estacionar" ficou com fonte de 13 sp (regra de rótulo com mais de 9 caracteres; menor, ver REGRESSOES).
+- **Fora das diferenças:** a hora e a saudação dependem do momento da captura.
+- **Sonda:** `after2` (32 casos) com contagens idênticas às de `after`, nenhuma piorou.

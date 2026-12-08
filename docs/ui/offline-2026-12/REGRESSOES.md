@@ -13,6 +13,9 @@
   - o comentário do `ThemeContrastTest` cita `@Ignore` que não existe.
 - **Casos já cobertos:** UI-06/09/10/11/12/13/14/15/19 rodam com `fontScale` 1.2 e não acusaram corte depois da mudança.
 
+- **Atalhos da Home:** rótulos com mais de 9 caracteres ("Estacionar", "Manutenção") usam 13 sp e os demais 16 sp, o que deixa a fileira desigual. Uma alternativa futura é medir a largura do texto em vez de contar caracteres.
+- **Teste de congelamento:** `BASE=3ee5c86` é temporária (UD-08).
+
 ## Não testável offline
 - Rádio e BT da NWD, AA real com telefone, ré física e chamadas reais. No AVD esses fluxos aparecem como indisponíveis, nunca como "passou".
 - Desempenho na T3/Mali-400. O AVD x86 não vale como medida da central, e o FE-20 não teve medição de quadros.

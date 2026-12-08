@@ -15,7 +15,7 @@
 | UD-05 | Dock e abas **inalterados** (D1 vira só sugestão) | A personalização atual (`ThemeSpec.tabs`, `MAX_TABS=6`) é preservada; o round-trip do payload é provado por `PrefsPayloadPreservationTest`. Um preset de dock exigiria mudar o payload padrão, o que exige decisão do usuário. |
 | UD-06 | `MusicCard` grande: capa 160→120 dp e controles 80→72 dp | A causa do "Abrir app NWD" com 4 dp era a coluna estourando a altura. O modo compacto (Home e Dividido) não muda. |
 | UD-07 | Contraste: **sem mudar cores** | `textDim` sobre o fundo no modo dia dá 4,28:1, abaixo dos 4,5:1 recomendados para texto comum de 14 sp. Mudar a cor altera a identidade do tema, então fica como decisão do usuário (REGRESSOES R-01). |
-| UD-08 | Teste de congelamento (`tests/test_fe_frozen_paths.py`) | Garante que a onda visual não tocou em CAN/OBD/áudio/AA/DB/versão/ré/DriveMode/prefs/Manifest. No CI ele falha em vez de ser pulado (`fetch-depth: 0`). |
+| UD-08 | Teste de congelamento (`tests/test_fe_frozen_paths.py`) | Garante que a onda visual não tocou em CAN/OBD/áudio/AA/DB/versão/ré/DriveMode/prefs/Manifest. No CI ele falha em vez de ser pulado (`fetch-depth: 0`). **A `BASE=3ee5c86` é temporária:** ao fechar a onda de frontend, ou antes do próximo bump de versão ou da próxima correção de veículo, mover a BASE ou aposentar o teste. Senão o CI fica vermelho por desenho. |
 
 ## O que NÃO mudou
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.
