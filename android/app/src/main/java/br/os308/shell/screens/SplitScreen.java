@@ -10,6 +10,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.vehicle.Consumption;
@@ -53,12 +54,12 @@ public final class SplitScreen extends Screen {
             host.prefs().putBool(PREF_WIDE, !host.prefs().getBool(PREF_WIDE, true));
             applyWeights();
         });
-        layout.setMinHeight(ui.dp(44));
+        layout.setMinHeight(ui.dp(UiTokens.TOUCH_PRIMARY));
         layout.setTextSize(16);
         layout.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.SPLIT, ui.p.text), null, null, null);
         layout.setCompoundDrawablePadding(ui.dp(8));
-        head.addView(layout, new LinearLayout.LayoutParams(ui.dp(150), ui.dp(44)));
-        page.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(50)));
+        head.addView(layout, new LinearLayout.LayoutParams(ui.dp(150), ui.dp(UiTokens.TOUCH_PRIMARY)));
+        page.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(UiTokens.TOUCH_PRIMARY)));
 
         root = ui.row();
         root.setGravity(Gravity.NO_GRAVITY);

@@ -51,7 +51,7 @@ public final class MusicCard implements MediaHub.Listener {
         art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
-        int s = ui.dp(large ? 160 : compact ? 52 : 88);   // 160 dp: sobra altura para a fileira de rádio e a nota a 1024x600
+        int s = ui.dp(large ? 120 : compact ? 52 : 88);   // 120 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
         top.addView(art, new LinearLayout.LayoutParams(s, s));
         LinearLayout meta = ui.col();
         meta.setPadding(ui.dp(16), 0, 0, 0);
@@ -78,11 +78,11 @@ public final class MusicCard implements MediaHub.Listener {
         playIcon = new Icon(Icon.Kind.PLAY, ui.p.accentText);
         pauseIcon = new Icon(Icon.Kind.PAUSE, ui.p.accentText);
         musicIcon = new Icon(Icon.Kind.MUSIC, ui.p.textDim);
-        ctr.addView(control(new Icon(Icon.Kind.PREV, ui.p.text), false, v -> hub.previous()), Ui.weight(1));
-        playButton = (ImageView) control(playIcon, true, v -> hub.playPause());
+        ctr.addView(control(new Icon(Icon.Kind.PREV, ui.p.text), "Anterior", false, v -> hub.previous()), Ui.weight(1));
+        playButton = (ImageView) control(playIcon, "Tocar ou pausar", true, v -> hub.playPause());
         ctr.addView(playButton, ui.margins(Ui.weight(1.3f), 10, 0, 10, 0));
-        ctr.addView(control(new Icon(Icon.Kind.NEXT, ui.p.text), false, v -> hub.next()), Ui.weight(1));
-        view.addView(ctr, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(large ? 80 : compact ? 52 : 64)), 0, compact ? 6 : 0, 0, 0));
+        ctr.addView(control(new Icon(Icon.Kind.NEXT, ui.p.text), "Próxima", false, v -> hub.next()), Ui.weight(1));
+        view.addView(ctr, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(large ? 72 : compact ? 52 : 64)), 0, compact ? 6 : 0, 0, 0));
 
         // Rádio (ADR-008): só aparece com a fonte rádio exibida; cada toque passa pelo NwdMediaGuard.
         radioBox = ui.col();
@@ -107,7 +107,9 @@ public final class MusicCard implements MediaHub.Listener {
         view.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
 
         openNwd = ui.text("Abrir app NWD", 14, ui.p.textDim, true);
-        openNwd.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        openNwd.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
+        openNwd.setGravity(Gravity.CENTER);
+        openNwd.setMinHeight(ui.dp(br.os308.shell.core.UiTokens.TOUCH_PRIMARY));
         openNwd.setBackground(ui.round(ui.p.surface2, 12));
         openNwd.setClickable(true);
         openNwd.setVisibility(View.GONE);
@@ -126,9 +128,10 @@ public final class MusicCard implements MediaHub.Listener {
         return b;
     }
 
-    private View control(Icon icon, boolean primary, View.OnClickListener l) {
+    private View control(Icon icon, String desc, boolean primary, View.OnClickListener l) {
         ImageView b = new ImageView(ui.ctx());
         b.setImageDrawable(icon);
+        b.setContentDescription(desc);
         b.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
         b.setBackground(ui.round(primary ? ui.p.accent : ui.p.surface2, 16));
         b.setClickable(true);

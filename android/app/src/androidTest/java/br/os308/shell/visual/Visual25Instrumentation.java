@@ -39,7 +39,7 @@ public final class Visual25Instrumentation extends Instrumentation {
     };
     private static final String[] SAVED = {
             "theme", "theme_global", "json", "json_global", "shortcuts", "drive_block",
-            "projection", "aa_mode", "aa_inverted", "aa_view", "drive"
+            "projection", "aa_mode", "aa_inverted", "aa_view", "drive", "radio_favs", "radio_favs_scoped"
     };
 
     private StringBuilder out;
@@ -113,6 +113,8 @@ public final class Visual25Instrumentation extends Instrumentation {
         saveValue(e, "aa_view", raw, Prefs.KEY_AA_TC_VIEW);
         saveValue(e, "drive", raw, br.os308.shell.core.DriveMode.KEY_MODE);
         saveValue(e, "drive_block", raw, br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG);
+        saveValue(e, "radio_favs", raw, "radio_favs");
+        saveValue(e, "radio_favs_scoped", raw, Profiles.scoped("radio_favs", profile));
         if (!e.commit()) throw new IllegalStateException("não salvou snapshot das preferências");
 
         prefs.setTheme(s.night ? Prefs.THEME_NIGHT : Prefs.THEME_DAY);
@@ -126,6 +128,7 @@ public final class Visual25Instrumentation extends Instrumentation {
         }
         ThemeStore.save(prefs, spec);
         if ("UI-09".equals(s.id) || "UI-16".equals(s.id)) prefs.setAaMode("minimized");
+        if ("FE-RADIO-EDIT".equals(s.id)) prefs.putString("radio_favs", "9810|;9990|;10170|");   // fixture só no Eval: 3 favoritas de laboratório (não são emissoras reais); restauradas no cleanup
         if ("UI-13".equals(s.id)) prefs.putBool(br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG, true);
         if (s.auto) {
             prefs.setAaMode(s.full ? "full" : "split");
@@ -240,6 +243,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             SystemClock.sleep(1900L);
         }
         if ("FE-QS".equals(s.id)) clickQuickSettings(first);
+        if ("FE-RADIO-EDIT".equals(s.id)) longClickVisible(first, br.os308.shell.media.RadioMath.fmText(9810));
         waitForIdleSync();
         try {
             if (fixture[0] != null) checkedOnMain(() -> fixture[0].verify(first));
@@ -336,6 +340,20 @@ public final class Visual25Instrumentation extends Instrumentation {
         }
     }
 
+    /** FE-RADIO-EDIT: toque longo numa favorita seleciona-a e mostra os botões de gerenciamento. */
+    private void longClickVisible(Activity activity, String text) throws Exception {
+        final View[][] match = {new View[0]};
+        runOnMainSync(() -> {
+            java.util.ArrayList<View> found = new java.util.ArrayList<>();
+            collectTextViews(activity.getWindow().getDecorView(), text, null, found);
+            if (!found.isEmpty()) match[0] = found.toArray(new View[0]);
+        });
+        if (match[0].length == 0) throw new IllegalStateException("favorita ausente: " + text);
+        runOnMainSync(() -> match[0][0].performLongClick());
+        waitForIdleSync();
+        SystemClock.sleep(400L);
+    }
+
     private void clickVisible(Activity activity, String text, String requiredTag) throws Exception {
         final View[][] match = {new View[0]};
         runOnMainSync(() -> {
@@ -402,6 +420,7 @@ public final class Visual25Instrumentation extends Instrumentation {
                     case "FE-AA-OFF": return new Scenario(id, "auto", true, 1f, false, false, false, false);
                     case "FE-MUSIC": return new Scenario(id, "music", true, 1f, false, false, false, false);
                     case "FE-RADIO": return new Scenario(id, "radio", true, 1f, false, false, false, false);
+                    case "FE-RADIO-EDIT": return new Scenario(id, "radio", true, 1f, false, false, false, false);
                     case "FE-APPS": return new Scenario(id, "apps", true, 1f, false, false, false, false);
                     case "FE-SETTINGS": return new Scenario(id, "settings", true, 1f, false, false, false, false);
                     case "FE-QS": return new Scenario(id, "home", true, 1f, false, false, false, false);

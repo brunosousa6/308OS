@@ -9,6 +9,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.RadioServiceStarter;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NwdMediaControl;
 import br.os308.shell.media.NwdMediaGuard;
@@ -87,11 +88,11 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         manage.setGravity(Gravity.CENTER_VERTICAL);
         manageLabel = ui.text("", 15, ui.p.accent, true);
         manage.addView(manageLabel, Ui.weight(1));
-        manage.addView(ui.button("Renomear", false, v -> rename()), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(46)), 6, 0, 0, 0));
-        manage.addView(ui.button("Remover", false, v -> removeSel()), ui.margins(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(46)), 6, 0, 0, 0));
-        manage.addView(ui.button("◀", false, v -> moveSel(-1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(60), ui.dp(46)), 6, 0, 0, 0));
-        manage.addView(ui.button("▶", false, v -> moveSel(1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(60), ui.dp(46)), 6, 0, 0, 0));
-        manage.addView(ui.button("OK", true, v -> { selected = -1; refresh(); }), ui.margins(new LinearLayout.LayoutParams(ui.dp(70), ui.dp(46)), 6, 0, 0, 0));
+        manage.addView(ui.button("Renomear", false, v -> rename()), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
+        manage.addView(ui.button("Remover", false, v -> removeSel()), ui.margins(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
+        manage.addView(Ui.labelIcon(ui.button("◀", false, v -> moveSel(-1)), "Mover para a esquerda"), ui.margins(new LinearLayout.LayoutParams(ui.dp(60), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
+        manage.addView(Ui.labelIcon(ui.button("▶", false, v -> moveSel(1)), "Mover para a direita"), ui.margins(new LinearLayout.LayoutParams(ui.dp(60), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
+        manage.addView(ui.button("OK", true, v -> { selected = -1; refresh(); }), ui.margins(new LinearLayout.LayoutParams(ui.dp(70), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
         manage.setVisibility(View.GONE);
         root.addView(manage, ui.margins(ui.matchW(), 0, 6, 0, 0));
 

@@ -313,10 +313,10 @@ public final class HomeScreen extends Screen {
                 go = v -> host.show(target);
             }
             TextView b = ui.button(label, false, go);
-            b.setTextSize(16);
-            b.setSingleLine(true);
+            ui.scaleText(b, label.length() > 9 ? 13 : 16);   // rótulo longo (ex.: Manutenção) cabe sem cortar
+            b.setMaxLines(2);
             b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            b.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+            b.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             strip.addView(b, ui.margins(Ui.weight(1), n == 0 ? 0 : 8, 0, 0, 0));
             n++;
         }

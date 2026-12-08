@@ -363,6 +363,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
         iv.setClickable(true);
         iv.setOnClickListener(l);
+        iv.setContentDescription(k == Icon.Kind.BELL ? "Notificações" : k == Icon.Kind.QUICK ? "Controles rápidos" : k == Icon.Kind.SETTINGS ? "Ajustes" : null);
         return iv;
     }
 

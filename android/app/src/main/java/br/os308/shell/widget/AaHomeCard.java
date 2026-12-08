@@ -32,6 +32,7 @@ public final class AaHomeCard {
     private EmbeddedAaProjection emb;
     private String lastNav = "", lastTitle = "";
     private boolean liveShown;
+    private TextView stateWide;
 
     public AaHomeCard(Ui ui, Actions a) {
         this.ui = ui;
@@ -52,6 +53,10 @@ public final class AaHomeCard {
         state.setGravity(Gravity.END);
         head.addView(state, ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f), 10, 0, 0, 0));
         view.addView(head, ui.matchW());
+        stateWide = ui.label("");   // sem sessão: o motivo é longo; usa a largura toda do cartão (2 linhas) em vez da coluna estreita ao lado do nome
+        stateWide.setMaxLines(2);
+        stateWide.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        view.addView(stateWide, ui.margins(ui.matchW(), 0, 2, 0, 0));
         noticeLine = ui.label("");
         noticeLine.setMaxLines(2);
         noticeLine.setVisibility(View.GONE);
@@ -145,7 +150,10 @@ public final class AaHomeCard {
     public void refresh(String subtitle) {
         boolean on = emb != null && emb.sessionLive();
         if (on != liveShown) { liveShown = on; live.setVisibility(on ? View.VISIBLE : View.GONE); }
-        state.setText(on ? stateLine(br.os308.shell.projection.AaModeController.get().mode(), notice) : subtitle);
+        state.setText(on ? stateLine(br.os308.shell.projection.AaModeController.get().mode(), notice) : "");
+        state.setVisibility(on ? View.VISIBLE : View.GONE);
+        stateWide.setText(on ? "" : subtitle);
+        stateWide.setVisibility(on ? View.GONE : View.VISIBLE);
         String reason = noticeLine(notice);
         noticeLine.setText(reason);
         noticeLine.setVisibility(on && !reason.isEmpty() ? View.VISIBLE : View.GONE);

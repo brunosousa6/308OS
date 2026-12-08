@@ -22,7 +22,7 @@ import avd_adb  # noqa: E402
 PKG = "br.os308.shell.eval"
 RUNNER = "br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation"
 DEFAULT_CASES = ["UI-%02d" % i for i in range(1, 23)] + [
-    "FE-HOME", "FE-HOME-DAY", "FE-BORDO", "FE-AA-OFF", "FE-MUSIC", "FE-RADIO", "FE-APPS", "FE-SETTINGS", "FE-QS"]
+    "FE-HOME", "FE-HOME-DAY", "FE-BORDO", "FE-AA-OFF", "FE-MUSIC", "FE-RADIO", "FE-RADIO-EDIT", "FE-APPS", "FE-SETTINGS", "FE-QS"]
 MIN_LUMA = 2.0   # media 0..255; abaixo disso a captura e considerada preta
 
 

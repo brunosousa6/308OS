@@ -55,9 +55,9 @@ public final class Ui {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * p.fontScale);
     }
 
-    public TextView title(CharSequence s) { return text(s, 22, p.text, true); }
-    public TextView label(CharSequence s) { return text(s, 14, p.textDim, false); }
-    public TextView body(CharSequence s) { return text(s, 17, p.text, false); }
+    public TextView title(CharSequence s) { return text(s, UiTokens.FONT_TITLE, p.text, true); }
+    public TextView label(CharSequence s) { return text(s, UiTokens.FONT_SECONDARY, p.textDim, false); }
+    public TextView body(CharSequence s) { return text(s, UiTokens.FONT_BODY, p.text, false); }
 
     public TextView big(CharSequence s, float sp) {
         TextView t = text(s, sp, p.text, true);
@@ -106,8 +106,8 @@ public final class Ui {
     public TextView button(CharSequence label, boolean primary, View.OnClickListener l) {
         TextView b = text(label, 18, primary ? p.accentText : p.text, true);
         b.setGravity(Gravity.CENTER);
-        b.setMinHeight(dp(64));
-        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        b.setMinHeight(dp(UiTokens.BUTTON));
+        b.setPadding(dp(20), dp(UiTokens.SPACE_SM + 2), dp(20), dp(UiTokens.SPACE_SM + 2));
         setPrimary(b, primary);
         b.setClickable(true);
         b.setFocusable(true);
@@ -142,6 +142,20 @@ public final class Ui {
         t.setPadding(dp(10), dp(4), dp(10), dp(4));
         t.setBackground(round(bg, 20));
         return t;
+    }
+
+    /** Define o rótulo de acessibilidade de um controle só de ícone. */
+    public static <V extends View> V labelIcon(V v, String desc) {
+        v.setContentDescription(desc);
+        return v;
+    }
+
+    /** Garante área de toque mínima de 48 dp. */
+    public static <V extends View> V minTouch(V v, Context ctx) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        v.setMinimumWidth(Math.round(UiTokens.TOUCH_MIN * d));
+        v.setMinimumHeight(Math.round(UiTokens.TOUCH_MIN * d));
+        return v;
     }
 
     public View space(int wDp, int hDp) {
@@ -181,11 +195,11 @@ public final class Ui {
         box.addView(label(label));
         LinearLayout r = row();
         r.setGravity(Gravity.BOTTOM);
-        TextView v = big("—", 34);
+        TextView v = big("—", UiTokens.FONT_METRIC);
         r.addView(v);
         if (unit != null && !unit.isEmpty()) {
             TextView u = label(" " + unit);
-            u.setPadding(dp(4), 0, 0, dp(4));
+            u.setPadding(dp(UiTokens.SPACE_XS), 0, 0, dp(UiTokens.SPACE_XS));
             r.addView(u);
         }
         box.addView(r);
