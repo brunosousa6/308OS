@@ -130,7 +130,7 @@ public final class Visual25Instrumentation extends Instrumentation {
         if (s.auto) {
             prefs.setAaMode(s.full ? "full" : "split");
             prefs.setAaSplitInverted(s.inverted);
-            prefs.setAaTcView("viagem");
+            prefs.setAaTcView("UI-21".equals(s.id) ? "bordo" : "viagem");
         }
     }
 
@@ -345,6 +345,8 @@ public final class Visual25Instrumentation extends Instrumentation {
         }
         static Scenario find(String id) {
             if (id == null) return null;
+            if ("UI-21".equals(id)) return new Scenario(id, "auto", true, 1f, true, false, false, false);   // V6 U1: coluna AA em "bordo"
+            if ("UI-22".equals(id)) return new Scenario(id, "splitmedia", false, 1f, false, false, false, false);   // V6 U1: Dividido
             for (String candidate : CASES) if (candidate.equals(id)) {
                 String screen;
                 switch (id) {

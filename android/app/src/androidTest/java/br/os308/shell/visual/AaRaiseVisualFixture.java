@@ -65,7 +65,7 @@ final class AaRaiseVisualFixture {
     }
 
     static boolean supports(String id) {
-        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
+        return "UI-21".equals(id) || "UI-22".equals(id) || "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
                 || "UI-11".equals(id) || "UI-14".equals(id) || "UI-15".equals(id)
                 || "UI-16".equals(id) || "UI-18".equals(id) || "UI-19".equals(id);
     }
@@ -81,6 +81,7 @@ final class AaRaiseVisualFixture {
         try {
             if (fixture.isProjection()) fixture.installProjection();
             if ("UI-18".equals(id) || "UI-19".equals(id)) fixture.installRaise();
+            if ("UI-21".equals(id) || "UI-22".equals(id)) fixture.installGrades();
             return fixture;
         } catch (RuntimeException | Error failure) {
             try {
@@ -102,6 +103,11 @@ final class AaRaiseVisualFixture {
                 if (useDefault) return "UI-11".equals(id) ? "inverted" : "normal";
                 if ("normal".equals(variant) || "inverted".equals(variant)) return variant;
                 break;
+            case "UI-21":
+            case "UI-22":
+                if (useDefault) return "live";
+                if ("live".equals(variant) || "stale".equals(variant) || "held".equals(variant)) return variant;
+                break;
             case "UI-14":
                 if (useDefault || "fm".equals(variant)) return "fm";
                 if ("bt".equals(variant)) return variant;
@@ -121,7 +127,7 @@ final class AaRaiseVisualFixture {
     }
 
     private boolean isProjection() {
-        return "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
+        return "UI-21".equals(id) || "UI-03".equals(id) || "UI-04".equals(id) || "UI-09".equals(id) || "UI-10".equals(id)
                 || "UI-11".equals(id) || "UI-15".equals(id) || "UI-16".equals(id);
     }
 
@@ -202,6 +208,46 @@ final class AaRaiseVisualFixture {
         feed.refresh();
     }
 
+    private final java.util.concurrent.atomic.AtomicLong gradeClock = new java.util.concurrent.atomic.AtomicLong(RAISE_CLOCK_MS);
+
+    /**
+     * V6 U1 (AVD, NÃO é dado real): quadros FD sintéticos gravados como NÃO simulados só para exercitar os rótulos de fonte/grau
+     * (confirmado/provável) do AA e do Dividido; a tela leva o selo de simulação. Armazenamento isolado, nunca salvo, restaurado na limpeza.
+     */
+    private void installGrades() {
+        NwdTripStore isolated = new NwdTripStore(gradeClock::get);
+        boolean stale = "stale".equals(variant);
+        long at = stale ? RAISE_CLOCK_MS - RAISE_AGE_MS : RAISE_CLOCK_MS;
+        if (stale) gradeClock.set(RAISE_CLOCK_MS + RAISE_AGE_MS);
+        for (String hex : new String[] {"FD0E33FFFF008C199900000000007D", "FD093400610032003D0D", "FD093500A1001505F1EA"}) {
+            NwdTripFrame frame = NwdTripFrame.fromLog("SourceFile--distribution--1------" + hex);
+            need(frame != null, "quadro sintético inválido");
+            isolated.put(frame, at, false);
+        }
+        BoardFeed feed = BoardFeed.get();
+        BoardModel model = feed.model();
+        Object previousStore = read(BoardModel.class, model, "raiseStore");
+        undo.push(() -> { isolated.clear(); model.setRaiseStore((NwdTripStore) previousStore); feed.refresh(); });
+        model.setRaiseStore(isolated);
+        feed.refresh();
+    }
+
+    private void verifyGrades() {
+        View root = decor();
+        if ("held".equals(variant)) {   // ao vivo exibido; agora o quadro vence e a histerese segura o valor ("retido")
+            gradeClock.set(RAISE_CLOCK_MS + RAISE_AGE_MS);
+            BoardFeed.get().refresh();
+            SystemClock.sleep(1100L);
+        }
+        if ("UI-22".equals(id)) {   // o Dividido só relê a média em onVehicle: empurra o último snapshot (ou vazio) para a tela
+            Object screen = ((Map<?, ?>) read(MainActivity.class, host, "screens")).get("splitmedia");
+            br.os308.shell.vehicle.VehicleSnapshot last = VehicleApi.get().last();
+            ((br.os308.shell.screens.SplitScreen) screen).onVehicle(last != null ? last : new br.os308.shell.vehicle.VehicleSnapshot());
+        }
+        needText(root, "UI-21".equals(id) ? "Média · Trip A" : "Consumo médio", false);
+        attachTopBadge("SIMULAÇÃO AVD · quadro Raise sintético (não é dado real)");
+    }
+
     private static void putRaise(NwdTripStore store, String hex, long atMs) {
         NwdTripFrame frame = NwdTripFrame.fromLog("SourceFile--distribution--1------" + hex);
         need(frame != null, "quadro sintético Raise inválido");
@@ -214,11 +260,14 @@ final class AaRaiseVisualFixture {
                 "Activity inválida para fixture");
         host = (MainActivity) activity;
         switch (id) {
+            case "UI-22":
+                break;
             case "UI-03":
             case "UI-04":
             case "UI-10":
             case "UI-11":
             case "UI-15":
+            case "UI-21":
                 applyProjection();
                 break;
             case "UI-09":
@@ -272,6 +321,10 @@ final class AaRaiseVisualFixture {
         onMain();
         need(active == this && activity == host, "verificação sem aplicação do fixture");
         switch (id) {
+            case "UI-21":
+            case "UI-22":
+                verifyGrades();
+                break;
             case "UI-03":
             case "UI-04":
             case "UI-10":

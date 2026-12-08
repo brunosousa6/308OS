@@ -1,6 +1,7 @@
 package br.os308.shell.widget;
 
 import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.HeroProvenance;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.RaiseTrip;
 
@@ -50,25 +51,49 @@ public final class TripPresenter {
         return r.metric.label;
     }
 
+    /** Pior etiqueta real: "restaurado há 59 min · Carro (original) — NÃO VERIF." (52); "retido · " + fonte também cabe. Medido no AVD 1024x600 (ver V6_UI_CAPTURAS). */
+    public static final int TAG_MAX_CHARS = 52;
+
+    /** Valor mantido pela histerese: nunca sem "retido" nem sem fonte (tag vazia = "retido · fonte n/d"). */
+    public static String heldTag(String liveTag) {
+        return HeroProvenance.held(liveTag == null || liveTag.isEmpty() ? "fonte n/d" : liveTag);
+    }
+
+    /**
+     * Fonte + grau + frescor de uma leitura (coluna do AA e Dividido). Reusa {@link HeroProvenance} (mesma lógica da Início, sem
+     * segunda fórmula): o grau do Raise é o da PRÓPRIA variável; vencido/restaurado vem PRIMEIRO, com a idade; sem leitura = "sem dados".
+     */
+    public static String sourceTag(BoardModel.Reading r, RaiseTrip rt) {
+        String base = HeroProvenance.ofReading(r, rt);
+        if (r == null || r.state != BoardModel.State.STALE || HeroProvenance.NONE.equals(base)) return base;
+        String core = base.startsWith(HeroProvenance.STATE_STALE) ? base.substring(HeroProvenance.STATE_STALE.length()) : base;
+        return staleState(r, rt) + " · " + core;
+    }
+
+    /** Dividido: {valor, rótulo, fonte+frescor} da média; pura para o tique recalcular sem novo snapshot. */
+    public static String[] splitAvg(BoardModel.Reading r, RaiseTrip rt) {
+        Cell c = board(r, rt);
+        String value = c.value + (c.mark == Mark.STALE ? " (vencido)" : c.mark == Mark.ESTIMATED ? "~" : "");
+        return new String[] {value, boardName(r) + (c.unit.isEmpty() ? "" : " (" + c.unit + ")"), sourceTag(r, rt)};
+    }
+
+    /** "restaurado há X" / "vencido há X" (o item Raise só vale se ele mesmo não está ao vivo). */
+    private static String staleState(BoardModel.Reading r, RaiseTrip rt) {
+        RaiseTrip.Item it = r.origin == BoardModel.Origin.RAISE ? RaiseNote.item(rt, r.metric) : null;
+        if (it != null && it.state != BoardModel.State.LIVE && it.state != BoardModel.State.MISSING) return RaiseNote.stateText(it);
+        return "vencido há " + BoardModel.ageText(r.ageMs);
+    }
+
     /** Etiqueta curta (cabe na coluna do AA): "SIMULADO", "Trip A · vencido há 2 min", "estimado", "sem dado", "". */
     public static Cell board(BoardModel.Reading r, RaiseTrip rt) {
         String value = r.display(), unit = r.unit();
         String sc = scopeOf(r);
-        String pre = sc.isEmpty() ? "" : sc + " · ";
-        if (r.isSimulated()) return new Cell(value, unit, "SIMULADO" + (r.state == BoardModel.State.STALE ? " · vencido há " + BoardModel.ageText(r.ageMs) : ""), Mark.SIMULATED);
-        if (r.value == null || r.state == BoardModel.State.MISSING) return new Cell("—", "", pre + "sem dado", Mark.UNAVAILABLE);
-        if (r.state == BoardModel.State.STALE) {
-            String restored = restoredNote(r, rt);
-            return new Cell(value, unit, pre + (restored != null ? restored : "vencido há " + BoardModel.ageText(r.ageMs)), Mark.STALE);
-        }
-        if (r.estimated) return new Cell(value, unit, pre + "estimado", Mark.ESTIMATED);
-        return new Cell(value, unit, sc, Mark.OK);
-    }
-
-    private static String restoredNote(BoardModel.Reading r, RaiseTrip rt) {
-        RaiseTrip.Item it = RaiseNote.item(rt, r.metric);
-        if (it == null || r.origin != BoardModel.Origin.RAISE) return null;
-        return RaiseNote.stateText(it);   // "restaurado há X" ou "vencido há X"
+        // mesma lógica do Dividido (sourceTag): estado primeiro, depois fonte + grau; o escopo ("Trip A") já está no rótulo da linha
+        if (r.isSimulated()) return new Cell(value, unit, sourceTag(r, rt), Mark.SIMULATED);
+        if (r.value == null || r.state == BoardModel.State.MISSING) return new Cell("—", "", (sc.isEmpty() ? "" : sc + " · ") + "sem dado", Mark.UNAVAILABLE);
+        String src = sourceTag(r, rt) + (r.estimated && r.origin != BoardModel.Origin.ESTIMATED ? " · estimado" : "");
+        if (r.state == BoardModel.State.STALE) return new Cell(value, unit, src, Mark.STALE);
+        return new Cell(value, unit, src, r.estimated ? Mark.ESTIMATED : Mark.OK);
     }
 
     // ---------------------------------------------------------------- Minha viagem

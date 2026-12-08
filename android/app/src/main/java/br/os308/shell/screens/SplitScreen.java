@@ -29,7 +29,7 @@ public final class SplitScreen extends Screen {
     private static final String PREF_WIDE = "split_wide";
     private MusicCard music;
     private VehicleInteractiveView car;
-    private TextView avg, fuel, status;
+    private TextView avg, fuel, status, avgLabel, avgSource;
     private LinearLayout root;
     private View mapCard, sideCol;
 
@@ -139,7 +139,11 @@ public final class SplitScreen extends Screen {
         m.setGravity(Gravity.CENTER_VERTICAL);
         avg = ui.text("—", 30, ui.p.text, true);
         m.addView(avg);
-        m.addView(ui.label("Consumo médio (km/L)"));
+        avgLabel = ui.label("Consumo médio (km/L)");
+        m.addView(avgLabel);
+        avgSource = ui.text("", 14, ui.p.warn, true);   // fonte/grau/frescor da média; 2 linhas se precisar, sem reduzir a fonte
+        avgSource.setMaxLines(2); avgSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        m.addView(avgSource);
         fuel = ui.text("—", 30, ui.p.text, true);
         m.addView(fuel, ui.margins(ui.wrap(), 0, 12, 0, 0));
         m.addView(ui.label("Combustível (%)"));
@@ -148,8 +152,31 @@ public final class SplitScreen extends Screen {
         return card;
     }
 
+    private boolean ticking;
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!ticking) return;
+            // só apresentação (V6F-01): reclassifica a idade com o relógio atual; não chama onVehicle/update/viagem/gráficos
+            refreshAvg();
+            root.postDelayed(this, 1000);
+        }
+    };
+
+    /** Média + fonte/grau/frescor, relidas do modelo (mesma lógica pura do AA). */
+    private void refreshAvg() {
+        if (avg == null) return;
+        br.os308.shell.vehicle.BoardModel bm = br.os308.shell.vehicle.BoardFeed.get().model();
+        String[] t = br.os308.shell.widget.TripPresenter.splitAvg(bm.readingAt(br.os308.shell.vehicle.BoardModel.Metric.AVG, br.os308.shell.vehicle.MonoClock.ELAPSED.nowMs()), bm.raise());
+        avg.setText(t[0]);
+        if (avgLabel != null) avgLabel.setText(t[1]);
+        if (avgSource != null) avgSource.setText(t[2]);
+    }
+
     @Override
     public void onShow() {
+        ticking = true;
+        root.removeCallbacks(tick);
+        root.postDelayed(tick, 1000);
         music.attach();
         if (status != null) {
             status.setText(host.isInMultiWindowMode() ? "Multi-janela ativa: o mapa abrirá ao lado"
@@ -161,6 +188,8 @@ public final class SplitScreen extends Screen {
 
     @Override
     public void onHide() {
+        ticking = false;
+        root.removeCallbacks(tick);
         music.detach();
     }
 
@@ -168,7 +197,7 @@ public final class SplitScreen extends Screen {
     public void onVehicle(VehicleSnapshot s) {
         // base única: consumo médio do BoardModel; nível de combustível do CAN, senão do OBD-II (o que houver de real); carroceria do CAN
         VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
-        if (avg != null) { br.os308.shell.vehicle.BoardModel bm = br.os308.shell.vehicle.BoardFeed.get().model(); br.os308.shell.widget.TripPresenter.Cell c = br.os308.shell.widget.TripPresenter.board(bm.reading(br.os308.shell.vehicle.BoardModel.Metric.AVG), bm.raise()); avg.setText(c.value + (c.mark == br.os308.shell.widget.TripPresenter.Mark.STALE ? " (vencido)" : c.mark == br.os308.shell.widget.TripPresenter.Mark.ESTIMATED ? "~" : "")); }
+        refreshAvg();
         if (fuel != null) {
             VehicleSnapshot obd = VehicleApi.get().lastObd();
             Float lvl = bs.fuelLevelPct != null ? bs.fuelLevelPct : (obd != null && obd.simulated == bs.simulated ? obd.fuelLevelPct : null);

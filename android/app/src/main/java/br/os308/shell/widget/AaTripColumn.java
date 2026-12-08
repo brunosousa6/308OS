@@ -64,7 +64,7 @@ public final class AaTripColumn {
             LinearLayout left = ui.col();
             names[i] = ui.label(i < ROWS.length ? ROWS[i].label : "Duração");
             names[i].setSingleLine(true); names[i].setTextSize(18);
-            tags[i] = ui.text("", 16, ui.p.warn, true); tags[i].setMaxLines(2);
+            tags[i] = ui.text("", 16, ui.p.warn, true); tags[i].setMaxLines(3);
             tags[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             left.addView(names[i]); left.addView(tags[i]); card.addView(left, Ui.weight(1));
             values[i] = ui.text("—", 32, ui.p.text, true); values[i].setSingleLine(true); card.addView(values[i]);
@@ -119,7 +119,6 @@ public final class AaTripColumn {
 
     public View view() { return view; }
     public static String duration(long ms) { return TripPresenter.duration(ms); }
-    public static String tagOf(BoardModel.Reading reading) { return TripPresenter.board(reading, null).tag; }
 
     public void update(long nowMs) {
         if (shownView != view_) applyLabels();
@@ -146,15 +145,16 @@ public final class AaTripColumn {
         long mono = android.os.SystemClock.elapsedRealtime();
         for (int i = 0; i < ROWS.length; i++) {
             if (i != 0 && i != 1 && i != 4) continue;
-            BoardModel.Reading reading = model.reading(ROWS[i]);
-            if (ROWS[i] == BoardModel.Metric.RANGE) { BoardModel.Reading best = model.rangeBest(); if (best != null) reading = best; }
+            BoardModel.Reading reading = model.readingAt(ROWS[i], mono);
+            if (ROWS[i] == BoardModel.Metric.RANGE) { BoardModel.Reading best = model.rangeBest(); if (best != null) reading = BoardModel.aged(best, model.sinceUpdate(mono)); }
             String label = TripPresenter.boardName(reading);
+            if (label.startsWith("Consumo médio · ")) label = "Média · " + label.substring(16);   // coluna estreita (AVD 1024x600): mantém o escopo visível
             if (!label.contentEquals(names[i].getText())) names[i].setText(label);
             TripPresenter.Cell cell = TripPresenter.board(reading, model.raise());
             boolean live = cell.mark == TripPresenter.Mark.OK || cell.mark == TripPresenter.Mark.ESTIMATED || cell.mark == TripPresenter.Mark.SIMULATED;
             if (live) lastLive[i] = cell;
             else if (lastLive[i] != null && deb[i].update(false, mono) && cell.mark == TripPresenter.Mark.STALE)
-                cell = new TripPresenter.Cell(cell.value, cell.unit, lastLive[i].tag, lastLive[i].mark);
+                cell = new TripPresenter.Cell(cell.value, cell.unit, TripPresenter.heldTag(lastLive[i].tag), lastLive[i].mark);
             if (live) deb[i].update(true, mono);
             set(i, cell.text(), cell.tag);
         }

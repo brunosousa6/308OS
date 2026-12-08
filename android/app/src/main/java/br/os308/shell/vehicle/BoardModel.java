@@ -273,6 +273,29 @@ public final class BoardModel {
 
     public Reading reading(Metric m) { return out[m.ordinal()]; }
 
+    private long updatedMono = Long.MIN_VALUE;
+
+    /** Leitura reclassificada pela idade com o relógio monotônico atual, SEM recalcular nada (sem integração, sem viagem, sem cache novo). */
+    public Reading readingAt(Metric m, long nowMono) { return aged(reading(m), sinceUpdate(nowMono)); }
+
+    /** Tempo desde o último {@code update} (0 se nunca atualizado ou relógio recuou). */
+    public long sinceUpdate(long nowMono) { return updatedMono == Long.MIN_VALUE || nowMono < updatedMono ? 0 : nowMono - updatedMono; }
+
+    /**
+     * Apresentação do envelhecimento: uma leitura LIVE cujo dado passou do TTL da sua fonte desde o último update vira STALE (ou
+     * MISSING sem retenção/fora da retenção). Pura: nenhum estado do modelo muda; o timestamp de evidência não é renovado.
+     */
+    public static Reading aged(Reading r, long elapsedMs) {
+        if (r == null || r.state != State.LIVE || elapsedMs <= 0) return r;
+        long age = r.ageMs + elapsedMs;
+        long ttl = r.origin == Origin.RAISE ? NwdTripStore.TTL_MS : r.kind == Kind.OBD ? OBD_SNAPSHOT_MAX_AGE_MS : SNAPSHOT_MAX_AGE_MS;
+        if (age <= ttl) return r;
+        long hold = r.origin == Origin.RAISE ? RaiseTrip.HOLD_FD_MS : HOLD_MS;
+        if (!r.metric.hold || r.value == null || age > ttl + hold)
+            return new Reading(r.metric, null, Origin.NONE, r.kind, false, State.MISSING, 0, null, null, null);
+        return new Reading(r.metric, r.value, r.origin, r.kind, r.estimated, State.STALE, age, null, null, r.tag);
+    }
+
     private List<Src> lastSrcs = new ArrayList<>();
 
     /**
@@ -314,6 +337,7 @@ public final class BoardModel {
      * fabrica nem apaga distância. {@code nowMs} segue sendo a base das idades dos snapshots (carimbados em horário civil).
      */
     public void update(long nowMs, long monoMs, VehicleSnapshot... snaps) {
+        updatedMono = monoMs;
         List<Src> primary = new ArrayList<>(), secondary = new ArrayList<>();
         if (snaps != null) {
             for (VehicleSnapshot s : snaps) {

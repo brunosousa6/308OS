@@ -139,9 +139,8 @@ public class TripPresenterTest {
         TripPresenter.Cell c = TripPresenter.board(m.reading(Metric.SPEED), m.raise());
         assertEquals(Mark.STALE, c.mark);
         assertEquals("52 km/h", c.text());
-        assertEquals("vencido há 10 s", c.tag);
+        assertEquals("vencido há 10 s · CAN", c.tag);
         assertTrue(c.dim());
-        assertEquals("vencido há 10 s", AaTripColumn.tagOf(m.reading(Metric.SPEED)));
     }
 
     @Test public void obdDropKeepsValidCanOnTheColumn() {
@@ -149,6 +148,7 @@ public class TripPresenterTest {
         TripPresenter.Cell c = TripPresenter.board(m.reading(Metric.SPEED), m.raise());
         assertEquals(Mark.OK, c.mark);
         assertEquals("52 km/h", c.text());
+        assertEquals("CAN", c.tag);   // V6R-04: CAN ao vivo também nomeia a fonte no AA
     }
 
     @Test public void missingIsUnavailable() {
