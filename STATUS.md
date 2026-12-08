@@ -109,6 +109,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
   - JVM 1412×2, aaengine 80, audiodsp 30;
   - lint e APKs OK.
 - **Candidato:** vc33 `05e3063` em `backups/apk/33_*`.
+- **Push e CI:** push de `58dfa96` com CI 48093590227 verde.
 - **Codex:** ficou sem créditos no meio da tarefa.
 - **Relatórios:** [Relatório V6](docs/plans/v6/V6_RELATORIO_FINAL.md) · [Roteiro](docs/testing/VISITA_0.8.3_V6.md).
 

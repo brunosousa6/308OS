@@ -4,7 +4,7 @@
 |---|---|
 | Data | 2026-12-08 |
 | Repo / HEAD inicial | `1b72f55` (CI 48074179648 verde) |
-| HEAD de código | `05e3063` (`main`). HEAD final e CI: ver STATUS/HANDOFF (registrados depois do push) |
+| HEAD de código | `05e3063` (`main`). push `1b72f55..58dfa96`; CI [48093590227](https://github.com/brunosousa6/308OS/actions/runs/48093590227): python, powershell e android **success** em `58dfa96` |
 | Candidato | 0.8.3-alpha / vc33, eval e launcher, armeabi-v7a, minSdk 25 |
 | Eval SHA-256 | `bd1b8c05…00ff` |
 | Launcher SHA-256 | `1ab4e749…7fe6` |

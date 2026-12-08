@@ -123,6 +123,15 @@
    "field": null
   }
  },
- "ci": null,
- "note": "ci preenchido no STATUS/HANDOFF apos o push; nenhum item PASSOU_CAMPO."
+ "ci": {
+  "run": 48093590227,
+  "url": "https://github.com/brunosousa6/308OS/actions/runs/48093590227",
+  "head": "58dfa96",
+  "jobs": {
+   "python": "success",
+   "powershell": "success",
+   "android": "success"
+  }
+ },
+ "note": "CI verde em 58dfa96 (codigo 05e3063 + docs). Nenhum item PASSOU_CAMPO."
 }
