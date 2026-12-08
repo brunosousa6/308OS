@@ -15,7 +15,7 @@
 | Frente | Estado | Evidência |
 |---|---|---|
 | Candidato local | 🟣 vc32 eval+launcher arquivados, mesmo assinante, NÃO instalado | [Relatório V5](plans/v4/V5_RELATORIO_FINAL.md) |
-| Home Eval proveniência / Rápidas | 🟣 offline + AVD; pendente de campo | [Capturas V5](plans/v4/V5_UI_CAPTURAS.md) |
+| Home Eval proveniência / Rápidas | 🟣 offline + AVD; pendente de campo. AA/Dividido sem fonte Raise ao vivo (vc33) | [Capturas V5](plans/v4/V5_UI_CAPTURAS.md) |
 | Snapshot legado SIGSTOP | 🟡 LAB-APROVADO PC/WSL + AVD API25; 🔴 campo não autorizado | [Diagnóstico](plans/v4/V5_BACKUP_DIAGNOSTICO.md), [A6](reviews/V5_A6_SNAPSHOT_REVIEW.md) |
 | run-as / relaunch | 🟡 causa provável: processo órfão duplicado após reinstalação | [A5](reviews/V5_A5_LOGS_DIAGNOSTICO.md) |
 | OBD / AA / CAN×painel | 🟡 baseline vc27 só; sem teste com Eval | [Roteiro V5](testing/VISITA_0.8.2_V5.md) |

@@ -19,16 +19,16 @@ Nenhuma operação na central: nenhuma conexão, nenhum IP/porta testado, nenhum
 |---|---|---|---|---|---|
 | V5-00 | feito | — | HEAD `e5b49ae` = origin/main, worktree só com o pacote V5 | — | Pacote em `docs/308OS_CLAUDE_V5_OFFLINE_2026-12-08/` (pasta aninhada, não versionada) |
 | V5-01 | feito | `docs/reviews/V5_A6_SNAPSHOT_REVIEW.md` | 21 achados: 2 críticos, 13 importantes, 6 menores | test_legacy_snapshot | A6 somente leitura |
-| V5-02 | feito | `vehicle/HeroProvenance.java`, `screens/HomeScreen.java` | `v32_eval_home_104dp.png`, `v32_eval_home_stale.png` | HeroProvenanceTest (inclui todas as combinações de comprimento) | Estado primeiro; Raise com a mesma rubrica do Painel; Launcher sem mudança de layout |
+| V5-02 | parcial | `vehicle/HeroProvenance.java`, `screens/HomeScreen.java` | `v32_eval_home_104dp.png`, `v32_eval_home_stale.png` | HeroProvenanceTest (inclui todas as combinações de comprimento) | Estado primeiro; Raise com a mesma rubrica do Painel (autonomia = PROVÁVEL, média A = confirmada por rubrica). Launcher sem mudança de layout. **Em aberto:** a coluna AA (`TripPresenter.board`) e o Dividido (`SplitScreen`) não nomeiam a fonte da leitura Raise ao vivo; exige vc33 |
 | V5-03 | feito | `core/GlobalSettingsPort.java`, `QuickSettingsPanel`, `AudioPolicy/AudioEngine` | AVD: wifi_on, bluetooth_on, brilho e STREAM_MUSIC iguais antes e depois dos toques | GlobalSettingsPortTest | Rádio/A2DP NWD mantidos por decisão do arquiteto (V5A-01) |
-| V5-04 | feito | `tools/legacy_snapshot{.sh,_check.py,_lab.py}`, `tests/test_legacy_snapshot.py` | A6-01..32: críticos fechados | 69 testes Windows (2 skips Linux) / 69 WSL (0 skips) | Manifesto schema=2 |
+| V5-04 | feito (críticos e importantes fechados; A6-25 menor aberto; A6-11/18/26 parciais, dependem do campo) | `tools/legacy_snapshot{.sh,_check.py,_lab.py}`, `tests/test_legacy_snapshot.py` | A6-01..32: críticos fechados | 69 testes Windows (2 skips Linux) / 69 WSL (0 skips) | Manifesto schema=2 |
 | V5-05 | feito | `tools/legacy_snapshot_lab.py` | LabTests rodaram de fato no WSL Ubuntu (dash) | idem | — |
 | V5-06 | feito (AVD) | `tools/avd_adb.py`, `tools/avd_snapshot_lab.py`, `android/labwriter/`, `V5_avd_snapshot_resultado.json` | 40/40 positivos (20 com max_freeze 2 s, 20 com 3 s); 25/25 threads em T; sem ANR até ~3 s (o controle de 8 s deu ANR); SIGHUP real retomou | test_avd_adb | x86 não prova o toybox nem o SELinux da NWD |
 | V5-07 | feito | `docs/reviews/V5_A5_LOGS_DIAGNOSTICO.md` | Processo órfão duplicado (pid 21877) após reinstalação; relaunch com o caminho `-2` | — | "corrupt installation" não está em nenhum log local |
 | V5-08 | parcial | idem | Baseline vc27 confirmado no `obd_goals`; NO DATA e perda de prompt | — | A causa raiz (ECU/adaptador/BT) depende do campo; sem fixture nova |
 | V5-09 | parcial | idem | AA com xruns=4 estáveis; 92,1 × 68 km sem série comparável | — | Protocolo sincronizado no roteiro |
 | V5-10 | feito | `SettingsScreen`, `widget/ImmersiveMenu.java`, `BordoScreen`, `MainActivity`, `AaTripColumn` | `eval_ajustes_aparencia*.png`, `eval_opcoes_*`, `v32_launcher_*` | ImmersiveMenuTest | Menu AA e ré com o menu aberto: não testados no AVD |
-| V5-11 | feito | `docs/plans/v4/V5_UI_CAPTURAS.md` | PNGs em `diagnostics/ui_v5/` (fora do Git) | — | Só os casos afetados; os 20/20 não foram refeitos |
+| V5-11 | feito | `docs/plans/v4/V5_UI_CAPTURAS.md` | PNGs em `diagnostics/ui_v5/` (fora do Git). As capturas vêm de um build de laboratório da mesma fonte, sem `lib/` ARM e reassinado (o AVD é x86_64), não dos binários arquivados | — | Só os casos afetados; os 20/20 não foram refeitos |
 | V5-12 | feito | `docs/plans/v4/V5_BACKUP_DIAGNOSTICO.md`, V4-13 | LAB-APROVADO (PC/WSL); AVD aprovado após reexecução com o script final | — | **Campo NÃO AUTORIZADO** |
 | V5-13 | feito | — | Gate único | ver Testes | — |
 | V5-14 | feito | `docs/reviews/V5_A6_ANDROID_REVIEW.md` | Revisão final do HEAD de código | — | Ver a seção de revisão final |
@@ -89,7 +89,8 @@ Roteiro: `docs/testing/VISITA_0.8.2_V5.md` (NÃO EXECUTADO).
 
 1. Leitura do `run-as` e do processo duplicado (um único PID após reinstalação).
 2. O gate de backup segue bloqueado no campo até haver uma autorização específica.
-3. AA, áudio e OBD com a Eval no carro ainda não foram testados; CAN × painel sincronizado.
+3. vc33: rótulo de fonte Raise na coluna AA e no Dividido (V5-02 parcial); V5A-12/13/14 (menores).
+4. AA, áudio e OBD com a Eval no carro ainda não foram testados; CAN × painel sincronizado.
 
 ## Conclusão executiva
 

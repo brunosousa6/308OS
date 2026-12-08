@@ -26,6 +26,7 @@
    - Home com rótulo por métrica: velocidade, autonomia NWD/Raise e motor devem mostrar a fonte e o estado. Nada real pode aparecer como SIMULADO, e vice-versa.
    - Rápidas: Wi-Fi, BT, volume e brilho aparecem bloqueados. **Não tocar Wi-Fi nos Ajustes do Android** (derruba o ADB).
    - Ajustes › Aparência sem moldura vazia; menu Opções sem barras do sistema por cima; Voltar fecha o menu.
+   - Limite conhecido da vc32: a coluna AA e o Dividido não nomeiam a fonte da leitura Raise ao vivo. Não interpretar esses valores como confirmados.
    - Conferir que o processo do HOME vc27 não muda de PID nem dá crash.
 4. **Ensaio passivo OBD/AA/áudio com a Eval.** Só se não houver disputa de recurso com a vc27. Carro parado. Registrar o tempo até o 1º DATA, os gaps de RPM e os reinits (baseline vc27: 23,2 s / 79,2 s / 5).
 5. **CAN × painel sincronizado.** Anotar o hodômetro e a Trip A do painel e o valor do app no mesmo instante, no início e no fim (divergência anterior 92,1 × 68 km, causa indeterminada).

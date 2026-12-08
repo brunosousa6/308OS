@@ -104,7 +104,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
   - popup sem barras do sistema;
   - Voltar fecha o menu.
 - **Snapshot SIGSTOP:**
-  - 32 achados A6 tratados;
+  - críticos e importantes do A6 fechados (A6-25 menor aberto; A6-11/18/26 parciais até o campo);
   - os ensaios passaram no WSL (69/69) e no AVD API25 com escritor sintético (40/40 positivos, sem ANR até ~3 s);
   - continua NÃO autorizado no carro.
 - **Gate:** Python 674 OK, pwsh 193/0, JVM 1381×2, lint e APKs OK.
