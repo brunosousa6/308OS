@@ -97,7 +97,7 @@ public final class NwdTripFrame {
         boolean ok = (sum & 255) == b[b.length - 1];
         if (!ok) return null;   // regra fechou nos 3 quadros reais; quadro com soma errada é lixo/truncado
         int raw = u16(b, 3), x = u16(b, 5), y = u16(b, 7);
-        Float oil = raw == 0 || raw == 0xFFFF ? null : Float.valueOf(raw / 10f);   // L/100 km; km/L = 1000/bruto
+        Float oil = raw == 0 || raw == 0xFFFF || raw == 0x1999 ? null : upTo(raw / 10f, 300f);   // mesmo teto do 2E; 0x1999 = sentinela PROVÁVEL (só inferido), faixa (0, 300] L/100 km   // L/100 km; km/L = 1000/bruto
         boolean inst = type == INSTANT;
         return new NwdTripFrame(type, oil, validKm(x, inst ? 2000 : 250), validKm(y, inst ? 6000 : 9999), true, hex, true);
     }
