@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-08 · Frontend offline APROVADO_OFFLINE (geometria 1024×600 corrigida, RouteWalk 25/25) · sem versão nova · campo não testado
+**Última atualização:** 2026-12-08 · CAMPO: Eval e Launcher vc33 instalados (HOME), órfão vc27 encerrado, CAN×OBD em movimento OK, OBD instável, som A/B pendente
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-08 18:05 · Campo: vc33 instalado, bordo em movimento, som parcial
+- **Instalado:** Eval vc31→vc33 e Launcher vc27→vc33 (HOME) via `scripts/14_deploy_apk.ps1` (novo, auditável), após `PrepareUpdateReceiver`. Mesma assinatura, sem apagar dados.
+- **Órfão vc27 confirmado:** sobreviveu à atualização, disputava o ELM e o `mytrips.db` e gravava viagens em dobro (duas viagens com o mesmo início, de manhã e à tarde). Encerrado com `kill` só nesse PID, com autorização do proprietário.
+- **Bordo (andando, passivo):** velocidade CAN × OBD com diferença média de +1,3 km/h (31 pares, até 42 km/h). RPM 780–2212, temperatura do motor 81–82 °C reais. A viagem foi retomada e grava com fonte `misto`. OBD **instável**: ~38% de DATA, intervalo de 79 s, 6 reinits.
+- **Som:** AA estável (0 underruns, 0 quadros ocultados), sem EQ duplo, DSP padrão plano com limitador. `isArmDsp=false`, então os ajustes NWD pelo 308 OS ficam indisponíveis (ADR-008). A/B, FM, BT e player local NÃO_TESTADOS.
+- Registro: `docs/field/AUDIO_BORDO_2026-12-08.md`. Ferramentas: `scripts/15_field_logger.ps1`; guarda com `dumpsys audio`/`media.audio_flinger`/`media.audio_policy` (somente leitura).
 
 ### 2026-12-08 · Frontend offline (sem central)
 - **Medição antes de corrigir:** sonda de geometria no AVD, 32 casos antes e depois.
