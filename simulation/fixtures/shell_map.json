@@ -98,6 +98,22 @@
    "file": "packages_3rd.txt"
   },
   {
+   "regex": "^dumpsys package br\\.os308\\.shell\\.eval$",
+   "file": "dumpsys_package_os308_eval.txt"
+  },
+  {
+   "regex": "^dumpsys package br\\.os308\\.shell$",
+   "file": "dumpsys_package_os308_launcher.txt"
+  },
+  {
+   "regex": "^adb install -r (-d )?\\S*incompatible\\S*$",
+   "text": "Performing Streamed Install\nadb: failed to install SIMULATED.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package br.os308.shell signatures do not match the previously installed version; ignoring!]\n"
+  },
+  {
+   "regex": "^adb install -r (-d )?\\S+$",
+   "text": "Performing Streamed Install\nSuccess\n"
+  },
+  {
    "regex": "^dumpsys package ",
    "file": "dumpsys_package.txt"
   },
@@ -200,6 +216,18 @@
   {
    "exact": "dumpsys media_session",
    "text": "MEDIA SESSION SERVICE (dumpsys media_session)\n  SIMULATED com.nwd.SIMULATED.radio/RadioSession\n"
+  },
+  {
+   "exact": "dumpsys audio",
+   "text": "AUDIO SERVICE (dumpsys audio)\n  SIMULATED stream STREAM_MUSIC: volume 8, muted=false\n"
+  },
+  {
+   "exact": "dumpsys media.audio_flinger",
+   "text": "AudioFlinger SIMULATED\n  Output thread SIMULATED: sample rate 48000 Hz, format 16-bit PCM\n"
+  },
+  {
+   "exact": "dumpsys media.audio_policy",
+   "text": "AudioPolicyManager SIMULATED\n  Available output devices: SIMULATED\n"
   },
   {
    "regex": "^settings get ",

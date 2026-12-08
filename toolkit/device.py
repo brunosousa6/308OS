@@ -113,9 +113,9 @@ def _check_allowlist(cmd: str) -> str:
             return ""
         if args[:2] == ["activity", "services"] and len(args) <= 3 and all(_PROP.match(a) for a in args[2:]):
             return ""
-        if args == ["media_session"]:
+        if len(args) == 1 and args[0] in ("media_session", "audio", "media.audio_flinger", "media.audio_policy"):
             return ""
-        return "dumpsys: só 'package <p>', 'activity services [p]' ou 'media_session'"
+        return "dumpsys: só 'package <p>', 'activity services [p]', 'media_session', 'audio', 'media.audio_flinger' ou 'media.audio_policy' (sem argumentos extras)"
     if head == "ps":
         return "" if all(_FLAG.match(a) for a in args) else "ps: só flags"
     if head == "logcat":

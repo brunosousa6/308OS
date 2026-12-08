@@ -268,6 +268,58 @@ Assert (-not (Select-String -Path (Join-Path $sessN 'logs\session.log') -Pattern
 & pwsh -NoProfile -File (Join-Path $Root 'scripts\10_observe_nwd.ps1') -Simulate -SessionDir $sessN -Snapshot 're;boot' *> $null
 Assert ($LASTEXITCODE -ne 0) '10: rótulo de snapshot com metacaractere é recusado'
 
+Write-Host 'Registrador de campo (15): somente leitura, disco do PC'
+$fl = Join-Path $Root 'scripts\15_field_logger.ps1'
+$sessF = Join-Path $tmp 'sess_field'
+$flOut = & pwsh -NoProfile -File $fl -Simulate -SessionDir $sessF -Snapshot 'fm_para_bt' *> (Join-Path $tmp 'field_snap.log')
+Assert ($LASTEXITCODE -eq 0) '15: -Simulate -Snapshot termina sem erros'
+$snapFiles = @(Get-ChildItem (Join-Path $sessF 'audio') -Filter '*_fm_para_bt_*.txt' -ErrorAction SilentlyContinue)
+$snapKinds = @('audio', 'flinger', 'policy', 'media_session', 'logcat', 'ps')
+$snapMissing = @($snapKinds | Where-Object { $k = $_; -not ($snapFiles | Where-Object { $_.Name -match "^\d{6}_fm_para_bt_$k\.txt$" }) })
+Assert ($snapFiles.Count -eq 6 -and $snapMissing.Count -eq 0) "15: Snapshot grava os 6 arquivos em audio\ $($snapMissing -join ',')"
+Assert ((Get-Content $snapFiles[0].FullName -Raw -Encoding utf8) -match 'SIMULADO') '15: arquivos do Snapshot simulado levam a faixa SIMULADO'
+$flLog = Get-Content (Join-Path $sessF 'logs\session.log') -Raw
+Assert ($flLog -match 'shell: dumpsys media\.audio_flinger' -and $flLog -match 'shell: dumpsys media\.audio_policy' -and $flLog -notmatch 'BLOQUEADO') '15: snapshot usa as leituras novas da guarda sem recusa'
+& pwsh -NoProfile -File $fl -Simulate -SessionDir $sessF -Snapshot 'x;y' *> $null
+Assert ($LASTEXITCODE -ne 0) '15: rótulo de snapshot com metacaractere é recusado'
+$sessF2 = Join-Path $tmp 'sess_field2'
+& pwsh -NoProfile -File $fl -Simulate -SessionDir $sessF2 *> $null
+$simLogs = @(Get-ChildItem (Join-Path $sessF2 'logcat') -Filter 'logcat_*_01.txt' -ErrorAction SilentlyContinue)
+Assert ($LASTEXITCODE -eq 0 -and $simLogs.Count -eq 1 -and (Get-Content $simLogs[0].FullName -Raw) -match 'SIMULADO') '15: modo contínuo -Simulate grava logcat_<HHmmss>_01.txt simulado sem adb'
+& pwsh -NoProfile -File $fl -DryRun -Serial 'emulator-5554' -SessionDir (Join-Path $tmp 'sess_field3') *> $null
+Assert ($LASTEXITCODE -ne 0) '15: serial emulator-* sem -Lab é recusado'
+& pwsh -NoProfile -File $fl -DryRun -Serial 'emulator-5554' -Lab -SessionDir (Join-Path $tmp 'sess_field3') *> $null
+Assert ($LASTEXITCODE -eq 0) '15: serial emulator-<n> com -Lab é aceito (DryRun)'
+& pwsh -NoProfile -File $fl -DryRun -Serial '10.0.0.2:5555' -Lab -SessionDir (Join-Path $tmp 'sess_field3') *> $null
+Assert ($LASTEXITCODE -ne 0) '15: -Lab só aceita emulator-<n> (IP:porta recusado)'
+& pwsh -NoProfile -File $fl -DryRun -Serial 'emulator-55x' -Lab -SessionDir (Join-Path $tmp 'sess_field3') *> $null
+Assert ($LASTEXITCODE -ne 0) '15: -Lab recusa emulator-<não numérico>'
+& pwsh -NoProfile -File $fl -SessionDir (Join-Path $tmp 'sess_field4') *> $null
+Assert ($LASTEXITCODE -ne 0 -and -not (Test-Path (Join-Path $tmp 'sess_field4'))) '15: Live sem -Serial é recusado antes de criar sessão/adb'
+$sa = Get-308LogcatStreamArgs -Serial 'ABC123'
+Assert (($sa -join ' ') -ceq '-s ABC123 logcat -v threadtime' -and (Test-308LogcatStreamArgs $sa)) '15: argumentos do logcat contínuo = -s <serial> logcat -v threadtime'
+$saBad = @('-c', '-G', '-P', '-f', '-r', '-n', 'shell', '-d', '-b', 'clear', 'exec-out', 'pull', 'reboot') | Where-Object { $sa -contains $_ }
+Assert (@($saBad).Count -eq 0) '15: args do logcat contínuo sem -c/-G/-P/-f/-r/-n nem shell'
+Assert (-not (Test-308LogcatStreamArgs @('logcat', '-c')) -and -not (Test-308LogcatStreamArgs @('shell', 'logcat', '-v', 'threadtime')) -and -not (Test-308LogcatStreamArgs @('-s', 'X', 'logcat', '-v', 'threadtime', '-f', '/data/x')) -and -not (Test-308LogcatStreamArgs @('-s', 'a b', 'logcat', '-v', 'threadtime'))) '15: validador recusa args fora do padrão fixo'
+Assert ((Test-308LogcatStreamArgs @('logcat', '-v', 'threadtime'))) '15: validador aceita sem -s'
+# rotação e reabertura com transporte FALSO (nenhuma conexão real): adb falso imprime 60 linhas e termina
+$fakeLog = Join-Path $tmp 'fake_logcat_adb.cmd'
+$fakeArgs = Join-Path $tmp 'fake_logcat_args.txt'
+Set-Content -LiteralPath $fakeLog -Encoding ascii -Value @('@echo off', 'echo %*> "%FAKE_LOGCAT_ARGS%"', 'for /L %%i in (1,1,60) do @echo 11-27 11:00:%%i.000   100   100 I Tag: linha %%i xxxxxxxxxxxxxxxxxxxxxxxx')
+$prevAdb = $env:ADB308_ADB_PATH; $env:ADB308_ADB_PATH = $fakeLog; $env:FAKE_LOGCAT_ARGS = $fakeArgs
+try {
+    $null = Initialize-308Session -Mode Live -SessionDir (Join-Path $tmp 'sess_field_live') -Serial 'FAKEUSB'
+    $stream = Invoke-308LogcatStream -OutDir (Join-Path $tmp 'sess_field_live\logcat') -MaxBytes 1500 -MaxReconnects 1 -ReconnectDelaySec 0
+    $sf = @($stream.Files | ForEach-Object { Get-Item $_ })
+    Assert ($sf.Count -ge 3 -and @($sf | Where-Object { $_.Length -gt 1500 + 200 }).Count -eq 0) "15: rotação por tamanho (arquivos=$($sf.Count), nenhum acima de MaxBytes+1 linha)"
+    Assert ($sf[0].Name -match '^logcat_\d{6}_01\.txt$' -and $sf[1].Name -match '^logcat_\d{6}_02\.txt$') '15: nomes logcat_<HHmmss>_NN.txt'
+    Assert ($stream.Reconnects -eq 1 -and $stream.Reason -eq 'limite-de-reconexoes' -and $stream.Lines -eq 120) "15: reabre o adb ao terminar e respeita o limite (reaberturas=$($stream.Reconnects), linhas=$($stream.Lines))"
+    Assert (@($sf | Where-Object { (Get-Content $_.FullName -Raw) -match '# --- reabertura 1' }).Count -eq 1) '15: marcador de reabertura gravado'
+    Assert ((Get-Content $fakeArgs -Raw).Trim() -ceq '-s FAKEUSB logcat -v threadtime') '15: adb recebeu exatamente -s <serial> logcat -v threadtime'
+    $fl2 = Get-Content (Join-Path $tmp 'sess_field_live\logs\session.log') -Raw
+    Assert ($fl2 -match 'logcat contínuo: início' -and $fl2 -match 'logcat contínuo: fim') '15: início/fim registrados no session.log'
+} finally { $env:ADB308_ADB_PATH = $prevAdb; Remove-Item Env:\FAKE_LOGCAT_ARGS -ErrorAction SilentlyContinue }
+
 Write-Host 'Coleta: status por artefato (transporte FALSO tests/fixtures/coleta/fake_adb.cmd; nenhuma conexão real)'
 $fakeCmd = Join-Path $Root 'tests\fixtures\coleta\fake_adb.cmd'
 if ($py -and (Test-Path $fakeCmd)) {
@@ -532,6 +584,142 @@ $src13 = Get-Content (Join-Path $PSScriptRoot '..\scripts\13_lotes_enxutos.ps1')
 Assert ($src13 -notmatch 'Invoke-308|adb(\.exe)?\s|Start-Process') '13: não chama adb'
 $r = Invoke-308Test '13_lotes_enxutos.ps1' @('-DryRun', '-Lote', '9')
 Assert ($r.Code -ne 0) '13: lote inexistente recusado'
+
+Write-Host "`n14_deploy_apk (install dedicado e auditavel; guarda inalterada; checker/adb FALSOS, nenhuma conexao real)"
+Assert (-not (Test-308SafeCommand 'pm install -r /sdcard/x.apk').Safe) '14: a guarda continua recusando pm install'
+$src14 = Get-Content (Join-Path $Root 'scripts\14_deploy_apk.ps1') -Raw
+Assert ($src14 -notmatch "'-t'|'-g'|uninstall|pm clear|pm install|shell pm") '14: codigo sem -t/-g/uninstall/pm clear/pm install'
+$fakeChecker = Join-Path $Root 'tests\fixtures\deploy\fake_checker.py'
+$fakeDeploy = Join-Path $Root 'tests\fixtures\deploy\fake_adb_deploy.cmd'
+if ($py -and (Test-Path $fakeChecker) -and (Test-Path $fakeDeploy)) {
+    $dep = Join-Path $tmp 'deploy'; New-Item -ItemType Directory -Path $dep | Out-Null
+    $SER = '192.0.2.1:5555'; $EV = 'br.os308.shell.eval'; $LA = 'br.os308.shell'
+    function New-DummyApk([string]$Name, [string]$Pkg, [int]$Vc) {
+        $p = Join-Path $dep $Name
+        [IO.File]::WriteAllBytes($p, [Text.Encoding]::ASCII.GetBytes("dummy-apk-$Name"))
+        @{ package = $Pkg; versionCode = $Vc } | ConvertTo-Json | Set-Content ($p + '.meta.json') -Encoding utf8
+        return $p
+    }
+    function Invoke-Dep([string]$Tag, [string[]]$A) {
+        $d = Join-Path $dep ("s_$Tag")
+        $r = Invoke-308Test '14_deploy_apk.ps1' ($A + @('-SessionDir', $d))
+        $rec = $null; $jf = Join-Path $d 'deploy.jsonl'
+        if (Test-Path $jf) { $rec = @(Get-Content $jf | Where-Object { $_ }) | Select-Object -Last 1 | ConvertFrom-Json }
+        [pscustomobject]@{ Code = $r.Code; Out = $r.Out; Rec = $rec; Dir = $d }
+    }
+    $env:DEPLOY308_CHECKER = $fakeChecker      # honrado so em Simulate/DryRun ou com ADB308_ADB_PATH
+
+    Write-Host '  -- Simulate (checker falso; versionCode instalado simulado = 32)'
+    $aUp = New-DummyApk 'up33.apk' $EV 33; $aDown = New-DummyApk 'down31.apk' $EV 31; $aSame = New-DummyApk 'same32.apk' $EV 32
+    $aLa = New-DummyApk 'launcher33.apk' $LA 33; $aInc = New-DummyApk 'sim_incompatible.apk' $EV 33
+    $r = Invoke-Dep 'ok' @('-Package', $EV, '-Apk', $aUp, '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'simulated_ok' -and $r.Rec.simulated -eq $true -and $r.Rec.vc_before -eq 32 -and $r.Rec.vc_apk -eq 33 -and $r.Rec.vc_after -eq 33 -and $r.Rec.post_check -eq 'simulado') '14 sim: upgrade 32->33 ok, marcado simulated e post_check=simulado'
+    Assert (($r.Rec.command_args -join ' ') -eq '-s <SERIAL> install -r up33.apk' -and $r.Rec.apk.sha256 -eq (Get-FileHash $aUp -Algorithm SHA256).Hash.ToLower() -and $r.Rec.serial -eq '<SERIAL>') '14 sim: args exatos (-s <SERIAL> install -r <apk>), sha256 do arquivo, serial redigido'
+    $raw = (Get-Content (Join-Path $r.Dir 'deploy.jsonl') -Raw) + (Get-Content (Join-Path $r.Dir 'logs\session.log') -Raw) + $r.Out
+    Assert (-not ($raw -match '192\.0\.2\.1')) '14 sim: IP/serial nao aparecem crus em jsonl, log nem console'
+    Assert ($r.Out -match 'SIMULADO') '14 sim: console se declara SIMULADO'
+    $r = Invoke-Dep 'pkgmis' @('-Package', $EV, '-Apk', $aLa, '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 5 -and $r.Rec.verdict -eq 'package_mismatch' -and $r.Out -match 'difere de -Package') '14 sim: package do APK != -Package recusado (package_mismatch, exit 5)'
+    $r = Invoke-Dep 'emu' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'emulator-5554', '-Simulate')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'serial_emulator_without_lab') '14 sim: serial emulator-* sem -Lab recusado'
+    $r = Invoke-Dep 'labbad' @('-Package', $EV, '-Apk', $aUp, '-Serial', $SER, '-Lab', '-Simulate')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'lab_serial_refused') '14 sim: -Lab com serial nao-emulator recusado'
+    $r = Invoke-Dep 'labok' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'emulator-5554', '-Lab', '-Simulate')
+    Assert ($r.Code -eq 0 -and $r.Rec.lab -eq $true -and $r.Rec.verdict -eq 'simulated_ok') '14 sim: -Lab com emulator-<n> aceito (modelo nao verificado)'
+    $r = Invoke-Dep 'down' @('-Package', $EV, '-Apk', $aDown, '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 6 -and $r.Rec.verdict -eq 'version_not_greater' -and $null -eq $r.Rec.install_rc) '14 sim: downgrade (31<32) sem -Rollback recusado, install nao executado'
+    $r = Invoke-Dep 'same' @('-Package', $EV, '-Apk', $aSame, '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 6 -and $r.Rec.verdict -eq 'version_not_greater') '14 sim: mesmo versionCode recusado'
+    $r = Invoke-Dep 'rbup' @('-Package', $EV, '-Apk', $aUp, '-Serial', $SER, '-Rollback', '-Simulate')
+    Assert ($r.Code -eq 6 -and $r.Rec.verdict -eq 'rollback_not_lower' -and $null -eq $r.Rec.install_rc) '14 sim: upgrade (33>32) com -Rollback recusado'
+    $r = Invoke-Dep 'rbok' @('-Package', $EV, '-Apk', $aDown, '-Serial', $SER, '-Rollback', '-Simulate')
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'simulated_ok' -and ($r.Rec.command_args -join ' ') -eq '-s <SERIAL> install -r -d down31.apk' -and $r.Rec.checker.installed_vc_arg -eq 0) '14 sim: rollback 31<32 ok com install -r -d; checker chamado com --installed-vc 0'
+    $r = Invoke-Dep 'rbfresh' @('-Package', $EV, '-Apk', $aDown, '-Serial', $SER, '-Rollback', '-AllowFresh', '-Simulate')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'rollback_allowfresh_refused') '14 sim: -Rollback com -AllowFresh recusado'
+    $r = Invoke-Dep 'inc' @('-Package', $EV, '-Apk', $aInc, '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 7 -and $r.Rec.verdict -eq 'install_failed' -and $r.Rec.failure_code -eq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' -and $null -eq $r.Rec.vc_after) '14 sim: INSTALL_FAILED_UPDATE_INCOMPATIBLE aborta (exit 7), sem pos-check'
+    $r = Invoke-Dep 'noapk' @('-Package', $EV, '-Apk', (Join-Path $dep 'nao_existe.apk'), '-Serial', $SER, '-Simulate')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'apk_missing') '14 sim: APK inexistente recusado'
+    $r = Invoke-Dep 'badsig' @('-Package', $EV, '-Apk', $aUp, '-Serial', $SER, '-Signer', 'abc', '-Simulate')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'signer_invalid') '14 sim: -Signer que nao e SHA-256 recusado'
+    $r = Invoke-Dep 'dry' @('-Package', $EV, '-Apk', $aUp, '-Serial', $SER, '-DryRun')
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'dryrun_ok' -and $r.Rec.mode -eq 'DryRun' -and $r.Out -match 'adb -s <SERIAL> install -r up33\.apk' -and $null -eq $r.Rec.install_rc -and -not ($r.Out -match '192\.0\.2\.1')) '14 -DryRun: imprime o comando, nao executa install, IP redigido'
+    $allRecs = @(Get-ChildItem $dep -Directory | ForEach-Object { Join-Path $_.FullName 'deploy.jsonl' } | Where-Object { Test-Path $_ } | ForEach-Object { Get-Content $_ | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json } })
+    $withArgs = @($allRecs | Where-Object { $_.command_args })
+    Assert ($withArgs.Count -ge 5 -and -not @($withArgs | Where-Object { $_.command_args -contains '-t' -or $_.command_args -contains '-g' -or $_.command_args -contains 'uninstall' }).Count) '14: nenhum args contem -t/-g/uninstall'
+    Assert (-not @($withArgs | Where-Object { ($_.command_args -contains '-d') -and -not $_.rollback }).Count -and @($withArgs | Where-Object { ($_.command_args -contains '-d') -and $_.rollback }).Count -ge 1) '14: -d so aparece em registros de rollback'
+
+    Write-Host '  -- Live com transporte FALSO (fake_adb_deploy.cmd; nenhuma conexao real)'
+    $env:ADB308_ADB_PATH = $fakeDeploy
+    function New-DeployScenario($obj) {
+        $f = Join-Path $tmp ('dscn_' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.json')
+        $obj | ConvertTo-Json -Depth 8 | Set-Content $f -Encoding utf8
+        $env:FAKE_DEPLOY_SCENARIO = $f
+        return $f
+    }
+    function Get-FakeCalls([string]$Sc) {
+        $cf = $Sc + '.calls.jsonl'
+        if (-not (Test-Path $cf)) { return @() }
+        @(Get-Content $cf | Where-Object { $_ } | ForEach-Object { , [object[]]($_ | ConvertFrom-Json) })
+    }
+    $props = @{ 'ro.product.device' = 't3-k2001-nwd' }
+    $sc = New-DeployScenario @{ props = $props; packages = @{ $EV = 32 }; install = @{ mode = 'success'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_ok' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555')
+    $calls = Get-FakeCalls $sc; $inst = @($calls | Where-Object { $_ -contains 'install' })
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'installed' -and $r.Rec.simulated -eq $false -and $r.Rec.vc_before -eq 32 -and $r.Rec.vc_after -eq 33 -and $r.Rec.post_check -eq 'ok') '14 live(fake): upgrade 32->33, pos-check relido ok'
+    Assert ($inst.Count -eq 1 -and $inst[0].Count -eq 5 -and $inst[0][0] -eq '-s' -and $inst[0][1] -eq 'FAKE:5555' -and $inst[0][2] -eq 'install' -and $inst[0][3] -eq '-r' -and (Split-Path -Leaf $inst[0][4]) -eq 'up33.apk') '14 live(fake): o adb recebeu exatamente -s FAKE:5555 install -r <apk>'
+    Assert (-not @($calls | Where-Object { ($_ -contains 'uninstall') -or ($_ -contains '-t') -or ($_ -contains '-g') -or ($_ -contains 'clear') }).Count) '14 live(fake): nenhum uninstall/-t/-g/clear chegou ao adb'
+    Assert (-not (Select-String -Path (Join-Path $r.Dir 'logs\session.log') -Pattern 'FAKE:5555' -Quiet)) '14 live(fake): serial nao aparece cru no log'
+    $sc = New-DeployScenario @{ props = $props; packages = @{ $EV = 32 }; install = @{ mode = 'fail'; package = $EV; new_vc = 33; code = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' } }
+    $r = Invoke-Dep 'l_fail' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555')
+    $calls = Get-FakeCalls $sc
+    Assert ($r.Code -eq 7 -and $r.Rec.verdict -eq 'install_failed' -and $r.Rec.failure_code -eq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' -and $r.Rec.install_rc -eq 1) '14 live(fake): INSTALL_FAILED_* => exit 7'
+    Assert (@($calls | Where-Object { $_ -contains 'install' }).Count -eq 1 -and ($calls[-1] -contains 'install')) '14 live(fake): uma unica tentativa, sem retry e nenhuma chamada adb depois do install'
+    $sc = New-DeployScenario @{ props = $props; packages = @{ $EV = 32 }; install = @{ mode = 'success_novc'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_novc' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555')
+    Assert ($r.Code -eq 8 -and $r.Rec.verdict -eq 'post_check_failed' -and $r.Rec.vc_after -eq 32 -and $r.Rec.post_check -eq 'falhou') '14 live(fake): Success mas versionCode nao mudou => pos-check falha (exit 8)'
+    $sc = New-DeployScenario @{ props = @{ 'ro.product.device' = 'generic' }; packages = @{ $EV = 32 }; install = @{ mode = 'success'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_model' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555')
+    Assert ($r.Code -eq 3 -and $r.Rec.verdict -eq 'model_mismatch' -and -not @(Get-FakeCalls $sc | Where-Object { $_ -contains 'install' }).Count) '14 live(fake): modelo diferente de t3-k2001-nwd recusado, sem install'
+    $sc = New-DeployScenario @{ props = $props; packages = @{}; install = @{ mode = 'success'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_absent' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555')
+    Assert ($r.Code -eq 4 -and $r.Rec.verdict -eq 'package_absent' -and -not @(Get-FakeCalls $sc | Where-Object { $_ -contains 'install' }).Count) '14 live(fake): pacote ausente sem -AllowFresh recusado, sem install'
+    $sc = New-DeployScenario @{ props = $props; packages = @{}; install = @{ mode = 'success'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_fresh' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'FAKE:5555', '-AllowFresh')
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'installed' -and $null -eq $r.Rec.vc_before -and $r.Rec.vc_after -eq 33) '14 live(fake): pacote ausente com -AllowFresh instala'
+    $sc = New-DeployScenario @{ props = @{ 'ro.product.device' = 'generic' }; packages = @{ $EV = 32 }; install = @{ mode = 'success'; package = $EV; new_vc = 33 } }
+    $r = Invoke-Dep 'l_emu' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'emulator-5554')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'serial_emulator_without_lab' -and @(Get-FakeCalls $sc).Count -eq 0) '14 live(fake): emulator-* sem -Lab recusado antes de qualquer chamada adb'
+    $r = Invoke-Dep 'l_lab' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'emulator-5554', '-Lab')
+    Assert ($r.Code -eq 0 -and $r.Rec.verdict -eq 'installed' -and $r.Rec.lab -eq $true) '14 live(fake): -Lab com emulator-<n> pula a checagem de modelo'
+    $r = Invoke-Dep 'l_noser' @('-Package', $EV, '-Apk', $aUp)
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'serial_required') '14 live: sem -Serial recusado'
+    Remove-Item Env:\FAKE_DEPLOY_SCENARIO, Env:\ADB308_ADB_PATH -ErrorAction SilentlyContinue
+
+    Write-Host '  -- Live sem transporte falso: recusa local por serial, antes de qualquer adb (o gancho do checker nao e testavel sem tocar no adb real)'
+    $r = Invoke-Dep 'l_hook' @('-Package', $EV, '-Apk', $aUp, '-Serial', 'emulator-5554')
+    Assert ($r.Code -eq 2 -and $r.Rec.verdict -eq 'serial_emulator_without_lab') '14 live: recusa local sem tocar no adb'
+
+    Write-Host '  -- APKs reais (backups/ fora do Git; pulam se ausentes) com o checker REAL'
+    Remove-Item Env:\DEPLOY308_CHECKER -ErrorAction SilentlyContinue
+    $rEval = Join-Path $Root 'backups\apk\33_eval_bd1b8c05b9da.apk'; $rLau = Join-Path $Root 'backups\apk\33_launcher_1ab4e749d71c.apk'; $rOld = Join-Path $Root 'backups\apk\27_launcher_50171e1f71b2.apk'
+    if ((Test-Path $rEval) -and (Test-Path $rLau) -and (Test-Path $rOld)) {
+        $probe = & python (Join-Path $Root 'tools\apk_candidate_check.py') $rEval --signer 7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681 --installed-vc 0 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $r = Invoke-Dep 'real_ok' @('-Package', $EV, '-Apk', $rEval, '-Serial', $SER, '-Simulate')
+            Assert ($r.Code -eq 0 -and $r.Rec.vc_apk -eq 33 -and $r.Rec.apk.sha256 -eq 'bd1b8c05b9dac44bc316df0ace0ffa10c71d302781c2f7fb5433cae41fc100ff') '14 real: 33_eval aprovado pelo checker real (simulado), vc=33, sha256 confere'
+            $r = Invoke-Dep 'real_mis' @('-Package', $EV, '-Apk', $rLau, '-Serial', $SER, '-Simulate')
+            Assert ($r.Code -eq 5 -and $r.Rec.verdict -eq 'package_mismatch') '14 real: 33_launcher com -Package eval recusado'
+            $r = Invoke-Dep 'real_dn' @('-Package', $LA, '-Apk', $rOld, '-Serial', $SER, '-Simulate')
+            Assert ($r.Code -eq 6 -and $r.Rec.verdict -eq 'version_not_greater' -and $r.Rec.vc_apk -eq 27) '14 real: 27_launcher (27<32) sem -Rollback recusado'
+            $r = Invoke-Dep 'real_rb' @('-Package', $LA, '-Apk', $rOld, '-Serial', $SER, '-Rollback', '-Simulate')
+            Assert ($r.Code -eq 0 -and ($r.Rec.command_args -join ' ') -eq '-s <SERIAL> install -r -d 27_launcher_50171e1f71b2.apk') '14 real: 27_launcher com -Rollback aceito (simulado) com -d'
+            $r = Invoke-Dep 'real_sig' @('-Package', $EV, '-Apk', $rEval, '-Serial', $SER, '-Signer', ('0' * 64), '-Simulate')
+            Assert ($r.Code -eq 5 -and $r.Rec.verdict -eq 'checker_refused') '14 real: assinante diferente do esperado recusado pelo checker real'
+        } else { Write-Host '  SKIP APKs reais: aapt/apksigner do SDK indisponiveis ou checker reprovou' -ForegroundColor Yellow }
+    } else { Write-Host '  SKIP APKs reais ausentes em backups/apk (fora do Git)' -ForegroundColor Yellow }
+} else { Write-Host '  SKIP 14: python ou fixtures de deploy ausentes' -ForegroundColor Yellow }
+Remove-Item Env:\DEPLOY308_CHECKER -ErrorAction SilentlyContinue
 
 Remove-Item -Recurse -Force $tmp
 Write-Host ("`n{0} passaram, {1} falharam" -f $script:pass, $script:fail)

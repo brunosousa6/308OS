@@ -104,6 +104,19 @@ Packages:
   Package [SIMULATED]
     versionName=SIMULATED
 """,
+# 14_deploy_apk -Simulate: versionCode instalado e INVENTADO (placeholder), so exercita o fluxo do script.
+"dumpsys_package_os308_eval.txt": """SIMULATED dumpsys output - versionCode is a PLACEHOLDER, not read from the head unit.
+Packages:
+  Package [br.os308.shell.eval] (SIMULATED):
+    versionCode=32 minSdk=25 targetSdk=25
+    versionName=SIMULATED
+""",
+"dumpsys_package_os308_launcher.txt": """SIMULATED dumpsys output - versionCode is a PLACEHOLDER, not read from the head unit.
+Packages:
+  Package [br.os308.shell] (SIMULATED):
+    versionCode=32 minSdk=25 targetSdk=25
+    versionName=SIMULATED
+""",
 }
 
 ENTRIES = [
@@ -131,6 +144,11 @@ ENTRIES = [
     {"regex": r"^getenforce", "text": "Permissive\n"},
     {"exact": "pm list packages -f -s", "file": "packages_system.txt"},
     {"exact": "pm list packages -f -3", "file": "packages_3rd.txt"},
+    {"regex": r"^dumpsys package br\.os308\.shell\.eval$", "file": "dumpsys_package_os308_eval.txt"},
+    {"regex": r"^dumpsys package br\.os308\.shell$", "file": "dumpsys_package_os308_launcher.txt"},
+    # 14_deploy_apk -Simulate: chave = "adb install -r [-d] <nome do apk>"; nome com 'incompatible' simula assinatura divergente.
+    {"regex": r"^adb install -r (-d )?\S*incompatible\S*$", "text": "Performing Streamed Install\nadb: failed to install SIMULATED.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package br.os308.shell signatures do not match the previously installed version; ignoring!]\n"},
+    {"regex": r"^adb install -r (-d )?\S+$", "text": "Performing Streamed Install\nSuccess\n"},
     {"regex": r"^dumpsys package ", "file": "dumpsys_package.txt"},
     {"regex": r"^cmd package resolve-activity", "text": "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.android.launcher/com.android.launcher2.Launcher\n"},
     {"regex": r"^ls -l /system/lib/hw", "file": "ls_system_lib_hw.txt"},

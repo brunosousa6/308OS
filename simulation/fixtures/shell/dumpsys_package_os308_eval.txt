@@ -1,0 +1,5 @@
+SIMULATED dumpsys output - versionCode is a PLACEHOLDER, not read from the head unit.
+Packages:
+  Package [br.os308.shell.eval] (SIMULATED):
+    versionCode=32 minSdk=25 targetSdk=25
+    versionName=SIMULATED

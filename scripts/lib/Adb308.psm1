@@ -168,8 +168,8 @@ function Get-308AllowlistReason {
         'dumpsys'  {
             if ($a.Count -eq 2 -and $a[0] -ceq 'package' -and $a[1] -cmatch $script:GuardProp) { return '' }
             if ($a.Count -ge 2 -and $a.Count -le 3 -and $a[0] -ceq 'activity' -and $a[1] -ceq 'services' -and ($a.Count -eq 2 -or $a[2] -cmatch $script:GuardProp)) { return '' }
-            if ($a.Count -eq 1 -and $a[0] -ceq 'media_session') { return '' }
-            return "dumpsys: só 'package <p>', 'activity services [p]' ou 'media_session'" }
+            if ($a.Count -eq 1 -and ($a[0] -cin 'media_session','audio','media.audio_flinger','media.audio_policy')) { return '' }
+            return "dumpsys: só 'package <p>', 'activity services [p]', 'media_session', 'audio', 'media.audio_flinger' ou 'media.audio_policy' (sem argumentos extras)" }
         'ps'       { if (-not ($a | Where-Object { -not (& $isFlag $_) })) { return '' }; return 'ps: só flags' }
         'logcat'   {
             # só despejo (-d); recusa -c (limpa), -f/-r/-n (grava arquivo), -G/-P (altera buffer/prune)
@@ -638,6 +638,114 @@ function Invoke-308StreamToFile {
     Invoke-308Process -FilePath $c.AdbPath -ArgumentList ((Get-308AdbBaseArgs) + @('exec-out', $RemoteCommand)) -TimeoutSec $TimeoutSec -StdOutFile $Local
 }
 
+function Get-308LogcatStreamArgs {
+    <# Argumentos FIXOS do adb para o registrador contínuo (somente leitura): [-s <serial>] logcat -v threadtime.
+       Nunca -c/-G/-P/-f/-r/-n nem 'shell'. É a única forma de logcat contínuo que o módulo executa. #>
+    param([string]$Serial)
+    if (-not $PSBoundParameters.ContainsKey('Serial')) { $Serial = if ($script:Ctx) { $script:Ctx.Serial } else { $null } }
+    $base = if ($Serial) { @('-s', $Serial) } else { @() }
+    return @($base + @('logcat', '-v', 'threadtime'))
+}
+
+function Test-308LogcatStreamArgs {
+    <# $true somente se os argumentos forem exatamente [-s <serial>] logcat -v threadtime. #>
+    param([string[]]$Arguments)
+    $a = @($Arguments)
+    if ($a.Count -ge 2 -and $a[0] -ceq '-s') {
+        if ($a[1] -notmatch '^[A-Za-z0-9_.:\-]{1,64}$') { return $false }
+        $a = @(if ($a.Count -gt 2) { $a[2..($a.Count - 1)] })
+    }
+    return ($a.Count -eq 3 -and $a[0] -ceq 'logcat' -and $a[1] -ceq '-v' -and $a[2] -ceq 'threadtime')
+}
+
+function Invoke-308LogcatStream {
+    <# Registrador contínuo de logcat NO DISCO DO PC (a guarda de Invoke-308Shell só permite 'logcat -d').
+       Executa 'adb [-s serial] logcat -v threadtime' (args fixos, validados), grava linha a linha (redigida por Protect-308Text)
+       em <OutDir>\logcat_<HHmmss>_NN.txt, rotaciona ao passar de -MaxBytes e reabre o adb se o processo terminar
+       (espera -ReconnectDelaySec; no máximo -MaxReconnects reaberturas no total). Para com Ctrl+C (ou -StopAfterSec > 0). #>
+    param(
+        [Parameter(Mandatory)][string]$OutDir,
+        [int64]$MaxBytes = 20MB,
+        [int]$MaxReconnects = 50,
+        [int]$ReconnectDelaySec = 5,
+        [int]$StopAfterSec = 0
+    )
+    $c = Get-308Context
+    $argv = Get-308LogcatStreamArgs
+    if (-not (Test-308LogcatStreamArgs $argv)) { throw 'Invoke-308LogcatStream: argumentos fora do padrão somente leitura' }
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    $stamp = Get-Date -Format 'HHmmss'
+    $st = @{ w = $null; bytes = [int64]0; idx = 0; files = @(); lines = [int64]0; total = [int64]0 }
+    $enc = [System.Text.UTF8Encoding]::new($false)
+    $hdrSim = if ($c.Simulated) { "# SIMULADO — não são dados da central real" } else { $null }
+    function Add-LogLine([string]$Text) {
+        if (-not $st.w) {
+            $st.idx++
+            $path = Join-Path $OutDir ('logcat_{0}_{1:D2}.txt' -f $stamp, $st.idx)
+            $st.w = [System.IO.StreamWriter]::new($path, $false, $enc); $st.w.AutoFlush = $true
+            $st.files += $path; $st.bytes = 0
+            if ($hdrSim) { $st.w.WriteLine($hdrSim); $st.bytes += $enc.GetByteCount($hdrSim) + 1 }
+        }
+        $st.w.WriteLine($Text)
+        $n = $enc.GetByteCount($Text) + 1
+        $st.bytes += $n; $st.total += $n
+        if ($st.bytes -ge $MaxBytes) { $st.w.Dispose(); $st.w = $null }
+    }
+    $summary = [pscustomobject]@{ Mode = $c.Mode; Files = @(); Lines = [int64]0; Bytes = [int64]0; Reconnects = 0; Reason = $null; Simulated = $c.Simulated }
+    Write-308Log ("logcat contínuo: início; adb {0}; rotação {1} bytes; dir {2}" -f ((Get-308AdbBaseArgs) + @('logcat','-v','threadtime') -join ' '), $MaxBytes, $OutDir)
+    if ($c.Mode -eq 'DryRun') { $summary.Reason = 'dry-run'; Write-308Log 'logcat contínuo: DryRun, nada executado'; return $summary }
+    if ($c.Mode -eq 'Simulate') {
+        foreach ($l in @((Get-308SimulatedOutput 'logcat -d -v threadtime') -split "`r?`n" | Where-Object { $_ })) { Add-LogLine $l; $st.lines++ }
+        if ($st.w) { $st.w.Dispose() }
+        $summary.Files = @($st.files); $summary.Lines = $st.lines; $summary.Bytes = $st.total; $summary.Reason = 'simulate'
+        Write-308Log "logcat contínuo: fim (simulado); linhas=$($st.lines) arquivos=$(@($st.files).Count)"
+        return $summary
+    }
+    $deadline = if ($StopAfterSec -gt 0) { (Get-Date).AddSeconds($StopAfterSec) } else { [datetime]::MaxValue }
+    $p = $null; $reopens = 0; $reason = 'ctrl-c/encerrado'
+    try {
+        while ($true) {
+            $psi = [System.Diagnostics.ProcessStartInfo]::new($c.AdbPath)
+            foreach ($a in $argv) { $psi.ArgumentList.Add($a) }
+            $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+            $p = [System.Diagnostics.Process]::new(); $p.StartInfo = $psi
+            $null = $p.Start()
+            $errTask = $p.StandardError.ReadToEndAsync()
+            $reader = $p.StandardOutput
+            $rt = $reader.ReadLineAsync()
+            $timedStop = $false
+            while ($true) {
+                if ($rt.Wait(500)) {
+                    $line = $rt.Result
+                    if ($null -eq $line) { break }      # EOF: adb terminou
+                    Add-LogLine (Protect-308Text $line); $st.lines++
+                    $rt = $reader.ReadLineAsync()
+                }
+                if ((Get-Date) -ge $deadline) { $timedStop = $true; break }
+            }
+            if (-not $p.HasExited) { try { $p.Kill($true) } catch {} }
+            $null = $p.WaitForExit(3000)
+            $errText = ''; try { if ($errTask.Wait(1000)) { $errText = ([string]$errTask.Result).Trim() } } catch {}
+            $code = if ($p.HasExited) { $p.ExitCode } else { -1 }
+            if ($timedStop) { $reason = 'tempo-limite'; break }
+            Write-308Log "logcat contínuo: adb terminou (exit=$code) $errText" 'WARN'
+            if ($reopens -ge $MaxReconnects) { $reason = 'limite-de-reconexoes'; Write-308Log "logcat contínuo: limite de $MaxReconnects reaberturas atingido" 'ERROR'; break }
+            $reopens++
+            Start-Sleep -Seconds $ReconnectDelaySec
+            $null = Restore-308Connection
+            Add-LogLine ("# --- reabertura {0} em {1} ---" -f $reopens, (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+        }
+    } finally {
+        if ($p -and -not $p.HasExited) { try { $p.Kill($true) } catch {} }
+        if ($st.w) { $st.w.Dispose(); $st.w = $null }
+        Write-308Log ("logcat contínuo: fim ({0}); linhas={1} arquivos={2} reaberturas={3}" -f $reason, $st.lines, @($st.files).Count, $reopens)
+    }
+    $summary.Files = @($st.files); $summary.Lines = $st.lines; $summary.Bytes = $st.total; $summary.Reconnects = $reopens; $summary.Reason = $reason
+    return $summary
+}
+
 function Save-308Json {
     param([Parameter(Mandatory)]$Object, [Parameter(Mandatory)][string]$Name)
     $c = Get-308Context
@@ -715,4 +823,4 @@ Export-ModuleMember -Function Initialize-308Session, Get-308Context, Set-308Seri
     Protect-308Text, Protect-308Message, Get-308TextHash, Get-308PersonalReason, Resolve-308PartitionMounts, Invoke-308Adb, Test-308DeviceOnline, Restore-308Connection, Invoke-308Shell, Get-308FileHash, Get-308RemoteHash,
     Get-308LocalHashAlgo, Invoke-308Pull, Invoke-308StreamToFile, Save-308Json, Save-308Text, Read-308Json, Get-308FreeBytes, Get-308MapHash,
     ConvertFrom-308Partitions, ConvertFrom-308CmdlinePartitions, ConvertFrom-308LsListing, Get-308RemoteSize, Invoke-308PullSet, Get-308StepVerdict,
-    Set-308StepResult, Get-308StepResult, Clear-308StepResult
+    Set-308StepResult, Get-308StepResult, Clear-308StepResult, Get-308LogcatStreamArgs, Test-308LogcatStreamArgs, Invoke-308LogcatStream
