@@ -1,5 +1,18 @@
 # SESSION_HANDOFF
 
+## 2026-12-08 · Frontend offline (pacote `308OS_FRONTEND_OFFLINE`): APROVADO_OFFLINE, central NÃO tocada
+- **Correções:** a sonda de geometria (`VisualProbe`) achou 6 defeitos reais, todos corrigidos:
+  - "Abrir app NWD" estava com 4 dp;
+  - "Layout" do Dividido tinha 44 dp;
+  - status do AA e atalhos eram cortados;
+  - ícones não tinham rótulo acessível;
+  - gerenciamento do Rádio tinha 46 dp.
+- **Provas:**
+  - RouteWalk 25/25;
+  - teste de caminhos congelados (CAN/OBD/áudio/AA/DB/versão/ré intactos).
+- **Sem candidato novo:** a versão continua vc33.
+- **Decisões pendentes:** contraste `text_dim` no modo dia (4,28:1) e dock sugerido. Ver `docs/ui/offline-2026-12/`.
+
 ## 2026-12-08 · V6 esteira OFFLINE concluída — LER PRIMEIRO
 - **Central:** não foi tocada. Último estado físico: vc27 HOME + vc31 Eval.
 - **Candidato:** 0.8.3-alpha vc33 (`backups/apk/33_*`, `GIT_SHA=05e3063`, mesmo assinante). NÃO instalado. Manifestos em `docs/plans/v6/V6_CANDIDATO_vc33_*.json`.

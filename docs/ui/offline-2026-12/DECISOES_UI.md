@@ -1,0 +1,21 @@
+# Decisões de UI: frontend offline (2026-12-08)
+
+## Arquitetura mantida
+- **Base:** Java nativo programático (`Ui`, `Palette`, `ThemeSpec`, `Screen`), API 25, ARMv7. Nenhuma dependência nova (sem Compose, AndroidX ou bibliotecas de ícones).
+- **Flavors:** Eval e Launcher continuam distintos. Fixtures, sonda e RouteWalk ficam só em `androidTest`; nada entra em `src/main`.
+- **Versão e assinatura:** sem vc34, sem bump de versão e sem mudança de assinatura (limite 5 do pacote). A entrega é código + CI + capturas, não um APK candidato.
+
+## Decisões
+| ID | Decisão | Motivo |
+|---|---|---|
+| UD-01 | `core/UiTokens` com os **mesmos valores** dos literais de `Ui` (4/8/12/16/24 dp; 48/56/64 dp; 14/17/20/22/28/34 sp) | Formalizar sem deriva visual. A revisão conferiu que os valores substituídos são idênticos. |
+| UD-02 | Só corrigir defeitos **medidos** pela sonda (`VisualProbe`) | Regra do pacote: demonstrar antes de mudar. Seis defeitos reais foram corrigidos. A suspeita de "favoritos do Rádio com 46 dp" estava errada: o defeito real estava nos botões de gerenciamento. |
+| UD-03 | `contentDescription` em todos os ícones clicáveis da barra superior, da Home, da mídia e do Rádio | A sonda contava de 3 a 6 clicáveis sem rótulo por tela; depois, 0 em todos os casos. |
+| UD-04 | Home **sem redesenho** (FE-07 parcial) | Nas capturas, a hierarquia carro/aberturas → 4 métricas → mídia/AA → atalhos já segue a D2 do pacote. O defeito medido era corte de texto (status do AA e rótulos de atalho), e foi corrigido. A Home do Launcher é a referência validada em campo. |
+| UD-05 | Dock e abas **inalterados** (D1 vira só sugestão) | A personalização atual (`ThemeSpec.tabs`, `MAX_TABS=6`) é preservada; o round-trip do payload é provado por `PrefsPayloadPreservationTest`. Um preset de dock exigiria mudar o payload padrão, o que exige decisão do usuário. |
+| UD-06 | `MusicCard` grande: capa 160→120 dp e controles 80→72 dp | A causa do "Abrir app NWD" com 4 dp era a coluna estourando a altura. O modo compacto (Home e Dividido) não muda. |
+| UD-07 | Contraste: **sem mudar cores** | `textDim` sobre o fundo no modo dia dá 4,28:1, abaixo dos 4,5:1 recomendados para texto comum de 14 sp. Mudar a cor altera a identidade do tema, então fica como decisão do usuário (REGRESSOES R-01). |
+| UD-08 | Teste de congelamento (`tests/test_fe_frozen_paths.py`) | Garante que a onda visual não tocou em CAN/OBD/áudio/AA/DB/versão/ré/DriveMode/prefs/Manifest. No CI ele falha em vez de ser pulado (`fetch-depth: 0`). |
+
+## O que NÃO mudou
+CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.

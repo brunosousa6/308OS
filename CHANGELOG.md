@@ -4,6 +4,18 @@
 
 ## [Não lançado]
 
+### Frontend offline (2026-12-08, sem versão nova)
+- **Alvos de toque:** todos ≥48 dp em 1024×600; os controles de favoritos do Rádio passaram a 56 dp.
+- **Corrigido:**
+  - "Abrir app NWD" colapsado;
+  - "Layout" do Dividido abaixo do mínimo;
+  - status do AA e rótulos de atalho cortados.
+- **Acessibilidade:** rótulo nos ícones da barra superior, da mídia e do Rádio.
+- **Ferramentas:**
+  - `tools/ui_probe_run.py` + `VisualProbe` (sonda de geometria no AVD);
+  - RouteWalk;
+  - `tests/test_fe_frozen_paths.py`.
+
 ## [0.8.3-alpha] — 2026-12-08 (versionCode 33) — candidato V6 offline, NÃO instalado
 - **APK:** `backups/apk/33_SHA256SUMS.txt` (eval `bd1b8c05…00ff`, launcher `1ab4e749…7fe6`). Commit `05e3063`, assinante `7b38b249…eb681`. Retorno: vc27.
 - **Roteiro:** `docs/testing/VISITA_0.8.3_V6.md`.

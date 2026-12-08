@@ -10,6 +10,14 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## FRONTEND OFFLINE (2026-12-08) · sem versão nova
+| Frente | Estado | Evidência |
+|---|---|---|
+| Geometria 1024×600 (32 casos) | 🟣 PASSOU_AVD: 0 alvos <48 dp, 0 cortes, 0 ícones sem rótulo | [Resultados](ui/offline-2026-12/RESULTADOS.md) |
+| Rotas, Back e ré nos painéis | 🟣 PASSOU_AVD (25/25) | [Rotas](ui/offline-2026-12/ROTAS.md) |
+| Contraste dia (`text_dim` 4,28:1) | 🟡 decisão do usuário | [Regressões](ui/offline-2026-12/REGRESSOES.md) |
+| Campo | 🔴 NÃO TESTADO | — |
+
 ## V6 ESTEIRA OFFLINE (2026-12-08) · 0.8.3-alpha vc33
 
 | Frente | Estado | Evidência |

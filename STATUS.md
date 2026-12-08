@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-08 · V6 esteira offline: candidato 0.8.3-alpha vc33 local (não instalado) · U1 e C2 corrigidos · campo bloqueado
+**Última atualização:** 2026-12-08 · Frontend offline APROVADO_OFFLINE (geometria 1024×600 corrigida, RouteWalk 25/25) · sem versão nova · campo não testado
 
 ---
 
@@ -93,6 +93,23 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-08 · Frontend offline (sem central)
+- **Medição antes de corrigir:** sonda de geometria no AVD, 32 casos antes e depois.
+- **Corrigido:**
+  - "Abrir app NWD" estava com 4 dp;
+  - "Layout" do Dividido tinha 44 dp;
+  - status do AA e rótulo de atalho eram cortados;
+  - de 3 a 6 ícones sem rótulo por tela;
+  - gerenciamento do Rádio tinha 46 dp e passou a 56 dp.
+- **Tokens:** `UiTokens` com os mesmos valores de antes.
+- **Testes:** RouteWalk 25/25; contraste por preset; round-trip do tema; caminhos congelados (falha no CI).
+- **Gate:**
+  - Python 719, pwsh 193;
+  - JVM 1415×2, aaengine 80, audiodsp 30, nwdsim 136;
+  - lint e build: OK.
+- **Revisão:** 0 crítico; os 2 importantes foram corrigidos.
+- **Relatórios:** [docs/ui/offline-2026-12/RESULTADOS.md](docs/ui/offline-2026-12/RESULTADOS.md).
 
 ### 2026-12-08 · V6 esteira offline (sem central)
 - **U1:** a coluna do AA e o Dividido mostram estado, fonte e grau de cada leitura. Um tique de 1 s só de apresentação marca "vencido" sem integrar a viagem.
