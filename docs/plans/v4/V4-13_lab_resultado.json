@@ -1,0 +1,163 @@
+{
+ "positivo": {
+  "n": 20,
+  "autockpt": 1000,
+  "approved": 20,
+  "freeze_ms": [
+   50,
+   60,
+   60,
+   50,
+   50,
+   50,
+   60,
+   50,
+   50,
+   50,
+   70,
+   60,
+   70,
+   90,
+   80,
+   60,
+   50,
+   60,
+   50,
+   60
+  ],
+  "wal_bytes": [
+   1384352,
+   2286632,
+   3069432,
+   3967592,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272,
+   4128272
+  ],
+  "mark_gap": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "failures": [],
+  "writer_resumed": 20,
+  "mark_gap_max_confirmed_before_stop_missing": 0
+ },
+ "negativos": {
+  "N1_copia_sequencial_sem_stop": {
+   "tentativas": 20,
+   "rejeitadas_pelo_verificador": 20,
+   "arquivos_mudaram_durante_copia": 6,
+   "logicamente_inconsistentes": 0
+  },
+  "N2_wal_truncado_meio_quadro": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "wal: tamanho local 3253832 != manifesto 3254832 (pull incompleto/truncado)",
+    "wal: sha1 local != sha1 da copia no aparelho (corrompido no pull)",
+    "WAL invalido: WAL truncado: 3120 B sobrando apos 789 quadros inteiros"
+   ]
+  },
+  "N3_wal_truncado_em_quadro_inteiro": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "wal: tamanho local 3242472 != manifesto 3254832 (pull incompleto/truncado)",
+    "wal: sha1 local != sha1 da copia no aparelho (corrompido no pull)"
+   ]
+  },
+  "N4_sem_wal": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "wal: arquivo local mytrips.db-wal ausente"
+   ]
+  },
+  "N5_wal_corrompido_1_byte": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "wal: sha1 local != sha1 da copia no aparelho (corrompido no pull)"
+   ]
+  },
+  "N6_hash_pos_diferente_do_pre": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "wal: pre/post/copia divergem (sha1 e3e8707f0dcb6a8bc168b46143e4328450cfba90/00e3e8707f0dcb6a8bc168b46143e4328450cfba90/e3e8707f0dcb6a8bc168b46143e4328450cfba90, tam 3254832/3254832/3254832)"
+   ]
+  },
+  "N7_segundo_processo_com_db_aberto": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "abertores do banco != {pid}: antes='11683' depois='11683,99999' pid='11683'"
+   ]
+  },
+  "N8_cont_nao_executado": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "escritor nao retomou (estado_apos='T'): enviar kill -CONT 11683"
+   ]
+  },
+  "N9_sem_congelar": {
+   "rejeitado": true,
+   "motivo_esperado_presente": true,
+   "motivos": [
+    "escritor NAO estava congelado (estado='S'/'T'): copia nao e crash-consistente"
+   ]
+  },
+  "N10_segundo_processo_real": {
+   "rc_script": 3,
+   "escritor_continuou_vivo": true,
+   "stderr": "ABORT: abertores do banco (8599,11683,11870) != pid do pacote (11683)",
+   "verificador_rejeita": true,
+   "rc_sem_segundo_aberto(_proprio_pytest_conecta?)": 3
+  },
+  "N11_vigia_independente": {
+   "parou": true,
+   "retomou_em_s": 2.01,
+   "retomou": true
+  }
+ },
+ "restauracao": {
+  "verificador": true,
+  "linhas_snapshot": 119,
+  "linhas_apos_abrir_restaurado": 119,
+  "apos_inserir": 120,
+  "mantem_linhas": true,
+  "logica_ok": true
+ }
+}

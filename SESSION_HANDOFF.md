@@ -1,5 +1,12 @@
 # SESSION_HANDOFF
 
+## 2026-12-08 · fim de sessão (Claude Code) — LER PRIMEIRO
+- **Central:** vc27 launcher continua HOME. **vc31 Eval instalada** (`backups/apk/31_eval_bfcb16763b7c.apk`, 0.8.1-alpha) e testada no carro: Home, Carro, Viagens, Histórico, Ajustes, tema e bloqueio em condução OK. AA, OBD e áudio não testados no Eval. Achados 1–5 no [relatório V4](docs/plans/v4/RELATORIO_FINAL.md) (CAMPO 2).
+- Depois do teste, o ADB Wi-Fi caiu. Ao religar, a porta 5555 fica fechada: o usuário precisa reativar o ADB Wi-Fi nos Ajustes de fábrica da NWD.
+- **Backup legado (bloqueia a troca do launcher):** mecanismo SIGSTOP com resultado parcial positivo no PC. A4 travou. Retomar por [V4-13](docs/plans/v4/V4-13_SNAPSHOT_LEGADO.md) § "Falta antes do carro" (AVD, guarda/autorização, revisão A6).
+- Na próxima "central ligada": coletar `packages.list` e o dono de `/data/data/br.os308.shell` (causa do `run-as` "corrupt installation"). Snapshot só após o V4-13 completo.
+- Pendentes: A3 (achados da Home mista, cartão vazio, barra do sistema), A5 (OBD, relaunch, AA), A6 revisão, A7 candidato launcher vc31.
+
 ## 2026-12-07 · pausa segura V4 a pedido do usuário
 
 - Interface e regressões dirigidas publicadas na linha `main`. O SQLite passou pelo teste comparativo API25 com código vc31. A vc30 local permanece arquivada.
