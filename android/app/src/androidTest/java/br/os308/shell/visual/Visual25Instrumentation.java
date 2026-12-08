@@ -239,6 +239,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             // The Android Toast confirms the negative guard, then expires before recording the settings screen.
             SystemClock.sleep(1900L);
         }
+        if ("FE-QS".equals(s.id)) clickQuickSettings(first);
         waitForIdleSync();
         try {
             if (fixture[0] != null) checkedOnMain(() -> fixture[0].verify(first));
@@ -248,6 +249,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             capture(target, shot);
             pass("captura Android 1024x600, SIMULADO, caso=" + s.id);
         }
+        if ("1".equals(arguments.getString("probe"))) writeProbe(target, first, s.id, shot);
         final int[] viewCount = {0};
         final boolean[] simBadge = {false};
         runOnMainSync(() -> {
@@ -272,6 +274,53 @@ public final class Visual25Instrumentation extends Instrumentation {
         host.prefs().setDriveMode(br.os308.shell.core.DriveMode.OFF);
         host.refreshDriveMode();
         host.show("settings");
+    }
+
+    private void writeProbe(Context target, Activity activity, String id, String shot) throws Exception {
+        final String[] json = {null};
+        final Throwable[] err = {null};
+        runOnMainSync(() -> {
+            try {
+                DisplayMetrics dm = new DisplayMetrics();
+                activity.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                json[0] = VisualProbe.run(activity.getWindow().getDecorView(), id, dm.density, dm.widthPixels, dm.heightPixels).toString();
+            } catch (Throwable t) { err[0] = t; }
+        });
+        if (err[0] != null) throw new IllegalStateException("sonda falhou", err[0]);
+        File file = new File(target.getCacheDir(), "v4-visual-" + shot + ".json");
+        try (FileOutputStream o = new FileOutputStream(file)) { o.write(json[0].getBytes("UTF-8")); }
+        pass("sonda de geometria gravada, caso=" + id);
+    }
+
+    /** FE-QS: o painel de configurações rápidas é o penúltimo botão 64dp da barra superior (sino, rápido, ajustes). */
+    private void clickQuickSettings(Activity activity) throws Exception {
+        final View[] hit = {null};
+        runOnMainSync(() -> {
+            java.util.ArrayList<View> found = new java.util.ArrayList<>();
+            collectTopIcons(activity.getWindow().getDecorView(), found, activity.getResources().getDisplayMetrics().density);
+            java.util.Collections.sort(found, (a, b) -> {
+                int[] la = new int[2], lb = new int[2];
+                a.getLocationOnScreen(la); b.getLocationOnScreen(lb);
+                return la[0] - lb[0];
+            });
+            if (found.size() >= 2) hit[0] = found.get(found.size() - 2);
+        });
+        if (hit[0] == null) throw new IllegalStateException("botão de configurações rápidas não encontrado");
+        runOnMainSync(() -> hit[0].performClick());
+        waitForIdleSync();
+        SystemClock.sleep(400L);
+    }
+
+    private static void collectTopIcons(View v, java.util.List<View> out, float density) {
+        if (v instanceof android.widget.ImageView && v.isShown() && v.isClickable() && Math.abs(v.getWidth() - 64 * density) < 2) {
+            int[] loc = new int[2];
+            v.getLocationOnScreen(loc);
+            if (loc[1] < 90 * density) out.add(v);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectTopIcons(g.getChildAt(i), out, density);
+        }
     }
 
     private void capture(Context target, String shot) throws Exception {
@@ -345,6 +394,20 @@ public final class Visual25Instrumentation extends Instrumentation {
         }
         static Scenario find(String id) {
             if (id == null) return null;
+            if (id.startsWith("FE-")) {   // FE-00: telas sem caso UI-xx (fixtures/selo SIMULADO inalterados)
+                switch (id) {
+                    case "FE-HOME": return new Scenario(id, "home", true, 1f, false, false, false, false);
+                    case "FE-HOME-DAY": return new Scenario(id, "home", false, 1f, false, false, false, false);
+                    case "FE-BORDO": return new Scenario(id, "bordo", true, 1f, false, false, false, false);
+                    case "FE-AA-OFF": return new Scenario(id, "auto", true, 1f, false, false, false, false);
+                    case "FE-MUSIC": return new Scenario(id, "music", true, 1f, false, false, false, false);
+                    case "FE-RADIO": return new Scenario(id, "radio", true, 1f, false, false, false, false);
+                    case "FE-APPS": return new Scenario(id, "apps", true, 1f, false, false, false, false);
+                    case "FE-SETTINGS": return new Scenario(id, "settings", true, 1f, false, false, false, false);
+                    case "FE-QS": return new Scenario(id, "home", true, 1f, false, false, false, false);
+                    default: return null;
+                }
+            }
             if ("UI-21".equals(id)) return new Scenario(id, "auto", true, 1f, true, false, false, false);   // V6 U1: coluna AA em "bordo"
             if ("UI-22".equals(id)) return new Scenario(id, "splitmedia", false, 1f, false, false, false, false);   // V6 U1: Dividido
             for (String candidate : CASES) if (candidate.equals(id)) {
