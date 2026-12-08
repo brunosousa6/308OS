@@ -1,5 +1,14 @@
 # SESSION_HANDOFF
 
+## 2026-12-08 noite · CAMPO som+bordo: vc33 INSTALADO na central — LER PRIMEIRO
+- **Estado físico:** Launcher `br.os308.shell` 0.8.3-alpha **vc33** (HOME) e Eval vc33. Assinatura `7b38b249…eb681`. Retorno: `scripts/14_deploy_apk.ps1 -Rollback` com `backups/apk/27_launcher_50171e1f71b2.apk` / `31_eval_bfcb16763b7c.apk` (não testado).
+- **Instalar/atualizar:** sempre `PrepareUpdateReceiver` → `scripts/14_deploy_apk.ps1` (só `install -r`, auditado em `deploy.jsonl`). Log contínuo: `scripts/15_field_logger.ps1` (+ `-Snapshot <rótulo>` por fonte de áudio).
+- **Órfão confirmado:** a vc27 deixava um 2º processo `br.os308.shell` que sobrevive ao `install -r` e grava viagens em dobro. Encerrado com autorização. **Código a fazer:** trava de instância única e fechamento da viagem fantasma (`c2c92cd8…`, aberta desde 17:27:29).
+- **Bordo:** CAN×OBD de velocidade bate (média +1,3 km/h). RPM e temperatura do motor reais. OBD instável (~38% DATA, intervalo de 79 s, 6 reinits/5 min).
+- **Som:** AA estável, sem EQ duplo, DSP padrão plano+limitador. `isArmDsp=false`, então os ajustes NWD pelo 308 OS ficam indisponíveis.
+- **Próxima visita (carro PARADO, proprietário ouvindo):** Audio Studio/telemetria; A/B no AA; ciclo AA→FM→BT→FM→AA com navegação e ré; player local; EQ nativo NWD; Trip A × app; consumo/autonomia.
+- Detalhes: `docs/field/AUDIO_BORDO_2026-12-08.md`.
+
 ## 2026-12-08 · Frontend offline (pacote `308OS_FRONTEND_OFFLINE`): APROVADO_OFFLINE, central NÃO tocada
 - **Correções:** a sonda de geometria (`VisualProbe`) achou 6 defeitos reais, todos corrigidos:
   - "Abrir app NWD" estava com 4 dp;

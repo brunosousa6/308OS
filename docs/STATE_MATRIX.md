@@ -10,6 +10,18 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## CAMPO SOM + BORDO (2026-12-08) · vc33 instalado
+| Frente | Estado | Evidência |
+|---|---|---|
+| Instalação Eval/Launcher vc33 (HOME) | 🟢 PASSOU_CAMPO | [Campo](field/AUDIO_BORDO_2026-12-08.md) |
+| Processo duplicado vc27 / viagens em dobro | 🔴 confirmado em campo; órfão encerrado; correção de código pendente | idem |
+| Velocidade CAN × OBD em movimento | 🟢 PASSOU_CAMPO | idem |
+| RPM/temperatura OBD | 🟡 PASSOU_COM_RESTRIÇÃO (cobertura baixa) | idem |
+| Estabilidade ELM327 | 🔴 FALHOU (~38% DATA, intervalo de 79 s) | idem |
+| Viagem retomada/gravando | 🟡 PASSOU_COM_RESTRIÇÃO | idem |
+| AA áudio | 🟡 técnico OK, A/B NÃO_TESTADO | idem |
+| FM / BT / player local / EQ NWD | ⚪ NÃO_TESTADO | idem |
+
 ## FRONTEND OFFLINE (2026-12-08) · sem versão nova
 | Frente | Estado | Evidência |
 |---|---|---|
