@@ -44,6 +44,7 @@ public final class Visual25Instrumentation extends Instrumentation {
 
     private StringBuilder out;
     private boolean failed;
+    private int failCount;
     private Bundle arguments;
 
     @Override public void onCreate(Bundle arguments) {
@@ -66,6 +67,28 @@ public final class Visual25Instrumentation extends Instrumentation {
             } else if ("trip-selftest".equals(id)) {
                 info(VisualTripFixture.verify(target));
                 pass("autoteste das fixtures de viagem");
+            } else if ("FE-ROUTES".equals(id)) {
+                if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                    throw new IllegalStateException("snapshot pendente; execute case=cleanup");
+                }
+                try {
+                    Scenario s = Scenario.find("FE-HOME");
+                    prepareTheme(target, s);
+                    info(VisualTripFixture.prepare(target, "trip-empty"));
+                    Intent main = new Intent().setClassName(TARGET, "br.os308.shell.MainActivity")
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            .putExtra("screen", "home").putExtra("sim", "base");
+                    Activity first = startActivitySync(main);
+                    if (first == null) throw new IllegalStateException("MainActivity não abriu");
+                    waitForIdleSync();
+                    SystemClock.sleep(650L);
+                    RouteWalk walk = new RouteWalk(this, out);
+                    walk.run((br.os308.shell.MainActivity) first);
+                    failCount = walk.fails(); if (failCount > 0) failed = true;
+                } finally {
+                    cleanup(target);
+                    pass("fixtures removidas e preferências restauradas");
+                }
             } else {
                 Scenario s = Scenario.find(id);
                 if (s == null) throw new IllegalArgumentException("case ausente/desconhecido; use UI-01..UI-20 ou cleanup");
@@ -89,7 +112,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             out.append("FAIL  ").append(android.util.Log.getStackTraceString(t)).append('\n');
         }
         Bundle result = new Bundle();
-        result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V4VISUAL fails=" + (failed ? 1 : 0) + "\n" + out);
+        result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V4VISUAL fails=" + (failCount > 0 ? failCount : (failed ? 1 : 0)) + "\n" + out);
         finish(failed ? 1 : 0, result);
     }
 

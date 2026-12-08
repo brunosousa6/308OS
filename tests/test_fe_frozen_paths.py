@@ -1,4 +1,5 @@
 """Congelamento do frontend: caminhos de motor/veículo/áudio/versão não podem mudar desde 3ee5c86."""
+import os
 import re
 import subprocess
 import unittest
@@ -15,7 +16,10 @@ ARQUIVOS = ["android/version.properties"] + [J + p for p in (
     "vehicle/NwdTripFrame.java", "vehicle/NwdTxGuard.java", "vehicle/ObdGuard.java",
     "vehicle/ObdScheduler.java", "vehicle/RaiseConfidence.java", "vehicle/RaiseTrip.java",
     "vehicle/SqliteTripRepository.java", "vehicle/TripDbSchema.java", "vehicle/TripRepository.java",
-    "vehicle/VehicleApi.java", "widget/RaiseNote.java")]
+    "vehicle/VehicleApi.java", "widget/RaiseNote.java",
+    # regras de segurança da apresentação: ré, sobreposição, modo condução, gate do AA, persistência de preferências
+    "core/DriveMode.java", "core/OverlayPolicy.java", "core/Prefs.java", "widget/AaModeGate.java")] + [
+    "android/app/src/main/AndroidManifest.xml"]
 GRADLE = "android/app/build.gradle"
 PADRAO_GRADLE = re.compile(r"signingConfig|storeFile|versionCode")
 
@@ -28,6 +32,8 @@ class CaminhosCongelados(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if git("cat-file", "-e", BASE + "^{commit}").returncode != 0:
+            if os.environ.get("CI"):   # no CI o checkout usa fetch-depth 0: a ausência é falha, não pulo
+                raise AssertionError("commit %s ausente no CI: a verificação de congelamento não pode ser pulada" % BASE)
             raise unittest.SkipTest("commit %s ausente (clone raso?): verificação ignorada" % BASE)
 
     def test_arquivos_existem(self):

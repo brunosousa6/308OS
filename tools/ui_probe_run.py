@@ -4,6 +4,7 @@ diagnostics/ui_offline/<rotulo>/<caso>.png|.json + manifest.json. Offline; toda 
 (guarda de serial, sem `adb connect`). Uso: python tools/ui_probe_run.py --label before [CASO ...]"""
 from __future__ import annotations
 
+import re
 import argparse
 import datetime
 import hashlib
@@ -107,6 +108,9 @@ def validate_png(data: bytes) -> tuple[bool, str, dict]:
     return True, "ok", info
 
 
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+
+
 def adb_bytes(*args: str, timeout: int = 120) -> bytes:
     c = avd_adb.cmd(*args)
     avd_adb.guard()
@@ -154,6 +158,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("cases", nargs="*")
     a = ap.parse_args(argv)
     cases = a.cases or DEFAULT_CASES
+    bad = [x for x in [a.label] + list(cases) if not SAFE_NAME.fullmatch(x)]
+    if bad:
+        print("nome recusado (use só letras, dígitos, '-' e '_'):", bad, file=sys.stderr)
+        return 2
     avd_adb.guard()
     out = ROOT / "diagnostics" / "ui_offline" / a.label
     out.mkdir(parents=True, exist_ok=True)
