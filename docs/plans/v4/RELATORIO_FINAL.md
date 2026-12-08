@@ -2,6 +2,20 @@
 
 Encerramento seguro solicitado pelo usuário em 2026-12-07. A coleta e o transporte ADB foram encerrados no PC. O AVD local foi desligado após os testes. O candidato vc31 permanece pendente de revisão, gates completos e empacotamento para homologação.
 
+## V5 OFFLINE · 2026-12-08 (sem central)
+
+Sessão sem acesso ao carro. Relatório completo em [V5_RELATORIO_FINAL.md](V5_RELATORIO_FINAL.md).
+
+- **Candidato:** Eval e Launcher 0.8.2-alpha vc32 (`4ba07e4`), arquivados fora do Git e NÃO instalados.
+- **Correções:**
+  - Home Eval com rótulo por métrica e Rápidas globais bloqueadas na Eval;
+  - moldura vazia corrigida;
+  - popup sem barras do sistema;
+  - snapshot SIGSTOP revisado pelo A6 e corrigido.
+- **Ensaios do snapshot:** PC/WSL e AVD API25 com escritor sintético. **No campo continua NÃO AUTORIZADO.**
+- **Achado offline:** depois de uma reinstalação ficou um processo órfão duplicado, que explica o relaunch com caminho antigo ([A5](../../reviews/V5_A5_LOGS_DIAGNOSTICO.md)).
+- **Roteiro:** [VISITA_0.8.2_V5](../../testing/VISITA_0.8.2_V5.md), não executado.
+
 ## CAMPO 2 · vc31 Eval instalada em paralelo (2026-12-07 18:30–18:45, sessão Claude Code)
 
 - Conexão `10.170.112.34:5555` por `scripts/01_connect.ps1`: `t3-k2001-nwd`, API 25, root. Estado prévio: `br.os308.shell` 0.6.6-alpha vc27 HOME (pid 7526), Eval ausente, /data 17 GB livres, 1,1 GB RAM livre. CI de `c552005` verde (run 47922358892).

@@ -10,6 +10,16 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## V5 OFFLINE (2026-12-08) · 0.8.2-alpha vc32
+
+| Frente | Estado | Evidência |
+|---|---|---|
+| Candidato local | 🟣 vc32 eval+launcher arquivados, mesmo assinante, NÃO instalado | [Relatório V5](plans/v4/V5_RELATORIO_FINAL.md) |
+| Home Eval proveniência / Rápidas | 🟣 offline + AVD; pendente de campo | [Capturas V5](plans/v4/V5_UI_CAPTURAS.md) |
+| Snapshot legado SIGSTOP | 🟡 LAB-APROVADO PC/WSL + AVD API25; 🔴 campo não autorizado | [Diagnóstico](plans/v4/V5_BACKUP_DIAGNOSTICO.md), [A6](reviews/V5_A6_SNAPSHOT_REVIEW.md) |
+| run-as / relaunch | 🟡 causa provável: processo órfão duplicado após reinstalação | [A5](reviews/V5_A5_LOGS_DIAGNOSTICO.md) |
+| OBD / AA / CAN×painel | 🟡 baseline vc27 só; sem teste com Eval | [Roteiro V5](testing/VISITA_0.8.2_V5.md) |
+
 ## V4 (2026-12-07) · 0.8.1-alpha vc31
 
 | Frente | Estado | Evidência |

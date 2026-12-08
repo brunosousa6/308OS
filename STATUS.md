@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-07 18:45 · vc31 Eval instalada e testada na central em paralelo à vc27 · substituição do launcher aguarda o gate de snapshot
+**Última atualização:** 2026-12-08 · V5 offline: candidato 0.8.2-alpha vc32 local (não instalado) · snapshot SIGSTOP LAB/AVD aprovado, campo bloqueado
 
 ---
 
@@ -93,6 +93,23 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-08 · V5 offline (sem central)
+
+- **Escopo:** sessão sem conexão com o carro.
+- **Correções na Eval:**
+  - rótulo de fonte e estado em cada métrica da Home;
+  - Wi-Fi, BT, volume, brilho e EQ global bloqueados;
+  - moldura vazia corrigida;
+  - popup sem barras do sistema;
+  - Voltar fecha o menu.
+- **Snapshot SIGSTOP:**
+  - 32 achados A6 tratados;
+  - os ensaios passaram no WSL (69/69) e no AVD API25 com escritor sintético (40/40 positivos, sem ANR até ~3 s);
+  - continua NÃO autorizado no carro.
+- **Gate:** Python 674 OK, pwsh 193/0, JVM 1381×2, lint e APKs OK.
+- **Candidato:** vc32 `4ba07e4` arquivado em `backups/apk/32_*`.
+- **Detalhes e roteiro:** [Relatório V5](docs/plans/v4/V5_RELATORIO_FINAL.md) · [Roteiro](docs/testing/VISITA_0.8.2_V5.md).
 
 ### 2026-12-07 18:45 · vc31 Eval na central
 - `br.os308.shell.eval` 0.8.1-alpha vc31 (`31_eval_bfcb16763b7c.apk`) instalado com autorização do usuário. A vc27 HOME ficou intacta: pid inalterado e nenhum crash. Home, Carro, Viagens, Histórico, Ajustes, tema e bloqueio em condução aprovados no carro. AA, OBD e áudio não foram testados no Eval por concorrência com a vc27. Achados e tabela no [relatório V4](docs/plans/v4/RELATORIO_FINAL.md). A4 trabalha no snapshot legado por SIGSTOP.

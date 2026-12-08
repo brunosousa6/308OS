@@ -36,3 +36,40 @@ Nenhum caminho da Eval altera Wi-Fi, BT, volume, brilho ou EQ sessão 0 por cód
 - **V5A-07: aceito, menor.** Abrir o app de Ajustes do Android é uma navegação explícita para o sistema. Qualquer mudança feita ali é decisão do operador fora do Shell. Fica registrado no roteiro de campo: não mexer em Wi-Fi nos Ajustes do Android durante o ensaio.
 - **V5A-02:** o código fica igual. As correções de moldura, popup e Voltar também valem para o Launcher. A evidência de Launcher no AVD fica pendente para a rodada de capturas.
 - **V5A-03, V5A-04, V5A-05 e V5A-09:** corrigidos pelo A3 (ver o relatório final V5).
+
+---
+
+# Revisão final V5-14 (HEAD 4ba07e4) — A6, somente leitura, sem compilar, sem AVD/adb
+
+Base: commits 3358ba1 (Eval), 6a0b0f4 (snapshot), 4ba07e4 (docs). Lido: `HeroProvenance`, `ImmersiveMenu`, trechos de `MainActivity`, `AaTripColumn`, `HomeScreen`, `legacy_snapshot.sh`, `avd_adb.py`, `legacy_snapshot_check.py` (db_canonical), `test_avd_adb.py`, JSON AVD definitivo, V4-13 e V5_BACKUP_DIAGNOSTICO.
+Executado: `python -m unittest tests.test_legacy_snapshot tests.test_avd_adb` no Windows = **69 OK, 2 skips** [C]. WSL e JUnit/Android **não executados nesta passagem** [N] (WSL deu 58/58 na revisão anterior). Classificação: [C] confirmado · [P] provável · [N] não verificado.
+
+## Status por item
+
+| Item | Status | Evidência |
+|---|---|---|
+| V5A-03 etiqueta | CORRIGIDO | `HeroProvenance.java:12-18,31`: estado ("vencido · ", "retido · ") vem primeiro; `MAX_CHARS=50`; `HomeScreen.java:152` `setMaxLines(2)` + ellipsize END; faixa 104 dp só na Eval, Launcher fica GONE/76 dp (`HomeScreen.java:154,158`). `HeroProvenanceTest.everyTagFitsAndKeepsStateFirst` cobre as combinações (lido, não executado) [C]. Resíduo: V5A-12. |
+| V5A-04 ciclo de vida | CORRIGIDO | `MainActivity.java:386` (troca de tela), `:427` (ré confirmada), `:682` (onPause), `:706` (onDestroy), `:722` (Voltar); `AaTripColumn.java:45-48` fecha o menu em `onViewDetachedFromWindow` [C]. |
+| V5A-05 slot único | CORRIGIDO | `ImmersiveMenu.java:42-43`: `show()` chama `dismissOpen()` e `dismiss()` antes de abrir [C]. Resíduo: V5A-13. |
+| A6-28 `max_freeze_s` 1..3 | CORRIGIDO | `legacy_snapshot.sh:25` (`1|2|3`, rc 2 nos demais); verificador também rejeita fora de 1..3 (V4-13) [C]. AVD: pausas de 3,0 s sem `am_anr`; controle manual de 8 s deu ANR (head age 5772 ms) [C, JSON]. |
+| A6-29 `avd_adb` | CORRIGIDO | `avd_adb.py:35-50`: `ValueError` (não `assert`), recusa `connect/disconnect/tcpip/-e/-d/-H/-P/-L/pair/mdns` em qualquer posição, `-s` imposto, serial `emulator-N`; `cmd()` valida antes de `guard()` [C]. Resíduo: V5A-14. |
+| A6-30 labwriter | CORRIGIDO | `tests/test_avd_adb.py:75-84` varre `settings.gradle*` e o módulo `:app` [C]. |
+| A6-32 `db_canonical` | CORRIGIDO | `legacy_snapshot_check.py:209-211` + `test_a6_32_*` (ausente, `..`, base diferente) [C]. |
+| JSON AVD definitivo × documentos | CONFERE | min/mediana/máx 130/245/620 (maxf 2) e 110/150/330 (maxf 3), 25/25 threads, pausas 0,1/2,0/3,0 s, retomada 0,09/0,06/2,39 s, ANR 5772 ms, 2 rejeições por orçamento, "40 snapshots" = 20+20: iguais no JSON, em V5_BACKUP_DIAGNOSTICO e no V4-13 [C]. A6-27 fechado. |
+| `script_sha256` do JSON | CONFERE | `790e002c9801feddac9f8294dd30c822e78c50ce9c373e78e99d07afbf67f3ee` = sha256 de `tools/legacy_snapshot.sh` na árvore e no HEAD [C]. |
+| Privacidade do JSON/docs | LIMPO | Sem usuário, IP, e-mail, SSID ou serial físico (revisão anterior; arquivos regenerados contêm apenas PIDs, nomes de thread e logcat sintético) [C/P]. |
+
+Não reavaliados nesta passagem (continuam como na revisão anterior, todos IMPORTANTE/MENOR): V5A-01 (comandos NWD globais na Eval: decisão do arquiteto), V5A-02 (mudanças que alcançam o Launcher sem gate), V5A-06 a V5A-10.
+
+## Achados novos (todos MENORES)
+
+| ID | Sev. | Arquivo:linha | Cenário | Correção |
+|---|---|---|---|---|
+| V5A-12 | MENOR | `HomeScreen.java:152`; `HeroProvenance.java:15` | 50 caracteres em 2 linhas de ~25: a quebra por palavra pode gerar 3 linhas e o ellipsize END corta o fim; no pior caso (`retido · vencido · NWD/RAISE — NÃO VERIF.`, ~41) o grau "NÃO VERIF." some, mas estado e fonte continuam visíveis. Eval apenas. [P; não medi a largura] | Aceitável; ideal: `setMaxLines(3)` ou abreviar `NÃO VERIF.` -> `n/v`. |
+| V5A-13 | MENOR | `ImmersiveMenuTest.java:31` | O teste só exercita o registro estático com menu falso; nada na JVM prova que `show()` fecha o menu anterior (código de PopupWindow). Nome do teste ("other instances untouched") descreve a semântica antiga. | Renomear/ajustar o teste e cobrir `show()` no AVD quando liberado. |
+| V5A-14 | MENOR | `avd_adb.py:35,43` | O filtro é por igualdade exata; formas coladas (`-P5038`) não casam; `ADB_SERVER_SOCKET` do ambiente não é neutralizado. O alvo continua `-s emulator-N` e `guard()` aborta com serial não-emulador visível; sem caminho para a central por IP. [P] | Rejeitar prefixos (`startswith("-P"/"-H"/"-L")`) e remover `ADB_SERVER_SOCKET` do ambiente do subprocess. |
+
+## Resultado
+- **CRÍTICO aberto: nenhum** (nenhum crítico foi aberto nesta revisão; V5A-01 e V5A-02 seguem IMPORTANTES, com decisão do arquiteto).
+- **Bloqueio ao push: NÃO há.** Pendências não bloqueantes: V5A-01/02 (decisão e ensaio Launcher antes de promover o candidato), V5A-12/13/14.
+- Evidência de UI continua sendo só AVD; o carro (Eval vc32, Launcher, AA, ré com menu aberto) só o campo prova.

@@ -4,6 +4,27 @@
 
 ## [Não lançado]
 
+## [0.8.2-alpha] — 2026-12-08 (versionCode 32) — candidato V5 offline, NÃO instalado
+
+APK: `backups/apk/32_SHA256SUMS.txt`. Hashes:
+- eval `18979c93…346a`;
+- launcher `fa445011…77dc`.
+
+Commit `4ba07e4`, assinante `7b38b249…eb681`. Roteiro: `docs/testing/VISITA_0.8.2_V5.md`. Retorno: vc27.
+
+- **Eval:**
+  - a Home mostra a proveniência por métrica, com o estado primeiro;
+  - os controles globais (Wi-Fi, BT, volume, brilho e EQ da sessão 0) ficam bloqueados na Eval;
+  - a variante Launcher não muda.
+- **UI:**
+  - Ajustes › Aparência sem a moldura vazia;
+  - o menu Opções não focável deixa de mostrar as barras do sistema;
+  - Voltar fecha o menu, e o menu também fecha em pausa e em ré.
+- **Snapshot legado (ferramenta de PC, fora do APK):**
+  - recebeu as correções da revisão A6;
+  - foi ensaiado no WSL e no AVD API25;
+  - continua não autorizado em campo.
+
 ## [0.8.0-alpha] — 2026-12-07 (versionCode 30)
 
 Candidata local arquivada no fechamento V3. A rodada V4 audita a mesma candidata e mantém a instalação bloqueada pelo backup legado vc27. [Hashes e assinatura](docs/plans/v4/V4-00_INVENTARIO.md).

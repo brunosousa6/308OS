@@ -1,5 +1,17 @@
 # SESSION_HANDOFF
 
+## 2026-12-08 · V5 OFFLINE concluída — LER PRIMEIRO
+- **Central:** não foi tocada nesta sessão. O último estado físico segue: vc27 é o HOME e a vc31 Eval coexiste. O IP histórico não deve ser usado.
+- **Candidato local:** 0.8.2-alpha vc32 (`backups/apk/32_*`, `GIT_SHA=4ba07e4`, mesmo assinante da vc27/31). Ainda NÃO instalado.
+- **Feito:**
+  - Eval com rótulo por métrica e Rápidas globais bloqueadas;
+  - P1 de UI: moldura vazia, popup e Voltar;
+  - snapshot SIGSTOP revisado (A6) e corrigido;
+  - ensaios do snapshot: LAB-APROVADO em PC/WSL, AVD API25 com escritor sintético.
+- **Relatórios:** [V5_RELATORIO_FINAL](docs/plans/v4/V5_RELATORIO_FINAL.md) · [A6 snapshot](docs/reviews/V5_A6_SNAPSHOT_REVIEW.md) · [A6 Android](docs/reviews/V5_A6_ANDROID_REVIEW.md) · [A5 logs](docs/reviews/V5_A5_LOGS_DIAGNOSTICO.md).
+- **Próxima visita:** [VISITA_0.8.2_V5](docs/testing/VISITA_0.8.2_V5.md), começando só por leitura.
+- **Bloqueado no carro:** snapshot e troca de HOME. A guarda `Adb308.psm1` foi mantida e só uma autorização específica libera.
+
 ## 2026-12-08 · fim de sessão (Claude Code) — LER PRIMEIRO
 - **Central:** vc27 launcher continua HOME. **vc31 Eval instalada** (`backups/apk/31_eval_bfcb16763b7c.apk`, 0.8.1-alpha) e testada no carro: Home, Carro, Viagens, Histórico, Ajustes, tema e bloqueio em condução OK. AA, OBD e áudio não testados no Eval. Achados 1–5 no [relatório V4](docs/plans/v4/RELATORIO_FINAL.md) (CAMPO 2).
 - Depois do teste, o ADB Wi-Fi caiu. Ao religar, a porta 5555 fica fechada: o usuário precisa reativar o ADB Wi-Fi nos Ajustes de fábrica da NWD.
