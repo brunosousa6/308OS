@@ -109,6 +109,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
   - continua NÃO autorizado no carro.
 - **Gate:** Python 674 OK, pwsh 193/0, JVM 1381×2, lint e APKs OK.
 - **Candidato:** vc32 `4ba07e4` arquivado em `backups/apk/32_*`.
+- **Push e CI:** push de `62f6cc0` com CI 48072562600 verde (python, powershell e android).
 - **Detalhes e roteiro:** [Relatório V5](docs/plans/v4/V5_RELATORIO_FINAL.md) · [Roteiro](docs/testing/VISITA_0.8.2_V5.md).
 
 ### 2026-12-07 18:45 · vc31 Eval na central

@@ -5,9 +5,9 @@
 | Data | 2026-12-08 |
 | HEAD inicial | `e5b49ae` |
 | HEAD de código | `4ba07e4` |
-| HEAD final | ver o push no STATUS/HANDOFF |
+| HEAD final | `62f6cc0` (push `e5b49ae..62f6cc0`; este registro vem num commit só de documentação depois dele) |
 | Versão | 0.8.2-alpha / vc32 |
-| CI final | ver STATUS (registrado após o push) |
+| CI final | [run 48072562600](https://github.com/brunosousa6/308OS/actions/runs/48072562600): python, powershell e android **success** em `62f6cc0` |
 
 ## Restrição de campo
 
@@ -34,7 +34,7 @@ Nenhuma operação na central: nenhuma conexão, nenhum IP/porta testado, nenhum
 | V5-14 | feito | `docs/reviews/V5_A6_ANDROID_REVIEW.md` | Revisão final do HEAD de código | — | Ver a seção de revisão final |
 | V5-15 | feito | `backups/apk/32_*` (fora do Git) | ver o APK abaixo | — | Sem instalação física |
 | V5-16 | feito | STATUS, HANDOFF, STATE_MATRIX, CHANGELOG, `docs/testing/VISITA_0.8.2_V5.md` | — | — | Roteiro NÃO executado |
-| V5-17 | ver STATUS | — | push e CI | — | — |
+| V5-17 | feito | — | push sem force; CI 48072562600 verde em `62f6cc0` | — | — |
 
 ## Agentes usados
 
