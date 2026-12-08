@@ -203,6 +203,8 @@ public final class HomeScreen extends Screen {
 
     private View tripCard;
     private TextView tripState, tripCoverage, tripKm, tripDur;
+    private br.os308.shell.widget.StateLine tripEmpty;
+    private View tripVals;
     private final br.os308.shell.widget.LiveDebounce[] heroLive = {new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000),
             new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000)};
     private final String[] heroLast = new String[4];
@@ -224,9 +226,13 @@ public final class HomeScreen extends Screen {
         tripCoverage = ui.text("Cobertura desconhecida", 18, ui.p.textDim, true);
         tripCoverage.setMaxLines(2);
         t.addView(tripCoverage);
+        tripEmpty = new br.os308.shell.widget.StateLine(ui).compact();
+        tripEmpty.setVisibility(View.GONE);
+        t.addView(tripEmpty);
         c.addView(t, Ui.weight(1f));
         LinearLayout vals = ui.col();   // km em destaque, duração embaixo (1024x600: cabe ao lado do título sem quebrar)
         vals.setGravity(Gravity.END);
+        tripVals = vals;
         tripKm = ui.text("—", 20, ui.p.text, true);
         tripKm.setSingleLine(true);
         vals.addView(tripKm);
@@ -244,11 +250,14 @@ public final class HomeScreen extends Screen {
 
     private void bindTripCard(br.os308.shell.vehicle.MyTrip t, br.os308.shell.vehicle.MyTripRecorder rec) {
         if (tripState == null) return;
-        if (t == null) {
-            tripState.setText("Sem dado");
-            tripState.setTextColor(ui.p.textDim);
-            tripCoverage.setText(rec == null ? "Histórico indisponível" : "Aguardando início da viagem");
-            tripCoverage.setTextColor(ui.p.textDim);
+        boolean none = t == null;
+        tripState.setVisibility(none ? View.GONE : View.VISIBLE);
+        tripCoverage.setVisibility(none ? View.GONE : View.VISIBLE);
+        tripVals.setVisibility(none ? View.GONE : View.VISIBLE);
+        tripEmpty.setVisibility(none ? View.VISIBLE : View.GONE);
+        if (none) {
+            if (rec == null) tripEmpty.set(br.os308.shell.widget.StateLine.Variant.UNAVAILABLE, "Sem viagem em andamento", "Histórico indisponível");
+            else tripEmpty.set(br.os308.shell.widget.StateLine.Variant.EMPTY, "Sem viagem em andamento", "Aguardando início da viagem");
             tripKm.setText("—");
             tripDur.setText("—");
             return;

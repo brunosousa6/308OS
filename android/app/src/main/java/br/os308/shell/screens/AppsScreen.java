@@ -22,10 +22,12 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.StateLine;
 
 /** Menu de aplicativos (todos os apps com LAUNCHER). Ícones carregados em segundo plano. */
 public final class AppsScreen extends Screen {
     private GridLayout grid;
+    private StateLine state;
     private boolean loaded;
     private TextView autoSub;
     private final UsbPresence.Listener usbListener = m -> updateAuto();
@@ -40,7 +42,11 @@ public final class AppsScreen extends Screen {
         grid = new GridLayout(ui.ctx());
         grid.setColumnCount(5);
         sv.addView(grid);
-        return sv;
+        android.widget.FrameLayout fl = new android.widget.FrameLayout(ui.ctx());
+        fl.addView(sv, Ui.fill());
+        state = StateLine.of(ui, StateLine.Variant.LOADING, null, null);
+        fl.addView(state, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        return fl;
     }
 
     @Override
@@ -93,6 +99,9 @@ public final class AppsScreen extends Screen {
                     lp.setGravity(Gravity.FILL_VERTICAL);
                     grid.addView(t, lp);
                 }
+                int shown = grid.getChildCount() - 1;   // sem o atalho do Android Auto
+                if (shown <= 0) state.set(StateLine.Variant.EMPTY, "Nenhum aplicativo", "Nenhum app com ícone de lançador instalado");
+                else state.setVisibility(View.GONE);
                 br.os308.shell.core.Motion.enter(grid, 0, 0);
             });
         }, "apps-loader").start();
