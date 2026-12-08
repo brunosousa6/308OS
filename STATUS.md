@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-08 · V5 offline: candidato 0.8.2-alpha vc32 local (não instalado) · snapshot SIGSTOP LAB/AVD aprovado, campo bloqueado
+**Última atualização:** 2026-12-08 · V6 esteira offline: candidato 0.8.3-alpha vc33 local (não instalado) · U1 e C2 corrigidos · campo bloqueado
 
 ---
 
@@ -93,6 +93,24 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-08 · V6 esteira offline (sem central)
+- **U1:** a coluna do AA e o Dividido mostram estado, fonte e grau de cada leitura. Um tique de 1 s só de apresentação marca "vencido" sem integrar a viagem.
+- **C2:**
+  - o sentinela 0x1999 no consumo virava 655,3 L/100 km e agora é rejeitado;
+  - o ramo FD tem teto de 300.
+- **Provas novas:**
+  - negativas de OBD e volante;
+  - teste estático de segurança (8/8 mutações detectadas);
+  - verificador de candidato APK;
+  - restauração com a DDL vc27.
+- **Gate:**
+  - Python 710 OK, pwsh 193/0;
+  - JVM 1412×2, aaengine 80, audiodsp 30;
+  - lint e APKs OK.
+- **Candidato:** vc33 `05e3063` em `backups/apk/33_*`.
+- **Codex:** ficou sem créditos no meio da tarefa.
+- **Relatórios:** [Relatório V6](docs/plans/v6/V6_RELATORIO_FINAL.md) · [Roteiro](docs/testing/VISITA_0.8.3_V6.md).
 
 ### 2026-12-08 · V5 offline (sem central)
 

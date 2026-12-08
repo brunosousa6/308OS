@@ -1,0 +1,47 @@
+{
+  "_nota": "Verificacao offline dos APKs locais (tools/apk_candidate_check.py); instalado: vc31 eval, vc27 launcher; git_sha nao extraido.",
+  "candidates": [
+    {
+      "file": "32_eval_18979c93ed69.apk",
+      "sha256": "18979c93ed6952fc31b72770d4e141b0fb4bdad46849a02e627ed9f3a880346a",
+      "size": 11081222,
+      "signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "expected_signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "versionCode": 32,
+      "versionName": "0.8.2-alpha",
+      "installed_versionCode": 31,
+      "abi": [
+        "armeabi-v7a"
+      ],
+      "minSdk": 25,
+      "package": "br.os308.shell.eval",
+      "flavor": "eval",
+      "marca_files": 6,
+      "git_sha": null,
+      "git_sha_note": "nao extraido do BuildConfig (nao verificado)",
+      "ok": true,
+      "violations": []
+    },
+    {
+      "file": "32_launcher_fa445011388a.apk",
+      "sha256": "fa445011388a82d0f10780d889a60fa9e26093f0fd92579931de15ab6a8377dc",
+      "size": 11081278,
+      "signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "expected_signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "versionCode": 32,
+      "versionName": "0.8.2-alpha",
+      "installed_versionCode": 27,
+      "abi": [
+        "armeabi-v7a"
+      ],
+      "minSdk": 25,
+      "package": "br.os308.shell",
+      "flavor": "launcher",
+      "marca_files": 6,
+      "git_sha": null,
+      "git_sha_note": "nao extraido do BuildConfig (nao verificado)",
+      "ok": true,
+      "violations": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "file": "33_launcher_1ab4e749d71c.apk",
+  "sha256": "1ab4e749d71c44c0414a81fa86ed1b900198bb8ba1979b9a1e4c715ea03e7fe6",
+  "size": 11097982,
+  "signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "expected_signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "versionCode": 33,
+  "versionName": "0.8.3-alpha",
+  "installed_versionCode": 27,
+  "abi": [
+    "armeabi-v7a"
+  ],
+  "minSdk": 25,
+  "package": "br.os308.shell",
+  "flavor": "launcher",
+  "marca_files": 6,
+  "git_sha": "05e3063",
+  "git_sha_note": "informado por --git-sha",
+  "ok": true,
+  "violations": []
+}

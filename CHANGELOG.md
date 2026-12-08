@@ -4,6 +4,21 @@
 
 ## [Não lançado]
 
+## [0.8.3-alpha] — 2026-12-08 (versionCode 33) — candidato V6 offline, NÃO instalado
+- **APK:** `backups/apk/33_SHA256SUMS.txt` (eval `bd1b8c05…00ff`, launcher `1ab4e749…7fe6`). Commit `05e3063`, assinante `7b38b249…eb681`. Retorno: vc27.
+- **Roteiro:** `docs/testing/VISITA_0.8.3_V6.md`.
+- **UI (U1):**
+  - a coluna do AA e o Dividido mostram estado, fonte (Carro original/CAN/OBD/SIMULADO) e o grau de cada variável;
+  - o valor retido sempre traz "retido";
+  - a leitura envelhece na tela sem integrar a viagem.
+- **CAN (C2):**
+  - o consumo Raise com raw 0x1999 deixa de virar 655,3 L/100 km;
+  - o ramo FD tem teto de 300 L/100 km.
+- **Ferramentas:**
+  - `tools/apk_candidate_check.py` recusa signer de CI, versionCode não crescente, ABI ≠ armeabi-v7a, minSdk ≠ 25 e falta de marca;
+  - teste de restauração com a DDL real da vc27;
+  - contrato estático de segurança (tx5, ttyS4, volante, Eval).
+
 ## [0.8.2-alpha] — 2026-12-08 (versionCode 32) — candidato V5 offline, NÃO instalado
 
 APK: `backups/apk/32_SHA256SUMS.txt`. Hashes:

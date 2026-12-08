@@ -1,0 +1,128 @@
+{
+ "schema": "308os.v6.gates/1",
+ "date": "2026-12-08",
+ "head_initial": "1b72f5530fc6b9f692daf0fd37cafb4eaaa3601b",
+ "code_head": "05e3063",
+ "field_operation": false,
+ "gate": {
+  "python": {
+   "ran": 710,
+   "skipped": 4,
+   "failed": 0
+  },
+  "pwsh7": {
+   "passed": 193,
+   "failed": 0
+  },
+  "jvm": {
+   "eval": 1412,
+   "launcher": 1412,
+   "aaengine": 80,
+   "audiodsp": 30,
+   "failed": 0
+  },
+  "lint": "ok",
+  "assemble": "ok",
+  "avd": {
+   "device": "emulator-5554",
+   "api": 25,
+   "screen": "1024x600@160",
+   "cases": [
+    "UI-21_live",
+    "UI-21_stale",
+    "UI-21_held",
+    "UI-22_live",
+    "UI-22_stale"
+   ],
+   "provenance": "AVD"
+  }
+ },
+ "candidate": {
+  "versionName": "0.8.3-alpha",
+  "versionCode": 33,
+  "abi": "armeabi-v7a",
+  "minSdk": 25,
+  "git_sha": "05e3063",
+  "signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "eval_sha256": "bd1b8c05b9dac44bc316df0ace0ffa10c71d302781c2f7fb5433cae41fc100ff",
+  "launcher_sha256": "1ab4e749d71c44c0414a81fa86ed1b900198bb8ba1979b9a1e4c715ea03e7fe6",
+  "installed": false,
+  "level": "CANDIDATO_APK_LOCAL"
+ },
+ "items": {
+  "B1": {
+   "lab": "PASSOU_AVD",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "B2": {
+   "lab": "BLOQUEADO_CAMPO",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "B3": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "O1": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "O2": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "O3": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "C1": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "C2": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "C3": {
+   "lab": "BLOQUEADO_DECISAO",
+   "field": "BLOQUEADO_DECISAO"
+  },
+  "S1": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "S2": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "S3": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "S4": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "V1": {
+   "lab": "PASSOU_OFFLINE",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "V2": {
+   "lab": "BLOQUEADO_CAMPO",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "U1": {
+   "lab": "PASSOU_AVD",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "U2": {
+   "lab": "PASSOU_AVD",
+   "field": "BLOQUEADO_CAMPO"
+  },
+  "F1": {
+   "lab": "PASSOU_OFFLINE",
+   "field": null
+  }
+ },
+ "ci": null,
+ "note": "ci preenchido no STATUS/HANDOFF apos o push; nenhum item PASSOU_CAMPO."
+}

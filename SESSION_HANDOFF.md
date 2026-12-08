@@ -1,5 +1,18 @@
 # SESSION_HANDOFF
 
+## 2026-12-08 · V6 esteira OFFLINE concluída — LER PRIMEIRO
+- **Central:** não foi tocada. Último estado físico: vc27 HOME + vc31 Eval.
+- **Candidato:** 0.8.3-alpha vc33 (`backups/apk/33_*`, `GIT_SHA=05e3063`, mesmo assinante). NÃO instalado. Manifestos em `docs/plans/v6/V6_CANDIDATO_vc33_*.json`.
+- **Correções:**
+  - U1: AA e Dividido mostram estado, fonte e grau, com tique só de apresentação;
+  - C2: o sentinela 0x1999 no consumo virava 655,3 L/100 km; agora é rejeitado, e o ramo FD tem teto de 300.
+- **Provas adicionadas:**
+  - OBD, volante e teste estático de segurança;
+  - verificador de candidato (`tools/apk_candidate_check.py`);
+  - restauração com a DDL real da vc27.
+- **Relatórios:** [V6_RELATORIO_FINAL](docs/plans/v6/V6_RELATORIO_FINAL.md) · [V6_GATES.json](docs/plans/v6/V6_GATES.json) · roteiro [VISITA_0.8.3_V6](docs/testing/VISITA_0.8.3_V6.md) (não executado).
+- **Bloqueado no carro:** snapshot, troca de HOME, tx5/ADR-018 e mapa do volante.
+
 ## 2026-12-08 · V5 OFFLINE concluída — LER PRIMEIRO
 - **Central:** não foi tocada nesta sessão. O último estado físico segue: vc27 é o HOME e a vc31 Eval coexiste. O IP histórico não deve ser usado.
 - **Candidato local:** 0.8.2-alpha vc32 (`backups/apk/32_*`, `GIT_SHA=4ba07e4`, mesmo assinante da vc27/31). Ainda NÃO instalado.

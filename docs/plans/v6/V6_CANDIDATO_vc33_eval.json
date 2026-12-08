@@ -1,0 +1,21 @@
+{
+  "file": "33_eval_bd1b8c05b9da.apk",
+  "sha256": "bd1b8c05b9dac44bc316df0ace0ffa10c71d302781c2f7fb5433cae41fc100ff",
+  "size": 11098043,
+  "signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "expected_signer": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "versionCode": 33,
+  "versionName": "0.8.3-alpha",
+  "installed_versionCode": 31,
+  "abi": [
+    "armeabi-v7a"
+  ],
+  "minSdk": 25,
+  "package": "br.os308.shell.eval",
+  "flavor": "eval",
+  "marca_files": 6,
+  "git_sha": "05e3063",
+  "git_sha_note": "informado por --git-sha",
+  "ok": true,
+  "violations": []
+}

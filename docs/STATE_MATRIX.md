@@ -10,6 +10,17 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## V6 ESTEIRA OFFLINE (2026-12-08) · 0.8.3-alpha vc33
+
+| Frente | Estado | Evidência |
+|---|---|---|
+| Candidato local vc33 | 🟣 CANDIDATO_APK_LOCAL, NÃO instalado | [V6_GATES.json](plans/v6/V6_GATES.json) |
+| U1 proveniência AA/Dividido | 🟣 PASSOU_AVD; campo pendente | [Capturas V6](plans/v6/V6_UI_CAPTURAS.md) |
+| C2 sentinela 0x1999 / teto FD | 🟣 PASSOU_OFFLINE (defeito de código corrigido) | [Provas JVM](plans/v6/V6_PROVAS_JVM.md) |
+| B1 restauração DDL vc27 / B3 verificador | 🟣 PASSOU_AVD / PASSOU_OFFLINE; 🔴 campo bloqueado | [Backup V6](plans/v6/V6_BKP_RESULTADO.md) |
+| C3 ajustes CAN | 🔴 BLOQUEADO_DECISAO | [Catálogo](plans/v6/V6_CAN_CATALOGO_AJUSTES.md) |
+| OBD / som / volante | 🟣 provas negativas offline; 🔴 campo | [Relatório V6](plans/v6/V6_RELATORIO_FINAL.md) |
+
 ## V5 OFFLINE (2026-12-08) · 0.8.2-alpha vc32
 
 | Frente | Estado | Evidência |
