@@ -26,6 +26,14 @@ public final class AudioPolicy {
         return experimentalGlobal ? EqMode.EXPERIMENTAL_GLOBAL : EqMode.NO_OWN_SESSION;
     }
 
+    /**
+     * Com o gate global ({@code GlobalSettingsPort.allowed}): na Eval (false) a sessão global 0 NUNCA é escolhida, mesmo com a
+     * preferência experimental ligada (restos de prefs); sessão própria continua valendo.
+     */
+    public static EqMode eqMode(int ownSessionId, boolean experimentalGlobal, boolean globalAllowed) {
+        return eqMode(ownSessionId, experimentalGlobal && globalAllowed);
+    }
+
     /** Sessão-alvo dos efeitos, ou NO_SESSION se o EQ está indisponível. */
     public static int targetSession(EqMode m, int ownSessionId) {
         switch (m) {

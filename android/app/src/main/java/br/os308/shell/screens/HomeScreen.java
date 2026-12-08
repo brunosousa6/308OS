@@ -8,6 +8,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import br.os308.shell.BuildConfig;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.BrandPack;
@@ -45,6 +46,7 @@ public final class HomeScreen extends Screen {
     private TextView lightsChip;
     private MusicCard music;
     private final TextView[] mv = new TextView[4];
+    private final TextView[] mt = new TextView[4];   // proveniência por métrica (fonte + estado)
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable autoStateTick = this::updateAutoState;
@@ -145,9 +147,15 @@ public final class HomeScreen extends Screen {
                 lb.setGravity(Gravity.CENTER_HORIZONTAL);
                 box.addView(lb, ui.matchW());
             }
+            mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 10, ui.p.textDim, false);   // fonte/estado de ESTA métrica
+            mt[i].setGravity(Gravity.CENTER_HORIZONTAL);
+            mt[i].setMaxLines(2);   // estado vem primeiro; 2 linhas evitam cortar a fonte
+            mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            if (BuildConfig.IS_LAUNCHER) mt[i].setVisibility(View.GONE);   // Launcher (vc27 validada no carro): layout original, sem linha de proveniência
+            box.addView(mt[i], ui.matchW());
             metrics.addView(box, Ui.weight(1));
         }
-        left.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(76)));
+        left.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(BuildConfig.IS_LAUNCHER ? 76 : 104)));   // 104 só na Eval (proveniência)
         root.addView(left, ui.margins(Ui.weight(1.55f), 8, 0, 14, 0));
 
         // ---- cartões da direita, na ordem do tema
@@ -198,6 +206,7 @@ public final class HomeScreen extends Screen {
     private final br.os308.shell.widget.LiveDebounce[] heroLive = {new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000),
             new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000)};
     private final String[] heroLast = new String[4];
+    private final String[] heroTagLast = new String[4];
 
     /** "Minha viagem" na Home (emulador aprovado 2026-12-06): estado, km, duração e Detalhes (abre Carro > Viagens > Viagem atual). */
     private View tripCard() {
@@ -383,8 +392,14 @@ public final class HomeScreen extends Screen {
             // histerese: velocidade CAN em cruzeiro cruza o limite de 3 s e volta; "—" só após 2 s contínuos sem dado (só texto)
             long mono = android.os.SystemClock.elapsedRealtime();
             boolean has = !"—".equals(hv);
-            if (heroLive[i].update(has, mono)) { if (has) heroLast[i] = hv; else hv = heroLast[i] == null ? hv : heroLast[i]; }
+            String tag = br.os308.shell.vehicle.HeroProvenance.tag(id, board, bs, obd, hv);
+            boolean held = false;
+            if (heroLive[i].update(has, mono)) {
+                if (has) { heroLast[i] = hv; heroTagLast[i] = tag; }
+                else if (heroLast[i] != null) { hv = heroLast[i]; held = true; }
+            }
             mv[i].setText(hv);
+            mt[i].setText(held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag);
         }
         bindTripCard(cur, rec);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);

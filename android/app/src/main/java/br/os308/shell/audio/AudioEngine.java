@@ -28,15 +28,19 @@ public final class AudioEngine {
      */
     public int ownSessionId() { return OwnAudioSession.id(); }
 
-    public boolean experimentalGlobal() { return prefs.getBool(PREF_EXPERIMENTAL, false); }
+    /** Sessão global 0 mexe no áudio de TODOS os apps: bloqueada na Eval pelo mesmo gate dos controles globais. */
+    public static boolean globalAllowed() { return br.os308.shell.core.GlobalSettingsPort.allowed(br.os308.shell.BuildConfig.IS_LAUNCHER); }
+
+    public boolean experimentalGlobal() { return globalAllowed() && prefs.getBool(PREF_EXPERIMENTAL, false); }
 
     public void setExperimentalGlobal(boolean on) {
+        if (on && !globalAllowed()) return;   // Eval: nem grava a preferência
         prefs.putBool(PREF_EXPERIMENTAL, on);
         close();
         if (on) open();
     }
 
-    public AudioPolicy.EqMode mode() { return AudioPolicy.eqMode(ownSessionId(), experimentalGlobal()); }
+    public AudioPolicy.EqMode mode() { return AudioPolicy.eqMode(ownSessionId(), experimentalGlobal(), globalAllowed()); }
 
     public boolean open() {
         if (eq != null) return true;

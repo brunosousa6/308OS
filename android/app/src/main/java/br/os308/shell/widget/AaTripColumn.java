@@ -42,6 +42,10 @@ public final class AaTripColumn {
         view_ = "motor".equals(saved) ? 2 : "viagem".equals(saved) ? 1 : 0;
         for (int i = 0; i < deb.length; i++) deb[i] = new LiveDebounce(2000, 1000);
         view = ui.col(); view.setBackgroundColor(ui.p.bg); view.setPadding(ui.dp(10), ui.dp(4), 0, 0);
+        view.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {   // coluna oculta/destruída: fecha o menu
+            @Override public void onViewAttachedToWindow(android.view.View v) { }
+            @Override public void onViewDetachedFromWindow(android.view.View v) { contentMenu.dismiss(); }
+        });
 
         LinearLayout head = ui.row();
         contentButton = ui.button(contentLabel(view_), false, v -> showContentMenu());
@@ -75,12 +79,11 @@ public final class AaTripColumn {
         applyLabels();
     }
 
+    private final ImmersiveMenu contentMenu = new ImmersiveMenu();   // não focável: não devolve as barras do Android sobre a projeção
+
     private void showContentMenu() {
-        android.widget.PopupMenu menu = new android.widget.PopupMenu(ui.ctx(), contentButton);
-        menu.getMenu().add("Minha viagem").setOnMenuItemClickListener(item -> { setView(1); return true; });
-        menu.getMenu().add("Computador original").setOnMenuItemClickListener(item -> { setView(0); return true; });
-        menu.getMenu().add("Motor").setOnMenuItemClickListener(item -> { setView(2); return true; });
-        menu.show();
+        contentMenu.show(ui, contentButton, new String[] {"Minha viagem", "Computador original", "Motor"},
+                new Runnable[] {() -> setView(1), () -> setView(0), () -> setView(2)});
     }
 
     private static String contentLabel(int value) { return value == 1 ? "Minha viagem" : value == 2 ? "Motor" : "Computador original"; }

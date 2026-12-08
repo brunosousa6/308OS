@@ -363,10 +363,14 @@ public final class SettingsScreen extends Screen {
 
         void showCategory(String id) {
             selected = id;
+            boolean any = false;
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
-                child.setVisibility(id.equals(categories.get(child)) ? View.VISIBLE : View.GONE);
+                boolean mine = id.equals(categories.get(child));
+                child.setVisibility(mine ? View.VISIBLE : View.GONE);
+                any |= mine;
             }
+            setVisibility(any ? View.VISIBLE : View.GONE);   // categoria sem opções neste lado: sem moldura/padding vazios
         }
     }
 

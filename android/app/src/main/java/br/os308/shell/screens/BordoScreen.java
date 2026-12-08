@@ -3,7 +3,6 @@ package br.os308.shell.screens;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -33,6 +32,7 @@ public final class BordoScreen extends Screen {
 
     private final MetricCard[] tiles = new MetricCard[TILES.length];
     private boolean avgHint;
+    private final br.os308.shell.widget.ImmersiveMenu menu = new br.os308.shell.widget.ImmersiveMenu();
     private DashGauge gauge;
     private ConsumptionBar bar;
     private TextView source, simChip, avgValue, avgOrigin, instValue, instOrigin;
@@ -56,13 +56,11 @@ public final class BordoScreen extends Screen {
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 12, 0, 0, 0));
         head.addView(footButton("Opções", v -> {
-            PopupMenu menu = new PopupMenu(ui.ctx(), v);
-            menu.getMenu().add("Reiniciar percurso do painel").setOnMenuItemClickListener(item -> {
+            // popup NÃO focável: o PopupMenu do framework tirava o foco da Activity e as barras do Android invadiam o topo
+            menu.show(ui, v, new String[] {"Reiniciar percurso do painel"}, new Runnable[] {() -> {
                 BoardFeed.get().resetTrip();
                 refresh();
-                return true;
-            });
-            menu.show();
+            }});
         }), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(64)), 8, 0, 0, 0));
         root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)));
 
@@ -149,6 +147,8 @@ public final class BordoScreen extends Screen {
         card.addView(scale, ui.matchW());
         return card;
     }
+
+    @Override public void onHide() { menu.dismiss(); }
 
     @Override public void onShow() {
         BoardFeed.get().refresh();

@@ -383,6 +383,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if ("split".equals(key)) key = "nav";   // alias antigo
         Screen next = screens.get(key);
         if (next == null) return;
+        br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // trocar de tela fecha o menu suspenso aberto
         if (DriveMode.screenBlocked(drive.active(), prefs.driveBlockConfig(), key)) {   // dirigindo: sem edição; Rápidas segue acessível
             android.widget.Toast.makeText(this, "Disponível com o veículo parado", android.widget.Toast.LENGTH_SHORT).show();
             return;
@@ -423,6 +424,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     /** Ré confirmada: fecha qualquer painel do usuário. Não traz nada para a frente; a câmera é do sistema da central. */
     void onReverseState(boolean confirmed) {
         reverseConfirmed = confirmed;
+        if (confirmed) br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // ré: nenhum menu suspenso sobre a câmera
         if (OverlayPolicy.mustClosePanels(reverseState(), false) && panel != null) closePanel();
     }
 
@@ -677,6 +679,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     @Override
     protected void onPause() {
         super.onPause();
+        br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // PopupWindow não sobrevive à Activity parada
         alerts.onPause();
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         if (aa != null) aa.setEvents(null);
@@ -700,6 +703,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     @Override
     protected void onDestroy() {
+        br.os308.shell.widget.ImmersiveMenu.dismissOpen();
         immersive.release();
         if (bodyBridge != null) bodyBridge.clearBodySink(bodySink);   // não vaza a Activity na ponte de processo
         bodySink = null;
@@ -715,6 +719,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     @Override
     public void onBackPressed() {
         // HOME: "voltar" fecha painéis e retorna ao início, nunca sai do launcher
+        if (br.os308.shell.widget.ImmersiveMenu.dismissOpen()) return;   // menu suspenso aberto: Voltar só o fecha
         if (alerts.handleBack()) return;            // popup modal: voltar recolhe para o banner
         if (panel != null) closePanel();
         else if (!"home".equals(currentKey)) show("home");
