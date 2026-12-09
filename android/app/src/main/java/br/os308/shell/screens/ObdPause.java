@@ -13,12 +13,15 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  */
 final class ObdPause {
     static final String PAUSED = "OBD pausado (chamada)";
+    /** O-08: outra instância (processo/flavor) tem o adaptador, ou o app foi liberado para atualização: não é erro do adaptador. */
+    static final String IN_USE_ELSEWHERE = br.os308.shell.vehicle.ObdOwnership.MSG_OTHER;
     static final String RESUMING = "OBD retomando após a chamada";
 
     private ObdPause() { }
 
     /** Nota para o estado do enlace; null = não é pausa por chamada. */
     static String note(ObdLinkState state, ObdCause cause) {
+        if (state == ObdLinkState.OTHER_INSTANCE || cause == ObdCause.OTHER_INSTANCE) return IN_USE_ELSEWHERE;
         if (state == ObdLinkState.CALL_ACTIVE || cause == ObdCause.CALL_ACTIVE) return PAUSED;
         if (cause == ObdCause.SETTLING) return RESUMING;
         return null;

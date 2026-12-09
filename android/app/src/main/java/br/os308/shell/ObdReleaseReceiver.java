@@ -40,14 +40,22 @@ public final class ObdReleaseReceiver extends BroadcastReceiver {
         final String action = intent == null ? null : intent.getAction();
         final boolean release = ACTION_RELEASE.equals(action);
         if (!release && !ACTION_RESUME.equals(action)) return;
+        final br.os308.shell.vehicle.ObdOwnership owner = br.os308.shell.vehicle.ObdOwnership.get();
+        if (release) owner.suspend();   // O-08: para OBD/viagem já; a trava só é devolvida depois de liberar o socket
+        else owner.resume();
         if (VehicleApi.peek() == null) {
             applyObd(release);   // só registra: nada a fazer, nenhuma thread
+            if (release) owner.releaseHandle();
             return;
         }
         final PendingResult pending = goAsync();
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
-                try { pending.setResultData(applyObd(release)); } finally { pending.finish(); }
+                try {
+                    String r = applyObd(release);
+                    if (release) owner.releaseHandle();   // socket já fechado: o processo novo pode assumir
+                    pending.setResultData(r);
+                } finally { pending.finish(); }
             }
         }, "obd-release");
         t.setDaemon(true);

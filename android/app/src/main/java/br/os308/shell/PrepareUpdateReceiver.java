@@ -72,6 +72,12 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
     static String execute(final Context app, final boolean prepare, final long timeoutMs) {
         try { br.os308.shell.vehicle.MyTripService.markPlannedRestart(app, prepare); }   // Minha viagem retoma no processo novo
         catch (RuntimeException e) { Log.w(AaImmersive.TAG, "marca de reinício da viagem: " + e); }
+        // O-08: fase 1 da trava de dono entre processos: OBD e gravador de viagem param JÁ e o processo não retoma a trava sozinho;
+        // a trava só é devolvida (fase 2) depois do socket fechado e do backup, para o processo novo assumir limpo.
+        br.os308.shell.vehicle.ObdOwnership owner = br.os308.shell.vehicle.ObdOwnership.get();
+        String ownerTok = null;
+        if (prepare) owner.suspend();
+        else ownerTok = ownerResumeToken(owner.resume());
         if (prepare) {
             AaUpdateHold.hold(SystemClock.elapsedRealtime());
             // antes do encerramento (que zera o desejo de conexão): guarda a autoconexão desejada e agenda a retomada do TTL
@@ -97,6 +103,11 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
         }
         String line = AaUpdatePrepare.merge(aa, obdLine);
         if (prepare) {
+            owner.releaseHandle();   // fase 2 (socket já fechado por applyObd; se deu timeout o socket pode ainda estar fechando)
+            ownerTok = obdLine.contains("timeout") ? "owner=released(obd_timeout)" : "owner=released";
+        }
+        line = line + ";" + ownerTok;
+        if (prepare) {
             // P2-10: backup consistente do banco de viagens pelo próprio app (sem cp/sqlite3/VACUUM INTO no API 25); só no PREPARE
             String trip;
             try { trip = br.os308.shell.vehicle.MyTripService.backupForUpdate(app, TRIP_BACKUP_WAIT_MS); }
@@ -104,6 +115,15 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
             line = line + ";" + trip;
         }
         return line;
+    }
+
+    /** Linha do PC para o CANCEL: reassumiu a trava / outra instância a tem / mecanismo indisponível. */
+    static String ownerResumeToken(br.os308.shell.vehicle.ObdOwnership.State st) {
+        switch (st) {
+            case OWNER: return "owner=reacquired";
+            case UNAVAILABLE: return "owner=nolock";
+            default: return "owner=busy";
+        }
     }
 
     private static EmbeddedAaProjection embedded() {

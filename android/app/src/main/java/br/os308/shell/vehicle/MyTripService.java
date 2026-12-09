@@ -33,6 +33,15 @@ public final class MyTripService {
 
     private volatile TripRepository repo;
     private volatile MyTripRecorder rec;
+    /** Repositório real, sem o decorador de dono (backup/exportação precisam do tipo concreto). */
+    private volatile TripRepository raw;
+    /** Dono único entre processos (O-08); null = sem trava (testes que usam install direto). {@link #attach} liga a trava do processo. */
+    private volatile ObdOwnership ownership;
+    /** O gravador foi montado (ou ficou parado) sem ser dono: pode ter perdido viagens abertas por outro processo; remonta ao virar dono. */
+    private volatile boolean stale;
+    private boolean reloading;
+    private volatile boolean plannedAtInstall;
+    private volatile long installedAtMs;
     private KeyValueStore.Writable prefs;
     private Context app;
     private volatile boolean persistent;
@@ -65,6 +74,7 @@ public final class MyTripService {
     /** Liga o banco (idempotente, em thread de fundo: a thread principal não espera o disco). Ready só depois de pronto. */
     public synchronized void attach(Context ctx, KeyValueStore.Writable p) {
         if (rec != null || attaching || ctx == null || p == null) return;
+        if (ownership == null) ownership = ObdOwnership.get();
         attaching = true;
         app = ctx.getApplicationContext();
         prefs = p;
@@ -74,7 +84,9 @@ public final class MyTripService {
             Choice ch = choose(() -> {
                 SqliteTripRepository s = new SqliteTripRepository(c);
                 s.probe();   // força abrir/criar agora: se falhar, cai para memória
-                mig[0] = TripMigration.migrate(prefs, s);   // síncrono nesta thread
+                // sem a trava de dono NENHUMA linha de viagem é escrita (a migração fica para um próximo início como dono)
+                ObdOwnership own = ownership;
+                mig[0] = own == null || own.mayRun() ? TripMigration.migrate(prefs, s) : 0;   // síncrono nesta thread
                 s.setAsync(true);
                 return s;
             });
@@ -137,15 +149,24 @@ public final class MyTripService {
 
     /** Testes/fallback: instala um repositório já pronto. */
     synchronized void install(TripRepository r) {
-        MyTripRecorder nr = new MyTripRecorder(r);
+        ObdOwnership own = ownership;
+        TripRepository g = own == null ? r : new OwnerGuardedTripRepository(r, own);
+        MyTripRecorder nr = new MyTripRecorder(g);
         nr.setIdleTimeoutMs(idleMinutes() * 60_000L);
-        try { nr.setPlannedRestart(consumePlannedRestart(app)); } catch (RuntimeException e) { Log.w(TAG, "marca de reinício: " + e); }
+        try {
+            boolean pl = consumePlannedRestart(app);
+            nr.setPlannedRestart(pl);
+            plannedAtInstall = pl;   // a marca é consumida uma vez; guardada para um gravador remontado logo depois (ver reloadRecorder)
+        } catch (RuntimeException e) { Log.w(TAG, "marca de reinício: " + e); }
+        installedAtMs = System.nanoTime() / 1_000_000L;
+        stale = own != null && !own.mayRun();
         try {
             nr.loadOrphans(r.listOpen());
         } catch (RuntimeException e) {
             Log.w(TAG, "órfãs não lidas: " + e);
         }
-        repo = r;
+        raw = r;
+        repo = g;
         rec = nr;
         attaching = false;
     }
@@ -162,10 +183,51 @@ public final class MyTripService {
 
     public TripRepository repo() { return repo; }
 
+    private void reloadRecorderAsync() {
+        synchronized (this) {
+            if (reloading) return;
+            reloading = true;
+        }
+        Thread t = new Thread(this::reloadRecorder, "mytrip-reload");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Remonta o gravador a partir das viagens ABERTAS do banco (fora da thread principal): quem virou dono agora herda a órfã do dono
+     * anterior em vez de deixá-la aberta para sempre. A marca de reinício planejado já foi consumida na instalação: vale de novo só dentro
+     * da janela dela.
+     */
+    void reloadRecorder() {
+        try {
+            TripRepository g = repo, rr = raw;
+            if (g == null || rr == null) return;
+            MyTripRecorder nr = new MyTripRecorder(g);
+            nr.setIdleTimeoutMs(idleMinutes() * 60_000L);
+            long age = System.nanoTime() / 1_000_000L - installedAtMs;
+            nr.setPlannedRestart(plannedAtInstall && age >= 0 && age <= MyTripRecorder.PLANNED_RESUME_MS);
+            nr.loadOrphans(rr.listOpen());
+            synchronized (this) {
+                rec = nr;
+                stale = false;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "gravador não remontado: " + e);
+        } finally {
+            synchronized (this) { reloading = false; }
+        }
+    }
+
+    /** Testes: remontagem assíncrona do gravador em andamento (reloadRecorderAsync). */
+    synchronized boolean reloadingForTest() { return reloading; }
+
+    /** Testes: trava de dono deste serviço (null = sem trava). */
+    synchronized void setOwnership(ObdOwnership o) { ownership = o; }
+
     /** P2-10: exporta o banco para getExternalFilesDir/backup e devolve campos "trip_*" (linha k=v;k=v; ver TripBackup.REQUIRED). */
     public static String backupForUpdate(android.content.Context c, long timeoutMs) {
         MyTripService s = get();
-        TripRepository r = s == null ? null : s.repo();
+        TripRepository r = s == null ? null : s.raw;
         java.util.Map<String, String> f;
         if (r instanceof SqliteTripRepository) {
             f = ((SqliteTripRepository) r).exportBackup(SqliteTripRepository.defaultBackupDir(c), timeoutMs);
@@ -237,6 +299,20 @@ public final class MyTripService {
                        Double lastFuelPrice, String fuelMethod, String fuelParams) {
         MyTripRecorder r = rec;
         if (r == null) return;
+        ObdOwnership own = ownership;
+        if (own != null) {
+            if (!own.mayRun()) {   // sem a trava de dono (outra instância / liberado para atualização): gravador parado
+                stale = true;
+                return;
+            }
+            if (stale) {   // acabou de virar dono: o outro dono pode ter aberto/gravado viagens desde que este gravador foi montado
+                if (r.active()) stale = false;   // este gravador está no meio de uma viagem própria: segue
+                else {
+                    reloadRecorderAsync();
+                    return;
+                }
+            }
+        }
         r.setPrice(pricePerL(lastFuelPrice), priceSource(lastFuelPrice));
         r.setFuelModel(fuelMethod, fuelParams);
         r.setRetainedKmh(est.retainedKmh());   // velocidade CAN retida do tick (contabilidade separada; null = nenhuma)

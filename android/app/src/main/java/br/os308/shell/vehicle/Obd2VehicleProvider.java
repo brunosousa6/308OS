@@ -393,7 +393,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         else if ("no_ecu".equals(st)) wait = noEcuWaitMs(quietPasses, clock.nowMs(), lastDataAt);   // carro mudo: espaça (DATA recente: rápido)
         else if ("no_response".equals(st)) wait = 500;
-        else if ("standby".equals(st) || "waiting_goc".equals(st) || "call_active".equals(st)) wait = 1000;
+        else if ("standby".equals(st) || "waiting_goc".equals(st) || "call_active".equals(st) || "other_instance".equals(st)) wait = 1000;
         if (!replay && !ready) {   // BLOCKED / espera obrigatória: espaça a espera (5-10 s), sem girar a cada 1 s
             long rem = link.holdRemaining(clock.nowMs());
             if (link.state() == ObdLinkState.BLOCKED) wait = Math.min(Math.max(rem, HOLD_POLL_MIN_MS), HOLD_POLL_MAX_MS);
@@ -532,6 +532,40 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     }
 
     private String blockedKey, holdKey;
+
+    /** Dono único entre processos (O-08); null = sem trava (testes e provedor sem transporte real). Só altera a decisão de abrir socket. */
+    private volatile ObdOwnership ownership;
+    private String ownerKey;
+
+    public void attachOwnership(ObdOwnership o) { ownership = o; }
+
+    /**
+     * Sem a trava de dono ({@link ObdOwnership}) NENHUM socket é aberto (SPP/TCP): outro processo, ou outro flavor, tem o adaptador
+     * (campo 2026-12-08: processo órfão disputou o ELM327). Fecha o socket que este provedor tenha aberto e não publica dado.
+     * Chamado com o lock de {@link #snapshot}. true = bloqueado.
+     */
+    private boolean ownerBlocked() {
+        ObdOwnership o = ownership;
+        if (o == null || replay) return false;
+        if (o.mayRun()) {
+            ownerKey = null;
+            return false;
+        }
+        long now = clock.nowMs();
+        if (ready || sockOpen) {
+            ready = false;
+            closeTransport();
+        }
+        String why = o.reason();
+        boolean changed = link.to(ObdLinkState.OTHER_INSTANCE, ObdCause.OTHER_INSTANCE, now);
+        lastInfo = info("other_instance", why, new ArrayList<String>(), new LinkedHashMap<String, String>(), ObdCause.OTHER_INSTANCE);
+        if (changed || !why.equals(ownerKey)) {
+            ownerKey = why;
+            logTransition("other_instance", why);
+            publish(true);
+        }
+        return true;
+    }
 
     /** Chamada em curso e mitigação ligada? Lê a fonte (leitura barata); falha da fonte = sem chamada. */
     private boolean callNow() {
@@ -819,6 +853,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         Obd2VehicleProvider p = fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
                 prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
                 prefs.getInt("obd_tcp_port", TcpTransport.DEFAULT_PORT));
+        p.attachOwnership(ObdOwnership.get());   // dono único entre processos/flavors (O-08)
         p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
         if (p.transport instanceof BluetoothTransport)   // protocolo confirmado por adaptador (só leitura do ATDPN; fixo = chave experimental)
             p.attachProtocolMemory(new ObdProtocolMemory(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null,
@@ -1161,6 +1196,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             passWall = nowMs;
             passEpoch = callEpoch.get();   // ANTES de qualquer decisão: chamada que começa depois muda a época
             callSeenInPass = false;
+            if (ownerBlocked()) return last;   // antes de tudo: sem a trava de dono nenhum socket é aberto
             if (gateBlocked()) return last;
             if (callBlocked()) return last;
             if (holdBlocked()) return last;

@@ -20,5 +20,7 @@ public enum ObdLinkState {
     /** Falha de enlace/adaptador: socket fechado ou reinit em curso, com espera/orçamento. */
     RECOVERING,
     /** Operação de socket abandonada: nada novo até ela voltar e passar a quarentena (30 s dobrando até 10 min; nova geração a encurta). */
-    BLOCKED
+    BLOCKED,
+    /** Outra instância do app tem a trava de dono ({@link ObdOwnership}) ou o app foi liberado para atualização: nenhum socket aqui. */
+    OTHER_INSTANCE
 }

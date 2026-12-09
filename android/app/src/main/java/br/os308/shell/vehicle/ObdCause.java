@@ -45,7 +45,9 @@ public enum ObdCause {
     /** Quarentena depois de uma operação abandonada que voltou: nenhum connect até passar o tempo desde o retorno. */
     QUARANTINE,
     /** Espera depois de fechar/trocar um socket em uso (a vaga SPP da GOC precisa de tempo para ser devolvida). */
-    SETTLING;
+    SETTLING,
+    /** Outro processo (ou outro flavor) tem a trava de dono do OBD ({@link ObdOwnership}): nada de socket nem de viagem aqui. */
+    OTHER_INSTANCE;
 
     public static ObdCause classify(String msg) {
         if (msg == null) return UNKNOWN;

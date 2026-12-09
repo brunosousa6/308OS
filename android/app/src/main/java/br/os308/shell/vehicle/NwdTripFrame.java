@@ -79,7 +79,28 @@ public final class NwdTripFrame {
 
     private static Float validKm(int v, int max) { return v == 0xFFFF || v == 0x1999 || v > max ? null : Float.valueOf(v); }
 
-    static NwdTripFrame parse(String hex) {
+    /** Por que um quadro foi recusado (diagnóstico da ponte passiva; {@link #parse} devolve null em todos os casos). */
+    public enum Reject { NONE, MALFORMED, NOT_FD, LENGTH, TYPE, CHECKSUM }
+
+    /**
+     * Classifica o quadro FD em hexadecimal sem decodificá-lo: NONE = íntegro; MALFORMED = não é hexadecimal/curto; NOT_FD = não começa
+     * por FD (o formato 2E antigo segue só em {@link #parse}); LENGTH = truncado ou com sobra (len != bytes após o FD, ou menos que
+     * tipo+6+soma); TYPE = fora de 0x33..0x35; CHECKSUM = soma errada. Mesma regra de {@link #parseFd} (teste de paridade).
+     */
+    public static Reject reject(String hex) {
+        if (hex == null) return Reject.MALFORMED;
+        int[] b = bytes(hex);
+        if (b == null || b.length < 4) return Reject.MALFORMED;
+        if (b[0] != 0xFD) return Reject.NOT_FD;
+        if (b[1] != b.length - 1 || b.length < 4 + PAYLOAD) return Reject.LENGTH;
+        if (b[2] < INSTANT || b[2] > TRIP_B) return Reject.TYPE;
+        int sum = 0;
+        for (int i = 1; i < b.length - 1; i++) sum += b[i];
+        return (sum & 255) == b[b.length - 1] ? Reject.NONE : Reject.CHECKSUM;
+    }
+
+    /** Decodifica o quadro em hexadecimal (FD confirmado; 2E experimental); null se recusado (ver {@link #reject}). */
+    public static NwdTripFrame parse(String hex) {
         if (hex == null) return null;
         int[] b = bytes(hex);
         if (b == null || b.length < 4) return null;
