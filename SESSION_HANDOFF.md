@@ -1,5 +1,14 @@
 # SESSION_HANDOFF
 
+## 2026-12-09 noite · Roteiro profundo O-00…O-12 executado — LER PRIMEIRO
+- Mapa por item: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md` (seção final). ROM 0.4-minimo vc33 `4d3c356a…` = PASSOU_OFFLINE, content gate OK, imagem somente leitura.
+- **Pendente do usuário:**
+  - O-01: ejetar e reinserir o F: e recalcular o SHA-256;
+  - decidir a 2ª cópia de backup (as cópias C:/D: não existem);
+  - decidir o fail-open do O-08;
+  - decidir a integração da bridge ao cockpit.
+- APKs eval/launcher montados com O-08 e O-07, mas **não instalados**. O versionCode não mudou: subir antes de qualquer deploy.
+
 ## 2026-12-09 · Auditoria ROM 0.4 real: imagem conservador REPROVADO_OFFLINE; P0 corrigidos
 - Relatório: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md`. Injetor e verificador endurecidos (`rom/fsck_gate.sh`, allowlist `--recipe`, manifesto). As receitas 0.4 agora usam o vc33.
 - **Feito:** `minimo` vc33 gerada (`4d3c356a…fdffc`), allowlist OK, controle negativo exit 6, cópia em `F:\308OS_STAGING\308os-7.1-0.4-minimo\`. A 1ª leitura do hash no F: divergiu: reconferir antes de usar. Flash segue bloqueado (boot/R2). Pendente: `pwsh tests/test_scripts.ps1`.

@@ -26,3 +26,13 @@
   - SHA conferido em mídia estável (O-01);
   - método de instalação confirmado para esta K2001N;
   - autorização separada do proprietário.
+
+## Gate de conteúdo O-02 (2026-12-09, imagem real, somente leitura)
+
+`check_images.sh --recipe rom/308os-7.1-0.4-minimo.json` terminou com exit 0 em 14m36s. Resultado:
+- `allowlist=OK` e `content=OK` (SHA-256 por caminho de todos os arquivos; fora da allowlist, tudo é idêntico ao original);
+- `APROVAVEL=SIM`;
+- e2fsck: original tolerado (código 4), candidata limpa (código 0);
+- SHA-256 da imagem igual antes e depois (`4d3c356a…`), ou seja, **imagem intacta**.
+
+Relatórios ficam fora do Git, em `firmware/builds/308os-7.1-0.4-minimo/checks_o02/`. Cache do original: `firmware/builds/content_manifests/`.

@@ -94,6 +94,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-09 noite · Roteiro offline profundo O-00…O-12
+- O gate de conteúdo O-02 rodou sobre a imagem 0.4-minimo vc33 real: content=OK, APROVAVEL=SIM, imagem intacta. Ela segue **PASSOU_OFFLINE · NÃO_TESTADO_CARRO · BLOQUEADO_FLASH**.
+- Gates novos: APK medido (O-03) e set_prop estrito com falha fechada (O-04).
+- Android:
+  - dono único do OBD e da viagem entre processos e UIDs (O-08);
+  - Vehicle Bridge v1 passiva, zero TX (O-07).
+- Testes: JVM 1454/0, Python 793 OK, PowerShell 254/0.
+- O-10: a instalação de system.img está BLOQUEADA. O recovery usa testkey.
+- O-11: 0.5 bloqueada.
+- Pendentes do usuário: reinserir o F: e reconferir o hash (O-01); segunda cópia dos backups, que está ausente.
+
 ### 2026-12-09 tarde · ROM 0.4-minimo vc33 gerada e verificada; cópia no pendrive F:
 - A imagem `system_308os-7.1-0.4-minimo.img` (sha `4d3c356a…fdffc`) é **APROVADO_OFFLINE**. allowlist OK; só o Shell vc33 e o build.prop mudaram; e2fsck limpo. O controle negativo saiu com exit 6. Flash segue bloqueado (boot e R2 não testados).
 - Staging inerte em `F:\308OS_STAGING\308os-7.1-0.4-minimo\`. A 1ª leitura do hash no pendrive divergiu e as 2 seguintes bateram: reconferir antes de usar.

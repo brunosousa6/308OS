@@ -103,3 +103,29 @@ Também fica como P1: a chave **Android Debug** no APK de sistema. Trocar a chav
 - **Anomalia:** a 1ª leitura do SHA-256 no F: deu `128901a6…9786`. A 2ª e a 3ª deram `4d3c356a…fdffc`, igual ao original. A causa provável é uma leitura
   instável do pendrive logo após a cópia (não verificado). **Reconferir o SHA-256 no F: imediatamente antes de qualquer uso** e trocar de pendrive se divergir de novo.
 - `pwsh tests/test_scripts.ps1`: segue NÃO CONCLUÍDO.
+
+## Atualização 2026-12-09 noite · roteiro profundo (O-00…O-12)
+
+Fonte: `docs/308OS_AUDITORIA_PROFUNDA_ROM_E_ROTEIRO_OFFLINE_2026-12-09.md`.
+
+| ID | Resultado |
+|---|---|
+| O-00 | `docs/reviews/OFFLINE_BASELINE_2026-12-09.md` |
+| O-01 | Varredura do F: limpa. **Reinserção pendente do usuário** (ejetar, reconectar, recalcular SHA-256) |
+| O-02 | Gate de conteúdo por SHA-256; o teste de alteração com mesmo tamanho dá exit 6. Na imagem real: content=OK |
+| O-03 | APK medido (apksigner/manifesto) × receita; divergência dá exit 3 |
+| O-04 | set_prop estrito (2 chaves); falha fechada nas dependências essenciais |
+| O-05 | PowerShell 254/0; Python 793 OK (4 pulados); Android JVM 1454/0 |
+| O-06 | `docs/reviews/APPROVAL_OFFLINE_0.4-minimo.md` (imagem somente leitura) |
+| O-07 | Vehicle Bridge v1 passiva (`vehicle/bridge`), zero TX com teste de varredura. Integração ao cockpit pendente. NÃO_TESTADO_AVD/CARRO |
+| O-08 | `ObdOwnership`: LocalServerSocket abstrato, entre processos e UIDs, prioridade launcher > eval; viagem só com a trava. Não cobre o órfão vc27 sem trava. NÃO_TESTADO_AVD/CARRO |
+| O-09 | `docs/field/MEDICAO_PROXIMA_VISITA.md` |
+| O-10 | `docs/recovery/RECOVERY_READINESS.md`: instalação BLOQUEADA. `/res/keys` = `otacerts` (testkey AOSP, provável); a aceitação de pacote não foi verificada |
+| O-11 | **BLOQUEADO**: os critérios exigem P1 provado em campo. Nenhuma 0.5 gerada |
+| O-12 | STATUS, HANDOFF e STATE_MATRIX atualizados; docs 0.4 antigos marcados HISTÓRICO; textos das receitas corrigidos |
+
+Ficou para decisão do usuário/arquiteto (detalhes no `RECOVERY_READINESS.md` §6):
+- política D1/segunda cópia: `C:\308OS_BACKUP_COPIA1` e `D:\308OS_BACKUP` **não existem hoje**;
+- divergências documentais de boot0 e R0;
+- O-08: fail-open quando a trava não está disponível;
+- integração da bridge ao cockpit.
