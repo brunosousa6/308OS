@@ -1,0 +1,4 @@
+# so sentinelas: tudo deve ficar indisponivel
+FD0934FFFFFFFFFFFF37
+FD0935FFFFFFFFFFFF38
+FD0933FFFFFFFF1999EA

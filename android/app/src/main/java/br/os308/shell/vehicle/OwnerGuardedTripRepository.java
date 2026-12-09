@@ -45,7 +45,7 @@ public final class OwnerGuardedTripRepository implements TripRepository {
 
     @Override public String readError() { return inner.readError(); }
 
-    @Override public String writeError() { return owner.mayRun() ? inner.writeError() : ObdOwnership.MSG_OTHER; }
+    @Override public String writeError() { return owner.mayRun() ? inner.writeError() : owner.reason(); }
 
     @Override public void delete(String id) { if (allowed()) inner.delete(id); }
 

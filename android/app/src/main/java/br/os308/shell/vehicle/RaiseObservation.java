@@ -1,0 +1,135 @@
+package br.os308.shell.vehicle;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import br.os308.shell.vehicle.bridge.BridgeSignal;
+import br.os308.shell.vehicle.bridge.VehicleBridge;
+
+/**
+ * Camada ADAPTADORA da Vehicle Bridge em MODO OBSERVAÇÃO (O-07 ligada só ao diagnóstico). Fica FORA do pacote
+ * {@code vehicle.bridge} de propósito: aquele pacote não tem E/S (teste {@code VehicleBridgeNoTxTest}); aqui só se liga um observador
+ * ({@link NwdTripLog.FrameTap}) ao fluxo de leitura que JÁ existe. Não abre logcat, UART nem ttyS4 e não transmite nada.
+ *
+ * <p>NÃO promove nada: nem BoardModel, nem cockpit, nem Trip A/B leem {@link VehicleBridge}/{@link BridgeSignal} (teste
+ * {@code BridgeObservationIsolationTest} varre as fontes). Os sinais aparecem só na seção "Raise (observação)" do Diagnóstico,
+ * rotulados {@value #LABEL}. Promover um sinal exige decisão explícita do arquiteto com evidência de painel.
+ *
+ * <p>Replay (laboratório): {@link #replay(String)} alimenta a ponte com quadros SINTÉTICOS (sempre marcados simulados, instante =
+ * agora, para não nascerem vencidos). Só o flavor eval declara o receiver que o aciona (src/eval); aqui há ainda a recusa em build
+ * launcher ({@link #replayFor}).
+ */
+public final class RaiseObservation implements NwdTripLog.FrameTap {
+    public static final String LABEL = "EXPERIMENTAL";
+
+    private static final RaiseObservation I = new RaiseObservation(new VehicleBridge(MonoClock.ELAPSED));
+
+    private final VehicleBridge bridge;
+    private int taps, tapErrors;
+
+    public RaiseObservation(VehicleBridge bridge) { this.bridge = bridge; }
+
+    public static RaiseObservation get() { return I; }
+
+    /** Liga a observação ao leitor NWD existente (idempotente). */
+    public static void install() { NwdTripLog.setFrameTap(I); }
+
+    public VehicleBridge bridge() { return bridge; }
+
+    // ------------------------------------------------------------------ FrameTap (leitura existente -> ponte)
+
+    @Override
+    public void onFrame(String hex, long pubMono, long wallMs, boolean simulated) {
+        synchronized (this) { taps++; }
+        // sessão 0 = legado: a sessão do leitor (NwdTripStore) é outra numeração; o instante já é o monotônico estimado da publicação
+        VehicleBridge.Result r = bridge.ingestHex(hex, pubMono, wallMs, 0L, simulated);
+        if (r != VehicleBridge.Result.ACCEPTED && r != VehicleBridge.Result.DUPLICATE) synchronized (this) { tapErrors++; }
+    }
+
+    @Override
+    public void onReaderStopped() { bridge.setSourceDown(BridgeSignal.Origin.RAISE_LOGCAT, "leitor NWD parado"); }
+
+    // ------------------------------------------------------------------ replay (laboratório; só eval o aciona)
+
+    /** Resultado do replay: linhas lidas / aceitas / recusadas e um texto de uma linha para o log. */
+    public static final class ReplayResult {
+        public final int lines, accepted, rejected;
+        public final boolean refused;
+        public final String text;
+
+        ReplayResult(int lines, int accepted, int rejected, boolean refused, String text) {
+            this.lines = lines;
+            this.accepted = accepted;
+            this.rejected = rejected;
+            this.refused = refused;
+            this.text = text;
+        }
+    }
+
+    /** Replay neste build (recusado se {@code BuildConfig.IS_LAUNCHER}). */
+    public ReplayResult replay(String fixture) { return replayFor(fixture, br.os308.shell.BuildConfig.IS_LAUNCHER); }
+
+    /**
+     * Uma linha = um quadro FD em hexadecimal ({@code #} começa comentário; linha vazia ignorada). Todo quadro entra como SIMULADO com
+     * instante = agora. {@code launcher} = true recusa tudo (o replay não existe no flavor launcher).
+     */
+    public ReplayResult replayFor(String fixture, boolean launcher) {
+        if (launcher) return new ReplayResult(0, 0, 0, true, "replay recusado: build launcher");
+        int lines = 0, ok = 0, bad = 0;
+        if (fixture != null) {
+            for (String raw : fixture.split("\\r?\\n")) {
+                String l = raw.trim();
+                int c = l.indexOf('#');
+                if (c >= 0) l = l.substring(0, c).trim();
+                if (l.isEmpty()) continue;
+                lines++;
+                long now = bridge.nowMs();
+                VehicleBridge.Result r = bridge.ingestHex(l, now, System.currentTimeMillis(), 0L, true);
+                if (r == VehicleBridge.Result.ACCEPTED || r == VehicleBridge.Result.DUPLICATE) ok++;
+                else bad++;
+            }
+        }
+        return new ReplayResult(lines, ok, bad, false, "replay: " + lines + " linhas, " + ok + " aceitas, " + bad + " recusadas (SIMULADO)");
+    }
+
+    // ------------------------------------------------------------------ diagnóstico
+
+    /** Uma linha por sinal do catálogo (valor · unidade · origem · idade · validade · confiança), sem dado fictício. */
+    public List<String> signalLines() {
+        List<String> out = new ArrayList<>();
+        Map<BridgeSignal.Id, BridgeSignal> m = bridge.snapshot();
+        for (BridgeSignal s : m.values()) out.add(line(s));
+        return out;
+    }
+
+    static String line(BridgeSignal s) {
+        StringBuilder b = new StringBuilder(s.id.name()).append(": ");
+        b.append(s.valido && s.valor != null ? String.format(Locale.ROOT, "%.1f %s", s.valor, s.unidade) : "—");
+        b.append(" · ").append(s.origem);
+        b.append(" · idade ").append(s.idadeMs < 0 ? "—" : String.format(Locale.ROOT, "%.1f s", s.idadeMs / 1000.0));
+        b.append(" · ").append(s.valido ? "válido" : "inválido (" + s.motivo + ")");
+        b.append(" · ").append(s.confianca);
+        if (s.simulado) b.append(" · SIMULADO");
+        return b.toString();
+    }
+
+    /** Seção completa do Diagnóstico. */
+    public String diagText() {
+        int t, e;
+        synchronized (this) {
+            t = taps;
+            e = tapErrors;
+        }
+        StringBuilder b = new StringBuilder();
+        b.append(LABEL).append(" · só observação: não alimenta cockpit, Trip A/B nem BoardModel · validade ")
+                .append(br.os308.shell.vehicle.NwdTripStore.TTL_MS / 1000).append(" s\n");
+        b.append("Quadros: aceitos ").append(bridge.countOf(VehicleBridge.Result.ACCEPTED))
+                .append(" · duplicados ").append(bridge.countOf(VehicleBridge.Result.DUPLICATE))
+                .append(" · recusados ").append(e)
+                .append(" · recebidos do leitor ").append(t).append('\n');
+        for (String l : signalLines()) b.append(l).append('\n');
+        return b.toString().trim();
+    }
+}

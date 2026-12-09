@@ -33,6 +33,22 @@ public final class NwdTripLog {
 
     private NwdTripLog() {}
 
+    /**
+     * Observador dos quadros FD ACEITOS (já lidos por este leitor; sem nova leitura, sem escrita no barramento). null = nenhum. Quem
+     * observa NÃO muda o que o store/BoardModel recebem; uma falha dele nunca derruba o leitor.
+     */
+    public interface FrameTap {
+        /** Quadro aceito: hex íntegro, instante monotônico estimado da publicação (base {@link MonoClock#ELAPSED}), hora civil da linha. */
+        void onFrame(String hex, long pubMono, long wallMs, boolean simulated);
+
+        /** O leitor foi parado (a fonte deixou de entregar). */
+        void onReaderStopped();
+    }
+
+    private static volatile FrameTap tap;
+
+    public static void setFrameTap(FrameTap t) { tap = t; }
+
     public static boolean granted(Context c) {
         return c.checkPermission("android.permission.READ_LOGS", android.os.Process.myPid(), android.os.Process.myUid()) == PackageManager.PERMISSION_GRANTED;
     }
@@ -55,6 +71,12 @@ public final class NwdTripLog {
     }
 
     private static void stopLocked() {
+        if (loop != null) {
+            FrameTap t = tap;
+            if (t != null) {
+                try { t.onReaderStopped(); } catch (RuntimeException e) { android.util.Log.w("308os.nwdtrip", "observador: " + e); }
+            }
+        }
         if (loop != null) loop.stop();   // só sinaliza e destrói o processo (rápido); quem espera a morte é o próximo open(), em fundo
         loop = null;
         thread = null;
@@ -344,6 +366,11 @@ public final class NwdTripLog {
                     lastLineWall[ti] = lineWall;
                     lastLineHex[ti] = f.hex;
                     if (CanLatencyProbe.on) CanLatencyProbe.get().onTripLog(f.type, pubMono, nowMono);
+                    FrameTap t = tap;
+                    if (t != null) {   // observação (diagnóstico): falha do observador não afeta o leitor nem o store
+                        try { t.onFrame(f.hex, pubMono, lineWall, simulated); }
+                        catch (RuntimeException e) { android.util.Log.w("308os.nwdtrip", "observador: " + e); }
+                    }
                     return Result.ACCEPTED;
                 }
                 refusedProbe();

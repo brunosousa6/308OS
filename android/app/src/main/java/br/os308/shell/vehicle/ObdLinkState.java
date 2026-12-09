@@ -21,6 +21,9 @@ public enum ObdLinkState {
     RECOVERING,
     /** Operação de socket abandonada: nada novo até ela voltar e passar a quarentena (30 s dobrando até 10 min; nova geração a encurta). */
     BLOCKED,
-    /** Outra instância do app tem a trava de dono ({@link ObdOwnership}) ou o app foi liberado para atualização: nenhum socket aqui. */
+    /**
+     * Bloqueado pela trava de dono ({@link ObdOwnership}): outra instância a tem, o app foi liberado para atualização, o mecanismo
+     * falhou (fail-closed) ou há processo legado: nenhum socket aqui (a causa distingue: {@link ObdCause}).
+     */
     OTHER_INSTANCE
 }

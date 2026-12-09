@@ -75,6 +75,7 @@ public final class MyTripService {
     public synchronized void attach(Context ctx, KeyValueStore.Writable p) {
         if (rec != null || attaching || ctx == null || p == null) return;
         if (ownership == null) ownership = ObdOwnership.get();
+        ownership.attachContext(ctx);   // detecção best-effort de processo legado (idempotente)
         attaching = true;
         app = ctx.getApplicationContext();
         prefs = p;

@@ -75,6 +75,7 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
         // O-08: fase 1 da trava de dono entre processos: OBD e gravador de viagem param JÁ e o processo não retoma a trava sozinho;
         // a trava só é devolvida (fase 2) depois do socket fechado e do backup, para o processo novo assumir limpo.
         br.os308.shell.vehicle.ObdOwnership owner = br.os308.shell.vehicle.ObdOwnership.get();
+        owner.attachContext(app);
         String ownerTok = null;
         if (prepare) owner.suspend();
         else ownerTok = ownerResumeToken(owner.resume());
@@ -121,7 +122,8 @@ public final class PrepareUpdateReceiver extends BroadcastReceiver {
     static String ownerResumeToken(br.os308.shell.vehicle.ObdOwnership.State st) {
         switch (st) {
             case OWNER: return "owner=reacquired";
-            case UNAVAILABLE: return "owner=nolock";
+            case UNAVAILABLE: return "owner=blocked(lock_unavailable)";
+            case LEGACY_PROCESS: return "owner=blocked(legacy_process)";
             default: return "owner=busy";
         }
     }

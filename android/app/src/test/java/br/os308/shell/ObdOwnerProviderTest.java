@@ -86,9 +86,53 @@ public class ObdOwnerProviderTest {
         assertEquals(ObdLinkState.OTHER_INSTANCE, p.linkState());
     }
 
+    @Test public void falhaDaTravaBloqueiaOpenEAbreAposRecuperar() {
+        final Clock clock = new Clock();
+        final int[] calls = {0};
+        ObdOwnership o = new ObdOwnership(() -> {
+            if (++calls[0] <= 2) throw new java.io.IOException("Permission denied");
+            return () -> { };
+        }, clock, ObdOwnership.RETRY_MS);
+        CountingTransport t = new CountingTransport();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(t, 50, 0, clock);
+        p.attachOwnership(o);
+        for (int i = 0; i < 10; i++) {
+            clock.now += 100;
+            p.snapshot(System.currentTimeMillis());
+        }
+        assertEquals("FAIL-CLOSED: nenhum socket com o mecanismo falhando", 0, t.opens);
+        assertEquals(ObdLinkState.OTHER_INSTANCE, p.linkState());
+        assertEquals(ObdCause.OWNER_LOCK_UNAVAILABLE, p.lastInfo().cause);
+        assertTrue(p.lastInfo().detail, p.lastInfo().detail.contains("Permission denied"));
+        clock.now += 2000;   // 2ª falha (recuo 2 s)
+        p.snapshot(System.currentTimeMillis());
+        assertEquals(0, t.opens);
+        clock.now += 4000;   // 3ª tentativa funciona
+        p.snapshot(System.currentTimeMillis());
+        assertTrue("recuperou: abre", t.opens >= 1);
+        assertFalse(p.linkState() == ObdLinkState.OTHER_INSTANCE);
+    }
+
+    @Test public void processoLegadoBloqueiaOpenEMostraPid() {
+        final Clock clock = new Clock();
+        ObdOwnership o = new ObdOwnership(() -> () -> { }, clock, ObdOwnership.RETRY_MS);
+        o.setLegacyDetector(() -> "pid 4242");
+        CountingTransport t = new CountingTransport();
+        Obd2VehicleProvider p = new Obd2VehicleProvider(t, 50, 0, clock);
+        p.attachOwnership(o);
+        for (int i = 0; i < 5; i++) {
+            clock.now += 100;
+            p.snapshot(System.currentTimeMillis());
+        }
+        assertEquals(0, t.opens);
+        assertEquals(ObdCause.LEGACY_PROCESS, p.lastInfo().cause);
+        assertTrue(p.lastInfo().detail, p.lastInfo().detail.contains("pid 4242"));
+    }
+
     @Test public void linhaDoPcParaOCancel() {
         assertEquals("owner=reacquired", PrepareUpdateReceiver.ownerResumeToken(ObdOwnership.State.OWNER));
         assertEquals("owner=busy", PrepareUpdateReceiver.ownerResumeToken(ObdOwnership.State.OTHER_INSTANCE));
-        assertEquals("owner=nolock", PrepareUpdateReceiver.ownerResumeToken(ObdOwnership.State.UNAVAILABLE));
+        assertEquals("owner=blocked(lock_unavailable)", PrepareUpdateReceiver.ownerResumeToken(ObdOwnership.State.UNAVAILABLE));
+        assertEquals("owner=blocked(legacy_process)", PrepareUpdateReceiver.ownerResumeToken(ObdOwnership.State.LEGACY_PROCESS));
     }
 }

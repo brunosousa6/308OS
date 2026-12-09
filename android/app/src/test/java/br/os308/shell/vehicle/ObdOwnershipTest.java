@@ -101,11 +101,12 @@ public class ObdOwnershipTest {
         assertEquals(ObdOwnership.State.OWNER, b.state());
     }
 
-    @Test public void falhaDoMecanismoSegueSemTravaEExplicita() {
+    @Test public void falhaDoMecanismoBloqueiaFailClosedEExplicita() {
         ObdOwnership o = new ObdOwnership(() -> { throw new IOException("Permission denied"); }, clock, ObdOwnership.RETRY_MS);
         assertEquals(ObdOwnership.State.UNAVAILABLE, o.state());
-        assertTrue("fail-open (comportamento de antes), mas visível", o.mayRun());
+        assertFalse("FAIL-CLOSED (antes era fail-open)", o.mayRun());
         assertTrue(o.reason().contains("indisponível"));
+        assertTrue(o.reason().contains("bloqueados"));
     }
 
     @Test public void semATravaNenhumaEscritaDeViagem() {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flavor "eval" (laboratório): receiver de REPLAY sintético da Vehicle Bridge (modo observação). NÃO existe no flavor launcher.
+     Não exportado e sem intent-filter: só o próprio app e root/system (am broadcast -n). Nenhuma permissão nova. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".BridgeReplayReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

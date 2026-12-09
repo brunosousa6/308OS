@@ -547,18 +547,21 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private boolean ownerBlocked() {
         ObdOwnership o = ownership;
         if (o == null || replay) return false;
-        if (o.mayRun()) {
+        ObdOwnership.State st = o.state();
+        if (st == ObdOwnership.State.OWNER) {
             ownerKey = null;
             return false;
         }
+        ObdCause why0 = st == ObdOwnership.State.UNAVAILABLE ? ObdCause.OWNER_LOCK_UNAVAILABLE
+                : st == ObdOwnership.State.LEGACY_PROCESS ? ObdCause.LEGACY_PROCESS : ObdCause.OTHER_INSTANCE;
         long now = clock.nowMs();
         if (ready || sockOpen) {
             ready = false;
             closeTransport();
         }
         String why = o.reason();
-        boolean changed = link.to(ObdLinkState.OTHER_INSTANCE, ObdCause.OTHER_INSTANCE, now);
-        lastInfo = info("other_instance", why, new ArrayList<String>(), new LinkedHashMap<String, String>(), ObdCause.OTHER_INSTANCE);
+        boolean changed = link.to(ObdLinkState.OTHER_INSTANCE, why0, now);
+        lastInfo = info("other_instance", why, new ArrayList<String>(), new LinkedHashMap<String, String>(), why0);
         if (changed || !why.equals(ownerKey)) {
             ownerKey = why;
             logTransition("other_instance", why);

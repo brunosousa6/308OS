@@ -47,7 +47,11 @@ public enum ObdCause {
     /** Espera depois de fechar/trocar um socket em uso (a vaga SPP da GOC precisa de tempo para ser devolvida). */
     SETTLING,
     /** Outro processo (ou outro flavor) tem a trava de dono do OBD ({@link ObdOwnership}): nada de socket nem de viagem aqui. */
-    OTHER_INSTANCE;
+    OTHER_INSTANCE,
+    /** FAIL-CLOSED: a trava de dono não pôde ser adquirida/verificada (erro do mecanismo, ex. SELinux): OBD e viagem bloqueados; retenta com recuo. */
+    OWNER_LOCK_UNAVAILABLE,
+    /** FAIL-CLOSED: processo legado do mesmo pacote (sem a trava) visto: OBD e viagem bloqueados; nunca é encerrado pelo app. */
+    LEGACY_PROCESS;
 
     public static ObdCause classify(String msg) {
         if (msg == null) return UNKNOWN;

@@ -41,6 +41,7 @@ public final class ObdReleaseReceiver extends BroadcastReceiver {
         final boolean release = ACTION_RELEASE.equals(action);
         if (!release && !ACTION_RESUME.equals(action)) return;
         final br.os308.shell.vehicle.ObdOwnership owner = br.os308.shell.vehicle.ObdOwnership.get();
+        owner.attachContext(context);
         if (release) owner.suspend();   // O-08: para OBD/viagem já; a trava só é devolvida depois de liberar o socket
         else owner.resume();
         if (VehicleApi.peek() == null) {

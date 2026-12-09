@@ -15,4 +15,9 @@ public class ObdPauseOwnerTest {
         assertEquals(ObdPause.PAUSED, ObdPause.note(ObdLinkState.CALL_ACTIVE, ObdCause.CALL_ACTIVE));
         assertNull(ObdPause.note(ObdLinkState.CONNECTED, ObdCause.UNKNOWN));
     }
+
+    @Test public void falhaDaTravaELegadoNaoViramOutraInstancia() {
+        assertEquals(ObdPause.LOCK_UNAVAILABLE, ObdPause.note(ObdLinkState.OTHER_INSTANCE, ObdCause.OWNER_LOCK_UNAVAILABLE));
+        assertEquals(ObdPause.LEGACY, ObdPause.note(ObdLinkState.OTHER_INSTANCE, ObdCause.LEGACY_PROCESS));
+    }
 }

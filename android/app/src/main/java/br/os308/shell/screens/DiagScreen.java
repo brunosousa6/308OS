@@ -33,7 +33,7 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class DiagScreen extends Screen {
     private VehicleInteractiveView top;
-    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg;
+    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg, ownerDiag, raiseDiag;
     private boolean showDefaults;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -63,6 +63,13 @@ public final class DiagScreen extends Screen {
         info.addView(ui.title("OBD-II (camadas · anel de requisições)"));
         obdDiag = ui.label("");
         info.addView(obdDiag, ui.margins(ui.matchW(), 0, 6, 0, 6));
+        info.addView(ui.title("Trava OBD (dono único · fail-closed)"));
+        ownerDiag = ui.label("");
+        info.addView(ownerDiag, ui.margins(ui.matchW(), 0, 6, 0, 12));
+        info.addView(ui.title("Raise (observação) · EXPERIMENTAL"));
+        raiseDiag = ui.label("");
+        raiseDiag.setTextSize(11);
+        info.addView(raiseDiag, ui.margins(ui.matchW(), 0, 6, 0, 12));
         LinearLayout oacts = ui.row();
         oacts.addView(ui.button("Exportar OBD (JSON)", false, v -> exportObd()), Ui.weight(1));
         info.addView(oacts, ui.matchW());
@@ -99,6 +106,16 @@ public final class DiagScreen extends Screen {
     private static Obd2VehicleProvider obdProvider() {
         for (VehicleProvider vp : VehicleApi.get().providers()) if (vp instanceof Obd2VehicleProvider) return (Obd2VehicleProvider) vp;
         return null;
+    }
+
+    /** Trava de dono do OBD/viagem (estado, causa, tentativas, última falha). Fora do gate do transporte: aparece mesmo sem adaptador. Só leitura. */
+    private void refreshOwner() {
+        ownerDiag.setText(br.os308.shell.vehicle.ObdOwnership.get().diagnostics().text());
+    }
+
+    /** Sinais da ponte em modo observação (EXPERIMENTAL; nada disto alimenta o cockpit). */
+    private void refreshRaise() {
+        raiseDiag.setText(br.os308.shell.vehicle.RaiseObservation.get().diagText());
     }
 
     /** Camadas (conectado != ao vivo) e resumo do anel, com as perdas declaradas. Nada de E/S; o JSON só é montado no botão. */
@@ -185,6 +202,8 @@ public final class DiagScreen extends Screen {
     public void onVehicle(VehicleSnapshot s) {
         refreshDump();
         refreshObd();
+        refreshOwner();
+        refreshRaise();
         // carroceria (portas/ré/luzes/sensores): snapshot do CAN mesmo com o OBD-II ativo; motor/viagem: modelo único (BoardModel)
         VehicleSnapshot b = VehicleApi.get().bodyOr(s);
         top.setBodyState(VehicleBodyState.fromSnapshot(b));

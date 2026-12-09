@@ -1,0 +1,5 @@
+# um quadro valido + um com checksum errado + lixo: os recusados sao contados
+FD093400620032003D0E
+FD093400620032003D00
+ZZ
+FD09
