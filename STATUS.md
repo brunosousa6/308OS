@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-09 noite (4) · ROM 0.4-minimo INSTALADA na central (recovery NWD, pacote assinado)
+- **Feito:** pacotes assinados (`rom/ota/`). Ensaios no Android: verify ok; gravação contra arquivo ok. Pacote 1 (teste) no recovery real ok. **Pacote 2 gravou `/system` = `4d3c356a…`, relido idêntico**, `last_install`=1, 437 s. Boot normal: `ro.308os.rom=7.1-0.4-minimo`, `/system/app/Os308Shell` presente, HOME = `br.os308.shell/.MainActivity`. Dados e apps intactos.
+- **Bugs pegos antes de gravar:** conta de 32 bits do ash (corrigido em `1f4bc96`); Git Bash convertendo `/usbhost` (trava no gerador, `033ebcb`); `printf --` do toolbox (usar `echo`).
+- **Reversão pronta:** `3_RESTAURAR_original.zip` no pendrive (original `ed8562d8…`). Mesmo caminho já provado.
+- **Estado:** instalado **e iniciado**. Ainda NÃO_TESTADO_CARRO: uso prolongado, reboot a frio, entrada no recovery pelas teclas. Pendente: parear OBD `OBDII` (PIN 1234); app vc34 continua opcional.
+- Procedimento: `docs/firmware/ROM_INSTALL_PROCEDIMENTO_2026-12-09.md`.
+
 ### 2026-12-09 noite (3) · O-01 aprovado + cópia de segurança única
 - O-01: depois de reinserir o F:, a ROM bateu (`4d3c356a…`) e os 4 APKs bateram com o SHA256SUMS. O pendrive F: foi aceito como mídia de staging.
 - Cópia de segurança autorizada pelo usuário: **1 cópia, neste PC**, em `C:\308OS_BACKUP_COPIA1`. `scripts/16_backup_copy.ps1 -Execute` copiou 108 arquivos (session_20261127_175531, boot_regions_20261130_175057, apk) e reverificou tudo por SHA-256. Limite: fica no mesmo SSD do original, então não protege contra falha do disco.

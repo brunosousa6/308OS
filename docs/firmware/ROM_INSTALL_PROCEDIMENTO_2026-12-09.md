@@ -57,6 +57,7 @@ Ordem obrigatória. Pare no primeiro desvio.
 5. **Se não iniciar**, ou se o passo 4 terminar com ERRO: entrar no recovery e usar o pacote 3.
    - Com ADB disponível: mesmo comando com `3_RESTAURAR_original.zip`.
    - Sem ADB (boot em loop): é preciso entrar no recovery pelas teclas, o que **ainda não foi provado**. Esse é o risco que sobra.
+| **Pacote 2 (instalar)** | **OK**: SHA-256 ok, gravado, `relido identico 4d3c356a…`, `last_install`=1, 437 s. Boot normal com `ro.308os.rom=7.1-0.4-minimo` e HOME = 308 OS |
 
 Notas de campo:
 - O `printf` do toolbox da central não aceita `--` e gravava só `--`: usar `echo`, e conferir com `cat` antes do reboot.
