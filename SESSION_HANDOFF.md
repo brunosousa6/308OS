@@ -2,7 +2,7 @@
 
 ## 2026-12-09 · Auditoria ROM 0.4 real: imagem conservador REPROVADO_OFFLINE; P0 corrigidos
 - Relatório: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md`. Injetor e verificador endurecidos (`rom/fsck_gate.sh`, allowlist `--recipe`, manifesto). As receitas 0.4 agora usam o vc33.
-- **Pendente (com memória livre):** `wsl -d Ubuntu -- bash /mnt/c/308OS/firmware/builds/audit_20261209/run_build.sh`. Ele gera a `minimo` vc33, roda a allowlist e o controle negativo, que deve dar exit 6. Depois, rodar `pwsh tests/test_scripts.ps1`.
+- **Feito:** `minimo` vc33 gerada (`4d3c356a…fdffc`), allowlist OK, controle negativo exit 6, cópia em `F:\308OS_STAGING\308os-7.1-0.4-minimo\`. A 1ª leitura do hash no F: divergiu: reconferir antes de usar. Flash segue bloqueado (boot/R2). Pendente: `pwsh tests/test_scripts.ps1`.
 - P1 (etapas separadas): instância única do Shell; R0 `pm disable-user` do Chrome; GPS ~200% CPU; chave Android Debug no APK de sistema.
 
 ## 2026-12-08 noite · CAMPO som+bordo: vc33 INSTALADO na central — LER PRIMEIRO

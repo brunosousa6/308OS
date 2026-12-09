@@ -88,3 +88,18 @@ O script:
 12. Áudio e AA: medir a troca AA-FM-BT.
 
 Também fica como P1: a chave **Android Debug** no APK de sistema. Trocar a chave exige reinstalação limpa; nunca re-assinar o vc33 com outra chave.
+
+## Atualização 2026-12-09 tarde · prova da `minimo` vc33 no 2 GB real (CONFIRMADO)
+
+- `inject.sh` (exit 0) gerou `firmware/builds/308os-7.1-0.4-minimo/system_308os-7.1-0.4-minimo.img`, sha256
+  `4d3c356ab3dcbfcb18c6bdefc9b18063b1222d8e6dd4e3c8416cf5c3896fdffc`. Gerou junto `.manifest.json` (boot NAO_TESTADO · R2_NAO_COMPROVADO · NAO_INSTALADO).
+- `check_images.sh --recipe minimo` (exit 0): `added=2` (`/app/Os308Shell` + apk vc33 de 11 097 982 B), `removed=0`, `changed=1` (`/build.prop`),
+  xattr_diff=0, sem_xattr=0, 2 chaves de build.prop alteradas, **allowlist=OK**. e2fsck: original tolerado (código 4), candidata limpa (código 0).
+- Controle negativo: a imagem conservador antiga, comparada com a receita minimo, saiu com **exit 6**. Pegou os 4 caminhos de `/.308os-removed`, a remoção de
+  `/app/Chrome/Chrome.apk` e o `ro.308os.rom` errado.
+- **Decisão da imagem `minimo` vc33: APROVADO_OFFLINE** (integridade e conteúdo). Isso **não libera flash**: o boot não foi testado e a R2 não foi demonstrada.
+- Cópia de staging inerte em `F:\308OS_STAGING\308os-7.1-0.4-minimo\` (pendrive FAT32 de 15,6 GB). Contém a imagem, o .sha256, o manifesto, a receita,
+  os logs, `SUMMARY.txt`, `tree_diff.txt` e `LEIA-ME.txt`. Não há `update.zip`, `nwd_update_param.xml` nem gatilho de atualização (contagem 0).
+- **Anomalia:** a 1ª leitura do SHA-256 no F: deu `128901a6…9786`. A 2ª e a 3ª deram `4d3c356a…fdffc`, igual ao original. A causa provável é uma leitura
+  instável do pendrive logo após a cópia (não verificado). **Reconferir o SHA-256 no F: imediatamente antes de qualquer uso** e trocar de pendrive se divergir de novo.
+- `pwsh tests/test_scripts.ps1`: segue NÃO CONCLUÍDO.

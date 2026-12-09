@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta); auditoria 2026-12-09: imagem 0.4 conservador REPROVADO_OFFLINE (vc23, sem proveniência); gates P0 (e2fsck, destino, allowlist, manifesto) implantados; prova da minimo vc33 pendente; gravação bloqueada (R2 não ensaiado) |
+| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta); auditoria 2026-12-09: imagem 0.4 conservador REPROVADO_OFFLINE (vc23, sem proveniência); gates P0 (e2fsck, destino, allowlist, manifesto) implantados; minimo vc33 APROVADO_OFFLINE (4d3c356a…), cópia em F:; gravação bloqueada (R2 não ensaiado) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-09 tarde · ROM 0.4-minimo vc33 gerada e verificada; cópia no pendrive F:
+- A imagem `system_308os-7.1-0.4-minimo.img` (sha `4d3c356a…fdffc`) é **APROVADO_OFFLINE**. allowlist OK; só o Shell vc33 e o build.prop mudaram; e2fsck limpo. O controle negativo saiu com exit 6. Flash segue bloqueado (boot e R2 não testados).
+- Staging inerte em `F:\308OS_STAGING\308os-7.1-0.4-minimo\`. A 1ª leitura do hash no pendrive divergiu e as 2 seguintes bateram: reconferir antes de usar.
 
 ### 2026-12-09 · Auditoria offline da ROM 0.4 real + correções P0 (branch `fix/rom-p0-audit-20261209`)
 - A imagem `system_308os-7.1-0.4-conservador.img` (c9ab8118…a2e) foi **REPROVADO_OFFLINE**. Motivos: tem o APK vc23 em vez do vc33; o build não tem manifesto nem logs; o Chrome foi desativado sem R0 em execução. e2fsck: original 4 (padding tolerado), candidata 0. Diff restrito ao Shell, build.prop e Chrome. Relatório: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md`.

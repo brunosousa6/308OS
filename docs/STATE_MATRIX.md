@@ -14,7 +14,8 @@
 | Frente | Estado | Evidência |
 |---|---|---|
 | Imagem 0.4 conservador (vc23) | 🔴 REPROVADO_OFFLINE | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
-| Injetor/verificador P0 (gate e2fsck, destino, allowlist, manifesto) | 🟡 testado em ext4 de teste (WSL); prova no 2 GB pendente | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
+| Injetor/verificador P0 (gate e2fsck, destino, allowlist, manifesto) | 🟡 testado em ext4 de teste e no 2 GB real (controle negativo exit 6) |
+| Imagem 0.4-minimo vc33 (`4d3c356a…`) | 🟣 APROVADO_OFFLINE; staging em F:; boot/R2 NÃO testados | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
 
 ## CAMPO SOM + BORDO (2026-12-08) · vc33 instalado
 | Frente | Estado | Evidência |
