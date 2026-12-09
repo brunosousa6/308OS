@@ -17,6 +17,12 @@
 
 Restaurar arquivo de `/system` por ADB root exige remount rw: proibido nesta fase e **não** é nível de recuperação.
 
+> **Reconciliação 2026-12-09 (O-10, ver `RECOVERY_READINESS.md` §6; nada foi executado na central):**
+> - **R0 medido hoje:** os 12 arquivos conferem com o manifesto (`lab-check`, rc 0, `fail: []`), mas o estado é **PARCIAL**: política D1 `sha1-origin+sha256` aceita só por execução (`-AcceptHashPolicy`, STATUS.md:707) e o padrão da ferramenta continua recusando; `double_read: false`; `copies: []`. **Causa:** não há cópia independente verificável neste PC (`C:\308OS_BACKUP_COPIA1` e `D:\308OS_BACKUP` não existem; só a cópia no mesmo SSD citada em STATUS:589). "ÍNTEGRO 12/12" (ADR-010) = arquivos conferem; "PARCIAL" = R0 completo (2 cópias independentes + D1) **não** atendido. Ambos valem; o estado de R0 é PARCIAL. Procedimento de cópia: `COPIA_INDEPENDENTE.md` + `scripts/16_backup_copy.ps1`.
+> - **Regiões de boot:** `backups/boot_regions_20261130_175057/` já existe (boot0/boot1 do eMMC = 4 MiB de zero cada, SHA-256 `bb9f8df6…3af8`; `mmcblk0_head_64MiB.img` SHA-256 `ffbebbb8…7d54`, dupla leitura igual; todos = manifesto, recalculado em 2026-12-09). boot0 (`eGON.BT0` em 0x2000/0x20000) e TOC1/U-Boot (0xC00000/0x1004000) ficam no `head_64MiB`, **fora de qualquer by-name**. Resta sem cobertura: `mmcblk0p3` (1 KiB) e `cache`/`metadata`/`private`/`UDISK`.
+> - **Gatilhos do recovery:** `/cache/update.zip`, `/cache/onlywipedata`, `/cache/otaupdateandwipedata` **não** são gatilhos de entrada (são flags gravados pelo recovery depois de agir; `update.zip` só é fallback de `--update_usb`); gatilhos reais: `command`, BCB em `misc`, `/usbhost/nwd_update_param.xml`, `--update_usb` (`CACHE_UPDATE_ZIP_RE.md` §3.3-3.4). Checar `/cache` continua útil, por outro motivo.
+> - **Chave do recovery:** `/res/keys` = módulo idêntico a `otacerts.zip` (testkey AOSP, provável); aceitação de pacote **não verificada**.
+
 Classes de fato: **confirmado** / **provável** / **não verificado**; "comprovado" = exercitado com resultado registrado; "NÃO COMPROVADO" = nunca exercitado.
 
 ## Validação automática (somente leitura)
@@ -45,15 +51,15 @@ A independência física do meio das cópias **não** é verificável pelo coman
 - **Parar quando:** ADB não responder, pacote não for o próprio, ou a ação exigir `pm uninstall` de app NWD. Não subir de nível sem autorização.
 
 ## R2 — Restaurar `system` por recovery
-- **Pré-condições:** R0 comprovado; recovery NWD acessível (tecla ADC ou `adb reboot recovery`) com ADB autorizado por USB ou console UART; `ls -la /cache` sem `update.zip`/`onlywipedata`/`otaupdateandwipedata` e nenhum pendrive ligado.
+- **Pré-condições:** R0 comprovado; recovery NWD acessível (tecla ADC ou `adb reboot recovery`) com ADB autorizado por USB ou console UART; `ls -la /cache`, `/cache/recovery/command` e BCB de `misc` sem argumentos pendentes (`--update_package`/`--wipe_data`/`--update_usb`) e nenhum pendrive ligado (os arquivos `update.zip`/`onlywipedata`/`otaupdateandwipedata` não são gatilhos de entrada, mas indicam estado anterior; reconciliado 2026-12-09).
 - **Artefatos:** `system.img` do backup (sha conferido), partições `boot`/`recovery`/`env`/`misc`/`bootloader` do backup, `ROLLBACK.md` da candidata (o `lab-check` confere que existem e batem o SHA-256).
-- **Evidência:** **NÃO COMPROVADO** — o recovery nunca foi aberto na central; a restauração nunca foi testada (RECOVERY_PLAN.md:11,60-62). **Provável** — o recovery **não tem Wi-Fi** (só `adb` por USB/console serial; RECOVERY_PLAN.md:54), logo sem porta USB OTG identificada não há acesso. **Não comprovado** — reação a `/cache/update.zip` e `/usbhost/update.zip` (apenas strings do binário; `CACHE_UPDATE_ZIP_RE.md`). **Confirmado** — o ramdisk do recovery contém `adbd`, `busybox` e `make_ext4fs`; o que não se sabe é se o PC é autorizado.
+- **Evidência:** **NÃO COMPROVADO** — o recovery nunca foi aberto na central; a restauração nunca foi testada (RECOVERY_PLAN.md:11,60-62). **Provável** — o recovery **não tem Wi-Fi** (só `adb` por USB/console serial; RECOVERY_PLAN.md:54), logo sem porta USB OTG identificada não há acesso. **Confirmado (desmontagem, 2026-12-09)** — o recovery **não** reage a `/cache/update.zip`, `onlywipedata` nem `otaupdateandwipedata` como gatilho de entrada; só a argv/XML do pendrive/BCB/`command` (`CACHE_UPDATE_ZIP_RE.md` §3.3-3.4). **Não verificado** — aceitação de pacote assinado com a testkey do `/res/keys` (módulo idêntico a `otacerts.zip`) e `insmod` de `auto_detect/disp/lcd.ko` (ausentes do ramdisk). **Confirmado** — o ramdisk do recovery contém `adbd`, `busybox` e `make_ext4fs`; o que não se sabe é se o PC é autorizado.
 - **Parar quando:** o recovery não aparecer; ADB `unauthorized`/ausente; qualquer arquivo de gatilho em `/cache`; hash do `system.img` divergir. Nada de `dd`/`fastboot flash` sem ADR, autorização e ensaio em bancada.
 
 ## R3 — Restaurar eMMC por bancada/FEL
-- **Pré-condições:** porta USB OTG ou ponto de teste localizado; `sunxi-fel ver` respondendo; ensaio prévio numa 2ª unidade K2001 ou placa de mesmo SoC; backup que inclua `mmcblk0boot0/1` e a área antes da 1ª partição.
+- **Pré-condições:** porta USB OTG ou ponto de teste localizado; `sunxi-fel ver` respondendo; ensaio prévio numa 2ª unidade K2001 ou placa de mesmo SoC; backup que inclua `mmcblk0boot0/1` e a área antes da 1ª partição (**já existe** em `backups/boot_regions_20261130_175057/`; só falta cópia independente).
 - **Artefatos:** imagens by-name do backup, `boot_regions` (scripts/11), `docs/recovery/FEL_RESEARCH.md`.
-- **Evidência:** **NÃO COMPROVADO** — FEL nunca respondeu nesta placa; OTG não identificada; cabo A–A falhou (HARDWARE.md:42,55). **Provável** — FEL é recurso da família Allwinner (USB `1f3a:efe8`). **Não verificado** — lacuna do backup: `mmcblk0boot0/1` (4 MiB cada) e `mmcblk0p3` listados em `regions_outside_by_name` com `included: false`; papel desconhecido (RECOVERY_PLAN.md:63).
+- **Evidência:** **NÃO COMPROVADO** — FEL nunca respondeu nesta placa; OTG não identificada; cabo A–A falhou (HARDWARE.md:42,55). **Provável** — FEL é recurso da família Allwinner (USB `1f3a:efe8`). **Confirmado (2026-12-09)** — `mmcblk0boot0/1` (4 MiB de zero cada) e o `head_64MiB` (boot0 `eGON.BT0`, TOC1/U-Boot, DTBs, `sunxi_mbr` `softw411`) foram lidos em 2026-11-30 e conferem com o manifesto. **Não verificado** — `mmcblk0p3` (1 KiB), `cache`/`metadata`/`private`/`UDISK`; o `lab-check` (`toolkit/recovery_lab.py`) lia só a lista antiga `regions_outside_by_name` (corrigido, ver `RECOVERY_READINESS.md` §6 #2).
 - **Parar quando:** sem FEL respondendo em bancada não existe R3. Não improvisar na unidade do carro.
 
 ## R4 — Unidade sem boot (sem recovery e sem ADB)
@@ -64,11 +70,11 @@ A independência física do meio das cópias **não** é verificável pelo coman
 
 ---
 
-## Quadro resumo (estado em 2026-12-05, offline)
+## Quadro resumo (estado em 2026-12-05, offline; linha R0 atualizada em 2026-12-09)
 
 | Nível | Estado | Base |
 |---|---|---|
-| R0 | **parcial** — arquivos íntegros; D1 pendente; 2ª cópia a confirmar com `--copy` | `lab-check` real, somente leitura |
+| R0 | **parcial** — arquivos íntegros (12/12 = manifesto, 2026-12-09); D1 só por execução; **sem cópia independente medida** (`copies: []`); `head_64MiB` só numa cópia | `lab-check` real, somente leitura |
 | R1 | **comprovado** (ADB funcionando); HOME travado sem ADB não verificado | STATUS.md (Diário 2026-12-05, CAMPO) |
 | R2 | **não comprovado** | RECOVERY_PLAN.md:11,60-62 |
 | R3 | **não comprovado** | HARDWARE.md:42,55 |

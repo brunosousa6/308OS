@@ -31,7 +31,7 @@
 | 19 | String de build com `K2001N ... 1024x600\update.zip` (nome de pacote de update) | confirmado (string em config). Aceite pela recovery via USB: **provável**, não testado | `S212101/system/config/app/Serial.ini:3` |
 | 20 | Script usa `/cache/update.zip` | confirmado (texto) | `S212101/system/bin/memtester.sh:17-19` |
 | 21 | Recovery verifica assinatura do pacote contra chaves em `/res/keys` do ramdisk; sideload não contorna essa verificação; test-keys são públicas | confirmado (doc oficial AOSP) | https://source.android.com/docs/core/ota/sign_builds (indexado, trecho "Sideloading does not bypass...") |
-| 22 | Recovery da central tem `rd/res/keys` (chave pública RSA em formato libmincrypt). Se é a chave test-keys AOSP ou a release da NWD: **não verificado** (não comparado com referência) | presença: confirmado; identidade: não verificado | `S212101/recovery/rd/res/keys` |
+| 22 | Recovery da central tem `rd/res/keys` (chave pública RSA em formato libmincrypt). Se é a chave test-keys AOSP ou a release da NWD: **[atualizado 2026-12-09]** módulo RSA-2048 **idêntico** ao de `system/etc/security/otacerts.zip` (`testkey.x509.pem`, subject Android/Mountain View, serial `936EACBE07F201DF`) = chave pública de teste do AOSP **[provável]**; não comparada com cópia de referência; **aceitação do pacote pelo recovery: não verificado** | presença: confirmado; identidade: provável (`RECOVERY_READINESS.md` §2) | `S212101/recovery/rd/res/keys` |
 | 23 | Recovery com `ro.secure=1`, `ro.adb.secure=1` e `ro.debuggable=1` (valores do default.prop) | confirmado (texto) | `S212101/recovery/rd/default.prop:4,6,8` |
 | 24 | Relatos de unbrick por USB (K2001Q, Android 10): "renomear para update.zip, colocar na raiz do pendrive, FAT32; Settings > System update/MCU update" | **não verificado** para K2001N/7.1.1. O relato avisa que o pacote de outro K2001 pode não funcionar | https://forum.xda-developers.com/t/android-10-k2001q-t3-head-unit-update.4383535/post-86286823 (snippet); drive2 (snippets) |
 | 25 | Recovery por teclado USB (Alt+PrintScreen+i) e por "Reset" | **não verificado** (modelo e firmware diferentes) | https://www.drive2.ru/ (snippets); https://media.halvacard.ru/auto/kak-obnovit-android-na-magnitole |
@@ -40,7 +40,7 @@
 | 28 | Modos "Product" e "Startup" do PhoenixCard no T3 | **não verificado** | sem fonte específica |
 | 29 | Imagem de recuperação pública de T3/K2001 com IMAGEWTY ou pacote de fábrica | **não verificado**. Nenhuma fonte encontrada | pesquisa geral |
 | 30 | `fastboot` ou `efex` no u-boot BSP da central | **não verificado**. U-Boot mainline (sunxi.rst) não cita fastboot. Bootloader não inspecionado | sunxi.rst; partição `bootloader` do backup (não lida) |
-| 31 | Código de boot do BROM pode vir da área de dados do eMMC antes da primeira partição (setor 8 KB ou 128 KB), região que o backup by-name não cobre | **provável** (sunxi.rst descreve setor 16 e setor 256 no MMC); a checagem é o primeiro setor da primeira partição em `partitions/proc_partitions.txt` versus o conteúdo do backup | sunxi.rst (seção SD card e eMMC); coleta `session_20261127_121524_full` |
+| 31 | Código de boot do BROM pode vir da área de dados do eMMC antes da primeira partição (setor 8 KB ou 128 KB), região que o backup by-name não cobre | **[atualizado 2026-12-09] confirmado no dado**: `eGON.BT0` em 0x2000 (setor 16) e 0x20000 (setor 256) dentro do `head_64MiB` (`backups/boot_regions_20261130_175057`, SHA-256 `ffbebbb8…7d54`); o by-name continua sem cobrir essa área; que a BROM **lê** dali nesta placa segue provável (sunxi.rst descreve setor 16 e setor 256 no MMC); a checagem é o primeiro setor da primeira partição em `partitions/proc_partitions.txt` versus o conteúdo do backup | sunxi.rst (seção SD card e eMMC); coleta `session_20261127_121524_full` |
 
 ## Respostas às 5 perguntas
 
@@ -48,12 +48,12 @@
 2. **Ferramentas.** sunxi-tools tem entrada R40 (ID 0x1701, confirmado). Esperado que `sunxi-fel ver` identifique o SoC como R40 (**provável**, não executado: a central está em fase offline). Um `sunxi-fel uboot` exige um SPL com parâmetros de DRAM desta placa. Não há um público, e o relato da entrada 11 mostra o problema. Portanto **não verificado**. IMAGEWTY é formato fechado. PhoenixCard/LiveSuit com T3: **não verificado**. Modos Product/Startup: **não verificado**.
 3. **Relatos de unbrick T3.** Só achados relatos de K2001Q (Android 10) e de guias genéricos de magnetola. Nenhum confirma procedimento para K2001N/7.1.1. Não há fonte que confirme gravação de partição individual sem IMAGEWTY.
 4. **u-boot BSP e serial.** Fastboot/efex no BSP da central: **não verificado**. Interrupção de autoboot por serial: **não verificado**. UART0 do R40 em PB22/PB23: **provável**. Baud e pinos físicos na placa: não verificados.
-5. **Pendrive.** O nome `update.zip` aparece como string na central (entradas 19 e 20, confirmado). Que a recovery aceita pacote assinado com test-keys: **não verificado**. Depende de qual chave está em `recovery/rd/res/keys` (entrada 22).
+5. **Pendrive.** O nome `update.zip` aparece como string na central (entradas 19 e 20, confirmado). Que a recovery aceita pacote assinado com test-keys: **não verificado**. [2026-12-09] A chave em `recovery/rd/res/keys` é a testkey (entrada 22 atualizada), mas há camadas NWD por cima da verificação AOSP (data mínima `ro.nwd.base-date.utc`, `skip_check_*`, `--security`); e `update.zip` no pendrive **não** é gatilho de entrada: o recovery exige `--update_package`/`--update_usb` vindos de `nwd_update_param.xml`, BCB ou `command` (`CACHE_UPDATE_ZIP_RE.md` §3.3-3.4).
 
 ## Lacunas críticas (para o arquiteto)
 
-- **Ambiguidade de gravação de partições:** o backup é by-name. Não cobre boot0/boot1 do eMMC nem a região bruta antes da primeira partição (entrada 31). Sem esses dados, FEL sozinho não restaura o boot. É preciso um SPL funcional para esta placa, e ele não existe publicamente (entradas 10 e 11).
-- **Identidade da chave da recovery:** entrada 22 precisa de comparação com a referência AOSP antes de qualquer afirmação sobre aceitação de pacote.
+- **Ambiguidade de gravação de partições:** o backup by-name não cobre boot0/boot1 do eMMC nem a região bruta antes da primeira partição (entrada 31). **[Atualizado 2026-12-09]** essas regiões foram lidas em 2026-11-30 (`backups/boot_regions_20261130_175057/`: boot0/boot1 = 4 MiB de zero; `head_64MiB` com boot0 `eGON.BT0` em 0x2000/0x20000, TOC1 e `sunxi_mbr` `softw411`; = manifesto); resta guardá-las em cópia independente. Ainda: FEL sozinho não restaura o boot sem SPL com DRAM da placa. É preciso um SPL funcional para esta placa, e ele não existe publicamente (entradas 10 e 11).
+- **Identidade da chave da recovery:** [2026-12-09] igual à testkey do `otacerts` do `system` (provável AOSP); falta só a comparação com cópia de referência e, sobretudo, a aceitação (Q5, sem procedimento não destrutivo).
 
 ## O que verificar fisicamente na próxima visita (sem flash, sem ADB; placa desligada salvo indicação)
 
@@ -65,20 +65,20 @@
 
 ## Checagens offline (sem ADB, só leitura do backup ou de cópia)
 
-6. Ler a partição `recovery` (cópia) com grep `-a` para confirmar a identidade da chave em `rd/res/keys` e a cadeia de assinatura. Comparar com o certificado de teste AOSP (`build/target/product/security/testkey.x509.pem`), sem extrair para o toolkit.
+6. ~~Ler a partição `recovery` (cópia) com grep `-a`~~ **[feito 2026-12-09: módulo de `/res/keys` = `otacerts` testkey; ver entrada 22]** Ler a partição `recovery` (cópia) com grep `-a` para confirmar a identidade da chave em `rd/res/keys` e a cadeia de assinatura. Comparar com o certificado de teste AOSP (`build/target/product/security/testkey.x509.pem`), sem extrair para o toolkit.
 7. Extrair do backup da partição `bootloader` (cópia, somente leitura) as strings `efex`, `fastboot`, `sprite`, `Hit any key`, `FEL`, `uboot`.
-8. Comparar o primeiro setor da primeira partição em `partitions/proc_partitions.txt` com o conteúdo do backup (entrada 31).
+8. **[feito 2026-12-09: `head_64MiB` cobre boot0/TOC1/MBR; entrada 31]** Comparar o primeiro setor da primeira partição em `partitions/proc_partitions.txt` com o conteúdo do backup (entrada 31).
 
 ## Ações com autorização (ciclo de coleta específico, não na fase offline)
 
-9. Ler boot0/boot1 do eMMC e a região bruta antes da primeira partição. Requer acesso ao sistema da central (ADB root). Isso é proibido na fase offline e precisa de autorização explícita do usuário.
+9. ~~Ler boot0/boot1 do eMMC e a região bruta antes da primeira partição.~~ **Já feito em 2026-11-30** (`backups/boot_regions_20261130_175057/`; reconciliado 2026-12-09). Resta `mmcblk0p3`. Requer acesso ao sistema da central (ADB root). Isso é proibido na fase offline e precisa de autorização explícita do usuário.
 
 ## Decisões para o arquiteto / firmware-engineer (não concluídas aqui)
 
 - Qualquer procedimento de FEL ou gravação na K2001N é **provável ou não verificado** e precisa de decisão técnica antes do uso.
 - Definir se a segunda unidade ou placa de mesmo SoC (BPI-M2U) será o ensaio em bancada, conforme RECOVERY_PLAN.md.
 - Definir se o toolkit terá leitura de `rd/res/keys` e de strings do bootloader (somente leitura).
-- Decidir se o backup precisa incluir boot0/boot1 e a região bruta do eMMC antes de qualquer experimento (entrada 31).
+- ~~Decidir se o backup precisa incluir boot0/boot1 e a região bruta do eMMC~~ já incluídos (2026-11-30); decidir apenas sobre `mmcblk0p3` e a cópia independente (entrada 31).
 
 ## Fontes consultadas
 

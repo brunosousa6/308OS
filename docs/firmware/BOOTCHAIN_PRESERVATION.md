@@ -11,7 +11,7 @@ Insumos reais (fora do Git): `backups/boot_regions_20261130_175057/mmcblk0_head_
 `BootROM → boot0 (eGON.BT0, 32 KiB, SRAM) → TOC1 "sunxi-package" com 1 item u-boot → U-Boot 2014.07 NWD → boota → kernel 3.10`.
 
 - **Layout do eMMC = layout de cartão SD sunxi**: boot0 em 0x2000 (setor 16) e cópia em 0x20000 (setor 256); TOC1 em 0xC00000 (setor 24576) e backup em 0x1004000 (setor 32800);
-  `sunxi_mbr` ("softw311") em 20 MiB = `card_boot.logical_start 0xA000` do DTB. Partições (nome/tamanho): bootloader 16, env 16, **boot 16**, nwdprivate 16, carconfig 96,
+  `sunxi_mbr` (`softw411`; **[corrigido 2026-12-09]** bytes reais `softw411` em 0x1400008, 4 cópias com passo 0x4000; o texto antigo dizia "softw311") em 20 MiB = `card_boot.logical_start 0xA000` do DTB. Partições (nome/tamanho): bootloader 16, env 16, **boot 16**, nwdprivate 16, carconfig 96,
   Reserve0 16, persistent 8, nwdconfig 32, system 2048, misc 16, **recovery 32**, cache 1120, metadata 16, private 16, alog 80, UDISK (MiB). Offsets absolutos das partições: não calculados (base de `start` não verificada).
 - **Dois U-Boot distintos** (mesmo banner `U-Boot 2014.07 (Dec 27 2022 - 15:56:28) Allwinner Technology`; mesma tabela de 78 comandos; diferem só em tabelas LCD/DTB):
   | TOC1 | item u-boot | SHA-256 do item | checksum do cabeçalho |
@@ -74,7 +74,7 @@ Risco = chance de a central não subir (A baixo … D alto). Bloqueios na taxono
 
 ## 5. Arquitetura recomendada
 
-**BootROM → boot0 original → DRAM/PMIC originais → U-Boot NWD original (inalterado) → `boota` → zImage 6.12 com DTB anexado (caminho a)**, entregue pela partição `recovery` na primeira
+**BootROM → boot0 original → DRAM/PMIC originais → U-Boot NWD original (inalterado) → `boota` → zImage 6.12 com DTB anexado (caminho a)**, entregue pela partição `recovery` (**ressalva 2026-12-09:** `flash_recovery` regrava o recovery original a cada boot normal; ver §9 item 4) na primeira
 validação (o Android vendor em `boot` fica como rede de segurança), e só depois por `boot`. Motivos: não toca boot0/DRAM/PMIC (os dois Tipo D abertos do relatório DRAM deixam de bloquear), não exige SPL, reaproveita a política PMIC real e o env.
 (d) fica como evolução (iteração sem reflash) e (c) como alternativa sem gravação **se** o hardware do slot/BROM for comprovado. Compatibilidade de firmware, reconstrução e recuperação continuam **decisão do arquiteto**.
 
@@ -108,5 +108,5 @@ validação (o Android vendor em `boot` fica como rede de segurança), e só dep
 1. **Pré**: UART0 ligada e log gravado; hashes dos backups conferidos (boot.img, env.img, bootloader.img, head 64 MiB); `verify` da imagem com o `--footprint` do build exato e `--partition-size` da partição-alvo; confirmar `recovery_key`/GPIO de entrada em recovery e a saída de emergência (efex/FEL).
 2. **B**: leituras vivas da seção 8 (sem escrita) e comparar com este documento.
 3. **Opção sem gravação**: SD0 com boot0+TOC1 (cópias) + `sunxi_mbr` com partições mínimas e a PoC em `recovery`; **antes**, provar na UART que o U-Boot não entra em *sprite*/não toca o eMMC (`sprite_gpio0`, `next_work=0`).
-4. **Opção com gravação (só após ADR)**: gravar a PoC **só na `recovery`**, ler de volta e comparar SHA-256; acionar recovery; observar UART: `Booting Android Image`, saída do `earlycon`, `/init` inerte. Critério de sucesso: linha `308OS PoC init: inert`. Reverter regravando o backup da `recovery`.
+4. **Opção com gravação (só após ADR)**: gravar a PoC **só na `recovery`** (**[reconciliado 2026-12-09]** atenção: o serviço `flash_recovery`/`install-recovery.sh` do Android regrava o `recovery` original em todo boot normal se o SHA-1 divergir, então a PoC seria sobrescrita no primeiro boot do Android; a PoC só sobrevive se o próximo boot for o próprio recovery, ou se o serviço for tratado, o que exige ADR própria), ler de volta e comparar SHA-256; acionar recovery; observar UART: `Booting Android Image`, saída do `earlycon`, `/init` inerte. Critério de sucesso: linha `308OS PoC init: inert`. Reverter regravando o backup da `recovery`.
 5. Só então: initramfs de bancada (rede/ADB), mover para `boot`, e reavaliar (d). Nunca tocar boot0/TOC1/env/MBR nesta fase.

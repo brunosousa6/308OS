@@ -205,6 +205,52 @@ class TestLabCheck(Fake):
         self.assertEqual(snapshot(self.root), before)
 
 
+class TestBootRegions(Fake):
+    """`backups/boot_regions_*` (scripts/11) ao lado do backup: head_64MiB cobre boot0/TOC1 fora do by-name."""
+
+    def make_regions(self, simulated=False, name="boot_regions_20260101_000000"):
+        d = self.root / "backups" / name
+        d.mkdir()
+        head = b"eGON.BT0" + b"\x00" * 64
+        (d / "mmcblk0_head_64MiB.img").write_bytes(head)
+        self.write_json(d / "manifest.json", {"simulated": simulated, "read_only": True, "items": [
+            {"name": "mmcblk0boot0", "status": "ok", "size": 4, "sha256": sha(b"\0\0\0\0")},
+            {"name": "mmcblk0_head_64MiB", "status": "ok", "size": len(head), "sha256": sha(head)}]})
+        return d
+
+    def r3_cover(self, r):
+        return [c for c in r["levels"]["R3"]["checks"] if "cobertas" in c["check"]][0]
+
+    def test_without_regions_dir_gap_remains(self):
+        c = self.r3_cover(self.run_check())
+        self.assertFalse(c["ok"])
+        self.assertIn("nenhum", c["detail"])
+
+    def test_verified_head_covers_boot_regions_but_not_r3(self):
+        self.make_regions()
+        r = self.run_check()
+        self.assertTrue(self.r3_cover(r)["ok"])
+        self.assertEqual(r["levels"]["R3"]["status"], "não comprovado")         # FEL continua nunca comprovado
+        self.assertFalse([c for c in r["levels"]["R3"]["checks"] if "FEL" in c["check"] and c["ok"]])
+        self.assertTrue(r["ok"], r["fail"])                                      # veredito de integridade inalterado
+
+    def test_tampered_missing_or_simulated_head_does_not_count(self):
+        d = self.make_regions()
+        (d / "mmcblk0_head_64MiB.img").write_bytes(b"eGON.BT0" + b"\x01" * 64)
+        self.assertFalse(self.r3_cover(self.run_check())["ok"])
+        (d / "mmcblk0_head_64MiB.img").unlink()
+        self.assertFalse(self.r3_cover(self.run_check())["ok"])
+        shutil.rmtree(d)
+        self.make_regions(simulated=True)
+        self.assertFalse(self.r3_cover(self.run_check())["ok"])
+
+    def test_regions_check_never_writes(self):
+        self.make_regions()
+        before = snapshot(self.root)
+        self.run_check()
+        self.assertEqual(snapshot(self.root), before)
+
+
 class TestCli(Fake):
     def run_cli(self, *args):
         buf = io.StringIO()

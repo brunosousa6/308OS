@@ -65,7 +65,9 @@ Conferido além do manifesto [C]: boot0 `eGON.BT0` em 0x2000 e 0x20000, cópias 
 **Ponto de atenção [C]:** `bootloader.img` (by-name `bootloader`) é um volume **FAT16** (`BOOTLOGO.BMP`, `FONT24.SFT`, `FONT32.SFT`, `MAGIC.BIN`, `ANDROID/`), **não** o U-Boot. boot0 e U-Boot/TOC1 ficam entre 8 KiB e ~20 MiB, **fora de qualquer partição by-name**: sua única cópia local é o `head_64MiB` (que `lab-check` não confere nem copia). Para R3 esse arquivo é tão crítico quanto o `system.img`.
 Lacuna que permanece: `mmcblk0p3` (1 KiB) e as partições `cache`, `metadata`, `private`, `UDISK` (4 das 16 by-name) não estão no backup [C].
 
-## 6. Divergências entre documentos (não editados; valor correto e evidência)
+## 6. Divergências entre documentos (valor correto e evidência)
+
+> **Reconciliado em 2026-12-09:** #1, #2 (`toolkit/recovery_lab.py` reconhece `backups/boot_regions_*`, teste em `tests/test_recovery_lab.py::TestBootRegions`), #5-#9 e a parte textual de #3/#4/#7 foram corrigidos nos documentos citados (cada um traz nota datada). **Seguem abertos:** #3 (decisão D1 é do arquiteto) e #4 (cópia independente: procedimento em `COPIA_INDEPENDENTE.md` + `scripts/16_backup_copy.ps1`, ainda não executado). A coluna "Diz" abaixo descreve o texto **antes** da correção.
 
 | # | Onde | Diz | Valor correto / evidência |
 |---|---|---|---|

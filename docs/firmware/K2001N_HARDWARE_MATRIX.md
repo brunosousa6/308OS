@@ -44,7 +44,7 @@ O ADR-011 e o rascunho `rom/a10/kernel/sun8i-t3-k2001n.dts` presumem um `script.
 | `S/kernel/config.gz` | `e218ae182df5d7db2997f26f9b3bac6ebff82c8f6266d99b4cb2970cd7330a8c` |
 | `boot/kernel` extraído (= `recovery/kernel`) | `140cdeca71abe9745c8f8b6d011192c297cf94a1ebe6f2692f003adb3ebbbca5` |
 
-**Coleta mínima somente-leitura para a próxima conexão (ADR-011 já prevê a leitura de `boot0/boot1`):**
+**Coleta mínima somente-leitura para a próxima conexão (ADR-011 já prevê a leitura de `boot0/boot1`) — [reconciliado 2026-12-09] a leitura de `boot0/boot1` e dos 64 MiB iniciais do `mmcblk0` **já foi feita em 2026-11-30** (§0.1; `backups/boot_regions_20261130_175057/`, conferida com o manifesto em 2026-12-09); o que resta nesta lista é o restante dos itens (sysfs/proc) e `mmcblk0p3`; o `dd if=` de `boot0/boot1`/32 MiB abaixo não precisa ser repetido:**
 `cat /sys/firmware/devicetree/base` (ou `/proc/device-tree`) com `find` + `hexdump`/`cat` por nó; `cat /sensors_cache/device.info` (escrito por `sw-device.ko`: chip e endereço do toque detectado); `ls /sys/bus/i2c/devices/*/name`; `cat /sys/class/graphics/fb0/modes`; `/sys/class/disp` (timings); `/proc/asound/cards`, `/proc/asound/pcm`; `/proc/bus/input/devices`; `/sys/devices/platform/sw-board-ctrl/hw_ver`; `cat /proc/iomem`, `/proc/interrupts`; `dd if=/dev/block/mmcblk0boot0` e `boot1` e os primeiros 32 MiB de `/dev/block/mmcblk0` **apenas leitura** (`if=`, nunca `of=` em dispositivo).
 
 ## 0.1 Lacuna fechada em 2026-11-30: DTB lido do eMMC

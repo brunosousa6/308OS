@@ -3,6 +3,8 @@
 Data: 2026-11-30. Escopo: análise estática SOMENTE local (sem ADB, sem a central). Nenhum código/dump saiu da máquina.
 Classificação: **[C]** confirmado (evidência direta em arquivo/endereço) · **[P]** provável (inferência sólida, parte não vista) · **[N]** não verificado.
 
+> **Nota de reconciliação 2026-12-09 (O-10):** este documento é a evidência dos pontos 6 e 9 de `RECOVERY_READINESS.md` §6. RECOVERY_PLAN e RECOVERY_CHECKLIST, que diziam que o recovery "reage" a `/cache/update.zip`/`onlywipedata`/`otaupdateandwipedata`, foram corrigidos para este §3.3-3.4. Correção própria: só `nand.ko` está no ramdisk (ver linha dos módulos no §3). A chave de `/res/keys` agora é conhecida (= testkey do `otacerts`, provável AOSP); a aceitação de pacote continua [N].
+
 ## 1. Veredito curto
 
 **Seguro condicionado**: o zip sozinho não dispara nada; abortar o ensaio se `/cache/recovery/command` tiver `--update_package`/`--wipe_data`, se o campo `recovery` do BCB não estiver zerado, se a cmdline tiver `boot_mode=` / `nwd_boot_mode` estiver em `recovery_boot`, ou se houver pendrive/cartão plugado (§7).
@@ -29,7 +31,7 @@ Ferramentas: WSL `arm-linux-gnueabihf-objdump -M force-thumb`, scripts Python lo
 ### 3.1 Como o recovery é iniciado [C]
 - `recovery/rd/init.rc:89` `service recovery /sbin/recovery` — **sem argumentos**, sem `disabled`; iniciado por `class_start default` (`init.rc:51`). Logo `argc==1` ao entrar.
 - `recovery/rd/init.rc:97-100` e `init.recovery.sun8iw11p1.rc:14-19`: com `ro.debuggable=1` (`recovery/rd/default.prop:8`) sobem `adbd` e um `console` (shell root `busybox sh`, `init.recovery…rc:7-12`).
-- Módulos carregados no recovery: `nand.ko`, `auto_detect.ko`, `disp.ko`, `lcd.ko` (`init.recovery.sun8iw11p1.rc:2-5`); `init.rc:47` só faz `ifup lo`. **Sem driver Wi-Fi** → adb TCP (`service.adb.tcp.port=5555`, default.prop:100) inalcançável; só USB-gadget (idVendor 18D1/idProduct D001, `init.rc:37-44`) [C para o init.rc; P para a consequência prática].
+- Módulos que o `init.recovery.sun8iw11p1.rc:2-5` **tenta** carregar (`insmod`): `nand.ko`, `auto_detect.ko`, `disp.ko`, `lcd.ko`. **[Corrigido 2026-12-09, `RECOVERY_READINESS.md` §3]** só `nand.ko` existe no ramdisk (`disp2` é `=y` no kernel); os outros três `insmod` falham; tela e toque no recovery: não verificado; `init.rc:47` só faz `ifup lo`. **Sem driver Wi-Fi** → adb TCP (`service.adb.tcp.port=5555`, default.prop:100) inalcançável; só USB-gadget (idVendor 18D1/idProduct D001, `init.rc:37-44`) [C para o init.rc; P para a consequência prática].
 - `ro.adb.secure`: aparece `=1` (default.prop:6) e depois `=0` (default.prop:101). Em `init` AOSP propriedades `ro.*` não são sobrescritas, então o valor efetivo provável é 1 e a chave do PC teria de estar em `/adb_keys` (não existe no rd) ou `/data/misc/adb/adb_keys` (string em 0xC18BC; /data não é montado no início) → `adb devices` pode mostrar `unauthorized` [P/N].
 - `/etc/recovery.fstab`: `/cache` ext4 by-name/cache (linha 7), `/misc` emmc by-name/misc (11), `/usbhost` vfat `sda1`/`sda` (17-18) [C]. `/usbhost` = **somente pendrive USB**.
 

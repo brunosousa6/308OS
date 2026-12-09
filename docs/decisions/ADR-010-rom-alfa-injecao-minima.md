@@ -4,7 +4,7 @@
 
 ## Contexto
 - Como app comum, o 308 OS bate num teto: não troca fonte sem o kernel NWD, não desativa componentes NWD, não força parada de processos e não corrige o GPS (ver `SESSION_HANDOFF`).
-- Não existe firmware de terceiros confiável para a K2001N (`FIRMWARE_CATALOG`). A base só pode ser o backup próprio `session_20261127_175531`, ÍNTEGRO 12/12, com uma cópia verificada em `C:\308OS_BACKUP_COPIA1`.
+- Não existe firmware de terceiros confiável para a K2001N (`FIRMWARE_CATALOG`). A base só pode ser o backup próprio `session_20261127_175531`, ÍNTEGRO 12/12, com uma cópia verificada em `C:\308OS_BACKUP_COPIA1`. *[Nota de reconciliação 2026-12-09: "ÍNTEGRO 12/12" = os 12 arquivos conferem com o manifesto (`lab-check`, rc 0); o estado de R0 é PARCIAL (D1 só por execução; nenhuma cópia independente existe hoje neste PC, `copies: []`). A decisão abaixo não muda.]*
 - O `system.img` é ext4 cru de 2 GiB, montado `ro`. O `fstab` não tem `verify`, então não há dm-verity (confirmado em `boot/rd/fstab.sun8iw11p1`). O SELinux está desativado no kernel.
 - A extração pelo 7-Zip no Windows **não preserva** dono, grupo, modo, symlinks nem xattrs (capabilities). Uma imagem reconstruída a partir dessa árvore teria o `/system` quebrado.
 
@@ -26,7 +26,7 @@
 4. **O que a priv-app ganha no 7.1:** permissões com o bit `privileged` (0x10), conferidas no `framework-res.apk` do próprio S212101 com `aapt dump xmltree` (confirmado), sem a assinatura da plataforma. Exemplos: `WRITE_SECURE_SETTINGS`, `CHANGE_COMPONENT_ENABLED_STATE`, `FORCE_STOP_PACKAGES`, `MANAGE_USB`, `MODIFY_AUDIO_ROUTING`, `REAL_GET_TASKS`, além de `android:persistent`. Não ganha o que é só `signature` (por exemplo, `INJECT_EVENTS` = 0x2, uid system). **O alfa não usa nenhuma delas:** o manifesto atual do Shell não as declara. O alfa é um ensaio do caminho gravar → voltar. Cada recurso novo entra depois, com ADR próprio, mudança no manifesto e ajuste dos testes de varredura e guarda.
 
 ## Portões antes de qualquer gravação (todos obrigatórios)
-1. Backup em 2 meios fisicamente distintos. ✅ 2026-11-30: original + cópia no SSD (`C:8OS_BACKUP_COPIA1`) + pendrive `D:8OS_BACKUP` (FAT32), ambas ÍNTEGRAS 12/12 pelo SHA-256 do manifesto.
+1. Backup em 2 meios fisicamente distintos. ✅ 2026-11-30 (**[reconciliado 2026-12-09: não verificável hoje; `C:\308OS_BACKUP_COPIA1` e `D:\308OS_BACKUP` não existem neste PC e `lab-check` retorna `copies: []`; a cópia no SSD não é meio independente; o `head_64MiB` (boot0/TOC1) não estava coberto por nenhuma cópia verificada; este portão continua NÃO cumprido, ver `docs/recovery/COPIA_INDEPENDENTE.md`]**): original + cópia no SSD (`C:\308OS_BACKUP_COPIA1`) + pendrive `D:\308OS_BACKUP` (FAT32), ambas ÍNTEGRAS 12/12 pelo SHA-256 do manifesto.
 2. Caminho de volta **testado na central, sem gravar nada**:
    - (a) `adb reboot recovery` a partir do sistema funcionando, confirmando que o recovery da NWD sobe e que `adb devices` o mostra como `recovery`, não `unauthorized` (porta USB OTG a identificar; o `ro.adb.secure` do recovery é ambíguo, ver RECOVERY_PLAN);
    - (b) achar a tecla do recovery/fastboot (`env`: `recovery_key_value` 0x10–0x13, `fastboot_key_value` 0x2–0x8; ver `RECOVERY_PLAN`).

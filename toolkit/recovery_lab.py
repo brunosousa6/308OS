@@ -49,14 +49,14 @@ LEVELS = {
     "R2": {
         "name": "Restaurar system por recovery",
         "preconditions": ["recovery NWD acessível (tecla ADC/`adb reboot recovery`) com ADB autorizado ou console UART",
-                          "R0 comprovado", "/cache sem update.zip/onlywipedata/otaupdateandwipedata e nenhum pendrive ligado"],
+                          "R0 comprovado", "/cache/recovery/command e BCB de misc sem argumentos pendentes (update.zip/onlywipedata não são gatilhos de entrada) e nenhum pendrive ligado"],
         "artifacts": ["system.img do backup (sha1/sha256 conferidos)", "partições boot/recovery/env/misc do backup",
                       "ROLLBACK.md da candidata"],
         "evidence": [
             {"class": "NÃO COMPROVADO", "fact": "o recovery nunca foi aberto na central; restauração nunca testada", "source": "docs/recovery/RECOVERY_PLAN.md:11,60-62"},
             {"class": "provável", "fact": "o recovery não tem Wi-Fi (só adb por USB / console serial): sem porta USB OTG identificada não há acesso",
              "source": "docs/recovery/RECOVERY_PLAN.md:54"},
-            {"class": "não comprovado", "fact": "reação do recovery a /cache/update.zip e /usbhost/update.zip (strings do binário; comportamento não verificado)",
+            {"class": "confirmado", "fact": "o recovery NÃO reage a /cache/update.zip, onlywipedata nem otaupdateandwipedata como gatilho de entrada (desmontagem, 2026-12-09); gatilhos = argumentos (command, BCB, nwd_update_param.xml, --update_usb); aceitação de pacote assinado: não verificada",
              "source": "docs/recovery/RECOVERY_PLAN.md:55,62; docs/recovery/CACHE_UPDATE_ZIP_RE.md"}],
         "stop": "recovery não aparecer, ADB `unauthorized`/ausente, ou qualquer arquivo de gatilho em /cache: parar; nada de dd/flash sem ADR e sem ensaio em bancada.",
     },
@@ -68,7 +68,7 @@ LEVELS = {
         "evidence": [
             {"class": "NÃO COMPROVADO", "fact": "FEL nunca respondeu nesta placa; porta OTG não identificada; cabo A-A falhou", "source": "docs/hardware/HARDWARE.md:42,55; docs/recovery/RECOVERY_PLAN.md:12"},
             {"class": "provável", "fact": "FEL é recurso da família Allwinner (USB 1f3a:efe8)", "source": "docs/recovery/FEL_RESEARCH.md"},
-            {"class": "não verificado", "fact": "lacuna do backup: boot0/boot1 do eMMC não cobertos por by-name", "source": "docs/recovery/RECOVERY_PLAN.md:63"}],
+            {"class": "não verificado", "fact": "boot0/boot1 do eMMC e head 64 MiB (boot0/TOC1) não estão no by-name, mas foram lidos em 2026-11-30 (backups/boot_regions_*); resta mmcblk0p3 e cópia independente", "source": "docs/recovery/RECOVERY_READINESS.md §5-6"}],
         "stop": "sem FEL respondendo em bancada, não há R3. Não improvisar com a unidade do carro.",
     },
     "R4": {
@@ -262,6 +262,38 @@ def check_candidate(cdir: Path, backup_system_sha: str | None) -> dict:
     return out
 
 
+BOOT_REGIONS_HEAD = "mmcblk0_head_64MiB"
+
+
+def check_boot_regions(bdir: Path) -> dict:
+    """Procura `boot_regions_*` ao lado do backup (scripts/11): a cobertura só vale se o manifesto for real/somente-leitura,
+    o item `mmcblk0_head_64MiB` (boot0 eGON.BT0 em 0x2000/0x20000 e TOC1/U-Boot, fora de qualquer by-name) existir com
+    tamanho e SHA-256 conferidos. Só lê."""
+    out = {"covered": False, "dir": None, "detail": "nenhum backups/boot_regions_* ao lado do backup"}
+    parent = bdir.parent
+    if not parent.is_dir():
+        return out
+    for d in sorted(parent.glob("boot_regions_*"), reverse=True):
+        m, err = _load_json(d / "manifest.json")
+        if m is None:
+            out["detail"] = f"{d.name}: manifesto ilegível ({err})"
+            continue
+        if m.get("simulated") or m.get("simulated") is None:
+            out["detail"] = f"{d.name}: manifesto simulado ou sem a marca simulated=false (não conta)"
+            continue
+        items = {it.get("name"): it for it in m.get("items", []) if isinstance(it, dict)}
+        it = items.get(BOOT_REGIONS_HEAD)
+        f = d / f"{BOOT_REGIONS_HEAD}.img"
+        if not it or it.get("status") != "ok" or not f.is_file():
+            out["detail"] = f"{d.name}: item {BOOT_REGIONS_HEAD} ausente, sem status ok ou sem arquivo"
+            continue
+        if f.stat().st_size != it.get("size") or _sha256(f) != str(it.get("sha256", "")).lower():
+            out["detail"] = f"{d.name}: {BOOT_REGIONS_HEAD} diverge do manifesto (tamanho/SHA-256)"
+            continue
+        return {"covered": True, "dir": d.name, "detail": f"{d.name}: {BOOT_REGIONS_HEAD} conferido (tamanho + SHA-256)"}
+    return out
+
+
 def lab_check(backup_dir: str | Path, candidate_dir: str | Path | None = None, copies: list[str | Path] | tuple = ()) -> dict:
     """Só lê. Devolve o relatório R0–R4. `fail` = algum artefato presente está corrompido/diverge (exit 1)."""
     bdir = Path(backup_dir)
@@ -307,8 +339,10 @@ def lab_check(backup_dir: str | Path, candidate_dir: str | Path | None = None, c
         _chk(f"artefato {n} do backup: arquivo, tamanho e SHA-256 conferem", have[n], "" if n in b.get("items", {}) else "ausente no backup") for n in R2_ITEMS] + [
         _chk("ROLLBACK.md da candidata presente", cand.get("rollback_present"), "")]}
     boot_regions = any(isinstance(r, dict) and r.get("boot_like") and r.get("included") for r in b.get("regions_outside_by_name", []))         or any("boot0" in k or "boot1" in k for k in b.get("items", {}))
+    br = check_boot_regions(bdir)
+    boot_regions = boot_regions or br["covered"]
     levels["R3"] = {"status": "não comprovado", "checks": [
-        _chk("regiões fora do by-name (mmcblk0boot0/1, setores 16/256) cobertas", boot_regions, "lacuna conhecida (RECOVERY_PLAN.md:63)" if not boot_regions else ""),
+        _chk("regiões fora do by-name (mmcblk0boot0/1, setores 16/256) cobertas", boot_regions, ("lacuna conhecida (RECOVERY_PLAN.md:63); " + br["detail"]) if not boot_regions else (br["detail"] if br["covered"] else "")),
         _chk("FEL respondendo em bancada", False, "nunca comprovado")]}
     levels["R4"] = {"status": "não comprovado", "checks": [_chk("procedimento conhecido e testado", False, "inexistente")]}
     for k, lv in levels.items():

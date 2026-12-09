@@ -5,7 +5,7 @@ Estratégia escolhida: **D agora → A após recuperação comprovada → C em p
 ## ROM "308 OS 7.1" (estratégia A)
 | Etapa | Ação | Ferramenta | Status |
 |---|---|---|---|
-| 1 | Base = backup B3 da própria central | scripts/07, toolkit fw | ✅ `session_20261127_175531` ÍNTEGRO 12/12 + cópia verificada (2026-11-30) |
+| 1 | Base = backup B3 da própria central | scripts/07, toolkit fw | 🟡 `session_20261127_175531`: 12/12 arquivos = manifesto (`lab-check` 2026-12-09, rc 0) = "ÍNTEGRO"; **R0 PARCIAL** (D1 só por execução; cópia verificada de 2026-11-30 ficou no mesmo SSD e hoje **não há cópia independente medida**, `copies: []`; ver `docs/recovery/RECOVERY_READINESS.md` §6 #3-4 e `COPIA_INDEPENDENTE.md`) |
 | 2 | Identificar formato (ext4 raw/sparse, IMAGEWTY, NAND) | `toolkit fw identify` | pronto (parsers testados com sintéticos) |
 | 3 | Extrair `system` (7-Zip/WSL) para `firmware/extracted/` | 7-Zip / debugfs | ✅ `firmware/extracted/S212101/{system,boot,recovery}` (só para revisão: 7-Zip perde dono/modo/symlinks) |
 | 4 | Receita JSON (apps, bootanimation, props, branding) | `toolkit rom validate/plan/apply` | ✅ implementado |
@@ -13,7 +13,7 @@ Estratégia escolhida: **D agora → A após recuperação comprovada → C em p
 | 6 | 308 Shell como `priv-app` HOME (7.1 não tem whitelist XML de privapp: toda priv-app recebe as permissões privilegiadas) | `rom/308os-7.1-alpha.json` | ✅ receita validada e aplicada na cópia de trabalho (diff: 1 arquivo + 2 linhas) |
 | 7 | Imagem candidata por **injeção** `debugfs -w` numa cópia do `system.img` original, não por reconstrução (ADR-010) | `rom/inject_alpha.sh` (WSL/Linux) | ✅ imagem candidata gerada e verificada em 2026-11-30 (`firmware/builds/system_308os-7.1-alpha.img`, SHA-256 `7293c38a…`); **não gravada** |
 | 8 | Reempacotar IMAGEWTY ou pacote de atualização | OpenixCard / formato NWD | ⛔ bloqueado (IMAGEWTY: inspeção apenas) |
-| 9 | Assinatura: build test-keys (o dispositivo aceita test-keys; manter coerência) | apksigner/signapk | planejado |
+| 9 | Assinatura: build test-keys (**[reconciliado 2026-12-09]** a chave de `/res/keys` do recovery = módulo idêntico ao `otacerts.zip` testkey do `system` [provável: testkey AOSP]; a **aceitação** de pacote assinado por ela é **não verificada**; manter coerência de build) | apksigner/signapk | planejado |
 | 10 | Validação: `fw compare`, `recovery.check_compat`, boot em bancada | toolkit | planejado |
 
 ## Laboratório de ROM (E7) — fixtures artificiais
@@ -92,7 +92,7 @@ tocar `system/framework/`, destinos fora da raiz (`..`), setuid/setgid e `remove
 
 ## Fatos novos que condicionam o plano (coleta real session_20261127_121524_full)
 - eMMC `mmcblk0` com `mmcblk0boot0`/`mmcblk0boot1` (4 MiB cada) e `mmcblk0p3` de 1 KiB (provável contêiner estendido): `partitions/proc_partitions.txt:6,21-22` (confirmado).
-  As áreas boot0/boot1 do eMMC **não** aparecem no by-name: cobertura no backup e papel (boot0 Allwinner?) **não verificados**.
+  As áreas boot0/boot1 do eMMC **não** aparecem no by-name. **[Reconciliado 2026-12-09]** lidas em 2026-11-30 (`backups/boot_regions_20261130_175057/`): boot0/boot1 = 4 MiB de zero cada; o boot0 Allwinner real (`eGON.BT0` em 0x2000/0x20000) e o TOC1/U-Boot (0xC00000/0x1004000) estão no `head_64MiB` (SHA-256 `ffbebbb8…7d54`, dupla leitura igual, = manifesto). Resta `mmcblk0p3`.
 - by-name com 16 partições (`boot` p6 16 MiB, `recovery` p14 32 MiB, `system` p12 2 GiB): `partitions/byname.txt`, `kernel/cmdline.txt` (confirmado).
 - `carconfig` (p8) montada **rw** em `/nwdappconfig` (ext4): `partitions/mounts.txt:15` (confirmado). Fora de qualquer receita/overlay: nenhum caminho de `/nwdappconfig` é alvo.
 - Kernel 3.10.65 **sem SELinux compilado** (`kernel/config.gz:3368` `# CONFIG_SECURITY is not set`, sem linhas SELINUX) e SELinux `Disabled` (`kernel/selinux.txt:1`, `hardware/getprop.txt:177`) — confirmado. Contextos SELinux/`add_service`
@@ -111,6 +111,6 @@ O BootOverlay do app reproduz o mesmo visual.
 ## Achados do system real S212101 (2026-11-30, análise offline)
 - **GPS (causa provável da lentidão):** a `libhardware.so` da NWD escolhe o driver de GPS pela propriedade `persist.sys.nwd.gps-hw.version`, que na central vale `zkwAT6558R` (getprop coletado). O driver `lib/hw/gps.zkwAT6558R.so` cria a "GPS NATIVE THREAD" e lê `/dev/ttyS2`; é a thread que consumiu ~200% de CPU no `system_server`. Fatos: strings da `.so` e da `libhardware` (confirmado). Laço por falta de dado na serial: **não verificado**.
   - Candidatas (cada uma com ADR e teste próprios): (a) testar com a Localização desligada (sem ROM); (b) apontar a propriedade para outro driver presente (`gps.4752`, `gps.47531`, `gps.hxxtUC62XX`, `gps.td1030`, `gps.zs1011`), o que exige saber qual chip está na placa; (c) desativar `GPS_Monitor_VP2.9.8` se for ele quem mantém as requisições.
-- **Serviços do boot (`init*.rc`):** `startgps` (`check_and_start_gps.sh`, laço de 5 s que reinicia `gps-daemon`/`gps-daemon31` nas placas 0x20/0x31; na nossa, `sys.nwd.gps-hw.version=0x40` → dorme), `didisrv` (root), `cmdservice` (`command.sh`), `iptables.sh`, `copyfinsky.sh`, `z-link5.sh`, `flash_recovery` (`install-recovery.sh`: **pode regravar o recovery a partir do system**; manter intacto no alfa).
+- **Serviços do boot (`init*.rc`):** `startgps` (`check_and_start_gps.sh`, laço de 5 s que reinicia `gps-daemon`/`gps-daemon31` nas placas 0x20/0x31; na nossa, `sys.nwd.gps-hw.version=0x40` → dorme), `didisrv` (root), `cmdservice` (`command.sh`), `iptables.sh`, `copyfinsky.sh`, `z-link5.sh`, `flash_recovery` (`install-recovery.sh`: **pode regravar o recovery a partir do system**: confirmado 2026-12-09 — `applypatch -c` em `recovery:18006016:f5a3dcef…cf5d` a cada boot normal, regrava se o SHA-1 divergir; manter intacto no alfa).
 - **Espaço:** 1,3 GB usados de 2 GiB. Maiores: Chrome 140 MB, YouTube 97 MB, GmsCore 82 MB, Phonesky 57 MB, WebView 47 MB. GMS e Play ficam (o Headunit Reloaded veio da Play Store; licença não verificada). Chrome e YouTube são candidatos a debloat **só com a sua decisão**.
 - **HOME:** `persist.nwd.launcher.default=com.android.launcher` no `build.prop`; o valor que você escolheu nos ajustes vive em `/data` e prevalece.
