@@ -49,12 +49,12 @@ FIXTURE = r'''
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 W="$(mktemp -d /tmp/t308e2e.XXXXXX)"
-mkdir -p "$W"/{src,orig,origpad,out,apk,shim,files}
+mkdir -p "$W"/{src,orig,origpad,out,apk,shim,files,ctmp,cache}
 cd "$W/src"
 mkdir -p app/Bluetooth app/Chrome priv-app/Settings bin etc "etc/odd name" lib/hw framework
 printf 'apk-bt\n' > app/Bluetooth/Bluetooth.apk; printf 'apk-chrome\n' > app/Chrome/Chrome.apk; printf 'apk-settings\n' > priv-app/Settings/Settings.apk
 printf 'ro.build.version.release=7.1.1\nro.product.model=T3\nro.sample=1\n' > build.prop
-printf 'sh\n' > bin/sh; printf 'toolbox\n' > bin/toolbox; printf 'didisrv\n' > bin/didisrv
+printf 'sh\n' > bin/sh; ln -s toolbox bin/ls; printf 'toolbox\n' > bin/toolbox; printf 'didisrv\n' > bin/didisrv
 printf 'fw-res\n' > framework/framework-res.apk; printf 'gps\n' > lib/hw/gps.zkwAT6558R.so
 printf '127.0.0.1 localhost\n' > etc/hosts; printf 'x\n' > "etc/odd name/file.txt"
 head -c 6000 /dev/urandom > "$W/apk/Os308Shell.apk"; printf '0.0.0.0 ads.example\n' > "$W/files/hosts"
@@ -81,9 +81,9 @@ def recipe(name, imgpath, mandir, extra):
     json.dump({"items": {"system": {"sha256": s}}}, open(f"{mandir}/manifest.json", "w"))
     ops = [
         {"op": "add_app", "name": "Os308Shell", "priv": False, "package": "br.os308.shell", "src": apk, "sha256": sha(apk),
-         "versionCode": 23, "versionName": "0.6.2-alpha", "signer_sha256": "ab" * 32, "meta": {"mode": "0644", "uid": 0, "gid": 0}},
+         "versionCode": 23, "versionName": "0.6.2-alpha", "minSdk": 25, "signer_sha256": "ab" * 32, "meta": {"mode": "0644", "uid": 0, "gid": 0}},
         {"op": "set_prop", "key": "persist.nwd.launcher.default", "value": "br.os308.shell"},
-        {"op": "set_prop", "key": "ro.308os.rom", "value": "t-e2e"},
+        {"op": "set_prop", "key": "ro.308os.rom", "value": "7.1-0.0-teste"},
     ] + extra
     json.dump({"name": name, "image": {"orig_sha256": s, "output": "system_t.img"}, "operations": ops}, open(f"{W}/{name}.json", "w"), indent=1)
 recipe("recipe", img, f"{W}/orig", [])
@@ -91,6 +91,10 @@ recipe("recipe_full", img, f"{W}/orig", [
     {"op": "remove_app", "package": "com.android.chrome", "apk_path": "system/app/Chrome/Chrome.apk", "mode": "disable", "evidence": "fixture", "reversal": "fixture"},
     {"op": "add_file", "src": f"{W}/files/hosts", "to": "system/etc/hosts", "sha256": sha(f"{W}/files/hosts"), "meta": {"mode": "0644", "uid": 0, "gid": 0}},
 ])
+# medição FIXTURE do APK (INJECT_APK_MEASURE=fixture:<json>; o APK da fixture é lixo aleatório, não é APK real)
+MEAS = {"package": "br.os308.shell", "versionCode": 23, "versionName": "0.6.2-alpha", "minSdk": 25, "signer_count": 1,
+        "signer_sha256": "ab" * 32, "home_activity": "br.os308.shell.MainActivity"}
+json.dump(MEAS, open(f"{W}/measure_ok.json", "w"))
 # variante do original com o aviso tolerado do e2fsck (padding do bitmap de inodes não preenchido)
 shutil.copy(img, f"{W}/origpad/system.img")
 bm = [l for l in subprocess.run(["dumpe2fs", img], capture_output=True, text=True).stdout.splitlines() if "Inode bitmap at" in l][0]
@@ -146,7 +150,8 @@ class E2EBase(unittest.TestCase):
             wsl(f"rm -rf {shlex.quote(cls.W)}")
 
     def sh(self, body: str, **kw):
-        pre = f"W={shlex.quote(self.W)}\nROOT={shlex.quote(ROOT_WSL)}\nexport PYTHONDONTWRITEBYTECODE=1\n"
+        pre = (f"W={shlex.quote(self.W)}\nROOT={shlex.quote(ROOT_WSL)}\nexport PYTHONDONTWRITEBYTECODE=1\n"
+               'export INJECT_APK_MEASURE="fixture:$W/measure_ok.json" CONTENT_CACHE_DIR="$W/cache" CONTENT_TMPDIR="$W/ctmp"\n')
         return wsl(pre + body, **kw)
 
     def inject(self, out, recipe="recipe", orig="orig", env="", extra_root=True):
@@ -335,6 +340,10 @@ class TestInjectLimpezaEGates(E2EBase):
         self.assertEqual(len(man["recipe"]["sha256"]), 64)
         self.assertEqual(man["apk"]["package"], "br.os308.shell")
         self.assertEqual((man["apk"]["versionCode"], man["apk"]["versionName"], man["apk"]["signer_sha256"]), (23, "0.6.2-alpha", "ab" * 32))
+        self.assertEqual(man["apk"]["minSdk"], 25)                       # O-03: valores MEDIDOS (aqui vindos da fixture, marcada como não real)
+        self.assertEqual(man["apk"]["measurement"]["real"], False)
+        self.assertIn("fixture", man["apk"]["measurement"]["tool"])
+        self.assertEqual(man["apk"]["measurement"]["compare"], "OK")
         self.assertEqual([o["op"] for o in man["operations"]], ["add_app", "set_prop", "set_prop"])
         self.assertEqual(man["inject_optional"], [])
         self.assertIn("debugfs", man["tools"]["debugfs"])
@@ -346,8 +355,12 @@ class TestInjectLimpezaEGates(E2EBase):
         self.assertEqual((man["boot_status"], man["recovery_status"], man["field_status"]), ("NAO_TESTADO", "R2_NAO_COMPROVADO", "NAO_INSTALADO"))
         c = self.sh('bash "$ROOT/rom/check_images.sh" "$W/orig/system.img" "$W/out/ok.img" "$W/rep_ok" --recipe "$W/recipe.json"')
         self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
-        self.assertIn("allowlist=OK", self.cat('"$W/rep_ok/SUMMARY.txt"'))
+        summ = self.cat('"$W/rep_ok/SUMMARY.txt"')
+        self.assertIn("allowlist=OK content=OK", summ)
+        self.assertTrue(summ.rstrip().endswith("APROVAVEL=SIM"), summ)
         self.assertFalse(self.exists('"$W/rep_ok/ALLOWLIST_VIOLATIONS.txt"'))
+        self.assertTrue(self.exists('"$W/rep_ok/content_manifest_cand.tsv"'))
+        self.assertEqual(self.sh('ls -A "$W/ctmp" | wc -l').stdout.strip(), "0")      # rdump apagado ao fim
 
     def test_original_com_aviso_tolerado_passa_e_fica_no_manifesto(self):
         r = self.inject('"$W/out/pad.img"', recipe="recipe_pad", orig="origpad")
@@ -368,11 +381,72 @@ class TestInjectLimpezaEGates(E2EBase):
         self.assertIn("/.308os-removed/app/Chrome/Chrome.apk", self.cat('"$W/rep_full/tree_diff.txt"'))
 
 
+class TestInjectApkMedido(E2EBase):
+    """O-03: o APK é MEDIDO e comparado com a receita ANTES de qualquer cópia; divergência => 3; sem ferramenta => 2."""
+
+    def meas(self, name, **over):
+        d = {"package": "br.os308.shell", "versionCode": 23, "versionName": "0.6.2-alpha", "minSdk": 25, "signer_count": 1,
+             "signer_sha256": "ab" * 32, "home_activity": "br.os308.shell.MainActivity"}
+        d.update(over)
+        self.sh(f'printf %s {shlex.quote(json.dumps(d))} > "$W/m_{name}.json"')
+        return f'INJECT_APK_MEASURE="fixture:$W/m_{name}.json"'
+
+    def recusa(self, name, frag, **over):
+        r = self.inject(f'"$W/out/{name}.img"', env=self.meas(name, **over))
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn(frag, r.stderr)
+        for suf in ("", ".part", ".sha256", ".manifest.json"):
+            self.assertFalse(self.exists(f'"$W/out/{name}.img{suf}"'), suf)
+
+    def test_versioncode_falso_na_receita_e_recusado(self):          # SHA do APK confere, mas o versionCode medido difere da receita (23)
+        self.recusa("vc", "versionCode", versionCode=99)
+
+    def test_versionname_signer_minsdk_package_home_divergentes_sao_recusados(self):
+        self.recusa("vn", "versionName", versionName="9.9")
+        self.recusa("sg", "signer_sha256", signer_sha256="cd" * 32)
+        self.recusa("sdk", "minSdk", minSdk=26)
+        self.recusa("pk", "package", package="com.evil.shell")
+        self.recusa("hm", "HOME", home_activity=None)
+        self.recusa("s2", "signatários", signer_count=2, signer_sha256=None)
+
+    def test_apk_medido_tambem_recusa_em_dry_run(self):
+        r = self.inject('"$W/out/dr.img"', env="DRY_RUN=1 " + self.meas("dr", versionCode=1))
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+
+    def test_sem_ferramenta_de_medicao_falha_fechada_com_2(self):
+        r = self.inject('"$W/out/nt.img"', env="unset INJECT_APK_MEASURE; DRY_RUN=1 INJECT_APKSIGNER_JAR=/nao/existe.jar")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("INDISPONIVEL", r.stderr)
+        self.assertFalse(self.exists('"$W/out/nt.img.part"'))
+
+    def test_fixture_so_vale_com_out_root_de_teste_ou_dry_run(self):
+        r = self.sh('env -u INJECT_OUT_ROOT -u DRY_RUN INJECT_APK_MEASURE="fixture:$W/measure_ok.json" python3 "$ROOT/rom/apk_measure.py" '
+                    '--apk "$W/apk/Os308Shell.apk" --recipe "$W/recipe.json" --root "$ROOT" --out "$W/mm.json"')
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertFalse(self.exists('"$W/mm.json"'))
+
+    def test_medicao_real_do_apk_do_repositorio_via_interop(self):
+        apk = ROOT / "backups" / "apk" / "33_launcher_1ab4e749d71c.apk"
+        rec = ROOT / "rom" / "308os-7.1-0.4-minimo.json"
+        if not apk.exists():
+            self.skipTest("APK real (backups/apk) ausente nesta máquina")
+        r = self.sh(f'env -u INJECT_APK_MEASURE python3 "$ROOT/rom/apk_measure.py" --apk "$ROOT/backups/apk/{apk.name}" --recipe "$ROOT/rom/{rec.name}" --root "$ROOT" --out "$W/real.json"')
+        if r.returncode == 2:
+            self.skipTest("apksigner/java indisponível no WSL: " + r.stderr[-200:])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        m = json.loads(self.cat('"$W/real.json"'))
+        self.assertTrue(m["real"])
+        self.assertEqual((m["package"], m["versionCode"], m["versionName"], m["minSdk"]), ("br.os308.shell", 33, "0.8.3-alpha", 25))
+        self.assertEqual(m["signer_sha256"], "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681")
+        self.assertIn("apksigner", m["tool"])
+
+
 class TestCheckImagesAdversarial(E2EBase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         r = wsl(f'W={shlex.quote(cls.W)}\nROOT={shlex.quote(ROOT_WSL)}\nexport PYTHONDONTWRITEBYTECODE=1\n'
+                'export INJECT_APK_MEASURE="fixture:$W/measure_ok.json"\n'
                 'INJECT_OUT_ROOT="$W/out" bash "$ROOT/rom/inject.sh" "$W/recipe.json" "$W/orig/system.img" "$W/out/base.img" "$ROOT"')
         if r.returncode != 0:
             raise unittest.SkipTest("inject.sh da fixture falhou: " + r.stdout[-300:] + r.stderr[-300:])
@@ -430,13 +504,90 @@ class TestCheckImagesAdversarial(E2EBase):
         self.mut("extra2", "write @H /etc/evil.conf")
         r = self.check('"$W/extra2.img"', "extra2", recipe=False)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("INFORMATIVO", self.cat('"$W/rep_extra2/SUMMARY.txt"'))
+        summ = self.cat('"$W/rep_extra2/SUMMARY.txt"')
+        self.assertIn("allowlist=NAO_AVALIADA content=NAO_AVALIADO", summ)
+        self.assertTrue(summ.rstrip().endswith("APROVAVEL=NAO"), summ)
+        self.assertFalse(self.exists('"$W/rep_extra2/content_manifest_cand.tsv"'))     # sem receita não há rdump
         self.sh('cp "$W/out/base.img" "$W/ln2.img"; debugfs -w -R "set_inode_field /bin/sh links_count 5" "$W/ln2.img" >/dev/null 2>&1')
         r = self.check('"$W/ln2.img"', "ln2", recipe=False)
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertTrue(self.exists('"$W/rep_ln2/SUMMARY.txt"'))          # relatórios mantidos
         self.assertTrue(self.exists('"$W/rep_ln2/tree_diff.txt"'))
         self.assertIn("ref count", self.cat('"$W/rep_ln2/e2fsck_cand_issues.txt"'))
+
+    # ---------- O-02: gate de CONTEÚDO (hash por caminho) ----------
+    def block_of(self, img, path):
+        r = self.sh(f'debugfs -R "bmap {path} 0" "$W/{img}.img" 2>/dev/null')
+        self.assertRegex(r.stdout.strip(), r"^[0-9]+$", r.stdout + r.stderr)
+        return int(r.stdout.strip())
+
+    def test_conteudo_alterado_no_bloco_com_mesmo_tamanho_e_pego(self):
+        """bytes trocados IN-PLACE (mesmo tamanho/inode/modo/xattr): a árvore não vê; o hash vê (exit 6)."""
+        self.sh('cp "$W/out/base.img" "$W/blk.img"')
+        blk = self.block_of("blk", "/bin/sh")
+        r = self.sh(f'python3 - <<"PY"\nf = open("$W/blk.img".replace("$W", "{self.W}"), "r+b")\nf.seek({blk} * 4096); f.write(b"XX"); f.close()\nPY')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.check('"$W/blk.img"', "blk")
+        self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+        v = self.violations("blk")
+        self.assertIn("CONTEUDO DIFERENTE: /bin/sh", v)
+        self.assertNotIn("ALTERADA fora da allowlist: /bin/sh", v)          # metadado idêntico: só o gate de conteúdo pega
+        summ = self.cat('"$W/rep_blk/SUMMARY.txt"')
+        self.assertIn("content=VIOLADO", summ)
+        self.assertTrue(summ.rstrip().endswith("APROVAVEL=NAO"), summ)
+
+    def test_conteudo_build_prop_so_comentario_e_pego(self):
+        self.sh('cp "$W/out/base.img" "$W/cm.img"; debugfs -R "dump /build.prop $W/bpc" "$W/cm.img" >/dev/null 2>&1; printf "# comentario plantado\\n" >> "$W/bpc"; '
+                'printf "rm /build.prop\\nwrite $W/bpc /build.prop\\nset_inode_field /build.prop mode 0100644\\nea_set -f $W/ctx /build.prop security.selinux\\n" > "$W/cm.cmds"; '
+                'debugfs -w -f "$W/cm.cmds" "$W/cm.img" >/dev/null 2>&1')
+        r = self.check('"$W/cm.img"', "cm")
+        self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+        v = self.violations("cm")
+        self.assertIn("CONTEUDO DIFERENTE: /build.prop", v)
+        self.assertNotIn("build.prop: chaves alteradas", v)                 # as chaves não mudaram: só o conteúdo exato denuncia
+
+    def test_symlink_com_alvo_trocado_de_mesmo_tamanho_e_pego(self):
+        self.mut("sym", "rm /bin/ls\nsymlink /bin/ls xoolbox")
+        r = self.check('"$W/sym.img"', "sym")
+        self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+        self.assertIn("CONTEUDO DIFERENTE: /bin/ls", self.violations("sym"))
+        self.assertIn("'l', 'xoolbox'", self.violations("sym"))
+
+    def test_manifesto_do_original_em_cache_e_recalculado_se_invalido(self):
+        sha = self.sh('sha256sum "$W/orig/system.img" | cut -d" " -f1').stdout.strip()
+        self.check('"$W/out/base.img"', "c1")
+        self.assertTrue(self.exists(f'"$W/cache/{sha}.tsv"'))
+        self.assertEqual(self.sh(f'head -1 "$W/cache/{sha}.tsv"').stdout.strip(), "# 308os-content-manifest/1 orig_sha256=" + sha)
+        r = self.check('"$W/out/base.img"', "c2")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("original=cache", self.cat('"$W/rep_c2/SUMMARY.txt"'))
+        self.sh(f'sed -i "1s/.*/# 308os-content-manifest\\/1 orig_sha256={"0" * 64}/" "$W/cache/{sha}.tsv"')      # cache de OUTRA imagem
+        r = self.check('"$W/out/base.img"', "c3")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("original=calculado", self.cat('"$W/rep_c3/SUMMARY.txt"'))
+        self.assertEqual(self.sh(f'head -1 "$W/cache/{sha}.tsv"').stdout.strip(), "# 308os-content-manifest/1 orig_sha256=" + sha)
+
+    def test_cache_adulterado_com_cabecalho_certo_mas_incompleto_e_recalculado(self):
+        sha = self.sh('sha256sum "$W/orig/system.img" | cut -d" " -f1').stdout.strip()
+        self.sh(f'head -3 "$W/cache/{sha}.tsv" > "$W/cache/x" ; mv "$W/cache/x" "$W/cache/{sha}.tsv"')       # só 2 entradas
+        r = self.check('"$W/out/base.img"', "c4")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("original=calculado", self.cat('"$W/rep_c4/SUMMARY.txt"'))
+
+    def test_espaco_insuficiente_sai_5_com_mensagem_e_sem_restos(self):
+        r = self.sh('CONTENT_RESERVE_MB=100000000 bash "$ROOT/rom/check_images.sh" "$W/orig/system.img" "$W/out/base.img" "$W/rep_sp" --recipe "$W/recipe.json"')
+        self.assertEqual(r.returncode, 5, r.stdout + r.stderr)
+        self.assertIn("espaco insuficiente", r.stderr)
+        summ = self.cat('"$W/rep_sp/SUMMARY.txt"')
+        self.assertIn("content=NAO_AVALIADO", summ)
+        self.assertTrue(summ.rstrip().endswith("APROVAVEL=NAO"), summ)
+        self.assertEqual(self.sh('ls -A "$W/ctmp" | wc -l').stdout.strip(), "0")
+
+    def test_content_tmpdir_em_mnt_e_recusado(self):
+        r = self.sh('CONTENT_TMPDIR=/mnt/c/Windows/Temp bash "$ROOT/rom/check_images.sh" "$W/orig/system.img" "$W/out/base.img" "$W/rep_mnt" --recipe "$W/recipe.json"')
+        self.assertEqual(r.returncode, 5, r.stdout + r.stderr)
+        self.assertIn("/mnt", r.stderr)
+        self.assertIn("content=NAO_AVALIADO", self.cat('"$W/rep_mnt/SUMMARY.txt"'))
 
     def test_candidata_ilegivel_sai_7_e_mantem_relatorios(self):
         self.sh('cp "$W/out/base.img" "$W/sb2.img"; dd if=/dev/zero of="$W/sb2.img" bs=1024 seek=1 count=1 conv=notrunc 2>/dev/null')

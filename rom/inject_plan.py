@@ -14,6 +14,11 @@ import sys
 
 SUPPORTED = {"add_app", "set_prop", "remove_app", "add_file"}
 BAD_PROPS = ("ro.product.", "ro.build.fingerprint", "ro.hardware", "ro.board.")
+# set_prop: allowlist ESTRITA (O-04). Qualquer outra chave é recusada; BAD_PROPS fica só para a mensagem mais clara.
+PROP_HOME = "persist.nwd.launcher.default"        # valor = pacote do add_app (único launcher padrão permitido)
+PROP_ROM = "ro.308os.rom"                         # rótulo da ROM
+PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
+PROP_ROM_RE = re.compile(r"^7\.1-[0-9.]+(-[a-z]+)?$")
 # add_file só pode escrever nestes prefixos (relativos à imagem); nunca binários, framework, boot, recovery
 FILE_PREFIXES = ("etc/",)
 RECOVERY = ("bin/install-recovery.sh", "recovery-from-boot.p", "etc/recovery-resource.dat")
@@ -45,16 +50,19 @@ def _img_path(rel, field):
 
 
 def plan(recipe_path, root, work, optional=()):
-    d = json.load(open(recipe_path, encoding="utf-8"))
+    with open(recipe_path, encoding="utf-8") as fh:
+        d = json.load(fh)
     ops = d["operations"]
     sys.path.insert(0, root)
     from toolkit import rombuilder  # guarda de pacotes protegidos
-    extra = ()
+    # FALHA FECHADA: sem o conjunto de essenciais do toolkit a guarda de remove_app ficaria incompleta (antes: `except: pass`).
     try:
         from toolkit import romprofiles
         extra = romprofiles.essential_set([])
-    except Exception:
-        pass
+    except Exception as ex:  # noqa: BLE001
+        raise SystemExit(f"toolkit.romprofiles indisponível ({type(ex).__name__}: {ex}); recusando (falha fechada, sem guarda de essenciais)")
+    if not extra:
+        raise SystemExit("toolkit.romprofiles.essential_set devolveu conjunto vazio; recusando (falha fechada)")
     chk = rombuilder.essential_checklist(d, extra)
     if not chk["ok"]:
         raise SystemExit("checklist de essenciais falhou: " + "; ".join(chk["errors"]))
@@ -67,18 +75,35 @@ def plan(recipe_path, root, work, optional=()):
     for k in ("name", "sha256", "package"):
         if not a.get(k):
             raise SystemExit(f"add_app sem '{k}'")
+    if not PKG_RE.fullmatch(str(a["package"])):
+        raise SystemExit(f"add_app: nome de pacote inválido: {a['package']!r}")
     meta = a.get("meta", {})
     if int(meta.get("uid", 0)) != 0 or int(meta.get("gid", 0)) != 0:
         raise SystemExit("uid/gid do APK devem ser 0 nesta receita")
     props, removes, files, skipped = [], [], [], []
+    seen_keys = set()
     for o in ops:
         k = o.get("op")
         if k not in SUPPORTED:
             raise SystemExit(f"operação não suportada por inject.sh: {k}")
         if k == "set_prop":
-            if o["key"].startswith(BAD_PROPS):
-                raise SystemExit(f"set_prop recusado (identidade do aparelho): {o['key']}")
-            props.append((o["key"], o["value"]))
+            key, val = o.get("key"), o.get("value")
+            if not isinstance(key, str) or not isinstance(val, str):
+                raise SystemExit(f"set_prop: key/value devem ser texto: {key!r}={val!r}")
+            if key.startswith(BAD_PROPS):
+                raise SystemExit(f"set_prop recusado (identidade do aparelho): {key}")
+            if key in seen_keys:
+                raise SystemExit(f"set_prop duplicado: {key}")
+            seen_keys.add(key)
+            if key == PROP_HOME:
+                if val != a["package"]:
+                    raise SystemExit(f"set_prop {PROP_HOME} deve valer o pacote do add_app ({a['package']}), não {val!r}")
+            elif key == PROP_ROM:
+                if not PROP_ROM_RE.fullmatch(val):
+                    raise SystemExit(f"set_prop {PROP_ROM}={val!r} fora do padrão ^7\\.1-[0-9.]+-[a-z]+$")
+            else:
+                raise SystemExit(f"set_prop recusado (fora da allowlist: só {PROP_HOME} e {PROP_ROM}): {key}")
+            props.append((key, val))
         elif k == "remove_app":
             pkg = o.get("package")
             if not pkg or pkg in protected:

@@ -21,7 +21,11 @@
 # Gate e2fsck: rom/fsck_gate.sh (original: só o aviso de padding tolerado; candidata: nada fora do conjunto do original).
 # Limpeza: trap EXIT remove "$OUT.part" e os sidecars se o script sair antes do mv final; após o mv nada é removido.
 # Sidecars de sucesso: <saida>.sha256 e <saida>.manifest.json (boot/recuperação/campo sempre NAO_TESTADO/R2_NAO_COMPROVADO/NAO_INSTALADO).
-# Códigos de saída: 2 recusa de destino/ferramenta/uso · 3 receita/original/gate do original · 4 candidata reprovada (inclui gate)
+# APK medido (O-03, rom/apk_measure.py): package/versionCode/versionName/minSdk=25/categoria HOME (toolkit.apkinspect) e signer_sha256
+#   (apksigner verify --print-certs) são MEDIDOS e comparados com o add_app da receita; o manifesto grava os valores medidos + a
+#   ferramenta. Sem ferramenta => exit 2. Escape só p/ testes: INJECT_APK_MEASURE=fixture:<json> (exige INJECT_OUT_ROOT ou DRY_RUN=1).
+# Códigos de saída: 2 recusa de destino/ferramenta/uso (inclui apksigner indisponível) · 3 receita/original/gate do original/APK medido
+#   diverge da receita · 4 candidata reprovada (inclui gate)
 #   · 5 debugfs · 7 e2fsck falhou operacionalmente (código fora de 0/4, imagem ilegível) · 130/143 INT/TERM.
 set -euo pipefail
 
@@ -125,6 +129,12 @@ echo "[0] APK da receita"
 cp -- "$APK_SRC" "$WORK/apk.bin"      # o debugfs lê esta cópia (sem espaços no caminho; sha conferido sobre ela)
 [ "$(sha_of "$WORK/apk.bin")" = "$APK_SHA" ] || { echo "SHA-256 do APK não confere com a receita" >&2; exit 3; }
 echo "APK $APK_PKG ok ($APK_SHA) -> $DEST_APK"
+# [0b] O-03: o manifesto NUNCA copia versionCode/versionName/signer da receita; mede o APK (já conferido por SHA-256 acima) e
+# compara. Ferramenta ausente => exit 2 (falha fechada); divergência => exit 3. Tudo antes de qualquer cópia/escrita da imagem.
+echo "[0b] medindo o APK (rom/apk_measure.py: manifest + apksigner) e comparando com a receita"
+MEAS_RC=0
+python3 "$SCRIPT_DIR/apk_measure.py" --apk "$WORK/apk.bin" --recipe "$RECIPE" --root "$ROOT" --out "$WORK/apk_measure.json" || MEAS_RC=$?
+[ "$MEAS_RC" = 0 ] || { echo "recusado: medição do APK falhou ou diverge da receita (código $MEAS_RC)" >&2; exit "$MEAS_RC"; }
 
 echo "[1] conferindo o original pelo manifesto E pela receita"
 MAN_SHA="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["items"]["system"]["sha256"])' "$(dirname "$ORIG")/manifest.json")"
@@ -305,6 +315,8 @@ E = os.environ
 w = E["M_WORK"]
 recipe = json.load(open(E["M_RECIPE"], encoding="utf-8"))
 app = next(o for o in recipe["operations"] if o.get("op") == "add_app")
+meas = json.load(open(os.path.join(w, "apk_measure.json"), encoding="utf-8"))
+assert meas.get("compare") == "OK" and meas.get("package") == app.get("package")
 def tsv(name):
     p = os.path.join(w, name)
     return [l.rstrip("\n").split("\t") for l in open(p, encoding="utf-8")] if os.path.exists(p) and os.path.getsize(p) else []
@@ -323,9 +335,12 @@ man = {
     "recipe": {"path": E["M_RECIPE"], "sha256": E["M_RECIPE_SHA"], "name": recipe.get("name"),
                "image_output": (recipe.get("image") or {}).get("output")},
     "git_commit": E["M_GIT"] or None,
-    "apk": {"sha256": E["M_APK_SHA"], "package": app.get("package"), "versionCode": app.get("versionCode"),
-            "versionName": app.get("versionName"), "signer_sha256": app.get("signer_sha256"),
-            "src": E["M_APK_SRC"], "dest": E["M_DEST_APK"]},
+    # valores MEDIDOS (apk_measure.py); a receita só entra como "recipe_declared" para comparação
+    "apk": {"sha256": E["M_APK_SHA"], "package": meas.get("package"), "versionCode": meas.get("versionCode"),
+            "versionName": meas.get("versionName"), "minSdk": meas.get("minSdk"), "home_activity": meas.get("home_activity"),
+            "signer_sha256": meas.get("signer_sha256"), "src": E["M_APK_SRC"], "dest": E["M_DEST_APK"],
+            "measurement": {"real": meas.get("real"), "tool": meas.get("tool"), "compare": meas.get("compare"),
+                            "recipe_declared": meas.get("recipe_declared")}},
     "operations": ops,
     "inject_optional": [x for x in E["M_OPTIONAL"].split(",") if x],
     "tools": {"debugfs": E["M_DEBUGFS_V"], "e2fsck": E["M_E2FSCK_V"]},
