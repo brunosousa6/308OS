@@ -28,8 +28,8 @@
     },
     "gate": "decisão do arquiteto 2026-12-06: /system/app (ADR-010 emenda); priv-app só como opção explícita"
   },
-  "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
-  "_comment": "Perfil experimental da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. APK = vc33 0.8.3-alpha (HOME aprovado em campo 2026-12-08); o versionCode do APK do system vira piso de versão.",
+  "_label": "RECEITA OFFLINE — NÃO INSTALADA, NÃO TESTADA NO CARRO, FLASH BLOQUEADO (estado da imagem: docs/reviews/APPROVAL_OFFLINE_0.4-minimo.md)",
+  "_comment": "Perfil experimental da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). rom/inject.sh aceita add_app/set_prop/remove_app(disable)/add_file (ADR-017); só 'minimo' tem imagem aprovada offline. APK = vc33 0.8.3-alpha (HOME aprovado em campo 2026-12-08); o versionCode do APK do system vira piso de versão.",
   "image": {
     "orig_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
     "orig_manifest": "backups/session_20261127_175531/manifest.json",
@@ -82,7 +82,7 @@
       "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:167; docs/firmware/ROM71_DEPENDENCY_MAP.md:20; firmware/extracted/S212101/system/framework/framework-res.apk!res/xml/config_webview_packages.xml:0 | declarado como não usado pelo usuário + risco baixo no grafo; só referências de catálogo do fabricante (FactorySettingManager/SourceConstant), sem bind/broadcast/iface/uid",
       "risk": "baixo",
       "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
-      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+      "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"
     },
     {
       "op": "remove_app",
@@ -93,7 +93,7 @@
       "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:135; docs/firmware/ROM71_DEPENDENCY_MAP.md:38 | referência/broadcast NÃO-catálogo de essencial(is): br.os308.shell, com.bt.bc03, com.nwd.android.phone, com.nwd.backcar, com.nwd.bt.music, com.nwd.can.setting, com.nwd.radio, com.nwd.radio.service; exige análise e teste na central",
       "risk": "médio",
       "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
-      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+      "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"
     },
     {
       "op": "remove_app",
@@ -104,7 +104,7 @@
       "evidence": "diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
       "risk": "médio",
       "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
-      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+      "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"
     },
     {
       "op": "remove_app",
@@ -115,7 +115,7 @@
       "evidence": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:15; diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:18; diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
       "risk": "médio",
       "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
-      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+      "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"
     },
     {
       "op": "remove_app",
@@ -126,7 +126,7 @@
       "evidence": "diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:16; diagnostics/session_20261127_175531/vendor_files/nwdappconfig/app/Carkit_Uninstall.ini:17; diagnostics/session_20261129_122525/nwd/ps.txt:0 | sem declaração de não-uso do usuário (só a lista do fabricante); risco médio no grafo; FEATURE_SWITCH desta central não coletado (a exclusão pelo fabricante é provável, não confirmada)",
       "risk": "médio",
       "reversal": "imagem: remove_app mode=disable preserva o APK na imagem; volta regravando a imagem anterior (R2, não comprovado) — antes: teste em tempo de execução com `pm disable-user`/`pm enable` na central (Tipo B, só com autorização)",
-      "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"
+      "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"
     },
     {
       "op": "add_file",

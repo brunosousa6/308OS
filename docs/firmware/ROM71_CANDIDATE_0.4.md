@@ -1,5 +1,8 @@
 # ROM 7.1 candidata 0.4 — fechamento (2026-12-06)
 
+> **HISTÓRICO (2026-12-09).** Estado atual: a imagem `0.4-minimo` vc33 (`4d3c356a…`) está PASSOU_OFFLINE / NÃO_TESTADO_CARRO / BLOQUEADO_FLASH, e a `conservador` vc23 (`c9ab8118…`) foi REPROVADA. Fonte única: [APPROVAL_OFFLINE](../reviews/APPROVAL_OFFLINE_0.4-minimo.md) e [auditoria](../reviews/ROM_AUDIT_REAL_2026-12-09.md). Os valores abaixo (vc19/vc23, "imagem não gerada") estão desatualizados.
+
+
 **CANDIDATA OFFLINE — IMAGEM NÃO GERADA (dry-run), NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO.** Detalhes dos perfis: `ROM71_CANDIDATE_0.4_PLAN.md`.
 
 ## O que tem

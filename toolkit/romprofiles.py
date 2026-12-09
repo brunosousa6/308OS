@@ -409,7 +409,7 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
         it = items[p]
         ops.append({"op": "remove_app", "package": p, "apk_path": it["apk_path"], "mode": "disable", "profile": it["perfil"],
                     "evidence": "; ".join(f"{e['fonte']}:{e['linha']}" for e in it["evidencia"][:3]) + f" | {it['motivo']}",
-                    "risk": it["risco"], "reversal": it["reversao"], "gate": "NÃO APLICAR sem ADR + decisão do arquiteto; inject.sh não suporta remove_app"})
+                    "risk": it["risco"], "reversal": it["reversao"], "gate": "ADR-017 permite construir; NÃO promover sem R0 em campo (pm disable-user reversível, medição PSS antes/depois) — auditoria 2026-12-09 item 9"})
         inv[p] = it["apk_path"]
     if report["perfis"][profile]["privacidade"]:
         ops.append({"op": "add_file", "src": HOSTS_OVERLAY, "to": "system/etc/hosts", "optional": True, "id": "privacy:hosts", "sha256": hosts_sha,
@@ -437,9 +437,9 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
                          "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"},
             "gate": "decisão do arquiteto 2026-12-06: /system/app (ADR-010 emenda); priv-app só como opção explícita",
         },
-        "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
+        "_label": "RECEITA OFFLINE — NÃO INSTALADA, NÃO TESTADA NO CARRO, FLASH BLOQUEADO (estado da imagem: docs/reviews/APPROVAL_OFFLINE_0.4-minimo.md)",
         "_comment": f"Perfil {profile} da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). "
-                    "Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. "
+                    "rom/inject.sh aceita add_app/set_prop/remove_app(disable)/add_file (ADR-017); só 'minimo' tem imagem aprovada offline. "
                     "APK = vc33 0.8.3-alpha (HOME aprovado em campo 2026-12-08); o versionCode do APK do system vira piso de versão.",
         "image": {"orig_sha256": base["image"]["orig_sha256"], "orig_manifest": base["image"]["orig_manifest"],
                   "build_dir": f"firmware/builds/308os-7.1-0.4-{profile}", "output": f"system_308os-7.1-0.4-{profile}.img"},

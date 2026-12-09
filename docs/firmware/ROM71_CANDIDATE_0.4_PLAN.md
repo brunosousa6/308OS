@@ -1,5 +1,8 @@
 # ROM 7.1 candidata 0.4 — plano de perfis (mínimo / conservador / experimental)
 
+> **HISTÓRICO (2026-12-09).** Estado atual: a imagem `0.4-minimo` vc33 (`4d3c356a…`) está PASSOU_OFFLINE / NÃO_TESTADO_CARRO / BLOQUEADO_FLASH, e a `conservador` vc23 (`c9ab8118…`) foi REPROVADA. Fonte única: [APPROVAL_OFFLINE](../reviews/APPROVAL_OFFLINE_0.4-minimo.md) e [auditoria](../reviews/ROM_AUDIT_REAL_2026-12-09.md). Os valores abaixo (vc19/vc23, "imagem não gerada") estão desatualizados.
+
+
 **CANDIDATA OFFLINE — NENHUMA INSTALAÇÃO AUTORIZADA, NENHUMA IMAGEM GERADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO.**
 Marco D parcial, Frente B, 2026-12-06. Só planejamento: receitas JSON + relatório. Nada foi aplicado, removido ou desativado; nenhum APK foi tocado; nenhuma conexão com a central.
 Ferramenta: `python -m toolkit rom-profiles [--write] [--md|--json] [--strict-weak]` (**a geração sempre grava `rom/overlay/hosts_308os-0.4`**, artefato textual determinístico do dry-run; `--write` grava o resto) (`toolkit/romprofiles.py`, testes `tests/test_romprofiles.py`, 21 casos). Saída determinística (mesmos hashes em duas execuções).
