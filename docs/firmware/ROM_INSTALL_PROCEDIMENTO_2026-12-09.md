@@ -5,9 +5,9 @@ Pacotes: `rom/ota/` (update-binary + build_ota). Pendrive na central = `/usbhost
 
 | Pacote (`/usbhost/308OS_STAGING/ota/`) | Modo | Imagem conferida | SHA-256 do zip |
 |---|---|---|---|
-| `1_TESTE_nao_grava.zip` | verify (não grava) | 0.4-minimo `4d3c356a…` | `b0be0219…120c` |
-| `2_INSTALAR_rom_0.4_minimo.zip` | write | 0.4-minimo `4d3c356a…` | `c92a9802…4ee9` |
-| `3_RESTAURAR_original.zip` | write | original `ed8562d8…` | `45e64c74…681a` |
+| `1_TESTE_nao_grava.zip` | verify (não grava) | 0.4-minimo `4d3c356a…` | `997608b1…f800` |
+| `2_INSTALAR_rom_0.4_minimo.zip` | write | 0.4-minimo `4d3c356a…` | `544b835c…a46e` |
+| `3_RESTAURAR_original.zip` | write | original `ed8562d8…` | `dc0b6198…1aff` |
 
 ## Fatos que sustentam o método
 
@@ -26,7 +26,9 @@ Todos foram lidos da central em 2026-12-09, sem escrever nada.
 | Ensaio | Resultado |
 |---|---|
 | E-A: verify com o busybox do recovery | 1ª rodada: achou o bug de conta em 32 bits (`-2147483648`) e **não gravou nada**. Corrigido em `1f4bc96`. 2ª rodada: partição 4194304 setores ok, SHA-256 ok em 2m05s, **TESTE OK** |
-| E-B: caminho de gravação (`dd` + releitura) num **arquivo** em `/data/local/tmp` | Pendente. Precisa da central conectada |
+| E-B: caminho de gravação (`dd` + releitura) num **arquivo** em `/data/local/tmp` | OK: gravado e relido idêntico (8m24s). Arquivo apagado |
+| Pacote 1 no recovery real, 1ª rodada | Assinatura aceita, checagens NWD ok, script executado. Parou em `imagem nao encontrada`: o Git Bash tinha convertido `/usbhost` em `C:/Program Files/Git/usbhost`. Nada gravado. O gerador agora recusa caminhos fora de `/usbhost/` |
+| Pacote 1 no recovery real, 2ª rodada | **TESTE OK**: assinatura verificada, partição ok, SHA-256 da imagem ok em ~2 min, `last_install` = 1, voltou ao Android sozinho |
 
 ## Passos na central
 
@@ -40,7 +42,7 @@ Ordem obrigatória. Pare no primeiro desvio.
    - central alimentada (motor ligado ou carregador).
 3. **Pacote 1 (teste):**
    ```
-   adb shell 'mkdir -p /cache/recovery; printf -- "--update_package=/usbhost/308OS_STAGING/ota/1_TESTE_nao_grava.zip\n--locale=en_US\n" > /cache/recovery/command; sync'
+   adb shell 'mkdir -p /cache/recovery; echo "--update_package=/usbhost/308OS_STAGING/ota/1_TESTE_nao_grava.zip" > /cache/recovery/command; echo "--locale=en_US" >> /cache/recovery/command; sync; cat /cache/recovery/command'
    adb shell reboot recovery
    ```
    Esperado: a tela do recovery mostra "Verifying…", depois "TESTE OK", e o Android volta sozinho.
@@ -55,3 +57,8 @@ Ordem obrigatória. Pare no primeiro desvio.
 5. **Se não iniciar**, ou se o passo 4 terminar com ERRO: entrar no recovery e usar o pacote 3.
    - Com ADB disponível: mesmo comando com `3_RESTAURAR_original.zip`.
    - Sem ADB (boot em loop): é preciso entrar no recovery pelas teclas, o que **ainda não foi provado**. Esse é o risco que sobra.
+
+Notas de campo:
+- O `printf` do toolbox da central não aceita `--` e gravava só `--`: usar `echo`, e conferir com `cat` antes do reboot.
+- `/data/local/tmp` é limpo a cada boot.
+- O IP da central muda entre redes: confirmar antes de conectar.

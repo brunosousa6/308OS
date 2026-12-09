@@ -114,6 +114,8 @@ def main():
     a = ap.parse_args()
     if a.mode not in ("verify", "write"):
         raise SystemExit("mode inválido")
+    if not re.fullmatch(r"/usbhost/[A-Za-z0-9_./-]+\.img", a.img_usb) or ".." in a.img_usb:
+        raise SystemExit(f"--img-usb deve ser caminho do recovery /usbhost/...img (recebido {a.img_usb!r}; Git Bash converte /caminhos: use MSYS_NO_PATHCONV=1)")
     if not re.fullmatch(r"[0-9a-f]{64}", a.sha256):
         raise SystemExit("sha256 inválido")
     bp = open(a.build_prop, "rb").read()
