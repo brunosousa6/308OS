@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-09 · Auditoria offline da ROM 0.4 real + correções P0 (branch `fix/rom-p0-audit-20261209`)
+- A imagem `system_308os-7.1-0.4-conservador.img` (c9ab8118…a2e) foi **REPROVADO_OFFLINE**. Motivos: tem o APK vc23 em vez do vc33; o build não tem manifesto nem logs; o Chrome foi desativado sem R0 em execução. e2fsck: original 4 (padding tolerado), candidata 0. Diff restrito ao Shell, build.prop e Chrome. Relatório: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md`.
+- Correções P0:
+  - novo `rom/fsck_gate.sh`, gate real que não aceita o código como limpo;
+  - `inject.sh`: proteção do destino, trap do `.part` e manifesto de build com status NAO_TESTADO;
+  - `check_images.sh`: sai ≠0, com allowlist por receita (exit 6);
+  - receitas 0.4 regeneradas pelo gerador com o vc33.
+- Testes: 84 ROM direcionados OK (34 e2e em WSL). Pendentes: a prova da `minimo` vc33 no 2 GB e `tests/test_scripts.ps1`, os dois encerrados pelo sistema por falta de memória. Flash continua bloqueado (R2 não demonstrado).
+
 ### 2026-12-08 18:05 · Campo: vc33 instalado, bordo em movimento, som parcial
 - **Instalado:** Eval vc31→vc33 e Launcher vc27→vc33 (HOME) via `scripts/14_deploy_apk.ps1` (novo, auditável), após `PrepareUpdateReceiver`. Mesma assinatura, sem apagar dados.
 - **Órfão vc27 confirmado:** sobreviveu à atualização, disputava o ELM e o `mytrips.db` e gravava viagens em dobro (duas viagens com o mesmo início, de manhã e à tarde). Encerrado com `kill` só nesse PID, com autorização do proprietário.

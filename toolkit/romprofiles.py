@@ -85,8 +85,14 @@ FOLDER_NAMES ={"com.nwd.360perview": "pasta system/app/com.nwd.360perview; o pac
 NO_PROCESS_NOTE ={"fonte": D_PS, "linha": 0, "grau": "confirmado",
                    "nota": "nenhum processo deste pacote na captura de 175 linhas de 2026-11-29: remover não libera RAM medida"}
 # Assinante medido com `apksigner verify --print-certs` (build-tools 36.0.0, 2026-12-06), somente leitura. APK não listado = herdado da 0.3.
+# vc23 (482694…) e vc33 (1ab4e749…, HOME aprovado em campo 2026-12-08) medidos em 2026-12-09 (auditoria ROM). Chave = Android Debug.
 MEASURED_SIGNERS = {"23aa1e2542c16304ff74d0e20ce84165ee1d33716bd8bb7f46215854cd755cae":
+                    "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+                    "482694394cbfaecd17b89e1d1c7f34a25b7d642a62447365484ceaad9316b766":
+                    "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+                    "1ab4e749d71c44c0414a81fa86ed1b900198bb8ba1979b9a1e4c715ea03e7fe6":
                     "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681"}
+SHELL_APK_DEFAULT = "backups/apk/33_launcher_1ab4e749d71c.apk"   # 0.8.3-alpha vc33, flavor launcher (HOME), PASSOU_CAMPO 2026-12-08
 WEBVIEW_XML = "res/xml/config_webview_packages.xml"
 PRIVACY_ITEMS = [
     {"id": "privacy:nwdcloud", "host": "www.nwdcloud.com", "pacote": "com.nwd.can.setting",
@@ -434,7 +440,7 @@ def make_recipe(profile: str, report: dict, base: dict, shell: dict, inputs: dic
         "_label": "RECEITA CANDIDATA OFFLINE — NÃO INSTALADA, NÃO VALIDADA EM HARDWARE, FLASH BLOQUEADO, IMAGEM NÃO GERADA",
         "_comment": f"Perfil {profile} da ROM 0.4 gerado por toolkit/romprofiles.py (python -m toolkit rom-profiles). "
                     "Só 'minimo' é aceito por rom/inject.sh; remove_app/add_file exigem estender o construtor sob ADR. "
-                    "APK = provisório até o 0.5.7 consolidado (o versionCode do APK do system vira piso de versão).",
+                    "APK = vc33 0.8.3-alpha (HOME aprovado em campo 2026-12-08); o versionCode do APK do system vira piso de versão.",
         "image": {"orig_sha256": base["image"]["orig_sha256"], "orig_manifest": base["image"]["orig_manifest"],
                   "build_dir": f"firmware/builds/308os-7.1-0.4-{profile}", "output": f"system_308os-7.1-0.4-{profile}.img"},
         "inventory": inv, "operations": ops, "inputs_sha256": inputs,
@@ -509,7 +515,7 @@ def load_graph(root: Path, graph_json: str | None = None) -> tuple[nwddeps.Graph
                        [str(e / "system/lib")], known)
 
 
-def generate(root: Path = ROOT, shell_apk: str = "backups/apk/19_launcher_23aa1e2542c1.apk", strict_weak: bool = False,
+def generate(root: Path = ROOT, shell_apk: str = SHELL_APK_DEFAULT, strict_weak: bool = False,
              graph: tuple | None = None, rom_index: dict | None = None) -> dict:
     """Relatório + receitas (dict). Única escrita: o overlay de hosts (artefato textual determinístico, necessário ao dry-run do rombuilder)."""
     from . import apkinspect
@@ -533,7 +539,7 @@ def generate(root: Path = ROOT, shell_apk: str = "backups/apk/19_launcher_23aa1e
     measured = MEASURED_SIGNERS.get(apk_sha)
     shell = {"src": shell_apk, "sha256": apk_sha, "versionCode": man.get("versionCode"), "versionName": man.get("versionName"),
              "signer_sha256": measured or old_add.get("signer_sha256"),
-             "signer_note": "medido: apksigner verify --print-certs (build-tools 36.0.0) em 2026-12-06" if measured
+             "signer_note": "medido: apksigner verify --print-certs (build-tools 36.0.0); certificado Android Debug" if measured
              else "HERDADO da 0.3, NÃO reconferido neste APK"}
     hosts_src = root / D_ROM / "system/etc/hosts"
     hosts_orig = hosts_src.read_text(encoding="utf-8", errors="replace") if hosts_src.is_file() else "127.0.0.1       localhost\n::1             ip6-localhost\n"

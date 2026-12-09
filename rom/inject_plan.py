@@ -29,6 +29,11 @@ def _sha(p):
     return h.hexdigest()
 
 
+def _shq(v):
+    """Aspas simples POSIX (seguro para `source` no bash; o repr() do Python podia gerar \\ e $ interpretáveis)."""
+    return "'" + str(v).replace("'", "'\\''") + "'"
+
+
 def _img_path(rel, field):
     q = str(rel).replace("\\", "/").lstrip("/")
     if not q.startswith("system/"):
@@ -110,9 +115,9 @@ def plan(recipe_path, root, work, optional=()):
         raise SystemExit("caminhos duplicados entre add_file/remove_app")
     os.makedirs(work, exist_ok=True)
     with open(os.path.join(work, "recipe.env"), "w") as f:
-        f.write("APK_SRC=%r\nAPK_SHA=%r\nAPK_NAME=%r\nAPK_PKG=%r\nAPK_PRIV=%r\nAPK_MODE=%r\nORIG_SHA=%r\n" % (
+        f.write("APK_SRC=%s\nAPK_SHA=%s\nAPK_NAME=%s\nAPK_PKG=%s\nAPK_PRIV=%s\nAPK_MODE=%s\nORIG_SHA=%s\n" % tuple(map(_shq, (
             src, a["sha256"], a["name"], a["package"], "1" if a.get("priv") else "0",
-            str(meta.get("mode", "0644")), d["image"]["orig_sha256"]))
+            str(meta.get("mode", "0644")), d["image"]["orig_sha256"]))))
     with open(os.path.join(work, "props.tsv"), "w") as f:
         for k, v in props:
             f.write(f"{k}\t{v}\n")

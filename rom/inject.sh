@@ -13,23 +13,93 @@
 #   * modo do diretório calculado com o bit de tipo correto (040000|permissões);
 #   * destino app|priv-app vem da receita; modelo de metadados é um irmão do mesmo diretório;
 #   * recusa se o pacote já existir em /app ou /priv-app.
+# Proteção do destino (P0, aplicada antes de qualquer leitura/escrita, inclusive em DRY_RUN):
+#   * a saída é canonicalizada (realpath -m) e PRECISA ficar sob <raiz>/firmware/builds/ (raiz = 4º argumento);
+#   * recusa: saída/.part symlink, saída = mesmo arquivo do original, caminhos sob backups/, /dev, /proc, /sys,
+#     saída existente (exceto DRY_RUN), .part existente (sempre), diretório/arquivo especial, sidecars existentes;
+#   * INJECT_OUT_ROOT=<dir> troca a raiz aprovada SÓ PARA TESTES (as proibições de backups/ e /dev|/proc|/sys continuam).
+# Gate e2fsck: rom/fsck_gate.sh (original: só o aviso de padding tolerado; candidata: nada fora do conjunto do original).
+# Limpeza: trap EXIT remove "$OUT.part" e os sidecars se o script sair antes do mv final; após o mv nada é removido.
+# Sidecars de sucesso: <saida>.sha256 e <saida>.manifest.json (boot/recuperação/campo sempre NAO_TESTADO/R2_NAO_COMPROVADO/NAO_INSTALADO).
+# Códigos de saída: 2 recusa de destino/ferramenta/uso · 3 receita/original/gate do original · 4 candidata reprovada (inclui gate)
+#   · 5 debugfs · 7 e2fsck falhou operacionalmente (código fora de 0/4, imagem ilegível) · 130/143 INT/TERM.
 set -euo pipefail
+
+refuse() { echo "recusado: $*" >&2; exit 2; }
+[ $# -ge 3 ] || { echo "uso: $0 <receita.json> <system.img original> <saida.img> [raiz] [apk]" >&2; exit 2; }
 RECIPE="$1"; ORIG="$2"; OUT="$3"
 ROOT="${4:-$(cd "$(dirname "$0")/.." && pwd)}"
 APK_ARG="${5:-}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+for t in debugfs e2fsck python3 realpath sha256sum mktemp; do
+  command -v "$t" >/dev/null 2>&1 || { echo "precisa de e2fsprogs/coreutils/python3 ($t ausente)" >&2; exit 2; }
+done
+[ -f "$SCRIPT_DIR/fsck_gate.sh" ] || { echo "rom/fsck_gate.sh ausente" >&2; exit 2; }
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/fsck_gate.sh"
+
+# --- proteção do destino ---------------------------------------------------------------------------------------
 case "$OUT" in /dev/*) echo "recusado: saída é dispositivo" >&2; exit 2;; esac
-[ -e "$OUT" ] && [ "${DRY_RUN:-0}" != 1 ] && { echo "recusado: $OUT já existe" >&2; exit 2; }
-command -v debugfs >/dev/null && command -v e2fsck >/dev/null || { echo "precisa de e2fsprogs" >&2; exit 2; }
+[ -n "$OUT" ] || refuse "saída vazia"
+[ ! -L "$OUT" ] || refuse "saída é symlink: $OUT"
+[ ! -L "$OUT.part" ] || refuse "saída.part é symlink: $OUT.part"
+ROOT_C="$(realpath -m -- "$ROOT")"
+ALLOWED="$(realpath -m -- "${INJECT_OUT_ROOT:-$ROOT_C/firmware/builds}")"
+[ "$ALLOWED" != / ] || refuse "raiz aprovada de saída não pode ser /"
+OUT_C="$(realpath -m -- "$OUT")"
+ORIG_C="$(realpath -m -- "$ORIG")"
+case "$OUT_C/" in
+  /dev/*|/proc/*|/sys/*) refuse "saída em /dev, /proc ou /sys: $OUT_C";;
+  */backups/*) refuse "saída sob backups/: $OUT_C";;
+esac
+case "$ORIG_C/" in /dev/*|/proc/*|/sys/*) refuse "original em /dev, /proc ou /sys: $ORIG_C";; esac
+case "$OUT_C" in
+  "$ALLOWED"/*) ;;
+  *) refuse "saída fora de $ALLOWED/: $OUT_C";;
+esac
+[ "$OUT_C" != "$ORIG_C" ] && [ "$OUT_C.part" != "$ORIG_C" ] || refuse "saída é o próprio original"
+if [ -e "$OUT_C" ] && [ "$OUT_C" -ef "$ORIG" ]; then refuse "saída resolve ao mesmo arquivo do original (hardlink)"; fi
+[ ! -e "$OUT_C" ] || [ -f "$OUT_C" ] || refuse "saída existe e não é arquivo regular: $OUT_C"
+{ [ ! -e "$OUT_C.part" ] && [ ! -L "$OUT_C.part" ]; } || refuse "$OUT_C.part já existe (resto de execução anterior? remova manualmente após conferir)"
+[ -d "$(dirname "$OUT_C")" ] || refuse "diretório de saída inexistente: $(dirname "$OUT_C")"
+if [ "${DRY_RUN:-0}" != 1 ]; then
+  for f in "$OUT_C" "$OUT_C.sha256" "$OUT_C.manifest.json"; do
+    { [ ! -e "$f" ] && [ ! -L "$f" ]; } || refuse "$f já existe"
+  done
+fi
+OUT="$OUT_C"
+[ -f "$ORIG" ] || { echo "original inexistente ou não é arquivo regular: $ORIG" >&2; exit 3; }
 
-WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+# --- limpeza garantida -----------------------------------------------------------------------------------------
+WORK=""; PART_CREATED=0; SIDE_CREATED=0; DONE=0
+cleanup() {
+  if [ "$DONE" != 1 ]; then
+    if [ "$PART_CREATED" = 1 ]; then rm -f -- "$OUT.part"; fi
+    if [ "$SIDE_CREATED" = 1 ]; then rm -f -- "$OUT.sha256" "$OUT.manifest.json"; fi
+  fi
+  if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+WORK="$(mktemp -d)"
 
 # --- lê e valida a receita (rom/inject_plan.py: add_app + set_prop + remove_app(disable) + add_file; ADR-017) ---
 # Ops opcionais (campo "optional"+"id") só entram com INJECT_OPTIONAL=<id>[,<id>] (ex.: privacy:hosts,privapp:whitelist).
-python3 "$(dirname "$0")/inject_plan.py" "$RECIPE" "$ROOT" "$WORK"
+python3 "$SCRIPT_DIR/inject_plan.py" "$RECIPE" "$ROOT" "$WORK"
 # shellcheck disable=SC1091
 . "$WORK/recipe.env"
 [ -z "$APK_ARG" ] || APK_SRC="$APK_ARG"
+
+safe_name() { case "$1" in ''|*[!A-Za-z0-9._+/-]*) return 1;; esac; }  # sem espaço/aspas/glob: os comandos debugfs ficam sem aspas
+safe_name "$APK_NAME" && [ "${APK_NAME#*/}" = "$APK_NAME" ] || { echo "nome do app inválido para debugfs: $APK_NAME" >&2; exit 3; }
+if [ -s "$WORK/removes.tsv" ]; then
+  while IFS=$'\t' read -r RP RPKG; do safe_name "$RP" || { echo "caminho de remove_app inválido: $RP" >&2; exit 3; }; done < "$WORK/removes.tsv"
+fi
+if [ -s "$WORK/files.tsv" ]; then
+  while IFS=$'\t' read -r FP FSRC FMODE FU FG; do safe_name "$FP" || { echo "caminho de add_file inválido: $FP" >&2; exit 3; }; done < "$WORK/files.tsv"
+fi
 
 if [ "$APK_PRIV" = 1 ]; then DEST_PARENT=/priv-app; MODEL_DIR=/priv-app/Settings; MODEL_APK=/priv-app/Settings/Settings.apk
 else DEST_PARENT=/app; MODEL_DIR=/app/Bluetooth; MODEL_APK=/app/Bluetooth/Bluetooth.apk; fi
@@ -48,24 +118,31 @@ expect_meta() {  # <imagem> <caminho> <esperado "MODO UID GID">
 }
 # xattr <imagem> <caminho> -> valor do security.selinux (sem o NUL final)
 selinux() { debugfs -R "ea_list $2" "$1" 2>/dev/null | sed -n 's/.*security\.selinux (.*) = "\(.*\)\\000".*/\1/p'; }
-fsck_issues() { e2fsck -fn "$1" 2>&1 | grep -E '\? no$' | sort -u || true; }
-TOLERATED='Padding at end of inode bitmap is not set. Fix? no'
+sha_of() { sha256sum -- "$1" | cut -d' ' -f1; }
 
 echo "[0] APK da receita"
 [ -f "$APK_SRC" ] || { echo "APK inexistente: $APK_SRC" >&2; exit 3; }
-[ "$(sha256sum "$APK_SRC" | cut -d' ' -f1)" = "$APK_SHA" ] || { echo "SHA-256 do APK não confere com a receita" >&2; exit 3; }
+cp -- "$APK_SRC" "$WORK/apk.bin"      # o debugfs lê esta cópia (sem espaços no caminho; sha conferido sobre ela)
+[ "$(sha_of "$WORK/apk.bin")" = "$APK_SHA" ] || { echo "SHA-256 do APK não confere com a receita" >&2; exit 3; }
 echo "APK $APK_PKG ok ($APK_SHA) -> $DEST_APK"
 
 echo "[1] conferindo o original pelo manifesto E pela receita"
 MAN_SHA="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["items"]["system"]["sha256"])' "$(dirname "$ORIG")/manifest.json")"
 [ "$MAN_SHA" = "$ORIG_SHA" ] || { echo "receita e manifesto discordam do SHA-256 do system" >&2; exit 3; }
-[ "$(sha256sum "$ORIG" | cut -d' ' -f1)" = "$MAN_SHA" ] || { echo "SHA-256 do original não confere" >&2; exit 3; }
-ORIG_ISSUES="$(fsck_issues "$ORIG")"
-if [ -n "$ORIG_ISSUES" ] && [ "$ORIG_ISSUES" != "$TOLERATED" ]; then echo "original com problemas inesperados: $ORIG_ISSUES" >&2; exit 3; fi
-echo "e2fsck do original: ${ORIG_ISSUES:-limpo}"
+[ "$(sha_of "$ORIG")" = "$MAN_SHA" ] || { echo "SHA-256 do original não confere" >&2; exit 3; }
+ORIG_RC=0
+fsck_gate "$ORIG" "" "$WORK/e2fsck_orig.txt" "$WORK/issues_orig.txt" || ORIG_RC=$?
+case "$ORIG_RC" in
+  0) ;;
+  1) echo "original com problemas inesperados no e2fsck (fora do aviso tolerado)" >&2; exit 3;;
+  *) echo "e2fsck não conseguiu verificar o original (falha operacional)" >&2; exit 7;;
+esac
+ORIG_VERDICT="$FSCK_VERDICT"; ORIG_FSCK_CODE="$FSCK_RC"
+echo "e2fsck do original: $ORIG_VERDICT (código $ORIG_FSCK_CODE)"
 
 echo "[2] lendo build.prop, modelos de metadado e rótulos SELinux do original"
 debugfs -R "dump /build.prop $WORK/build.prop" "$ORIG" 2>/dev/null
+[ -s "$WORK/build.prop" ] || { echo "não consegui ler /build.prop do original" >&2; exit 3; }
 PROP_META="$(meta "$ORIG" /build.prop)"; read -r PMODE PUID PGID <<<"$PROP_META"
 DIR_META="$(meta "$ORIG" "$MODEL_DIR")"; read -r DMODE DUID DGID <<<"$DIR_META"
 APK_META_MODEL="$(meta "$ORIG" "$MODEL_APK")"
@@ -101,15 +178,17 @@ NF=0
 if [ -s "$WORK/files.tsv" ]; then
   while IFS=$'\t' read -r FP FSRC FMODE FU FG; do
     NF=$((NF+1)); FDIR="$(dirname "$FP")"
+    [ -f "$FSRC" ] || { echo "add_file /$FP: origem inexistente: $FSRC" >&2; exit 3; }
+    cp -- "$FSRC" "$WORK/file.$NF"    # o debugfs lê esta cópia
     if meta "$ORIG" "/$FP" >/dev/null 2>&1; then MODEL="/$FP"; REPL=1
     else MODEL="$(debugfs -R "ls -p /$FDIR" "$ORIG" 2>/dev/null | awk -F/ -v d="/$FDIR/" '$3 ~ /^100/ && $6 !~ /^[.]/ {print d $6; exit}')"; REPL=0; fi
     [ -n "$MODEL" ] || { echo "add_file /$FP: sem arquivo-modelo para o rótulo SELinux" >&2; exit 3; }
     FCTX="$(selinux "$ORIG" "$MODEL")"; [ -n "$FCTX" ] || { echo "add_file /$FP: rótulo do modelo $MODEL ausente" >&2; exit 3; }
     printf '%s\0' "$FCTX" > "$WORK/ctx.f$NF"; FMODE_FULL="0$(printf '%o' $((0100000 | 8#$FMODE)))"
-    [ "$REPL" = 1 ] && printf 'rm /%s\n' "$FP" >> "$WORK/cmds.extra"
+    if [ "$REPL" = 1 ]; then printf 'rm /%s\n' "$FP" >> "$WORK/cmds.extra"; fi
     printf 'write %s /%s\nset_inode_field /%s mode %s\nset_inode_field /%s uid %s\nset_inode_field /%s gid %s\nea_set -f %s /%s security.selinux\n' \
-      "$FSRC" "$FP" "$FP" "$FMODE_FULL" "$FP" "$FU" "$FP" "$FG" "$WORK/ctx.f$NF" "$FP" >> "$WORK/cmds.extra"
-    echo "add_file /$FP (modelo $MODEL, $( [ $REPL = 1 ] && echo substitui || echo novo ))"
+      "$WORK/file.$NF" "$FP" "$FP" "$FMODE_FULL" "$FP" "$FU" "$FP" "$FG" "$WORK/ctx.f$NF" "$FP" >> "$WORK/cmds.extra"
+    echo "add_file /$FP (modelo $MODEL, $( [ "$REPL" = 1 ] && echo substitui || echo novo ))"
   done < "$WORK/files.tsv"
 fi
 
@@ -118,16 +197,19 @@ cp "$WORK/build.prop" "$WORK/build.prop.new"
 EXPECT_DIFF=0
 [ "$(tail -c1 "$WORK/build.prop.new" | od -An -c | tr -d ' ')" = '\n' ] || { echo "build.prop sem newline final" >&2; exit 3; }
 while IFS=$'\t' read -r K V; do
-  if grep -q "^${K//./\\.}=" "$WORK/build.prop.new"; then
-    [ "$(grep -c "^${K//./\\.}=" "$WORK/build.prop.new")" = 1 ] || { echo "chave duplicada: $K" >&2; exit 3; }
-    awk -v k="$K" -v v="$V" 'BEGIN{FS=OFS="="} index($0,k"=")==1 {print k"="v; next} {print}' "$WORK/build.prop.new" > "$WORK/p.tmp"
+  # chave/valor vão por ENVIRON (o awk -v interpretaria barras invertidas; grep trataria a chave como regex)
+  NK="$(K="$K" awk 'index($0, ENVIRON["K"] "=") == 1 { n++ } END { print n + 0 }' "$WORK/build.prop.new")"
+  if [ "$NK" -gt 1 ]; then echo "chave duplicada: $K" >&2; exit 3; fi
+  if [ "$NK" = 1 ]; then
+    K="$K" V="$V" awk 'index($0, ENVIRON["K"] "=") == 1 { print ENVIRON["K"] "=" ENVIRON["V"]; next } { print }' "$WORK/build.prop.new" > "$WORK/p.tmp"
     mv "$WORK/p.tmp" "$WORK/build.prop.new"; EXPECT_DIFF=$((EXPECT_DIFF+2))
   else
     printf '%s=%s\n' "$K" "$V" >> "$WORK/build.prop.new"; EXPECT_DIFF=$((EXPECT_DIFF+1))
   fi
-  grep -qxF "$K=$V" "$WORK/build.prop.new" || { echo "chave não aplicada: $K" >&2; exit 3; }
+  grep -qxF -- "$K=$V" "$WORK/build.prop.new" || { echo "chave não aplicada: $K" >&2; exit 3; }
 done < "$WORK/props.tsv"
-[ "$(diff "$WORK/build.prop" "$WORK/build.prop.new" | grep -c '^[<>]')" = "$EXPECT_DIFF" ] || { echo "diff do build.prop inesperado" >&2; exit 3; }
+GOT_DIFF="$(diff "$WORK/build.prop" "$WORK/build.prop.new" | grep -c '^[<>]' || true)"
+[ "$GOT_DIFF" = "$EXPECT_DIFF" ] || { echo "diff do build.prop inesperado ($GOT_DIFF linhas, esperado $EXPECT_DIFF)" >&2; exit 3; }
 diff "$WORK/build.prop" "$WORK/build.prop.new" || true
 
 echo "[4] cópia de trabalho + injeção (debugfs -w na cópia)"
@@ -146,7 +228,7 @@ set_inode_field $DEST_DIR mode $DMODE_FULL
 set_inode_field $DEST_DIR uid $DUID
 set_inode_field $DEST_DIR gid $DGID
 ea_set -f $WORK/ctx.dir $DEST_DIR security.selinux
-write $APK_SRC $DEST_APK
+write $WORK/apk.bin $DEST_APK
 set_inode_field $DEST_APK mode $AMODE_FULL
 set_inode_field $DEST_APK uid 0
 set_inode_field $DEST_APK gid 0
@@ -157,18 +239,25 @@ if [ "${DRY_RUN:-0}" = 1 ]; then
   echo "[DRY_RUN] comandos debugfs que seriam aplicados à CÓPIA (nada foi criado):"; sed "s#$WORK#<work>#g" "$WORK/cmds"
   echo "DRY_RUN OK: receita e original conferidos; nenhuma imagem gerada."; exit 0
 fi
+PART_CREATED=1     # a partir daqui o trap EXIT remove "$OUT.part" se o script sair antes do mv final
 cp "$ORIG" "$OUT.part"
-debugfs -w -f "$WORK/cmds" "$OUT.part" > "$WORK/debugfs.log" 2>&1 || { echo "debugfs saiu com código $? (log abaixo)" >&2; cat "$WORK/debugfs.log" >&2; rm -f "$OUT.part"; exit 5; }
+DBG_RC=0
+debugfs -w -f "$WORK/cmds" "$OUT.part" > "$WORK/debugfs.log" 2>&1 || DBG_RC=$?
+if [ "$DBG_RC" != 0 ]; then echo "debugfs saiu com código $DBG_RC (log abaixo)" >&2; cat "$WORK/debugfs.log" >&2; exit 5; fi
 if grep -v '^debugfs: ' "$WORK/debugfs.log" | grep -Eiq 'error|invalid|not found|couldn|cannot|unknown|usage|exceed|too big|bad'; then
-  cat "$WORK/debugfs.log" >&2; echo "debugfs relatou erro; imagem descartada" >&2; rm -f "$OUT.part"; exit 5
+  cat "$WORK/debugfs.log" >&2; echo "debugfs relatou erro; imagem descartada" >&2; exit 5
 fi
 
 echo "[5] verificação"
-OUT_ISSUES="$(fsck_issues "$OUT.part")"
-if [ -n "$OUT_ISSUES" ] && [ "$OUT_ISSUES" != "$ORIG_ISSUES" ]; then
-  echo "e2fsck da candidata com problema novo: '$OUT_ISSUES'" >&2; rm -f "$OUT.part"; exit 4
-fi
-echo "e2fsck da candidata: ${OUT_ISSUES:-limpo} (original: ${ORIG_ISSUES:-limpo})"
+CAND_RC=0
+fsck_gate "$OUT.part" "$WORK/issues_orig.txt" "$WORK/e2fsck_cand.txt" "$WORK/issues_cand.txt" || CAND_RC=$?
+case "$CAND_RC" in
+  0) ;;
+  1) echo "e2fsck da candidata com problema novo (fora do conjunto do original); imagem descartada" >&2; exit 4;;
+  *) echo "e2fsck não conseguiu verificar a candidata (falha operacional); imagem descartada" >&2; exit 7;;
+esac
+CAND_VERDICT="$FSCK_VERDICT"; CAND_FSCK_CODE="$FSCK_RC"
+echo "e2fsck da candidata: $CAND_VERDICT (código $CAND_FSCK_CODE) · original: $ORIG_VERDICT (código $ORIG_FSCK_CODE)"
 expect_meta "$OUT.part" /build.prop "$PROP_META"
 expect_meta "$OUT.part" "$DEST_DIR" "$DIR_META"
 expect_meta "$OUT.part" "$DEST_APK" "$APK_MODE 0 0"
@@ -176,11 +265,13 @@ expect_meta "$OUT.part" "$DEST_APK" "$APK_MODE 0 0"
 [ "$(selinux "$OUT.part" "$DEST_DIR")" = "$DIR_CTX" ] || { echo "rótulo do diretório errado" >&2; exit 4; }
 [ "$(selinux "$OUT.part" "$DEST_APK")" = "$APK_CTX" ] || { echo "rótulo do APK errado" >&2; exit 4; }
 debugfs -R "stat $DEST_DIR" "$OUT.part" 2>/dev/null | grep -q 'Type: directory' || { echo "$DEST_DIR não é diretório" >&2; exit 4; }
-debugfs -R "dump /build.prop $WORK/check.prop" "$OUT.part" 2>/dev/null; cmp "$WORK/check.prop" "$WORK/build.prop.new"
-debugfs -R "dump $DEST_APK $WORK/check.apk" "$OUT.part" 2>/dev/null; cmp "$WORK/check.apk" "$APK_SRC"
+debugfs -R "dump /build.prop $WORK/check.prop" "$OUT.part" 2>/dev/null
+cmp -s "$WORK/check.prop" "$WORK/build.prop.new" || { echo "build.prop gravado difere do esperado" >&2; exit 4; }
+debugfs -R "dump $DEST_APK $WORK/check.apk" "$OUT.part" 2>/dev/null
+cmp -s "$WORK/check.apk" "$WORK/apk.bin" || { echo "APK gravado difere do APK da receita" >&2; exit 4; }
 if [ -s "$WORK/removes.tsv" ]; then
   while IFS=$'\t' read -r RP RPKG; do
-    meta "$OUT.part" "/$RP" >/dev/null 2>&1 && { echo "remove_app: /$RP ainda existe" >&2; exit 4; }
+    if meta "$OUT.part" "/$RP" >/dev/null 2>&1; then echo "remove_app: /$RP ainda existe" >&2; exit 4; fi
     [ "$(meta "$OUT.part" "$REMOVED_ROOT/$RP")" = "$(meta "$ORIG" "/$RP")" ] || { echo "remove_app: metadado de $RP mudou ao mover" >&2; exit 4; }
   done < "$WORK/removes.tsv"
 fi
@@ -189,7 +280,8 @@ if [ -s "$WORK/files.tsv" ]; then
   while IFS=$'\t' read -r FP FSRC FMODE FU FG; do
     NF=$((NF+1)); expect_meta "$OUT.part" "/$FP" "$FMODE $FU $FG"
     [ "$(selinux "$OUT.part" "/$FP")" = "$(tr -d '\0' < "$WORK/ctx.f$NF")" ] || { echo "rótulo de /$FP errado" >&2; exit 4; }
-    debugfs -R "dump /$FP $WORK/check.f" "$OUT.part" 2>/dev/null; cmp "$WORK/check.f" "$FSRC"
+    debugfs -R "dump /$FP $WORK/check.f" "$OUT.part" 2>/dev/null
+    cmp -s "$WORK/check.f" "$WORK/file.$NF" || { echo "conteúdo de /$FP difere da origem" >&2; exit 4; }
   done < "$WORK/files.tsv"
 fi
 for p in /bin/sh /bin/toolbox /bin/didisrv "$MODEL_DIR" "$MODEL_APK" /framework/framework-res.apk /lib/hw/gps.zkwAT6558R.so; do
@@ -197,6 +289,65 @@ for p in /bin/sh /bin/toolbox /bin/didisrv "$MODEL_DIR" "$MODEL_APK" /framework/
   b="$(debugfs -R "stat $p" "$OUT.part" 2>/dev/null | grep -E 'Mode|User|Size' || true)"
   [ "$a" = "$b" ] || { echo "metadado mudou em $p" >&2; exit 4; }
 done
-mv "$OUT.part" "$OUT"
-sha256sum "$ORIG" "$APK_SRC" "$OUT" | tee "$OUT.sha256"
-echo "OK: imagem candidata (NÃO gravada em lugar nenhum). Rode rom/check_images.sh para o diff lógico completo."
+
+echo "[6] manifesto + sidecars"
+CAND_SHA="$(sha_of "$OUT.part")"
+RECIPE_C="$(realpath -m -- "$RECIPE")"; RECIPE_SHA="$(sha_of "$RECIPE")"
+GIT_COMMIT="$(git -c safe.directory="$ROOT_C" -C "$ROOT_C" rev-parse HEAD 2>/dev/null || true)"
+DEBUGFS_V="$(debugfs -V 2>&1 | head -n1 || true)"; E2FSCK_V="$(e2fsck -V 2>&1 | head -n1 || true)"
+M_RECIPE="$RECIPE_C" M_RECIPE_SHA="$RECIPE_SHA" M_ORIG_SHA="$ORIG_SHA" M_CAND_SHA="$CAND_SHA" M_GIT="$GIT_COMMIT" \
+M_OPTIONAL="${INJECT_OPTIONAL:-}" M_DEBUGFS_V="$DEBUGFS_V" M_E2FSCK_V="$E2FSCK_V" M_WORK="$WORK" \
+M_ORIG_VERDICT="$ORIG_VERDICT" M_ORIG_CODE="$ORIG_FSCK_CODE" M_CAND_VERDICT="$CAND_VERDICT" M_CAND_CODE="$CAND_FSCK_CODE" \
+M_DEST_APK="$DEST_APK" M_APK_PKG="$APK_PKG" M_APK_SRC="$APK_SRC" M_APK_SHA="$APK_SHA" M_OUT="$OUT" \
+python3 - <<'PY'
+import datetime, json, os
+E = os.environ
+w = E["M_WORK"]
+recipe = json.load(open(E["M_RECIPE"], encoding="utf-8"))
+app = next(o for o in recipe["operations"] if o.get("op") == "add_app")
+def tsv(name):
+    p = os.path.join(w, name)
+    return [l.rstrip("\n").split("\t") for l in open(p, encoding="utf-8")] if os.path.exists(p) and os.path.getsize(p) else []
+def lines(name):
+    return [l.rstrip("\n") for l in open(os.path.join(w, name), encoding="utf-8")]
+ops = [{"op": "add_app", "dest": E["M_DEST_APK"], "package": E["M_APK_PKG"]}]
+ops += [{"op": "set_prop", "key": k, "value": v} for k, v in tsv("props.tsv")]
+ops += [{"op": "remove_app", "mode": "disable", "package": pkg, "from": "/" + p, "moved_to": "/.308os-removed/" + p} for p, pkg in tsv("removes.tsv")]
+ops += [{"op": "add_file", "path": "/" + p, "mode": m, "src_basename": os.path.basename(s)} for p, s, m, u, g in tsv("files.tsv")]
+man = {
+    "schema": "308os-inject-manifest/1",
+    "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "source_image_sha256": E["M_ORIG_SHA"],
+    "candidate_sha256": E["M_CAND_SHA"],
+    "candidate_image": os.path.basename(E["M_OUT"]),
+    "recipe": {"path": E["M_RECIPE"], "sha256": E["M_RECIPE_SHA"], "name": recipe.get("name"),
+               "image_output": (recipe.get("image") or {}).get("output")},
+    "git_commit": E["M_GIT"] or None,
+    "apk": {"sha256": E["M_APK_SHA"], "package": app.get("package"), "versionCode": app.get("versionCode"),
+            "versionName": app.get("versionName"), "signer_sha256": app.get("signer_sha256"),
+            "src": E["M_APK_SRC"], "dest": E["M_DEST_APK"]},
+    "operations": ops,
+    "inject_optional": [x for x in E["M_OPTIONAL"].split(",") if x],
+    "tools": {"debugfs": E["M_DEBUGFS_V"], "e2fsck": E["M_E2FSCK_V"]},
+    "fsck_gate": {
+        "original": {"verdict": E["M_ORIG_VERDICT"], "e2fsck_exit": int(E["M_ORIG_CODE"]), "issues": lines("issues_orig.txt")},
+        "candidate": {"verdict": E["M_CAND_VERDICT"], "e2fsck_exit": int(E["M_CAND_CODE"]), "issues": lines("issues_cand.txt"),
+                      "baseline": "conjunto de problemas do original"},
+    },
+    "boot_status": "NAO_TESTADO",
+    "recovery_status": "R2_NAO_COMPROVADO",
+    "field_status": "NAO_INSTALADO",
+}
+with open(os.path.join(w, "manifest.json"), "w", encoding="utf-8") as f:
+    json.dump(man, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PY
+SIDE_CREATED=1     # sidecars antes do mv final: se algo falhar daqui até o mv, o trap remove .part E sidecars
+printf '%s  %s\n%s  %s\n%s  %s\n' "$ORIG_SHA" "$ORIG" "$APK_SHA" "$APK_SRC" "$CAND_SHA" "$OUT" > "$OUT.sha256"
+cp -- "$WORK/manifest.json" "$OUT.manifest.json"
+[ ! -e "$OUT" ] || { echo "recusado: $OUT surgiu durante a execução" >&2; exit 2; }
+mv -- "$OUT.part" "$OUT"
+DONE=1
+cat "$OUT.sha256"
+echo "manifesto: $OUT.manifest.json (boot NAO_TESTADO · recuperação R2_NAO_COMPROVADO · campo NAO_INSTALADO)"
+echo "OK: imagem candidata (NÃO gravada em lugar nenhum). Rode rom/check_images.sh --recipe <receita> para o diff lógico e a allowlist."

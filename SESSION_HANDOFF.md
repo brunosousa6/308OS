@@ -1,5 +1,10 @@
 # SESSION_HANDOFF
 
+## 2026-12-09 · Auditoria ROM 0.4 real: imagem conservador REPROVADO_OFFLINE; P0 corrigidos
+- Relatório: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md`. Injetor e verificador endurecidos (`rom/fsck_gate.sh`, allowlist `--recipe`, manifesto). As receitas 0.4 agora usam o vc33.
+- **Pendente (com memória livre):** `wsl -d Ubuntu -- bash /mnt/c/308OS/firmware/builds/audit_20261209/run_build.sh`. Ele gera a `minimo` vc33, roda a allowlist e o controle negativo, que deve dar exit 6. Depois, rodar `pwsh tests/test_scripts.ps1`.
+- P1 (etapas separadas): instância única do Shell; R0 `pm disable-user` do Chrome; GPS ~200% CPU; chave Android Debug no APK de sistema.
+
 ## 2026-12-08 noite · CAMPO som+bordo: vc33 INSTALADO na central — LER PRIMEIRO
 - **Estado físico:** Launcher `br.os308.shell` 0.8.3-alpha **vc33** (HOME) e Eval vc33. Assinatura `7b38b249…eb681`. Retorno: `scripts/14_deploy_apk.ps1 -Rollback` com `backups/apk/27_launcher_50171e1f71b2.apk` / `31_eval_bfcb16763b7c.apk` (não testado).
 - **Instalar/atualizar:** sempre `PrepareUpdateReceiver` → `scripts/14_deploy_apk.ps1` (só `install -r`, auditado em `deploy.jsonl`). Log contínuo: `scripts/15_field_logger.ps1` (+ `-Snapshot <rótulo>` por fonte de áudio).

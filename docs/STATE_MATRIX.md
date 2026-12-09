@@ -10,6 +10,12 @@
 
 **Veículo de referência (2026-12-04, documento oficial):** Peugeot 308 Active 2015 · T7/T71 · PF2 · EC5 Flex 1587 cm³ · AEE2004.ev (alta confiança; T9 descartado). ECU ME7.4.9 (ME749_EC5) provável; BSI04EV2 candidata. Perfil: `peugeot_308_t71_ec5_flex_br_2015`. Roteiro físico: `docs/testing/VALIDACAO_FISICA_T71.md`.
 
+## ROM 0.4 AUDITORIA (2026-12-09)
+| Frente | Estado | Evidência |
+|---|---|---|
+| Imagem 0.4 conservador (vc23) | 🔴 REPROVADO_OFFLINE | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
+| Injetor/verificador P0 (gate e2fsck, destino, allowlist, manifesto) | 🟡 testado em ext4 de teste (WSL); prova no 2 GB pendente | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
+
 ## CAMPO SOM + BORDO (2026-12-08) · vc33 instalado
 | Frente | Estado | Evidência |
 |---|---|---|

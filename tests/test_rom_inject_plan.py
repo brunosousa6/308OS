@@ -125,6 +125,59 @@ class TestInjectShEstatico(unittest.TestCase):
     def test_cp_so_depois_do_dry_run(self):
         self.assertLess(SH.index('[ "${DRY_RUN:-0}" = 1 ]'), SH.index('cp "$ORIG" "$OUT.part"'))
 
+    def test_protecao_do_destino_antes_de_qualquer_escrita(self):
+        for needle in ("realpath -m", "INJECT_OUT_ROOT", "firmware/builds", "*/backups/*", "/dev/*|/proc/*|/sys/*",
+                       'refuse "saída é symlink', ".part já existe", "mesmo arquivo"):
+            self.assertIn(needle, SH, needle)
+        self.assertLess(SH.index("realpath -m"), SH.index('WORK="$(mktemp -d)"'))
+        self.assertLess(SH.index(".part já existe"), SH.index('WORK="$(mktemp -d)"'))
+
+    def test_trap_remove_part_e_mv_final_marca_concluido(self):
+        self.assertIn("trap cleanup EXIT", SH)
+        self.assertIn('rm -f -- "$OUT.part"', SH)
+        self.assertLess(SH.index("PART_CREATED=1"), SH.index('cp "$ORIG" "$OUT.part"'))
+        self.assertLess(SH.index('mv -- "$OUT.part" "$OUT"'), SH.index("DONE=1"))
+        self.assertNotIn("cmp \"$WORK/check", SH)                       # cmp nu sob set -e deixava .part; agora cmp -s com mensagem
+
+    def test_usa_fsck_gate_compartilhado(self):
+        self.assertIn('. "$SCRIPT_DIR/fsck_gate.sh"', SH)
+        self.assertEqual(SH.count("fsck_gate \""), 2)                    # original e candidata
+        self.assertNotIn("fsck_issues", SH)
+        CK = (ROOT / "rom" / "check_images.sh").read_text(encoding="utf-8")
+        self.assertIn('. "$SCRIPT_DIR/fsck_gate.sh"', CK)
+        self.assertIn("exit 6", CK)
+        self.assertIn("ALLOWLIST_VIOLATIONS.txt", CK)
+        self.assertIn("--recipe", CK)
+        GATE = (ROOT / "rom" / "fsck_gate.sh").read_text(encoding="utf-8")
+        self.assertIn("e2fsck -fn", GATE)
+        self.assertIn("LC_ALL=C", GATE)
+        self.assertNotIn("exit ", GATE.replace("# ", ""))                # função sourceável: só return
+
+    def test_manifesto_tem_campos_fixos(self):
+        for needle in ('"boot_status": "NAO_TESTADO"', '"recovery_status": "R2_NAO_COMPROVADO"', '"field_status": "NAO_INSTALADO"',
+                       "source_image_sha256", "candidate_sha256", "signer_sha256", "git_commit", "inject_optional", "fsck_gate"):
+            self.assertIn(needle, SH, needle)
+
+
+class TestRecipeEnvQuoting(unittest.TestCase):
+    def test_recipe_env_com_aspas_e_cifrao_e_seguro_para_source(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            (d / "a'b $x.apk").write_bytes(b"apk")
+            rec = {"name": "t", "image": {"orig_sha256": "00" * 32, "output": "o.img"},
+                   "operations": [{"op": "add_app", "name": "Os308Shell", "package": "br.os308.shell", "priv": False,
+                                   "src": str(d / "a'b $x.apk"), "sha256": "ab" * 32, "meta": {"mode": "0644", "uid": 0, "gid": 0}},
+                                  {"op": "set_prop", "key": "persist.nwd.launcher.default", "value": "br.os308.shell"}]}
+            (d / "r.json").write_text(json.dumps(rec), encoding="utf-8")
+            ip.plan(str(d / "r.json"), str(ROOT), str(d / "w"), ())
+            env = (d / "w" / "recipe.env").read_text(encoding="utf-8")
+            self.assertIn("APK_PRIV='0'", env)
+            import shutil
+            bash = shutil.which("bash")
+            if bash and sys.platform != "win32":                         # no Windows o bash do Git não vê o mesmo FS de forma confiável
+                out = subprocess.run([bash, "-c", '. "$1"; printf "%s" "$APK_SRC"', "x", str(d / "w" / "recipe.env")], capture_output=True, text=True)
+                self.assertEqual(out.stdout, str(d / "a'b $x.apk"))
+
 
 if __name__ == "__main__":
     unittest.main()
