@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta) escolhida em 2026-12-02; desenho aprovado; gravação bloqueada (recovery não ensaiado) |
+| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta); auditoria 2026-12-09: imagem 0.4 conservador REPROVADO_OFFLINE (vc23, sem proveniência); gates P0 (e2fsck, destino, allowlist, manifesto) implantados; prova da minimo vc33 pendente; gravação bloqueada (R2 não ensaiado) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 518 ✅ (2 pulados) · Windows · 2026-12-06 noite |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 758 ✅ (4 pulados) · Windows · 2026-12-09 (+34 e2e ROM em WSL) |
 | Testes PowerShell (scripts) | 184/184 ✅ · worktree limpo · 2026-12-04 |
 | Testes Android JVM | 1121 ✅ app + 65 ✅ aaengine · 2026-12-06 noite |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
