@@ -17,22 +17,25 @@ MODE="$($BB sed -n 's/^MODE=//p' "$CFG")"
 IMG="$($BB sed -n 's/^IMG=//p' "$CFG")"
 SHA="$($BB sed -n 's/^SHA256=//p' "$CFG")"
 SIZE="$($BB sed -n 's/^SIZE=//p' "$CFG")"
+SECTORS="$($BB sed -n 's/^SECTORS=//p' "$CFG")"   # SIZE/512, em texto: o ash do busybox 1.18 faz contas em 32 bits
+MB="$($BB sed -n 's/^MB=//p' "$CFG")"             # SIZE/1048576
+[ -n "$SIZE" ] && [ -n "$SECTORS" ] && [ -n "$MB" ] || falha "config incompleto (SIZE/SECTORS/MB)"
 ui "modo=$MODE imagem=$IMG"
 case "$MODE" in verify|write) ;; *) falha "MODE invalido: $MODE";; esac
 
 # pendrive: o recovery ja monta /usbhost para ler o pacote; garante mesmo assim
 $BB grep -q " /usbhost " /proc/mounts || $BB mount -t vfat /dev/block/sda1 /usbhost 2>/dev/null || $BB mount -t vfat /dev/block/sda /usbhost 2>/dev/null
 [ -f "$IMG" ] || falha "imagem nao encontrada: $IMG"
-GOT_SIZE="$($BB wc -c < "$IMG" | $BB sed "s/[^0-9]//g")"
+GOT_SIZE="$($BB ls -ln "$IMG" | $BB awk '{print $5}')"   # sem ler o arquivo; sem aritmetica de 32 bits
 [ "$GOT_SIZE" = "$SIZE" ] || falha "tamanho errado: $GOT_SIZE (esperado $SIZE)"
 
 # particao alvo: by-name/system, bloco inteiro do tamanho exato da imagem
 DEV="$($BB readlink -f /dev/block/by-name/system)"
 [ -b "$DEV" ] || falha "by-name/system nao e dispositivo de bloco: $DEV"
 SYS="$($BB basename "$DEV")"
-PSIZE=$(( $($BB cat /sys/class/block/$SYS/size) * 512 ))
-[ "$PSIZE" = "$SIZE" ] || falha "particao $SYS tem $PSIZE bytes (imagem $SIZE)"
-ui "particao $DEV ok ($PSIZE bytes)"
+PSECT="$($BB cat /sys/class/block/$SYS/size)"
+[ "$PSECT" = "$SECTORS" ] || falha "particao $SYS tem $PSECT setores (imagem $SECTORS)"
+ui "particao $DEV ok ($PSECT setores de 512 B)"
 
 ui "conferindo SHA-256 da imagem (1-3 min)..."
 GOT_SHA="$($BB sha256sum "$IMG" | $BB cut -d' ' -f1)"
@@ -50,7 +53,7 @@ ui "GRAVANDO /system (2 GiB, alguns minutos). NAO desligue a central."
 $BB dd if="$IMG" of="$DEV" bs=1048576 conv=fsync 2>/tmp/308os_dd.log || { ui "ERRO no dd (ver /tmp/308os_dd.log). /system em estado desconhecido: use o pacote de restauracao."; exit 1; }
 $BB sync
 ui "relendo a particao para conferir..."
-BACK="$($BB dd if="$DEV" bs=1048576 count=$(( SIZE / 1048576 )) 2>/dev/null | $BB sha256sum | $BB cut -d' ' -f1)"
+BACK="$($BB dd if="$DEV" bs=1048576 count="$MB" 2>/dev/null | $BB sha256sum | $BB cut -d' ' -f1)"
 if [ "$BACK" != "$SHA" ]; then
   ui "ERRO: particao relida nao confere ($BACK). Use o pacote de restauracao."
   exit 1

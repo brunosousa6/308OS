@@ -27,7 +27,8 @@ def build_zip(mode, img, sha, size, build_prop_bytes):
         ub = f.read().replace(b"\r\n", b"\n")
     meta = (b"ota-type=FILE\npost-timestamp=1672200737\npre-device=t3-k2001-nwd\n"
             b"post-build=Allwinner/t3_k2001_nwd/t3-k2001-nwd:7.1.1/NMF27D/20221228:user/test-keys\n")
-    cfg = f"MODE={mode}\nIMG={img}\nSHA256={sha}\nSIZE={size}\n".encode()
+    assert size % 1048576 == 0, "tamanho deve ser múltiplo de 1 MiB"
+    cfg = f"MODE={mode}\nIMG={img}\nSHA256={sha}\nSIZE={size}\nSECTORS={size // 512}\nMB={size // 1048576}\n".encode()
     script = b"# 308 OS: a instalacao e feita pelo update-binary (busybox sh); este arquivo e so informativo.\n"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
