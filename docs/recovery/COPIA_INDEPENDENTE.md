@@ -53,3 +53,8 @@ Códigos: 0 ok · 2 recusa/uso · 3 divergência de hash · 4 erro inesperado. S
 - Caminhos > 260 caracteres dependem de `LongPathsEnabled` do Windows; os atuais são curtos.
 - `-TestFileSystem`/`-TestFreeBytes` existem só para teste e só tornam as checagens mais restritivas.
 - Teste: `pwsh tests/test_backup_copy.ps1` (40 asserções, arquivos pequenos em pasta temporária; não toca `backups/`).
+
+## Execução 2026-12-09
+- A decisão do usuário foi **uma cópia, neste PC**. Destino: `C:\308OS_BACKUP_COPIA1` (fora de `C:\308OS`).
+- Resultado: 108 arquivos com SHA-256 reverificado; o destino tem `MANIFEST_COPIA.json` e `SHA256SUMS`.
+- Limite: mesmo disco físico (NVMe interno). Protege contra apagamento ou corrupção lógica, não contra falha do SSD.

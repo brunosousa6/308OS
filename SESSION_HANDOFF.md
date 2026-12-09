@@ -5,7 +5,7 @@
 - Pacote: `docs/field/PACOTE_APP_VC34.md`; cópia em `F:\308OS_STAGING\app_vc34\`.
 - Ensaios: `docs/field/FILA_ENSAIOS_CAMPO.md`, começando por E-01/E-02 (instalação vc34 e rollback).
 - Primeiro sinal a olhar no carro: `logcat -s 308os.owner`. Se aparecer `UNAVAILABLE`, é o SELinux negando a trava: com fail-closed, o carro fica sem OBD e sem gravação de viagem. Nesse caso, rollback para vc33.
-- Pendentes: cópia independente dos backups (escolher 2 mídias); O-01 (reinserir o F:).
+- Feitos: O-01 aprovado (hashes do F: conferem depois da reinserção) e cópia única `C:\\308OS_BACKUP_COPIA1` verificada (108 arquivos).
 
 ## 2026-12-09 noite · Roteiro profundo O-00…O-12 executado — LER PRIMEIRO
 - Mapa por item: `docs/reviews/ROM_AUDIT_REAL_2026-12-09.md` (seção final). ROM 0.4-minimo vc33 `4d3c356a…` = PASSOU_OFFLINE, content gate OK, imagem somente leitura.
