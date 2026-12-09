@@ -94,6 +94,19 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-09 noite (2) · Decisões de arquitetura 1–7 · app vc34 pronto, não instalado
+- Feito:
+  - OBD fail-closed com diagnóstico e recuperação;
+  - Raise em observação (só no Diag, experimental);
+  - validação no AVD API 25 em Enforcing (nunca 2 donos, sem avc, sem crash);
+  - vc34 (0.8.4-alpha) com rollback para vc33;
+  - docs de recuperação reconciliados;
+  - script de cópia verificada;
+  - fila de ensaios de campo.
+- Testes: JVM 1484/0 ×2, Python 798 OK, PS 254/0 + 40/40.
+- Relatório único: `docs/reviews/RELATORIO_DECISOES_ARQUITETURA_2026-12-09.md`.
+- Pacote no F: `F:\308OS_STAGING\app_vc34\` para tentativa de instalação do APP. Flash da ROM segue BLOQUEADO.
+
 ### 2026-12-09 noite · Roteiro offline profundo O-00…O-12
 - O gate de conteúdo O-02 rodou sobre a imagem 0.4-minimo vc33 real: content=OK, APROVAVEL=SIM, imagem intacta. Ela segue **PASSOU_OFFLINE · NÃO_TESTADO_CARRO · BLOQUEADO_FLASH**.
 - Gates novos: APK medido (O-03) e set_prop estrito com falha fechada (O-04).

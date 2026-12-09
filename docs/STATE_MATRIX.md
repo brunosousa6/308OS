@@ -15,7 +15,8 @@
 |---|---|---|
 | Imagem 0.4 conservador (vc23) | 🔴 REPROVADO_OFFLINE | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
 | Injetor/verificador P0 + O-02/03/04 (conteúdo SHA-256, APK medido, props estritas) | 🟡 testado em ext4 de teste e no 2 GB real (content=OK; controle negativo exit 6) |
-| OBD dono único entre processos (O-08) / Vehicle Bridge passiva (O-07) | 🟣 JVM 1454/0; NÃO_TESTADO_AVD/CARRO |
+| OBD dono único fail-closed (O-08) / Raise em observação (O-07) | 🟡 PASSOU_OFFLINE (JVM 1484/0, AVD API 25 Enforcing); NÃO_TESTADO_CARRO |
+| App vc34 0.8.4-alpha (pacote com rollback vc33) | 🟣 pronto, NÃO instalado · [Pacote](field/PACOTE_APP_VC34.md) |
 | Instalação de system.img (O-10/O-11) | 🔴 BLOQUEADO (R2/método/chave não comprovados) |
 | Imagem 0.4-minimo vc33 (`4d3c356a…`) | 🟣 APROVADO_OFFLINE; staging em F:; boot/R2 NÃO testados | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
 
