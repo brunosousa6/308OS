@@ -56,6 +56,11 @@ public final class MyTripRecorder {
     /** Horário civil = monotônico + offset (atualizado a cada feed). Toda a lógica interna anda no MONOTÔNICO (DATA-01/TRIP-01). */
     private long offset;
     private boolean offsetKnown;
+    /**
+     * C06: offset (civil - mono) do referencial da viagem aberta. Os carimbos persistidos (segmentos, checkpoint, fim) usam o mesmo
+     * referencial do início: fim - início = duração monotônica. Num salto da hora civil (+/-1 h) o início é reancorado junto (veja feed).
+     */
+    private long tripOffset;
     private long openMono;
     private String fuelMethodNow, fuelParamsNow;
     private long baseRaiseGapMs;
@@ -146,7 +151,14 @@ public final class MyTripRecorder {
         final Double ret = speed == null ? retainedNow : null;
         retainedNow = null;
         long newOffset = wallNow - monoNow;
-        if (offsetKnown && Math.abs(newOffset - offset) > CIVIL_JUMP_MS && open && t != null) t.civilJumps++;
+        if (offsetKnown && Math.abs(newOffset - offset) > CIVIL_JUMP_MS && open && t != null) {
+            t.civilJumps++;
+            // reancora o início no referencial novo: checkpoint/fim e a comparação entre boots passam a usar o mesmo relógio civil
+            long delta = newOffset - offset;
+            t.startMs += delta;
+            if (movingMark != null) movingMark.startMs += delta;
+            tripOffset = newOffset;
+        }
         offset = newOffset;
         offsetKnown = true;
         if (sim) {
@@ -258,6 +270,7 @@ public final class MyTripRecorder {
         t = new MyTrip();
         t.id = UUID.randomUUID().toString();
         t.startMs = civil(now);
+        tripOffset = offset;
         openMono = now;
         t.calcVersion = MyTrip.CALC_VERSION;
         t.quality = MyTrip.QUALITY_V2;
@@ -349,7 +362,7 @@ public final class MyTripRecorder {
     }
 
     private void closeSegment(long now) {
-        TripSegment s = new TripSegment(segIdx++, civil(segStart), segKm, segFuel, Math.min(segBase, segKm));
+        TripSegment s = new TripSegment(segIdx++, segStart + tripOffset, segKm, segFuel, Math.min(segBase, segKm));
         pending.add(s);
         all.add(s);
         segKm = segFuel = segBase = 0;
@@ -403,7 +416,7 @@ public final class MyTripRecorder {
         boolean due = force || !sentOnce || now - lastCheckpoint >= CHECKPOINT_MS || t.distKm - cpKm >= CHECKPOINT_KM || now < lastCheckpoint;
         if (!due || (inflight && !force)) return;
         MyTrip s = snapshot(now);
-        s.checkpointMs = civil(now);
+        s.checkpointMs = now + tripOffset;
         final List<TripSegment> send = new ArrayList<>(pending);
         final String id = t.id;
         sentOnce = true;
@@ -462,7 +475,7 @@ public final class MyTripRecorder {
             s.civilJumps = t.civilJumps; s.speedSrc = t.speedSrc; s.ignitionSeen = t.ignitionSeen;
             s.resumes = t.resumes; s.fuelMethod = t.fuelMethod; s.fuelParams = t.fuelParams;
         }
-        s.endMs = Math.max(civil(endMs), t.startMs + 1);
+        s.endMs = Math.max(endMs + tripOffset, t.startMs + 1);
         s.closed = true;
         s.reason = reason;
         s.checkpointMs = s.endMs;
@@ -570,6 +583,7 @@ public final class MyTripRecorder {
             baseRaiseGapMs = rGapMs;
             baseRaiseGapKm = rGapKm;
         }
+        tripOffset = offset;
         openMono = now;
         segIdx = repo.segments(o.id).size();
         lastMovingMs = now;

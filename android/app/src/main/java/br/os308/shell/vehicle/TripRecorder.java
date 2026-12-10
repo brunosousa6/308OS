@@ -15,13 +15,19 @@ public final class TripRecorder {
 
     public static final double START_KMH = 5.0, MOVING_KMH = 1.0;
     public static final long END_IDLE_MS = 600_000;
+    /** Mudança de (civil - monotônico) acima disto entre dois feeds = hora civil alterada (carro/GPS/NTP). */
+    public static final long CIVIL_JUMP_MS = 5_000;
 
     private final TripEstimator est = new TripEstimator();
     private Sink sink;
     private boolean active;
     /** Viagem aberta restaurada de uma sessão anterior que ainda não recebeu dado real nesta sessão. */
     private boolean restored;
-    private long startMs, lastMovingMs;
+    /** startMs = hora CIVIL do início (só carimbo); startMono/lastMovingMono = relógio MONOTÔNICO (durações, timeouts, fim). */
+    private long startMs, startMono, lastMovingMono;
+    /** civil - monotônico do último feed (para {@link #finish(long)}, que recebe hora civil). */
+    private long lastOffset;
+    private boolean offsetKnown;
     private String src = TripHistory.SRC_OTHER;
     private Boolean prevAcc;
     // estado do estimador no último instante em movimento (fim por inatividade usa isto)
@@ -41,8 +47,17 @@ public final class TripRecorder {
      * @param speed velocidade válida e atual (km/h) ou null; @param maf vazão de ar (g/s) ou null; @param ethanol % de etanol ou null;
      * @param sim algum dado deste instante é simulado; @param cutoff injeção cortada; @param speedSrc origem da velocidade
      * ({@link TripHistory#SRC_CAN}/OBD/OTHER); @param acc ignição/ACC REAL e atual (null = desconhecida; simulada nunca vem aqui)
+     * <p>Forma de relógio único (testes antigos): civil = monotônico.
      */
     public void feed(long nowMs, Double speed, Double maf, Double ethanol, boolean sim, boolean cutoff, String speedSrc, Boolean acc) {
+        feed(nowMs, nowMs, speed, maf, ethanol, sim, cutoff, speedSrc, acc);
+    }
+
+    /**
+     * C06: {@code nowMs} = hora CIVIL (hora do carro/GPS/NTP; só carimba início/fim); {@code monoMs} = relógio MONOTÔNICO (integração,
+     * duração, timeout de fim). Um salto da hora civil (+/-1 h) não fecha a viagem nem fabrica/apaga tempo ou distância.
+     */
+    public void feed(long nowMs, long monoMs, Double speed, Double maf, Double ethanol, boolean sim, boolean cutoff, String speedSrc, Boolean acc) {
         if (sim) {
             if (active && restored) return;   // restaurada: dado simulado nunca a toca nem a descarta (separado do real)
             drop();
@@ -51,26 +66,45 @@ public final class TripRecorder {
         }
         boolean accOff = Boolean.FALSE.equals(acc) && Boolean.TRUE.equals(prevAcc);
         if (acc != null) prevAcc = acc;
+        long off = nowMs - monoMs;
+        // salto da hora civil com a viagem aberta: reancora o início no referencial novo (fim = início + duração monotônica), de modo
+        // que o checkpoint salvo e a comparação entre boots (hora civil real do boot seguinte) fiquem no MESMO referencial
+        if (active && !restored && offsetKnown && Math.abs(off - lastOffset) > CIVIL_JUMP_MS) startMs += off - lastOffset;
+        lastOffset = off;
+        offsetKnown = true;
         if (active) {
-            restored = false;                 // primeiro dado real: segue o fluxo normal
-            if (nowMs < lastMovingMs) finishAtLastMoving();   // relógio voltou (sem RTC): fecha no último movimento, sem travar
-            else if (nowMs - lastMovingMs > END_IDLE_MS) finishAtLastMoving();
-            else if (accOff && (speed == null || speed <= MOVING_KMH)) finish(nowMs);
+            boolean idleEnd;
+            if (restored) {
+                // primeiro dado real depois de um boot: o monotônico antigo não existe mais, só a hora civil gravada. A lacuna
+                // é conferida UMA vez em civil (voltou = sem RTC; > END_IDLE_MS = fim); se retoma, o relógio monotônico é ancorado.
+                restored = false;
+                long gap = nowMs - lastMovingCivil();
+                idleEnd = gap < 0 || gap > END_IDLE_MS;
+                if (!idleEnd) {
+                    long dLast = lastMovingMono - startMono;
+                    lastMovingMono = monoMs - gap;
+                    startMono = lastMovingMono - dLast;
+                }
+            } else {
+                idleEnd = monoMs < lastMovingMono || monoMs - lastMovingMono > END_IDLE_MS;   // monotônico voltou: não deveria; fecha sem travar
+            }
+            if (idleEnd) finishAtLastMoving();
+            else if (accOff && (speed == null || speed <= MOVING_KMH)) finishAtMono(monoMs);
         }
         if (!active) {
             if (speed == null || !(speed > START_KMH)) return;
             est.reset();
             active = true;
             startMs = nowMs;
-            lastMovingMs = nowMs;
+            startMono = lastMovingMono = monoMs;
             src = speedSrc == null ? TripHistory.SRC_OTHER : speedSrc;
             snapKm = snapFuel = snapBase = 0;
             snapTime = 0;
         }
         est.setEthanolPct(ethanol);
-        est.feed(nowMs, speed, maf, false, cutoff);
+        est.feed(monoMs, speed, maf, false, cutoff);
         if (speed != null && speed > MOVING_KMH) {
-            lastMovingMs = nowMs;
+            lastMovingMono = monoMs;
             snapKm = est.distKm();
             snapFuel = est.fuelL();
             snapBase = est.baseKm();
@@ -82,14 +116,27 @@ public final class TripRecorder {
     /** Fecha a viagem aberta agora ("Zerar viagem", ignição desligada). Sem viagem aberta: nada. */
     public void finish(long nowMs) {
         if (!active) return;
-        emit(Math.max(nowMs, startMs + 1), est.distKm(), est.timeMs(), est.fuelL(), est.baseKm());
+        if (restored || !offsetKnown) {   // nenhum dado real neste boot: só há hora civil
+            emit(Math.max(nowMs, startMs + 1), est.distKm(), est.timeMs(), est.fuelL(), est.baseKm());
+            drop();
+        } else {
+            finishAtMono(nowMs - lastOffset);
+        }
+    }
+
+    /** Fecha agora: fim = início civil + duração MONOTÔNICA (um salto da hora civil não infla nem encolhe a viagem). */
+    private void finishAtMono(long monoNow) {
+        emit(Math.max(startMs + (monoNow - startMono), startMs + 1), est.distKm(), est.timeMs(), est.fuelL(), est.baseKm());
         drop();
     }
 
     private void finishAtLastMoving() {
-        emit(Math.max(lastMovingMs, startMs + 1), snapKm, snapTime, snapFuel, snapBase);
+        emit(Math.max(lastMovingCivil(), startMs + 1), snapKm, snapTime, snapFuel, snapBase);
         drop();
     }
+
+    /** Hora civil (no referencial do início da viagem) do último instante em movimento; nunca anterior ao início. */
+    private long lastMovingCivil() { return startMs + Math.max(0, lastMovingMono - startMono); }
 
     private void emit(long endMs, double km, long activeMs, double fuelL, double baseKm) {
         Sink s = sink;
@@ -104,7 +151,7 @@ public final class TripRecorder {
         active = false;
         restored = false;
         est.reset();
-        startMs = lastMovingMs = 0;
+        startMs = startMono = lastMovingMono = 0;
         snapKm = snapFuel = snapBase = 0;
         snapTime = 0;
     }
@@ -116,7 +163,7 @@ public final class TripRecorder {
         if (!active) return null;
         String e = est.save();
         if (e == null) return null;
-        return "R1;" + startMs + ";" + lastMovingMs + ";" + src + ";" + snapKm + ";" + snapTime + ";" + snapFuel + ";" + snapBase + ";" + e;
+        return "R1;" + startMs + ";" + lastMovingCivil() + ";" + src + ";" + snapKm + ";" + snapTime + ";" + snapFuel + ";" + snapBase + ";" + e;
     }
 
     /** Restaura o que {@link #save} gravou (só sem viagem aberta); texto inválido: false e nada muda. */
@@ -134,7 +181,8 @@ public final class TripRecorder {
             active = true;
             restored = true;
             startMs = st;
-            lastMovingMs = lm;
+            startMono = 0;                    // referencial provisório (reancorado no 1º dado real): lastMovingCivil() == lm
+            lastMovingMono = lm - st;
             src = p[3];
             snapKm = sk;
             snapTime = stime;

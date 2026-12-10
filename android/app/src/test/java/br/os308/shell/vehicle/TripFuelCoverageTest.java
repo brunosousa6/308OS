@@ -162,7 +162,8 @@ public class TripFuelCoverageTest {
         assertEquals(180_000, live.movingMs, 3_000);
         assertEquals(0, live.gapMs);
         assertTrue(r.rec.active());
-        assertEquals(civilStart, live.startMs);
+        // C06: o início é reancorado no referencial civil novo a cada salto (+1 h e depois -2 h = -1 h líquida); fim - início segue monotônico
+        assertEquals(civilStart - 3_600_000L, live.startMs);
         assertEquals("duas alterações do horário civil registradas", 2, live.civilJumps);
         assertTrue("fim em horário civil sempre depois do início", r.closeByIgnition().endMs > live.startMs);
     }

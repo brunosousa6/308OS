@@ -390,11 +390,11 @@ public final class BoardModel {
         fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s",
                 effectiveVe(), veFactor, VehicleProfile.get().fuelAfr(fn.ethanol == null ? 0.0 : fn.ethanol),
                 fn.ethanol == null ? "premissa" : String.format(java.util.Locale.US, "%.0f", fn.ethanol));
-        recorder.feed(nowMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
+        recorder.feed(nowMs, monoMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
         trackOdometer(srcs, nowMs);
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
         Double lhBase = fn != null && fn.sdBased ? fn.lhRaw / veFactor : null;
-        meter.feed(nowMs, speedLive, lhBase, cutoff, simFlag || (fn != null && fn.src.simulated));
+        meter.feed(monoMs, speedLive, lhBase, cutoff, simFlag || (fn != null && fn.src.simulated));
 
         // 3) estimativas onde a regra permite, só para o que ficou sem leitura direta
         r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
