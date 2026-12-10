@@ -35,13 +35,23 @@ public final class RomFeatures {
         /** Leitura do perfil CAN ativo (Config Info Car) nas configurações do sistema. Sem escrita. */
         CAN_PROFILE("can_profile", "read_only", "off"),
         /** Observação de volume, fonte, ré e ACC publicados pela NWD. Sem comando. */
-        NWD_STATE("nwd_state", "observe", "off");
+        NWD_STATE("nwd_state", "observe", "off"),
+        /** ROM 0.6: consulta manual TripInfo da Raise (0x8F 33/34/35, emenda ADR-018). "off" por padrão; "pilot" só libera
+         *  a permissão local junto com o consentimento do usuário; o build ainda precisa de RealModeGate.BUILD_ALLOWS_REAL. */
+        RAISE_TRIP_QUERY(true, "raise_trip_query", "off", "pilot");
 
         public final String key;
+        /** Chave nascida na ROM 0.6: o arquivo congelado da 0.5 não a tem e ela fica no padrão. */
+        public final boolean since06;
         private final String[] allowed;
 
         Feature(String key, String... allowed) {
+            this(false, key, allowed);
+        }
+
+        Feature(boolean since06, String key, String... allowed) {
             this.key = key;
+            this.since06 = since06;
             this.allowed = allowed;
         }
 

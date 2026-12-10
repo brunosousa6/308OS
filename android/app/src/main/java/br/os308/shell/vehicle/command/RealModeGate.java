@@ -20,5 +20,16 @@ public final class RealModeGate {
         @Override public boolean explicitlyGranted() { return false; }
     };
 
+    /**
+     * Permissão local da consulta TripInfo: concedida só se a ROM declara {@code raise_trip_query = "pilot"} E o usuário consentiu.
+     * Reavaliada a cada pergunta (revogar o consentimento fecha na hora). Sem arquivo da ROM: negada.
+     */
+    public static LocalPermission tripQueryPermission(final br.os308.shell.core.RomFeatures rom, final LocalPermission user) {
+        final boolean romAllows = rom != null && "pilot".equals(rom.value(br.os308.shell.core.RomFeatures.Feature.RAISE_TRIP_QUERY));
+        return new LocalPermission() {
+            @Override public boolean explicitlyGranted() { return romAllows && user != null && user.explicitlyGranted(); }
+        };
+    }
+
     static boolean open(boolean buildFlag, LocalPermission p) { return buildFlag && p != null && p.explicitlyGranted(); }
 }

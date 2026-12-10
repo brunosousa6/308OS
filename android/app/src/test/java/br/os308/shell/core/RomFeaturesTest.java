@@ -92,7 +92,40 @@ public class RomFeaturesTest {
         assertTrue(f.notes.toString(), f.notes.isEmpty());
         assertNull(f.mismatch("7.1-0.5-integrado"));
         String s = new String(raw, StandardCharsets.UTF_8);
+        for (RomFeatures.Feature x : RomFeatures.Feature.values()) {
+            if (x.since06) continue;   // chave nascida na ROM 0.6: o arquivo da 0.5 está congelado e não a conhece (vale o padrão "off")
+            assertTrue(x.key, s.contains("\"" + x.key + "\""));
+        }
+        for (RomFeatures.Locked x : RomFeatures.Locked.values()) assertTrue(x.key, s.contains("\"" + x.key + "\": \"off\""));
+        assertEquals("sem a chave, a consulta Raise fica desligada", "off", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY));
+    }
+
+    /** ROM 0.6: arquivo válido, todas as chaves presentes, travadas e consulta Raise desligadas. */
+    @Test public void arquivoDaRom06() throws Exception {
+        File file = null;
+        for (String base : new String[]{"../../", "../", ""}) {
+            File c = new File(base + "rom/overlay06/308os_rom_features.json");
+            if (c.isFile()) { file = c; break; }
+        }
+        assertNotNull("rom/overlay06/308os_rom_features.json não encontrado", file);
+        byte[] raw = Files.readAllBytes(file.toPath());
+        RomFeatures f = RomFeatures.parse(raw);
+        assertEquals(RomFeatures.Origin.ROM_FILE, f.origin);
+        assertTrue(f.notes.toString(), f.notes.isEmpty());
+        assertNull(f.mismatch("7.1-0.6-integrado"));
+        String s = new String(raw, StandardCharsets.UTF_8);
         for (RomFeatures.Feature x : RomFeatures.Feature.values()) assertTrue(x.key, s.contains("\"" + x.key + "\""));
         for (RomFeatures.Locked x : RomFeatures.Locked.values()) assertTrue(x.key, s.contains("\"" + x.key + "\": \"off\""));
+        assertFalse(f.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY));
+    }
+
+    @Test public void consultaRaiseSoAceitaOffOuPiloto() {
+        RomFeatures on = RomFeatures.parse(("{\"schema\":1,\"rom\":\"7.1-0.6-integrado\",\"features\":{\"raise_trip_query\":\"pilot\"}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertEquals("pilot", on.value(RomFeatures.Feature.RAISE_TRIP_QUERY));
+        assertTrue(on.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY));
+        RomFeatures odd = RomFeatures.parse(("{\"schema\":1,\"rom\":\"7.1-0.6-integrado\",\"features\":{\"raise_trip_query\":\"on\"}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertEquals("valor desconhecido desliga", "off", odd.value(RomFeatures.Feature.RAISE_TRIP_QUERY));
     }
 }

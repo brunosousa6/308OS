@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 · esteira pós-OBD estável: CI corrigido, bug "vencido há 499126 h" corrigido, consumo auditado; ROM 0.5 candidata GERADA (95571a49…), NÃO autorizada para flash
+**Última atualização:** 2026-12-10 noite · esteira revisada CAN/controles/cockpit/viagens: motor de viagens TRIP01-03, catálogo de comandos e consulta Raise offline (modo real desligado), Cockpit V2 + "desde a partida" + Viagens e Custos; ferramental ROM 0.6 pronto
 
 ---
 
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 noite · Esteira revisada CAN / controles / Cockpit V2 / viagens
+- TRIP01-03 (`6fada92`): viagem começa pela partida do motor (RPM 0→400, 2 s), marcha lenta soma litros sem km, viagem nova sem preço padrão, calibração versionada, API `TripStats`. 400 rpm/2 s/90 s NÃO VERIFICADOS no carro.
+- CAN01 (`63a7401`): matriz de fontes CAN; nada confirmado para este carro (BSI 0x612/0x161 provável; etanol LID 0xC0 não verificado).
+- CMD01/R02/R03 (`72de97b`, `00cdd69`): catálogo fechado; consultas TripInfo 0x8F 33/34/35 reproduzem byte a byte a captura; `NwdQueryGuard` separado; emenda ADR-018 aceita só para código offline. `BUILD_ALLOWS_REAL=false`; nada transmitido. Flag de ROM `raise_trip_query` (off/pilot) agora exige ROM + consentimento; nenhum ponto do app constrói o executor (teste estático com controle negativo).
+- UI01-03 (`2745683`): Cockpit V2 como layout selecionável (padrão Clássico), cartão DESDE A PARTIDA, tela Viagens e Custos (filtros, 6 gráficos com lacunas, CSV, exclusão com confirmação). AVD 1024×600 com capturas fora do Git.
+- ROM 0.6 (`63331a2`): ferramental novo (receita vc36+, build, controle negativo, staging ROM_06); 0.5 regenerada byte a byte; baseline confirma 0.5 intacta.
+- Testes: JVM 1742 (eval e launcher), Python 851 OK, PowerShell 254/254. Decisão pendente: regra 4 do CLAUDE.md (ADR-004, só leitura) × emenda ADR-018.
 
 ### 2026-12-10 tarde · ROM 0.5 candidata gerada (não autorizada para flash)
 - C03/C04 capacidades por PID com bitmask real (MAF/2F/42/52/5C não anunciados pela ECU); C06 relógios de viagem; C07/C08 Raise passivo + perfil CAN só leitura; C10 contraste ≥ 4,6:1; C11 guia de mapa.
