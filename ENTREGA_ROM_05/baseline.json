@@ -1,15 +1,8 @@
 {
-  "when": "2026-12-09T21:31:09-03:00",
-  "head": "ebe6d5aa9f6d1718400a10889400656bb82c8059",
+  "when": "2026-12-10T09:37:32-03:00",
+  "head": "6e18faa87e987e19aa60fe2ed8ca83cf3c1e9bc9",
   "status": [
-    "?? ENTREGA_ROM_05/",
-    "?? docs/308OS_CLAUDE_V5_OFFLINE_2026-12-08/",
-    "?? docs/308OS_PACOTE_FRONTEND_OFFLINE/",
-    "?? docs/308OS_PROMPT_COCKPIT_V2_CLAUDE.md",
-    "?? docs/308OS_V6_ESTEIRA_CLAUDE_2026-12-08/",
-    "?? docs/308OS_VISITA_FOCO_AUDIO_BORDO_2026-12-08.md",
-    "?? docs/esteira/",
-    "?? firmware/ota_build_20261209/"
+    "M android/app/src/test/java/br/os308/shell/BoardModelTest.java"
   ],
   "version": {
     "VERSION_MAJOR": "0",
@@ -19,7 +12,7 @@
     "VERSION_SUFFIX": "-alpha"
   },
   "free_bytes": {
-    "C:\\": 44722917376,
+    "C:\\": 45895909376,
     "F:\\": null
   },
   "files": [

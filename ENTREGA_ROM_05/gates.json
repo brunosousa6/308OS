@@ -1,0 +1,25 @@
+{
+  "schema": "308os-pos-obd-gates-1",
+  "base_publica": "c68776cc03866247fd56768775f1b0fba1f539be",
+  "release": "ROM 0.5",
+  "notice": "ESTADO REAL DA SESSÃO 2026-12-10; NENHUM FLASH AUTORIZADO. PASSOU_OFFLINE não prova ECU, CAN/MCU, áudio, ré nem recovery físico.",
+  "updated": "2026-12-10",
+  "gates": [
+    {"id":"G00","status":"PASSOU_OFFLINE","evidence":"python ENTREGA_ROM_05/tools/baseline.py rc=0 em 2026-12-10T09:37-03:00, HEAD 6e18faa; 15 arquivos; system.img original ed8562d8…, ROM 0.4 4d3c356a…, APK vc33 1ab4e749…, vc34 deb85548… conferem (ENTREGA_ROM_05/baseline.json)"},
+    {"id":"G01","status":"PENDENTE","evidence":"CI verde (python/powershell/android) em 08113e7, run 48546071005, após corrigir CanProfile.java inexistente e piso vc35 da receita; falta o run do HEAD final"},
+    {"id":"G02","status":"PASSOU_OFFLINE","evidence":"commits 6e18faa+305cecc: BoardModelTest localTripAgeUsesMonotonicClockNotCivilMinusMonotonic, civilClockJumpDoesNotChangeLocalTripAge, restoredTripAfterRebootIsNeverLiveAndHasNoFakeAge, renderedTripTextsUnder2026ClocksShowRealAge, implausibleAgeIsNeverPrintedAsHours; 3 falhavam antes do patch; gradlew testEvalDebugUnitTest testLauncherDebugUnitTest verde"},
+    {"id":"G03","status":"PENDENTE","evidence":""},
+    {"id":"G04","status":"PENDENTE","evidence":""},
+    {"id":"G05","status":"PASSOU_OFFLINE","evidence":"docs/research/CONSUMO_SPEED_DENSITY_AUDITORIA_20261210.md (commit 305cecc): fórmula, premissas VE 0,80 não verificada e E30, perfil EC5 2015 conciliado com documento oficial; OBD continua 'estimado'; não promove a medido"},
+    {"id":"G06","status":"PENDENTE","evidence":""},
+    {"id":"G07","status":"PENDENTE","evidence":""},
+    {"id":"G08","status":"PENDENTE","evidence":""},
+    {"id":"G09","status":"PENDENTE","evidence":""},
+    {"id":"G10","status":"PENDENTE","evidence":"pré-requisito conferido: keystore de debug SHA-256 7b38b249…eb681 = assinante da vc33 instalada = SIGNER de rom/make_recipe_05.py; falta APK vc35"},
+    {"id":"G11","status":"PENDENTE","evidence":""},
+    {"id":"G12","status":"PENDENTE","evidence":""},
+    {"id":"G13","status":"PENDENTE","evidence":""},
+    {"id":"G14","status":"BLOQUEADO_CAMPO","evidence":"recuperação com Android que não inicia não homologada (docs/recovery/RECOVERY_READINESS.md); NOVO FLASH PROIBIDO"},
+    {"id":"G15","status":"PENDENTE","evidence":""}
+  ]
+}

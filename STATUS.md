@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-09 noite · ROM 0.4-minimo **INSTALADA na central** (recovery NWD, relida idêntica, boot normal); ROM 0.5-integrado em construção offline
+**Última atualização:** 2026-12-10 · esteira pós-OBD estável: CI corrigido, bug "vencido há 499126 h" corrigido, consumo auditado; ROM 0.5 ainda CANDIDATA_NAO_GERADA
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 · Esteira pós-OBD estável (C00–C06 em curso)
+- Foto de campo (08:39): ELM327 novo estável, KWP2000 rápido (A5). Foco: catalogar capacidades reais e corrigir informação enganosa.
+- C01: CI vermelho em `c68776c` (guarda da ROM 0.5 exigia `CanProfile.java` inexistente) → corrigido em `08113e7`; receita 0.5 exige vc35+. CI verde.
+- C02 (P0): "vencido há 499126 h" = hora civil − relógio monotônico em `BoardModel.localReading` → idade pelo monotônico; viagem restaurada nunca "ao vivo"; idades absurdas viram "idade desconhecida" (`6e18faa`, `305cecc`).
+- C05: Speed Density auditado (`docs/research/CONSUMO_SPEED_DENSITY_AUDITORIA_20261210.md`); perfil EC5 Flex 2015 mantido (documento oficial). Consumo segue "estimado".
+- Assinante para a ROM 0.5 conferido (keystore de debug = vc33 instalada). Gates em `ENTREGA_ROM_05/gates.json`; nenhum flash autorizado (G14 bloqueado em campo).
 
 ### 2026-12-09 noite (4) · ROM 0.4-minimo INSTALADA na central (recovery NWD, pacote assinado)
 - **Feito:** pacotes assinados (`rom/ota/`). Ensaios no Android: verify ok; gravação contra arquivo ok. Pacote 1 (teste) no recovery real ok. **Pacote 2 gravou `/system` = `4d3c356a…`, relido idêntico**, `last_install`=1, 437 s. Boot normal: `ro.308os.rom=7.1-0.4-minimo`, `/system/app/Os308Shell` presente, HOME = `br.os308.shell/.MainActivity`. Dados e apps intactos.
