@@ -209,7 +209,7 @@ public final class ObdEngineView {
     }
 
     /** Comando de PID de SINAL do modo 01 (consultas de bitmap 0100/0120/0140... não entram na taxa). */
-    private static boolean isSignalCmd(String c) {
+    static boolean isSignalCmd(String c) {
         if (c == null || c.length() != 4 || !c.startsWith("01")) return false;
         String e = c.substring(2).toUpperCase(Locale.ROOT);
         return !(e.equals("00") || e.equals("20") || e.equals("40") || e.equals("60") || e.equals("80") || e.equals("A0") || e.equals("C0"));
@@ -244,6 +244,38 @@ public final class ObdEngineView {
         if (c[0] <= 0) return "Respostas válidas: sem amostra (0 tentativas)";
         return "Respostas válidas: " + rateText(validRatePct(rows)) + " · " + c[1] + " válidas / " + c[0] + " tentativas · "
                 + c[2] + (c[2] == 1 ? " PID consultado" : " PIDs consultados") + " (modo 01, acumulado do app)";
+    }
+
+    /** "18/21 · 86%" ou "sem amostra" (nunca 0% sem tentativas). */
+    static String recentCounts(ObdPidMetrics.Recent r) {
+        if (r == null || r.attempts == 0) return "sem amostra";
+        return r.data + "/" + r.attempts + " · " + Math.round(100.0 * r.data / r.attempts) + "%";
+    }
+
+    /**
+     * Taxa de DATA nas janelas recentes (60 s e 5 min) dos PIDs de sinal do modo 01; janela efetiva = até a janela, limitada às
+     * últimas {@value ObdPidMetrics#RING} tentativas por PID. DECODER_ERROR conta como falha.
+     */
+    public static String recentLine(ObdPidMetrics.Recent w60, ObdPidMetrics.Recent w300) {
+        return "60 s: " + recentCounts(w60) + " | 5 min: " + recentCounts(w300);
+    }
+
+    /** "RPM 010C 60 s: 18/21 · 86% · p90 410 ms"; p90 só com amostra (-1 = sem). */
+    public static String recentPidLine(String label, String cmd, ObdPidMetrics.Recent w60, long p90Ms) {
+        String s = label + " " + cmd + " 60 s: " + recentCounts(w60);
+        if (w60 != null && w60.attempts > 0 && p90Ms >= 0) s += " · p90 " + p90Ms + " ms";
+        return s;
+    }
+
+    /** Alerta de dado velho/truncado; vazio quando nada a avisar. Sem DATA recente nunca fica "ao vivo". */
+    public static String recentAlert(ObdLayers layers, ObdPidMetrics.Recent w60) {
+        String a = "";
+        if (layers != null && layers.elmResponding && !layers.live) {
+            a = layers.lastValidAgeMs < 0 ? "link sem DATA nesta sessão"
+                    : "link sem DATA há " + (layers.lastValidAgeMs / 1000L) + " s";
+        }
+        if (w60 != null && w60.truncated) a = a.isEmpty() ? "amostra truncada" : a + " · amostra truncada";
+        return a;
     }
 
     /**

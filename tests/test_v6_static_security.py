@@ -229,11 +229,18 @@ class V6StaticSecurityTest(unittest.TestCase):
         ) for start, end in [guard.body(declaration)]]
         self.assertEqual(checks, ["returncheck(cmd,false);", "returncheck(cmd,extended,false);"],
                          "Overloads padrão de ObdGuard.check devem manter ATSP fixo desligado")
+        # R3 (receita CAN/OBD2 2026-12-10): a sobrecarga de 3 argumentos delega com timingTrial=false; a única aceitação extra
+        # é ATAT1 (configuração do adaptador), atrás da flag obd_adaptive_timing_trial, DESLIGADA por padrão.
         start, end = guard.body(r"\bString\s+check\(String\s+cmd,\s*boolean\s+extended,\s*boolean\s+fixedProto\)")
+        self.assertEqual(compact(guard.code[start + 1:end]), "returncheck(cmd,extended,fixedProto,false);",
+                         "Overload de 3 argumentos deve manter o teste de tempo adaptativo desligado")
+        self.assertEqual(self.value(guard, "ADAPTIVE_TIMING_TRIAL_CMD"), "ATAT1", "Única aceitação experimental deve ser ATAT1")
+        start, end = guard.body(r"\bString\s+check\(String\s+cmd,\s*boolean\s+extended,\s*boolean\s+fixedProto,\s*boolean\s+timingTrial\)")
         self.assertEqual(re.findall(r"\breturn\s+([^;]+);", guard.code[start + 1:end]), ["norm"],
                          "ObdGuard.check contém um caminho de aceitação alternativo")
-        self.assertIn('if(!ALLOWED.contains(norm)&&!(extended&&EXTENDED.contains(norm))&&!(fixedProto&&FIXED_PROTO.contains(norm)))thrownewObdException.Blocked(',
-                      compact(guard.code[start + 1:end]), "O protocolo fixo só pode passar com fixedProto e pela lista fechada")
+        self.assertIn('booleanallowed=ALLOWED.contains(norm)||(extended&&EXTENDED.contains(norm))||(fixedProto&&FIXED_PROTO.contains(norm))'
+                      '||(timingTrial&&ADAPTIVE_TIMING_TRIAL_CMD.equals(norm));if(!allowed)thrownewObdException.Blocked(',
+                      compact(guard.code[start + 1:end]), "Protocolo fixo e ATAT1 só podem passar com a chave e pela lista fechada")
 
     def test_quick_settings_escreve_somente_em_system_port(self):
         panel = self.source("QuickSettingsPanel.java")

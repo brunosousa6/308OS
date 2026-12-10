@@ -37,8 +37,13 @@ public abstract class ElmTransport {
     public final void setFixedProto(boolean on) { fixedProto = on; }
     public final boolean isFixedProto() { return fixedProto; }
 
+    /** Tempo adaptativo ATAT1 (experimental, R3): desligado por padrão; só o provedor liga (chave "obd_adaptive_timing_trial"). */
+    private volatile boolean adaptiveTimingTrial;
+    public final void setAdaptiveTimingTrial(boolean on) { adaptiveTimingTrial = on; }
+    public final boolean isAdaptiveTimingTrial() { return adaptiveTimingTrial; }
+
     public final String sendLine(String cmd) {
-        String norm = ObdGuard.check(cmd, extendedDiag, fixedProto);
+        String norm = ObdGuard.check(cmd, extendedDiag, fixedProto, adaptiveTimingTrial);
         drain();
         writeRaw((norm + "\r").getBytes(StandardCharsets.US_ASCII));
         return norm;

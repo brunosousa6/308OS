@@ -385,6 +385,21 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public ObdPidMetrics metrics() { return metrics; }
 
+    /** Qualidade do PID na janela recente (relógio monotônico do provedor); só lê métricas, nenhuma consulta à ECU. */
+    public ObdPidMetrics.Recent pidRecent(String command, long windowMs) {
+        return metrics.recent(command, clock.nowMs(), windowMs);
+    }
+
+    /** Soma das janelas recentes de todos os PIDs de sinal do modo 01 já consultados (0100/0120... ficam fora). */
+    public ObdPidMetrics.Recent signalRecent(long windowMs) {
+        long now = clock.nowMs();
+        ObdPidMetrics.Recent sum = metrics.recent("", now, windowMs);   // vazio: sem amostras
+        for (ObdPidMetrics.Row r : metrics.rows(now)) {
+            if (ObdEngineView.isSignalCmd(r.cmd)) sum = sum.plus(metrics.recent(r.cmd, now, windowMs));
+        }
+        return sum;
+    }
+
     /** Transporte simulado/replay: nenhum dado deste provedor é da ECU real (a UI marca SIMULADO). */
     public boolean isReplay() { return replay; }
 
@@ -873,12 +888,17 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         return fromConfig(tcpEnabled, host, port);
     }
 
+    /** Experimental (R3): ATAT1 no lugar de ATAT0 no init. Desligada por padrão; comportamento em clone no 308: NÃO VERIFICADO. */
+    public static final String KEY_ADAPTIVE_TIMING_TRIAL = "obd_adaptive_timing_trial";
+
     /** Chaves: obd_transport (tcp|bt), obd_bt_addr, obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. */
     public static Obd2VehicleProvider fromPrefs(KeyValueStore prefs) {
         Obd2VehicleProvider p = fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
                 prefs.getBool("obd_tcp_enabled", false), prefs.getString("obd_tcp_host", ""),
                 prefs.getInt("obd_tcp_port", TcpTransport.DEFAULT_PORT));
         p.attachOwnership(ObdOwnership.get());   // dono único entre processos/flavors (O-08)
+        if (p.transport != null)   // só marca a flag (sem E/S); vale no próximo init. Padrão false = ATAT0
+            p.transport.setAdaptiveTimingTrial(prefs.getBool(KEY_ADAPTIVE_TIMING_TRIAL, false));
         p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
         if (p.transport instanceof BluetoothTransport)   // protocolo confirmado por adaptador (só leitura do ATDPN; fixo = chave experimental)
             p.attachProtocolMemory(new ObdProtocolMemory(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null,

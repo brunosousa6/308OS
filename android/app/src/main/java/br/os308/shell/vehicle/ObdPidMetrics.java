@@ -56,6 +56,8 @@ public final class ObdPidMetrics {
 
     private static final class Stat {
         final long[] lat = new long[RING];
+        final long[] at = new long[RING];          // alinhado com lat[]: relógio monotônico do registro
+        final Outcome[] outcomes = new Outcome[RING];
         int n, head;
         long attempts, data, noData, timeouts, errors, lastDataAt = Long.MIN_VALUE;
         Outcome last;
@@ -72,6 +74,8 @@ public final class ObdPidMetrics {
         }
         s.attempts++;
         s.lat[s.head] = Math.max(0L, latencyMs);
+        s.at[s.head] = now;
+        s.outcomes[s.head] = o;
         s.head = (s.head + 1) % RING;
         if (s.n < RING) s.n++;
         s.last = o;
@@ -84,6 +88,61 @@ public final class ObdPidMetrics {
     }
 
     public synchronized void clear() { stats.clear(); }
+
+    /**
+     * Contagens numa janela recente (DTO puro). Janela efetiva = "até windowMs, limitada às {@value #RING} últimas
+     * tentativas guardadas do PID"; {@link Recent#truncated} indica que o anel cobre menos que a janela pedida.
+     */
+    public static final class Recent {
+        public final int attempts, data, noData, timeouts, decoderErrors, errors;
+        /** true se o anel está cheio e a amostra mais antiga ainda está dentro da janela (pode haver tentativas fora do anel). */
+        public final boolean truncated;
+
+        Recent(int attempts, int data, int noData, int timeouts, int decoderErrors, int errors, boolean truncated) {
+            this.attempts = attempts;
+            this.data = data;
+            this.noData = noData;
+            this.timeouts = timeouts;
+            this.decoderErrors = decoderErrors;
+            this.errors = errors;
+            this.truncated = truncated;
+        }
+
+        /** Sem amostras não existe taxa (null): a UI mostra traço, não 0%. */
+        public Double rate() { return attempts == 0 ? null : Double.valueOf((double) data / attempts); }
+
+        /** Soma de duas janelas (PIDs distintos, mesmo relógio monotônico). */
+        public Recent plus(Recent o) {
+            return new Recent(attempts + o.attempts, data + o.data, noData + o.noData, timeouts + o.timeouts,
+                    decoderErrors + o.decoderErrors, errors + o.errors, truncated || o.truncated);
+        }
+    }
+
+    /** Janela [now-windowMs, now] inclusiva nas duas pontas; amostras futuras (age<0) e sem outcome são ignoradas. */
+    public synchronized Recent recent(String cmd, long now, long windowMs) {
+        Stat s = stats.get(cmd);
+        if (s == null) return new Recent(0, 0, 0, 0, 0, 0, false);
+        int a = 0, d = 0, nd = 0, to = 0, de = 0, er = 0;
+        long span = Math.max(0L, windowMs);
+        long oldestAge = -1;
+        for (int i = 0; i < s.n; i++) {
+            long age = now - s.at[i];
+            if (age < 0 || age > span) continue;
+            Outcome o = s.outcomes[i];
+            if (o == null) continue;
+            a++;
+            if (age > oldestAge) oldestAge = age;
+            switch (o) {
+                case DATA: d++; break;
+                case NO_DATA: nd++; break;
+                case TIMEOUT: to++; break;
+                case DECODER_ERROR: de++; break;
+                default: er++; break;
+            }
+        }
+        // anel cheio e nenhuma amostra do anel ficou de fora da janela => talvez houvesse mais além do anel
+        return new Recent(a, d, nd, to, de, er, s.n >= RING && a >= RING);
+    }
 
     public synchronized Row row(String cmd, long now) {
         Stat s = stats.get(cmd);

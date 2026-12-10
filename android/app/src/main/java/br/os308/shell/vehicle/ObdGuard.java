@@ -45,6 +45,14 @@ public final class ObdGuard {
     public static final String[] FIXED_PROTO_LIST = {"ATSP1", "ATSP2", "ATSP3", "ATSP4", "ATSP5", "ATSP6", "ATSP7", "ATSP8", "ATSP9"};
     public static final Set<String> FIXED_PROTO = Collections.unmodifiableSet(new HashSet<>(java.util.Arrays.asList(FIXED_PROTO_LIST)));
 
+    /**
+     * Tempo adaptativo do ELM (experimental, R3): único comando extra é ATAT1 (configuração DO ADAPTADOR; não envia nada ao veículo).
+     * Fora de {@link #ALLOWED}: só passa em {@link #check(String, boolean, boolean, boolean)} com timingTrial=true, que o provedor liga
+     * apenas com a chave "obd_adaptive_timing_trial" (DESLIGADA por padrão). ATAT2, ATWS, ATPC etc. seguem recusados mesmo com a flag.
+     * Se ATAT1 melhora ou não um clone no 308: NÃO VERIFICADO (exige A/B em campo).
+     */
+    public static final String ADAPTIVE_TIMING_TRIAL_CMD = "ATAT1";
+
     private static int[] pollPids() {
         int n = 0;
         for (int p = 0; p < 256; p++) if (Obd2Decoder.pidLen(p) > 0) n++;
@@ -73,7 +81,10 @@ public final class ObdGuard {
     public static String check(String cmd, boolean extended) { return check(cmd, extended, false); }
 
     /** Com fixedProto=true também aceita {@link #FIXED_PROTO} (ATSP1..ATSP9); o resto como em {@link #check(String, boolean)}. */
-    public static String check(String cmd, boolean extended, boolean fixedProto) {
+    public static String check(String cmd, boolean extended, boolean fixedProto) { return check(cmd, extended, fixedProto, false); }
+
+    /** Com timingTrial=true também aceita ATAT1 (e só ele); a sanitização é a mesma das outras sobrecargas. */
+    public static String check(String cmd, boolean extended, boolean fixedProto, boolean timingTrial) {
         if (cmd == null || cmd.trim().isEmpty()) throw new ObdException.Blocked("comando vazio/invalido: " + cmd);
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
@@ -81,7 +92,9 @@ public final class ObdGuard {
                 throw new ObdException.Blocked("caracteres de controle no comando");
         }
         String norm = cmd.replace(" ", "").toUpperCase(Locale.ROOT);
-        if (!ALLOWED.contains(norm) && !(extended && EXTENDED.contains(norm)) && !(fixedProto && FIXED_PROTO.contains(norm))) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
+        boolean allowed = ALLOWED.contains(norm) || (extended && EXTENDED.contains(norm)) || (fixedProto && FIXED_PROTO.contains(norm))
+                || (timingTrial && ADAPTIVE_TIMING_TRIAL_CMD.equals(norm));
+        if (!allowed) throw new ObdException.Blocked("comando OBD nao permitido (somente leitura, modo 01): " + cmd);
         return norm;
     }
 }

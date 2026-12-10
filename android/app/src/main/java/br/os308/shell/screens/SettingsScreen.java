@@ -189,6 +189,9 @@ public final class SettingsScreen extends Screen {
         xdPaint.run();
         left.addView(xd, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Só leitura (ATDPN, modo 09, DTC pendentes 07 e permanentes 0A). Não verificado no carro; nunca apaga códigos."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // Tempo adaptativo do ELM (experimental, R3): ATAT1 no lugar de ATAT0 só na PRÓXIMA conexão; desligado por padrão
+        left.addView(boolToggle("Tempo adaptativo do ELM (experimental)", Obd2VehicleProvider.KEY_ADAPTIVE_TIMING_TRIAL, false), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Desligado mantém ATAT0. Ligado usa ATAT1 ao iniciar uma nova conexão. Pode não funcionar com clones. Reinicie a conexão para aplicar."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Viagem original (NWD)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView tl = ui.button("", br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs()), null);
         Runnable paint = () -> {

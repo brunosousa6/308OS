@@ -17,6 +17,7 @@ import br.os308.shell.vehicle.ExtendedDiag;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.ObdEngineView;
 import br.os308.shell.vehicle.ObdMetrics;
+import br.os308.shell.vehicle.ObdPidMetrics;
 import br.os308.shell.vehicle.ObdProtocolMemory;
 import br.os308.shell.vehicle.SensorCharts;
 import br.os308.shell.vehicle.VehicleApi;
@@ -34,7 +35,7 @@ public final class ObdScreen extends Screen {
     private static final int COLS = 4, N = 16;
     private final TextView[] values = new TextView[N], units = new TextView[N], notes = new TextView[N];
     private final String[] lastValue = new String[N], lastNote = new String[N];
-    private TextView source, adState, adProto, adRate, adCaps, adFixed, chartLegend, milLine, kmLine, codes, ext;
+    private TextView source, adState, adProto, adRate, adRecent, adCaps, adFixed, chartLegend, milLine, kmLine, codes, ext;
     private EngineChartView chart;
     private long lastUiMs = Long.MIN_VALUE / 2, lastAdapterMs = Long.MIN_VALUE / 2;
 
@@ -114,6 +115,9 @@ public final class ObdScreen extends Screen {
         adRate = small("Respostas válidas: —", UiTokens.FONT_NOTE);   // "N válidas / M tentativas": até 2 linhas a 12 sp
         adRate.setMaxLines(3);
         adRate.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        adRecent = small("Recente: —", UiTokens.FONT_NOTE);   // janelas 60 s / 5 min (até 3 linhas curtas)
+        adRecent.setMaxLines(3);
+        adRecent.setEllipsize(android.text.TextUtils.TruncateAt.END);
         adCaps = small("PIDs da ECU: —", UiTokens.FONT_NOTE);
         adCaps.setMaxLines(6);   // contagens primeiro, lista de PIDs depois; 5 linhas no pior caso (ObdScreenFitC10Test); só então reticências
         adCaps.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -124,6 +128,7 @@ public final class ObdScreen extends Screen {
         ad.addView(source, ui.matchW());
         ad.addView(adProto, ui.matchW());
         ad.addView(adRate, ui.matchW());
+        ad.addView(adRecent, ui.matchW());
         ad.addView(adCaps, ui.matchW());
         ad.addView(adFixed, ui.matchW());
         right.addView(ad, ui.matchW());   // altura pelo conteúdo: o gráfico cede espaço, nunca o texto de estado
@@ -249,8 +254,22 @@ public final class ObdScreen extends Screen {
         Ui.setTextIfChanged(adProto, "Protocolo: " + ObdEngineView.protocolText(pm == null ? null : pm.proto(), pm == null ? 0 : pm.count(), ecu));
         String simTag = p != null && p.isReplay() ? "SIMULADO · " : "";   // replay nunca passa por dado real
         Ui.setTextIfChanged(adRate, simTag + ObdEngineView.rateLine(p == null ? null : p.metrics().rows(0L)));
+        Ui.setTextIfChanged(adRecent, simTag + recentText(p));
         Ui.setTextIfChanged(adCaps, simTag + ObdEngineView.capabilityText(p == null ? null : p.capabilities()));
         Ui.setTextIfChanged(adFixed, "Protocolo fixo (experimental): " + ObdEngineView.fixedText(pm != null && pm.fixedEnabled(),
                 p != null && p.fixedProtoActive(), pm == null ? 0 : pm.count()));
+    }
+
+    /** Janelas recentes (só leitura de métricas; sem consulta à ECU). Sem provedor = "sem amostra". */
+    private static String recentText(Obd2VehicleProvider p) {
+        if (p == null) return ObdEngineView.recentLine(null, null);
+        ObdPidMetrics.Recent w60 = p.signalRecent(60_000L);
+        StringBuilder sb = new StringBuilder(ObdEngineView.recentLine(w60, p.signalRecent(300_000L)));
+        ObdPidMetrics.Recent rpm = p.pidRecent("010C", 60_000L);
+        ObdPidMetrics.Row rr = p.metrics().row("010C", 0L);
+        sb.append('\n').append(ObdEngineView.recentPidLine("RPM", "010C", rpm, rr == null ? -1 : rr.p90));
+        String alert = ObdEngineView.recentAlert(p.layers(), w60);
+        if (!alert.isEmpty()) sb.append('\n').append(alert);
+        return sb.toString();
     }
 }

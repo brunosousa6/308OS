@@ -175,7 +175,8 @@ public final class ElmSession {
     public Reply send(String cmd) { return send(cmd, timeoutMs, retries); }
 
     public Reply send(String cmd, long tmoMs, int nRetries) {
-        String norm = ObdGuard.check(cmd, transport.isExtendedDiag(), transport.isFixedProto()); // guarda antes de qualquer E/S
+        String norm = ObdGuard.check(cmd, transport.isExtendedDiag(), transport.isFixedProto(),
+                transport.isAdaptiveTimingTrial()); // guarda antes de qualquer E/S
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
@@ -300,7 +301,10 @@ public final class ElmSession {
         adapterVerified = false;
         boolean ident0 = false, anyOk = false;
         for (String step : ObdGuard.INIT_SEQUENCE) {
-            String cmd = step.equals("ATSP0") && fixedProto != null ? "ATSP" + fixedProto : step;
+            String cmd;
+            if (step.equals("ATAT0") && transport.isAdaptiveTimingTrial()) cmd = ObdGuard.ADAPTIVE_TIMING_TRIAL_CMD;   // substitui, nunca soma
+            else if (step.equals("ATSP0") && fixedProto != null) cmd = "ATSP" + fixedProto;
+            else cmd = step;
             Reply r = send(cmd, initTimeoutMs, retries);
             if (cmd.equals("ATZ")) {
                 String ident = null;
