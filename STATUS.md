@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 implementada offline (R9/R10 análise) · **ROM 0.8 candidata (vc38, `96a64a1b…`) gerada e copiada para F:**, não autorizada para flash
+**Última atualização:** 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 implementada offline (R9/R10 análise) · **ROM 0.8 (vc38, `96a64a1b…`) INSTALADA na central** (gravada e relida idêntica, boot normal)
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.8-integrado candidata (vc38, `96a64a1b…`) gerada e copiada para `F:\308OS_STAGING\ROM_08` em 2026-12-10, não autorizada (G12 bloqueado).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
+| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.8-integrado INSTALADA em 2026-12-10 18:00 (vc38, `96a64a1b…`, relida idêntica, boot normal).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -94,7 +94,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
-### 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 + ROM 0.8 candidata
+### 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 + ROM 0.8 INSTALADA
+- **Instalação (decisão do proprietário):** central em 10.170.112.34. Pacote 1 TESTE OK (130 s); pacote 2 gravou e releu `/system` = `96a64a1b…` (430 s). Boot: `ro.308os.rom=7.1-0.8-integrado`, vc38 HOME, sem crash. Volta no pendrive: `3_RESTAURAR_original.zip`.
 - Windows desligou sozinho: refs do Git zerados (`main`, `origin/main`, branch r2) restaurados do reflog para `75ad448`; `git fsck` limpo, remoto igual.
 - Receita `docs/esteira/308OS_RECEITA_IMPLEMENTACAO_CAN_OBD2_20261210.md`: R1 `4ebc65c`, R2–R4 `ba5c431`, R5 `f24cb70`, R6/R7 `5d05eeb` (candidatos), R8 `50634a1` (inclui correção: viagens gravavam E30 presumido como lido → `etanol_src`), R9/R10 `d99b4a7` (análise). Agentes Sonnet (android/firmware/toolkit) e Haiku (R9/R10).
 - App 0.12.0-alpha vc38 (`38_launcher_2d1d677a88b0.apk`, signer `7b38b249`). ROM 0.7 gerada e descartada a pedido. ROM 0.8 `96a64a1b…` APROVAVEL=SIM, controle negativo OK, 3 ZIP assinados; `ENTREGA_ROM_08/`. F: antigo salvo em `D:\BKP F` (28 arquivos conferidos) e limpo.

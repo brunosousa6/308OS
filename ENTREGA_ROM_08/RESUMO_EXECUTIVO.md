@@ -1,6 +1,11 @@
 # ROM 0.8 — resumo executivo (2026-12-10)
 
-**Estado: GERADA_NAO_AUTORIZADA_PARA_FLASH.** Nada foi instalado na central nem transmitido ao carro. Gravar é decisão do proprietário.
+**Estado: INSTALADA NA CENTRAL em 2026-12-10 17:52–18:00, por decisão do proprietário ("central disponível, já pode instalar").**
+
+- Pacote 1 (teste): assinatura ok (result 0), partição ok, SHA-256 ok, TESTE OK, `last_install`=1, 130 s.
+- Pacote 2: imagem conferida, gravada e **relida idêntica `96a64a1b…`**, `last_install`=1, 430 s. Boot normal: `ro.308os.rom=7.1-0.8-integrado`, app 0.12.0-alpha vc38 em `/system/app/Os308Shell`, HOME = `br.os308.shell.MainActivity`, buffer de crash vazio.
+- Volta disponível no pendrive: `3_RESTAURAR_original.zip` (com ADB). O pacote da 0.4-minimo está em `D:\BKP F`, não no pendrive.
+- NÃO_TESTADO_CARRO: uso prolongado, reboot a frio, OBD/ATAT1, Mali-400 com o V2.
 
 | Item | Valor |
 |---|---|
