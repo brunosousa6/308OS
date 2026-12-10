@@ -127,6 +127,18 @@ public class NwdTxGuardTest {
         return out;
     }
 
+    /** Emenda 2026-12-10: a escrita tx 5 existe; o código dela só pode aparecer na guarda e no transporte únicos (não por nome). */
+    @Test
+    public void codigoDaTx5SoNaGuardaENoTransporteDaConsultaRaise() throws IOException {
+        java.util.List<String> users = new java.util.ArrayList<>();
+        for (File f : javaFiles(mainSrc())) {
+            String src = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            if (src.contains("TX_WRITE_CHECKSUM_DATA")) users.add(f.getName());
+        }
+        java.util.Collections.sort(users);
+        assertEquals(java.util.Arrays.asList("NwdQueryGuard.java", "NwdTripQueryTransport.java", "SimulatorTransport.java"), users);   // o simulador só valida na guarda; transact só no transporte (teste abaixo)
+    }
+
     @Test
     public void transactSoExisteNoPontoUnicoENaoHaNomesDeEscritaNoApp() throws IOException {
         Pattern tx = Pattern.compile("\\.transact\\(");
@@ -141,8 +153,11 @@ public class NwdTxGuardTest {
             assertFalse(f.getName() + " usa escrita na UART", src.contains("writeData2Uart"));
         }
         // ADR-008: um segundo ponto único (mídia), cada um com exatamente um transact (ordem de varredura não garantida)
-        assertEquals("transact() deve existir uma vez em cada ponto único: " + where, 2, total);
-        assertTrue(where, where.contains("NwdCanBinderLink.java;") && where.contains("NwdMediaBinderLink.java;"));
+        // Emenda 2026-12-10 (consulta ativa Raise, ADR-018): terceiro ponto, único para a tx 5, atrás de NwdQueryGuard e desarmado por
+        // padrão (vehicle/command/NwdTripQueryTransport.java). NwdTxGuard não mudou e segue recusando a tx 5.
+        assertEquals("transact() deve existir uma vez em cada ponto único: " + where, 3, total);
+        assertTrue(where, where.contains("NwdCanBinderLink.java;") && where.contains("NwdMediaBinderLink.java;")
+                && where.contains("NwdTripQueryTransport.java;"));
     }
 
     @Test
