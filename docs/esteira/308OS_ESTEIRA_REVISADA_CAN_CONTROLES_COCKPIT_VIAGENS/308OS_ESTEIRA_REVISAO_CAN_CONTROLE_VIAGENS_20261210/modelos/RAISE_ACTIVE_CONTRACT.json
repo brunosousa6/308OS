@@ -1,0 +1,18 @@
+{
+  "schema": "308os.raise-query/1",
+  "source": "ADR-018; campo 2026-12-06; aprovacao limitada usuario 2026-12-10",
+  "origin": "NWD com.nwd.can.setting ICanRemote4OuterFeature",
+  "transport": "Binder txn 5 (NWD recalcula ultimo byte), NAO abrir ttyS4",
+  "mode": "manual_user_requested_only",
+  "no_generic_send_api": true,
+  "generic_nwd_tx_guard_remains_blocked": 5,
+  "requested": [
+    {"name": "TRIP_INSTANT", "type": "33", "binder_payload_hex": "FD048F3300", "expected_wire_hex": "FD048F33C6"},
+    {"name": "TRIP_A", "type": "34", "binder_payload_hex": "FD048F3400", "expected_wire_hex": "FD048F34C7"},
+    {"name": "TRIP_B", "type": "35", "binder_payload_hex": "FD048F3500", "expected_wire_hex": "FD048F35C8"}
+  ],
+  "rate_limit": {"max_frames": 3, "window_seconds": 10, "single_trio_at_a_time": true, "auto_polling": false},
+  "response": {"window_ms": 1000, "crc_required": true, "source": "NWD_CanLog", "type_34_can_be_spontaneous": true},
+  "constraints": ["ACC_FRESH_TRUE", "CAR_STATIONARY_FIRST_TRIAL", "NWD_CAN_CONNECTED", "KNOWN_NWD_APK_HASH", "NO_REVERSE", "NO_PHONE_CALL", "RX_OBSERVABLE", "NOT_SIMULATED", "USER_MANUAL_TRIGGER"],
+  "forbidden": ["ANY_OTHER_0x8F", "TX_RAW_INTERFACE", "DIRECT_TTYS4", "CAN_ACTUATORS", "ECU_OR_BSI_CODING", "FLASH_OR_MCU_UPDATE"]
+}

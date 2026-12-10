@@ -1,0 +1,20 @@
+id,ordem,frente,prioridade,owner,modelo,esforco,depende,acao,entrega,aceite
+T00,1,BASE,P0,Claude principal,Sonnet,baixo,,Conferir git e preservar ROM0.4 ROM0.5/backups,BASELINE_ROM06.md,G00
+T01,2,ADR,P0,Claude principal,Sonnet,medio,T00,Emendar ADR018 para 3 consultas informativas sem TX geral,ADR-018 emenda,G01
+T02,3,RAISE,P0,subagente A,Sonnet,medio,T01,Codificador puro allowlist 0x33 34 35 e checksum,RaiseTripQueryFramesTest,G02
+T03,4,RAISE,P0,subagente A,Sonnet,alto,T02,Implementar transporte Binder tx5 fechado e gate de estados,TripQueryTransport e testes,G03
+T04,5,RAISE,P0,subagente A,Sonnet,medio,T03,Integrar RX log e metrica de latencia e ambiguidade,RAISE_ACTIVE_RESULT.md,G04
+T05,6,BSI,P1,subagente B,Haiku->Sonnet,medio,T00,Inventariar CarInfo Raise BSI e nivel do tanque,BSI_TANQUE_MATRIZ_REAL.md,G06
+T06,7,FLEX,P1,subagente B,Sonnet,medio,T00,Investigar leitura proprietaria de teor etanol sem envio novo,EC5_ETANOL_READOUT.md,G07
+T07,8,FUEL,P1,Claude principal,Sonnet,medio,T05;T06,Reconciliar consumo estimate e fonte OEM com confiança,FUEL_QA.md,G08
+T08,9,COCKPIT,P0,subagente B,Sonnet,medio,T00,Carregar especificacao original e capturar AVD antes,docs/ui/cockpit-v2/SPEC.md,V01
+T09,10,COCKPIT,P0,subagente B,Sonnet,alto,T08,Implementar tema Cockpit V2 Home 55-45 e dock 5 destinos,Home real em app Java,V01
+T10,11,COCKPIT,P0,subagente B,Sonnet,medio,T09,Integrar dados origin/realtime e preservar Classico,ThemeSpec testes,V03
+T11,12,COCKPIT,P0,Claude principal,Sonnet,medio,T10,Capturas AVD antes-depois dia-noite e acessibilidade,Screenshots e RESULTADOS.md,V02
+T12,13,INTEGRACAO,P0,Claude principal,Sonnet,medio,T04;T11,Expor consulta manual trip e estados honestos no Cockpit,CanTrip UI + testes,G04;V03
+T13,14,APK,P0,Claude principal,Sonnet,baixo,T12,Compilar launcher vc36+ e assinatura compatível,APK checksum e versao,G09
+T14,15,ROM,P0,Claude principal,Sonnet,alto,T13,Criar receita ROM0.6 em imagem NWD original e validar diff,system_308os-7.1-0.6.img,G10
+T15,16,OTA,P0,subagente QA,Haiku,medio,T14,Assinar e verificar trio OTA e hashes USB em nova pasta,stage06 + manifesto,G11
+T16,17,FIELD,P1,Claude+proprietario,Sonnet,medio,T04,Ensaio 1 comando e trio 0x8F no carro parado,RAISE_ENSAIO.csv,G05
+T17,18,RECOVERY,P0,Claude+proprietario,Opus pontual,alto,T15,Comprovar restauro quando Android nao inicia e registrar autorizacao,G12/G13,G12;G13
+T18,19,FECHAMENTO,P0,Claude principal,Sonnet,medio,T15,Atualizar handoff gates e progresso commits push,RELATORIO_ROM06.md,SEM_AUTOFLASH

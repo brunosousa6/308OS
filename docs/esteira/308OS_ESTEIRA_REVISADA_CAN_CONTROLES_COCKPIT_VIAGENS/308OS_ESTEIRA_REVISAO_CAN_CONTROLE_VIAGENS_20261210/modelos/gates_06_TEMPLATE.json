@@ -1,0 +1,24 @@
+{
+  "schema": "308os-can-cockpit-v2-rom06-gates-1",
+  "release": "ROM 0.6 / vc36+",
+  "note": "TEMPLATE — PENDENTE em tudo. Nao usar como evidencia.",
+  "gates": [
+    {"id":"G00","status":"PENDENTE","evidence":""},
+    {"id":"G01","status":"PENDENTE","evidence":""},
+    {"id":"G02","status":"PENDENTE","evidence":""},
+    {"id":"G03","status":"PENDENTE","evidence":""},
+    {"id":"G04","status":"PENDENTE","evidence":""},
+    {"id":"G05","status":"PENDENTE","evidence":""},
+    {"id":"G06","status":"PENDENTE","evidence":""},
+    {"id":"G07","status":"PENDENTE","evidence":""},
+    {"id":"G08","status":"PENDENTE","evidence":""},
+    {"id":"V01","status":"PENDENTE","evidence":""},
+    {"id":"V02","status":"PENDENTE","evidence":""},
+    {"id":"V03","status":"PENDENTE","evidence":""},
+    {"id":"G09","status":"PENDENTE","evidence":""},
+    {"id":"G10","status":"PENDENTE","evidence":""},
+    {"id":"G11","status":"PENDENTE","evidence":""},
+    {"id":"G12","status":"BLOQUEADO","evidence":"Recuperacao Android nao bootavel nao comprovada"},
+    {"id":"G13","status":"PENDENTE","evidence":"Autorizacao presencial para instalar nova ROM nao dada"}
+  ]
+}

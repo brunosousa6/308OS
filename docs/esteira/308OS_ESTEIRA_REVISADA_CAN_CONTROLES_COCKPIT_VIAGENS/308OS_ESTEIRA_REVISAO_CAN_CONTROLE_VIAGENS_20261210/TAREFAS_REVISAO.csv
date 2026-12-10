@@ -1,0 +1,15 @@
+prioridade,id,tarefa,documento,aceite
+P0,TRIP01,Trip engine partida/reinicio,14,Motor ligado inicia viagem unica; reconexao sem dupla contagem
+P0,TRIP02,Integrar litros e distancia com confianca,14,Sem amostra stale; marcha lenta soma litros
+P0,TRIP03,Custo combustivel e abastecimentos,14,Preco opcional e versao calibracao
+P0,UI01,Home consumo medio desde partida,14,"Km/L, litros, km e custo R$ com fonte"
+P0,UI02,Tela graficos viagens e custos,14,Graficos por periodo + CSV + detalhes
+P1,CAN01,Pesquisar PSA-RE T7/arquiteturas,13,Matriz citada com variante e link
+P1,CAN02,Reinterpretar Raise FD e quadros desconhecidos,13,Correlacao real e testes replay
+P1,CAN03,Investigar nivel BSI e teor etanol OEM,13,Resultado medido ou sem evidencias; nao inventar
+P1,CMD01,Catalogo comandos de conforto,15,"Tipos, guards, auditoria, simulador"
+P1,CMD02,UI de controles homologados,15,Nenhuma TX sem homologacao; simulador opera
+P1,UI03,Completar Cockpit V2 original,06,"Home, dock, paginas, AVD"
+P1,ROM01,Candidato nova ROM e rollback,16,ROM 0.5 preservada; nenhum flash autonomo
+P2,FIELD01,Testes supervisionados Raise e fontes,16,Somente gates explicitados e aprovados
+P2,FIELD02,Pilotos individuais de conforto,15,Somente apos gate e consentimento especifico

@@ -1,0 +1,1 @@
+run_id,local_time,git_sha,rom_version,nwd_apk_sha256_prefix,vehicle_parked,acc_state,reverse_state,phone_state,canapp_debug,read_logs,query_name,binder_payload,expected_wire,tx_log,rx_log,rx_type,rx_checksum_ok,rx_age_ms,association_status,trip_panel_value,trip_308os_value,other_systems_ok,abort_reason,evidence_sha256
