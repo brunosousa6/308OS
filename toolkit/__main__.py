@@ -61,6 +61,13 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--window", type=float, default=15.0, help="janela ± em segundos para casar anotação e quadro (padrão 15)")
     s.add_argument("--year", type=int, default=None, help="ano do log (logcat -v time não traz ano); padrão: o das anotações")
     s.add_argument("--json", action="store_true", help="imprime o JSON sanitizado no stdout")
+    s = sub.add_parser("raise-unknown", help="agrupa/conta/correlaciona quadros Raise FD de tipo desconhecido (0x02/0x36/0x38/0x7D...) sem atribuir significado (offline)")
+    s.add_argument("logcat", help="logcat bruto (texto) gravado no PC")
+    s.add_argument("--events", metavar="ARQ", help="CSV/JSON: timestamp,evento[,nota] (porta, faróis, tela original, abastecimento...)")
+    s.add_argument("--out", default=None, help="pasta de saída (padrão: diagnostics/raise_unknown/<nome>, ignorada pelo Git)")
+    s.add_argument("--window", type=float, default=5.0, help="janela ± em segundos em torno de cada evento (padrão 5)")
+    s.add_argument("--year", type=int, default=None, help="ano do log (logcat -v time não traz ano); padrão: o dos eventos")
+    s.add_argument("--json", action="store_true", help="imprime o JSON sanitizado no stdout")
     s = sub.add_parser("nwd-deps", help="grafo de dependências dos apps/serviços NWD (estático, offline)")
     s.add_argument("--jadx-root", action="append", default=[], help="pasta com <pacote>/resources/AndroidManifest.xml + sources (repetível)")
     s.add_argument("--tree", action="append", default=[], help="árvore de app com AndroidManifest.xml + java/ (ex.: android/app/src/main)")
@@ -161,8 +168,26 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {k:22s} {c['grau']:15s} {(c.get('melhor') or {}).get('hipotese', c.get('motivo', ''))}")
         print(f"-> {paths['md']}", file=sys.stderr if a.json else sys.stdout)
         print(f"-> {paths['json']}", file=sys.stderr if a.json else sys.stdout)
+    elif a.cmd == "raise-unknown":
+        from . import raise_unknown_audit as ru
+        from . import raisecorr
+        from .fwlib.pathguard import PathGuardError
+        try:
+            rep = ru.analyze(a.logcat, a.events, a.window, a.year)
+            paths = ru.write_report(rep, a.out or ru.default_out(a.logcat), a.logcat)
+        except (OSError, ValueError, PathGuardError) as ex:
+            print(f"raise-unknown: {raisecorr.sanitize(str(ex))}", file=sys.stderr)
+            return 2
+        if a.json:
+            _print(rep)
+        else:
+            print(("[SIMULADO] " if rep["simulated"] else "") + f"FD: {rep['estatisticas'].get('envelope_ok', 0)} íntegros | desconhecidos presentes {rep['tipos_desconhecidos_presentes']} (todos não verificados)")
+            for k, v in rep["tipos"].items():
+                print(f"  {k}  {v['quadros']:5d} quadros  {v['classificacao']}")
+        print(f"-> {paths['md']}", file=sys.stderr if a.json else sys.stdout)
+        print(f"-> {paths['json']}", file=sys.stderr if a.json else sys.stdout)
     elif a.cmd == "fw":
-        fn = {"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
+        fn ={"identify": lambda: firmware.identify(a.path), "extract": lambda: firmware.extract(a.path, a.other),
               "tree": lambda: firmware.tree(a.path), "android": lambda: firmware.android_version(a.path),
               "apks": lambda: firmware.list_apks(a.path), "compare": lambda: firmware.compare_dirs(a.path, a.other),
               "compare-libs": lambda: firmware.compare_libs(a.path, a.other),
