@@ -1,5 +1,10 @@
 # SESSION_HANDOFF
 
+## 2026-12-10 noite (3) · ROM 0.8 candidata no F: (vc38), não autorizada para flash — LER PRIMEIRO
+- Resumo: `ENTREGA_ROM_08/RESUMO_EXECUTIVO.md`. Receita CAN/OBD2 R1–R8 feita offline; R9/R10 só análise (`docs/research/R9_*`, `docs/field/R10_*`).
+- Retomar: (1) proprietário ejeta/reconecta F: → `python rom/ota/stage_08.py verify --dir F:\308OS_STAGING\ROM_08`; (2) no carro, `1_TESTE_nao_grava_0.8.zip` antes de qualquer gravação; G12 segue bloqueado.
+- Pendentes: ligar `SignalPrecedence` ao BoardModel só após captura; chave/UI do LOW_LOAD (decisão); A/B ATAT1 (E02); teste direto do ramo DECODER_ERROR em `softRetest010C`.
+
 ## 2026-12-10 noite (2) · R2 (ECO, barras diárias, Cockpit V2 visual) concluída offline — LER PRIMEIRO
 - Relatório `docs/r2/RELATORIO_FINAL_R2.md`; gates `docs/r2/GATES_R2.json` (R09 desempenho real, R10 CI e R12 pendentes até CI verde). Capturas `diagnostics/avd_r2_fixtures/` (reproduzir: `sh scripts/avd_r2_fixtures.sh build|boot|run|compose|stop`).
 - Próximo: medir Mali-400/AA/ré na central, decidir gancho de simulação para ECO, combustível na comparabilidade ECO.

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite (2) · R2 concluída offline: barras diárias de consumo, folha ECO, Cockpit V2 redesenhado (padrão de instalação), CSV schema 3, CMD02 simulado; 19 capturas AVD
+**Última atualização:** 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 implementada offline (R9/R10 análise) · **ROM 0.8 candidata (vc38, `96a64a1b…`) gerada e copiada para F:**, não autorizada para flash
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
+| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.8-integrado candidata (vc38, `96a64a1b…`) gerada e copiada para `F:\308OS_STAGING\ROM_08` em 2026-12-10, não autorizada (G12 bloqueado).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 815 ✅ (4 pulados) · Windows · 2026-12-10 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 908 ✅ (4 pulados) · Windows · 2026-12-10 noite |
 | Testes PowerShell (scripts) | 254/254 ✅ · 2026-12-10 |
 | Testes Android JVM | 1619 ✅ eval + 1619 ✅ launcher (`--rerun-tasks`) · 2026-12-10 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 + ROM 0.8 candidata
+- Windows desligou sozinho: refs do Git zerados (`main`, `origin/main`, branch r2) restaurados do reflog para `75ad448`; `git fsck` limpo, remoto igual.
+- Receita `docs/esteira/308OS_RECEITA_IMPLEMENTACAO_CAN_OBD2_20261210.md`: R1 `4ebc65c`, R2–R4 `ba5c431`, R5 `f24cb70`, R6/R7 `5d05eeb` (candidatos), R8 `50634a1` (inclui correção: viagens gravavam E30 presumido como lido → `etanol_src`), R9/R10 `d99b4a7` (análise). Agentes Sonnet (android/firmware/toolkit) e Haiku (R9/R10).
+- App 0.12.0-alpha vc38 (`38_launcher_2d1d677a88b0.apk`, signer `7b38b249`). ROM 0.7 gerada e descartada a pedido. ROM 0.8 `96a64a1b…` APROVAVEL=SIM, controle negativo OK, 3 ZIP assinados; `ENTREGA_ROM_08/`. F: antigo salvo em `D:\BKP F` (28 arquivos conferidos) e limpo.
+- Testes: JVM eval+launcher verdes, Python 908, PowerShell 254/254. BASE do congelamento movida (UD-08e/f/g).
 
 ### 2026-12-10 noite (2) · Rodada R2: consumo diário, ECO, Cockpit V2 visual
 - Ondas A–H (Sonnet/Haiku) integradas pelo Opus na branch `work/308os-eco-cockpit-r2`: `DailyEconomy`/`EcoScore`/`EcoPolicy`, barras de 7 dias com referência semanal, Home V2 em 3 faixas com folha ECO, guia "7 dias" em Viagens e Custos, CSV schema 3, preço sem padrão falso, tela CMD02 só simulada, VehicleFacts somente leitura.
