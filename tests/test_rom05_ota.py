@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "rom" / "ota"))
@@ -117,6 +118,21 @@ class Staging(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 stage_05.approved_image(self.build_dir(s))
             shutil.rmtree(os.path.join(self.t, "b"))
+
+    def test_sha256_de_tres_linhas_do_build_05_usa_a_linha_da_imagem(self):
+        # build_05.sh/check_images.sh gravam original, APK e imagem (nesta ordem) no .sha256 (2026-12-10: o staging lia a 1ª linha)
+        d = self.build_dir("allowlist=OK content=OK\nAPROVAVEL=SIM\n")
+        img = hashlib.sha256(b"x").hexdigest()
+        linhas = f"{stage_05.ORIG_SHA}  backups/session_20261127_175531/system.img\n{'ab' * 32}  /mnt/c/308OS/backups/apk/35_launcher_x.apk\n"
+        Path(d, "s.img.sha256").write_text(linhas + f"{img}  /mnt/c/308OS/firmware/builds/b/s.img\n")
+        with mock.patch.object(stage_05, "SIZE", 1):
+            self.assertEqual(stage_05.approved_image(d)[1], img)
+            Path(d, "s.img.sha256").write_text(linhas + f"{'cd' * 32}  /mnt/c/308OS/firmware/builds/b/s.img\n")
+            with self.assertRaises(SystemExit):
+                stage_05.approved_image(d)
+            Path(d, "s.img.sha256").write_text(linhas)                     # sem linha da imagem: recusa
+            with self.assertRaises(SystemExit):
+                stage_05.approved_image(d)
 
     def test_imagem_truncada_e_recusada(self):
         with self.assertRaises(SystemExit):

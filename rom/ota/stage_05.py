@@ -58,7 +58,12 @@ def approved_image(build_dir):
     if len(imgs) != 1:
         raise SystemExit(f"esperado 1 .img em {build_dir}: {imgs}")
     p = os.path.join(build_dir, imgs[0])
-    want = open(p + ".sha256", encoding="utf-8").read().split()[0]
+    # o .sha256 de build_05.sh traz original, APK e imagem: vale só a linha cujo caminho é ESTA imagem (uma linha só = o hash)
+    rows = [l.split() for l in open(p + ".sha256", encoding="utf-8").read().splitlines() if l.strip()]
+    mine = [r[0] for r in rows if len(r) == 1 or r[-1].replace("\\", "/").endswith("/" + imgs[0]) or r[-1] == imgs[0]]
+    if len(mine) != 1:
+        raise SystemExit(f"{p}.sha256 sem exatamente uma linha para {imgs[0]}: pacote recusado")
+    want = mine[0]
     got = sha(p)
     if got != want or os.path.getsize(p) != SIZE:
         raise SystemExit(f"hash/tamanho da imagem não confere: {got} != {want}")
