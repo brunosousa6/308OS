@@ -23,6 +23,8 @@ import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.CalibrationLedger;
+import br.os308.shell.vehicle.DailyEconomy;
+import br.os308.shell.vehicle.EcoPolicy;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripService;
 import br.os308.shell.vehicle.TripCsv;
@@ -39,7 +41,14 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  */
 public final class TripCostScreen extends Screen {
     private static final TripStats.Window[] WINS = {TripStats.Window.TODAY, TripStats.Window.DAYS_7, TripStats.Window.DAYS_30, TripStats.Window.ALL};
-    private static final String[] PAGES = {"Resumo", "Gráficos", "Viagens"};
+    private static final String[] PAGES = {"7 dias", "Resumo", "Gráficos", "Viagens"};
+    private static final int P_WEEK = 0, P_SUM = 1, P_CHARTS = 2, P_LIST = 3;
+    /** Ordem de exibição dos 6 gráficos (índices de {@link #charts}): tendência e custo primeiro, uso por último. */
+    private static final int[] CHART_ORDER = {0, 2, 1, 5, 3, 4};
+    private static final String[] CHART_HEAD = {"Tendência e custo por período", "Custo detalhado por viagem", "Uso (complementar)"};
+    private static final int[] CHART_H = {220, 200, 190};
+    private static final String[] WK_LABELS = {"Consumo 7 dias", "Distância", "Combustível", "Custo conhecido", "Viagens"};
+    private static final String WK_HINT = "Toque numa barra para ver km cobertos, litros, viagens, cobertura, origem e custo conhecido do dia.";
     private static final TripCostModel.SortKey[] SORTS = {TripCostModel.SortKey.DATE, TripCostModel.SortKey.KM, TripCostModel.SortKey.LITERS,
             TripCostModel.SortKey.KM_PER_L, TripCostModel.SortKey.COST};
     private static final String[] SORT_NAMES = {"Data", "km", "Litros", "km/L", "R$"};
@@ -49,6 +58,7 @@ public final class TripCostScreen extends Screen {
     private static final class Loaded {
         String key = "";
         TripStats.Aggregate agg;
+        DailyEconomy daily;
         List<TripCostModel.Row> rows = Collections.emptyList();
         List<CalibrationLedger.Entry> ledger = Collections.emptyList();
         String rErr, wErr, err;
@@ -61,7 +71,8 @@ public final class TripCostScreen extends Screen {
         return t;
     });
     private TripStats.Window win = TripStats.Window.DAYS_30;
-    private int page;
+    private int page = P_WEEK;
+    private DailyConsumptionModel.Unit unit = DailyConsumptionModel.Unit.KMPL;
     private boolean sim;
     private TripCostModel.SortKey sortKey = TripCostModel.SortKey.DATE;
     private boolean desc = true;
@@ -71,12 +82,15 @@ public final class TripCostScreen extends Screen {
     private String loadedKey = "";
     private Loaded cur;
 
-    private final TextView[] winBtn = new TextView[4], pageBtn = new TextView[3], sortBtn = new TextView[5];
+    private final TextView[] winBtn = new TextView[4], pageBtn = new TextView[4], sortBtn = new TextView[5];
     private TextView realBtn, simBtn, exportBtn, status, simStrip, notes, detTitle;
     private final TextView[] cardLabel = new TextView[5], cardValue = new TextView[5], cardSub = new TextView[5];
     private final TripCostChart[] charts = new TripCostChart[6];
     private LinearLayout listBox, detailBox;
-    private View summaryPanel, chartsPanel, listPanel, detailPanel;
+    private View weekPanel, summaryPanel, chartsPanel, listPanel, detailPanel;
+    private DailyConsumptionChart dayChart;
+    private TextView unitKmL, unitL100, weekTrend, weekDetail;
+    private final TextView[] wkLabel = new TextView[5], wkValue = new TextView[5], wkSub = new TextView[5];
     private String exportMsg = "";
 
     public TripCostScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -126,10 +140,10 @@ public final class TripCostScreen extends Screen {
 
         LinearLayout r2 = ui.row();
         r2.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < PAGES.length; i++) {
             final int pg = i;
             pageBtn[i] = seg(PAGES[i], v -> { page = pg; detailId = null; applyUi(); });
-            r2.addView(pageBtn[i], btnLp(120));
+            r2.addView(pageBtn[i], btnLp(104));
         }
         simStrip = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
         simStrip.setVisibility(View.GONE);
@@ -143,14 +157,84 @@ public final class TripCostScreen extends Screen {
         root.addView(r2, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 4, 0, 0));
 
         FrameLayout content = new FrameLayout(ui.ctx());
+        weekPanel = scroll(buildWeek());
         summaryPanel = scroll(buildSummary());
         chartsPanel = scroll(buildCharts());
         listPanel = buildList();
         detailPanel = scroll(buildDetail());
-        for (View v : new View[] {summaryPanel, chartsPanel, listPanel, detailPanel}) content.addView(v, Ui.fill());
+        for (View v : new View[] {weekPanel, summaryPanel, chartsPanel, listPanel, detailPanel}) content.addView(v, Ui.fill());
         root.addView(content, Ui.vweight(1));
         applyUi();
         return root;
+    }
+
+    /** Guia "7 dias": resumo ponderado + gráfico principal de 7 barras diárias (dias locais, linha da referência semanal). */
+    private View buildWeek() {
+        LinearLayout p = ui.col();
+        LinearLayout row = ui.row();
+        for (int i = 0; i < 5; i++) {
+            LinearLayout t = ui.col();
+            t.setBackground(ui.cardBg(ui.p.surface));
+            t.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+            wkLabel[i] = ui.label(WK_LABELS[i]);
+            wkLabel[i].setTextSize(13);
+            wkValue[i] = ui.text(TripCostModel.DASH, 22, ui.p.text, true);
+            wkValue[i].setMaxLines(1);
+            wkSub[i] = ui.label("");
+            wkSub[i].setTextSize(12);
+            wkSub[i].setMaxLines(2);
+            t.addView(wkLabel[i]);
+            t.addView(wkValue[i]);
+            t.addView(wkSub[i]);
+            row.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
+        }
+        p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(100)));
+        LinearLayout t = ui.row();
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        unitKmL = seg("km/L", v -> setUnit(DailyConsumptionModel.Unit.KMPL));
+        unitL100 = seg("L/100 km", v -> setUnit(DailyConsumptionModel.Unit.L100));
+        t.addView(unitKmL, btnLp(88));
+        t.addView(unitL100, btnLp(120));
+        weekTrend = ui.text("", 15, ui.p.text, false);
+        weekTrend.setMaxLines(2);
+        t.addView(weekTrend, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        p.addView(t, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
+        dayChart = new DailyConsumptionChart(ui.ctx());
+        dayChart.setOnSelect((i, bar) -> Ui.setTextIfChanged(weekDetail, bar.detail));
+        p.addView(dayChart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(236)), 0, 4, 0, 0));
+        weekDetail = ui.text(WK_HINT, 15, ui.p.text, false);
+        weekDetail.setMinLines(2);
+        p.addView(weekDetail, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        TextView foot = ui.label("Cada viagem conta no dia local em que começou. Dia sem viagem ou sem km coberto fica sem barra (não é zero). O gráfico mostra sempre os últimos 7 dias, independente do filtro acima.");
+        foot.setTextSize(12);
+        p.addView(foot, ui.margins(ui.matchW(), 0, 6, 0, 8));
+        return p;
+    }
+
+    private void setUnit(DailyConsumptionModel.Unit u) {
+        if (unit == u) return;
+        unit = u;
+        applyUi();
+        bindWeek();
+    }
+
+    /** Recalcula resumo e barras a partir da última leitura (só ao carregar ou trocar a unidade; nunca por frame). */
+    private void bindWeek() {
+        if (cur == null) return;
+        TimeZone tz = TimeZone.getDefault();
+        DailyConsumptionModel m = DailyConsumptionModel.build(cur.daily, unit, tz);
+        dayChart.bind(m, ui.p);
+        TripCostModel.WeekSummary w = TripCostModel.weekSummary(cur.daily, unit);
+        String[] v = {w.consumption, w.km, w.liters, w.cost, w.trips};
+        String[] sub = {w.consumptionSub, w.kmSub, w.litersSub, w.costSub, w.tripsSub};
+        for (int i = 0; i < 5; i++) {
+            Ui.setTextIfChanged(wkValue[i], v[i]);
+            Ui.setTextIfChanged(wkSub[i], sub[i]);
+        }
+        Ui.setTextIfChanged(wkLabel[3], w.costPartial ? "Custo conhecido (parcial)" : WK_LABELS[3]);
+        Ui.setTextIfChanged(weekTrend, sim ? TripCostModel.SIM_EMPTY : cur.noRepo ? "Armazenamento de viagens não iniciado." : cur.err != null ? "Falha ao ler as viagens (" + cur.err + ")." : w.trend);
+        int sel = dayChart.selectedIndex();
+        Ui.setTextIfChanged(weekDetail, sel >= 0 ? m.bars[sel].detail : WK_HINT);
     }
 
     private View buildSummary() {
@@ -158,7 +242,7 @@ public final class TripCostScreen extends Screen {
         LinearLayout row = ui.row();
         for (int i = 0; i < 5; i++) {
             LinearLayout t = ui.col();
-            t.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
+            t.setBackground(ui.cardBg(ui.p.surface));
             t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
             cardLabel[i] = ui.label("");
             cardLabel[i].setTextSize(14);
@@ -182,15 +266,17 @@ public final class TripCostScreen extends Screen {
     private View buildCharts() {
         LinearLayout p = ui.col();
         for (int r = 0; r < 3; r++) {
+            TextView head = ui.text(CHART_HEAD[r], 15, ui.p.text, true);
+            p.addView(head, ui.margins(ui.matchW(), 0, r == 0 ? 0 : 6, 0, 4));
             LinearLayout row = ui.row();
             for (int c = 0; c < 2; c++) {
-                int i = r * 2 + c;
+                int i = CHART_ORDER[r * 2 + c];
                 charts[i] = new TripCostChart(ui.ctx(), ui);
-                row.addView(charts[i], ui.margins(new LinearLayout.LayoutParams(0, ui.dp(200), 1f), 0, 0, c == 0 ? 8 : 0, 0));
+                row.addView(charts[i], ui.margins(new LinearLayout.LayoutParams(0, ui.dp(CHART_H[r]), 1f), 0, 0, c == 0 ? 8 : 0, 0));
             }
             p.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT), 0, 0, 0, 8));
         }
-        TextView foot = ui.label("Lacunas (sem barra/linha) = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Médias móveis = Σkm cobertos ÷ Σlitros.");
+        TextView foot = ui.label("Lacunas (sem barra/linha) = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Médias móveis = Σkm cobertos ÷ Σlitros. O gráfico principal (7 barras por dia) fica na guia \"7 dias\".");
         foot.setTextSize(12);
         p.addView(foot, ui.matchW());
         return p;
@@ -241,14 +327,17 @@ public final class TripCostScreen extends Screen {
 
     private void applyUi() {
         for (int i = 0; i < 4; i++) ui.setPrimary(winBtn[i], WINS[i] == win);
-        for (int i = 0; i < 3; i++) ui.setPrimary(pageBtn[i], page == i);
+        for (int i = 0; i < PAGES.length; i++) ui.setPrimary(pageBtn[i], page == i);
+        ui.setPrimary(unitKmL, unit == DailyConsumptionModel.Unit.KMPL);
+        ui.setPrimary(unitL100, unit == DailyConsumptionModel.Unit.L100);
         ui.setPrimary(realBtn, !sim);
         ui.setPrimary(simBtn, sim);
         simStrip.setVisibility(sim ? View.VISIBLE : View.GONE);
-        boolean det = detailId != null && page == 2;
-        summaryPanel.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
-        chartsPanel.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
-        listPanel.setVisibility(page == 2 && !det ? View.VISIBLE : View.GONE);
+        boolean det = detailId != null && page == P_LIST;
+        weekPanel.setVisibility(page == P_WEEK ? View.VISIBLE : View.GONE);
+        summaryPanel.setVisibility(page == P_SUM ? View.VISIBLE : View.GONE);
+        chartsPanel.setVisibility(page == P_CHARTS ? View.VISIBLE : View.GONE);
+        listPanel.setVisibility(page == P_LIST && !det ? View.VISIBLE : View.GONE);
         detailPanel.setVisibility(det ? View.VISIBLE : View.GONE);
         applySortUi();
         refreshStatus();
@@ -263,7 +352,7 @@ public final class TripCostScreen extends Screen {
     }
 
     private void refreshStatus() {
-        String s = TripCostModel.windowLabel(win) + (sim ? " · simulado" : " · real");
+        String s = (page == P_WEEK ? "7 dias fixos (filtro: " + TripCostModel.windowLabel(win) + ")" : TripCostModel.windowLabel(win)) + (sim ? " · simulado" : " · real");
         if (!exportMsg.isEmpty()) s += " · " + exportMsg;
         Ui.setTextIfChanged(status, s);
     }
@@ -281,7 +370,9 @@ public final class TripCostScreen extends Screen {
     private void poll() {
         if (loading) return;
         TripRepository repo = MyTripService.get().repo();
-        String key = win + ":" + (repo == null ? -1 : repo.version()) + ":" + sim;
+        long nowMs = System.currentTimeMillis();
+        long localDay = (nowMs + TimeZone.getDefault().getOffset(nowMs)) / 86400000L;   // vira à meia-noite local: recalcula as 7 barras
+        String key = win + ":" + (repo == null ? -1 : repo.version()) + ":" + sim + ":" + localDay;
         if (key.equals(loadedKey)) return;
         reload(key, repo);
     }
@@ -307,10 +398,12 @@ public final class TripCostScreen extends Screen {
                 l.ledger = CalibrationLedger.entries(host.prefs());
                 l.agg = TripStats.aggregate(list, w, now, tz, l.ledger);
                 l.rows = TripCostModel.rows(list, l.agg);
+                l.daily = DailyEconomy.build(list, now, tz, l.ledger, EcoPolicy.DEFAULT);   // independe do filtro: sempre 7 dias locais
             } catch (RuntimeException e) {
                 l.err = e.getClass().getSimpleName();
                 l.agg = TripStats.aggregate(new ArrayList<MyTrip>(), w, now, tz, new ArrayList<CalibrationLedger.Entry>());
             }
+            if (l.daily == null) l.daily = DailyEconomy.build(new ArrayList<MyTrip>(), now, tz, new ArrayList<CalibrationLedger.Entry>(), EcoPolicy.DEFAULT);
             final Loaded fl = l;
             view().post(() -> {
                 loading = false;
@@ -335,6 +428,7 @@ public final class TripCostScreen extends Screen {
         charts[4].set(TripCostModel.litersByPeriodChart(l.agg));
         charts[5].set(TripCostModel.costPerKmChart(l.agg, tz));
         Ui.setTextIfChanged(notes, notesText(l));
+        bindWeek();
         rebuildList();
         if (detailId != null) {
             TripCostModel.Row r = find(detailId);
@@ -465,11 +559,12 @@ public final class TripCostScreen extends Screen {
         final long now = System.currentTimeMillis();
         final TimeZone tz = TimeZone.getDefault();
         final String name = TripCostModel.csvName(win, now, tz);
+        final List<CalibrationLedger.Entry> ledger = cur.ledger;
         exportMsg = "exportando…";
         refreshStatus();
         final View v = view();
         new Thread(() -> {
-            final String msg = writeCsv(TripCsv.build(trips, tz), name, trips.size());
+            final String msg = writeCsv(TripCsv.build(trips, tz, ledger), name, trips.size());
             v.post(() -> { exportMsg = msg; refreshStatus(); });
         }, "tripcost-csv").start();
     }

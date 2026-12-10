@@ -14,6 +14,7 @@ import java.util.TimeZone;
 
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.CalibrationLedger;
+import br.os308.shell.vehicle.DailyEconomy;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.TripStats;
 import br.os308.shell.vehicle.TripSummaries;
@@ -382,6 +383,75 @@ public final class TripCostModel {
         List<MyTrip> out = new ArrayList<>();
         for (Row r : byDate) out.add(r.trip);
         return out;
+    }
+
+    // ---------------------------------------------------------------- resumo dos 7 dias (guia "7 dias")
+
+    /** Cinco blocos de texto prontos do resumo dos 7 dias + leitura de tendência. Tudo vem de {@link DailyEconomy}; nada é inventado. */
+    static final class WeekSummary {
+        String consumption = DASH, consumptionSub = "sem km coberto por combustível";
+        String km = DASH, kmSub = "";
+        String liters = DASH, litersSub = "";
+        String cost = DASH, costSub = "sem preço";
+        String trips = "0", tripsSub = "nenhuma viagem real";
+        String trend = "Sem viagens reais nos 7 dias.";
+        boolean costPartial;
+    }
+
+    private static final double TREND_BAND_PCT = 3.0;
+
+    /** Resumo ponderado: consumo = Σkm cobertos ÷ Σlitros (nunca média de médias); custo = só viagens com preço, com aviso se parcial. */
+    static WeekSummary weekSummary(DailyEconomy e, DailyConsumptionModel.Unit unit) {
+        return e == null ? new WeekSummary() : weekSummary(e.days, e.baseline, unit);
+    }
+
+    static WeekSummary weekSummary(List<DailyEconomy.Day> days, DailyEconomy.Baseline baseline, DailyConsumptionModel.Unit unit) {
+        WeekSummary w = new WeekSummary();
+        if (days == null) return w;
+        if (unit == null) unit = DailyConsumptionModel.Unit.KMPL;
+        double km = 0, l = 0, lAll = 0, known = 0;
+        int trips = 0, withFuel = 0, unpriced = 0;
+        boolean anyCost = false, partial = false;
+        for (DailyEconomy.Day d : days) {
+            trips += d.trips;
+            withFuel += d.tripsWithFuel;
+            if (d.liters > 0) lAll += d.liters;   // litros totais (inclui marcha lenta)
+            if (d.km > 0 && d.liters > 0) { km += d.km; l += d.liters; }   // consumo: só dias com km coberto
+            if (d.costKnownBrl != null) { known += d.costKnownBrl; anyCost = true; }
+            if (d.costPartial) partial = true;
+            unpriced += d.tripsWithoutPrice;
+        }
+        if (unpriced > 0 && anyCost) partial = true;
+        w.costPartial = partial;
+        if (trips == 0) return w;
+        w.trips = Integer.toString(trips);
+        w.tripsSub = withFuel == trips ? (trips == 1 ? "viagem real" : "viagens reais") : withFuel + " com combustível válido";
+        if (km > 0) { w.km = km(km) + " km"; w.kmSub = "km com dado de combustível"; }
+        else w.kmSub = "sem km coberto";
+        if (lAll > 0) { w.liters = liters(lAll) + " L"; w.litersSub = "inclui marcha lenta"; }
+        else w.litersSub = "sem litros confiáveis";
+        if (km > 0 && l > 0) {
+            boolean kmpl = unit == DailyConsumptionModel.Unit.KMPL;
+            w.consumption = kmpl ? kmPerL(km / l) + " km/L" : BoardModel.formatDec(100.0 * l / km, 1) + " L/100 km";
+            w.consumptionSub = "Σkm ÷ Σlitros";
+        }
+        if (anyCost) {
+            w.cost = (partial ? "≥ " : "") + "R$ " + BoardModel.formatDec(known, 2);
+            w.costSub = partial ? "PARCIAL: " + (unpriced == 1 ? "1 viagem" : unpriced + " viagens") + " sem preço" : "custo conhecido";
+        } else w.costSub = "sem preço nas viagens";
+        w.trend = trend(baseline, km, l);
+        return w;
+    }
+
+    private static String trend(DailyEconomy.Baseline b, double km, double l) {
+        if (km <= 0 || l <= 0) return "Sem consumo calculável nos 7 dias.";
+        if (b == null || !b.valid) return "Sem referência semanal" + (b == null || b.reason == null || b.reason.isEmpty() ? "." : ": " + b.reason);
+        Double ref = b.l100 != null && b.l100 > 0 ? b.l100 : (b.kmPerL != null && b.kmPerL > 0 ? Double.valueOf(100.0 / b.kmPerL) : null);
+        if (ref == null) return "Sem referência semanal.";
+        double pct = (100.0 * l / km / ref - 1.0) * 100.0;   // + = gasta mais por km
+        String tail = " (referência: 7 dias completos antes de hoje)";
+        if (Math.abs(pct) < TREND_BAND_PCT) return "Consumo em linha com a referência" + tail + ".";
+        return "Consumo " + BoardModel.formatDec(Math.abs(pct), 0) + "% " + (pct < 0 ? "menor" : "maior") + " que a referência" + tail + ".";
     }
 
     /** "Simulado" não tem dados: simulado nunca é gravado nem somado ao real (estrutural: gravador e repositório descartam). */
