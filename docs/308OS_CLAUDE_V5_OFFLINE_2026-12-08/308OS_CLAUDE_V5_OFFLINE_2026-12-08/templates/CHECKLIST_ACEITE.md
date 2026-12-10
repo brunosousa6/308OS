@@ -1,0 +1,22 @@
+# Checklist final verificável
+
+- [ ] Confirmado HEAD local/remoto e alterações locais preservadas.
+- [ ] Nenhum `adb connect`, comando em IP/serial físico nem operação em central nesta sessão.
+- [ ] A6 revisou V4-13 e entregou achados por arquivo/linha.
+- [ ] A4 concluiu laboratório com writer real PC e negativos.
+- [ ] AVD API25 de snapshot tentado com identidade QEMU/serial e evidência, ou limitação documentada.
+- [ ] Não houve modificação de guarda para contornar restrição.
+- [ ] Home Eval rotula fontes mistas por métrica.
+- [ ] Controles globais da Eval não produzem efeitos no sistema no teste.
+- [ ] Moldura Aparência e popup corrigidos e verificados em AVD.
+- [ ] Análises OBD/relaunch distinguem hipótese de fato.
+- [ ] Testes dirigidos completos nos arquivos alterados.
+- [ ] Python completo concluído com contagens/skip.
+- [ ] PowerShell 7 completo concluído com contagens/skip.
+- [ ] Gradle JVM completo concluído.
+- [ ] Android lint sem erros novos.
+- [ ] APK ARM local gerado (quando aplicável), sem -Pemu, com marca e assinatura.
+- [ ] Diff revisado; nenhum crítico aberto sem bloqueio explícito.
+- [ ] HEAD commitado/push (se possível) e CI conferido NO SHA FINAL.
+- [ ] Docs sincronizados sem apagar histórico.
+- [ ] Próxima visita preparada, sem autorização de instalar a partir de sucesso offline.

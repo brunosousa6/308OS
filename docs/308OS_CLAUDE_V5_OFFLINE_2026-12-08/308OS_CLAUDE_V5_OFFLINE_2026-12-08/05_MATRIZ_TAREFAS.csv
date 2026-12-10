@@ -1,0 +1,19 @@
+﻿ID;Prioridade;Responsavel;Modelo;Esforco;Tarefa;Dependencia;Criterio_de_aceite;Fontes_arquivos;Onda
+V5-00;P0;M0/A0;Haiku;Low;Recuperar HEAD/dirty worktree, CI, inventário local;imediato;"SHA e estado preservados; nenhum acesso físico";"git; SESSION_HANDOFF.md";Onda0
+V5-01;P0;A6;Sonnet;Medium;Revisar criticamente snapshot SIGSTOP e guardas (read-only);V5-00;"Achados com arquivo:linha + testes de falha; gate bloqueado se risco";"tools/legacy_snapshot.*; tests/test_legacy_snapshot.py";Onda1
+V5-02;P0;A3;Sonnet;Low/Medium;Home Eval: proveniência por métrica (simulado vs real provável);V5-00;Teste e captura AVD por métrica, sem alterar launcher indevidamente;"android/app/src/main/java/.../screens; widget";Onda1
+V5-03;P0;A3;Sonnet;Low/Medium;Rápidas Eval: neutralizar ações globais Wi-Fi/BT/brilho/volume;V5-02;Provar via teste que o Eval não muda estado global;android/app/src/main/java/.../screens;Onda1
+V5-04;P0;A4;Sonnet;Medium;Corrigir achados A6 em verificador/shell/negativos;V5-01;Testes novos fail-closed e ausência de bypass;"tools/legacy_snapshot*; tests/test_legacy_snapshot.py";Onda2
+V5-05;P0;A4;Sonnet;Medium;Laboratório Linux/WSL com writer e cancelamentos;V5-04;Relatório execuções, reanimação, negativos, sem dados reais;tools/legacy_snapshot_lab.py;Onda2
+V5-06;P0;A4;Sonnet;Medium;Ensaio API25 com escritor/app descartável, risco ANR/watchdog;V5-05;"AVD reproduz e compara/registro de limitação; sem carro";androidTest e laboratório descartável;Onda2
+V5-07;P1;A5;Haiku/Sonnet;Low/Medium;Analisar run-as, relaunch e diretórios APK por logs locais;V5-00;"Hipóteses/evidências/testes separados; nada físico";"diagnostics/ local; MainActivity";Onda2
+V5-08;P1;A5;Haiku/Sonnet;Low/Medium;Analisar OBD baseline vc27 e simular falhas;V5-00;Fixture e medição sem atribuir resultado a vc31;"tools/obd_goals.py; logs locais";Onda2
+V5-09;P1;A5;Haiku/Sonnet;Low/Medium;AA/áudio e discrepância CAN/trip: estudo offline;V5-00;Roteiro/testes e pendência física transparente;"V4-08; V4-09; aaengine";Onda2
+V5-10;P1;A3;Sonnet;Medium;Corrigir moldura vazia Ajustes e popup system bars;V5-03;Capturas e regressões API25/1024x600;"screens/SettingsScreen.java; MainActivity; UI";Onda3
+V5-11;P1;A3;Sonnet;Low/Medium;Recapturas e teste focal dos cenários afetados;V5-10;PNG+hash+logs AVD e conclusão por caso;"scripts/avd_rom_sim.ps1; androidTest";Onda3
+V5-12;P0;M0/A4;Sonnet;Medium;Decisão de laboratório V4-13 e relatório de risco;V5-06;"LAB aprovado/reprovado/incompleto; campo nunca liberado";docs/plans/v4/V4-13_SNAPSHOT_LEGADO.md;Onda3
+V5-13;P0;A0/M0;Haiku/Sonnet;Low/Medium;Gates completos Python, pwsh7, JVM, lint, APK;"V5-11;V5-12";Comando/contagem/skip/log/SHA;"tests; android Gradle";Onda4
+V5-14;P0;A6;Sonnet;Medium;Revisão final independente diff e regressões;V5-13;Zero crítico aberto ou bloqueios documentados;"git diff; revisão de código";Onda4
+V5-15;P1;A7/M0;Haiku/Sonnet;Low;Candidato ARM offline: versão, assinatura, marca, hashes;V5-14;Manifesto rastreável, sem instalação;"android/version.properties; CHANGELOG";Onda4
+V5-16;P1;A7/M0;Haiku;Low;Atualizar STATUS/HANDOFF/STATE_MATRIX, roteiro da visita;V5-15;Docs consistentes, prontos para próxima sessão;"docs/; STATUS; SESSION_HANDOFF";Onda4
+V5-17;P1;M0;Sonnet;Low;Commit/push autorizado e CI em HEAD final;V5-16;SHA + link CI verde ou bloqueio credencial registrado;git main/origin;Onda5

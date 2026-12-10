@@ -1,0 +1,148 @@
+{
+  "title": "308OS CLAUDE V5 OFFLINE",
+  "created_utc": "2026-12-08T12:18:07+00:00",
+  "audit_date": "2026-12-08",
+  "github_repository": "brunosousa6/308OS",
+  "main_sha": "e5b49ae005980ea98bc7e3651c9d92ab52672974",
+  "ci_run_id": 48053176631,
+  "ci_status": "success (Android/Python/PowerShell)",
+  "package_scope": "Instructions only; no vehicle access or installation",
+  "task_count": 18,
+  "files": [
+    {
+      "path": "00_COMECE_AQUI.md",
+      "bytes": 3272,
+      "sha256": "b8533990f4b4537486304abfbbca68e6983d278a9ebb98c592412a9bf1056ef2"
+    },
+    {
+      "path": "01_PROMPT_MESTRE_CLAUDE.txt",
+      "bytes": 5649,
+      "sha256": "00c0c38ae143529603dc00b1cba0e4d172d30bdb74a77fa22595e9f9f744bed3"
+    },
+    {
+      "path": "02_AUDITORIA_E_ESTADO.md",
+      "bytes": 4579,
+      "sha256": "24b252b2c1a1644fe64e9a899e09d53004be45fe1152a9ab9fcb68c7a790cbe0"
+    },
+    {
+      "path": "03_ARQUITETURA_DA_EXECUCAO.md",
+      "bytes": 3664,
+      "sha256": "bbc0557ae950c29359d282cf00e659b58ee0f39b48aac12ce7d86b6bcba60337"
+    },
+    {
+      "path": "04_ONDAS_E_DEPENDENCIAS.md",
+      "bytes": 3691,
+      "sha256": "93a0f1ac22ba33294db661edf4514ac44e5105f30ae302ef690324f4775075ad"
+    },
+    {
+      "path": "05_MATRIZ_TAREFAS.csv",
+      "bytes": 3427,
+      "sha256": "1357b44085d6ba5c4db4b2897a85aaf3cd2799c995863f67cdbc9eeff1e82b3a"
+    },
+    {
+      "path": "06_BLOQUEIOS_E_SEGURANCA.md",
+      "bytes": 3435,
+      "sha256": "1df58d8d28a6396f65770baf5b6d9f8db4f64591331ad77aca46bedbbbb70c2d"
+    },
+    {
+      "path": "07_SNAPSHOT_LEGADO_REVIEW.md",
+      "bytes": 4822,
+      "sha256": "4cd2dea16a439369659759e9bb94b5611c64928adc972ae4f0c28b468c3ef65e"
+    },
+    {
+      "path": "08_FRONTEND_EVAL_P0_P1.md",
+      "bytes": 3115,
+      "sha256": "b5f1fe8f456f8d14ba85f8acd1004664678eb3b0fb06637eb457317d9b65de41"
+    },
+    {
+      "path": "09_REGRESSOES_E_ANALISE_DE_LOGS.md",
+      "bytes": 3158,
+      "sha256": "3b79d807aa38f46c694221cbdece5d49b82d2aa59a396085edcd3f7747ec516b"
+    },
+    {
+      "path": "10_TESTES_GATES_E_RELEASE.md",
+      "bytes": 3762,
+      "sha256": "c04252bc1027cae55bdee6f8a7a7a1d023799a36fac270a188a39f1856aee893"
+    },
+    {
+      "path": "11_PLANO_PROXIMA_VISITA_NAO_EXECUTAR.md",
+      "bytes": 2250,
+      "sha256": "8f183c4dda42dee76e167cc265ade64fc5da4864721384705656202adf79f13b"
+    },
+    {
+      "path": "12_REFERENCIAS_FONTES.md",
+      "bytes": 2285,
+      "sha256": "0503edab0cfbb3031d57576f900b4d218cd94306458fcdf07a094bd9bfbfba5c"
+    },
+    {
+      "path": "13_GIT_E_ENTREGA.md",
+      "bytes": 2293,
+      "sha256": "20d28da7d38a4bec6c2cad56ee73f3e63e97ebf35c4752809dc56311e8b60bb9"
+    },
+    {
+      "path": "14_CRITERIOS_DE_ACEITE_E_PARADA.md",
+      "bytes": 2358,
+      "sha256": "45b1518ef7f91717997d047c76bf2247bb2b0db041314dc852d1f09d046aceb6"
+    },
+    {
+      "path": "agentes/A0_ESTADO_GATES_HAIKU_LOW.md",
+      "bytes": 867,
+      "sha256": "b6a19052621369a4e87357222be3cdf737e5980d7557a27fe69f1d5930828cf3"
+    },
+    {
+      "path": "agentes/A3_UI_ANDROID_SONNET.md",
+      "bytes": 952,
+      "sha256": "bf483ad8e04872e1e146ed45ed14f7f149ac4f3b62d32540fa7ae42c1f6814bc"
+    },
+    {
+      "path": "agentes/A4_SQLITE_SNAPSHOT_SONNET_MEDIUM.md",
+      "bytes": 1107,
+      "sha256": "ab72b97d30d2865e1481cb57a508d730211a09d7a8091ea14d6c0535d180c815"
+    },
+    {
+      "path": "agentes/A5_LOGS_DIAGNOSTICO.md",
+      "bytes": 938,
+      "sha256": "621220089bd366a64fbea6309d8dac209fa664272219dab4db09c36ad75f3999"
+    },
+    {
+      "path": "agentes/A6_REVISOR_INDEPENDENTE_SONNET_MEDIUM.md",
+      "bytes": 897,
+      "sha256": "61f3e6d55229451e82bfc1696e425763d354588eac3c0ee638aeec496e1e28c4"
+    },
+    {
+      "path": "agentes/A7_RELEASE_HAIKU_LOW.md",
+      "bytes": 794,
+      "sha256": "12f6de7829cc05bdd8146b5ab7d96d48481e1322ecfba90b0d1348ec5ca95cfd"
+    },
+    {
+      "path": "prompts/ONDA_1_REVISAO_E_P0.txt",
+      "bytes": 714,
+      "sha256": "5e787c89db52af1bbe3fe1a5328a8f12c0a4f910463774ec3f8dc66ddfbf4e03"
+    },
+    {
+      "path": "prompts/ONDA_2_SNAPSHOT_E_REGRESSOES.txt",
+      "bytes": 580,
+      "sha256": "5be7ac20f5290817b2de90a795ec28e3e46c007a3e8893ffe393adfd5746d344"
+    },
+    {
+      "path": "prompts/ONDA_3_UI_P1_E_AVD.txt",
+      "bytes": 486,
+      "sha256": "67faecc97a9f0a90316a16ed017816193d608592d9739708503de119ddfb4ee0"
+    },
+    {
+      "path": "prompts/ONDA_4_GATES_RELEASE.txt",
+      "bytes": 624,
+      "sha256": "665039a004bf5c464ca3770bec2c9ab71b2d4d52fec27df989308fd34dc3dfab"
+    },
+    {
+      "path": "templates/CHECKLIST_ACEITE.md",
+      "bytes": 1354,
+      "sha256": "6d753399381cb15246e28f3e546f932473b66d85e8fa888f1146d2f7f7e42e77"
+    },
+    {
+      "path": "templates/RELATORIO_FINAL_V5_TEMPLATE.md",
+      "bytes": 1806,
+      "sha256": "5939629b290f1957e3ee1894ec20074758ddce3898d9ec15b8730625f716f682"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "308os-v6-gates/1",
+  "generated_as": "TEMPLATE_NAO_EXECUTADO",
+  "base_head": "1b72f5530fc6b9f692daf0fd37cafb4eaaa3601b",
+  "final_head": null,
+  "ci_last_observed": "https://github.com/brunosousa6/308OS/actions/runs/48074179648",
+  "ci_final": null,
+  "physical_test_performed": false,
+  "home_updated": false,
+  "vehicle_can_tx_performed": false,
+  "items": {
+    "B1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "B2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "B3": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "O1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "O2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "O3": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "C1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "C2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "C3": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_DECISAO"
+    },
+    "S1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "S2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "S3": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "S4": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "V1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "V2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "U1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "U2": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    },
+    "F1": {
+      "status": "NAO_INICIADO",
+      "evidence": [],
+      "field_status": "BLOQUEADO_CAMPO"
+    }
+  },
+  "notice": "Statuses reflect a new V6 task plan, not test execution. Use code-based/AVD/field evidence before updating."
+}

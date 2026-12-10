@@ -53,7 +53,7 @@ public final class SegmentBar extends FrameLayout {
 
     private static boolean isCarMore(String key) {
         return "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
-                || "bordoraw".equals(key) || "parking".equals(key);
+                || "bordoraw".equals(key) || "rom".equals(key) || "parking".equals(key);
     }
 
     /** Mostra o grupo da tela `key`; devolve false (e some) se ela não tem abas. */

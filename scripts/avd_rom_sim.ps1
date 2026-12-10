@@ -159,6 +159,13 @@ if ($Apply) {
         }
         Write-Host "set_prop $($op.key)=$($op.value)"
       }
+      'add_file' {
+        if ($op.optional) { Write-Host "add_file opcional ignorado: $($op.id)"; break }
+        if ($op.to -notmatch '^system/etc/[A-Za-z0-9._-]+$') { throw "add_file recusado fora de system/etc/: $($op.to)" }
+        Invoke-Emu @('push', (Join-Path $Root $op.src), "/$($op.to)") | Out-Null
+        Invoke-Emu @('shell', "chmod 0644 /$($op.to) && chown root:root /$($op.to)") | Out-Null
+        Write-Host "add_file /$($op.to)"
+      }
       default { Write-Warning "operação '$($op.op)' não simulada no emulador (revisar à mão)" }
     }
   }

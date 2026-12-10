@@ -77,6 +77,7 @@ public final class DiagScreen extends Screen {
         info.addView(obdMsg, ui.margins(ui.matchW(), 0, 4, 0, 12));
         LinearLayout acts = ui.row();
         acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
+        acts.addView(ui.button("ROM e serviços", false, v -> host.show("rom")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         if (BuildConfig.SIM_PANEL) acts.addView(ui.button("Painel SIMULADO", false, v -> host.show("simpanel")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         info.addView(acts, ui.matchW());
         info.addView(ui.title("CarInfo bruto (dado REAL da caixa CAN)"), ui.margins(ui.matchW(), 0, 14, 0, 0));

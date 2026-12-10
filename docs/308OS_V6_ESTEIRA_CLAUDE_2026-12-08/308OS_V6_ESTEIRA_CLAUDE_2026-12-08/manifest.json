@@ -1,0 +1,162 @@
+{
+  "name": "308OS_V6_ESTEIRA_CLAUDE_2026-12-08",
+  "date": "2026-12-08",
+  "repo": "https://github.com/brunosousa6/308OS",
+  "audited_head": "1b72f5530fc6b9f692daf0fd37cafb4eaaa3601b",
+  "observed_ci": {
+    "run": "https://github.com/brunosousa6/308OS/actions/runs/48074179648",
+    "conclusion": "success",
+    "head": "1b72f5530fc6b9f692daf0fd37cafb4eaaa3601b"
+  },
+  "version_in_source": "0.8.2-alpha vc32",
+  "last_known_field": "HOME vc27 + Eval vc31; vc32 not physically installed as of V5",
+  "scope": [
+    "backup SQLite/installation",
+    "OBD",
+    "CAN/Trip/read-only vehicle settings research",
+    "audio/Android Auto/NWD media",
+    "steering controls",
+    "frontend",
+    "release and field gates"
+  ],
+  "safety": {
+    "vehicle_tx_authorized": false,
+    "physical_installation_authorized": false,
+    "home_update_authorized": false,
+    "rom_flash_authorized": false,
+    "snapshot_sigstop_field_authorized": false
+  },
+  "status": "EXECUTION_PACKAGE_ONLY_NOT_APPLIED",
+  "files": [
+    {
+      "path": "00_COMECE_AQUI.md",
+      "bytes": 5194,
+      "sha256": "5f8aaaca72019e406ea9414940bbf247a37aaf28c68124610f00f97e543175b7"
+    },
+    {
+      "path": "01_PROMPT_MESTRE_CLAUDE.txt",
+      "bytes": 9033,
+      "sha256": "609ae642dc446d4661934a3a1030e5d2ec332bd9c32536e924a04398bfb6b182"
+    },
+    {
+      "path": "02_MATRIZ_PROBLEMAS.csv",
+      "bytes": 6186,
+      "sha256": "c630b36a4be1187445389a4fdc30e65c244d2f3c733457672d714991299e8ab6"
+    },
+    {
+      "path": "03_ONDAS_E_DEPENDENCIAS.md",
+      "bytes": 6863,
+      "sha256": "a661a975566205e40654ff2b17132062084ec5978cc7da09732789832944e2e9"
+    },
+    {
+      "path": "04_BACKUP_INSTALACAO.md",
+      "bytes": 6446,
+      "sha256": "abec72c726c19b41cad44c0883be4628a7ec7903a595396d162fda1d80176e5c"
+    },
+    {
+      "path": "05_OBD.md",
+      "bytes": 7904,
+      "sha256": "88e755d0d9f6ef3a840d27e52b555376cd0eec8872efac5d3950971f187db728"
+    },
+    {
+      "path": "06_CAN_TRIP_AJUSTES.md",
+      "bytes": 7998,
+      "sha256": "dcb03bfba41144de7360f6a2e8fbf2a0c10be945d367490397a17a5f3438b5a1"
+    },
+    {
+      "path": "07_SOM_E_ANDROID_AUTO.md",
+      "bytes": 8350,
+      "sha256": "34f3bd4d63d982bd047740a61bfcba556336648beac486b9f47544d30d4dfeec"
+    },
+    {
+      "path": "08_VOLANTE.md",
+      "bytes": 5392,
+      "sha256": "4c11bab65addd0b2f6664fbb7a03cc014b0f52ec48262b36cdfd81bcd7d4c594"
+    },
+    {
+      "path": "09_FRONTEND.md",
+      "bytes": 5666,
+      "sha256": "fdbd683a0b0c0fb1381b32e31e215ba162e49bed4c872d95332b53946ec64410"
+    },
+    {
+      "path": "10_TESTES_GATES_RELEASE.md",
+      "bytes": 6219,
+      "sha256": "a9253c2361d9a4a0a035d875a3ae09284d16c2e2c7f339e002e5d2dd3c2df926"
+    },
+    {
+      "path": "11_ROTEIRO_CAMPO.md",
+      "bytes": 5744,
+      "sha256": "efabb706b592ba5f453331d9c026b5313ea396d83f0bbaa72d2bb86e0c8f8bff"
+    },
+    {
+      "path": "12_PESQUISA_E_FONTES.md",
+      "bytes": 7882,
+      "sha256": "27cba41241aca2746acf70fcce3791d489fc6b631bbb0697c4a2514578eb4465"
+    },
+    {
+      "path": "13_MODELOS_DE_ENTREGA.md",
+      "bytes": 3136,
+      "sha256": "3f3d47970c56f830822652d108692c3e45a015286782a299964339402e24f44f"
+    },
+    {
+      "path": "agentes/A1_BACKUP_E_RELEASE.md",
+      "bytes": 780,
+      "sha256": "a64d0a9d5173152f1582dc0b1851787e59726324e0e1128c2f81366643ab4b4b"
+    },
+    {
+      "path": "agentes/A2_OBD_CONFIABILIDADE.md",
+      "bytes": 735,
+      "sha256": "831b4358ddadd2c099f0c44318658ea0b39742c9d4dfc3b95471f762ff28542a"
+    },
+    {
+      "path": "agentes/A3_CAN_TRIP_AJUSTES.md",
+      "bytes": 831,
+      "sha256": "f3693236f6182652484894b715c2a07b463ea69b76fe124c2c73c21388feb794"
+    },
+    {
+      "path": "agentes/A4_AUDIO_AA.md",
+      "bytes": 726,
+      "sha256": "e3f35524935dcc4036213d66e37acba590252f930f7f59a4f1ef05c755df1fd4"
+    },
+    {
+      "path": "agentes/A5_VOLANTE_UI.md",
+      "bytes": 693,
+      "sha256": "6b5a4c3389b8ba2d591de6f2ea64e27d72dc3cd0b3c5383c08b2904a545f445a"
+    },
+    {
+      "path": "agentes/A6_REVISOR_INDEPENDENTE.md",
+      "bytes": 753,
+      "sha256": "3001de43e0c72df89a3122cb476af08e6f180124598898c8fbbc677316a7469b"
+    },
+    {
+      "path": "agentes/A7_INTEGRACAO_RELATORIO.md",
+      "bytes": 645,
+      "sha256": "6b8143502a5021b7dfe1c64e4153661a78f8df41b06dc02797354358c05b3cac"
+    },
+    {
+      "path": "templates/CHECKLIST_DE_ACEITE.md",
+      "bytes": 2014,
+      "sha256": "c482033a49232f0eb421122fcdf5c44285816fe142e7c8e839b6c66d50a7254d"
+    },
+    {
+      "path": "templates/TRIP_COMPARACAO.csv",
+      "bytes": 213,
+      "sha256": "5df0bc9cc19a6f7761f0ab06579471b0912c077b793263edaa7406600f207e54"
+    },
+    {
+      "path": "templates/V6_GATES_MODELO.json",
+      "bytes": 2541,
+      "sha256": "58d9ec52652cc46787efbce76806f7bc297294f11e7c4b63d873ddc77c482a07"
+    },
+    {
+      "path": "templates/V6_RELATORIO_FINAL_MODELO.md",
+      "bytes": 596,
+      "sha256": "ccc32c708e61d91d6a99c2fd2b73ab6c4a64cad8c0e55c07c282afa7db139b36"
+    },
+    {
+      "path": "templates/VOLANTE_CAPTURA.csv",
+      "bytes": 169,
+      "sha256": "b04db68f14b54d1e00ac31060bece44427f8a9ada7cac028d6b450ff75be7e70"
+    }
+  ]
+}

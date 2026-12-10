@@ -51,6 +51,7 @@ O histórico antigo **permaneceu** (23 viagens; nada foi apagado).
 - **Sem EQ duplo:** nenhuma cadeia de efeitos no AudioFlinger e o Equalizer global (sessão 0) desligado no AA.
 - **DSP próprio:** a configuração padrão é ativa e plana (bypass desligado, EQ zerado, pré-amplificação automática, limitador ligado). Hoje ele não altera o timbre. A telemetria da tela Audio Studio não foi conferida (carro em movimento).
 - **Controles NWD:** a NWD reporta `isArmDsp=false`. Sem `arm_ctrl_ic = 1`, a ADR-008 mantém os ajustes do 308 OS para FM/BT **indisponíveis** e nada foi enviado. O caminho para FM/BT é o EQ nativo da NWD.
+  > Correção (2026-12-09): `isArmDsp` e `arm_ctrl_ic` são chaves diferentes. `isArmDsp=false` só diz que não há chip DSP dedicado e não bloqueia os ajustes; quem libera é `arm_ctrl_ic`, que valia 1 em 2026-11-29. O valor em 08/12 não foi registrado aqui: reler na próxima visita (`docs/research/NWD_AUDIO_KEYS_CONTRACT.md` §7).
 
 ## 4. Pendente (carro parado, proprietário ouvindo)
 

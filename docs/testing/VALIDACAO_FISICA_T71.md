@@ -41,7 +41,7 @@ Itens marcados **[G]** exigem ampliar a lista fechada. **Ampliação = revisão 
 |---|---|---|---|
 | C1 | Portas individuais, porta-malas, capô | abrir uma a uma | Bit correto por abertura (ADR-007) |
 | C2 | Faróis, lanternas, setas, ré, freio de mão | acionar um a um | Publicado só o que bater; freio de mão segue despublicado se não confiável |
-| C3 | Comandos do volante | cada tecla; log `ACTION_KEY_VALUE` | Códigos conferidos (vol± 0x0E/0x0F, próx. 0x05, ant. 0x11, fonte 0x07) |
+| C3 | Comandos do volante | cada tecla; log `ACTION_KEY_VALUE` | Códigos conferidos. Tabela NWD (nomes, não o que o carro envia): vol± 0x0E/0x0F, mudo 0x02, próx. 0x05, ant. 0x06, play 0x07, busca± 0x10/0x11, MODE 0x17. Anotar `extra_key_type` (0 painel, 1 remoto, 2 volante) e o efeito nativo (`docs/research/NWD_AUDIO_KEYS_CONTRACT.md` §4) |
 
 ## 4. Multimídia e Android Auto (parado, depois passivo)
 | # | Item | Método | Aceite |

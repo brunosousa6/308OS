@@ -135,7 +135,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.BoardFeed.get().persistTo(prefs);
         br.os308.shell.vehicle.BoardFeed.get().attachMyTrips(getApplicationContext());   // Minha viagem grava desde o boot, sem abrir a tela
         br.os308.shell.vehicle.ObdOwnership.get().attachContext(getApplicationContext());   // O-08: detecção best-effort de processo legado
-        br.os308.shell.vehicle.RaiseObservation.install();   // ponte em MODO OBSERVAÇÃO: só diagnóstico (nada de cockpit/Trip), antes da leitura NWD
+        br.os308.shell.core.RomFeatures romFeatures = br.os308.shell.core.RomInfo.get(this).features;   // flags da imagem (/system/etc); ausentes => padrões internos
+        br.os308.shell.vehicle.SystemObserver.get().install(romFeatures);
+        if (romFeatures.enabled(br.os308.shell.core.RomFeatures.Feature.RAISE_MODE)) br.os308.shell.vehicle.RaiseObservation.install();   // ponte em MODO OBSERVAÇÃO: só diagnóstico (nada de cockpit/Trip), antes da leitura NWD
         br.os308.shell.vehicle.NwdTripLog.apply(getApplicationContext(), br.os308.shell.vehicle.NwdTripLog.wanted(this, prefs));
         // NWD CAN (somente leitura) só liga se o usuário já o escolheu em Ajustes; nenhuma outra fonte é restaurada aqui
         if (br.os308.shell.vehicle.NwdCanProvider.ID.equals(prefs.vehicleSource())) VehicleApi.get().select(br.os308.shell.vehicle.NwdCanProvider.ID);
@@ -217,6 +219,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
         screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
+        screens.put("rom", new br.os308.shell.screens.RomScreen(this, ui));              // ROM e serviços: imagem, flags, camadas do OBD, estado NWD (só leitura)
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
 
@@ -377,7 +380,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             if (tabItems.containsKey("nav")) return "nav";
             return tabItems.containsKey("home") ? "home" : null;
         }
-        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
