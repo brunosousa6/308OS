@@ -1,0 +1,286 @@
+{
+  "when": "2026-12-10T12:28:38-03:00",
+  "head": "00cdd696ad86a7b3321d3a30c35e276cf63d1227",
+  "status": [
+    "?? ENTREGA_ROM_06/",
+    "?? android/app/src/main/java/br/os308/shell/screens/TripCostChart.java",
+    "?? android/app/src/main/java/br/os308/shell/screens/TripCostModel.java",
+    "?? rom/build_06.sh",
+    "?? rom/make_recipe_06.py",
+    "?? rom/negative_control_06.sh",
+    "?? rom/ota/stage_06.py",
+    "?? rom/overlay06/",
+    "?? tests/test_rom06_ota.py"
+  ],
+  "version": {
+    "VERSION_MAJOR": "0",
+    "VERSION_MINOR": "9",
+    "VERSION_PATCH": "0",
+    "VERSION_CODE": "35",
+    "VERSION_SUFFIX": "-alpha"
+  },
+  "free_bytes": {
+    "C:\\": 32913473536,
+    "F:\\": 8125997056
+  },
+  "files": [
+    {
+      "path": "backups/session_20261127_175531/system.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "expected": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/308os-7.1-0.4-minimo/system_308os-7.1-0.4-minimo.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "4d3c356ab3dcbfcb18c6bdefc9b18063b1222d8e6dd4e3c8416cf5c3896fdffc",
+      "expected": "4d3c356ab3dcbfcb18c6bdefc9b18063b1222d8e6dd4e3c8416cf5c3896fdffc",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/308os-7.1-0.5-integrado/system_308os-7.1-0.5-integrado.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "95571a49130c951862dbb45493fe05ebb9b1fb8891c49fd2a8ea818de39bae1c",
+      "expected": "95571a49130c951862dbb45493fe05ebb9b1fb8891c49fd2a8ea818de39bae1c",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/SHA256SUMS.txt",
+      "exists": true,
+      "size": 566,
+      "sha256": "57cd057b606c30bb211dc884378cb251927f4d12c896329cad205060faf6a2e2",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/apk/35_launcher_8ec317e21dab.apk",
+      "exists": true,
+      "size": 10957065,
+      "sha256": "8ec317e21dab0a9a58dc7318326f3f57dd6b07f2678fadebe0c0dd29cc49ef00",
+      "expected": "8ec317e21dab",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/1_TESTE_nao_grava_0.5.zip",
+      "exists": true,
+      "size": 9988,
+      "sha256": "8254bb2bb4138b39a5b35d680e3c3301f4b3d558d1b18bfbc1cf3135cb6a1cc2",
+      "expected": "8254bb2bb4138b39a5b35d680e3c3301f4b3d558d1b18bfbc1cf3135cb6a1cc2",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/2_INSTALAR_rom_0.5.zip",
+      "exists": true,
+      "size": 9987,
+      "sha256": "0d8b831c84a9773c4eb2006b500c2f4569689f94b07f38dc5146d46ebd3a77e4",
+      "expected": "0d8b831c84a9773c4eb2006b500c2f4569689f94b07f38dc5146d46ebd3a77e4",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/3_RESTAURAR_original.zip",
+      "exists": true,
+      "size": 9946,
+      "sha256": "3ac3aa7aa7da79cbf98d53a2fc5435943af00ddc989d42f723c63b72e3d66d49",
+      "expected": "3ac3aa7aa7da79cbf98d53a2fc5435943af00ddc989d42f723c63b72e3d66d49",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/CANDIDATE/system_308os-7.1-0.5-integrado.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "95571a49130c951862dbb45493fe05ebb9b1fb8891c49fd2a8ea818de39bae1c",
+      "expected": "95571a49130c951862dbb45493fe05ebb9b1fb8891c49fd2a8ea818de39bae1c",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/MANIFEST_RELEASE.json",
+      "exists": true,
+      "size": 1231,
+      "sha256": "35534719bf192996cc5c426ca8edaf5ce6faec5f19dc9d1518ffe2d9a0acbcca",
+      "expected": "35534719bf192996cc5c426ca8edaf5ce6faec5f19dc9d1518ffe2d9a0acbcca",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05/ORIGINAL/system_original.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "expected": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "ok": true
+    },
+    {
+      "path": "rom/make_recipe_05.py",
+      "exists": true,
+      "size": 5290,
+      "sha256": "b1610abe3c1c72be9b74a1b2d8f7971782fb8b6ebcb406409ee188499b88827e",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/build_05.sh",
+      "exists": true,
+      "size": 1561,
+      "sha256": "981216b8e0edaa510ec488eab7d0046fd986b336adf769ce08cbdca0fff5df4b",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/negative_control_05.sh",
+      "exists": true,
+      "size": 1797,
+      "sha256": "5e5407140661539e61eb95b4a45ff0c32ef3cefba51e7393e280215c206a97d7",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/ota/stage_05.py",
+      "exists": true,
+      "size": 10256,
+      "sha256": "50401e289c52e80954dea9c8e1a5b4b75cebb884776de89bef029a7fb2b0e614",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/overlay/308os_rom_features.json",
+      "exists": true,
+      "size": 356,
+      "sha256": "d4229a2b420248a865475fdd81012babedcdacd43d6ab791feb5a52ba29205ec",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/308os-7.1-0.5-integrado.json",
+      "exists": true,
+      "size": 2840,
+      "sha256": "b4dcd672e2a679e5bf4f739cf90a08706b031216059b71d7f565c899fa273807",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "rom/308os-7.1-0.5-dryrun.json",
+      "exists": true,
+      "size": 2831,
+      "sha256": "8440f8ec9629c1f75a948302fa08cc3ea1f0575af2ee9a51cdd1f498449a97f6",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "ENTREGA_ROM_05/gates.json",
+      "exists": true,
+      "size": 4904,
+      "sha256": "385e115cef77c1c5f37e25cdb74eff09cda483823d9050f71cab45b3fad63f22",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "ENTREGA_ROM_05/manifest_release.json",
+      "exists": true,
+      "size": 2417,
+      "sha256": "5d552899fabcc090203b70849f9f1f60493b2ca642aeb1aa0537b981a9923d94",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "ENTREGA_ROM_05/SHA256SUMS_ROM_05.txt",
+      "exists": true,
+      "size": 566,
+      "sha256": "57cd057b606c30bb211dc884378cb251927f4d12c896329cad205060faf6a2e2",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_113435_simulate/boot.img",
+      "exists": true,
+      "size": 65536,
+      "sha256": "e37e7daedd25543f9b8e4a77fe489a418fa1be9505310b8ac8457c8050275238",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/boot.img",
+      "exists": true,
+      "size": 16777216,
+      "sha256": "38a566e6cce5d63f7e2f4da8d3bdc956314fb6ee2ddef34f88788fecdf14adbe",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_113435_simulate/recovery.img",
+      "exists": true,
+      "size": 65536,
+      "sha256": "a25cccd8f465f6fb77797108dc483a45a9116c8d7e2bf8e3e0ef185a27e44646",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/recovery.img",
+      "exists": true,
+      "size": 33554432,
+      "sha256": "a1488f447ac3ae67ecc69afdccd9aa12c6b52ea1b806f3128676ede0c377256d",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/carconfig.img",
+      "exists": true,
+      "size": 100663296,
+      "sha256": "b6dedd5f8bcf4a98e37756d86e50268f5a5ad4bc063312930444b64866a63011",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/boot_regions_20261130_175057/mmcblk0_head_64MiB.img",
+      "exists": true,
+      "size": 67108864,
+      "sha256": "ffbebbb8330ae1032df64ca37f7075e446fe0a057b39cb15d35c9d7eec347d54",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/1_TESTE_nao_grava.zip",
+      "exists": true,
+      "size": 9986,
+      "sha256": "997608b15173a26496d7c1c5767844876331fecbd2fd1e07884536292cf5f800",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/2_INSTALAR_rom_0.4_minimo.zip",
+      "exists": true,
+      "size": 9985,
+      "sha256": "544b835cee62f9783abefbacf83850169e985889136c25bf663c2f925dc8a46e",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/3_RESTAURAR_original.zip",
+      "exists": true,
+      "size": 9948,
+      "sha256": "dc0b6198144d99cb3f5ea0e629e141af2c28a9e9ce96699d066527334c191aff",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/ensaio_android_verify.zip",
+      "exists": true,
+      "size": 337,
+      "sha256": "f0fc5c293b5451d0f2f3ba162b04835073213734a8c6d6cf251f761c67e07f38",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/ensaio_android_write.zip",
+      "exists": true,
+      "size": 336,
+      "sha256": "793db6378343c5d0173583177e719d5ffeeece173f53bd8ea1cb1003d0605059",
+      "expected": null,
+      "ok": null
+    }
+  ],
+  "rom05_intacta": true,
+  "ok": true
+}
