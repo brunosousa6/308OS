@@ -98,9 +98,10 @@
     {
       "id": "R10",
       "name": "Testes e CI do SHA final",
-      "status": "PENDENTE",
+      "status": "PASSOU_OFFLINE",
       "evidence": [
-        "local: JVM 1856 eval + 1856 launcher, Python 851 OK, PowerShell 254/254; CI do SHA final aguardando push"
+        "local: JVM 1856 eval + 1856 launcher, Python 851 OK, PowerShell 254/254",
+        "CI ba59e14 run 48616552391 = success"
       ],
       "owner": "Opus"
     },
@@ -116,9 +117,9 @@
     {
       "id": "R12",
       "name": "Handoff/Status/commits/relatorio",
-      "status": "PENDENTE",
+      "status": "PASSOU_OFFLINE",
       "evidence": [
-        "STATUS.md, SESSION_HANDOFF.md e relatório neste commit; push e CI a confirmar"
+        "STATUS.md, SESSION_HANDOFF.md, docs/r2/RELATORIO_FINAL_R2.md; main fast-forward ba59e14 e branch work/308os-eco-cockpit-r2 enviados"
       ],
       "owner": "Opus"
     }
