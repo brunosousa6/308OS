@@ -172,7 +172,7 @@ class DdlProvenance(unittest.TestCase):
 
     def test_vc32_extra_cols_parsed(self):
         names = [n for n, _ in vc32_extra_cols()]
-        self.assertEqual(len(names), 14)
+        self.assertEqual(len(names), 20)   # 14 da vc32 + 6 aditivas do motor de viagens v4 (2026-12-10, TRIP01-03)
         self.assertIn("quality", names)
         self.assertFalse(set(names) & set(V1_TRIP_COLS))
 

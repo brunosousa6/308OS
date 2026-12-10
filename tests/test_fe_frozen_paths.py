@@ -9,7 +9,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 # ATENÇÃO: BASE fixa só vale durante a onda de frontend offline (2026-12). O próximo bump de versão ou a próxima
 # correção de veículo (V7) alteram estes caminhos de propósito: nesse momento, mova BASE para o HEAD que fechar a onda
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
-BASE = "c1b269f"  # movida em 2026-12-10: correção de veículo C02 (RaiseTrip.staleText, "499126 h") + bump vc35 (UD-08)
+BASE = "6fada92"  # movida em 2026-12-10 (2): motor de viagens TRIP01-03 (BoardFeed, TripDbSchema aditivo) (UD-08c)
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]

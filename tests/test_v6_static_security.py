@@ -141,11 +141,16 @@ class V6StaticSecurityTest(unittest.TestCase):
             "NwdTxGuard.isAllowed deve aceitar apenas membros de ALLOWED e recusar por padrão",
         )
 
+    def _consulta_raise(self, source):
+        """Única exceção (emenda ADR-018 de 2026-12-10): o transporte da consulta TripInfo, que passa pela NwdQueryGuard antes do transact."""
+        return str(source.location(0)).replace("\\", "/").split(":")[0].endswith("vehicle/command/NwdTripQueryTransport.java") \
+            and "NwdQueryGuard.check(" in source.code
+
     def test_transact_sem_codigo_5(self):
         guard = self.source("NwdTxGuard.java")
         violations = [
             source.location(call.start())
-            for source in self.sources if source is not guard
+            for source in self.sources if source is not guard and not self._consulta_raise(source)
             for call, args in source.calls(r"\btransact")
             if args and self.value(source, args[0]) == 5
         ]
@@ -155,7 +160,8 @@ class V6StaticSecurityTest(unittest.TestCase):
             source.location(call.start())
             for source in self.sources if source is not guard
             for call, args in source.calls(r"\btransact")
-            if args and not isinstance(self.value(source, args[0]), int) and not ("NwdTxGuard" in source.code or "NwdMediaGuard" in source.code)
+            if args and not isinstance(self.value(source, args[0]), int) and not ("NwdTxGuard" in source.code or "NwdMediaGuard" in source.code
+                                                                                 or self._consulta_raise(source))
         ]
         self.assertFalse(unguarded, f"transact() com código não literal sem NwdTxGuard/NwdMediaGuard no arquivo: {unguarded}")
 
