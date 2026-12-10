@@ -158,7 +158,10 @@ final class DailyConsumptionChart extends View {
                 float l = colL[i] + barGap, r = colR[i] - barGap, t = barTop[i];
                 c.drawRect(l, t, r, plotBottom, b.today ? partialP : barP);
                 if (i == selected) c.drawRect(l, t, r, plotBottom, selP);
-                c.drawText(b.valueText, cx, t - 4 * density, valP);
+                float vy = t - 4 * density;
+                // valor colado na linha de referência: sobe para cima da linha (fica legível; nada é alocado)
+                if (!Float.isNaN(refY) && vy >= refY - 2 * density && vy - textPx <= refY + 2 * density) vy = refY - 4 * density;
+                c.drawText(b.valueText, cx, vy, valP);
             } else {
                 c.drawText(b.sub, cx, plotBottom - 6 * density, dimP);   // motivo escrito: dia identificado, sem barra
             }

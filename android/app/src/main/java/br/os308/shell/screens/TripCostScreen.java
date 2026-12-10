@@ -188,7 +188,6 @@ public final class TripCostScreen extends Screen {
             t.addView(wkSub[i]);
             row.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
         }
-        p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(100)));
         LinearLayout t = ui.row();
         t.setGravity(Gravity.CENTER_VERTICAL);
         unitKmL = seg("km/L", v -> setUnit(DailyConsumptionModel.Unit.KMPL));
@@ -198,13 +197,14 @@ public final class TripCostScreen extends Screen {
         weekTrend = ui.text("", 15, ui.p.text, false);
         weekTrend.setMaxLines(2);
         t.addView(weekTrend, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        p.addView(t, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
+        p.addView(t, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 0, 0, 0));
         dayChart = new DailyConsumptionChart(ui.ctx());
         dayChart.setOnSelect((i, bar) -> Ui.setTextIfChanged(weekDetail, bar.detail));
-        p.addView(dayChart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(236)), 0, 4, 0, 0));
+        p.addView(dayChart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(220)), 0, 2, 0, 0));
         weekDetail = ui.text(WK_HINT, 15, ui.p.text, false);
         weekDetail.setMinLines(2);
         p.addView(weekDetail, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        p.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(100)), 0, 8, 0, 0));   // cartões abaixo do gráfico (R2: barras e dias acima da dobra a 1024x600)
         TextView foot = ui.label("Cada viagem conta no dia local em que começou. Dia sem viagem ou sem km coberto fica sem barra (não é zero). O gráfico mostra sempre os últimos 7 dias, independente do filtro acima.");
         foot.setTextSize(12);
         p.addView(foot, ui.margins(ui.matchW(), 0, 6, 0, 8));
