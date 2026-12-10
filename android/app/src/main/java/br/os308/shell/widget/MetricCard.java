@@ -15,7 +15,7 @@ import br.os308.shell.vehicle.BoardModel;
  */
 public final class MetricCard {
     /** Roxo do selo SIMULADO (mesmo do chip do Shell): escuro em tema claro, claro em tema escuro (legível nos dois). */
-    private static final int SIM_ON_LIGHT = 0xFF7A1F94, SIM_ON_DARK = 0xFFD9A0F0;
+    public static final int SIM_ON_LIGHT = 0xFF7A1F94, SIM_ON_DARK = 0xFFD9A0F0;
 
     public final LinearLayout view;
     private final Ui ui;
@@ -42,7 +42,7 @@ public final class MetricCard {
         View fill = new View(ui.ctx());
         view.addView(fill, Ui.vweight(1));
         originTv = ui.text("", compact ? 12 : 13, ui.p.accent, true);
-        originTv.setMaxLines(2);                              // "SIMULADO CAN • bruto 410,0 (unidade n/d)" cabe em 2 linhas
+        originTv.setMaxLines(3);                              // origem + estado vêm primeiro; 3 linhas p/ "Peugeot original (Raise) • restaurado há 3 min • provável" sem cortar o grau
         originTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         view.addView(originTv, ui.matchW());
     }
@@ -52,9 +52,9 @@ public final class MetricCard {
 
     /** Como {@link #bind(BoardModel.Reading)}; com o computador Raise, o rótulo traz estado (ao vivo/restaurado/vencido) e grau. */
     public void bind(BoardModel.Reading r, br.os308.shell.vehicle.RaiseTrip raise) {
-        valueTv.setText(r.display());
-        unitTv.setText(r.unit());
-        originTv.setText(RaiseNote.label(r, raise));
+        Ui.setTextIfChanged(valueTv, r.display());   // 1-4 Hz: texto igual não força novo layout/redesenho (Mali-400)
+        Ui.setTextIfChanged(unitTv, r.unit());
+        Ui.setTextIfChanged(originTv, RaiseNote.label(r, raise));
         boolean dim = r.state != BoardModel.State.LIVE;
         valueTv.setTextColor(dim ? ui.p.textDim : ui.p.text);
         originTv.setTextColor(r.isSimulated() ? simText : r.state == BoardModel.State.LIVE ? ui.p.accent

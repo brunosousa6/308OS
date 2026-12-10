@@ -17,6 +17,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MyTrip;
@@ -223,7 +224,7 @@ public final class HistoryScreen extends Screen {
         p.addView(chart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)), 0, 6, 0, 0));
         detChartNote = ui.label("Consumo por trecho de 1 km, ESTIMADO pelo OBD (vazão de ar). Barra cheia = cobertura completa; hachurada = parcial; "
                 + "tracejado vazio = sem dado.");
-        detChartNote.setTextSize(11);
+        detChartNote.setTextSize(UiTokens.FONT_NOTE);
         p.addView(detChartNote, ui.matchW());
         return p;
     }
@@ -274,19 +275,19 @@ public final class HistoryScreen extends Screen {
     private void refreshAll() {
         MyTripService svc = MyTripService.get();
         if (!svc.ready()) {
-            status.setText("Gravador de viagens ainda não iniciado.");
+            Ui.setTextIfChanged(status, "Gravador de viagens ainda não iniciado.");
             status.setTextColor(ui.p.warn);
             return;
         }
         boolean memOnly = !svc.persistent();
         if (memOnly) {
-            status.setText("Histórico não persistente: armazenamento indisponível (as viagens se perdem ao reiniciar).");
+            Ui.setTextIfChanged(status, "Histórico não persistente: armazenamento indisponível (as viagens se perdem ao reiniciar).");
             status.setTextColor(ui.p.warn);
         } else if (!exportMsg.isEmpty()) {
-            status.setText(exportMsg);
+            Ui.setTextIfChanged(status, exportMsg);
             status.setTextColor(ui.p.textDim);
         } else {
-            status.setText(svc.migratedCount() > 0 ? svc.migratedCount() + " viagem(ns) do histórico antigo importadas." : "");
+            Ui.setTextIfChanged(status, svc.migratedCount() > 0 ? svc.migratedCount() + " viagem(ns) do histórico antigo importadas." : "");
             status.setTextColor(ui.p.textDim);
         }
         if (detailId != null) return;
@@ -331,15 +332,15 @@ public final class HistoryScreen extends Screen {
     }
 
     private void fillTiles(TextView[] v, MyTrip t) {
-        v[0].setText(BoardModel.formatDec(t.distKm, 1));
-        v[1].setText(dur(t.durationMs()));
-        v[2].setText(dur(t.movingMs));
-        v[3].setText(dur(t.stoppedMs));
+        Ui.setTextIfChanged(v[0], BoardModel.formatDec(t.distKm, 1));   // snapshot a 1-4 Hz: só redesenha o que mudou
+        Ui.setTextIfChanged(v[1], dur(t.durationMs()));
+        Ui.setTextIfChanged(v[2], dur(t.movingMs));
+        Ui.setTextIfChanged(v[3], dur(t.stoppedMs));
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);   // mesma média/litros/marcas da Home e da coluna do AA
-        v[4].setText(pv.avg);
-        v[5].setText(pv.liters);
-        v[6].setText(num(t.avgSpeedKmh(), 0));
-        v[7].setText(t.cost() == null ? "—" : "R$ " + BoardModel.formatDec(t.cost(), 2));
+        Ui.setTextIfChanged(v[4], pv.avg);
+        Ui.setTextIfChanged(v[5], pv.liters);
+        Ui.setTextIfChanged(v[6], num(t.avgSpeedKmh(), 0));
+        Ui.setTextIfChanged(v[7], t.cost() == null ? "—" : "~R$ " + BoardModel.formatDec(t.cost(), 2));   // custo é estimativa (litros × preço): sempre com ~
     }
 
     private void refreshCurrent() {
@@ -349,22 +350,23 @@ public final class HistoryScreen extends Screen {
 
         endBtn.setVisibility(t != null ? View.VISIBLE : View.INVISIBLE);
         if (t == null) {
-            for (TextView v : cur) v.setText("—");
+            for (TextView v : cur) Ui.setTextIfChanged(v, "—");
             MyTrip last = rec == null ? null : rec.lastClosed();
-            curStatus.setText("Aguardando a ignição ou o movimento" + (last == null ? "" : " · última: " + fullFmtOf(last.startMs) + ", "
+            Ui.setTextIfChanged(curStatus, "Aguardando a ignição ou o movimento" + (last == null ? "" : " · última: " + fullFmtOf(last.startMs) + ", "
                     + BoardModel.formatDec(last.distKm, 1) + " km"));
-            curQuality.setText("Base do consumo: sem dado  ·  Cobertura: desconhecida");
+            Ui.setTextIfChanged(curQuality, "Base do consumo: sem dado  ·  Cobertura: desconhecida");
             return;
         }
         fillTiles(cur, t);
         boolean ign = t.ignitionSeen;
-        curStatus.setText("Gravando desde " + hour(t.startMs) + (ign ? " · ignição confiável" : " · SEM ignição confiável (fim por tempo parado, confiança baixa)")
+        Ui.setTextIfChanged(curStatus, "Gravando desde " + hour(t.startMs) + (ign ? " · ignição confiável" : " · SEM ignição confiável (fim por tempo parado, confiança baixa)")
                 + (t.resumes > 0 ? " · retomada após queda" : ""));
         curStatus.setTextColor(ign ? ui.p.text : ui.p.warn);
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
-        curQuality.setText("Base do consumo: " + pv.fuelBasis + "  ·  Cobertura: " + pv.coverageState
+        Ui.setTextIfChanged(curQuality, "Base do consumo: " + pv.fuelBasis + "  ·  Cobertura: " + pv.coverageState
                 + (pv.avgUnit.isEmpty() ? "  ·  Média indisponível" : "")
                 + (t.hasFuel() && !t.fuelComplete() ? "  ·  litros parciais; custo indisponível" : "")
+                + (t.cost() != null ? "  ·  preço: " + t.priceSrcText() : "")
                 + (pv.estimated ? "  ·  ~ = estimado" : "")
                 + (pv.retention.isEmpty() ? "" : "\n" + pv.retention));
     }
@@ -463,7 +465,7 @@ public final class HistoryScreen extends Screen {
         tmp.setTime(t.startMs);
         detTitle.setText(fullFmt.format(tmp) + " → " + hour(t.endMs));
         fillTiles(det, t);
-        det[7].setText(t.cost() == null ? "—" : "R$ " + BoardModel.formatDec(t.cost(), 2));
+        det[7].setText(t.cost() == null ? "—" : "~R$ " + BoardModel.formatDec(t.cost(), 2));
         detInfo.setText("Fontes: velocidade " + TripHistory.srcLabel(t.speedSrc) + "; combustível " + t.fuelSourceText()
                 + (t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")") + ". " + cov(t) + TripPresenter.retainedNote(t) + (TripPresenter.myTrip(t).total.isEmpty() ? "" : " · " + TripPresenter.myTrip(t).total)
                 + ". Em movimento " + dur(t.movingMs)
@@ -511,7 +513,7 @@ public final class HistoryScreen extends Screen {
                     + (b.retainedKm > 0.05 ? " +" + BoardModel.formatDec(b.retainedKm, 1) + " km retidos (estimado)" : "") + "  ·  " + dur(b.durationMs),
                     16, ui.p.text, true), ui.matchW());
             TextView l2 = ui.label("Consumo " + (c == null ? "—" : BoardModel.formatDec(c, 1) + " km/L est.") + "  ·  " + (b.fuelL > 0 ? BoardModel.formatDec(b.fuelL, 1) + " L" : "— L")
-                    + "  ·  " + (b.cost() == null ? "custo —" : "R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? " parcial (+viagens sem custo)" : ""))
+                    + "  ·  " + (b.cost() == null ? "custo —" : "~R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? " parcial (+viagens sem custo)" : ""))
                     + (b.incomplete ? "  ·  (!) cobertura incompleta em alguma viagem" : b.partial ? "  ·  parcial em alguma viagem" + (b.anyLegacy ? " (inclui legado)" : "") : ""));
             l2.setTextSize(13);
             l2.setTextColor(b.incomplete || b.partial ? ui.p.warn : ui.p.textDim);

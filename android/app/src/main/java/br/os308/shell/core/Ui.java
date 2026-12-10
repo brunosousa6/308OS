@@ -55,6 +55,16 @@ public final class Ui {
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * p.fontScale);
     }
 
+    /**
+     * Só troca o texto quando mudou: {@code setText} com o mesmo conteúdo ainda força medição/layout/redesenho (GPU Mali-400 da central),
+     * então caminhos de 1-4 Hz usam este helper. Retorna true se trocou.
+     */
+    public static boolean setTextIfChanged(TextView t, CharSequence s) {
+        if (android.text.TextUtils.equals(t.getText(), s)) return false;
+        t.setText(s);
+        return true;
+    }
+
     public TextView title(CharSequence s) { return text(s, UiTokens.FONT_TITLE, p.text, true); }
     public TextView label(CharSequence s) { return text(s, UiTokens.FONT_SECONDARY, p.textDim, false); }
     public TextView body(CharSequence s) { return text(s, UiTokens.FONT_BODY, p.text, false); }

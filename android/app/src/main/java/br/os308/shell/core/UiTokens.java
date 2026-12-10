@@ -6,5 +6,5 @@ public final class UiTokens {
 
     public static final int SPACE_XS = 4, SPACE_SM = 8, SPACE_MD = 12, SPACE_LG = 16, SPACE_XL = 24;
     public static final int TOUCH_MIN = 48, TOUCH_PRIMARY = 56, BUTTON = 64;
-    public static final int FONT_SECONDARY = 14, FONT_BODY = 17, FONT_CARD_TITLE = 20, FONT_TITLE = 22, FONT_METRIC = 34, FONT_CLOCK = 28;
+    public static final int FONT_NOTE = 12, FONT_SECONDARY = 14, FONT_BODY = 17, FONT_CARD_TITLE = 20, FONT_TITLE = 22, FONT_METRIC = 34, FONT_CLOCK = 28;
 }

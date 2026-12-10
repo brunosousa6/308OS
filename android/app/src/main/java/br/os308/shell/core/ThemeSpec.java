@@ -54,8 +54,8 @@ public final class ThemeSpec {
     // ------------------------------------------------------------------ padrão
     public static ThemeSpec defaults() {
         ThemeSpec t = new ThemeSpec();
-        String[] n = {"#0B1220", "#04070C", "#9E182231", "#33FFFFFF", "#F2F5FA", "#9AA7B8", "#2EA8FF", "#0B1220", "#FFA21A", "#37D39A", "#FF5A5F", "#2EA8FF", "#CC0A1018"};
-        String[] d = {"#EAF0F7", "#C9D5E4", "#CCFFFFFF", "#33000000", "#0E1116", "#566070", "#0B63F6", "#FFFFFF", "#B86A00", "#0E9F62", "#D62828", "#0B63F6", "#E6FFFFFF"};
+        String[] n = {"#0B1220", "#04070C", "#9E182231", "#33FFFFFF", "#F2F5FA", "#9AA7B8", "#2EA8FF", "#0B1220", "#FFA21A", "#37D39A", "#FF7478", "#2EA8FF", "#CC0A1018"};
+        String[] d = {"#EAF0F7", "#C9D5E4", "#CCFFFFFF", "#33000000", "#0E1116", "#4D5664", "#084DBF", "#FFFFFF", "#7D4800", "#08623C", "#A41E1E", "#0B63F6", "#E6FFFFFF"};
         for (int i = 0; i < COLOR_KEYS.length; i++) {
             t.night.put(COLOR_KEYS[i], parseColor(n[i]));
             t.day.put(COLOR_KEYS[i], parseColor(d[i]));
@@ -99,7 +99,8 @@ public final class ThemeSpec {
         t.night.put("accent", accent);
         t.night.put("accent_text", bestTextOn(accent));
         t.night.put("glow", accent);
-        int dayAccent = darken(accent);
+        int dayAccent = accent;   // C10: escurece até >= 4,5:1 contra a pior superfície clara (fundo inferior com faixa), como as notas de PID/origem
+        for (int i = 0; i < 4 && contrast(dayAccent, 0xFFC1CDDB) < 4.5; i++) dayAccent = darken(dayAccent);
         t.day.put("accent", dayAccent);
         t.day.put("accent_text", bestTextOn(dayAccent));
         t.day.put("glow", darken(accent));
@@ -111,7 +112,8 @@ public final class ThemeSpec {
         return contrast(background, 0xFF0B1220) >= contrast(background, 0xFFFFFFFF) ? 0xFF0B1220 : 0xFFFFFFFF;
     }
 
-    private static double contrast(int a, int b) {
+    /** Razão de contraste WCAG 2.x entre duas cores (alfa ignorado; componha antes). */
+    public static double contrast(int a, int b) {
         double x = luminance(a), y = luminance(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }

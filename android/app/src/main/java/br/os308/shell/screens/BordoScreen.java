@@ -10,6 +10,7 @@ import java.util.Locale;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.VehicleApi;
@@ -135,7 +136,7 @@ public final class BordoScreen extends Screen {
         card.addView(top, ui.matchW());
 
         bar = new ConsumptionBar(ui.ctx(), ui.p);
-        card.addView(bar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(18)), 0, 2, 0, 0));
+        card.addView(bar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(12)), 0, 2, 0, 0));   // C10: 18 -> 12 dp; a escala (0 / 30 km/L) deixava de ser cortada pela borda do cartão
         LinearLayout scale = ui.row();
         TextView s0 = ui.label("0");
         s0.setTextSize(11);
@@ -162,10 +163,13 @@ public final class BordoScreen extends Screen {
         return r.value == null || r.state != BoardModel.State.LIVE ? null : r.value.floatValue();
     }
 
-    private void bindText(TextView value, TextView origin, BoardModel.Reading r) {
-        value.setText(r.display());
+    private void bindText(TextView value, TextView origin, BoardModel.Reading r) { bindText(value, origin, r, null); }
+
+    /** {@code originOverride}: texto no lugar da origem (dica de motor) sem passar pelo rótulo e voltar a cada atualização. */
+    private void bindText(TextView value, TextView origin, BoardModel.Reading r, String originOverride) {
+        Ui.setTextIfChanged(value, r.display());
         value.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
-        origin.setText(br.os308.shell.widget.RaiseNote.label(r, BoardFeed.get().model().raise()));
+        Ui.setTextIfChanged(origin, originOverride != null ? originOverride : br.os308.shell.widget.RaiseNote.label(r, BoardFeed.get().model().raise()));
         origin.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
     }
 
@@ -184,18 +188,17 @@ public final class BordoScreen extends Screen {
         avgHint = avg.state == BoardModel.State.MISSING && BoardFeed.displacementL(host.prefs()) == null;
         sim |= sp.isSimulated() || rpm.isSimulated() || avg.isSimulated() || inst.isSimulated();
         gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
-        bindText(avgValue, avgOrigin, avg);
-        if (avgHint) avgOrigin.setText("Escolha o motor em Ajustes");
+        bindText(avgValue, avgOrigin, avg, avgHint ? "Escolha o motor em Ajustes" : null);
         BoardModel.Reading lph = model.reading(BoardModel.Metric.FUEL_LH);
         // km/L é a leitura principal; parado usa a média (ou o L/h, por preferência) e o outro vira linha pequena
         br.os308.shell.vehicle.ConsumptionDisplay.Result cd = br.os308.shell.vehicle.ConsumptionDisplay.choose(
                 host.prefs().getBool(br.os308.shell.vehicle.ConsumptionDisplay.KEY_STOPPED_AVG, true),
                 inst.value == null ? null : inst.value, avg.value == null ? null : avg.value, lph.value == null ? null : lph.value);
         if (inst.value == null && (lph.value != null || avg.value != null)) {   // parado: "cut-off" = 0,0 L/h legítimo
-            instValue.setText(cd.primary);
+            Ui.setTextIfChanged(instValue, cd.primary);
             instValue.setTextColor(ui.p.text);
             String o = cd.fromLph ? lph.label() : avg.label();
-            instOrigin.setText((cd.tag.isEmpty() ? "" : cd.tag + " • ") + (cd.secondary.isEmpty() ? o : cd.secondary + " • " + o));
+            Ui.setTextIfChanged(instOrigin, (cd.tag.isEmpty() ? "" : cd.tag + " • ") + (cd.secondary.isEmpty() ? o : cd.secondary + " • " + o));
             instOrigin.setTextColor(ui.p.accent);
             sim |= lph.isSimulated() || avg.isSimulated();
         } else {
@@ -206,6 +209,6 @@ public final class BordoScreen extends Screen {
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
         String nwd = BoardFeed.get().model().raise().summaryLine();
         if (nwd == null) nwd = br.os308.shell.vehicle.NwdTripStore.get().summary(System.currentTimeMillis());
-        source.setText(nwd != null ? nwd : "Fonte ativa: " + api.active().description());
+        Ui.setTextIfChanged(source, nwd != null ? nwd : "Fonte ativa: " + api.active().description());
     }
 }

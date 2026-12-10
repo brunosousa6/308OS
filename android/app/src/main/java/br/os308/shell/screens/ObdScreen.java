@@ -10,6 +10,7 @@ import java.util.List;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.DtcHistory;
 import br.os308.shell.vehicle.EngineInfo;
 import br.os308.shell.vehicle.ExtendedDiag;
@@ -71,24 +72,25 @@ public final class ObdScreen extends Screen {
                 card.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
                 card.setGravity(Gravity.CENTER_VERTICAL);
                 LinearLayout h = ui.row();
-                TextView lb = small(it.label, 12);
+                TextView lb = small(it.label, 11);   // rótulo (identificação) a 11 sp para caber ao lado de "PID xx" sem reticências
                 lb.setSingleLine(true);
                 lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                lb.setPadding(0, 0, ui.dp(4), 0);   // o rótulo longo ("Nível combustível") não encosta na etiqueta do PID
                 h.addView(lb, Ui.weight(1));
-                TextView pid = ui.text("PID " + it.pid, 10, ui.p.accent, true);
+                TextView pid = ui.text("PID " + it.pid, 11, ui.p.accent, true);
                 pid.setSingleLine(true);
                 h.addView(pid);
                 card.addView(h, ui.matchW());
                 LinearLayout vr = ui.row();
                 vr.setGravity(Gravity.BOTTOM);
-                values[i] = ui.text("—", 26, ui.p.text, true);
+                values[i] = ui.text("—", 24, ui.p.text, true);
                 values[i].setSingleLine(true);
                 vr.addView(values[i]);
                 units[i] = small("", 12);
                 units[i].setPadding(ui.dp(4), 0, 0, ui.dp(3));
                 vr.addView(units[i]);
                 card.addView(vr, ui.matchW());
-                notes[i] = small(it.note, 10);
+                notes[i] = small(it.note, UiTokens.FONT_NOTE);   // C10: 10 -> 12 sp (estado de cada PID legível a 160 dpi), contraste >= 4,5:1
                 notes[i].setMaxLines(2);
                 notes[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
                 card.addView(notes[i], ui.matchW());
@@ -104,43 +106,48 @@ public final class ObdScreen extends Screen {
         LinearLayout adHead = ui.row();
         adHead.setGravity(Gravity.CENTER_VERTICAL);
         adHead.addView(ui.text("Adaptador ELM327", 15, ui.p.text, true), Ui.weight(1));
-        adState = ui.text("—", 13, ui.p.textDim, true);
+        adState = ui.text("—", 14, ui.p.textDim, true);
         adState.setSingleLine(true);
         adHead.addView(adState);
         ad.addView(adHead, ui.matchW());
-        adProto = small("Protocolo: —", 12);
-        adRate = small("Respostas válidas: —", 12);
-        adCaps = small("PIDs da ECU: —", 11);
-        adCaps.setMaxLines(4);
+        adProto = small("Protocolo: —", UiTokens.FONT_NOTE);
+        adRate = small("Respostas válidas: —", UiTokens.FONT_NOTE);   // "N válidas / M tentativas": até 2 linhas a 12 sp
+        adRate.setMaxLines(3);
+        adRate.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        adCaps = small("PIDs da ECU: —", UiTokens.FONT_NOTE);
+        adCaps.setMaxLines(6);   // contagens primeiro, lista de PIDs depois; 5 linhas no pior caso (ObdScreenFitC10Test); só então reticências
         adCaps.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        adFixed = small("Protocolo fixo: desligado", 12);
-        source = small("", 11);
+        adFixed = small("Protocolo fixo: desligado", UiTokens.FONT_NOTE);
+        source = small("", UiTokens.FONT_NOTE);
+        source.setMaxLines(2);
+        // SIMULADO/fonte logo sob o cabeçalho: se algo for cortado por falta de altura nunca é o rótulo de simulação
+        ad.addView(source, ui.matchW());
         ad.addView(adProto, ui.matchW());
         ad.addView(adRate, ui.matchW());
         ad.addView(adCaps, ui.matchW());
         ad.addView(adFixed, ui.matchW());
-        ad.addView(source, ui.matchW());
-        right.addView(ad, Ui.vweight(1.1f));
+        right.addView(ad, ui.matchW());   // altura pelo conteúdo: o gráfico cede espaço, nunca o texto de estado
 
         LinearLayout ch = rightCard();
         LinearLayout chHead = ui.row();
         chHead.setGravity(Gravity.CENTER_VERTICAL);
         chHead.addView(ui.text("Últimos 60 s", 15, ui.p.text, true), Ui.weight(1));
-        chartLegend = small("rpm — · carga —", 12);
+        chartLegend = small("rpm — · carga —", UiTokens.FONT_NOTE);
         chHead.addView(chartLegend);
         ch.addView(chHead, ui.matchW());
         chart = new EngineChartView(ui.ctx(), ui);
         ch.addView(chart, Ui.vweight(1));
-        right.addView(ch, ui.margins(Ui.vweight(1.3f), 0, 8, 0, 0));
+        chart.setMinimumHeight(ui.dp(40));
+        right.addView(ch, ui.margins(Ui.vweight(1f), 0, 8, 0, 0));
 
         LinearLayout dg = rightCard();
         dg.addView(ui.text("Diagnóstico (PID 01 / 21)", 15, ui.p.text, true), ui.matchW());
         milLine = ui.text("", 13, ui.p.text, false);
-        kmLine = small("", 12);
-        codes = small("Códigos de falha: sem leitura", 12);
+        kmLine = small("", UiTokens.FONT_NOTE);
+        codes = small("Códigos de falha: sem leitura", UiTokens.FONT_NOTE);
         codes.setMaxLines(2);
         codes.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        ext = small("", 10);   // diagnóstico ampliado + histórico de DTC: só aparece com a chave ligada (Ajustes)
+        ext = small("", 11);   // diagnóstico ampliado + histórico de DTC: só aparece com a chave ligada (Ajustes)
         ext.setMaxLines(4);
         ext.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ext.setVisibility(View.GONE);
@@ -148,8 +155,8 @@ public final class ObdScreen extends Screen {
         dg.addView(kmLine, ui.matchW());
         dg.addView(codes, ui.matchW());
         dg.addView(ext, ui.matchW());
-        dg.addView(small("Só leitura: o 308 OS não apaga códigos.", 11), ui.matchW());
-        right.addView(dg, ui.margins(Ui.vweight(1.4f), 0, 8, 0, 0));
+        dg.addView(small("Só leitura: o 308 OS não apaga códigos.", UiTokens.FONT_NOTE), ui.matchW());
+        right.addView(dg, ui.margins(ui.matchW(), 0, 8, 0, 0));
         root.addView(right, Ui.weight(1));
         return root;
     }
@@ -201,19 +208,19 @@ public final class ObdScreen extends Screen {
             ObdEngineView.Item it = grid.get(i);
             setIfChanged(values[i], lastValue, i, it.value);
             values[i].setTextColor(it.tone == ObdMetrics.Tone.WARN ? ui.p.warn : it.live ? ui.p.text : ui.p.textDim);
-            units[i].setText(it.unit);
+            Ui.setTextIfChanged(units[i], it.unit);
             setIfChanged(notes[i], lastNote, i, it.note);
             notes[i].setTextColor(it.simulated ? ui.p.warn : ui.p.textDim);
         }
         boolean sim = ObdEngineView.anySimulated(grid) || d.simulated;
-        source.setText((sim ? "SIMULADO · " : "") + "fonte: " + VehicleApi.get().active().description());
+        Ui.setTextIfChanged(source, (sim ? "SIMULADO · " : "") + "fonte: " + VehicleApi.get().active().description());
         source.setTextColor(sim ? ui.p.warn : ui.p.textDim);
 
-        milLine.setText("Luz de injeção (MIL): " + ObdEngineView.milText(d.milOn, paused) + "  ·  códigos armazenados: "
+        Ui.setTextIfChanged(milLine, "Luz de injeção (MIL): " + ObdEngineView.milText(d.milOn, paused) + "  ·  códigos armazenados: "
                 + ObdEngineView.dtcText(d.dtcCount, paused));
         milLine.setTextColor(!paused && Boolean.TRUE.equals(d.milOn) ? ui.p.warn : ui.p.text);
-        kmLine.setText("Km com a MIL acesa (PID 21): " + ObdEngineView.milKmText(rows, paused));
-        codes.setText(paused || d.dtcCodes == null ? "Códigos de falha: sem leitura"
+        Ui.setTextIfChanged(kmLine, "Km com a MIL acesa (PID 21): " + ObdEngineView.milKmText(rows, paused));
+        Ui.setTextIfChanged(codes, paused || d.dtcCodes == null ? "Códigos de falha: sem leitura"
                 : d.dtcCodes.isEmpty() ? "Códigos de falha: nenhum" : "Códigos de falha: " + android.text.TextUtils.join("  ·  ", d.dtcCodes));
         codes.setTextColor(!paused && d.dtcCodes != null && !d.dtcCodes.isEmpty() ? ui.p.warn : ui.p.textDim);
 
@@ -226,7 +233,7 @@ public final class ObdScreen extends Screen {
         SensorCharts sc = SensorCharts.get();
         chart.set(sc.series(SensorCharts.Kind.RPM), sc.loadSeries(), System.currentTimeMillis(), sc.simulatedSeen() || sim);
         ObdEngineView.Item r = grid.get(0), l = grid.get(1);
-        chartLegend.setText("rpm " + r.value + " · carga " + l.value + (l.live ? "%" : ""));
+        Ui.setTextIfChanged(chartLegend, "rpm " + r.value + " · carga " + l.value + (l.live ? "%" : ""));
     }
 
     /** 1 Hz: estado do enlace, protocolo confirmado (ATDPN), taxa de DATA e protocolo fixo. Só lê o provedor. */
@@ -235,15 +242,15 @@ public final class ObdScreen extends Screen {
         Obd2VehicleProvider.ObdInfo info = p == null ? null : p.lastInfo();
         ObdEngineView.AdapterState st = info == null ? ObdEngineView.adapterState(null, null, false, false)
                 : ObdEngineView.adapterState(info.linkState, info.cause, info.adapterSynced, info.ecuResponding);
-        adState.setText(st.text);
+        Ui.setTextIfChanged(adState, st.text);
         adState.setTextColor(st.good ? ui.p.ok : ui.p.warn);
         ObdProtocolMemory pm = p == null ? null : p.protocolMemory();
         boolean ecu = info != null && info.ecuResponding;
-        adProto.setText("Protocolo: " + ObdEngineView.protocolText(pm == null ? null : pm.proto(), pm == null ? 0 : pm.count(), ecu));
+        Ui.setTextIfChanged(adProto, "Protocolo: " + ObdEngineView.protocolText(pm == null ? null : pm.proto(), pm == null ? 0 : pm.count(), ecu));
         String simTag = p != null && p.isReplay() ? "SIMULADO · " : "";   // replay nunca passa por dado real
-        adRate.setText(simTag + ObdEngineView.rateLine(p == null ? null : p.metrics().rows(0L)));
-        adCaps.setText(simTag + ObdEngineView.capabilityText(p == null ? null : p.capabilities()));
-        adFixed.setText("Protocolo fixo (experimental): " + ObdEngineView.fixedText(pm != null && pm.fixedEnabled(),
+        Ui.setTextIfChanged(adRate, simTag + ObdEngineView.rateLine(p == null ? null : p.metrics().rows(0L)));
+        Ui.setTextIfChanged(adCaps, simTag + ObdEngineView.capabilityText(p == null ? null : p.capabilities()));
+        Ui.setTextIfChanged(adFixed, "Protocolo fixo (experimental): " + ObdEngineView.fixedText(pm != null && pm.fixedEnabled(),
                 p != null && p.fixedProtoActive(), pm == null ? 0 : pm.count()));
     }
 }

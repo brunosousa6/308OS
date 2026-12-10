@@ -76,11 +76,11 @@ public final class StateLine extends LinearLayout {
     }
 
     public void set(Variant v, String title, String reason) {
-        head.setText(headline(v, title));
+        Ui.setTextIfChanged(head, headline(v, title));   // chamado a cada snapshot: texto igual não força novo layout
         int color = v == Variant.SIMULATED ? ui.p.warn : v == Variant.UNAVAILABLE ? ui.p.textDim : ui.p.text;
         head.setTextColor(color);
         String r = reason(reason);
-        why.setText(r == null ? "" : r);
+        Ui.setTextIfChanged(why, r == null ? "" : r);
         why.setVisibility(r == null ? View.GONE : View.VISIBLE);
         // LOADING sem ícone de diagnóstico: só texto estático
         getChildAt(0).setVisibility(v == Variant.LOADING || !showIcon ? View.GONE : View.VISIBLE);

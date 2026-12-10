@@ -18,6 +18,7 @@ import br.os308.shell.widget.RaiseNote;
 public final class TripAbScreen extends Screen {
     private boolean tripB;
     private TextView[] values = new TextView[3], details = new TextView[3];
+    private int shownTab = -1;   // aba cujo destaque já foi aplicado (-1 = nenhuma)
     private TextView title, source, tabA, tabB;
 
     public TripAbScreen(MainActivity host, Ui ui) { super(host, ui); }
@@ -32,6 +33,7 @@ public final class TripAbScreen extends Screen {
     }
 
     @Override protected View build() {
+        shownTab = -1;   // botões novos: o destaque da aba ativa precisa ser reaplicado
         LinearLayout root = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -59,12 +61,13 @@ public final class TripAbScreen extends Screen {
             card.addView(label, ui.matchW());
             values[i] = ui.text("—", 36, ui.p.text, true);
             card.addView(values[i], ui.matchW());
-            details[i] = ui.text("sem dado", 18, ui.p.textDim, false);
-            details[i].setMaxLines(2);
+            details[i] = ui.text("sem dado", 16, ui.p.textDim, false);   // C10: estado/idade/grau; "Peugeot original (Raise) • restaurado há N min (idade aproximada) • provável" ~4 linhas a 16 sp
+            details[i].setMaxLines(4);
+            details[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             card.addView(details[i], ui.matchW());
             metrics.addView(card, ui.margins(Ui.weight(1f), i == 0 ? 0 : 8, 0, i == 2 ? 0 : 8, 0));
         }
-        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(190)));
+        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(190)));   // 190 dp: rótulo 22 + valor 43 + 4 linhas de 16 sp (~76) + margens = ~165 dp
 
         TextView note = ui.label("SIMULADO permanece identificado. Valores vencidos ou restaurados mostram a idade; a idade de uma viagem encerrada não representa atualidade de sensor.");
         note.setTextSize(16);
@@ -82,18 +85,21 @@ public final class TripAbScreen extends Screen {
         RaiseTrip.Item[] items = tripB
                 ? new RaiseTrip.Item[]{r.bKm, r.bAvg, r.bSpeed}
                 : new RaiseTrip.Item[]{r.aKm, r.aAvg, r.aSpeed};
-        title.setText("Computador original · Trip " + (tripB ? "B" : "A"));
-        ui.setPrimary(tabA, !tripB);
-        ui.setPrimary(tabB, tripB);
-        source.setText("Origem: Peugeot original (Raise) · somente leitura"
+        Ui.setTextIfChanged(title, "Computador original · Trip " + (tripB ? "B" : "A"));
+        if (shownTab != (tripB ? 1 : 0)) {   // setPrimary cria Drawables novos: só na troca de aba, não a cada snapshot
+            shownTab = tripB ? 1 : 0;
+            ui.setPrimary(tabA, !tripB);
+            ui.setPrimary(tabB, tripB);
+        }
+        Ui.setTextIfChanged(source, "Origem: Peugeot original (Raise) · somente leitura"
                 + (r.anyFd() || r.validated() ? " · formato confirmado em campo" : " · EXPERIMENTAL"));
         source.setTextColor(r.anyFd() || r.validated() ? ui.p.textDim : ui.p.warn);
         for (int i = 0; i < items.length; i++) {
             RaiseTrip.Item item = items[i];
             boolean old = RaiseNote.isOld(item);
-            values[i].setText(item.display());
+            Ui.setTextIfChanged(values[i], item.display());
             values[i].setTextColor(item.state == BoardModel.State.LIVE ? ui.p.text : old || item.simulated ? ui.p.warn : ui.p.textDim);
-            details[i].setText(RaiseNote.itemLabel(item));
+            Ui.setTextIfChanged(details[i], RaiseNote.itemLabel(item));
             details[i].setTextColor(item.simulated || old || item.experimental ? ui.p.warn : ui.p.textDim);
         }
     }

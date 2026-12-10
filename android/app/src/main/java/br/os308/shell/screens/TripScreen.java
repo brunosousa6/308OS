@@ -18,6 +18,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.AlertHistory;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BodyInfo;
@@ -81,8 +82,8 @@ public final class TripScreen extends Screen {
         box.addView(r);
         if (caption) {
             TextView cap = ui.label("");
-            cap.setTextSize(11);
-            cap.setMaxLines(2);
+            cap.setTextSize(UiTokens.FONT_NOTE);   // C10: 11 -> 12 sp
+            cap.setMaxLines(3);   // origem + estado vêm primeiro; o grau (provável/não verificado) cabe sem cortar
             cap.setEllipsize(android.text.TextUtils.TruncateAt.END);
             box.addView(cap);
             v.setTag(cap);
@@ -345,28 +346,28 @@ public final class TripScreen extends Screen {
         VehicleSnapshot bs = VehicleApi.get().bodyOr(s);   // portas/ré/luzes: CAN mesmo com o OBD-II ativo
         VehicleBodyState b = VehicleBodyState.fromSnapshot(bs);
         car.setBodyState(b);
-        subtitle.setText("");
+        Ui.setTextIfChanged(subtitle, "");
         simChip.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         BoardModel fused = BoardFeed.get().model();   // mesma base de Início/Bordo/Gráficos: fusão CAN+OBD por sinal, só leitura ao vivo
-        speed.setText(Ui.fmt(liveF(fused.reading(BoardModel.Metric.SPEED)), 0));
-        rpm.setText(Ui.fmt(liveF(fused.reading(BoardModel.Metric.RPM)), 0));
-        source.setText("Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
+        Ui.setTextIfChanged(speed, Ui.fmt(liveF(fused.reading(BoardModel.Metric.SPEED)), 0));
+        Ui.setTextIfChanged(rpm, Ui.fmt(liveF(fused.reading(BoardModel.Metric.RPM)), 0));
+        Ui.setTextIfChanged(source, "Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
         if (tab == 0) {
             for (Opening o : Opening.values()) {
                 Status st = b.effective(o);
                 int col = st == Status.OPEN ? ui.p.warn : st == Status.CLOSED ? ui.p.ok : ui.p.textDim;
-                openTxt[o.ordinal()].setText(BodyInfo.openingText(b, o));   // capô: "não monitorado" (a central não o fornece)
+                Ui.setTextIfChanged(openTxt[o.ordinal()], BodyInfo.openingText(b, o));   // capô: "não monitorado" (a central não o fornece)
                 openTxt[o.ordinal()].setTextColor(col);
                 ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
             }
-            lights.setText(lightsWithConfidence(bs, b));
-            engine.setText("Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
+            Ui.setTextIfChanged(lights, lightsWithConfidence(bs, b));
+            Ui.setTextIfChanged(engine, "Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
                     + " · fonte ativa " + s.source + (s.simulated ? " (SIMULADO)" : ""));
             String h = ObdPause.apply(DataHealth.describe(bs), s);   // OBD pausado por chamada não é erro
-            health.setText(h);
+            Ui.setTextIfChanged(health, h);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
             boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
-            events.setText(twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
+            Ui.setTextIfChanged(events, twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");
             events.setVisibility(twin ? View.VISIBLE : View.GONE);
         } else if (tab == 1) {
             // seleção de fonte por métrica (CAN > OBD-II > Estimado > "—"); a origem de cada leitura está em "Bordo"
@@ -377,15 +378,15 @@ public final class TripScreen extends Screen {
             bindCell(avg, bm.reading(BoardModel.Metric.AVG), null, rt);
             bindCell(range, rg, rg.value != null && rg.estimated ? rg.display() + " (est.)" : null, rt);
             bindCell(trip, bm.reading(BoardModel.Metric.TRIP), null, rt);
-            coolant.setText(Ui.fmt(liveF(bm.reading(BoardModel.Metric.COOLANT)), 0));
-            battery.setText(Ui.fmt(bs.batteryV != null ? bs.batteryV : s.batteryV, 1));
+            Ui.setTextIfChanged(coolant, Ui.fmt(liveF(bm.reading(BoardModel.Metric.COOLANT)), 0));
+            Ui.setTextIfChanged(battery, Ui.fmt(bs.batteryV != null ? bs.batteryV : s.batteryV, 1));
             Double vm = bm.localTrip().avgSpeedKmh();                  // ESTIMADO: viagem local, paradas contam (como o painel)
-            avgSpeed.setText(Ui.fmt(vm == null ? null : vm.floatValue(), 0));
+            Ui.setTextIfChanged(avgSpeed, Ui.fmt(vm == null ? null : vm.floatValue(), 0));
             Double odoNow = bm.odometerKm(System.currentTimeMillis());   // hodômetro real e atual (CAN); senão "—"
-            odo.setText(Ui.fmt(odoNow == null ? null : odoNow.floatValue(), 0));
+            Ui.setTextIfChanged(odo, Ui.fmt(odoNow == null ? null : odoNow.floatValue(), 0));
             Float fuelPct = s.fuelLevelPct != null ? s.fuelLevelPct : bs.fuelLevelPct;
             fuelBar.setProgress(fuelPct == null ? 0 : Math.round(fuelPct));
-            fuelTxt.setText("  " + Ui.fmt(fuelPct, 0) + "%");
+            Ui.setTextIfChanged(fuelTxt, "  " + Ui.fmt(fuelPct, 0) + "%");
         } else {
             StringBuilder a = new StringBuilder();
             for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
@@ -397,20 +398,20 @@ public final class TripScreen extends Screen {
             }
             if (!h.isEmpty()) a.append("ℹ ").append(h.replace("\n", "\nℹ ")).append('\n');
             if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não garante ausência de falhas).");
-            alertsNow.setText(a.toString().trim());
-            alertsHist.setText(historyText());
+            Ui.setTextIfChanged(alertsNow, a.toString().trim());
+            Ui.setTextIfChanged(alertsHist, historyText());
         }
     }
 
     /** Valor + legenda de uma leitura: fora de "ao vivo" o valor fica apagado e a legenda diz o estado e a idade (nunca parece atual). */
     private void bindCell(TextView v, BoardModel.Reading r, String text, RaiseTrip raise) {
         boolean live = r.state == BoardModel.State.LIVE;
-        v.setText(text != null ? text : r.display());
+        Ui.setTextIfChanged(v, text != null ? text : r.display());
         v.setTextColor(live ? ui.p.text : ui.p.textDim);
         Object cap = v.getTag();
         if (cap instanceof TextView) {
             TextView c = (TextView) cap;
-            c.setText(RaiseNote.label(r, raise));
+            Ui.setTextIfChanged(c, RaiseNote.label(r, raise));
             c.setTextColor(r.isSimulated() ? ui.p.warn : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
         }
     }

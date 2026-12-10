@@ -16,6 +16,7 @@ import br.os308.shell.core.Motion;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.DataHealth;
@@ -122,6 +123,7 @@ public final class HomeScreen extends Screen {
         aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
         lightsChip.setTextSize(14);
+        lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
         LinearLayout metrics = ui.row();
@@ -147,7 +149,7 @@ public final class HomeScreen extends Screen {
                 lb.setGravity(Gravity.CENTER_HORIZONTAL);
                 box.addView(lb, ui.matchW());
             }
-            mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 10, ui.p.textDim, false);   // fonte/estado de ESTA métrica
+            mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, UiTokens.FONT_NOTE, ui.p.textDim, false);   // fonte/estado de ESTA métrica (C10: 10 -> 12 sp)
             mt[i].setGravity(Gravity.CENTER_HORIZONTAL);
             mt[i].setMaxLines(2);   // estado vem primeiro; 2 linhas evitam cortar a fonte
             mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -202,6 +204,7 @@ public final class HomeScreen extends Screen {
     }
 
     private View tripCard;
+    private LightsChip.Tone lightsTone;   // tom cujo fundo do chip de faróis já foi aplicado
     private TextView tripState, tripCoverage, tripKm, tripDur;
     private br.os308.shell.widget.StateLine tripEmpty;
     private View tripVals;
@@ -258,19 +261,19 @@ public final class HomeScreen extends Screen {
         if (none) {
             if (rec == null) tripEmpty.set(br.os308.shell.widget.StateLine.Variant.UNAVAILABLE, "Sem viagem em andamento", "Histórico indisponível");
             else tripEmpty.set(br.os308.shell.widget.StateLine.Variant.EMPTY, "Sem viagem em andamento", "Aguardando início da viagem");
-            tripKm.setText("—");
-            tripDur.setText("—");
+            Ui.setTextIfChanged(tripKm, "—");
+            Ui.setTextIfChanged(tripDur, "—");
             return;
         }
         // mesmo MyTrip em distância, duração e marcas (TripPresenter: igual ao Histórico e à coluna do AA)
         br.os308.shell.widget.TripPresenter.MyTripView v = br.os308.shell.widget.TripPresenter.myTrip(t);
-        tripState.setText(v.fuelBasis);
-        tripCoverage.setText("Cobertura " + v.coverageState.toLowerCase(java.util.Locale.ROOT));
+        Ui.setTextIfChanged(tripState, v.fuelBasis);
+        Ui.setTextIfChanged(tripCoverage, "Cobertura " + v.coverageState.toLowerCase(java.util.Locale.ROOT));
         int qualityColor = v.legacy || v.partial || v.avgMark == br.os308.shell.widget.TripPresenter.Mark.UNAVAILABLE ? ui.p.warn : ui.p.ok;
         tripState.setTextColor(qualityColor);
         tripCoverage.setTextColor(qualityColor);
-        tripKm.setText(v.distance);
-        tripDur.setText(v.duration);
+        Ui.setTextIfChanged(tripKm, v.distance);
+        Ui.setTextIfChanged(tripDur, v.duration);
     }
 
     /**
@@ -386,8 +389,8 @@ public final class HomeScreen extends Screen {
     @Override
     public void onVehicle(VehicleSnapshot s) {
         String who = host.prefs().profiles().active().name;
-        greet.setText(br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
-        subtitle.setText(s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
+        Ui.setTextIfChanged(greet, br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
+        Ui.setTextIfChanged(subtitle, s.simulated ? ui.theme.text("home_title") + " · " + ui.theme.text("sim_label") : ui.theme.text("home_title"));
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
         br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas
@@ -407,8 +410,8 @@ public final class HomeScreen extends Screen {
                 if (has) { heroLast[i] = hv; heroTagLast[i] = tag; }
                 else if (heroLast[i] != null) { hv = heroLast[i]; held = true; }
             }
-            mv[i].setText(hv);
-            mt[i].setText(held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag);
+            Ui.setTextIfChanged(mv[i], hv);
+            Ui.setTextIfChanged(mt[i], held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag);
         }
         bindTripCard(cur, rec);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
@@ -417,29 +420,32 @@ public final class HomeScreen extends Screen {
         VehicleBodyState body = VehicleBodyState.fromSnapshot(bs);
         miniCar.setBodyState(body);
         LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));
-        lightsChip.setText(lc.text);
+        Ui.setTextIfChanged(lightsChip, lc.text);
         lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.p.accentText : ui.p.textDim);
-        lightsChip.setBackground(ui.round(lc.tone == LightsChip.Tone.ON ? ui.p.accent : ui.p.surface2, 20));
+        if (lightsTone != lc.tone) {   // Drawable novo só quando o tom muda (nada de alocação/redesenho a cada snapshot)
+            lightsTone = lc.tone;
+            lightsChip.setBackground(ui.round(lc.tone == LightsChip.Tone.ON ? ui.p.accent : ui.p.surface2, 20));
+        }
         hero.setBodyState(body);
         String health = ObdPause.apply(DataHealth.describe(bs), bs);   // OBD pausado por chamada não vira erro
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
         String h1 = shortHealth(cut < 0 ? health : health.substring(0, cut));
         int open = body.openMask();
         if (open != 0) {                   // aberturas confirmadas por dado válido
-            alert.setText("⚠ " + VehicleBodyState.title(open));
+            Ui.setTextIfChanged(alert, "⚠ " + VehicleBodyState.title(open));
             alert.setTextColor(spLive && sp.value > 5 ? ui.p.bad : ui.p.warn);
-            alertSub.setText(h1.isEmpty() ? "Toque para ver o veículo" : h1);
+            Ui.setTextIfChanged(alertSub, h1.isEmpty() ? "Toque para ver o veículo" : h1);
         } else if (body.allClosedConfirmed()) {
             boolean hood = body.hoodMonitored();            // capô não monitorado (nwd_can): nunca afirma o capô
             String note = VehicleBodyState.closedNote(hood);
-            alert.setText(VehicleBodyState.closedTitleShort(hood));
+            Ui.setTextIfChanged(alert, VehicleBodyState.closedTitleShort(hood));
             alert.setTextColor(ui.p.ok);
             String tail = bs.alerts.isEmpty() ? "Dado atual" : "⚠ " + bs.alerts.get(0).text;
-            alertSub.setText(note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
+            Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
-            alert.setText(body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
+            Ui.setTextIfChanged(alert, body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);
-            alertSub.setText(doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
+            Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }
     }
 
