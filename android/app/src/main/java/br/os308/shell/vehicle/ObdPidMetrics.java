@@ -18,7 +18,8 @@ public final class ObdPidMetrics {
     public static final int RING = 256;
     private static final int MAX_KEYS = 96;
 
-    public enum Outcome { DATA, NO_DATA, TIMEOUT, ERROR, UNABLE_TO_CONNECT }
+    /** DECODER_ERROR: resposta DATA do adaptador que o decoder local rejeitou (soma em errors; nunca atualiza lastDataAt). */
+    public enum Outcome { DATA, NO_DATA, TIMEOUT, ERROR, UNABLE_TO_CONNECT, DECODER_ERROR }
 
     public static Outcome outcomeOf(String replyStatus) {
         if ("DATA".equals(replyStatus) || "OK".equals(replyStatus)) return Outcome.DATA;

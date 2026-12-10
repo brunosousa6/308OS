@@ -176,6 +176,7 @@ public final class PidCapability {
             case DATA: return Query.DATA;
             case NO_DATA: return Query.NO_DATA;
             case TIMEOUT: return Query.TIMEOUT;
+            case DECODER_ERROR: return Query.DECODER_ERROR;   // DATA do adaptador rejeitado pelo decoder local
             default: return Query.ADAPTER_ERROR;   // ERROR / UNABLE_TO_CONNECT: falha do adaptador/barramento, não da ECU
         }
     }

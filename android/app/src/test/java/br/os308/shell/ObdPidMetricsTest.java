@@ -44,6 +44,27 @@ public class ObdPidMetricsTest {
         assertEquals("só as últimas " + ObdPidMetrics.RING + " amostras (todas 100 ms)", 100, r.p99);
     }
 
+    @Test public void decoderErrorSomaEmErrosENaoContaComoDataNemRejuvenesce() {
+        ObdPidMetrics m = new ObdPidMetrics();
+        m.record("010C", ObdPidMetrics.Outcome.DECODER_ERROR, 30, 1_000);
+        ObdPidMetrics.Row r = m.row("010C", 5_000);
+        assertEquals(1, r.attempts);
+        assertEquals(0, r.data);
+        assertEquals(1, r.errors);
+        assertEquals(0, r.noData);
+        assertEquals(0, r.timeouts);
+        assertEquals("sem DATA válido: idade -1", -1, r.ageMs);
+        assertEquals(ObdPidMetrics.Outcome.DECODER_ERROR, r.last);
+        assertEquals(0.0, r.successRate(), 1e-9);
+        assertTrue(m.export(5_000).contains("last=DECODER_ERROR"));
+        // DATA válido anterior: DECODER_ERROR posterior não rejuvenesce lastDataAt
+        m.record("010C", ObdPidMetrics.Outcome.DATA, 20, 2_000);
+        m.record("010C", ObdPidMetrics.Outcome.DECODER_ERROR, 20, 4_000);
+        assertEquals(5_000 - 2_000, m.row("010C", 5_000).ageMs);
+        assertEquals(1, m.row("010C", 5_000).data);
+        assertEquals(2, m.row("010C", 5_000).errors);
+    }
+
     @Test public void exportacaoSanitizadaSemMacNemTextoLivre() {
         ObdPidMetrics m = new ObdPidMetrics();
         m.record("010C", ObdPidMetrics.Outcome.DATA, 420, 1);

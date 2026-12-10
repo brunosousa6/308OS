@@ -726,6 +726,17 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    /**
+     * Costura de TESTE (mesmo pacote): decodifica um Reply(DATA). Hoje {@link ElmSession#decodeReply} é consistente com
+     * {@code parseReply} e nunca rejeita um DATA dos PIDs da lista fechada; a costura permite exercitar o ramo DECODER_ERROR
+     * com uma resposta SINTÉTICA. Produção nunca troca o padrão.
+     */
+    interface ReplyDecoder { Obd2Decoder.Value decode(ElmSession.Reply r); }
+
+    volatile ReplyDecoder replyDecoder = new ReplyDecoder() {
+        @Override public Obd2Decoder.Value decode(ElmSession.Reply r) { return ElmSession.decodeReply(r); }
+    };
+
     /** Sem adaptador configurado: UNAVAILABLE, nenhuma E/S. */
     public Obd2VehicleProvider() { this(null); }
 
@@ -1282,7 +1293,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     timeoutsInRow = 0;
                     desyncSince = SignalBank.NEVER;     // a sessão devolveu o '>' (sincronizada)
                     long tr = clock.nowMs();       // carimbo = instante da RESPOSTA, não do disparo da passada
-                    Obd2Decoder.Value v = ElmSession.decodeReply(reply);
+                    Obd2Decoder.Value v = replyDecoder.decode(reply);
                     if (v != null) {
                         metrics.record(key, ObdPidMetrics.Outcome.DATA, tr - c0, tr);
                         bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
@@ -1292,6 +1303,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         dataCount++;
                         publish(false);
                         if (searchTookLong(reply)) break;   // busca de protocolo demorada: a passada acaba aqui (não empilha PIDs)
+                        continue;
+                    }
+                    if ("DATA".equals(reply.status)) {
+                        // A ECU/ELM entregou bytes, mas o decoder local não os validou: não é DATA útil nem NO DATA/"não suportado".
+                        failed.put(key, "DECODER_ERROR");
+                        metrics.record(key, ObdPidMetrics.Outcome.DECODER_ERROR, tr - c0, tr);
+                        if (sig != null) bank.miss(sig, lv, tr, SignalBank.Q_ERROR, SignalBank.Origin.OBD);
+                        scheduler.onDecoderError(pid);
                         continue;
                     }
                     failed.put(key, reply.status);
@@ -1416,7 +1435,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             return false;
         }
         long tr = clock.nowMs();
-        Obd2Decoder.Value v = ElmSession.decodeReply(r);
+        Obd2Decoder.Value v = replyDecoder.decode(r);
         if (v != null) {
             metrics.record(key, ObdPidMetrics.Outcome.DATA, tr - c0, tr);
             bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
@@ -1424,6 +1443,12 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             lastDataAt = tr;
             publish(false);
             return true;
+        }
+        if ("DATA".equals(r.status)) {   // bytes entregues mas rejeitados pelo decoder local: não é DATA útil nem NO DATA
+            metrics.record(key, ObdPidMetrics.Outcome.DECODER_ERROR, tr - c0, tr);
+            if (sig != null) bank.miss(sig, lv, tr, SignalBank.Q_ERROR, SignalBank.Origin.OBD);
+            scheduler.onDecoderError(pid);
+            return false;
         }
         metrics.record(key, ObdPidMetrics.outcomeOf(r.status), tr - c0, tr);
         if (sig != null) bank.miss(sig, lv, tr, "NO DATA".equals(r.status) ? SignalBank.Q_NO_DATA : SignalBank.Q_ERROR, SignalBank.Origin.OBD);

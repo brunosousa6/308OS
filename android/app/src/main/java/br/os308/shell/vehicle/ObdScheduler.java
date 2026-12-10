@@ -358,6 +358,14 @@ public final class ObdScheduler {
         // intencionalmente sem efeito sobre streak/misses/retry
     }
 
+    /**
+     * DATA do adaptador que o decoder local rejeitou: erro do parser, não prova de que a ECU não suporta o PID. Intencionalmente
+     * sem efeito sobre misses/streak/retry/unsupportedUntil/lastDataAt (a tentativa já foi contada em {@link #attempted}).
+     */
+    public synchronized void onDecoderError(int pid) {
+        // intencionalmente sem efeito
+    }
+
     /** PIDs "não suportados nesta sessão" agora (para o Diagnóstico e o log). */
     public synchronized Set<Integer> unsupported(long nowElapsed) {
         Set<Integer> out = new HashSet<>();

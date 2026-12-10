@@ -248,6 +248,28 @@ public class PidCapabilityTest {
         assertEquals(Query.ADAPTER_ERROR, PidCapability.queryOf(ObdPidMetrics.Outcome.ERROR));
     }
 
+    @Test public void decoderErrorOutcome_mapsToDecoderErrorQuery_andKeepsLastValid() {
+        assertEquals(Query.DECODER_ERROR, PidCapability.queryOf(ObdPidMetrics.Outcome.DECODER_ERROR));
+        // SINTÉTICO: nenhum DATA válido anterior, só DECODER_ERROR -> NO_DECODER, sem lastValidAt
+        ObdPidMetrics m = new ObdPidMetrics();
+        m.record("010C", ObdPidMetrics.Outcome.DECODER_ERROR, 30, NOW);
+        History h = History.of(m.row("010C", NOW + 10), NOW + 10);
+        assertEquals(-1L, h.lastValidAt);
+        assertEquals(Query.DECODER_ERROR, h.last);
+        PidCapability c = PidCapability.classify(0x0C, Bitmap.ADVERTISED, h, false, true, NOW + 10, STALE);
+        assertEquals(Availability.NO_DECODER, c.availability);
+        assertEquals(Query.DECODER_ERROR, c.query);
+        // SINTÉTICO: DATA válido anterior + DECODER_ERROR depois -> lastValidAt preservado, última consulta com erro
+        m.record("010C", ObdPidMetrics.Outcome.DATA, 20, NOW + 100);
+        m.record("010C", ObdPidMetrics.Outcome.DECODER_ERROR, 20, NOW + 200);
+        History h2 = History.of(m.row("010C", NOW + 300), NOW + 300);
+        assertEquals(NOW + 100, h2.lastValidAt);
+        PidCapability c2 = PidCapability.classify(0x0C, Bitmap.ADVERTISED, h2, false, true, NOW + 300, STALE);
+        assertEquals(NOW + 100, c2.lastValidAt);
+        assertEquals(Query.DECODER_ERROR, c2.query);
+        assertEquals(Availability.AVAILABLE, c2.availability);
+    }
+
     // ------------------------------------------------------------------ matriz completa a partir de métricas reais
 
     @Test public void build_realBitmapsPlusMetrics() {

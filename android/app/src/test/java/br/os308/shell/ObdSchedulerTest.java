@@ -86,6 +86,20 @@ public class ObdSchedulerTest {
         assertTrue(s.unsupported(1000).isEmpty());
     }
 
+    @Test public void decoderErrorNaoViraNaoSuportadoNemMexeNaCadencia() {
+        ObdScheduler s = new ObdScheduler();
+        for (int i = 0; i < 3 * ObdScheduler.NEVER_MISSES; i++) { run(s, i); s.onDecoderError(0x2F); s.onDecoderError(0x04); }
+        assertTrue("erro de parser não silencia PID", s.unsupported(1000).isEmpty());
+        assertTrue("PID segue devido", run(s, 1000).contains(0x2F));
+        // não consome a 'primeira falha seguida' do NO DATA nem zera misses acumulados
+        ObdScheduler t = new ObdScheduler();
+        for (int i = 0; i < ObdScheduler.NEVER_MISSES - 1; i++) { t.onNoData(0x2F, i, true); t.onDecoderError(0x2F); }
+        assertTrue(t.unsupported(100).isEmpty());
+        t.onNoData(0x2F, 100, true);
+        assertTrue("misses de NO DATA preservados", t.unsupported(100).contains(0x2F));
+        t.onDecoderError(0x99);                       // PID desconhecido: sem efeito/sem exceção
+    }
+
     @Test public void timeoutNaoContaParaNaoSuportado() {
         ObdScheduler s = new ObdScheduler();
         for (int i = 0; i < 3 * ObdScheduler.NEVER_MISSES; i++) s.onTimeout(0x2F);
