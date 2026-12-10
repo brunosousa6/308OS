@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 · esteira pós-OBD estável: CI corrigido, bug "vencido há 499126 h" corrigido, consumo auditado; ROM 0.5 ainda CANDIDATA_NAO_GERADA
+**Última atualização:** 2026-12-10 · esteira pós-OBD estável: CI corrigido, bug "vencido há 499126 h" corrigido, consumo auditado; ROM 0.5 candidata GERADA (95571a49…), NÃO autorizada para flash
 
 ---
 
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 tarde · ROM 0.5 candidata gerada (não autorizada para flash)
+- C03/C04 capacidades por PID com bitmask real (MAF/2F/42/52/5C não anunciados pela ECU); C06 relógios de viagem; C07/C08 Raise passivo + perfil CAN só leitura; C10 contraste ≥ 4,6:1; C11 guia de mapa.
+- App 0.9.0 vc35 → `system_308os-7.1-0.5-integrado.img` `95571a49…` APROVAVEL=SIM, controle negativo OK, 3 pacotes OTA assinados; copiada para F: e conferida. G13 (reconectar + verify) pendente, G14 bloqueado. Detalhes: `ENTREGA_ROM_05/RESUMO_EXECUTIVO.md`.
 
 ### 2026-12-10 · Esteira pós-OBD estável (C00–C06 em curso)
 - Foto de campo (08:39): ELM327 novo estável, KWP2000 rápido (A5). Foco: catalogar capacidades reais e corrigir informação enganosa.

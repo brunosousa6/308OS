@@ -1,0 +1,49 @@
+{
+  "schema": "308os-release-05-1",
+  "gerado": "2026-12-10",
+  "estado": "GERADA_NAO_AUTORIZADA_PARA_FLASH",
+  "aviso": "Candidata offline. Nenhum flash autorizado: G13 (pendrive relido) e G14 (recuperação sem Android) pendentes/bloqueados.",
+  "fonte_git": "main (commit que versiona este arquivo); receita rom/308os-7.1-0.5-integrado.json",
+  "app": {
+    "src": "backups/apk/35_launcher_8ec317e21dab.apk",
+    "sha256": "8ec317e21dab0a9a58dc7318326f3f57dd6b07f2678fadebe0c0dd29cc49ef00",
+    "versionCode": 35,
+    "versionName": "0.9.0-alpha",
+    "minSdk": 25,
+    "priv": false
+  },
+  "app_signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+  "imagem": {
+    "arquivo": "system_308os-7.1-0.5-integrado.img",
+    "sha256": "95571a49130c951862dbb45493fe05ebb9b1fb8891c49fd2a8ea818de39bae1c",
+    "tamanho": 2147483648,
+    "original_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "rom04_sha256_prefixo": "4d3c356a",
+    "diferenca_vs_original": "added=3 removed=0 changed=1 blocks_diff=2689/524288 build_prop_keys_changed=2 allowlist=OK content=OK e2fsck_candidata=limpo APROVAVEL=SIM"
+  },
+  "controle_negativo": "rom/negative_control_05.sh em 308os-7.1-0.5-dryrun (a33837ba…): mutação de 1 byte em /etc/hosts reprovada (exit 6)",
+  "pacotes": [
+    {
+      "nome": "1_TESTE_nao_grava_0.5.zip",
+      "modo": "verify",
+      "imagem": "/usbhost/308OS_STAGING/ROM_05/CANDIDATE/system_308os-7.1-0.5-integrado.img",
+      "sha256": "8254bb2bb4138b39a5b35d680e3c3301f4b3d558d1b18bfbc1cf3135cb6a1cc2",
+      "mutacao_detectada": true
+    },
+    {
+      "nome": "2_INSTALAR_rom_0.5.zip",
+      "modo": "write",
+      "imagem": "/usbhost/308OS_STAGING/ROM_05/CANDIDATE/system_308os-7.1-0.5-integrado.img",
+      "sha256": "0d8b831c84a9773c4eb2006b500c2f4569689f94b07f38dc5146d46ebd3a77e4",
+      "mutacao_detectada": true
+    },
+    {
+      "nome": "3_RESTAURAR_original.zip",
+      "modo": "write",
+      "imagem": "/usbhost/308OS_STAGING/ROM_05/ORIGINAL/system_original.img",
+      "sha256": "3ac3aa7aa7da79cbf98d53a2fc5435943af00ddc989d42f723c63b72e3d66d49",
+      "mutacao_detectada": true
+    }
+  ],
+  "local_no_pc": "firmware/builds/usb_ROM_05/308OS_STAGING/ROM_05 (fora do Git)"
+}

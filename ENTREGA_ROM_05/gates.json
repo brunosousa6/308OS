@@ -5,21 +5,85 @@
   "notice": "ESTADO REAL DA SESSÃO 2026-12-10; NENHUM FLASH AUTORIZADO. PASSOU_OFFLINE não prova ECU, CAN/MCU, áudio, ré nem recovery físico.",
   "updated": "2026-12-10",
   "gates": [
-    {"id":"G00","status":"PASSOU_OFFLINE","evidence":"python ENTREGA_ROM_05/tools/baseline.py rc=0 em 2026-12-10T09:37-03:00, HEAD 6e18faa; 15 arquivos; system.img original ed8562d8…, ROM 0.4 4d3c356a…, APK vc33 1ab4e749…, vc34 deb85548… conferem (ENTREGA_ROM_05/baseline.json)"},
-    {"id":"G01","status":"PENDENTE","evidence":"CI verde (python/powershell/android) em 08113e7, run 48546071005, após corrigir CanProfile.java inexistente e piso vc35 da receita; falta o run do HEAD final"},
-    {"id":"G02","status":"PASSOU_OFFLINE","evidence":"commits 6e18faa+305cecc: BoardModelTest localTripAgeUsesMonotonicClockNotCivilMinusMonotonic, civilClockJumpDoesNotChangeLocalTripAge, restoredTripAfterRebootIsNeverLiveAndHasNoFakeAge, renderedTripTextsUnder2026ClocksShowRealAge, implausibleAgeIsNeverPrintedAsHours; 3 falhavam antes do patch; gradlew testEvalDebugUnitTest testLauncherDebugUnitTest verde"},
-    {"id":"G03","status":"PENDENTE","evidence":""},
-    {"id":"G04","status":"PENDENTE","evidence":""},
-    {"id":"G05","status":"PASSOU_OFFLINE","evidence":"docs/research/CONSUMO_SPEED_DENSITY_AUDITORIA_20261210.md (commit 305cecc): fórmula, premissas VE 0,80 não verificada e E30, perfil EC5 2015 conciliado com documento oficial; OBD continua 'estimado'; não promove a medido"},
-    {"id":"G06","status":"PENDENTE","evidence":""},
-    {"id":"G07","status":"PENDENTE","evidence":""},
-    {"id":"G08","status":"PENDENTE","evidence":""},
-    {"id":"G09","status":"PENDENTE","evidence":""},
-    {"id":"G10","status":"PENDENTE","evidence":"pré-requisito conferido: keystore de debug SHA-256 7b38b249…eb681 = assinante da vc33 instalada = SIGNER de rom/make_recipe_05.py; falta APK vc35"},
-    {"id":"G11","status":"PENDENTE","evidence":""},
-    {"id":"G12","status":"PENDENTE","evidence":""},
-    {"id":"G13","status":"PENDENTE","evidence":""},
-    {"id":"G14","status":"BLOQUEADO_CAMPO","evidence":"recuperação com Android que não inicia não homologada (docs/recovery/RECOVERY_READINESS.md); NOVO FLASH PROIBIDO"},
-    {"id":"G15","status":"PENDENTE","evidence":""}
+    {
+      "id": "G00",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "python ENTREGA_ROM_05/tools/baseline.py rc=0 em 2026-12-10T09:37-03:00, HEAD 6e18faa; 15 arquivos; system.img original ed8562d8…, ROM 0.4 4d3c356a…, APK vc33 1ab4e749…, vc34 deb85548… conferem (ENTREGA_ROM_05/baseline.json)"
+    },
+    {
+      "id": "G01",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "CI verde (python/powershell/android) no run 48559550522 em 6833f55 (após mover BASE do congelamento, UD-08b); local: JVM 1619+1619 --rerun-tasks, Python 815 OK, PowerShell 254 OK. Reconferir o run do commit final"
+    },
+    {
+      "id": "G02",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "commits 6e18faa+305cecc: BoardModelTest localTripAgeUsesMonotonicClockNotCivilMinusMonotonic, civilClockJumpDoesNotChangeLocalTripAge, restoredTripAfterRebootIsNeverLiveAndHasNoFakeAge, renderedTripTextsUnder2026ClocksShowRealAge, implausibleAgeIsNeverPrintedAsHours; 3 falhavam antes do patch; gradlew testEvalDebugUnitTest testLauncherDebugUnitTest verde"
+    },
+    {
+      "id": "G03",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "4686e9a: PidCapability + 21 testes; bitmasks reais 4100BE3EB811/412080000001/414002000400 (logs de campo 01,04,06/12, sha256 em docs/research/ECU_PIDS_REAIS_20261210.md); variantes de crash dump descartadas"
+    },
+    {
+      "id": "G04",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "whitelist ObdGuard inalterada (teste de regressão 0160/015E/ATSP5/ATRV), ObdOwnershipFailClosedTest verde, transporte/agendador sem mudança; N válidas/M tentativas e 'sem amostra' (ObdRateLineTest)"
+    },
+    {
+      "id": "G05",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "docs/research/CONSUMO_SPEED_DENSITY_AUDITORIA_20261210.md (commit 305cecc): fórmula, premissas VE 0,80 não verificada e E30, perfil EC5 2015 conciliado com documento oficial; OBD continua 'estimado'; não promove a medido"
+    },
+    {
+      "id": "G06",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "3bb2b0f: TripClockC06Test 24 testes (ACC, 30 min parado, perda de sinal, saltos ±1 h, reboot); só repositório em memória, schema intacto"
+    },
+    {
+      "id": "G07",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "032eb97: RaiseReplayC07Test 14 testes com captura real de 06/12 (21 quadros, checksum OK) + sintéticos rotulados; sem TX/0x8F/UART; 'sem quadro Raise' preservado"
+    },
+    {
+      "id": "G08",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "tests/test_rom05_readonly (sem volume/mudo/teclas por broadcast em todo o app; CanProfile na guarda), KeyEventReceiverSafetyTest; nenhum comando novo para MCU/I2C"
+    },
+    {
+      "id": "G09",
+      "status": "PASSOU_AVD",
+      "evidence": "3002f10: AVD API 25 os308_t3_71 1024x600@160, screenshots em diagnostics/avd_c10_20261210 (fora do Git); contraste >=4,6:1 por cálculo (NoteContrastC10Test); tema diurno e toque 48dp só por cálculo/código"
+    },
+    {
+      "id": "G10",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "backups/apk/35_launcher_8ec317e21dab.apk: vc35 0.9.0-alpha, signer 7b38b249…eb681 (= vc33 instalada), minSdk 25, HOME MainActivity, só armeabi-v7a; make_recipe_05 aceitou"
+    },
+    {
+      "id": "G11",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "build_05.sh 308os-7.1-0.5-integrado: allowlist=OK content=OK e2fsck_candidata=limpo APROVAVEL=SIM, sha256 95571a49…bae1c; controle negativo no dryrun a33837ba…: mutação em /etc/hosts reprovada (exit 6)"
+    },
+    {
+      "id": "G12",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "stage_05.py build+verify (10d1e88): 1_TESTE 8254bb2b…, 2_INSTALAR 0d8b831c…, 3_RESTAURAR 3ac3aa7a… assinados e checados (mutação detectada), caminhos /usbhost/308OS_STAGING/ROM_05; verify OK 6 arquivos"
+    },
+    {
+      "id": "G13",
+      "status": "PENDENTE",
+      "evidence": "stage_05.py copy para F:\\308OS_STAGING\\ROM_05 em 2026-12-10: 6 arquivos copiados e conferidos; falta ejetar/reconectar e rodar verify; falta cópia em segunda mídia física"
+    },
+    {
+      "id": "G14",
+      "status": "BLOQUEADO_CAMPO",
+      "evidence": "recuperação com Android que não inicia não homologada (docs/recovery/RECOVERY_READINESS.md); NOVO FLASH PROIBIDO"
+    },
+    {
+      "id": "G15",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "ENTREGA_ROM_05/{RESUMO_EXECUTIVO,PROGRESSO,NEXT_TASK,BOLETIM_COMPATIBILIDADE,ROTEIRO_CAMPO_CURTO}.md, manifest_release.json, SHA256SUMS_ROM_05.txt no Git; imagens/APK/chaves fora do Git"
+    }
   ]
 }
