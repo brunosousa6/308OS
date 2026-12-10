@@ -33,6 +33,6 @@ Testes no marco: JVM eval + launcher verdes; Python 908 OK (4 pulados); PowerShe
 
 ## Riscos / não verificado
 - **G12 continua BLOQUEADO:** recuperação sem boot não comprovada. Se a gravação falhar a ponto de não chegar ao recovery, não há caminho testado de volta.
-- Pendrive já teve 1 cópia de imagem que não conferiu (ROM 0.6): conferir com `stage_08.py verify` depois de ejetar e reconectar.
+- Pendrive: `stage_08.py verify` depois de ejetar e reconectar F: → OK, 6 arquivos conferem (2026-12-10 noite).
 - `softRetest010C()` tem o ramo DECODER_ERROR sem teste direto (privado). ATAT1 sem A/B de campo. Mali-400/toque/AA com o V2 não medidos.
 - ROM 0.7 (`92f87f69…`) foi gerada e descartada sem ir para USB; o conteúdo antigo do F: está em `D:\BKP F\308OS_STAGING` (28 arquivos, SHA-256 conferido).
