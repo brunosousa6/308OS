@@ -1,0 +1,99 @@
+{
+  "schema": "308os-r2-gates-1",
+  "base_sha": "028eeab548e25737bcb5ff691a912f79da38a029",
+  "generated_at": "2026-12-10",
+  "warning": "TEMPLATE. NENHUM GATE EXECUTADO PELO CRIADOR DO PACOTE. Opus preenche apos testes reais.",
+  "gates": [
+    {
+      "id": "R00",
+      "name": "Baseline/estado git e artefatos",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R01",
+      "name": "Agregacao diaria",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R02",
+      "name": "ECO e histerese",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R03",
+      "name": "Barras e referencia semanal",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R04",
+      "name": "Reformulacao visual diferente do Classico",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R05",
+      "name": "Home preenchida no APK AVD",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R06",
+      "name": "Viagens e Custos completa",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R07",
+      "name": "CSV schema 3 e preco sem default",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R08",
+      "name": "CMD02 e VehicleFacts readonly",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R09",
+      "name": "UI API25 geometria e desempenho",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R10",
+      "name": "Testes e CI do SHA final",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R11",
+      "name": "Nenhum TX/flash ou ROM alterada",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    },
+    {
+      "id": "R12",
+      "name": "Handoff/Status/commits/relatorio",
+      "status": "PENDENTE",
+      "evidence": [],
+      "owner": "Opus"
+    }
+  ]
+}

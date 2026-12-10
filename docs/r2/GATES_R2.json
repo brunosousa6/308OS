@@ -1,0 +1,128 @@
+{
+  "schema": "308os-r2-gates-1",
+  "base_sha": "028eeab548e25737bcb5ff691a912f79da38a029",
+  "generated_at": "2026-12-10",
+  "gates": [
+    {
+      "id": "R00",
+      "name": "Baseline/estado git e artefatos",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "base 028eeab = HEAD inicial; branch work/308os-eco-cockpit-r2; contratos docs/r2/CONTRATOS_R2.md (1564eb8)"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R01",
+      "name": "Agregacao diaria",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "DailyEconomyTest/EcoPolicyTest (b0755e0): ponderado 100*ΣL/Σkm, 7 dias locais por Calendar (DST São Paulo 2018-11-04), hoje parcial, simulado fora, fixture 120 km/12,07 L = 10,0583"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R02",
+      "name": "ECO e histerese",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "EcoScoreTest 18: ±5 %, histerese entra 5/sai 3, 2 amostras, 20 s; 9,50/10,40/11,10 = ECO+/NORMAL/ALTO; SEM_REFERENCIA e AGUARDANDO_*",
+        "AVD R2-05..R2-10 (-5,6 %/+3,4 %/+10,4 %)"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R03",
+      "name": "Barras e referencia semanal",
+      "status": "PASSOU_AVD",
+      "evidence": [
+        "DailyConsumptionModelTest 11",
+        "AVD R2-11/R2-12 (km/L e L/100 km, barra selecionada, linha de referência, dias sem viagem sem barra) recapturadas após correção de dobra"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R04",
+      "name": "Reformulacao visual diferente do Classico",
+      "status": "PASSOU_AVD",
+      "evidence": [
+        "diagnostics/avd_r2_fixtures/14_v2_classico_lado_a_lado.png; Home V2 em 3 faixas (arco de velocidade, painel ECO, DESDE A PARTIDA) vs Clássico intacto. Decisão Opus: aprovado como visual novo; revisão humana pendente"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R05",
+      "name": "Home preenchida no APK AVD",
+      "status": "PASSOU_AVD",
+      "evidence": [
+        "R2-01/R2-03: DESDE A PARTIDA preenchido do APK eval -Pemu (10,0 km/L, 12,0 km, 1,20 L, 00:20, ~R$ 7,20) com faixa SIMULAÇÃO; APK sha256 c38824b9…2e722 (pré-correção da guia 7 dias)"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R06",
+      "name": "Viagens e Custos completa",
+      "status": "PASSOU_AVD",
+      "evidence": [
+        "TripCostWeekSummaryTest 5 + TripCostModelTest; guia 7 dias padrão, custo parcial '≥ R$', vazio; Viagens e Custos a 1 toque da Home V2"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R07",
+      "name": "CSV schema 3 e preco sem default",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "TripCsvSchema3Test 8: 39 colunas antigas + 15 no fim, CALC 0-3 vazias; SettingsPriceTest 3: sem 'R$ 6,00 padrão'. 29 viagens reais NÃO verificadas no aparelho"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R08",
+      "name": "CMD02 e VehicleFacts readonly",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "VehicleFactsReadOnlyAdapterTest 16, CommandStatusFactoryTest 6 (sem transporte, reflexão), CommandWiringGuardTest inalterado e verde; tela cmdstatus R2-17"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R09",
+      "name": "UI API25 geometria e desempenho",
+      "status": "PENDENTE",
+      "evidence": [
+        "contraste ≥4,5:1 (CockpitV2ContrastTest), toques ≥48 dp por código, sem alocação em onDraw; FPS/PSS não medidos; Mali-400, AA ao vivo e ré não verificados no AVD"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R10",
+      "name": "Testes e CI do SHA final",
+      "status": "PENDENTE",
+      "evidence": [
+        "local: JVM 1856 eval + 1856 launcher, Python 851 OK, PowerShell 254/254; CI do SHA final aguardando push"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R11",
+      "name": "Nenhum TX/flash ou ROM alterada",
+      "status": "PASSOU_OFFLINE",
+      "evidence": [
+        "git diff 028eeab..HEAD vazio em rom/, firmware/, ENTREGA_ROM_05/06; QA Haiku: nenhum novo transact/requestTrio/sendBroadcast/setprop//dev//FileOutputStream; nada instalado nem transmitido"
+      ],
+      "owner": "Opus"
+    },
+    {
+      "id": "R12",
+      "name": "Handoff/Status/commits/relatorio",
+      "status": "PENDENTE",
+      "evidence": [
+        "STATUS.md, SESSION_HANDOFF.md e relatório neste commit; push e CI a confirmar"
+      ],
+      "owner": "Opus"
+    }
+  ],
+  "exec_sha": "640386d",
+  "note": "Preenchido pelo Opus em 2026-12-10 após testes reais. AVD não equivale a campo."
+}

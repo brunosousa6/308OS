@@ -1,0 +1,29 @@
+{
+  "synthetic_only": true,
+  "km": 120.0,
+  "litros": 12.07,
+  "l100": 10.058333333333334,
+  "km_l": 9.942004971002484,
+  "empty_day_offset": -4,
+  "minimum_days": 2,
+  "minimum_trips": 3,
+  "minimum_km": 30,
+  "cases": [
+    {
+      "current_l100": 9.5,
+      "expected_delta_pct": -5.550952775476392,
+      "expected_state": "ECO_PLUS"
+    },
+    {
+      "current_l100": 10.4,
+      "expected_delta_pct": 3.396851698425851,
+      "expected_state": "NORMAL"
+    },
+    {
+      "current_l100": 11.1,
+      "expected_delta_pct": 10.356255178127594,
+      "expected_state": "ALTO_CONSUMO"
+    }
+  ],
+  "notes": "Dados sinteticos exclusivos de testes, base 7 dias D-7 a D-1, sem dados reais."
+}

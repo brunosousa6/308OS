@@ -1,0 +1,11 @@
+id;onda;dono;modelo;esforco;base_git;dependencia;arquivos_dono;resultado;gate
+R00;0;Opus;Opus;medio;028eeab548e25737bcb5ff691a912f79da38a029;nenhuma;Git e auditoria;BASE_EXECUCAO reconciliada;R00
+R01;1;A;Sonnet;medio;028eeab548e25737bcb5ff691a912f79da38a029;R00;vehicle DailyEconomy EcoScore EcoPolicy;7 dias ponderados e ECO puro;R01 R02
+R02;1;B;Sonnet;baixo;028eeab548e25737bcb5ff691a912f79da38a029;R00;TripCsv e SettingsScreen preco;CSV schema 3 e preco sem default;R07
+R03;2;C;Sonnet;medio;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado de A;R01;screens DailyConsumptionModel DailyConsumptionChart TripCostModel;7 barras e linha media;R03
+R04;2;F;Sonnet;baixo-medio;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado de A;R00;screens CommandStatusScreen e vehicle command VehicleFacts adapter;CMD02 sem TX e fatos readonly;R08 R11
+R05;3;D;Sonnet;alto se necessario;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado de A/C;R01 R03;HomeScreen ThemeSpec ThemeEditor SinceStart EcoLeafView;V2 realmente novo;R04 R05
+R06;3;G;Haiku;baixo;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado da onda;R05;evidencias QA;triagem de testes e screenshots;R09
+R07;4;E;Sonnet;medio;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado de D/C;R03 R05;TripCostScreen TripScreen ObdScreen MusicScreen;redesign de telas secundarias;R06 R09
+R08;4;H;Sonnet;baixo;028eeab548e25737bcb5ff691a912f79da38a029 + SHA integrado de D;R05;androidTest fixtures;capturas reais do APK em AVD com dados preenchidos;R05 R06 R09
+R09;5;Opus;Opus;medio;SHA de integracao atual;R01 R02 R03 R04 R05 R06 R07 R08;MainActivity testes e docs;merge seguro CI verde publicacao;R10 R11 R12

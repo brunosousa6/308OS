@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite · ROM 0.6 candidata GERADA (vc36, `e45fd9c1…`, base NWD original), NÃO autorizada para flash; esteira revisada CAN/controles/cockpit/viagens concluída offline
+**Última atualização:** 2026-12-10 noite (2) · R2 concluída offline: barras diárias de consumo, folha ECO, Cockpit V2 redesenhado (padrão de instalação), CSV schema 3, CMD02 simulado; 19 capturas AVD
 
 ---
 
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 noite (2) · Rodada R2: consumo diário, ECO, Cockpit V2 visual
+- Ondas A–H (Sonnet/Haiku) integradas pelo Opus na branch `work/308os-eco-cockpit-r2`: `DailyEconomy`/`EcoScore`/`EcoPolicy`, barras de 7 dias com referência semanal, Home V2 em 3 faixas com folha ECO, guia "7 dias" em Viagens e Custos, CSV schema 3, preço sem padrão falso, tela CMD02 só simulada, VehicleFacts somente leitura.
+- Testes: JVM 1856 ×2, Python 851, PowerShell 254/254; AVD 19/19 com fixture sintética sem resíduo. Gates `docs/r2/GATES_R2.json`; relatório `docs/r2/RELATORIO_FINAL_R2.md`. Nada instalado nem transmitido; ROMs intactas.
 
 ### 2026-12-10 noite · Esteira revisada CAN / controles / Cockpit V2 / viagens · ROM 0.6 candidata
 - ROM 0.6: app 0.10.0 vc36 → `system_308os-7.1-0.6-integrado.img` `e45fd9c1…` APROVAVEL=SIM, controle negativo OK, 3 ZIP assinados, staging conferido em C: e F: (1ª cópia da imagem para F: falhou na conferência e foi descartada). Gates: offline só falta G11 (reconectar); G12 bloqueado; G13 sem autorização. `ENTREGA_ROM_06/`.
