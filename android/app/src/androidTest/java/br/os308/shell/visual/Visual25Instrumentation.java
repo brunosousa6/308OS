@@ -89,9 +89,26 @@ public final class Visual25Instrumentation extends Instrumentation {
                     cleanup(target);
                     pass("fixtures removidas e preferências restauradas");
                 }
+            } else if (R2Case.find(id) != null) {
+                R2Case c = R2Case.find(id);
+                String shot = arguments.getString("shot");
+                if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
+                if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                    throw new IllegalStateException("snapshot pendente; execute case=cleanup");
+                }
+                try {
+                    Scenario s = new Scenario(id, c.screen, c.night, 1f, false, false, false, false);
+                    s.v2 = c.v2;
+                    prepareTheme(target, s);
+                    info(VisualTripFixture.prepare(target, c.trip));
+                    runR2(target, c, shot);
+                } finally {
+                    cleanup(target);
+                    pass("fixtures removidas e preferências restauradas");
+                }
             } else {
                 Scenario s = Scenario.find(id);
-                if (s == null) throw new IllegalArgumentException("case ausente/desconhecido; use UI-01..UI-20 ou cleanup");
+                if (s == null) throw new IllegalArgumentException("case ausente/desconhecido; use UI-01..UI-20, R2-* ou cleanup");
                 String shot = arguments.getString("shot");
                 if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
                 if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
@@ -142,7 +159,7 @@ public final class Visual25Instrumentation extends Instrumentation {
 
         prefs.setTheme(s.night ? Prefs.THEME_NIGHT : Prefs.THEME_DAY);
         prefs.setDriveMode(br.os308.shell.core.DriveMode.OFF);
-        ThemeSpec spec = s.customTabs ? ThemeSpec.preset("Âmbar") : ThemeSpec.defaults();
+        ThemeSpec spec = s.v2 ? ThemeSpec.cockpitV2() : s.customTabs ? ThemeSpec.preset("Âmbar") : ThemeSpec.defaults();
         spec.fontScale = s.fontScale;
         if (s.customTabs) {
             spec.tabs.clear();
@@ -238,6 +255,84 @@ public final class Visual25Instrumentation extends Instrumentation {
         else if (backup.contains(name + ".int")) e.putInt(key, backup.getInt(name + ".int", 0));
         else if (backup.contains(name + ".long")) e.putLong(key, backup.getLong(name + ".long", 0));
         else if (backup.contains(name + ".float")) e.putFloat(key, backup.getFloat(name + ".float", 0));
+    }
+
+    /** R2: semana/ECO injetados só em memória (R2Fixture); nada vai ao banco real; selo SIMULADO exigido na hierarquia. */
+    private void runR2(Context target, R2Case c, String shot) throws Exception {
+        R2Fixture.Week week = R2Fixture.load(getContext());
+        info(week.evidence);
+        Intent main = new Intent().setClassName(TARGET, "br.os308.shell.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("screen", c.screen).putExtra("sim", c.sim);
+        Activity first = startActivitySync(main);
+        if (first == null) throw new IllegalStateException("MainActivity não abriu");
+        br.os308.shell.MainActivity host = (br.os308.shell.MainActivity) first;
+        waitForIdleSync();
+        SystemClock.sleep(650L);
+        if (c.baseline) {
+            final String[] ev = {null};
+            checkedOnMain(() -> ev[0] = R2Fixture.injectHomeBaseline(host, week));
+            info(ev[0]);
+        }
+        if (c.week) {
+            clickVisible(first, "Simulado", null);   // modo Simulado: rótulo e lista vazia por desenho; a série vem do teste
+            SystemClock.sleep(1800L);
+            waitForIdleSync();
+            if (c.l100) { clickVisible(first, "L/100 km", null); waitForIdleSync(); }
+            final String[] ev = {null};
+            checkedOnMain(() -> ev[0] = R2Fixture.injectWeek(host, week, true));
+            info(ev[0]);
+            if (c.select >= 0) checkedOnMain(() -> R2Fixture.selectBar(host, c.select));
+            checkedOnMain(() -> R2Fixture.injectWeek(host, week, true));   // reaplica o rótulo SIMULADO sem perder a seleção
+        }
+        if (c.scroll) {
+            runOnMainSync(() -> scrollToEnd(first.getWindow().getDecorView()));
+            waitForIdleSync();
+            SystemClock.sleep(500L);
+        }
+        waitForIdleSync();
+        SystemClock.sleep(c.baseline || "home".equals(c.screen) ? 3200L : 900L);
+        if ("home".equals(c.screen)) info(ecoText(host));
+        final boolean[] simBadge = {false};
+        final int[] views = {0};
+        runOnMainSync(() -> {
+            simBadge[0] = containsText(first.getWindow().getDecorView(), "simulado") || containsText(first.getWindow().getDecorView(), "simulação");
+            views[0] = countViews(first.getWindow().getDecorView());
+        });
+        if (views[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + views[0]);
+        if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
+        capture(target, shot);
+        pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]);
+    }
+
+    private static boolean scrollToEnd(View v) {
+        if (v instanceof android.widget.ScrollView && v.isShown()) {
+            android.widget.ScrollView sv = (android.widget.ScrollView) v;
+            View child = sv.getChildAt(0);
+            if (child != null && child.getHeight() > sv.getHeight()) { sv.scrollTo(0, child.getHeight() - sv.getHeight()); return true; }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (scrollToEnd(g.getChildAt(i))) return true;
+        }
+        return false;
+    }
+
+    private String ecoText(br.os308.shell.MainActivity host) {
+        final String[] r = {"ECO: n/d"};
+        try {
+            runOnMainSync(() -> {
+                try {
+                    Object home = R2Fixture.screen(host, "home");
+                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoState");
+                    java.lang.reflect.Field b = home.getClass().getDeclaredField("ecoNumber");
+                    java.lang.reflect.Field d = home.getClass().getDeclaredField("ecoReason");
+                    a.setAccessible(true); b.setAccessible(true); d.setAccessible(true);
+                    r[0] = "ECO: " + ((TextView) a.get(home)).getText() + " | " + ((TextView) b.get(home)).getText() + " | " + ((TextView) d.get(home)).getText();
+                } catch (Throwable t) { r[0] = "ECO: indisponível (" + t.getClass().getSimpleName() + ")"; }
+            });
+        } catch (Throwable t) { r[0] = "ECO: falha " + t; }
+        return r[0];
     }
 
     private void launchScenario(Context target, Scenario s, String shot) throws Exception {
@@ -429,6 +524,7 @@ public final class Visual25Instrumentation extends Instrumentation {
         final boolean night;
         final float fontScale;
         final boolean auto, full, inverted, customTabs;
+        boolean v2;   // R2: salva o preset Cockpit V2 (sem isto o padrão do harness é o Clássico)
         Scenario(String id, String screen, boolean night, float fontScale, boolean auto, boolean full, boolean inverted, boolean customTabs) {
             this.id = id; this.screen = screen; this.night = night; this.fontScale = fontScale;
             this.auto = auto; this.full = full; this.inverted = inverted; this.customTabs = customTabs;

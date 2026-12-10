@@ -65,6 +65,8 @@ final class VisualTripFixture {
                 MyTripRecorder rec = new MyTripRecorder(lab);
                 if (state == State.COMPLETE || state == State.PARTIAL) {
                     resumeFixture(db, rec, state == State.PARTIAL);
+                } else if (state.r2) {
+                    resumeR2(db, rec, state);
                 }
                 if (state == State.ERROR) injectErrors(db, path);
                 String evidence = verifyData(db, lab, rec, state);
@@ -179,6 +181,35 @@ final class VisualTripFixture {
                 0, 0, 0, 0, 0, null, active.speedSrc);
     }
 
+    /** R2: viagem ABERTA sintética com km/litros escolhidos (12 km; litros a 9,5 / 10,4 / 11,1 L/100 km) ou só marcha lenta (0 km). */
+    private static void resumeR2(SqliteTripRepository db, MyTripRecorder rec, State state) {
+        MyTrip active = modern(COMPLETE, EPOCH, false);
+        active.closed = false;
+        active.endMs = 0;
+        active.reason = MyTrip.CloseReason.NONE;
+        active.engineMs = 20 * MINUTE;      // motor ligado comprovado: sem isto o ECO fica em "aguardando dados"
+        active.priceSrc = "usuario";        // preço definido (não "padrao"): a Home só mostra o gasto com preço do usuário
+        if (state == State.R2_IDLE) {
+            active.distKm = 0;
+            active.obdFuelKm = 0;
+            active.obdFuelL = 0.18;
+            active.movingMs = 0;
+            active.stoppedMs = 20 * MINUTE;
+            // lastSpeed > 5 km/h só serve ao gate de retomada de órfã (canResume); a viagem continua com 0 km (marcha lenta)
+            active.lastSpeed = 36;
+        } else {
+            active.obdFuelL = 12.0 * state.l100 / 100.0;
+            active.lastSpeed = 36;
+        }
+        active.pricedL = active.obdFuelL;                  // litros com preço: sem isto o gasto/preço da Home ficam "—"
+        active.pricedBrl = active.obdFuelL * active.pricePerL;
+        commit(db, active);
+        rec.setPrice(active.pricePerL, active.priceSrc);
+        rec.loadOrphans(db.listOpen());
+        rec.feed(active.checkpointMs, SystemClock.elapsedRealtime(), active.lastSpeed, false, null,
+                0, 0, 0, 0, 0, null, active.speedSrc);
+    }
+
     private static MyTrip modern(String id, long start, boolean partial) {
         MyTrip t = base(id, start, 20 * MINUTE, 12);
         t.calcVersion = MyTrip.CALC_VERSION;
@@ -266,6 +297,9 @@ final class VisualTripFixture {
             case LEGACY:
                 check(rows.size() == 1, "histórico legado deve ter uma viagem fechada");
                 return verifyLegacy(rows.get(0));
+            case R2_FULL: case R2_PLUS: case R2_NORMAL: case R2_ALTO: case R2_IDLE:
+                check(rows.isEmpty() && rec.current() != null && rec.current().simulated, "viagem R2 aberta SIMULADA ausente");
+                return "R2 " + state.name() + " " + TripPresenter.myTrip(rec.current()).summary();
             case EMPTY:
                 check(rows.isEmpty() && rec.current() == null && TripPresenter.avgText(null).equals("—"),
                         "estado vazio deve manter viagem e média ausentes");
@@ -310,7 +344,15 @@ final class VisualTripFixture {
     }
 
     private enum State {
-        COMPLETE, PARTIAL, HISTORY, LEGACY, EMPTY, ERROR;
+        COMPLETE, PARTIAL, HISTORY, LEGACY, EMPTY, ERROR,
+        R2_FULL(10.0), R2_PLUS(9.5), R2_NORMAL(10.4), R2_ALTO(11.1), R2_IDLE(0);
+
+        final double l100;
+        final boolean r2;
+
+        State() { this(-1); }
+
+        State(double l100) { this.l100 = l100; this.r2 = l100 >= 0; }
 
         static State forCase(String id) {
             if (id == null) return null;
@@ -320,6 +362,11 @@ final class VisualTripFixture {
                 case "UI-05": return HISTORY;
                 case "UI-12": return LEGACY;
                 case "trip-empty": return EMPTY;
+                case "r2-full": return R2_FULL;
+                case "r2-plus": return R2_PLUS;
+                case "r2-normal": return R2_NORMAL;
+                case "r2-alto": return R2_ALTO;
+                case "r2-idle": return R2_IDLE;
                 case "UI-17": return ERROR;
                 default: return null;
             }

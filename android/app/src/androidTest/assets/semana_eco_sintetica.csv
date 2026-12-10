@@ -1,0 +1,7 @@
+day_offset;fixture_id;km_cobertos;litros_validos;cobertura_distancia;fonte;calibracao;apenas_teste
+-7;demo01;12;1.20;0.95;OBD_EST;1;SIM
+-6;demo02;20;1.80;0.97;OBD_EST;1;SIM
+-5;demo03;15;1.65;0.93;OBD_EST;1;SIM
+-3;demo04;25;2.50;0.98;OBD_EST;1;SIM
+-2;demo05;30;3.30;0.96;OBD_EST;1;SIM
+-1;demo06;18;1.62;0.92;OBD_EST;1;SIM
