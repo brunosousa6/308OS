@@ -28,7 +28,7 @@
 
 ## Testes
 
-JVM 1619 + 1619 (eval/launcher, `--rerun-tasks`) verdes · Python 815 verdes · PowerShell 254 verdes · AVD API 25 1024×600 (screenshots fora do Git) · CI GitHub verde. Nada disso prova ECU, CAN/MCU, áudio, ré ou recovery físico: ver `BOLETIM_COMPATIBILIDADE.md`.
+JVM 1619 + 1619 (eval/launcher, `--rerun-tasks`) verdes · Python 815 verdes · PowerShell 254 verdes · AVD API 25 1024×600 (screenshots fora do Git) · CI GitHub verde no último commit de código `10d1e88` (run 48563983289). Nada disso prova ECU, CAN/MCU, áudio, ré ou recovery físico: ver `BOLETIM_COMPATIBILIDADE.md`.
 
 ## Defeitos achados e corrigidos nesta sessão
 

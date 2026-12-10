@@ -3,7 +3,7 @@
   "gerado": "2026-12-10",
   "estado": "GERADA_NAO_AUTORIZADA_PARA_FLASH",
   "aviso": "Candidata offline. Nenhum flash autorizado: G13 (pendrive relido) e G14 (recuperação sem Android) pendentes/bloqueados.",
-  "fonte_git": "main (commit que versiona este arquivo); receita rom/308os-7.1-0.5-integrado.json",
+  "fonte_git": "APK compilado (assembleLauncherDebug, árvore limpa) no commit 6833f55 (0.9.0 vc35, após c1b269f); APK sha256 8ec317e21dab0a9a58dc7318326f3f57dd6b07f2678fadebe0c0dd29cc49ef00; receita rom/308os-7.1-0.5-integrado.json versionada em 10d1e88",
   "app": {
     "src": "backups/apk/35_launcher_8ec317e21dab.apk",
     "sha256": "8ec317e21dab0a9a58dc7318326f3f57dd6b07f2678fadebe0c0dd29cc49ef00",

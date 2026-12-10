@@ -16,7 +16,8 @@
 | Imagem 0.4 conservador (vc23) | 🔴 REPROVADO_OFFLINE | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |
 | Injetor/verificador P0 + O-02/03/04 (conteúdo SHA-256, APK medido, props estritas) | 🟡 testado em ext4 de teste e no 2 GB real (content=OK; controle negativo exit 6) |
 | OBD dono único fail-closed (O-08) / Raise em observação (O-07) | 🟡 PASSOU_OFFLINE (JVM 1484/0, AVD API 25 Enforcing); NÃO_TESTADO_CARRO |
-| App vc34 0.8.4-alpha (pacote com rollback vc33) | 🟣 pronto, NÃO instalado · [Pacote](field/PACOTE_APP_VC34.md) |
+| App vc34 0.8.4-alpha (pacote com rollback vc33) | ⚪ superado pela vc35 · [Pacote](field/PACOTE_APP_VC34.md) |
+| App 0.9.0-alpha vc35 + ROM 0.5-integrado (`95571a49…`) | 🟣 candidata gerada 2026-12-10, NÃO autorizada para flash (G13 pendente, G14 bloqueado) · [Entrega](../ENTREGA_ROM_05/RESUMO_EXECUTIVO.md) |
 | Instalação de system.img por pacote assinado no recovery NWD | 🟢 PASSOU_CAMPO em 2026-12-09 (com Android funcionando) | [Procedimento](firmware/ROM_INSTALL_PROCEDIMENTO_2026-12-09.md) |
 | Recuperação sem Android (bootloop) e pacote de restauração | 🔴 NÃO COMPROVADOS: bloqueiam novo flash sem decisão do proprietário | [Prontidão](recovery/RECOVERY_READINESS.md) |
 | Imagem 0.4-minimo vc33 (`4d3c356a…`) | 🟢 **INSTALADA na central em 2026-12-09**; boot normal, HOME = 308 OS | [Auditoria](reviews/ROM_AUDIT_REAL_2026-12-09.md) |

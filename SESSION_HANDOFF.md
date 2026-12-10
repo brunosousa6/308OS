@@ -1,5 +1,11 @@
 # SESSION_HANDOFF
 
+## 2026-12-10 · ROM 0.5 candidata GERADA, não autorizada para flash — LER PRIMEIRO
+- Esteira `docs/esteira/308OS_ESTEIRA_POS_OBD_ESTAVEL_20261210/` executada C00–C16. Estado e evidências: `ENTREGA_ROM_05/` (RESUMO_EXECUTIVO, gates.json, NEXT_TASK).
+- App 0.9.0 vc35 (APK `backups/apk/35_launcher_8ec317e21dab.apk`, de `6833f55`) → `firmware/builds/308os-7.1-0.5-integrado/` `95571a49…` APROVAVEL=SIM; OTA em `firmware/builds/usb_ROM_05/` e copiado para `F:\308OS_STAGING\ROM_05`.
+- **Retomar daqui:** (1) usuário ejeta/reconecta F: → `python rom/ota/stage_05.py verify --dir F:\308OS_STAGING\ROM_05` → G13; (2) segunda mídia física; (3) G14 (recuperação sem Android) continua bloqueando qualquer flash.
+- Dryrun antigo de 09/12 guardado em `firmware/builds/308os-7.1-0.5-dryrun_20261209_antigo` (2 GiB; apagar só com o usuário).
+
 ## 2026-12-09 noite (2) · vc34 pronto para ensaio — LER PRIMEIRO
 - Relatório: `docs/reviews/RELATORIO_DECISOES_ARQUITETURA_2026-12-09.md`.
 - Pacote: `docs/field/PACOTE_APP_VC34.md`; cópia em `F:\308OS_STAGING\app_vc34\`.

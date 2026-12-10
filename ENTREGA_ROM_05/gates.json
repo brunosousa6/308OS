@@ -13,7 +13,7 @@
     {
       "id": "G01",
       "status": "PASSOU_OFFLINE",
-      "evidence": "CI verde (python/powershell/android) no run 48559550522 em 6833f55 (após mover BASE do congelamento, UD-08b); local: JVM 1619+1619 --rerun-tasks, Python 815 OK, PowerShell 254 OK. Reconferir o run do commit final"
+      "evidence": "CI verde (python/powershell/android) no run 48563983289 em 10d1e88 = último commit de código (receita 0.5 versionada, Receita05 ativo no CI); commits seguintes só documentação. Local: JVM 1619+1619 --rerun-tasks, Python 815 OK, PowerShell 254 OK"
     },
     {
       "id": "G02",

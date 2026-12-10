@@ -15,11 +15,11 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | █████████░ 88% | 🟡 | Na central: 0.8.3-alpha vc33 (na imagem 0.4). vc34 ficou só no PC; a próxima versão chega dentro da ROM 0.5, sem instalar APK |
+| App Android (308 OS Shell) | █████████░ 88% | 🟡 | Na central: 0.8.3-alpha vc33 (imagem 0.4). **0.9.0-alpha vc35 pronto** dentro da ROM 0.5 candidata (não instalada) |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). 0.5-integrado em construção offline (`ENTREGA_ROM_05/`). Recuperação sem Android e pacote de restauração NÃO comprovados |
+| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -29,14 +29,14 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 758 ✅ (4 pulados) · Windows · 2026-12-09 (+34 e2e ROM em WSL) |
-| Testes PowerShell (scripts) | 184/184 ✅ · worktree limpo · 2026-12-04 |
-| Testes Android JVM | 1121 ✅ app + 65 ✅ aaengine · 2026-12-06 noite |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 815 ✅ (4 pulados) · Windows · 2026-12-10 |
+| Testes PowerShell (scripts) | 254/254 ✅ · 2026-12-10 |
+| Testes Android JVM | 1619 ✅ eval + 1619 ✅ launcher (`--rerun-tasks`) · 2026-12-10 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
-| Disco C: | **30 GB livres (94%)** · medido 2026-12-05 noite · piso de trabalho pesado: 15 GB |
+| Disco C: | **42 GB livres (92%)** · medido 2026-12-10 · piso de trabalho pesado: 15 GB |
 
 ## Decisões pendentes do usuário (para o plano)
 
