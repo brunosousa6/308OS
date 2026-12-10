@@ -21,6 +21,7 @@
 | UD-08d | `BASE` movida para `6904e4c` (2026-12-10) | Versão 0.10.0-alpha vc36 da ROM 0.6 (`version.properties`). Nenhum outro caminho congelado mudou desde `6fada92`. |
 | UD-08e | `BASE` movida para `4ebc65c` (2026-12-10) | Correção de veículo R1 (receita CAN/OBD2): `ObdScheduler.onDecoderError` para DATA rejeitado pelo decoder. Nenhum outro caminho congelado mudou desde `6904e4c`. |
 | UD-08f | `BASE` movida para `ec677c4` (2026-12-10) | Versão 0.11.0-alpha vc37 da ROM 0.7 (`version.properties`). Nenhum outro caminho congelado mudou desde `4ebc65c`. |
+| UD-08g | `BASE` movida para `9181539` (2026-12-10) | Receita CAN/OBD2 R2–R4: `ElmSession`/`ObdGuard` (ATAT1 opt-in, desligado por padrão) e versão 0.12.0-alpha vc38 da ROM 0.8 (`version.properties`). Nenhum outro caminho congelado mudou desde `ec677c4`. |
 
 ## O que NÃO mudou
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.
