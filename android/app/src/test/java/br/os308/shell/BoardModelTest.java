@@ -403,6 +403,23 @@ public class BoardModelTest {
         assertFalse(avg.label(), avg.label().contains("vencido há"));
     }
 
+    @Test public void renderedTripTextsUnder2026ClocksShowRealAge() {
+        BoardModel m = drive2026(140);
+        m.update(WALL_2026 + 149_000L, MONO_BOOT + 149_000L);   // 10 s sem dado
+        Reading avg = r(m, Metric.AVG);
+        String card = avg.label(), tag = br.os308.shell.widget.TripPresenter.sourceTag(avg, null);
+        String[] split = br.os308.shell.widget.TripPresenter.splitAvg(avg, null);
+        for (String s : new String[] {card, tag, split[2], br.os308.shell.widget.TripPresenter.board(avg, null).tag}) {
+            assertTrue(s, s.contains("vencido há 10 s"));
+            assertFalse(s, s.contains("499"));
+        }
+        BoardModel restored = new BoardModel();
+        assertTrue(restored.localTrip().restore("1;12.0;2100000;2.0;12.0"));
+        restored.update(WALL_2026, 5_000L);
+        String t = br.os308.shell.widget.TripPresenter.sourceTag(r(restored, Metric.TRIP), null);
+        assertTrue(t, t.startsWith("restaurado, sem dado novo"));
+    }
+
     @Test public void implausibleAgeIsNeverPrintedAsHours() {
         assertEquals("idade desconhecida", BoardModel.staleText(499_126L * 3_600_000L));
         assertEquals("idade desconhecida", BoardModel.staleText(-5));

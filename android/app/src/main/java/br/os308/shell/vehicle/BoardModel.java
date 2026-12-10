@@ -809,7 +809,8 @@ public final class BoardModel {
     /** Zera a viagem local (identidade própria; não mexe no Trip A/B do painel). */
     private Double fuelEthanolPct;
 
-    /** Etanol (%) do combustível informado em Ajustes; só vale sem leitura do PID 52. null = premissa de gasolina pura. */
+    /** Etanol (%) do combustível informado em Ajustes; só vale sem leitura do PID 52. O app sempre passa o valor de Ajustes ou o padrão
+     *  E30 do perfil ({@code fuel.preset.gasoline_pct}); null (só em testes) = gasolina A pura. */
     public void setFuelEthanolPct(Double pct) { fuelEthanolPct = pct; }
 
     private Double ethanol(VehicleSnapshot s) {
