@@ -309,9 +309,21 @@ public final class SettingsScreen extends Screen {
         java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
         Double last = null;
         for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
-        tripPriceText.setText("R$ " + BoardModel.formatDec(svc.pricePerL(last), 2)
-                + (svc.userPrice() > 0 ? " · personalizado" : last != null ? " · último abastecimento" : " · valor padrão"));
+        tripPriceText.setText(priceStatusText(svc.tripPrice(last), svc.userPrice() > 0));
         tripIdleText.setText("Encerra após " + svc.idleMinutes() + " min sem ignição");
+    }
+
+    /** Texto do preço vigente: sem preço de usuário/abastecimento = indisponível (nunca o R$ 6,00 padrão como se fosse preço). */
+    static String priceStatusText(Double tripPrice, boolean userDefined) {
+        if (tripPrice == null) return "Sem preço cadastrado · custos indisponíveis. Toque em + ou − para informar o valor.";
+        return "R$ " + BoardModel.formatDec(tripPrice, 2) + (userDefined ? " · personalizado" : " · último abastecimento");
+    }
+
+    /** Novo preço a partir da base vigente ± delta (limites 0,50–30); null quando não há base (pedir o valor ao usuário). */
+    static Double adjustedPrice(Double base, double delta) {
+        if (base == null) return null;
+        double value = Math.round((base + delta) * 100) / 100.0;
+        return Math.max(0.5, Math.min(30, value));
     }
 
     private void adjustTripPrice(double delta) {
@@ -319,9 +331,26 @@ public final class SettingsScreen extends Screen {
         java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
         Double last = null;
         for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
-        double value = Math.round((svc.pricePerL(last) + delta) * 100) / 100.0;
-        svc.setUserPrice(Math.max(0.5, Math.min(30, value)));
+        Double value = adjustedPrice(svc.tripPrice(last), delta);
+        if (value == null) { askTripPrice(); return; }
+        svc.setUserPrice(value);
         updateTripSettings();
+    }
+
+    /** Sem base de preço: pede o valor (R$/L) em vez de partir de um número inventado. */
+    private void askTripPrice() {
+        final EditText in = numField("Preço por litro, R$ (0,50 a 30)");
+        new android.app.AlertDialog.Builder(host).setTitle("Informar preço por litro").setView(in)
+                .setPositiveButton("Salvar", (d, w) -> {
+                    Double v = parseNum(in);
+                    if (v == null || v < 0.5 || v > 30) {
+                        Toast.makeText(host, "Preço inválido (R$ 0,50 a 30)", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    MyTripService.get().setUserPrice(Math.round(v * 100) / 100.0);
+                    updateTripSettings();
+                })
+                .setNegativeButton("Cancelar", null).show();
     }
 
     private void adjustIdleMinutes(int direction) {

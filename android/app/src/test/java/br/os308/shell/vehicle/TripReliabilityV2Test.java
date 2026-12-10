@@ -176,7 +176,8 @@ public class TripReliabilityV2Test {
                 + "preco_litro;preco_origem;custo;motivo_fim;confianca_fim;qualidade;fonte_velocidade;fonte_combustivel;origem;"
                 + "lacuna_combustivel_s;metodo_combustivel";
         assertTrue(TripCsv.HEADER.startsWith(old + ";retencao_km;"));
-        assertTrue(TripCsv.HEADER.endsWith(";base_media_velocidade;esquema_csv"));
+        assertTrue(TripCsv.HEADER_V2.endsWith(";base_media_velocidade;esquema_csv"));
+        assertTrue(TripCsv.HEADER.startsWith(TripCsv.HEADER_V2 + ";motor_ligado_s;"));
         MyTrip t = sample();
         t.retainedKm = 2;
         t.retainedMs = 600_000L;
@@ -196,7 +197,7 @@ public class TripReliabilityV2Test {
         assertEquals("60", r.get(h.indexOf("parado_retido_s")));
         assertEquals("100", r.get(h.indexOf("cobertura_temporal_pct")));
         assertEquals("distancia_registrada", r.get(h.indexOf("base_media_velocidade")));
-        assertEquals("2", r.get(h.indexOf("esquema_csv")));
+        assertEquals("3", r.get(h.indexOf("esquema_csv")));
         assertEquals(String.valueOf(MyTrip.CALC_VERSION), r.get(h.indexOf("versao_calculo")));
     }
 
