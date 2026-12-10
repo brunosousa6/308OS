@@ -379,6 +379,9 @@ public final class BoardModel {
         Double maf = fn == null ? null : fn.air;
         boolean mafSim = fn != null && fn.src.simulated;
         if (fn != null) trip.setEthanolPct(fn.ethanol);   // flex: mistura real (PID 52) quando lida
+        mixActive = fn != null;                            // R8: texto "lida" x "premissa" para a UI (sem mudar o cálculo)
+        mixRead = fn == null ? null : readEthanol(fn.src.s);
+        mixSimulated = fn != null && fn.src.simulated;
         boolean cutoff = fn != null && fn.cutoff;
         boolean simFlag = speed.state == State.LIVE && (speed.isSimulated() || (maf != null && mafSim));
         Reading rpmNow = r[Metric.RPM.ordinal()];
@@ -388,9 +391,11 @@ public final class BoardModel {
         trip.setRetainedKmh(speedLive == null ? retainedCanSpeed(srcs, nowMs) : null);   // só para a contabilidade separada da viagem
         trip.feed(monoMs, speedLive, maf, simFlag, cutoff, engineOff);
         fuelMethodTag = fn == null ? null : fn.sdBased ? "map_sd" : "maf";
-        fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s;calib=%d",
+        // R8 passo 6: fn.ethanol já vem com a queda para a premissa (nunca null no app), então a origem sai de mixRead (PID 52 lido).
+        fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s;etanol_src=%s;calib=%d",
                 effectiveVe(), veFactor, VehicleProfile.get().fuelAfr(fn.ethanol == null ? 0.0 : fn.ethanol),
-                fn.ethanol == null ? "premissa" : String.format(java.util.Locale.US, "%.0f", fn.ethanol), calibVersion);
+                fn.ethanol == null ? "0" : String.format(java.util.Locale.US, "%.0f", fn.ethanol),
+                mixRead != null ? "lido" : "premissa", calibVersion);
         recorder.feed(nowMs, monoMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
         trackOdometer(srcs, nowMs);
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
@@ -819,9 +824,24 @@ public final class BoardModel {
      *  E30 do perfil ({@code fuel.preset.gasoline_pct}); null (só em testes) = gasolina A pura. */
     public void setFuelEthanolPct(Double pct) { fuelEthanolPct = pct; }
 
-    private Double ethanol(VehicleSnapshot s) {
+    /** Etanol LIDO do carro (PID 52) válido, ou null: separado da queda para a premissa (R8). */
+    private static Double readEthanol(VehicleSnapshot s) {
         Double read = Consumption.d(s.ethanolPct);
-        return read != null && !read.isNaN() && read >= 0 ? read : fuelEthanolPct;
+        return read != null && !read.isNaN() && read >= 0 ? read : null;
+    }
+
+    private Double ethanol(VehicleSnapshot s) {
+        Double read = readEthanol(s);
+        return read != null ? read : fuelEthanolPct;
+    }
+
+    // R8: proveniência da mistura da última atualização (só texto de UI; o cálculo continua em ethanol())
+    private volatile boolean mixActive, mixSimulated;
+    private volatile Double mixRead;
+
+    /** "Mistura: lida (En)" ou "Mistura: estimada (premissa En)"; null quando não há estimativa de consumo em curso. */
+    public String mixtureText() {
+        return mixActive ? SignalPresentation.mixtureText(mixRead, fuelEthanolPct, mixSimulated) : null;
     }
 
     public void resetLocalTrip() { trip.reset(); }

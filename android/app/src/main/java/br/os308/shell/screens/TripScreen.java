@@ -46,7 +46,7 @@ public final class TripScreen extends Screen {
     private TextView lights, engine, simChip, alertsNow, alertsHist;
     private VehicleInteractiveView car;
     private ProgressBar fuelBar;
-    private TextView fuelTxt;
+    private TextView fuelTxt, fuelLbl;
     private final View[] panels = new View[3];
     private final TextView[] tabs = new TextView[3];
     private int tab;
@@ -232,13 +232,16 @@ public final class TripScreen extends Screen {
         odo = cell(r3, "Hodômetro", "km", 1, true);
         data.addView(r3, ui.matchW());
         hline(data);
-        data.addView(ui.label("Combustível"));
+        fuelLbl = ui.label("Combustível");
+        fuelLbl.setSingleLine(true);
+        fuelLbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        data.addView(fuelLbl);
         LinearLayout fuelRow = ui.row();
         fuelBar = new ProgressBar(ui.ctx(), null, android.R.attr.progressBarStyleHorizontal);
         fuelBar.setMax(100);
         fuelBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ui.p.accent));
         fuelRow.addView(fuelBar, new LinearLayout.LayoutParams(0, ui.dp(14), 1));
-        fuelTxt = ui.text("  —%", 20, ui.p.text, true);
+        fuelTxt = ui.text("  " + br.os308.shell.vehicle.SignalPresentation.TANK_NONE, 20, ui.p.text, true);
         fuelRow.addView(fuelTxt);
         data.addView(fuelRow, ui.margins(ui.matchW(), 0, 4, 0, 8));
         View fill = new View(ui.ctx());
@@ -385,8 +388,13 @@ public final class TripScreen extends Screen {
             Double odoNow = bm.odometerKm(System.currentTimeMillis());   // hodômetro real e atual (CAN); senão "—"
             Ui.setTextIfChanged(odo, Ui.fmt(odoNow == null ? null : odoNow.floatValue(), 0));
             Float fuelPct = s.fuelLevelPct != null ? s.fuelLevelPct : bs.fuelLevelPct;
-            fuelBar.setProgress(fuelPct == null ? 0 : Math.round(fuelPct));
-            Ui.setTextIfChanged(fuelTxt, "  " + Ui.fmt(fuelPct, 0) + "%");
+            // R8: sem leitura válida não há barra (uma barra em 0 pareceria "tanque vazio") nem 0 inventado
+            Float tank = br.os308.shell.vehicle.SignalPresentation.validTankPct(fuelPct);
+            fuelBar.setVisibility(tank == null ? View.INVISIBLE : View.VISIBLE);
+            fuelBar.setProgress(tank == null ? 0 : Math.round(tank));
+            Ui.setTextIfChanged(fuelTxt, "  " + br.os308.shell.vehicle.SignalPresentation.tankText(fuelPct));
+            String mix = bm.mixtureText();   // lida x premissa (E30); null sem estimativa de consumo em curso
+            Ui.setTextIfChanged(fuelLbl, mix == null ? "Combustível" : "Combustível · " + mix);
         } else {
             StringBuilder a = new StringBuilder();
             for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');

@@ -202,7 +202,7 @@ public final class SplitScreen extends Screen {
         if (fuel != null) {
             VehicleSnapshot obd = VehicleApi.get().lastObd();
             Float lvl = bs.fuelLevelPct != null ? bs.fuelLevelPct : (obd != null && obd.simulated == bs.simulated ? obd.fuelLevelPct : null);
-            fuel.setText(Ui.fmt(lvl, 0));
+            fuel.setText(Ui.fmt(br.os308.shell.vehicle.SignalPresentation.validTankPct(lvl), 0));   // R8: sem leitura válida = "—", nunca 0
         }
         if (car != null) car.setBodyState(VehicleBodyState.fromSnapshot(bs));
     }
