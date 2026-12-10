@@ -3,6 +3,7 @@ package br.os308.shell.vehicle.bridge;
 import java.util.EnumMap;
 import java.util.Map;
 
+import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MonoClock;
 import br.os308.shell.vehicle.NwdTripFrame;
 import br.os308.shell.vehicle.NwdTripStore;
@@ -160,7 +161,7 @@ public final class VehicleBridge {
         long age = now - s.atMs;
         if (age < 0) return none(id, o, ttl, "relógio inconsistente");
         if (age > ttl) return new BridgeSignal(id, null, o, s.atMs, s.wallMs, ttl, false, BridgeSignal.Confidence.NAO_VERIFICADO, age,
-                "vencido há " + age / 1000 + " s", s.simulated);
+                BoardModel.staleText(age), s.simulated);
         RaiseConfidence.Grade g = s.frame.grade(id.slot);
         // TODO(O-07, evidência): INST_CONSUMPTION_L100 e INST_DISTANCE_KM não têm amostra VÁLIDA (só as sentinelas 0xFFFF e 0x1999):
         // docs/research/RAISE_CAPTURE_ANALYSIS.md:128-130 e RaiseConfidence.java (grade: INST_OIL/INST_DIST = UNVERIFIED). Ficam

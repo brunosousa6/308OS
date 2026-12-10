@@ -81,7 +81,7 @@ public final class TripPresenter {
     private static String staleState(BoardModel.Reading r, RaiseTrip rt) {
         RaiseTrip.Item it = r.origin == BoardModel.Origin.RAISE ? RaiseNote.item(rt, r.metric) : null;
         if (it != null && it.state != BoardModel.State.LIVE && it.state != BoardModel.State.MISSING) return RaiseNote.stateText(it);
-        return "vencido há " + BoardModel.ageText(r.ageMs);
+        return r.ageMs == BoardModel.AGE_NONE ? "restaurado, sem dado novo" : BoardModel.staleText(r.ageMs);
     }
 
     /** Etiqueta curta (cabe na coluna do AA): "SIMULADO", "Trip A · vencido há 2 min", "estimado", "sem dado", "". */

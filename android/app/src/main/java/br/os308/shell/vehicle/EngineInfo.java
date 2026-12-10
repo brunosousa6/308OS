@@ -69,7 +69,7 @@ public final class EngineInfo {
                     } else if (g.state == SignalBank.State.STALE && s.heldView != null) {
                         ObdMetrics.Row hr = ObdMetrics.rows(s.heldView).get(i);
                         if (hr.tone != ObdMetrics.Tone.NONE && !"—".equals(hr.value))
-                            best = new Row(hr.label, hr.value, hr.unit, org, org + " • vencido há " + BoardModel.ageText(sigAge),
+                            best = new Row(hr.label, hr.value, hr.unit, org, org + " • " + BoardModel.staleText(sigAge),
                                     State.STALE, ObdMetrics.Tone.NONE);
                     }
                     continue;
@@ -83,7 +83,7 @@ public final class EngineInfo {
                 if (!held && s.timestampMs > 0 && age >= 0 && age <= BoardModel.SNAPSHOT_MAX_AGE_MS) {
                     best = new Row(r.label, r.value, r.unit, origin, origin + " • ao vivo", State.LIVE, r.tone);
                 } else if (s.timestampMs > 0 && age > BoardModel.SNAPSHOT_MAX_AGE_MS && age <= BoardModel.HOLD_MS) {
-                    best = new Row(r.label, r.value, r.unit, origin, origin + " • vencido há " + BoardModel.ageText(age), State.STALE,
+                    best = new Row(r.label, r.value, r.unit, origin, origin + " • " + BoardModel.staleText(age), State.STALE,
                             ObdMetrics.Tone.NONE);
                 }
             }

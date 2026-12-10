@@ -348,6 +348,68 @@ public class BoardModelTest {
         assertEquals(State.MISSING, r(m, Metric.TRIP).state);
     }
 
+    // ---- C02 (2026-12-10): base de tempo da viagem local. Na central a hora é CIVIL (~1,8e12 ms em 2026) e o relógio
+    // monotônico conta desde o boot (minutos). A foto de 10/12 mostrou "Estimado · vencido há 499126 h" = civil − monotônico.
+
+    private static final long WALL_2026 = 1_796_900_000_000L;   // 2026-12-10 (UTC), hora civil da central
+    private static final long MONO_BOOT = 240_000L;              // 4 min desde o boot
+
+    private static BoardModel drive2026(int seconds) {
+        BoardModel m = new BoardModel();
+        for (int i = 0; i < seconds; i++) {
+            VehicleSnapshot o = obd(WALL_2026 + i * 1000L);
+            o.speedKmh = 60f;
+            o.mafGs = 8f;
+            m.update(WALL_2026 + i * 1000L, MONO_BOOT + i * 1000L, o);
+        }
+        return m;
+    }
+
+    @Test public void localTripAgeUsesMonotonicClockNotCivilMinusMonotonic() {
+        BoardModel m = drive2026(140);
+        assertEquals(State.LIVE, r(m, Metric.TRIP).state);
+        assertEquals(State.LIVE, r(m, Metric.AVG).state);
+        long lastWall = WALL_2026 + 139_000L, lastMono = MONO_BOOT + 139_000L;
+        m.update(lastWall + 10_000, lastMono + 10_000);         // 10 s sem dado
+        Reading trip = r(m, Metric.TRIP);
+        assertEquals(State.STALE, trip.state);
+        assertEquals(10_000, trip.ageMs);
+        assertTrue(trip.label(), trip.label().contains("vencido há 10 s"));
+        assertFalse(trip.label(), trip.label().matches(".*\\d+ h$"));
+        assertTrue(r(m, Metric.AVG).ageMs < 60_000);
+    }
+
+    @Test public void civilClockJumpDoesNotChangeLocalTripAge() {
+        BoardModel m = drive2026(140);
+        long lastWall = WALL_2026 + 139_000L, lastMono = MONO_BOOT + 139_000L;
+        m.update(lastWall + 3_600_000L, lastMono + 1000);       // NTP/GPS adianta a hora civil em 1 h; passou 1 s de verdade
+        assertEquals(State.LIVE, r(m, Metric.TRIP).state);
+        m.update(lastWall - 86_400_000L, lastMono + 2000);      // RTC volta um dia
+        assertEquals(State.LIVE, r(m, Metric.TRIP).state);
+        assertTrue(r(m, Metric.TRIP).ageMs >= 0 && r(m, Metric.TRIP).ageMs <= 3000);
+    }
+
+    @Test public void restoredTripAfterRebootIsNeverLiveAndHasNoFakeAge() {
+        BoardModel m = new BoardModel();
+        assertTrue(m.localTrip().restore("1;12.0;2100000;2.0;12.0"));
+        m.update(WALL_2026, 5_000L);                            // logo após o boot, sem nenhum dado
+        Reading trip = r(m, Metric.TRIP);
+        assertEquals(State.STALE, trip.state);
+        assertEquals(-1, trip.ageMs);
+        assertTrue(trip.label(), trip.label().contains("sem dado novo"));
+        assertFalse(trip.label(), trip.label().contains("vencido há"));
+        Reading avg = r(m, Metric.AVG);
+        assertEquals(State.STALE, avg.state);
+        assertFalse(avg.label(), avg.label().contains("vencido há"));
+    }
+
+    @Test public void implausibleAgeIsNeverPrintedAsHours() {
+        assertEquals("idade desconhecida", BoardModel.staleText(499_126L * 3_600_000L));
+        assertEquals("idade desconhecida", BoardModel.staleText(-5));
+        assertEquals("vencido há 10 s", BoardModel.staleText(10_000));
+        assertEquals("vencido há 2 h", BoardModel.staleText(2 * 3_600_000L));
+    }
+
     @Test public void gapsInDataAreNotIntegrated() {
         TripEstimator e = new TripEstimator();
         e.feed(T0, 60.0, 8.0, false);

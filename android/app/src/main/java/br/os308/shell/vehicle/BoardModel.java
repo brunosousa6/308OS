@@ -40,6 +40,9 @@ public final class BoardModel {
     /** Por quanto tempo o último valor continua visível, marcado como vencido. */
     public static final long HOLD_MS = 30_000;
 
+    /** {@link Reading#ageMs} de um acumulado sem nenhuma amostra nesta sessão (ex.: viagem restaurada após reinício). */
+    public static final long AGE_NONE = -1;
+
     /** Ordem dos cartões 2x4 (PDF pág. 4). */
     public enum Metric {
         AVG("Consumo médio", "km/L", 1, 0, 200, true, "avg_consumption_l100", true),
@@ -156,7 +159,8 @@ public final class BoardModel {
                 case LIVE:
                     return originText() + " • " + (tag != null ? tag : estimated ? estimateDetail(metric) : (metric.panel && origin == Origin.CAN) ? "painel" : "ao vivo");
                 case STALE:
-                    return originText() + " • vencido há " + ageText(ageMs);
+                    if (ageMs == AGE_NONE) return originText() + " • restaurado, sem dado novo";
+                    return originText() + " • " + staleText(ageMs);
                 default:
                     return rawNote != null ? rawNote : (why == null ? "sem leitura" : why);
             }
@@ -746,10 +750,15 @@ public final class BoardModel {
      * novo o acumulado continua visível, mas marcado "vencido há N s" (não congela como se fosse atual).
      */
     private Reading localReading(Metric m, double v, Origin o, Kind k, long nowMs) {
+        // C02: TripEstimator integra com o relógio MONOTÔNICO (trip.feed(monoMs)); a idade tem de sair do mesmo relógio.
+        // Subtrair de nowMs (civil) dava ~1,8e12 ms em 2026 = "vencido há 499126 h" e nunca deixava a viagem "ao vivo".
         long last = trip.lastSpeedMs();
-        long age = last < 0 ? Long.MAX_VALUE : Math.max(0, nowMs - last);
+        if (last < 0 || updatedMono == Long.MIN_VALUE)   // nenhuma amostra nesta sessão (ex.: restaurada após reinício)
+            return new Reading(m, v, o, k, true, State.STALE, AGE_NONE, null, null);
+        long age = updatedMono - last;
+        if (age < 0) return new Reading(m, v, o, k, true, State.STALE, AGE_NONE, null, null);   // monotônico recuou: não inventa idade
         if (age <= SNAPSHOT_MAX_AGE_MS) return new Reading(m, v, o, k, true, State.LIVE, age, null, null);
-        return new Reading(m, v, o, k, true, State.STALE, age == Long.MAX_VALUE ? 0 : age, null, null);
+        return new Reading(m, v, o, k, true, State.STALE, age, null, null);
     }
 
     // ---- formatação (pt-BR, sem Locale: vírgula decimal e ponto de milhar)
@@ -781,6 +790,15 @@ public final class BoardModel {
     }
 
     /** "12 s" / "3 min" / "2 h". */
+    /** Maior idade que a UI aceita mostrar; acima disso (ou negativa) é mistura de relógios, nunca dado de verdade. */
+    public static final long MAX_PLAUSIBLE_AGE_MS = 7L * 24 * 3_600_000L;
+
+    /** "vencido há N s/min/h", ou "idade desconhecida" quando a idade é negativa ou implausível (C02: nunca "499126 h"). */
+    public static String staleText(long ms) {
+        if (ms < 0 || ms > MAX_PLAUSIBLE_AGE_MS) return "idade desconhecida";
+        return "vencido há " + ageText(ms);
+    }
+
     public static String ageText(long ms) {
         long s = Math.max(0, ms) / 1000;
         if (s < 60) return s + " s";

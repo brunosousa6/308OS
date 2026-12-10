@@ -117,7 +117,7 @@ public final class RaiseTrip {
             if (state == State.MISSING) return why == null ? "sem quadro Raise" : why;
             String st = state == State.LIVE ? "ao vivo"
                     : freshness == Freshness.RESTORED ? "restaurado há " + BoardModel.ageText(ageMs) + " (idade aproximada)"
-                    : "vencido há " + BoardModel.ageText(ageMs);
+                    : BoardModel.staleText(ageMs);
             return originText() + (experimental ? " • experimental" : "") + " • " + st + (value == null && raw != null ? " • unidade a confirmar" : "");
         }
     }
