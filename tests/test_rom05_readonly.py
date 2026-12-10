@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 J = ROOT / "android/app/src/main/java/br/os308/shell"
 NOVOS = ["core/RomFeatures.java", "core/RomInfo.java", "screens/RomScreen.java", "vehicle/ObdPipeline.java",
-         "vehicle/SystemObserver.java", "vehicle/NwdSystemState.java"]
+         "vehicle/SystemObserver.java", "vehicle/NwdSystemState.java", "vehicle/CanProfile.java"]
 PROIBIDO = re.compile(r"sendBroadcast|sendOrderedBroadcast|startService|bindService|startActivity|\.transact\(|Settings\.\w+\.put|"
                       r"getOutputStream|FileOutputStream|FileWriter|Runtime\.getRuntime|ProcessBuilder|setprop|createRfcomm|createBond|"
                       r"\.insert\(|\.update\(|\.delete\(|/dev/|i2c-")

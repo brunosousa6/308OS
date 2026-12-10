@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<FactoryRuleList>
+		<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<version_settings>65535</version_settings>
+  <!-- 软件版本 / 车型配置 (comentario reduzido) -->
+  <can_customer>0</can_customer>
+  <!-- 软件版本 / 车型配置 (comentario reduzido) -->
+  <funtion_time locktime_settings="255" radar_delaytime_settings="255"  cartype_time_settings="255"></funtion_time>
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<funtion_display track_switch_dislay="1" backcar_radar_dislay="1" run_radar_dislay="1" track_reversal_dislay="1" 
+					door_show_dislay="1" door_not_show_dislay="1" door_big_show_dislay="1" door_front_revese_dislay="1" 
+					door_back_revese_dislay="1" warnning_title_dislay="1" right_camera_dislay="1" turn_light_dislay="1" car_no_outtemp_dislay="1"  
+					right_camera_mirror_dislay="1" turn_light_revese_dislay="1" car_time_nosync_dislay="1" can_float_menu_dislay="1" air_temp_reverse_dislay="1" 
+					air_temp_unit_dislay="1" air_switch_dislay="1" single_air_dislay="1" large_air_dislay="1" control_3rd_player_dislay="1" radar_on_right_dislay="1" lock_switch_dislay="1"
+					front_radar_360warnning_dislay="1" can_function_selection_dislay="1" reset_all_dislay="1"></funtion_display>
+		<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<funtion_onoffs track_switch="2" backcar_radar="2" run_radar="2" new_radar="2" track_reversal="2" 
+					door_show="2" door_not_show="2" door_big_show="2" door_front_revese="2" door_revese="2" 
+					door_back_revese="2" warnning_title="2" right_camera="2" turn_light="2" car_no_outtemp="2"  
+					right_camera_mirror="2" turn_light_revese="2" car_time_nosync="2" can_float_menu="2" air_temp_reverse="2" 
+					air_temp_unit="2" air_switch="2" single_air="2" large_air="2" control_3rd_player="2" radar_on_right="2"
+					lock_switch="2" front_radar_360_warnning_switch="2"></funtion_onoffs>
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<function_define_car_key_long_click KEYCODE_SRC="255" KEYCODE_MUTE="255" KEYCODE_PHONE="255" KEYCODE_ACCEPT_CALL="255"
+		KEYCODE_CANCEL_CALL="255" KEYCODE_EJECT="255" KEYCODE_MIC="255" KEYCODE_SPEECH="255" KEYCODE_NAVI="255"
+		KEYCODE_SETUP="255" KEYCODE_DISPLAY="255"></function_define_car_key_long_click>
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<!-- 软件版本 / 车型配置 (comentario reduzido) -->
+	<car_display icon_dislay="1" mycar_dislay="1" setting_dislay="1" ota_dislay="1" remote_dislay="0" sales_dislay="1" 
+		sys_dislay="1" mcu_dislay="1" can_dislay="1" box_dislay="1" log_dislay="1"></car_display>
+</FactoryRuleList>
