@@ -94,7 +94,7 @@ def verify_like_recovery(pkg, cert, res_keys):
         dp = os.path.join(t, "data"); sp = os.path.join(t, "sig.der")
         open(dp, "wb").write(pkg[:signed_len]); open(sp, "wb").write(sig)
         r = subprocess.run(["openssl", "cms", "-verify", "-binary", "-inform", "DER", "-in", sp, "-content", dp,
-                            "-noverify", "-out", os.devnull], capture_output=True, text=True)
+                            "-noverify", "-out", os.path.join(t, "out")], capture_output=True, text=True)
         if r.returncode != 0:
             return "PKCS#7 não verifica: " + r.stderr.strip()[:200]
         asn = subprocess.run(["openssl", "asn1parse", "-inform", "DER", "-in", sp], capture_output=True, text=True).stdout

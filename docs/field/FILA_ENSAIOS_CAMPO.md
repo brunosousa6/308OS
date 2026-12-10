@@ -5,6 +5,9 @@
 > Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado. Resultado de campo nunca é misturado com simulação/replay.
 > Limiares marcados **(proposta)** não vêm do repositório: são do autor deste plano e precisam de validação do arquiteto antes de virar critério.
 
+> **Atualização 2026-12-09 (noite):** a central já está na ROM 0.4-minimo. O proprietário não quer mais instalar APK na central: E-01 e E-05 (instalar/reverter vc34)
+> estão **SUSPENSOS**; a próxima entrega de campo é a ROM 0.5 ([roteiro](../../ENTREGA_ROM_05/PLANO_VISITA.md)). O vc34 existe (`PACOTE_APP_VC34.md`), ao contrário do item 1.1 abaixo.
+
 ## 0. Ordem e orçamento (≤ 90 min na central)
 
 Prioridade pedida: OBD → Raise → áudio → recuperação. A instalação vem antes por ser pré-requisito do OBD (dono único é código novo); o rollback vem **antes** da recuperação para o app ficar num estado conhecido antes do ensaio mais arriscado.

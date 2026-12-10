@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "rom": "7.1-0.5-integrado",
+  "features": {
+    "obd_pipeline": "observe",
+    "raise_mode": "observe",
+    "can_profile": "read_only",
+    "nwd_state": "observe",
+    "bt_pairing": "off",
+    "can_config_write": "off",
+    "audio_pt2313_i2c": "off",
+    "nwd_volume_set": "off",
+    "steering_remap": "off",
+    "raise_tx": "off"
+  }
+}

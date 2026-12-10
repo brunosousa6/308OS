@@ -6,6 +6,19 @@
 
 ## 0. Veredito
 
+> **Atualização 2026-12-09 (campo, posterior à análise abaixo):** a ROM 0.4-minimo foi gravada por pacote assinado no recovery NWD e relida idêntica
+> ([procedimento](../firmware/ROM_INSTALL_PROCEDIMENTO_2026-12-09.md)). O quadro passa a ser:
+>
+> | Item | Estado |
+> |---|---|
+> | Pacote assinado aceito pelo recovery NWD, com o Android funcionando para entregar o comando | **PASSOU_CAMPO** [C] |
+> | Gravação de `/system` com releitura idêntica e boot normal | **PASSOU_CAMPO** [C], uma vez (0.4-minimo) |
+> | Restaurar o `system.img` original (`3_RESTAURAR_original.zip`) | **NÃO ENSAIADO** [N] |
+> | Entrar no recovery **sem** Android/ADB (bootloop, teclas) | **NÃO COMPROVADO** [N]: é o risco que sobra |
+> | R2 e R3 | **não aprovados** |
+>
+> O texto abaixo é a análise offline anterior à instalação e fica como histórico.
+
 **Método de instalação de `system.img` nesta K2001N: BLOQUEADO.** Não há canal validado (entrada no recovery, ADB no recovery) nem método de pacote validado.
 Fato novo desta análise: a chave de `/res/keys` do recovery **é a mesma** do `otacerts.zip` do `system` e tem as características da chave pública de teste do AOSP (§2). Isso muda a pergunta
 de "qual chave?" para "o recovery da NWD aceita pacote assinado com ela, e como entregar os argumentos?", que continua **[N]**. R2 e R3 seguem **não comprovados**; R0 e R1 têm evidência (§7).

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-08 · CAMPO: Eval e Launcher vc33 instalados (HOME), órfão vc27 encerrado, CAN×OBD em movimento OK, OBD instável, som A/B pendente
+**Última atualização:** 2026-12-09 noite · ROM 0.4-minimo **INSTALADA na central** (recovery NWD, relida idêntica, boot normal); ROM 0.5-integrado em construção offline
 
 ---
 
@@ -15,11 +15,11 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | ████████░░ 85% | 🟡 | Último registro físico 0.6.6-alpha vc27; candidata local 0.8.0-alpha vc30 conferida; instalação bloqueada por backup legado e validações de campo pendentes |
+| App Android (308 OS Shell) | █████████░ 88% | 🟡 | Na central: 0.8.3-alpha vc33 (na imagem 0.4). vc34 ficou só no PC; a próxima versão chega dentro da ROM 0.5, sem instalar APK |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | █░░░░░░░░░ 10% | 🔴 | Opção A (7.1 enxuta); auditoria 2026-12-09: imagem 0.4 conservador REPROVADO_OFFLINE (vc23, sem proveniência); gates P0 (e2fsck, destino, allowlist, manifesto) implantados; minimo vc33 APROVADO_OFFLINE (4d3c356a…), cópia em F:; gravação bloqueada (R2 não ensaiado) |
+| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). 0.5-integrado em construção offline (`ENTREGA_ROM_05/`). Recuperação sem Android e pacote de restauração NÃO comprovados |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 

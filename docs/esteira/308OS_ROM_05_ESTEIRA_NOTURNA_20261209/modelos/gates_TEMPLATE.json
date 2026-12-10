@@ -1,0 +1,115 @@
+{
+  "schema": "308os-rom05-gates-1",
+  "head_inicial": "ebe6d5aa9f6d1718400a10889400656bb82c8059",
+  "aviso": "MODELO. NENHUM GATE APROVADO. Nunca transferir para entrega sem executar testes.",
+  "gates": [
+    {
+      "id": "G00",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G01",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G02",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G03",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G04",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G05",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G06",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G07",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G08",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G09",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G10",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G11",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G12",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G13",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G14",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G15",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G16",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    },
+    {
+      "id": "G17",
+      "estado": "PENDENTE",
+      "evidencia": "",
+      "observacao": ""
+    }
+  ]
+}

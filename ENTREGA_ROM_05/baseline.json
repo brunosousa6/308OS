@@ -1,0 +1,148 @@
+{
+  "when": "2026-12-09T21:31:09-03:00",
+  "head": "ebe6d5aa9f6d1718400a10889400656bb82c8059",
+  "status": [
+    "?? ENTREGA_ROM_05/",
+    "?? docs/308OS_CLAUDE_V5_OFFLINE_2026-12-08/",
+    "?? docs/308OS_PACOTE_FRONTEND_OFFLINE/",
+    "?? docs/308OS_PROMPT_COCKPIT_V2_CLAUDE.md",
+    "?? docs/308OS_V6_ESTEIRA_CLAUDE_2026-12-08/",
+    "?? docs/308OS_VISITA_FOCO_AUDIO_BORDO_2026-12-08.md",
+    "?? docs/esteira/",
+    "?? firmware/ota_build_20261209/"
+  ],
+  "version": {
+    "VERSION_MAJOR": "0",
+    "VERSION_MINOR": "8",
+    "VERSION_PATCH": "4",
+    "VERSION_CODE": "34",
+    "VERSION_SUFFIX": "-alpha"
+  },
+  "free_bytes": {
+    "C:\\": 44722917376,
+    "F:\\": null
+  },
+  "files": [
+    {
+      "path": "backups/session_20261127_175531/system.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "expected": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+      "ok": true
+    },
+    {
+      "path": "firmware/builds/308os-7.1-0.4-minimo/system_308os-7.1-0.4-minimo.img",
+      "exists": true,
+      "size": 2147483648,
+      "sha256": "4d3c356ab3dcbfcb18c6bdefc9b18063b1222d8e6dd4e3c8416cf5c3896fdffc",
+      "expected": "4d3c356a",
+      "ok": true
+    },
+    {
+      "path": "backups/apk/34_launcher_deb85548eede.apk",
+      "exists": true,
+      "size": 10924297,
+      "sha256": "deb85548eede0fba7841fd4914bfd31e38dcced041890e2b23488016f3daa6e0",
+      "expected": "deb85548eede0fba7841fd4914bfd31e38dcced041890e2b23488016f3daa6e0",
+      "ok": true
+    },
+    {
+      "path": "backups/apk/33_launcher_1ab4e749d71c.apk",
+      "exists": true,
+      "size": 11097982,
+      "sha256": "1ab4e749d71c44c0414a81fa86ed1b900198bb8ba1979b9a1e4c715ea03e7fe6",
+      "expected": "1ab4e749",
+      "ok": true
+    },
+    {
+      "path": "backups/session_20261127_113435_simulate/boot.img",
+      "exists": true,
+      "size": 65536,
+      "sha256": "e37e7daedd25543f9b8e4a77fe489a418fa1be9505310b8ac8457c8050275238",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/boot.img",
+      "exists": true,
+      "size": 16777216,
+      "sha256": "38a566e6cce5d63f7e2f4da8d3bdc956314fb6ee2ddef34f88788fecdf14adbe",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_113435_simulate/recovery.img",
+      "exists": true,
+      "size": 65536,
+      "sha256": "a25cccd8f465f6fb77797108dc483a45a9116c8d7e2bf8e3e0ef185a27e44646",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/recovery.img",
+      "exists": true,
+      "size": 33554432,
+      "sha256": "a1488f447ac3ae67ecc69afdccd9aa12c6b52ea1b806f3128676ede0c377256d",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/session_20261127_175531/carconfig.img",
+      "exists": true,
+      "size": 100663296,
+      "sha256": "b6dedd5f8bcf4a98e37756d86e50268f5a5ad4bc063312930444b64866a63011",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "backups/boot_regions_20261130_175057/mmcblk0_head_64MiB.img",
+      "exists": true,
+      "size": 67108864,
+      "sha256": "ffbebbb8330ae1032df64ca37f7075e446fe0a057b39cb15d35c9d7eec347d54",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/1_TESTE_nao_grava.zip",
+      "exists": true,
+      "size": 9986,
+      "sha256": "997608b15173a26496d7c1c5767844876331fecbd2fd1e07884536292cf5f800",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/2_INSTALAR_rom_0.4_minimo.zip",
+      "exists": true,
+      "size": 9985,
+      "sha256": "544b835cee62f9783abefbacf83850169e985889136c25bf663c2f925dc8a46e",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/3_RESTAURAR_original.zip",
+      "exists": true,
+      "size": 9948,
+      "sha256": "dc0b6198144d99cb3f5ea0e629e141af2c28a9e9ce96699d066527334c191aff",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/ensaio_android_verify.zip",
+      "exists": true,
+      "size": 337,
+      "sha256": "f0fc5c293b5451d0f2f3ba162b04835073213734a8c6d6cf251f761c67e07f38",
+      "expected": null,
+      "ok": null
+    },
+    {
+      "path": "firmware/ota_build_20261209/ensaio_android_write.zip",
+      "exists": true,
+      "size": 336,
+      "sha256": "793db6378343c5d0173583177e719d5ffeeece173f53bd8ea1cb1003d0605059",
+      "expected": null,
+      "ok": null
+    }
+  ],
+  "ok": true
+}

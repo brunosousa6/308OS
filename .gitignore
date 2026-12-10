@@ -83,3 +83,6 @@ assets_local/
 
 # Laboratorio QEMU R40 (artefatos binarios/console bruto; so receita, scripts e reports/ resumidos ficam no Git)
 rom/a10/qemu/out/
+
+# Pacotes OTA locais (contêm chaves) e pastas de USB
+firmware/ota_build_*/
