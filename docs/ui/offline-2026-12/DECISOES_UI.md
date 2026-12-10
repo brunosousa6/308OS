@@ -18,6 +18,7 @@
 | UD-08 | Teste de congelamento (`tests/test_fe_frozen_paths.py`) | Garante que a onda visual não tocou em CAN/OBD/áudio/AA/DB/versão/ré/DriveMode/prefs/Manifest. No CI ele falha em vez de ser pulado (`fetch-depth: 0`). **A `BASE=3ee5c86` é temporária:** ao fechar a onda de frontend, ou antes do próximo bump de versão ou da próxima correção de veículo, mover a BASE ou aposentar o teste. Senão o CI fica vermelho por desenho. |
 | UD-08b | `BASE` do congelamento movida para `c1b269f` (2026-12-10) | Correção de veículo C02: `RaiseTrip`/`staleText` (nunca "vencido há 499126 h") e bump 0.9.0 vc35 da ROM 0.5. Nenhum outro caminho congelado mudou desde `222837e`. |
 | UD-08c | `BASE` movida para `6fada92` (2026-12-10) | Motor de viagens TRIP01-03: `BoardFeed` (livro de calibração) e `TripDbSchema` (6 colunas aditivas). Nenhum outro caminho congelado mudou desde `c1b269f`. |
+| UD-08d | `BASE` movida para `6904e4c` (2026-12-10) | Versão 0.10.0-alpha vc36 da ROM 0.6 (`version.properties`). Nenhum outro caminho congelado mudou desde `6fada92`. |
 
 ## O que NÃO mudou
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.
