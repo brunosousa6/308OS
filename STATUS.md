@@ -95,6 +95,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ## Diário
 
 ### 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 + ROM 0.8 INSTALADA
+- **Campo pós-instalação:** NWD não entrega CarInfo ao app (cb=0; o NWD usa velocidade do GPS); Raise 0x7D = velocidade ×0,01 km/h (provável forte, 93 pares × OBD); bug do app: filtro de tag `CAN` × `Can` deixa o leitor de quadros cego; Trip A casou com o painel (170 km, 6,2 km/L, 20 km/h). Cockpit V2 ativado. Detalhes `docs/field/CAMPO_20261210_ROM08_CAN.md`.
 - **Instalação (decisão do proprietário):** central em 10.170.112.34. Pacote 1 TESTE OK (130 s); pacote 2 gravou e releu `/system` = `96a64a1b…` (430 s). Boot: `ro.308os.rom=7.1-0.8-integrado`, vc38 HOME, sem crash. Volta no pendrive: `3_RESTAURAR_original.zip`.
 - Windows desligou sozinho: refs do Git zerados (`main`, `origin/main`, branch r2) restaurados do reflog para `75ad448`; `git fsck` limpo, remoto igual.
 - Receita `docs/esteira/308OS_RECEITA_IMPLEMENTACAO_CAN_OBD2_20261210.md`: R1 `4ebc65c`, R2–R4 `ba5c431`, R5 `f24cb70`, R6/R7 `5d05eeb` (candidatos), R8 `50634a1` (inclui correção: viagens gravavam E30 presumido como lido → `etanol_src`), R9/R10 `d99b4a7` (análise). Agentes Sonnet (android/firmware/toolkit) e Haiku (R9/R10).

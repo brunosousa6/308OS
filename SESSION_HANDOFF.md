@@ -3,6 +3,9 @@
 ## 2026-12-10 noite (3) · ROM 0.8 INSTALADA na central (vc38, relida idêntica, boot ok) — LER PRIMEIRO
 - Resumo: `ENTREGA_ROM_08/RESUMO_EXECUTIVO.md`. Receita CAN/OBD2 R1–R8 feita offline; R9/R10 só análise (`docs/research/R9_*`, `docs/field/R10_*`).
 - Instalada 2026-12-10 18:00 via recovery (pacote 1 TESTE OK, pacote 2 relido idêntico). Próximo: uso em campo (E01 baseline OBD, Cockpit V2/Mali-400, reboot a frio). Volta: `3_RESTAURAR_original.zip` no pendrive; 0.4-minimo em `D:\BKP F`.
+- **Campo 18:00–18:30 (ROM 0.8):** diagnóstico em `docs/field/CAMPO_20261210_ROM08_CAN.md`. Evidências em `diagnostics/campo_20261210_rom08/` (66 arquivos, 11M; logcat contínuo, pacote p01 com dumpsys/settings/prefs/banco, amostras de 2 min, prints) + `diagnostics/logcat_20261210_1808_rom08.txt`. Fora do Git.
+- **Próximo offline (vc39):** (1) `NwdTripLog.CMD` filtrar `CAN:V` **e** `Can:V` (a NWD hoje loga `Can`); (2) velocidade candidata do Raise 0x7D (`FD 08 7D 03 LL HH ..`, LE ÷ 100 km/h); (3) analisar o pacote de campo (gfxinfo do V2, áudio, AA). Passos V-02/som/volante/AA ficaram sem execução guiada.
+- **Pendência na central:** o arquivo-flag `/sdcard/Android/data/br.os308.shell/files/canlat.on` ficou criado (sonda CAN, resumo a cada 30 s). Apagar na próxima conexão: `adb shell rm /sdcard/Android/data/br.os308.shell/files/canlat.on`. Tema salvo agora tem `layout=cockpit_v2` (backup em `backups/prefs/os308_antes_v2_20261210.xml`).
 - Pendentes: ligar `SignalPrecedence` ao BoardModel só após captura; chave/UI do LOW_LOAD (decisão); A/B ATAT1 (E02); teste direto do ramo DECODER_ERROR em `softRetest010C`.
 
 ## 2026-12-10 noite (2) · R2 (ECO, barras diárias, Cockpit V2 visual) concluída offline — LER PRIMEIRO
