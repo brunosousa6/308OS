@@ -1,0 +1,31 @@
+{
+  "rom": "7.1-0.6-integrado",
+  "estado": "CANDIDATA_OFFLINE — NÃO INSTALAR sem decisão do proprietário",
+  "imagem": "system_308os-7.1-0.6-integrado.img",
+  "imagem_sha256": "e45fd9c1cc381da544473dbc0c762e43f5abebe8ae34b873d5191294ea3ccc86",
+  "original_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "tamanho": 2147483648,
+  "pacotes": [
+    {
+      "nome": "1_TESTE_nao_grava_0.6.zip",
+      "modo": "verify",
+      "imagem": "/usbhost/308OS_STAGING/ROM_06/CANDIDATE/system_308os-7.1-0.6-integrado.img",
+      "sha256": "58b892b15ed472d35dd480691b3f54e58f89683ce6022fa402a4a4b7e3ea0836",
+      "mutacao_detectada": true
+    },
+    {
+      "nome": "2_INSTALAR_rom_0.6.zip",
+      "modo": "write",
+      "imagem": "/usbhost/308OS_STAGING/ROM_06/CANDIDATE/system_308os-7.1-0.6-integrado.img",
+      "sha256": "50a268360dd7b91bc5eaa1dc134acb239a2713850b28b6887010ae2dcf5acc1a",
+      "mutacao_detectada": true
+    },
+    {
+      "nome": "3_RESTAURAR_original.zip",
+      "modo": "write",
+      "imagem": "/usbhost/308OS_STAGING/ROM_06/ORIGINAL/system_original.img",
+      "sha256": "098733ab0895c24e316e46ccfd5c937468b5add660acaae481c8c8a507981a43",
+      "mutacao_detectada": true
+    }
+  ]
+}

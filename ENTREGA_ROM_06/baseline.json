@@ -1,27 +1,20 @@
 {
-  "when": "2026-12-10T12:28:38-03:00",
-  "head": "00cdd696ad86a7b3321d3a30c35e276cf63d1227",
+  "when": "2026-12-10T13:46:04-03:00",
+  "head": "34f8c4646e445376e9f6e2d15ba05e53d819ba5a",
   "status": [
-    "?? ENTREGA_ROM_06/",
-    "?? android/app/src/main/java/br/os308/shell/screens/TripCostChart.java",
-    "?? android/app/src/main/java/br/os308/shell/screens/TripCostModel.java",
-    "?? rom/build_06.sh",
-    "?? rom/make_recipe_06.py",
-    "?? rom/negative_control_06.sh",
-    "?? rom/ota/stage_06.py",
-    "?? rom/overlay06/",
-    "?? tests/test_rom06_ota.py"
+    "?? rom/308os-7.1-0.6-dryrun.json",
+    "?? rom/308os-7.1-0.6-integrado.json"
   ],
   "version": {
     "VERSION_MAJOR": "0",
-    "VERSION_MINOR": "9",
+    "VERSION_MINOR": "10",
     "VERSION_PATCH": "0",
-    "VERSION_CODE": "35",
+    "VERSION_CODE": "36",
     "VERSION_SUFFIX": "-alpha"
   },
   "free_bytes": {
-    "C:\\": 32913473536,
-    "F:\\": 8125997056
+    "C:\\": 16276582400,
+    "F:\\": 3830939648
   },
   "files": [
     {

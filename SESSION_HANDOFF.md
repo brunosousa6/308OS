@@ -1,5 +1,10 @@
 # SESSION_HANDOFF
 
+## 2026-12-10 noite · ROM 0.6 candidata GERADA (vc36), não autorizada para flash — LER PRIMEIRO
+- Esteira revisada CAN/controles/cockpit/viagens: TRIP01-03, CAN01, CMD01, UI01-03 e ROM01 feitos offline. Resumo e decisões: `ENTREGA_ROM_06/RESUMO_EXECUTIVO.md`; gates: `ENTREGA_ROM_06/gates.json`; próxima: `ENTREGA_ROM_06/NEXT_TASK.md`.
+- Imagem `e45fd9c1…` (base NWD original), APK `backups/apk/36_launcher_8911e3385e64.apk`; staging em `firmware/builds/usb_ROM_06` e `F:\308OS_STAGING\ROM_06` (conferido; falta reconectar).
+- BASE dos caminhos congelados: `6904e4c` (UD-08d). Pendentes: CMD02, VehicleFacts, FIELD01/02, decisões 1–6 do resumo.
+
 ## 2026-12-10 · ROM 0.5 candidata GERADA, não autorizada para flash — LER PRIMEIRO
 - Esteira `docs/esteira/308OS_ESTEIRA_POS_OBD_ESTAVEL_20261210/` executada C00–C16. Estado e evidências: `ENTREGA_ROM_05/` (RESUMO_EXECUTIVO, gates.json, NEXT_TASK).
 - App 0.9.0 vc35 (APK `backups/apk/35_launcher_8ec317e21dab.apk`, de `6833f55`) → `firmware/builds/308os-7.1-0.5-integrado/` `95571a49…` APROVAVEL=SIM; OTA em `firmware/builds/usb_ROM_05/` e copiado para `F:\308OS_STAGING\ROM_05`.

@@ -1,0 +1,92 @@
+{
+  "schema": "308os-can-cockpit-v2-rom06-gates-1",
+  "release": "ROM 0.6 / vc36",
+  "note": "Avaliado em 2026-12-10 offline. Nada foi instalado nem transmitido ao carro.",
+  "gates": [
+    {
+      "id": "G00",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "ENTREGA_ROM_06/baseline.json ok=true, rom05_intacta=true (32 arquivos: original ed8562d8, 0.4 4d3c356a, 0.5 95571a49 + staging ROM_05) após o build 0.6; F:\\308OS_STAGING\\ROM_05 verify OK"
+    },
+    {
+      "id": "G01",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "docs/decisions/ADR-018-emenda-20261210.md aceita só para código offline: 3 consultas 0x8F 33/34/35, NwdQueryGuard separado, reversão §7; NwdTxGuard inalterado"
+    },
+    {
+      "id": "G02",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "NwdQueryGuardTest + RaiseTripQueryFramesTest: só os 3 payloads de 5 bytes, nenhuma mutação de 1 byte aceita, quadros UART FD048F33C6/34C7/35C8 batem com a captura"
+    },
+    {
+      "id": "G03",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "VehicleCommandExecutorTest: fake transact(5), retorno não-sucesso, morte do serviço, timeout, emergência; sem API byte[]/texto livre; transact tx5 só em NwdTripQueryTransport (NwdTxGuardTest, test_v6_static_security com controle negativo). Parcel real NÃO testado na JVM"
+    },
+    {
+      "id": "G04",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "RX: janela temporal, checksum, 0x34 ambíguo, restaurado, fora da janela, sem RX observável = sem dado (VehicleCommandExecutorTest); replay real RaiseReplayC07Test (14 testes)"
+    },
+    {
+      "id": "G05",
+      "status": "PENDENTE",
+      "evidence": "Campo: nenhum quadro enviado ao carro; BUILD_ALLOWS_REAL=false; CommandWiringGuardTest prova que nada no app chama requestTrio()"
+    },
+    {
+      "id": "G06",
+      "status": "PENDENTE",
+      "evidence": "docs/research/CAN_SOURCE_MATRIX.md: BSI 0x612/0x161 só provável (PSA-RE); nada confirmado neste carro; sem valor fabricado"
+    },
+    {
+      "id": "G07",
+      "status": "PENDENTE",
+      "evidence": "Etanol LID 0xC0 da ME749_EC5 NÃO VERIFICADO (conflito CAN-TP × linha K); fallback E30 rotulado estimado"
+    },
+    {
+      "id": "G08",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "TripEngineTest (31) + TripReliabilityV2Test + docs/research/CONSUMO_SPEED_DENSITY_AUDITORIA_20261210.md: VE 0,80/E30 rotulados, confiança máx. MÉDIA, marcha lenta sem km, sem preço padrão"
+    },
+    {
+      "id": "V01",
+      "status": "PASSOU_AVD",
+      "evidence": "diagnostics/avd_cockpit_v2_20261210/{before_home,after_v2_night,after_v2_day,side_by_side}.png (fora do Git); docs/ui/COCKPIT_V2_20261210.md. Bloco DESDE A PARTIDA preenchido não capturado"
+    },
+    {
+      "id": "V02",
+      "status": "PASSOU_AVD",
+      "evidence": "CockpitV2ContrastTest + NoteContrastC10Test (>=4,5:1, desvios da paleta da spec documentados), alvos 48dp, AVD 1024x600@160; Mali-400 real NÃO verificado"
+    },
+    {
+      "id": "V03",
+      "status": "PASSOU_AVD",
+      "evidence": "AVD: V2 -> Clássico -> V2 sem reset (after_back_to_classic_day.png); JSON do Clássico idêntico; migração aditiva testada (test_restore_vc27_vc32, 20 colunas). 29 viagens reais NÃO verificadas no aparelho"
+    },
+    {
+      "id": "G09",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "backups/apk/36_launcher_8911e3385e64.apk: apksigner signer 7b38b249…eb681 (= vc33/vc35), vc36 0.10.0-alpha, minSdk 25, armeabi-v7a, HOME; JVM 1742 eval/launcher, Python 851"
+    },
+    {
+      "id": "G10",
+      "status": "PASSOU_OFFLINE",
+      "evidence": "system_308os-7.1-0.6-integrado.img e45fd9c1cc381da544473dbc0c762e43f5abebe8ae34b873d5191294ea3ccc86 base NWD original, APROVAVEL=SIM, allowlist/content OK, e2fsck limpo; controle negativo 0.6 reprovou mutação /etc/hosts (exit 6)"
+    },
+    {
+      "id": "G11",
+      "status": "PENDENTE",
+      "evidence": "Staging ROM_06 (3 ZIP assinados + imagem + original) conferido em C: e copiado para F:\\308OS_STAGING\\ROM_06 (1ª cópia da imagem NÃO conferiu e foi descartada; 2ª conferiu). Falta ejetar, reconectar e rodar stage_06.py verify"
+    },
+    {
+      "id": "G12",
+      "status": "BLOQUEADO",
+      "evidence": "Recuperação com Android que não inicia não comprovada"
+    },
+    {
+      "id": "G13",
+      "status": "PENDENTE",
+      "evidence": "Autorização presencial para instalar nova ROM não dada"
+    }
+  ]
+}

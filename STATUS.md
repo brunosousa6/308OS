@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite · esteira revisada CAN/controles/cockpit/viagens: motor de viagens TRIP01-03, catálogo de comandos e consulta Raise offline (modo real desligado), Cockpit V2 + "desde a partida" + Viagens e Custos; ferramental ROM 0.6 pronto
+**Última atualização:** 2026-12-10 noite · ROM 0.6 candidata GERADA (vc36, `e45fd9c1…`, base NWD original), NÃO autorizada para flash; esteira revisada CAN/controles/cockpit/viagens concluída offline
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
+| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -94,7 +94,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
-### 2026-12-10 noite · Esteira revisada CAN / controles / Cockpit V2 / viagens
+### 2026-12-10 noite · Esteira revisada CAN / controles / Cockpit V2 / viagens · ROM 0.6 candidata
+- ROM 0.6: app 0.10.0 vc36 → `system_308os-7.1-0.6-integrado.img` `e45fd9c1…` APROVAVEL=SIM, controle negativo OK, 3 ZIP assinados, staging conferido em C: e F: (1ª cópia da imagem para F: falhou na conferência e foi descartada). Gates: offline só falta G11 (reconectar); G12 bloqueado; G13 sem autorização. `ENTREGA_ROM_06/`.
 - TRIP01-03 (`6fada92`): viagem começa pela partida do motor (RPM 0→400, 2 s), marcha lenta soma litros sem km, viagem nova sem preço padrão, calibração versionada, API `TripStats`. 400 rpm/2 s/90 s NÃO VERIFICADOS no carro.
 - CAN01 (`63a7401`): matriz de fontes CAN; nada confirmado para este carro (BSI 0x612/0x161 provável; etanol LID 0xC0 não verificado).
 - CMD01/R02/R03 (`72de97b`, `00cdd69`): catálogo fechado; consultas TripInfo 0x8F 33/34/35 reproduzem byte a byte a captura; `NwdQueryGuard` separado; emenda ADR-018 aceita só para código offline. `BUILD_ALLOWS_REAL=false`; nada transmitido. Flag de ROM `raise_trip_query` (off/pilot) agora exige ROM + consentimento; nenhum ponto do app constrói o executor (teste estático com controle negativo).
