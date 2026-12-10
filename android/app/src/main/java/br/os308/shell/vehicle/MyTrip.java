@@ -27,7 +27,12 @@ public final class MyTrip {
 
     public static final String ORIGIN_AUTO = "auto", ORIGIN_MIGRATED = "migrado";
     /** Versão do cálculo: 0 = legado (sem contabilidade de lacuna de combustível), 2 = TRIP-01 (lacunas de combustível), 3 = + velocidade retida contabilizada (retenção conhecida; em <3 o 0 de retenção é DESCONHECIDO). */
-    public static final int CALC_LEGACY = 0, CALC_FUEL_MIN = 2, CALC_VERSION = 3;
+    public static final int CALC_LEGACY = 0, CALC_FUEL_MIN = 2, CALC_RETENTION = 3, CALC_VERSION = 4;
+    /** CALC 4 (motor de viagens 2026-12-10): início por motor, marcha lenta sem km, custo acumulado por preço vigente (veja {@link #v4()}). */
+    public static final String START_ENGINE = "motor", START_ACC = "acc", START_SPEED = "velocidade";
+    /** Litros mínimos e tempo com combustível conhecido para uma viagem SEM quilometragem (marcha lenta) valer a pena guardar. */
+    public static final double MIN_IDLE_L = 0.01;
+    public static final long MIN_IDLE_KNOWN_MS = 60_000;
     /** Tolerância de lacuna de combustível para chamar de "completa": quantização de 1 Hz (3 ticks); 5% (180 s de 1 h) fica muito acima. */
     public static final long COMPLETE_GAP_TOL_MS = 3_000;
     public static final double COMPLETE_GAP_TOL_KM = 0.05;
@@ -69,6 +74,24 @@ public final class MyTrip {
     public boolean startedWithoutIgnition;
 
     // ---- TRIP-01: cobertura de combustível por TEMPO e DISTÂNCIA (separada das lacunas de velocidade, que são gapMs)
+    // ---- Motor de viagens (CALC 4). Colunas aditivas; linhas anteriores = defaults abaixo (semântica antiga preservada).
+    /** Tempo (ms) com motor ligado comprovado por RPM real (0 = nunca comprovado nesta viagem). */
+    public long engineMs;
+    /** Motor ligado (RPM real >= limiar) no último checkpoint: base da retomada parado após reinício do app. */
+    public boolean engineOn;
+    /** Como a viagem começou: {@link #START_ENGINE}/{@link #START_ACC}/{@link #START_SPEED}; "" = desconhecido (anterior ao CALC 4). */
+    public String startBasis = "";
+    /** Litros OBD (estimados) integrados COM preço vigente e o custo (R$) deles; -1 = viagem sem esta contabilidade (v3/legado). */
+    public double pricedL = -1, pricedBrl = -1;
+    /** Vezes em que o preço vigente mudou durante a viagem. */
+    public int priceChanges;
+
+    /**
+     * Viagem gravada pelo motor CALC 4 (contabilidade de preço por tick). Só estas linhas têm a semântica nova de marcha lenta e de custo
+     * ponderado; v3/legado seguem EXATAMENTE as fórmulas anteriores (nenhuma viagem existente é recalculada).
+     */
+    public boolean v4() { return calcVersion >= CALC_VERSION && pricedL >= 0; }
+
     /** Versão do cálculo ({@link #CALC_LEGACY}/{@link #CALC_VERSION}) e qualidade do registro. */
     public int calcVersion = CALC_LEGACY;
     public String quality = QUALITY_LEGACY;
@@ -117,6 +140,8 @@ public final class MyTrip {
         t.fuelGapMs = fuelGapMs; t.fuelGapKm = fuelGapKm; t.raiseGapMs = raiseGapMs; t.raiseGapKm = raiseGapKm;
         t.fuelMethod = fuelMethod; t.fuelParams = fuelParams; t.civilJumps = civilJumps;
         t.retainedMs = retainedMs; t.retainedKm = retainedKm; t.retainedStoppedMs = retainedStoppedMs;
+        t.engineMs = engineMs; t.engineOn = engineOn; t.startBasis = startBasis; t.pricedL = pricedL; t.pricedBrl = pricedBrl;
+        t.priceChanges = priceChanges;
         return t;
     }
 
@@ -136,7 +161,10 @@ public final class MyTrip {
 
     public double estimatedL() { return Math.max(0, obdFuelL - raiseObdL); }
 
-    public boolean hasFuel() { return fuelKm() >= 0.05 && fuelL() > 0; }
+    public boolean hasFuel() {
+        if (v4()) return fuelL() > 0 && (fuelKm() >= 0.05 || distKm < 0.05);   // marcha lenta: litros sem km valem (km/L fica null)
+        return fuelKm() >= 0.05 && fuelL() > 0;
+    }
 
     /** Fração (0..1) da distância com litros medidos pelo Raise. */
     public double coverageMeasured() { return distKm <= 0 ? 0 : Math.min(1.0, raiseKm / distKm); }
@@ -147,13 +175,16 @@ public final class MyTrip {
         return Math.max(0, Math.min(1.0 - coverageMeasured(), Math.max(0, obdFuelKm - raiseObdKm) / distKm));
     }
 
-    public double coverageTotal() { return Math.min(1.0, coverageMeasured() + coverageEstimated()); }
+    public double coverageTotal() {
+        if (v4() && distKm < 0.05 && !legacyFuel()) return coverageTime();   // sem distância a cobertura por km não existe: vale a do tempo
+        return Math.min(1.0, coverageMeasured() + coverageEstimated());
+    }
 
     /** Registro anterior ao TRIP-01 (ou migrado): a cobertura por TEMPO é desconhecida; nunca reclassificado como completo. */
     public boolean legacyFuel() { return calcVersion < CALC_FUEL_MIN || fuelGapMs < 0; }
 
     /** A retenção (retainedKm/Ms/StoppedMs) foi contabilizada por este registro; abaixo disso o 0 é desconhecido, não zero. */
-    public boolean retentionKnown() { return calcVersion >= CALC_VERSION; }
+    public boolean retentionKnown() { return calcVersion >= CALC_RETENTION; }
 
     /** Há alguma retenção a mostrar (inclui parado por velocidade retida com 0 km). */
     public boolean hasRetention() { return retainedKm > 0.05 || retainedMs > 0 || retainedStoppedMs > 0; }
@@ -223,8 +254,35 @@ public final class MyTrip {
 
     /** Custo estimado (R$); null sem preço ou com cobertura incompleta (litros parciais não viram custo). */
     public Double cost() {
-        if (pricePerL == null || !fuelComplete()) return null;
-        return fuelL() * pricePerL;
+        if (!fuelComplete()) return null;
+        return costCovered();
+    }
+
+    /**
+     * Custo (R$) dos litros CONTABILIZADOS, completos ou não (a UI deve dizer "parcial" quando {@link #fuelComplete()} é false); null sem preço.
+     * CALC 4: litros OBD x preço vigente de cada instante (mudança de preço no meio não reprecifica o que já foi consumido); litro sem preço = null.
+     * v3/legado: litros x preço único gravado (fórmula anterior).
+     */
+    public Double costCovered() {
+        if (!v4()) return pricePerL == null ? null : Double.valueOf(fuelL() * pricePerL);
+        if (!hasFuel()) return null;   // litros sem base (ex.: marcha lenta de poucos segundos dentro de uma viagem sem dado de combustível)
+        double unpriced = obdFuelL - pricedL;
+        if (pricedL > 0 && unpriced <= 1e-6) return fuelL() * avgPricePerL();
+        if (pricedL <= 0 && obdFuelL <= 1e-9 && raiseL > 0 && pricePerL != null) return raiseL * pricePerL;   // só litros do Raise
+        return null;
+    }
+
+    /** Preço médio ponderado por litro (R$/L) efetivamente aplicado; null sem preço. v3/legado: o preço único gravado. */
+    public Double avgPricePerL() {
+        if (!v4()) return pricePerL;
+        if (priceChanges == 0 && pricePerL != null) return pricePerL;   // preço único: exato, sem deriva do ponto flutuante
+        return pricedL > 0 ? Double.valueOf(pricedBrl / pricedL) : pricePerL;
+    }
+
+    /** L/h médio nos trechos com combustível conhecido (marcha lenta fica disponível com km = 0); null com menos de 1 min conhecido. */
+    public Double litersPerHour() {
+        if (legacyFuel() || fuelKnownMs < MIN_IDLE_KNOWN_MS || !(fuelL() > 0)) return null;
+        return fuelL() / (fuelKnownMs / 3_600_000.0);
     }
 
     /** Velocidade média (km/h) da distância REGISTRADA (distKm) pela duração, contando as paradas; null sem tempo. */
@@ -267,6 +325,7 @@ public final class MyTrip {
         if ("usuario".equals(priceSrc)) return "definido por você";
         if ("abastecimento".equals(priceSrc)) return "do último abastecimento";
         if ("padrao".equals(priceSrc)) return "PADRÃO (premissa, edite em Viagem atual)";
+        if ("misto".equals(priceSrc)) return "variou durante a viagem";
         return "sem preço";
     }
 

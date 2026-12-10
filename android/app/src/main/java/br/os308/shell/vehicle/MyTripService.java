@@ -251,6 +251,23 @@ public final class MyTripService {
         return lastFuelPrice != null && lastFuelPrice >= 0.5 && lastFuelPrice <= 30 ? lastFuelPrice : DEFAULT_PRICE;
     }
 
+    /**
+     * Preço para viagens NOVAS (spec 14: padrão = "sem preço"): o definido pelo usuário, senão o do último abastecimento com preço,
+     * senão null. NÃO existe preço padrão inventado aqui; {@link #pricePerL} (com o padrão editável) segue só para exibir em Configurações.
+     */
+    public synchronized Double tripPrice(Double lastFuelPrice) {
+        double v = prefs == null ? 0 : parse(prefs.getString(KEY_PRICE, ""));
+        if (v >= 0.5 && v <= 30) return v;
+        return lastFuelPrice != null && lastFuelPrice >= 0.5 && lastFuelPrice <= 30 ? lastFuelPrice : null;
+    }
+
+    /** Origem de {@link #tripPrice}: "usuario", "abastecimento" ou "" (sem preço). */
+    public synchronized String tripPriceSource(Double lastFuelPrice) {
+        double v = prefs == null ? 0 : parse(prefs.getString(KEY_PRICE, ""));
+        if (v >= 0.5 && v <= 30) return "usuario";
+        return lastFuelPrice != null && lastFuelPrice >= 0.5 && lastFuelPrice <= 30 ? "abastecimento" : "";
+    }
+
     /** "usuario" | "abastecimento" | "padrao". */
     public synchronized String priceSource(Double lastFuelPrice) {
         double v = prefs == null ? 0 : parse(prefs.getString(KEY_PRICE, ""));
@@ -314,8 +331,9 @@ public final class MyTripService {
                 }
             }
         }
-        r.setPrice(pricePerL(lastFuelPrice), priceSource(lastFuelPrice));
+        r.setPrice(tripPrice(lastFuelPrice), tripPriceSource(lastFuelPrice));   // CALC 4: sem preço do usuário/abastecimento = sem preço (custo "—")
         r.setFuelModel(fuelMethod, fuelParams);
+        r.setEngineRpm(est.engineRpm());       // RPM real do tick (null = sem leitura viva): início/retomada por motor ligado
         r.setRetainedKmh(est.retainedKmh());   // velocidade CAN retida do tick (contabilidade separada; null = nenhuma)
         r.feed(now, mono, speed, sim, acc, est.distKm(), est.fuelL(), est.baseKm(), est.fuelKnownMs(), est.fuelZeroMs(), raise, speedSrc);
     }

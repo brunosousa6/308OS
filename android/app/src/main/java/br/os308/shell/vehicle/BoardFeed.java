@@ -81,6 +81,7 @@ public final class BoardFeed {
         model.setDisplacementL(displacementL(p));
         model.setFuelEthanolPct((double) p.getInt(KEY_FUEL, fuelGasoline()));
         model.setVeFactor(veFactor(p));
+        model.setCalibVersion(CalibrationLedger.version(p));
     }
 
     private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter", KEY_NWD = "nwd_trip_last";
@@ -156,6 +157,8 @@ public final class BoardFeed {
 
     /** Aplica o fator de calibração da VE (null = volta a 1,0). Só grava valor dentro da faixa do perfil. */
     public void applyVeFactor(br.os308.shell.core.Prefs p, Double factor) {
+        // coeficiente versionado: só estimativas FUTURAS usam o fator novo; os litros já gravados nas viagens não mudam
+        CalibrationLedger.append(p, System.currentTimeMillis(), factor, fuelLog == null ? 0 : fuelLog.calibration().validIntervals);
         p.putString(KEY_VE_FACTOR, factor == null ? "" : String.format(java.util.Locale.US, "%.3f", factor));
         applyEngine(p);
     }

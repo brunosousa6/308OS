@@ -43,7 +43,14 @@ public final class TripDbSchema {
         {"civil_jumps", "INTEGER NOT NULL DEFAULT 0"},
         {"retained_ms", "INTEGER NOT NULL DEFAULT 0"},
         {"retained_km", "REAL NOT NULL DEFAULT 0"},
-        {"retained_stopped_ms", "INTEGER NOT NULL DEFAULT 0"}};
+        {"retained_stopped_ms", "INTEGER NOT NULL DEFAULT 0"},
+        // Motor de viagens (CALC 4, 2026-12-10): defaults = "sem esta contabilidade" (priced_* = -1 mantém a fórmula antiga de custo)
+        {"engine_ms", "INTEGER NOT NULL DEFAULT 0"},
+        {"engine_on", "INTEGER NOT NULL DEFAULT 0"},
+        {"start_basis", "TEXT NOT NULL DEFAULT ''"},
+        {"priced_l", "REAL NOT NULL DEFAULT -1"},
+        {"priced_brl", "REAL NOT NULL DEFAULT -1"},
+        {"price_changes", "INTEGER NOT NULL DEFAULT 0"}};
 
     /**
      * Colunas que a LEITURA pode pedir dadas as que existem em {@code trips}: v1 (piso) + as aditivas presentes, na ordem do
@@ -166,6 +173,12 @@ public final class TripDbSchema {
         m.put("retained_ms", t.retainedMs);
         m.put("retained_km", t.retainedKm);
         m.put("retained_stopped_ms", t.retainedStoppedMs);
+        m.put("engine_ms", t.engineMs);
+        m.put("engine_on", t.engineOn ? 1L : 0L);
+        m.put("start_basis", t.startBasis == null ? "" : t.startBasis);
+        m.put("priced_l", t.pricedL);
+        m.put("priced_brl", t.pricedBrl);
+        m.put("price_changes", (long) t.priceChanges);
         return m;
     }
 
@@ -224,6 +237,14 @@ public final class TripDbSchema {
         t.retainedMs = l(m.get("retained_ms"));
         t.retainedKm = d(m.get("retained_km"));
         t.retainedStoppedMs = l(m.get("retained_stopped_ms"));
+        // CALC 4: coluna ausente/nula = sem a contabilidade (pricedL -1), nunca 0 (0 seria "viagem v4 sem litros com preço")
+        t.engineMs = l(m.get("engine_ms"));
+        t.engineOn = l(m.get("engine_on")) != 0;
+        String sb = (String) m.get("start_basis");
+        t.startBasis = sb == null ? "" : sb;
+        t.pricedL = m.get("priced_l") instanceof Number ? d(m.get("priced_l")) : -1;
+        t.pricedBrl = m.get("priced_brl") instanceof Number ? d(m.get("priced_brl")) : -1;
+        t.priceChanges = (int) l(m.get("price_changes"));
         return t;
     }
 

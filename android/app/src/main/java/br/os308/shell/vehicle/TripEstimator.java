@@ -44,6 +44,8 @@ public final class TripEstimator {
     private Double retainedKmh;
     /** % de etanol lido pelo OBD (PID 52); null = premissa de gasolina. */
     private Double ethanolPct;
+    /** Rotação REAL e atual do tick (rpm); null = desconhecida/vencida/simulada. Só entrada do gravador de viagens: não integra nada aqui. */
+    private Double engineRpm;
 
     public void setEthanolPct(Double pct) { ethanolPct = pct; }
 
@@ -113,6 +115,12 @@ public final class TripEstimator {
         }
         if (sim) simulated = true;
     }
+
+    /** Informa a rotação real e atual do tick (null = sem leitura viva); o {@code MyTripRecorder} decide início/retomada por ela. */
+    public void setEngineRpm(Double rpm) { engineRpm = rpm == null || rpm.isNaN() || rpm.isInfinite() || rpm < 0 ? null : rpm; }
+
+    /** Rotação real e atual do tick, ou null. */
+    public Double engineRpm() { return engineRpm; }
 
     /** Informa a velocidade retida do próximo/atual tick (só a contabilidade separada da viagem a lê). */
     public void setRetainedKmh(Double kmh) { retainedKmh = kmh; }

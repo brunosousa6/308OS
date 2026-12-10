@@ -30,6 +30,13 @@ public final class MyTripRecorder {
     public static final long MIN_MOVING_MS = 30_000, CHECKPOINT_MS = 15_000, IGN_OFF_CONFIRM_MS = 3_000, ACC_FRESH_MS = 10_000,
             MAX_DT_MS = 600_000, MAX_STEP_MS = TripEstimator.MAX_GAP_MS, RESUME_MS = 180_000, IGN_MAX_IDLE_MS = 6L * 3_600_000,
             DEFAULT_IDLE_TIMEOUT_MS = 30L * 60_000, NO_ACC_MOVE_MS = 30_000, IGN_OFF_NO_SPEED_MS = 60_000, RAISE_FRESH_MS = 5_000;
+    /**
+     * Motor de viagens (CALC 4): RPM real >= {@link #ENGINE_ON_RPM} por {@link #ENGINE_DEBOUNCE_MS} = motor ligado (início da viagem).
+     * 1..399 rpm (partida) não conta. RPM sem leitura há mais de {@link #ENGINE_FRESH_MS} = desconhecida (comportamento antigo).
+     * Limiar e debounce são premissas de projeto, NÃO VERIFICADAS no carro.
+     */
+    public static final double ENGINE_ON_RPM = 400;
+    public static final long ENGINE_DEBOUNCE_MS = 2_000, ENGINE_FRESH_MS = 10_000, ENGINE_RESUME_MS = 90_000;
     /** Mudança do horário civil (hora do carro/GPS/NTP) acima disto entre dois ticks conta como "relógio civil alterado". */
     public static final long CIVIL_JUMP_MS = 5_000;
 
@@ -72,6 +79,13 @@ public final class MyTripRecorder {
     private long noAccEvidenceMs = Long.MIN_VALUE / 2;
     /** Velocidade CAN retida do próximo feed (consumida e zerada por ele). */
     private Double retainedNow;
+    /** RPM real do próximo feed (consumida e zerada por ele); null = sem leitura viva. */
+    private Double rpmNow;
+    private long engRawSince = -1, lastRpmMs = Long.MIN_VALUE / 2;
+    /** Motor ligado (RPM >= limiar com debounce) e RPM conhecida (lida há <= ENGINE_FRESH_MS) neste tick. */
+    private boolean engineOnNow, engineKnownNow;
+    /** Preço vigente no tick anterior (para contar mudanças de preço dentro da viagem). */
+    private Double trackedPrice;
     private double segKm, segFuel, segBase;
     private long segStart;
     private int segIdx;
@@ -93,6 +107,12 @@ public final class MyTripRecorder {
 
     /** Preço e sua origem ("usuario", "abastecimento" ou "padrao"), gravados na viagem ao fechar. */
     public void setPrice(Double p, String src) { price = p; priceSrc = p == null || src == null ? "" : src; }
+
+    /** RPM real e atual do PRÓXIMO {@link #feed} (null = sem leitura viva): início por motor, retomada e acessório; consumida pelo feed. */
+    public synchronized void setEngineRpm(Double rpm) { rpmNow = rpm; }
+
+    /** Motor ligado comprovado (RPM real com debounce) no último tick. */
+    public synchronized boolean engineOn() { return engineOnNow; }
 
     /**
      * Velocidade CAN RETIDA (km/h; sem nova observação, idade <= 30 s, nenhuma fonte fresca) do PRÓXIMO {@link #feed}; null = nenhuma.
@@ -150,6 +170,8 @@ public final class MyTripRecorder {
         final long now = monoNow;
         final Double ret = speed == null ? retainedNow : null;
         retainedNow = null;
+        final Double rpm = rpmNow;
+        rpmNow = null;
         long newOffset = wallNow - monoNow;
         if (offsetKnown && Math.abs(newOffset - offset) > CIVIL_JUMP_MS && open && t != null) {
             t.civilJumps++;
@@ -165,7 +187,14 @@ public final class MyTripRecorder {
             hasPrev = false;   // o dado simulado não entra nem fecha: só interrompe a integração
             return;
         }
-        if (orphans != null) resolveOrphans(now, acc);
+        updateEngine(now, rpm);
+        if (orphans != null) {
+            resolveOrphans(now, acc, speed);
+            if (orphans != null) {   // retomada à espera da RPM (motor ligado no último checkpoint): nada abre nem fecha ainda
+                lastTick = now;
+                return;
+            }
+        }
         long dt = lastTick < 0 ? 0 : now - lastTick;
         if (lastTick >= 0 && dt < 0) {   // relógio andou para trás (sem RTC): só ressincroniza
             lastTick = now;
@@ -191,13 +220,23 @@ public final class MyTripRecorder {
         boolean justOpened = false;
         if (!open) {
             boolean start = false, noIgn = false;
-            if (Boolean.TRUE.equals(acc) || (acc == null && moving)) {
+            String basis = MyTrip.START_ACC;
+            if (engineOnNow && !Boolean.FALSE.equals(acc)) {
+                // motor ligado comprovado (RPM real com debounce): é o início do consumo, com ou sem ACC conhecida
                 start = true;
                 noIgn = acc == null;
+                basis = MyTrip.START_ENGINE;
+            } else if (Boolean.TRUE.equals(acc) && engineKnownNow && !moving) {
+                // ACC ligada com RPM lida e sem motor: sessão acessória (rádio, vidros). Não é viagem nem consumo; espera a partida
+                noAccMoveMs = 0;
+            } else if (Boolean.TRUE.equals(acc) || (acc == null && moving)) {
+                start = true;
+                noIgn = acc == null;
+                basis = acc == null ? MyTrip.START_SPEED : MyTrip.START_ACC;
             } else if (Boolean.FALSE.equals(acc) && moving) {
                 noAccMoveMs += Math.max(0, Math.min(dt, MAX_STEP_MS));
                 noAccEvidenceMs = now;
-                if (noAccMoveMs >= NO_ACC_MOVE_MS) { start = true; noIgn = true; }
+                if (noAccMoveMs >= NO_ACC_MOVE_MS) { start = true; noIgn = true; basis = MyTrip.START_SPEED; }
             } else if (Boolean.FALSE.equals(acc) && speed == null && !(ret != null && ret <= MOVING_KMH)
                     && now - noAccEvidenceMs <= NO_ACC_MOVE_MS) {
                 // ausência de velocidade (ou retida não-zero) NÃO é "parado": segura o acúmulo, sem somar, enquanto a última
@@ -207,6 +246,7 @@ public final class MyTripRecorder {
             }
             if (start) {
                 openTrip(now, noIgn, acc);
+                t.startBasis = basis;
                 justOpened = true;
             }
         }
@@ -220,8 +260,16 @@ public final class MyTripRecorder {
                 movingMark = snapshot(lastTick);   // 1x por parada (não por frame)
                 movingMarkAt = lastMovingMs;
             }
+            if (!justOpened && accessoryOnly(speed)) {
+                discardArmed();   // viagem "armada" pela ACC e o motor nunca ligou: era só a sessão acessória
+                lastTick = now;
+                return;
+            }
             if (!justOpened) account(now, dt, speed, ret, acc, cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
-            else markBase(cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
+            else {
+                markBase(cumKm, cumFuelL, cumBaseKm, cumKnownMs, cumZeroMs);
+                trackedPrice = price;
+            }
             if (speed != null) t.lastSpeed = speed;
             if (raiseTrip != null) observeRaise(now, raiseTrip);
             if (checkEnd(now, speed, acc)) {
@@ -261,6 +309,43 @@ public final class MyTripRecorder {
 
     // ---- internos
 
+    /** Atualiza o estado do motor com a RPM do tick (null = sem leitura viva; vale a última por {@link #ENGINE_FRESH_MS}). */
+    private void updateEngine(long now, Double rpm) {
+        if (rpm != null) {
+            lastRpmMs = now;
+            if (rpm >= ENGINE_ON_RPM) {
+                if (engRawSince < 0) engRawSince = now;
+                engineOnNow = now - engRawSince >= ENGINE_DEBOUNCE_MS;
+            } else {   // 0..399: parado ou partida; só RPM sustentada acima do limiar conta como motor ligado
+                engRawSince = -1;
+                engineOnNow = false;
+            }
+        } else if (now - lastRpmMs > ENGINE_FRESH_MS) {
+            engRawSince = -1;
+            engineOnNow = false;
+        }
+        engineKnownNow = now - lastRpmMs <= ENGINE_FRESH_MS;
+    }
+
+    /** Viagem aberta só pela ACC (v4) com a RPM lida e o motor nunca ligado, parada e sem consumo: sessão acessória, não consumo. */
+    private boolean accessoryOnly(Double speed) {
+        return t != null && t.v4() && MyTrip.START_ACC.equals(t.startBasis) && engineKnownNow && !engineOnNow && engRawSince < 0
+                && t.engineMs == 0 && !sentOnce && t.distKm < 0.05 && t.obdFuelL <= 0 && !(speed != null && speed > MOVING_KMH);
+    }
+
+    private void discardArmed() {
+        open = false;
+        persisted = false;
+        t = null;
+        hasPrev = false;
+        accFalseSince = -1;
+        noAccMoveMs = 0;
+        pending.clear();
+        all.clear();
+        movingMark = null;
+        movingMarkAt = Long.MIN_VALUE;
+    }
+
     private void openTrip(long now, boolean noIgn, Boolean acc) {
         open = true;
         persisted = false;
@@ -275,6 +360,9 @@ public final class MyTripRecorder {
         t.calcVersion = MyTrip.CALC_VERSION;
         t.quality = MyTrip.QUALITY_V2;
         t.startedWithoutIgnition = noIgn;
+        t.pricedL = 0;      // CALC 4: contabilidade de custo por tick (v3/legado = -1)
+        t.pricedBrl = 0;
+        trackedPrice = price;
         t.ignitionSeen = Boolean.TRUE.equals(acc);
         resetCounters();
         lastMovingMs = now;
@@ -314,6 +402,11 @@ public final class MyTripRecorder {
     }
 
     private void account(long now, long dt, Double speed, Double ret, Boolean acc, double cumKm, double cumFuelL, double cumBaseKm, long cumKnown, long cumZero) {
+        if (t.pricedL >= 0 && !java.util.Objects.equals(price, trackedPrice)) {   // o preço vigente mudou no meio da viagem
+            t.priceChanges++;
+            trackedPrice = price;
+        }
+        if (engineOnNow && dt > 0 && dt <= MAX_STEP_MS) t.engineMs += dt;
         if (dt > 0) {
             if (t.fuelGapMs >= 0) {   // registro legado retomado não ganha contabilidade parcial (continua "legado")
                 long dKnown = 0, dZero = 0;
@@ -348,12 +441,19 @@ public final class MyTripRecorder {
         if (speed != null && speed > MOVING_KMH) {
             lastMovingMs = now;
             tailStopped = tailGap = 0;
+        } else if (engineOnNow && t.v4()) {   // motor ligado em marcha lenta também é atividade: o timeout não descarta o consumo parado
+            lastMovingMs = now;
+            tailStopped = tailGap = 0;
         }
         if (hasPrev && cumKm >= prevKm && cumFuelL >= prevFuel && cumBaseKm >= prevBase) {
             double dk = cumKm - prevKm, df = cumFuelL - prevFuel, db = cumBaseKm - prevBase;
             t.distKm += dk;
             t.obdFuelL += df;
             t.obdFuelKm += db;
+            if (t.pricedL >= 0 && df > 0 && price != null) {   // custo por tick: litro com preço vigente; sem preço fica de fora (custo null)
+                t.pricedL += df;
+                t.pricedBrl += df * price;
+            }
             if (t.fuelGapKm >= 0) t.fuelGapKm += Math.max(0, dk - db);   // distância SEM combustível (separada da lacuna de velocidade)
             segKm += dk; segFuel += df; segBase += db;
             if (segKm >= SEG_KM) closeSegment(now);
@@ -409,7 +509,12 @@ public final class MyTripRecorder {
         return false;
     }
 
-    private boolean worthKeeping() { return t.distKm >= 0.2 || t.movingMs >= MIN_MOVING_MS; }
+    private boolean worthKeeping() { return t.distKm >= 0.2 || t.movingMs >= MIN_MOVING_MS || idleWorth(t); }
+
+    /** CALC 4: marcha lenta com combustível estimado (>= 0,01 L em >= 60 s conhecidos) vale guardar mesmo sem km: zero km não é zero consumo. */
+    private static boolean idleWorth(MyTrip x) {
+        return x.v4() && x.obdFuelL >= MyTrip.MIN_IDLE_L && x.fuelKnownMs >= MyTrip.MIN_IDLE_KNOWN_MS;
+    }
 
     private void checkpointIfDue(long now, boolean force) {
         if (!worthKeeping()) return;
@@ -456,8 +561,15 @@ public final class MyTripRecorder {
             s.raiseObdKm += best.obdBaseKm;
             s.raiseTrip = best == b ? "B" : "A";
         }
-        s.pricePerL = price;
-        s.priceSrc = priceSrc;
+        s.engineOn = engineOnNow;
+        if (s.v4()) {
+            // sem mudança de preço: o próprio preço (exato, sem deriva de ponto flutuante); com mudança: médio ponderado pelos litros
+            s.pricePerL = s.priceChanges == 0 || s.pricedL <= 0 ? price : Double.valueOf(s.pricedBrl / s.pricedL);
+            s.priceSrc = s.priceChanges > 0 ? "misto" : priceSrc;
+        } else {
+            s.pricePerL = price;
+            s.priceSrc = priceSrc;
+        }
         s.endMs = 0;
         s.closed = false;
         return s;
@@ -471,7 +583,7 @@ public final class MyTripRecorder {
         if (segKm >= 0.2) closeSegment(endMs);
         MyTrip s = base != null ? base : snapshot(endMs);
         if (base != null) {
-            s.pricePerL = price; s.priceSrc = priceSrc;
+            if (!s.v4()) { s.pricePerL = price; s.priceSrc = priceSrc; }
             s.civilJumps = t.civilJumps; s.speedSrc = t.speedSrc; s.ignitionSeen = t.ignitionSeen;
             s.resumes = t.resumes; s.fuelMethod = t.fuelMethod; s.fuelParams = t.fuelParams;
         }
@@ -493,7 +605,7 @@ public final class MyTripRecorder {
     }
 
     private void finalizeClose(MyTrip s, boolean wasPersisted) {
-        if (s.totalKm() < MIN_KM || (s.movingMs >= 0 && s.movingMs < MIN_MOVING_MS && s.distKm < 1.0)) {
+        if (!idleWorth(s) && (s.totalKm() < MIN_KM || (s.movingMs >= 0 && s.movingMs < MIN_MOVING_MS && s.distKm < 1.0))) {
             if (wasPersisted) repo.delete(s.id);   // curta demais para ser viagem
             lastClosed = null;
             return;
@@ -505,15 +617,24 @@ public final class MyTripRecorder {
 
     // ---- órfãs (queda de energia)
 
-    private void resolveOrphans(long now, Boolean acc) {
+    private void resolveOrphans(long now, Boolean acc, Double speed) {
         List<MyTrip> list = orphans;
-        orphans = null;
         boolean planned = plannedRestart;
+        MyTrip last = list.get(list.size() - 1);
+        // CALC 4: a mais recente tinha o motor ligado no checkpoint (marcha lenta, fila). Retoma se o motor está ligado AGORA; se a RPM
+        // ainda não chegou (OBD conectando), espera até ENGINE_RESUME_MS do checkpoint; RPM conhecida abaixo do limiar = nova ignição.
+        boolean engineResume = false;
+        if (!canResume(last, civil(now), acc, planned) && engineCandidate(last, civil(now), acc)) {
+            // carro andando (> START_KMH) com a órfã de motor ligado = a mesma viagem; só espera a RPM com o carro parado (senão os km se perdem)
+            if (engRawSince >= 0 || (speed != null && speed > START_KMH)) engineResume = true;
+            else if (!engineKnownNow) return;   // adia: orphans e plannedRestart ficam como estão
+        }
+        orphans = null;
         plannedRestart = false;
         for (int i = 0; i < list.size(); i++) {
             MyTrip o = list.get(i);
             boolean newest = i == list.size() - 1;
-            if (newest && canResume(o, civil(now), acc, planned)) {
+            if (newest && (engineResume || canResume(o, civil(now), acc, planned))) {
                 resume(o, now);
             } else {
                 o.closed = true;
@@ -539,6 +660,11 @@ public final class MyTripRecorder {
         if (Boolean.FALSE.equals(acc) || now < o.checkpointMs) return false;
         if (planned) return now - o.checkpointMs <= PLANNED_RESUME_MS;
         return now - o.checkpointMs <= RESUME_MS && o.lastSpeed > START_KMH;
+    }
+
+    /** Órfã v4 com motor ligado no checkpoint, recente e sem ACC falsa: candidata à retomada por motor ligado. */
+    static boolean engineCandidate(MyTrip o, long civilNow, Boolean acc) {
+        return o.v4() && o.engineOn && !Boolean.FALSE.equals(acc) && civilNow >= o.checkpointMs && civilNow - o.checkpointMs <= ENGINE_RESUME_MS;
     }
 
     /** Janela de retomada após reinício planejado (atualização do app). */
@@ -585,6 +711,7 @@ public final class MyTripRecorder {
         }
         tripOffset = offset;
         openMono = now;
+        trackedPrice = price;
         segIdx = repo.segments(o.id).size();
         lastMovingMs = now;
         lastCheckpoint = now;

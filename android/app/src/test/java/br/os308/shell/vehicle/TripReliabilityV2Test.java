@@ -197,7 +197,7 @@ public class TripReliabilityV2Test {
         assertEquals("100", r.get(h.indexOf("cobertura_temporal_pct")));
         assertEquals("distancia_registrada", r.get(h.indexOf("base_media_velocidade")));
         assertEquals("2", r.get(h.indexOf("esquema_csv")));
-        assertEquals("3", r.get(h.indexOf("versao_calculo")));
+        assertEquals(String.valueOf(MyTrip.CALC_VERSION), r.get(h.indexOf("versao_calculo")));
     }
 
     @Test

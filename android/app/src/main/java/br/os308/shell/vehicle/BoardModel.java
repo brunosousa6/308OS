@@ -384,12 +384,13 @@ public final class BoardModel {
         Reading rpmNow = r[Metric.RPM.ordinal()];
         // motor parado COMPROVADO: rotação real, atual e < 1 rpm (ACC ligada sozinha não prova nada)
         boolean engineOff = rpmNow.state == State.LIVE && rpmNow.value != null && rpmNow.value < 1.0 && !rpmNow.isSimulated();
+        trip.setEngineRpm(rpmNow.state == State.LIVE && !rpmNow.isSimulated() ? rpmNow.value : null);   // entrada do gravador (início por motor)
         trip.setRetainedKmh(speedLive == null ? retainedCanSpeed(srcs, nowMs) : null);   // só para a contabilidade separada da viagem
         trip.feed(monoMs, speedLive, maf, simFlag, cutoff, engineOff);
         fuelMethodTag = fn == null ? null : fn.sdBased ? "map_sd" : "maf";
-        fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s",
+        fuelParamsText = fn == null ? null : String.format(java.util.Locale.US, "ve=%.2f;fator=%.2f;afr=%.1f;etanol=%s;calib=%d",
                 effectiveVe(), veFactor, VehicleProfile.get().fuelAfr(fn.ethanol == null ? 0.0 : fn.ethanol),
-                fn.ethanol == null ? "premissa" : String.format(java.util.Locale.US, "%.0f", fn.ethanol));
+                fn.ethanol == null ? "premissa" : String.format(java.util.Locale.US, "%.0f", fn.ethanol), calibVersion);
         recorder.feed(nowMs, monoMs, speedLive, maf, fn == null ? null : fn.ethanol, simFlag, cutoff, speedSrc(speed), realAcc(srcs));
         trackOdometer(srcs, nowMs);
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
@@ -502,6 +503,11 @@ public final class BoardModel {
     public void setVeFactor(double f) { veFactor = Double.isNaN(f) || f < 0.5 || f > 1.5 ? 1.0 : f; }
 
     public double veFactor() { return veFactor; }
+
+    /** Versão do coeficiente de calibração ({@link CalibrationLedger}); vai em {@code fuelParams} de cada viagem. 0 = nunca calibrado. */
+    private int calibVersion;
+
+    public void setCalibVersion(int v) { calibVersion = Math.max(0, v); }
 
     /** VE efetiva usada na estimativa por MAP = VE base do perfil x fator de calibração. */
     public double effectiveVe() { return VehicleProfile.get().num("speed_density.ve_base") * veFactor; }
