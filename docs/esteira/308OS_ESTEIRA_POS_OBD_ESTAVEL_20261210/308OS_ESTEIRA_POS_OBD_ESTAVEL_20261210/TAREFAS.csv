@@ -1,0 +1,18 @@
+ID;Prioridade;Onda;Executor;Modelo;Esforco;Estado_inicial;Dependencia;Aceite
+C00;P0;0;Claude ou Haiku;Haiku;Low;TODO;nenhuma;HEAD worktree CI e backups inventariados
+C01;P0;0;Claude;Sonnet;Medium;TODO;C00;CI Python Android PowerShell verde e vc coerente
+C02;P0;1;Claude;Sonnet;Medium;TODO;C01;bug 499126h reproduzido e corrigido com testes de relogios
+C03;P0;1;Agente Claude;Sonnet;Medium;TODO;C01;matriz bitmap dos PIDs e estados sem novos comandos
+C04;P1;1;Agente Claude;Haiku;Low;TODO;C03;taxa N sobre M e diagnostico claro
+C05;P1;2;Claude;Sonnet;Medium;TODO;C02 C03;consumo MAP_SD estimado e perfil revisado
+C06;P1;2;Claude;Sonnet;Medium;TODO;C02;viagens ACC reboot e SQLite testados
+C07;P1;3;Agente Claude;Sonnet;Medium;TODO;C01;Raise passivo Trip A B sem TX
+C08;P1;3;Agente Claude;Haiku;Low;TODO;C07;CAN profile consulta sem escrita
+C09;P1;4;Claude;Sonnet;Medium;TODO;C01;audio NWD e volante com comandos perigosos bloqueados
+C10;P1;4;Agente Claude;Sonnet;Medium;TODO;C02 C03 C05;UI 1024x600 sem erros de fonte ou idade
+C11;P2;4;Agente Claude;Haiku;Low;TODO;C10;mapa ausente e importacao protegida
+C12;P0;5;Claude;Sonnet;Medium;TODO;C01 C02 C03 C05 C06 C07 C09 C10;APK vc35 ou maior medido e receita 0.5 gerada
+C13;P0;5;Claude;Sonnet;Medium;TODO;C12;system img ext4 hashes allowlist controles negativos
+C14;P0;5;Claude revisao;Opus;High;TODO;C13;OTA assinado e recuperacao explicitamente bloqueada se nao provada
+C15;P0;6;Claude;Sonnet;Medium;TODO;C13 C14;USB hashes manifesto e backups externos
+C16;P0;6;Agente Claude;Haiku;Low;TODO;C15;PROGRESSO NEXT_TASK e push dos arquivos versionaveis

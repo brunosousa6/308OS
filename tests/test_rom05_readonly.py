@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 J = ROOT / "android/app/src/main/java/br/os308/shell"
 NOVOS = ["core/RomFeatures.java", "core/RomInfo.java", "screens/RomScreen.java", "vehicle/ObdPipeline.java",
-         "vehicle/SystemObserver.java", "vehicle/NwdSystemState.java", "vehicle/CanProfile.java"]
+         "vehicle/SystemObserver.java", "vehicle/NwdSystemState.java"]
 PROIBIDO = re.compile(r"sendBroadcast|sendOrderedBroadcast|startService|bindService|startActivity|\.transact\(|Settings\.\w+\.put|"
                       r"getOutputStream|FileOutputStream|FileWriter|Runtime\.getRuntime|ProcessBuilder|setprop|createRfcomm|createBond|"
                       r"\.insert\(|\.update\(|\.delete\(|/dev/|i2c-")
@@ -38,6 +38,16 @@ class SoLeitura(unittest.TestCase):
         self.assertEqual(6, len(travados), travados)
         for k in travados:
             self.assertEqual("off", d["features"].get(k), k)
+
+    def test_lista_de_classes_novas_existe(self):
+        faltando = [n for n in NOVOS if not (J / n).is_file()]
+        self.assertEqual([], faltando, "classe listada como nova da ROM 0.5 não existe no fonte")
+
+    def test_receita_05_exige_vc35(self):
+        src = (ROOT / "rom/make_recipe_05.py").read_text(encoding="utf-8")
+        m = re.search(r"^MIN_VC = (\d+)", src, re.M)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(int(m.group(1)), 35)
 
     def test_padroes_detectam_o_que_proibem(self):
         for ruim in ("c.sendBroadcast(i)", "Settings.System.putInt(r,k,1)", "b.transact(1,p,r,0)", 'new File("/dev/ttyS3")'):

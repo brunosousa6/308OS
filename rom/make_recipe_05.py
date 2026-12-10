@@ -18,7 +18,7 @@ import apk_measure  # noqa: E402
 
 ORIG_SHA = "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
 SIGNER = "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681"   # o mesmo instalado na central (vc33)
-MIN_VC = 34   # precisa passar da vc33 instalada; a 0.5 final usa vc35+
+MIN_VC = 35   # a 0.5 final exige vc35+ (vc33 instalada pela 0.4; vc34 é só fonte intermediária)
 FLAGS = "rom/overlay/308os_rom_features.json"
 FLAGS_DST = "system/etc/308os_rom_features.json"
 

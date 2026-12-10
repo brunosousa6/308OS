@@ -1,0 +1,96 @@
+{
+  "package": "308OS_ESTEIRA_POS_OBD_ESTAVEL_20261210",
+  "description": "Instrucoes, testes e gates; nenhuma ROM binaria",
+  "files": [
+    {
+      "path": "00_PROMPT_MESTRE_CLAUDE.md",
+      "sha256": "c2d21283b0ee1eaaaff024f57b860363517b26d08fc78cbdd612d3ca8cc9fa3a",
+      "bytes": 6981
+    },
+    {
+      "path": "01_AUDITORIA_FOTOS_E_GITHUB.md",
+      "sha256": "cea9b368c2828ade4814522430c932fabc0c1fd5902b9734f291ae262fee864c",
+      "bytes": 5723
+    },
+    {
+      "path": "02_BACKLOG_ONDAS_E_CRITERIOS.md",
+      "sha256": "361611fdd01937311b55c5384a3567eb4c7a93c9bad411831b0f9cec01950f67",
+      "bytes": 5586
+    },
+    {
+      "path": "03_OBD_E_CATALOGO_DE_PIDS.md",
+      "sha256": "66c9db3f3fc2416603110bdc51a9a8086d48bd72fbf1dd2e1bbe45345aaa8ebb",
+      "bytes": 5826
+    },
+    {
+      "path": "04_RELOGIOS_VIAGENS_CONSUMO.md",
+      "sha256": "7930c4208bb4f862ebbfeadd4b553ed3fb48580356f568385d16f358cd6b2f49",
+      "bytes": 4994
+    },
+    {
+      "path": "05_RAISE_AUDIO_UI.md",
+      "sha256": "6b70faef38bb5537353dc078328f25730d932ad62f0dc2d1cc1ebde0bda69a2e",
+      "bytes": 5156
+    },
+    {
+      "path": "06_ROM_05_BUILD_OTA_E_RECUPERACAO.md",
+      "sha256": "49977a4ed5164c12b057a186935c69c060c6dd463e6c3a8a869484fd654c1d6f",
+      "bytes": 4332
+    },
+    {
+      "path": "07_AGENTES_MODELOS_SKILLS.md",
+      "sha256": "26e5b08cc4aa62cac95063616f605a597dc49f9da852b43453aa196779e96056",
+      "bytes": 3585
+    },
+    {
+      "path": "08_TESTES_E_GATE_RELEASE.md",
+      "sha256": "659e3b622ad6f93cef7d7c3e3f3ec684d7d6a518f40ea31d5e76ab35ca156c3f",
+      "bytes": 3974
+    },
+    {
+      "path": "09_CAMPO_PROXIMA_VISITA.md",
+      "sha256": "80da8bffacc237d0fa9a429d17ea830b345d2b233c1b4a65949afcc20c10a105",
+      "bytes": 2848
+    },
+    {
+      "path": "LEIA_PRIMEIRO.md",
+      "sha256": "b92dc59d77c1d04ac098cfbfc5ea4edb39b0b9075ffa7646f57debdaf59f59db",
+      "bytes": 3932
+    },
+    {
+      "path": "TAREFAS.csv",
+      "sha256": "15c8e55df6b43c2073c87108b3627855539dd6614bbe657bbe06e47eccd0bd32",
+      "bytes": 1597
+    },
+    {
+      "path": "TESTES_DO_PACOTE.md",
+      "sha256": "248e96bb788b89d53f1e8b23866c15df61e7a3dd4eb0f3656f77e2de20a1d489",
+      "bytes": 890
+    },
+    {
+      "path": "modelos/NEXT_TASK_TEMPLATE.md",
+      "sha256": "5b1a18cbbd1d5ebfcc4019e0e378169a8b1f9194e1a84023d689bffced08f63b",
+      "bytes": 468
+    },
+    {
+      "path": "modelos/RESUMO_FINAL_TEMPLATE.md",
+      "sha256": "06dde55033d4ef206481dd2e78208580f93f590bf81cceed10f968096c106c6c",
+      "bytes": 1000
+    },
+    {
+      "path": "modelos/gates_template.json",
+      "sha256": "7bcc23082785c9a217de936ddffa722e3e6f8cfd2f0f739bf7ed20126f653610",
+      "bytes": 1051
+    },
+    {
+      "path": "scripts/check_gates.py",
+      "sha256": "ee262c35435b271548d9f5137bcc36a44a906c35ac4ed49616be3791cb4b9a36",
+      "bytes": 2832
+    },
+    {
+      "path": "scripts/test_check_gates.py",
+      "sha256": "f0cff157ef78f1d135ae6f20423eb3dfc47c11ce603520dfc4c2de7c57f98455",
+      "bytes": 1671
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "308os-pos-obd-gates-1",
+  "base_publica": "c68776cc03866247fd56768775f1b0fba1f539be",
+  "release": "ROM 0.5",
+  "notice": "MODELO; NENHUM GATE APROVADO; NENHUM FLASH AUTORIZADO",
+  "gates": [
+    {"id":"G00","status":"PENDENTE","evidence":""},
+    {"id":"G01","status":"PENDENTE","evidence":""},
+    {"id":"G02","status":"PENDENTE","evidence":""},
+    {"id":"G03","status":"PENDENTE","evidence":""},
+    {"id":"G04","status":"PENDENTE","evidence":""},
+    {"id":"G05","status":"PENDENTE","evidence":""},
+    {"id":"G06","status":"PENDENTE","evidence":""},
+    {"id":"G07","status":"PENDENTE","evidence":""},
+    {"id":"G08","status":"PENDENTE","evidence":""},
+    {"id":"G09","status":"PENDENTE","evidence":""},
+    {"id":"G10","status":"PENDENTE","evidence":""},
+    {"id":"G11","status":"PENDENTE","evidence":""},
+    {"id":"G12","status":"PENDENTE","evidence":""},
+    {"id":"G13","status":"PENDENTE","evidence":""},
+    {"id":"G14","status":"BLOQUEADO_CAMPO","evidence":""},
+    {"id":"G15","status":"PENDENTE","evidence":""}
+  ]
+}
