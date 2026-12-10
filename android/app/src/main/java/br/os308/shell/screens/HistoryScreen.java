@@ -114,6 +114,8 @@ public final class HistoryScreen extends Screen {
         LinearLayout top = ui.row();
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(new View(ui.ctx()), Ui.weight(1f));
+        TextView costBtn = seg("Viagens e Custos", v -> host.show("tripcost"));
+        top.addView(costBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)), 0, 0, 8, 0));
         exportBtn = seg("Exportar CSV", v -> export());
         top.addView(exportBtn, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(48)));
         root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)));

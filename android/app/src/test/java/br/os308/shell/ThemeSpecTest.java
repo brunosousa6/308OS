@@ -217,6 +217,11 @@ public class ThemeSpecTest {
             ThemeSpec t = ThemeSpec.preset(p);
             assertNotNull(t);
             assertEquals(d.tabs, t.tabs);
+            if (ThemeSpec.PRESET_V2.equals(p)) {   // Cockpit V2 troca a paleta inteira e o layout (preset separável); abas do tema intactas
+                assertTrue(t.isCockpitV2());
+                assertTrue(ThemeSpec.parse(t.toJson()).problems.isEmpty());
+                continue;
+            }
             assertEquals(d.night.get("card"), t.night.get("card"));
             assertEquals(t.night.get("accent"), t.night.get("glow"));
             assertTrue(ThemeSpec.parse(t.toJson()).problems.isEmpty());

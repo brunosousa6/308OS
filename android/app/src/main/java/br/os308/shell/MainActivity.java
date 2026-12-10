@@ -157,14 +157,14 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         root.setBackground(new BgDrawable(pal));
         LinearLayout main = ui.col();
         topBarView = buildTopBar();
-        main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)));
+        main.addView(topBarView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(theme.isCockpitV2() ? 60 : 64)));   // V2: cabeçalho 56-62 dp
         segments = new br.os308.shell.widget.SegmentBar(this, ui);
         main.addView(segments, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 14, 0, 14, 4));
         content = new FrameLayout(this);
         content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
         main.addView(content, Ui.vweight(1));
         bottomBarView = buildBottomBar();
-        main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 0, 10, 6));
+        main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(theme.isCockpitV2() ? 68 : 64)), 10, 0, 10, 6));   // V2: dock 66-72 dp
         root.addView(main, Ui.fill());
         overlay = new FrameLayout(this);
         overlay.setBackgroundColor(0x99000000);
@@ -217,6 +217,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("history", new br.os308.shell.screens.HistoryScreen(this, ui));      // histórico de viagens + computador original (Raise)
         screens.put("tripab", new br.os308.shell.screens.TripAbScreen(this, ui));        // Trip A/B original, somente leitura
         screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
+        screens.put("tripcost", new br.os308.shell.screens.TripCostScreen(this, ui));    // Viagens e Custos: totais, gráficos, lista, CSV (UI02)
         screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         screens.put("rom", new br.os308.shell.screens.RomScreen(this, ui));              // ROM e serviços: imagem, flags, camadas do OBD, estado NWD (só leitura)
@@ -273,7 +274,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (current != null) current.onBrandChanged();
     }
 
-    private static String tabLabel(String id) {
+    private static String tabLabel(String id, boolean v2) {
+        if (v2 && "nav".equals(id)) return "Navegação";   // Cockpit V2: Início | Carro | Navegação | Mídia | Apps
         switch (id) {
             case "home": return "Início";
             case "trip": return "Carro";
@@ -316,13 +318,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         dock.addView(pill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
         dock.addView(bar, Ui.fill());
         bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol) v.post(this::placePill); });
-        for (String key : theme.tabs) {
+        for (String key : theme.dockTabs()) {   // Clássico: abas do tema; Cockpit V2: cinco destinos fixos
             LinearLayout b = ui.row();
             b.setGravity(Gravity.CENTER);
             ImageView iv = new ImageView(this);
             iv.setImageDrawable(new Icon(tabIcon(key), pal.text));
             b.addView(iv, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
-            TextView t = ui.text(tabLabel(key), 18, pal.text, false);
+            TextView t = ui.text(tabLabel(key, theme.isCockpitV2()), 18, pal.text, false);
             t.setPadding(ui.dp(10), 0, 0, 0);
             b.addView(t);
             b.setClickable(true);
@@ -349,7 +351,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     private int tabIndex(String key) {
         String t = key == null ? null : tabFor(key);
-        return t == null ? -1 : theme.tabs.indexOf(t);
+        return t == null ? -1 : theme.dockTabs().indexOf(t);
     }
 
     /** Pílula ativa com brilho (preenchimento em degradê + borda no destaque; intensidade = theme.glow). */
@@ -376,6 +378,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private String tabFor(String key) {
         if (tabItems.containsKey(key)) return key;
         if ("history".equals(key)) return tabItems.containsKey("trip") ? "trip" : null;
+        if ("tripcost".equals(key)) return tabItems.containsKey("history") ? "history" : tabItems.containsKey("trip") ? "trip" : null;
         if ("auto".equals(key)) {
             if (tabItems.containsKey("nav")) return "nav";
             return tabItems.containsKey("home") ? "home" : null;
@@ -578,7 +581,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         // BoardFeed (modelo, viagem, gráficos) é alimentado pela própria VehicleApi, independente desta Activity (pausa/Android Auto)
         // temp. externa: só o CAN a traz; vem do modelo único (fusão por sinal), nunca do snapshot cru da fonte ativa (OBD-II)
         br.os308.shell.vehicle.BoardModel.Reading ot = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.OUTSIDE);
-        outside.setText(tempText(ot.state == br.os308.shell.vehicle.BoardModel.State.LIVE && ot.value != null ? Float.valueOf(ot.value.floatValue()) : null));
+        boolean outsideLive = ot.state == br.os308.shell.vehicle.BoardModel.State.LIVE && ot.value != null;
+        Ui.setTextIfChanged(outside, tempText(outsideLive ? Float.valueOf(ot.value.floatValue()) : null));
+        if (theme.isCockpitV2()) outside.setVisibility(outsideLive ? View.VISIBLE : View.GONE);   // V2: temperatura só com dado válido (nada de "— °C" fixo)
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);
         refreshDriveMode();
         // Ré (esconde a projeção do AA) e alertas de portas NÃO passam mais por aqui: dependiam desta Activity resumida e do

@@ -27,8 +27,13 @@ public final class ThemeSpec {
     public static final String[] DOORS = {"driver", "passenger", "rear_left", "rear_right", "trunk", "hood"};
     public static final String[] TEXT_KEYS = {"brand", "home_title", "car_title", "split_title", "sim_label"};
     public static final int MAX_TABS = 6;
+    /** Layout da Início: "classic" (padrão, Home atual) ou "cockpit_v2" (UI03/UI01). JSON antigo sem o campo = classic. */
+    public static final String LAYOUT_CLASSIC = "classic", LAYOUT_V2 = "cockpit_v2";
+    /** Destinos do dock no Cockpit V2 (spec: Início | Carro | Navegação | Mídia | Apps); o Clássico segue {@link #tabs}. */
+    public static final String[] V2_TABS = {"home", "trip", "nav", "music", "apps"};
 
     public String name = "Padrão";
+    public String layout = LAYOUT_CLASSIC;
     public final Map<String, Integer> night = new LinkedHashMap<>();
     public final Map<String, Integer> day = new LinkedHashMap<>();
     public int radiusDp = 18;
@@ -86,9 +91,11 @@ public final class ThemeSpec {
     }
 
     /** Presets de aparência (aplicam só destaque/brilho sobre o padrão). */
-    public static final String[] PRESETS = {"Padrão", "Âmbar", "Verde", "Grafite"};
+    public static final String PRESET_V2 = "Cockpit V2";
+    public static final String[] PRESETS = {"Padrão", "Âmbar", "Verde", "Grafite", PRESET_V2};
 
     public static ThemeSpec preset(String name) {
+        if (PRESET_V2.equals(name)) return cockpitV2();
         ThemeSpec t = defaults();
         int accent;
         if ("Âmbar".equals(name)) accent = 0xFFFFB020;
@@ -106,6 +113,32 @@ public final class ThemeSpec {
         t.day.put("glow", darken(accent));
         return t;
     }
+
+    /**
+     * Preset Cockpit V2 (spec UI03): grafite-azulado noturno (#08111B/#0A1522, cartões #152639, borda #2B4055, texto #E9F1F8,
+     * secundário #90A8BA, azul #2B9EE8/#47B8FF, sucesso #2ED6A1, alerta #FFA21A) e variante diurna própria. Desvios medidos (contraste >= 4,5:1
+     * sobre o pior cartão do C10): secundário #A3B9CA (o #90A8BA dá 4,29:1), acento #47B8FF (o #2B9EE8 dá 3,61:1; fica como brilho), erro #FF8A8E. Muda só cores e layout:
+     * abas, cartões, métricas e textos do tema anterior não são tocados (o dock V2 usa {@link #V2_TABS}).
+     */
+    public static ThemeSpec cockpitV2() {
+        ThemeSpec t = defaults();
+        t.name = PRESET_V2;
+        t.layout = LAYOUT_V2;
+        String[] n = {"#0A1522", "#08111B", "#FF152639", "#FF2B4055", "#E9F1F8", "#A3B9CA", "#47B8FF", "#08111B", "#FFA21A", "#2ED6A1", "#FF8A8E", "#2B9EE8", "#F2132638"};
+        String[] d = {"#EEF3F8", "#DCE6EF", "#FFFFFFFF", "#FF9FB3C6", "#0B1B2A", "#3E5266", "#0A5FA8", "#FFFFFF", "#7D4800", "#08623C", "#A41E1E", "#2B9EE8", "#F2FFFFFF"};
+        for (int i = 0; i < COLOR_KEYS.length; i++) {
+            t.night.put(COLOR_KEYS[i], parseColor(n[i]));
+            t.day.put(COLOR_KEYS[i], parseColor(d[i]));
+        }
+        t.radiusDp = 14;
+        t.glow = 0.35f;   // sem neon excessivo
+        return t;
+    }
+
+    public boolean isCockpitV2() { return LAYOUT_V2.equals(layout); }
+
+    /** Destinos do dock do layout ativo. */
+    public List<String> dockTabs() { return isCockpitV2() ? Arrays.asList(V2_TABS) : tabs; }
 
     /** Escolhe texto escuro ou branco pelo maior contraste para acentos opacos dos presets. */
     private static int bestTextOn(int background) {
@@ -169,6 +202,8 @@ public final class ThemeSpec {
             return t;
         }
         if (m.get("name") instanceof String && !((String) m.get("name")).trim().isEmpty()) t.name = clip((String) m.get("name"), 30);
+        if (LAYOUT_V2.equals(m.get("layout"))) t.layout = LAYOUT_V2;
+        else if (m.containsKey("layout") && !LAYOUT_CLASSIC.equals(m.get("layout"))) t.problems.add("layout");
         readColors(t, m.get("colors"), t.night, "colors");
         readColors(t, m.get("colors_day"), t.day, "colors_day");
         Object sh = m.get("shape");
@@ -329,6 +364,7 @@ public final class ThemeSpec {
     public String toJson() {
         StringBuilder b = new StringBuilder("{\n");
         b.append("\"schema\":").append(q(SCHEMA)).append(",\n\"name\":").append(q(name)).append(",\n");
+        if (isCockpitV2()) b.append("\"layout\":").append(q(layout)).append(",\n");   // classic = campo omitido: JSON antigo idêntico
         colorsJson(b, "colors", night);
         b.append(",\n");
         colorsJson(b, "colors_day", day);

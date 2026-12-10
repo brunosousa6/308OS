@@ -135,6 +135,25 @@ public final class ThemeEditorScreen extends Screen {
         }
         pre.addView(pr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
 
+        // Layout da Início: troca de um toque, sem tocar nas demais preferências do tema (V04: V2 -> Clássico -> V2 sem perda)
+        LinearLayout lay = section("Layout da Início");
+        lay.addView(ui.label("Clássico (padrão) ou Cockpit V2. A troca é imediata e reversível; atalhos, abas e cores do tema são mantidos."));
+        LinearLayout lr = ui.row();
+        String[][] opts = {{ThemeSpec.LAYOUT_CLASSIC, "Clássico"}, {ThemeSpec.LAYOUT_V2, "Cockpit V2"}};
+        for (String[] o : opts) {
+            TextView b = ui.button(o[1], o[0].equals(w.layout), v -> {
+                if (o[0].equals(host.theme().layout)) return;
+                ThemeSpec cur = host.theme().copy();   // só o layout muda; edições pendentes do editor não são aplicadas
+                cur.layout = o[0];
+                ThemeStore.save(host.prefs(), cur);
+                host.applyTheme();
+            });
+            b.setMinHeight(ui.dp(64));
+            ui.scaleText(b, 16);
+            lr.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        }
+        lay.addView(lr, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
+
         boolean night = ui.p.night;
         LinearLayout col = section("Cores (" + (night ? "noite" : "dia") + ")");
         col.addView(ui.label("Toque numa cor para editar. O modo dia/noite segue o tema atual do Shell."));

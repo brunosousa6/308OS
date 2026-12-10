@@ -22,6 +22,7 @@ public final class Shortcuts {
         String[][] t = {{"nav", "Mapa"}, {"music", "Mídia"}, {"radio", "Rádio"}, {"player", "Arquivos"}, {"bluetooth", "Telefone"},
                 {"auto", "Android Auto"}, {"trip", "Carro"}, {"bordo", "Painel"}, {"tripab", "Computador original"},
                 {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Minhas viagens"},
+                {"tripcost", "Viagens e Custos"},
                 {"charts", "Gráficos"}, {"obd", "Motor"}, {"apps", "Apps"}, {"profiles", "Perfis"}};
         for (String[] e : t) SCREENS.put(e[0], e[1]);
     }
