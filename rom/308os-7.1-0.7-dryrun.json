@@ -1,0 +1,73 @@
+{
+  "name": "308os-7.1-0.7-dryrun",
+  "base": "firmware/extracted/S212101",
+  "_label": "RECEITA OFFLINE — NÃO INSTALADA, NÃO TESTADA NO CARRO (gates de flash fechados: ENTREGA_ROM_05/gates.json, docs/esteira/.../07_ROM_06_E_OTA.md §4)",
+  "_comment": "ROM 0.7 = base NWD original (sha ed8562d8…, NÃO a 0.6) + app 0.11.0-alpha vc37 (R1 DECODER_ERROR + rodada R2 Cockpit/7 dias) + flags somente leitura. Gerada por rom/make_recipe_07.py; nenhum pacote NWD removido; boot, recovery, carconfig e MCU intactos. O versionCode do APK do system vira piso de versão.",
+  "system_integration": {
+    "shell_package": "br.os308.shell",
+    "install_path": "system/app/Os308Shell/Os308Shell.apk",
+    "priv": false,
+    "read_logs": "READ_LOGS não é concedida pela imagem; a concessão feita por adb fica em /data",
+    "home_default": {
+      "prop": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    "reversal": {
+      "R_a": "regravar a 0.4-minimo (pacote 2_INSTALAR_rom_0.4_minimo.zip, já usado em campo)",
+      "R_b": "regravar system.img original (sha ed8562d8…bda49) com 3_RESTAURAR_original.zip (nunca ensaiado)",
+      "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"
+    }
+  },
+  "image": {
+    "orig_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "orig_manifest": "backups/session_20261127_175531/manifest.json",
+    "build_dir": "firmware/builds/308os-7.1-0.7-dryrun",
+    "output": "system_308os-7.1-0.7-dryrun.img"
+  },
+  "inventory": {},
+  "operations": [
+    {
+      "op": "add_app",
+      "name": "Os308Shell",
+      "priv": false,
+      "package": "br.os308.shell",
+      "src": "backups/apk/37_launcher_9b09c50bd1ba.apk",
+      "sha256": "9b09c50bd1ba2eb723320d4fe996a573e2a7f471d9342ec8e416b806eb4d4280",
+      "versionCode": 37,
+      "versionName": "0.11.0-alpha",
+      "minSdk": 25,
+      "abi": "armeabi-v7a",
+      "signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "signer_note": "medido por rom/apk_measure.py; certificado Android Debug (igual ao instalado)"
+    },
+    {
+      "op": "add_file",
+      "src": "rom/overlay07/308os_rom_features.json",
+      "to": "system/etc/308os_rom_features.json",
+      "sha256": "f0402e54d078f5532f2b3710c288fdb20dfd2691bff5d3acc4cabe64d376955c",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "evidence": "br.os308.shell.core.RomFeatures",
+      "risk": "baixo: só o 308 OS lê; ausente ou inválido = padrões internos",
+      "reversal": "arquivo novo; some ao regravar a 0.4 ou o original"
+    },
+    {
+      "op": "set_prop",
+      "key": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    {
+      "op": "set_prop",
+      "key": "ro.308os.rom",
+      "value": "7.1-0.7-integrado"
+    }
+  ]
+}
