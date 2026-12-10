@@ -202,6 +202,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private int quietPasses;
     private long lastPassMs;
     private final ObdPidMetrics metrics = new ObdPidMetrics();
+    /** Respostas REAIS dos bitmaps 0100/0120/0140 desta conexão (só evidência para {@link PidCapability}; nenhum comando novo). */
+    private final PidCapability.Bitmaps bitmaps = new PidCapability.Bitmaps();
 
     /** Fonte do estado de chamada (HFP). A mitigação age com {@link #setSuspendOnCall(boolean)} ligada (padrão: LIGADA; sem fonte, nada muda). */
     public interface CallStateSource {
@@ -382,6 +384,15 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     public ObdLink link() { return link; }
 
     public ObdPidMetrics metrics() { return metrics; }
+
+    /** Transporte simulado/replay: nenhum dado deste provedor é da ECU real (a UI marca SIMULADO). */
+    public boolean isReplay() { return replay; }
+
+    /** Capacidade por PID (bitmap real + evidência de consulta); só lê estado já coletado. */
+    public java.util.List<PidCapability> capabilities() {
+        long now = clock.nowMs();
+        return PidCapability.build(bitmaps, metrics.rows(now), scheduler, now);
+    }
 
     /** Espera (ms) antes da próxima passada, conforme o status da última. */
     public long nextWaitMs(String st) {
@@ -1113,6 +1124,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         timeoutPasses = 0;
         reinitStreak = 0;
         discoveryDone = false;
+        bitmaps.clear();                      // a evidência de bitmap vale por conexão
         discoveryRetryAt = SignalBank.NEVER;
         protoChecked = false;
         protoTries = 0;
@@ -1523,9 +1535,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     return;
                 }
                 ElmSession.Reply r = session.send(ObdGuard.cmdFor(base));
-                if (!"DATA".equals(r.status)) break;
+                if (!"DATA".equals(r.status)) { bitmaps.put(base, null); break; }
                 StringBuilder all = new StringBuilder();
                 for (String ln : r.lines) all.append(' ').append(ln);
+                bitmaps.put(base, all.toString());
                 java.util.Set<Integer> got = Obd2Decoder.supported(base, all.toString());
                 sup.addAll(got);
                 if (!got.contains(base + 0x20)) break;    // sem o próximo bloco

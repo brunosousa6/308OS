@@ -208,20 +208,79 @@ public final class ObdEngineView {
         return n + " · confirmado por ATDPN após o 1º DATA" + (confirmations > 1 ? " (" + confirmations + "×)" : "");
     }
 
-    /** Taxa de respostas válidas (DATA / tentativas) dos PIDs do modo 01, em %; -1 sem tentativas. Consultas 0100/0120... ficam fora. */
-    public static int validRatePct(List<ObdPidMetrics.Row> rows) {
-        long att = 0, ok = 0;
+    /** Comando de PID de SINAL do modo 01 (consultas de bitmap 0100/0120/0140... não entram na taxa). */
+    private static boolean isSignalCmd(String c) {
+        if (c == null || c.length() != 4 || !c.startsWith("01")) return false;
+        String e = c.substring(2).toUpperCase(Locale.ROOT);
+        return !(e.equals("00") || e.equals("20") || e.equals("40") || e.equals("60") || e.equals("80") || e.equals("A0") || e.equals("C0"));
+    }
+
+    /** {tentativas, DATA válidas, PIDs distintos consultados} dos PIDs de sinal do modo 01 (acumulado das métricas). */
+    public static long[] rateCounts(List<ObdPidMetrics.Row> rows) {
+        long att = 0, ok = 0, pids = 0;
         if (rows != null) {
             for (ObdPidMetrics.Row r : rows) {
-                String c = r.cmd;
-                if (c == null || c.length() != 4 || !c.startsWith("01")) continue;
-                if (c.endsWith("00") || c.endsWith("20") || c.endsWith("40") || c.endsWith("60") || c.endsWith("80")
-                        || c.toUpperCase(Locale.ROOT).endsWith("A0") || c.toUpperCase(Locale.ROOT).endsWith("C0")) continue;
+                if (r == null || !isSignalCmd(r.cmd)) continue;
                 att += r.attempts;
                 ok += r.data;
+                if (r.attempts > 0) pids++;
             }
         }
-        return att <= 0 ? -1 : (int) Math.round(100.0 * ok / att);
+        return new long[] {att, ok, pids};
+    }
+
+    /** Taxa de respostas válidas (DATA / tentativas) dos PIDs do modo 01, em %; -1 sem tentativas. Consultas 0100/0120... ficam fora. */
+    public static int validRatePct(List<ObdPidMetrics.Row> rows) {
+        long[] c = rateCounts(rows);
+        return c[0] <= 0 ? -1 : (int) Math.round(100.0 * c[1] / c[0]);
+    }
+
+    /**
+     * Linha completa da taxa (C04): percentual SEMPRE acompanhado de "N válidas / M tentativas" e do nº de PIDs consultados.
+     * Zero tentativas = "sem amostra" (nunca 100%). O acumulado vai desde a criação do provedor (as métricas não são zeradas a cada conexão).
+     */
+    public static String rateLine(List<ObdPidMetrics.Row> rows) {
+        long[] c = rateCounts(rows);
+        if (c[0] <= 0) return "Respostas válidas: sem amostra (0 tentativas)";
+        return "Respostas válidas: " + rateText(validRatePct(rows)) + " · " + c[1] + " válidas / " + c[0] + " tentativas · "
+                + c[2] + (c[2] == 1 ? " PID consultado" : " PIDs consultados") + " (modo 01, acumulado do app)";
+    }
+
+    /**
+     * Resumo da capacidade por PID (bitmap REAL da ECU + evidência de consulta). Quatro situações distintas: não anunciado pela
+     * ECU, anunciado/consultado sem resposta, ainda não consultado e anunciado sem decoder. Sem bitmap lido = "bitmap ainda não lido".
+     */
+    public static String capabilityText(List<PidCapability> caps) {
+        if (caps == null || caps.isEmpty()) return "PIDs da ECU: bitmap ainda não lido";
+        int adv = 0, avail = 0, known = 0;
+        StringBuilder notAdv = new StringBuilder(), unresp = new StringBuilder(), nodec = new StringBuilder();
+        int notTested = 0;
+        for (PidCapability c : caps) {
+            if (c.bitmap != PidCapability.Bitmap.UNKNOWN) known++;
+            if (c.bitmap == PidCapability.Bitmap.ADVERTISED) adv++;
+            switch (c.availability) {
+                case AVAILABLE: case STALE: avail++; break;
+                case UNSUPPORTED_BY_ECU: appendPid(notAdv, c.pid); break;
+                case UNRESPONSIVE: appendPid(unresp, c.pid); break;
+                case NO_DECODER: appendPid(nodec, c.pid); break;
+                default: notTested++;
+            }
+        }
+        if (known == 0) return "PIDs da ECU: bitmap ainda não lido (sem conclusão de suporte)";
+        // no máximo 2 linhas (1024x600): 1ª = o que a ECU anunciou/não anunciou; 2ª = sem resposta, sem decoder, não consultados
+        StringBuilder sb = new StringBuilder("PIDs da ECU: ").append(adv).append(" anunciados · ").append(avail).append(" com resposta");
+        if (notAdv.length() > 0) sb.append(" · não anunciados pela ECU: ").append(notAdv);
+        StringBuilder l2 = new StringBuilder();
+        if (unresp.length() > 0) l2.append("sem resposta: ").append(unresp);
+        if (nodec.length() > 0) l2.append(l2.length() > 0 ? " · " : "").append("sem decoder no app: ").append(nodec);
+        if (notTested > 0) l2.append(l2.length() > 0 ? " · " : "").append("ainda não consultados: ").append(notTested);
+        if (l2.length() > 0) sb.append('\n').append(l2);
+        return sb.toString();
+    }
+
+    private static void appendPid(StringBuilder sb, int pid) {
+        if (sb.length() > 0) sb.append(' ');
+        sb.append(String.format(Locale.ROOT, "%02X", pid));
     }
 
     public static String rateText(int pct) { return pct < 0 ? DASH : pct + "%"; }

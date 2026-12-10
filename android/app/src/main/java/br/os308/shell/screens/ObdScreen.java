@@ -33,7 +33,7 @@ public final class ObdScreen extends Screen {
     private static final int COLS = 4, N = 16;
     private final TextView[] values = new TextView[N], units = new TextView[N], notes = new TextView[N];
     private final String[] lastValue = new String[N], lastNote = new String[N];
-    private TextView source, adState, adProto, adRate, adFixed, chartLegend, milLine, kmLine, codes, ext;
+    private TextView source, adState, adProto, adRate, adCaps, adFixed, chartLegend, milLine, kmLine, codes, ext;
     private EngineChartView chart;
     private long lastUiMs = Long.MIN_VALUE / 2, lastAdapterMs = Long.MIN_VALUE / 2;
 
@@ -110,10 +110,14 @@ public final class ObdScreen extends Screen {
         ad.addView(adHead, ui.matchW());
         adProto = small("Protocolo: —", 12);
         adRate = small("Respostas válidas: —", 12);
+        adCaps = small("PIDs da ECU: —", 11);
+        adCaps.setMaxLines(4);
+        adCaps.setEllipsize(android.text.TextUtils.TruncateAt.END);
         adFixed = small("Protocolo fixo: desligado", 12);
         source = small("", 11);
         ad.addView(adProto, ui.matchW());
         ad.addView(adRate, ui.matchW());
+        ad.addView(adCaps, ui.matchW());
         ad.addView(adFixed, ui.matchW());
         ad.addView(source, ui.matchW());
         right.addView(ad, Ui.vweight(1.1f));
@@ -236,8 +240,9 @@ public final class ObdScreen extends Screen {
         ObdProtocolMemory pm = p == null ? null : p.protocolMemory();
         boolean ecu = info != null && info.ecuResponding;
         adProto.setText("Protocolo: " + ObdEngineView.protocolText(pm == null ? null : pm.proto(), pm == null ? 0 : pm.count(), ecu));
-        adRate.setText("Respostas válidas: " + ObdEngineView.rateText(p == null ? -1 : ObdEngineView.validRatePct(p.metrics().rows(0L)))
-                + " (PIDs do modo 01, acumulado)");
+        String simTag = p != null && p.isReplay() ? "SIMULADO · " : "";   // replay nunca passa por dado real
+        adRate.setText(simTag + ObdEngineView.rateLine(p == null ? null : p.metrics().rows(0L)));
+        adCaps.setText(simTag + ObdEngineView.capabilityText(p == null ? null : p.capabilities()));
         adFixed.setText("Protocolo fixo (experimental): " + ObdEngineView.fixedText(pm != null && pm.fixedEnabled(),
                 p != null && p.fixedProtoActive(), pm == null ? 0 : pm.count()));
     }
