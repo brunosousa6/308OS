@@ -31,6 +31,8 @@ import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.MapDecorView;
 import br.os308.shell.widget.MusicCard;
 import br.os308.shell.widget.StageView;
+import br.os308.shell.widget.EcoLeafView;
+import br.os308.shell.widget.SpeedArcView;
 
 /**
  * Início: hero (título do tema, subtítulo "Simulação", foto decorativa, widget de aberturas, 4 métricas) | cartões configuráveis
@@ -236,80 +238,35 @@ public final class HomeScreen extends Screen {
         return box;
     }
 
+    // Cockpit V2 (R2): grade instrumental em 3 faixas que atravessam a largura (A: foto | velocímetro | ECO; B: DESDE A PARTIDA; C: serviços).
+    // O eixo antigo "carro 56% + 3 caixas à direita" acabou; a foto é secundária e a velocidade, a média, o ECO e o custo dominam.
+    private static final int V2_SERVICES_DP = 140, V2_SERVICES_AA_LIVE_DP = 190;
+    private SpeedArcView arc;
+    private EcoLeafView ecoLeaf;
+    private TextView ecoState, ecoNumber, ecoReason, ecoOrigin;
+    private View ecoPanel, servicesRow;
+    private final br.os308.shell.vehicle.EcoScore.Display ecoDisplay = new br.os308.shell.vehicle.EcoScore.Display();
+    private volatile br.os308.shell.vehicle.DailyEconomy.Baseline baseline;
+    private long baseVer = Long.MIN_VALUE, baseLedgerVer = Long.MIN_VALUE;
+    private int baseDay = -1;
+    private boolean baseBusy;
+    private static java.util.concurrent.ExecutorService baseBg;
+
     private View buildV2() {
         ThemeSpec th = ui.theme;
-        metricIds = new String[] {"speed", "range", "consumption_avg", "coolant", "trip"};
-        wNav = 0.33f; wMedia = 0.39f; wAa = 0.27f;   // spec: Navegação ~33% | Mídia ~39% | Android Auto ~23-27%
-        LinearLayout root = ui.row();
+        metricIds = new String[] {"speed", "range", "coolant"};   // consumo médio e "Viagem (OEM)" saíram: a média única é a do bloco DESDE A PARTIDA
+        wNav = 1f; wMedia = 1.35f; wAa = 1f;   // faixa de serviços: pesos HORIZONTAIS
+        LinearLayout root = ui.col();
         root.setGravity(Gravity.NO_GRAVITY);
 
-        // ---- esquerda (~56%): palco com a foto, velocidade/autonomia laterais, 3 métricas, DESDE A PARTIDA
-        LinearLayout left = ui.col();
-        FrameLayout stage = new FrameLayout(ui.ctx());
-        floor = new StageView(ui.ctx(), ui.p);
-        hero = new CarHero(ui.ctx(), ui.p, th);
-        hero.setInsets(ui.dp(44), ui.dp(100));   // reserva o topo para título e aberturas; a foto não é redimensionada além disso
-        stage.addView(floor, Ui.fill());
-        stage.addView(hero, Ui.fill());
-        LinearLayout titles = ui.col();
-        greet = ui.text(th.text("home_title"), 24, ui.p.text, true);
-        greet.setSingleLine(true);
-        greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp: abre Perfis
-        greet.setGravity(Gravity.CENTER_VERTICAL);
-        greet.setOnClickListener(v -> host.show("profiles"));
-        titles.addView(greet, ui.wrap());
-        subtitle = ui.text("", 15, ui.p.textDim, false);
-        subtitle.setSingleLine(true);
-        titles.addView(subtitle, ui.margins(ui.wrap(), 2, 0, 0, 0));
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.TOP | Gravity.START);
-        tp.leftMargin = ui.dp(8);
-        stage.addView(titles, tp);
-        // aberturas e faróis: estado real das portas, toque abre o Carro
-        LinearLayout aw = ui.col();
-        aw.setBackground(ui.cardBg(ui.p.surface));
-        aw.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4));
-        aw.setMinimumHeight(ui.dp(56));
-        aw.setGravity(Gravity.CENTER_VERTICAL);
-        aw.setClickable(true);
-        aw.setOnClickListener(v -> host.show("trip"));
-        alert = ui.text("", 16, ui.p.warn, true);
-        alert.setSingleLine(true);
-        alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        aw.addView(alert, ui.matchW());
-        alertSub = ui.label("");
-        alertSub.setMaxLines(2);
-        alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        alertSub.setTextSize(12);
-        aw.addView(alertSub, ui.matchW());
-        lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);
-        lightsChip.setTextSize(13);
-        lightsTone = null;
-        LinearLayout awCol = ui.col();
-        awCol.addView(aw, ui.matchW());
-        awCol.addView(lightsChip, ui.margins(ui.wrap(), 0, 6, 0, 0));
-        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(ui.dp(250), ViewWrap.WRAP, Gravity.TOP | Gravity.END);
-        stage.addView(awCol, ap);
-        // velocidade e autonomia: indicadores grandes nos cantos de baixo do palco (fora do carro)
-        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.BOTTOM | Gravity.START);
-        sl.leftMargin = ui.dp(8);
-        stage.addView(metricBox(0, 38, Gravity.START), sl);
-        FrameLayout.LayoutParams sr = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.BOTTOM | Gravity.END);
-        sr.rightMargin = ui.dp(8);
-        stage.addView(metricBox(1, 38, Gravity.END), sr);
-        left.addView(stage, Ui.vweight(1));
+        // ---- faixa A: foto (secundária) | velocímetro + autonomia/arrefecimento | painel ECO
+        LinearLayout bandA = ui.row();
+        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.31f), 0, 0, 10, 0));
+        bandA.addView(speedColumnV2(), ui.margins(Ui.weight(0.40f), 0, 0, 10, 0));
+        bandA.addView(ecoPanelV2(), Ui.weight(0.29f));
+        root.addView(bandA, Ui.vweight(1f));
 
-        LinearLayout metrics = ui.row();   // consumo | arrefecimento | viagem (OEM)
-        metrics.setBackground(ui.cardBg(ui.p.surface));
-        metrics.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
-        for (int i = 2; i < 5; i++) {
-            if (i > 2) {
-                View div = new View(ui.ctx());
-                div.setBackgroundColor(ui.p.line);
-                metrics.addView(div, new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), ui.dp(52)));   // altura fixa: MATCH_PARENT num pai WRAP estica a linha
-            }
-            metrics.addView(metricBox(i, 26, Gravity.CENTER_HORIZONTAL), new LinearLayout.LayoutParams(0, ViewWrap.WRAP, 1f));
-        }
-        left.addView(metrics, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
+        // ---- faixa B: DESDE A PARTIDA em largura total
         since = new br.os308.shell.widget.SinceStartCard(ui, new br.os308.shell.widget.SinceStartCard.Actions() {
             @Override public void toggleUnit() {
                 host.prefs().putBool(KEY_SINCE_L100, !host.prefs().getBool(KEY_SINCE_L100, false));
@@ -317,39 +274,161 @@ public final class HomeScreen extends Screen {
                 VehicleSnapshot s = VehicleApi.get().last();
                 if (s != null) onVehicle(s);
             }
-            // ENTRADA PARA "Viagens e Custos" (tela UI02, chave "tripcost"): detalhes da viagem atual e histórico/custos
+            // ENTRADA PARA "Viagens e Custos" (tela UI02, chave "tripcost"): 1 toque a partir da Home
             @Override public void openDetails() { host.show("tripcost"); }
         });
-        left.addView(since.view, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
-        root.addView(left, ui.margins(Ui.weight(1.27f), 0, 0, 12, 0));
+        root.addView(since.view, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
 
-        // ---- direita (~44%): Navegação | Mídia | Android Auto
-        LinearLayout right = ui.col();
-        cards = right;
+        // ---- faixa C: serviços lado a lado (Navegação | Mídia | Android Auto)
+        LinearLayout svc = ui.row();
+        svc.setGravity(Gravity.NO_GRAVITY);
+        servicesRow = svc;
+        cards = svc;
         navCardView = navPanelV2();
-        right.addView(navCardView, Ui.vweight(wNav));
+        svc.addView(navCardView, Ui.weight(wNav));
         music = new MusicCard(ui, false, true);
         music.view.setPadding(music.view.getPaddingLeft(), ui.dp(8), music.view.getPaddingRight(), ui.dp(8));
-        right.addView(music.view, ui.margins(Ui.vweight(wMedia), 0, 10, 0, 0));
-        right.addView(autoCard(), ui.margins(Ui.vweight(wAa), 0, 10, 0, 0));
-        root.addView(right, Ui.weight(1f));
+        svc.addView(music.view, ui.margins(Ui.weight(wMedia), 8, 0, 0, 0));
+        svc.addView(autoCard(), ui.margins(Ui.weight(wAa), 8, 0, 0, 0));
+        root.addView(svc, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(V2_SERVICES_DP)), 0, 8, 0, 0));
         return root;
     }
 
-    /** Navegação: "Para onde vamos?" (mapa offline) + Abrir mapas e os atalhos configurados. Casa/Trabalho: não existem favoritos no app (pendência). */
+    /** Foto do 308 (hero secundário) com o cumprimento por cima do canto livre, e a linha de aberturas/faróis ABAIXO da foto (nunca sobre ela). */
+    private View heroColumnV2(ThemeSpec th) {
+        LinearLayout col = ui.col();
+        FrameLayout stage = new FrameLayout(ui.ctx());
+        hero = new CarHero(ui.ctx(), ui.p, th);
+        hero.setInsets(ui.dp(8), ui.dp(100));
+        FrameLayout.LayoutParams hlp = Ui.fill();
+        hlp.leftMargin = ui.dp(26);   // desloca a foto para a direita do cumprimento (o canto livre da foto é o de cima à esquerda)
+        stage.addView(hero, hlp);
+        greet = ui.text(th.text("home_title"), 17, ui.p.text, true);
+        greet.setSingleLine(true);
+        greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp: abre Perfis
+        greet.setGravity(Gravity.CENTER_VERTICAL);
+        greet.setOnClickListener(v -> host.show("profiles"));
+        stage.addView(greet, new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.TOP | Gravity.START));
+        col.addView(stage, Ui.vweight(1f));
+        // aberturas e faróis: estado real das portas, toque abre o Carro
+        LinearLayout aw = ui.row();
+        aw.setBackground(ui.cardBg(ui.p.surface));
+        aw.setPadding(ui.dp(12), ui.dp(4), ui.dp(10), ui.dp(4));
+        aw.setMinimumHeight(ui.dp(52));
+        aw.setGravity(Gravity.CENTER_VERTICAL);
+        aw.setClickable(true);
+        aw.setOnClickListener(v -> host.show("trip"));
+        LinearLayout at = ui.col();
+        at.setGravity(Gravity.CENTER_VERTICAL);
+        alert = ui.text("", 16, ui.p.warn, true);
+        alert.setSingleLine(true);
+        alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        at.addView(alert, ui.matchW());
+        alertSub = ui.label("");
+        alertSub.setMaxLines(2);
+        alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        alertSub.setTextSize(12);
+        at.addView(alertSub, ui.matchW());
+        aw.addView(at, Ui.weight(1f));
+        lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);
+        lightsChip.setTextSize(13);
+        lightsTone = null;
+        aw.addView(lightsChip, ui.margins(ui.wrap(), 6, 0, 0, 0));
+        col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 6, 0, 0));
+        return col;
+    }
+
+    /** Velocímetro: arco + número dominante; autonomia e arrefecimento ao lado, cada um com fonte/estado. */
+    private View speedColumnV2() {
+        LinearLayout row = ui.row();
+        row.setBackground(ui.cardBg(ui.p.surface));
+        row.setPadding(ui.dp(8), ui.dp(6), ui.dp(10), ui.dp(6));
+        FrameLayout gauge = new FrameLayout(ui.ctx());
+        arc = new SpeedArcView(ui.ctx(), ui.p.line, ui.p.accent, ui.dp(9));
+        gauge.addView(arc, Ui.fill());
+        LinearLayout num = ui.col();
+        num.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout vr = ui.row();
+        vr.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        mv[0] = ui.text("—", 64, ui.p.text, true);
+        mv[0].setSingleLine(true);
+        vr.addView(mv[0]);
+        TextView u = ui.text(" " + HeroMetrics.unit("speed"), 16, ui.p.textDim, false);
+        u.setPadding(0, 0, 0, ui.dp(10));
+        vr.addView(u);
+        num.addView(vr);
+        mt[0] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, UiTokens.FONT_NOTE, ui.p.textDim, false);
+        mt[0].setGravity(Gravity.CENTER_HORIZONTAL);
+        mt[0].setMaxLines(2);
+        mt[0].setEllipsize(android.text.TextUtils.TruncateAt.END);
+        num.addView(mt[0], ui.margins(ui.matchW(), 0, 2, 0, 0));
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.CENTER);
+        np.topMargin = ui.dp(6);
+        gauge.addView(num, np);
+        row.addView(gauge, Ui.weight(1.15f));
+        LinearLayout side = ui.col();
+        side.setGravity(Gravity.CENTER_VERTICAL);
+        side.addView(metricBox(1, 30, Gravity.START), ui.matchW());
+        View div = new View(ui.ctx());
+        div.setBackgroundColor(ui.p.line);
+        side.addView(div, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, Math.max(1, ui.dp(1))), 0, 8, 0, 8));
+        side.addView(metricBox(2, 30, Gravity.START), ui.matchW());
+        row.addView(side, ui.margins(Ui.weight(0.85f), 6, 0, 0, 0));
+        return row;
+    }
+
+    /** Painel ECO: folha (forma = estado) + estado + número + motivo + origem; toque abre Viagens e Custos. */
+    private View ecoPanelV2() {
+        LinearLayout c = ui.card();
+        c.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        c.setClickable(true);
+        c.setOnClickListener(v -> host.show("tripcost"));
+        TextView head = ui.text("ECO · NESTA VIAGEM", 13, ui.p.textDim, true);
+        head.setSingleLine(true);
+        c.addView(head, ui.matchW());
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, ui.p.surface);
+        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(60), ui.dp(60)));
+        LinearLayout t = ui.col();
+        t.setPadding(ui.dp(8), 0, 0, 0);
+        ecoState = ui.text("AGUARDANDO DADOS", 17, ui.p.textDim, true);
+        ecoState.setMaxLines(2);
+        ecoState.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(ecoState, ui.matchW());
+        ecoNumber = ui.text("—", 34, ui.p.text, true);
+        ecoNumber.setSingleLine(true);
+        t.addView(ecoNumber, ui.matchW());
+        row.addView(t, Ui.weight(1f));
+        c.addView(row, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        ecoReason = ui.text("", 14, ui.p.text, false);
+        ecoReason.setMaxLines(3);
+        ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        c.addView(new View(ui.ctx()), Ui.vweight(1f));   // a origem fica colada na base do painel
+        ecoOrigin = ui.text("", 12, ui.p.textDim, false);
+        ecoOrigin.setMaxLines(3);
+        ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        c.addView(ecoOrigin, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        ecoPanel = c;
+        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.of(null, null, false));
+        return c;
+    }
+
+    /** Navegação: "Para onde vamos?" (mapa offline) + Abrir mapas e 1 atalho configurado. Casa/Trabalho: não existem favoritos no app (pendência). */
     private View navPanelV2() {
         LinearLayout c = ui.col();
         c.setBackground(ui.cardBg(ui.p.surface));
         c.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         c.setGravity(Gravity.CENTER_VERTICAL);
-        TextView cta = ui.text("Para onde vamos?", 20, ui.p.accentText, true);
+        TextView cta = ui.text("Para onde vamos?", 18, ui.p.accentText, true);
         cta.setGravity(Gravity.CENTER);
         cta.setBackground(ui.round(ui.p.accent, 26));
         cta.setClickable(true);
         cta.setOnClickListener(v -> host.show("nav"));
         cta.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.p.accentText), null, null, null);
-        cta.setCompoundDrawablePadding(ui.dp(10));
-        cta.setPadding(ui.dp(20), 0, ui.dp(20), 0);
+        cta.setCompoundDrawablePadding(ui.dp(8));
+        cta.setPadding(ui.dp(14), 0, ui.dp(14), 0);
         c.addView(cta, new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(52)));
         strip = ui.row();
         c.addView(strip, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(48)), 0, 8, 0, 0));
@@ -357,8 +436,8 @@ public final class HomeScreen extends Screen {
         return c;
     }
 
-    /** UI01: DESDE A PARTIDA a partir de TripStats.current (viagem aberta do gravador; nunca Trip A/B OEM). Throttle de 1 s; sem preço padrão. */
-    private void bindSinceStart(br.os308.shell.vehicle.BoardModel board, br.os308.shell.vehicle.MyTrip cur) {
+    /** UI01 + ECO: DESDE A PARTIDA a partir de TripStats.current (viagem aberta do gravador; nunca Trip A/B OEM). Throttle de 1 s; sem preço padrão. */
+    private void bindSinceStart(br.os308.shell.vehicle.BoardModel board, br.os308.shell.vehicle.MyTrip cur, boolean simulated) {
         if (since == null) return;
         long mono = android.os.SystemClock.elapsedRealtime();
         if (sinceAtMono != 0 && mono - sinceAtMono < 1000) return;
@@ -367,7 +446,66 @@ public final class HomeScreen extends Screen {
         if (ver != ledgerVer) { ledger = br.os308.shell.vehicle.CalibrationLedger.entries(host.prefs()); ledgerVer = ver; }
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         long age = sp.value != null && sp.ageMs >= 0 ? sp.ageMs : -1;   // sem leitura de velocidade = frescor desconhecido (vencido), nunca "agora"
-        since.bind(br.os308.shell.vehicle.TripStats.current(cur, age, ledger), host.prefs().getBool(KEY_SINCE_L100, false));
+        br.os308.shell.vehicle.TripStats.Current tc = br.os308.shell.vehicle.TripStats.current(cur, age, ledger);
+        since.bind(tc, host.prefs().getBool(KEY_SINCE_L100, false));
+        bindEco(tc, simulated, mono);
+    }
+
+    /** ECO: EcoScore.evaluate (sem matemática aqui) -> histerese de exibição -> apresentador puro -> views (texto só se mudou). */
+    private void bindEco(br.os308.shell.vehicle.TripStats.Current tc, boolean simulated, long mono) {
+        if (ecoLeaf == null) return;
+        refreshBaseline();
+        br.os308.shell.vehicle.EcoScore.Result raw = br.os308.shell.vehicle.EcoScore.evaluate(tc, tc.engineMs, tc.coverageDistance, baseline,
+                br.os308.shell.vehicle.EcoPolicy.DEFAULT);
+        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.of(ecoDisplay.update(raw, mono), tc, simulated));
+    }
+
+    private void bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.Model m) {
+        int color;
+        switch (m.tone) {
+            case GOOD: color = ui.p.ok; break;
+            case NORMAL: color = ui.p.accent; break;
+            case WARN: color = ui.p.warn; break;
+            default: color = ui.p.textDim; break;   // neutro: sem referência, aguardando ou confiança baixa (nunca verde)
+        }
+        ecoLeaf.set(EcoLeafView.Mode.valueOf(m.shape.name()), color);
+        Ui.setTextIfChanged(ecoState, m.state);
+        ecoState.setTextColor(color);
+        Ui.setTextIfChanged(ecoNumber, m.number);
+        Ui.setTextIfChanged(ecoReason, m.reason);
+        Ui.setTextIfChanged(ecoOrigin, m.origin);
+        ecoPanel.setContentDescription(m.description);
+    }
+
+    /** Referência semanal (DailyEconomy.baseline): lida do banco FORA da thread principal; refeita só quando muda a versão do histórico, o livro de calibração ou o dia. */
+    private void refreshBaseline() {
+        br.os308.shell.vehicle.TripRepository repo = br.os308.shell.vehicle.MyTripService.get().repo();
+        if (repo == null || baseBusy) return;
+        final long ver = repo.version();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        final int day = cal.get(java.util.Calendar.YEAR) * 400 + cal.get(java.util.Calendar.DAY_OF_YEAR);
+        if (ver == baseVer && day == baseDay && ledgerVer == baseLedgerVer) return;
+        baseBusy = true;
+        final long lv = ledgerVer;
+        final java.util.List<br.os308.shell.vehicle.CalibrationLedger.Entry> led = ledger;
+        synchronized (HomeScreen.class) {
+            if (baseBg == null) baseBg = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "home-eco-baseline");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        baseBg.execute(() -> {
+            br.os308.shell.vehicle.DailyEconomy.Baseline b = null;
+            try {
+                b = br.os308.shell.vehicle.DailyEconomy.build(repo.listClosed(), System.currentTimeMillis(), java.util.TimeZone.getDefault(), led,
+                        br.os308.shell.vehicle.EcoPolicy.DEFAULT).baseline;
+            } catch (RuntimeException e) {
+                b = null;   // histórico ilegível: sem referência (SEM_REFERENCIA), nunca número inventado
+            }
+            final br.os308.shell.vehicle.DailyEconomy.Baseline fb = b;
+            uiHandler.post(() -> { baseline = fb; baseVer = ver; baseDay = day; baseLedgerVer = lv; baseBusy = false; });
+        });
     }
 
     private View navCard() {
@@ -480,6 +618,15 @@ public final class HomeScreen extends Screen {
      * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
      */
     private void applyAaWeights(boolean live) {
+        if (v2) {   // faixa de serviços horizontal: AA ao vivo ganha altura e a faixa inteira; Navegação e Mídia somem (como no Clássico)
+            android.view.ViewGroup.LayoutParams lp = servicesRow.getLayoutParams();
+            int h = ui.dp(live ? V2_SERVICES_AA_LIVE_DP : V2_SERVICES_DP);
+            if (lp.height != h) { lp.height = h; servicesRow.setLayoutParams(lp); }
+            navCardView.setVisibility(live ? View.GONE : View.VISIBLE);
+            music.view.setVisibility(live ? View.GONE : View.VISIBLE);
+            ecoReason.setVisibility(live ? View.GONE : View.VISIBLE);   // altura da faixa A encolhe: o motivo some, estado/número/origem ficam
+            return;
+        }
         setWeight(aaCard.view(), live ? (v2 ? 1f : 1.7f) : wAa);
         if (navCardView != null) { setWeight(navCardView, live ? 0f : wNav); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
         if (music != null) { setWeight(music.view, live ? 0f : wMedia); music.view.setVisibility(live ? View.GONE : View.VISIBLE); }   // AA ao vivo: a mídia já está no cartão do AA (emulador aprovado)
@@ -496,7 +643,7 @@ public final class HomeScreen extends Screen {
     /** Recria a faixa de atalhos a partir da preferência (apps desinstalados são ignorados). */
     private void refreshShortcuts() {
         strip.removeAllViews();
-        int cap = v2 ? 2 : Integer.MAX_VALUE;   // V2: "Abrir mapas" + os 2 primeiros atalhos configurados (Ajustes > Atalhos)
+        int cap = v2 ? 1 : Integer.MAX_VALUE;   // V2 (bloco estreito da faixa de serviços): "Abrir mapas" + o 1º atalho configurado (Ajustes > Atalhos)
         int n = 0;
         if (v2) {
             TextView maps = ui.button("Abrir mapas", false, v -> host.show("navapps"));
@@ -560,6 +707,7 @@ public final class HomeScreen extends Screen {
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
         if (!host.driveActive()) Motion.cascade(cards, ui.dp(22));   // modo condução: sem animação de entrada
         shown = true;
+        ecoDisplay.reset();
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
         if (watched != null) { watched.addListener(aaListener); watched.addInfoListener(infoTick); }   // cartão acompanha estado, mídia e navegação; removidos em onHide
@@ -573,7 +721,8 @@ public final class HomeScreen extends Screen {
         music.detach();
         hero.onHide();
         Motion.reset(hero);
-        floor.setSpeed(null);
+        if (floor != null) floor.setSpeed(null);
+        if (arc != null) arc.setSpeed(null);
         sinceAtMono = 0;
         UsbPresence.get(host).detach(usbListener);
         shown = false;
@@ -591,8 +740,10 @@ public final class HomeScreen extends Screen {
     public void onVehicle(VehicleSnapshot s) {
         String who = host.prefs().profiles().active().name;
         Ui.setTextIfChanged(greet, br.os308.shell.core.Greeting.text(who, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)));
-        String sub = v2 ? "Peugeot 308 · Active 2015" : ui.theme.text("home_title");
-        Ui.setTextIfChanged(subtitle, s.simulated ? sub + " · " + ui.theme.text("sim_label") : sub);
+        if (subtitle != null) {   // V2 não tem subtítulo: SIMULADO vai na pílula do topo, nas fontes das métricas, no ECO e na faixa de viagem
+            String sub = ui.theme.text("home_title");
+            Ui.setTextIfChanged(subtitle, s.simulated ? sub + " · " + ui.theme.text("sim_label") : sub);
+        }
         VehicleSnapshot obd = br.os308.shell.vehicle.VehicleApi.get().lastObd();   // mix CAN + OBD
         long now = System.currentTimeMillis();
         br.os308.shell.vehicle.BoardModel board = br.os308.shell.vehicle.BoardFeed.get().model();   // mesma base das outras telas
@@ -616,10 +767,12 @@ public final class HomeScreen extends Screen {
             Ui.setTextIfChanged(mt[i], held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag);
         }
         bindTripCard(cur, rec);
-        bindSinceStart(board, cur);
+        bindSinceStart(board, cur, s.simulated);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         boolean spLive = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
-        floor.setSpeed(spLive ? Float.valueOf(sp.value.floatValue()) : null);
+        Float spf = spLive ? Float.valueOf(sp.value.floatValue()) : null;
+        if (floor != null) floor.setSpeed(spf);
+        if (arc != null) arc.setSpeed(spf);
         VehicleBodyState body = VehicleBodyState.fromSnapshot(bs);
         if (miniCar != null) miniCar.setBodyState(body);
         LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));

@@ -9,21 +9,23 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.TripStats;
 
 /**
- * UI01: bloco "DESDE A PARTIDA" da Home do Cockpit V2. Texto vem de {@link SinceStartPresenter}; todo setText passa por
- * {@link Ui#setTextIfChanged} (texto igual não invalida a view, então não há redraw de 1 Hz sem mudança). O toque na célula "Média"
- * troca km/L por L/100 km (alvo >= 48 dp); o toque no resto do cartão abre os detalhes (quem monta decide o destino).
+ * UI01 (R2): faixa "DESDE A PARTIDA" da Home do Cockpit V2, em largura total: Média | Distância | Litros | Tempo | Gasto | "Viagens e Custos".
+ * Texto vem de {@link SinceStartPresenter}; todo setText passa por {@link Ui#setTextIfChanged} (texto igual não invalida a view, então não há
+ * redraw de 1 Hz sem mudança). O toque na célula "Média" troca km/L por L/100 km (alvo >= 48 dp; em marcha lenta a célula mostra L/h e o toque
+ * não troca nada); o toque no resto da faixa e no botão abre os detalhes (quem monta decide o destino). Nenhum onDraw próprio.
  */
 public final class SinceStartCard {
     public interface Actions { void toggleUnit(); void openDetails(); }
 
     public final LinearLayout view;
     private final Ui ui;
-    private final TextView source, fresh, avgV, avgU, avgL, distV, costV, timeV, footer;
+    private final TextView source, fresh, avgV, avgU, avgL, distV, litersV, costV, costL, timeV, footer;
+    private boolean idle;
 
     public SinceStartCard(Ui ui, Actions a) {
         this.ui = ui;
         view = ui.card();
-        view.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+        view.setPadding(ui.dp(14), ui.dp(6), ui.dp(10), ui.dp(6));
         view.setClickable(true);
         view.setOnClickListener(v -> a.openDetails());
         view.setContentDescription("Desde a partida: detalhes da viagem");
@@ -35,12 +37,18 @@ public final class SinceStartCard {
         head.addView(title);
         source = ui.text("", 13, ui.p.textDim, true);
         source.setSingleLine(true);
-        source.setPadding(ui.dp(10), 0, 0, 0);
+        source.setPadding(ui.dp(12), 0, 0, 0);
         head.addView(source);
+        footer = ui.text("", 12, ui.p.textDim, false);   // preço e origem do preço: na linha do cabeçalho (poupa uma linha de altura)
+        footer.setSingleLine(true);
+        footer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        footer.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        head.addView(footer, Ui.weight(1));
         fresh = ui.text("", 13, ui.p.textDim, false);
         fresh.setSingleLine(true);
         fresh.setGravity(Gravity.END);
-        head.addView(fresh, Ui.weight(1));
+        fresh.setPadding(0, 0, ui.dp(150), 0);   // não passa por cima do botão "Viagens e Custos"
+        head.addView(fresh);
         view.addView(head, ui.matchW());
 
         LinearLayout row = ui.row();
@@ -49,34 +57,40 @@ public final class SinceStartCard {
         avgBox.setClickable(true);
         avgBox.setMinimumHeight(ui.dp(52));
         avgBox.setGravity(Gravity.CENTER_VERTICAL);
-        avgBox.setOnClickListener(v -> a.toggleUnit());
+        avgBox.setOnClickListener(v -> { if (!idle) a.toggleUnit(); });
         LinearLayout vr = ui.row();
         vr.setGravity(Gravity.BOTTOM);
-        avgV = ui.text("—", 28, ui.p.text, true);
+        avgV = ui.text("—", 32, ui.p.text, true);   // a média desde a partida é o número de consumo dominante da Home
         avgV.setSingleLine(true);
         avgU = ui.text("", 14, ui.p.accent, true);   // acento = "toque troca"
         avgU.setSingleLine(true);
-        avgU.setPadding(ui.dp(4), 0, 0, ui.dp(4));
+        avgU.setPadding(ui.dp(4), 0, 0, ui.dp(5));
         vr.addView(avgV);
         vr.addView(avgU);
         avgL = ui.label("Média");
         avgL.setSingleLine(true);
         avgBox.addView(vr);
         avgBox.addView(avgL);
-        row.addView(avgBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f));
-        distV = cell(row, "Distância", 1f);
-        costV = cell(row, "Gasto", 1.35f);
-        timeV = cell(row, "Tempo", 0.8f);
+        row.addView(avgBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f));
+        distV = cell(row, "Distância", 1f, null);
+        litersV = cell(row, "Litros", 0.9f, null);
+        timeV = cell(row, "Tempo", 0.8f, null);
+        TextView[] lbl = new TextView[1];
+        costV = cell(row, "Gasto", 1.15f, lbl);
+        costL = lbl[0];
+        TextView go = ui.button("Viagens e Custos ›", true, v -> a.openDetails());
+        go.setTextSize(14);
+        go.setSingleLine(false);
+        go.setMaxLines(2);
+        go.setMinHeight(ui.dp(48));
+        go.setPadding(ui.dp(8), 0, ui.dp(8), 0);
+        row.addView(go, ui.margins(new LinearLayout.LayoutParams(ui.dp(140), ui.dp(52)), 8, 0, 0, 0));
         view.addView(row, ui.matchW());
 
-        footer = ui.text("", 13, ui.p.textDim, false);
-        footer.setSingleLine(true);
-        footer.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.addView(footer, ui.matchW());
         bind(SinceStartPresenter.of(null, false));
     }
 
-    private TextView cell(LinearLayout row, String label, float w) {
+    private TextView cell(LinearLayout row, String label, float w, TextView[] labelOut) {
         LinearLayout box = ui.col();
         box.setGravity(Gravity.CENTER_VERTICAL);
         TextView v = ui.text("—", 24, ui.p.text, true);
@@ -87,11 +101,16 @@ public final class SinceStartCard {
         box.addView(v);
         box.addView(l);
         row.addView(box, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w));
+        if (labelOut != null) labelOut[0] = l;
         return v;
     }
 
+    /** "(parcial)" sai do valor para o rótulo: o número cabe e a ressalva continua visível. */
+    static String costValue(String cost) { return cost.replace(" (parcial)", ""); }
+
     /** Aplica o modelo; só mexe em view cujo texto mudou. */
     public void bind(SinceStartPresenter.Model m) {
+        idle = m.idle;
         Ui.setTextIfChanged(source, m.source);
         source.setTextColor(!m.available ? ui.p.textDim : m.estimated ? ui.p.warn : ui.p.ok);   // estimativa em âmbar; OEM medido em verde
         Ui.setTextIfChanged(fresh, m.fresh);
@@ -100,7 +119,9 @@ public final class SinceStartCard {
         Ui.setTextIfChanged(avgU, m.avgUnit);
         Ui.setTextIfChanged(avgL, m.avgLabel);
         Ui.setTextIfChanged(distV, m.distance);
-        Ui.setTextIfChanged(costV, m.cost);
+        Ui.setTextIfChanged(litersV, m.liters);
+        Ui.setTextIfChanged(costV, costValue(m.cost));
+        Ui.setTextIfChanged(costL, m.cost.contains("(parcial)") ? "Gasto (parcial)" : "Gasto");
         Ui.setTextIfChanged(timeV, m.time);
         Ui.setTextIfChanged(footer, m.footer);
     }

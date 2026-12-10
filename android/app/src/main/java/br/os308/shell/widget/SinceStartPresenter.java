@@ -18,12 +18,14 @@ public final class SinceStartPresenter {
 
     /** Linhas prontas para a tela (todas as strings não nulas). */
     public static final class Model {
-        public final boolean available, stale, estimated;
-        public final String avgLabel, avg, avgUnit, distance, cost, time, source, fresh, footer;
+        public final boolean available, stale, estimated, idle;
+        public final String avgLabel, avg, avgUnit, distance, liters, cost, time, source, fresh, footer;
 
-        Model(boolean available, boolean stale, boolean estimated, String avgLabel, String avg, String avgUnit, String distance, String cost,
-              String time, String source, String fresh, String footer) {
+        Model(boolean available, boolean stale, boolean estimated, boolean idle, String avgLabel, String avg, String avgUnit, String distance,
+              String liters, String cost, String time, String source, String fresh, String footer) {
             this.available = available;
+            this.idle = idle;
+            this.liters = liters;
             this.stale = stale;
             this.estimated = estimated;
             this.avgLabel = avgLabel;
@@ -42,17 +44,19 @@ public final class SinceStartPresenter {
 
     public static Model of(TripStats.Current c, boolean l100) {
         if (c == null || !c.available) {
-            return new Model(false, false, false, "Média", NONE, unitLabel(l100), NONE, NONE, NONE, "Sem viagem", "", "Aguardando partida (viagem em andamento)");
+            return new Model(false, false, false, false, "Média", NONE, unitLabel(l100), NONE, NONE, NONE, NONE, "Sem viagem", "", "Aguardando partida (viagem em andamento)");
         }
         String avg = NONE;
-        Double v = c.idleOnly ? null : l100 ? c.l100 : c.kmPerL;
+        // marcha lenta (sem distância): km/L não se aplica; mostra L/h explícito (nunca "—" mudo nem número inventado)
+        Double v = c.idleOnly ? c.litersPerHour : l100 ? c.l100 : c.kmPerL;
         if (v != null && !v.isNaN() && !v.isInfinite() && v > 0) avg = BoardModel.formatDec(v, 1);
+        String liters = c.liters == null || c.liters.isNaN() || c.liters.isInfinite() ? NONE : BoardModel.formatDec(c.liters, c.liters < 10 ? 2 : 1) + " L";
         String distance = c.km == null ? NONE : BoardModel.formatDec(c.km, 1) + " km";
         String cost = c.costBrl != null ? "~R$ " + BoardModel.formatDec(c.costBrl, 2)
                 : c.costCoveredBrl != null ? "~R$ " + BoardModel.formatDec(c.costCoveredBrl, 2) + " (parcial)" : NONE;
         String time = c.durationMs <= 0 ? NONE : clock(c.durationMs);
         boolean est = c.basis == MyTrip.FuelBasis.ESTIMATED || c.basis == MyTrip.FuelBasis.MIXED;
-        return new Model(true, c.stale, est, c.idleOnly ? "Só marcha lenta" : "Média", avg, unitLabel(l100), distance, cost, time,
+        return new Model(true, c.stale, est, c.idleOnly, c.idleOnly ? "Só marcha lenta" : "Média", avg, c.idleOnly ? "L/h" : unitLabel(l100), distance, liters, cost, time,
                 source(c), fresh(c.dataAgeMs, c.stale), footer(c));
     }
 

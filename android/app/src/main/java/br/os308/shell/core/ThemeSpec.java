@@ -135,6 +135,16 @@ public final class ThemeSpec {
         return t;
     }
 
+    /**
+     * Política de padrão de INSTALAÇÃO (spec 03: V2 é o padrão sem escolha explícita). Função pura, ainda NÃO ligada ao {@code ThemeStore}
+     * (fora do escopo do agente D; o Opus revisa a migração): sem JSON salvo = Cockpit V2; qualquer JSON salvo (inclusive antigo, sem o
+     * campo {@code layout}, ou Clássico escolhido) é respeitado como está, então quem já personalizou ou escolheu o Clássico não muda.
+     * Ligação sugerida em {@code ThemeStore.load}: {@code return ThemeSpec.forStored(s);}.
+     */
+    public static ThemeSpec forStored(String savedJson) {
+        return savedJson == null || savedJson.isEmpty() ? cockpitV2() : parse(savedJson);
+    }
+
     public boolean isCockpitV2() { return LAYOUT_V2.equals(layout); }
 
     /** Destinos do dock do layout ativo. */

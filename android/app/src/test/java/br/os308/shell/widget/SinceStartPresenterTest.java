@@ -93,13 +93,34 @@ public class SinceStartPresenterTest {
         assertEquals("Sem dado de combustível", m.source);
     }
 
-    @Test public void marchaLentaSemKmNaoMostraMedia() {
+    @Test public void marchaLentaSemKmMostraLitrosPorHoraNaoKmPorLitro() {
         MyTrip t = trip(7.10);
         t.distKm = 0;
         t.obdFuelKm = 0;
         SinceStartPresenter.Model m = SinceStartPresenter.of(TripStats.current(t, 0, NO_LEDGER), false);
-        assertEquals("—", m.avg);
+        assertTrue(m.idle);
         assertEquals("Só marcha lenta", m.avgLabel);
+        assertEquals("L/h", m.avgUnit);
+        assertEquals("1,64 L / 32 min conhecidos = 3,1 L/h", "3,1", m.avg);
+        assertEquals("1,64 L", m.liters);
+        assertEquals("~R$ 11,64", m.cost.replace(" (parcial)", ""));
+    }
+
+    @Test public void marchaLentaSemLitrosPorHoraNaoInventaNumero() {
+        MyTrip t = new MyTrip();
+        t.calcVersion = MyTrip.CALC_VERSION;
+        t.distKm = 0;
+        SinceStartPresenter.Model m = SinceStartPresenter.of(TripStats.current(t, 0, NO_LEDGER), true);
+        assertTrue(m.idle);
+        assertEquals("—", m.avg);
+        assertEquals("—", m.liters);
+        assertEquals("L/h", m.avgUnit);
+    }
+
+    @Test public void viagemEmMovimentoMostraLitros() {
+        SinceStartPresenter.Model m = SinceStartPresenter.of(TripStats.current(trip(7.10), 0, NO_LEDGER), false);
+        assertFalse(m.idle);
+        assertEquals("1,64 L", m.liters);
     }
 
     @Test public void frescorDesconhecidoEVencidoSaoExplicitos() {

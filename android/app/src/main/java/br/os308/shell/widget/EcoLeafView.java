@@ -1,0 +1,95 @@
+package br.os308.shell.widget;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.view.View;
+
+/**
+ * Folha do selo ECO (Home Cockpit V2): glifo desenhado em código, sem ativo, sem animação, sem sombra/blur. O ESTADO sai pela GEOMETRIA, não só pela cor
+ * (a cor sozinha nunca informa): cheia = ECO+, meia folha = NORMAL, contorno com "!" = ALTO CONSUMO, contorno tracejado = sem referência /
+ * aguardando / estimado sem calibração. O texto, o número e a origem ficam em TextViews ao lado (quem monta). Só invalida quando modo ou cor mudam;
+ * Paint/Path alocados uma vez.
+ */
+public final class EcoLeafView extends View {
+    public enum Mode { FULL, HALF, ALERT, NEUTRAL }
+
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path leaf = new Path();
+    private final DashPathEffect dash = new DashPathEffect(new float[] {2.2f, 1.6f}, 0f);
+    private Mode mode = Mode.NEUTRAL;
+    private int color;
+
+    /** @param veinColor cor do fundo sob a folha (o veio da folha cheia é "recortado" com ela). */
+    public EcoLeafView(Context c, int color, int veinColor) {
+        super(c);
+        this.color = color;
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(color);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        stroke.setStrokeWidth(1.7f);
+        stroke.setColor(color);
+        cut.setStyle(Paint.Style.STROKE);
+        cut.setStrokeCap(Paint.Cap.ROUND);
+        cut.setStrokeWidth(1.5f);
+        cut.setColor(veinColor);
+        leaf.moveTo(4f, 21f);
+        leaf.cubicTo(2.5f, 10f, 9f, 3f, 21f, 3f);
+        leaf.cubicTo(21f, 14.5f, 14f, 21f, 4f, 21f);
+        leaf.close();
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);   // o texto ao lado descreve o estado
+    }
+
+    /** Muda a folha; sem mudança real não invalida (nenhum redesenho a 1 Hz com o mesmo estado). */
+    public void set(Mode m, int newColor) {
+        if (m == mode && newColor == color) return;
+        mode = m;
+        color = newColor;
+        fill.setColor(newColor);
+        stroke.setColor(newColor);
+        invalidate();
+    }
+
+    public Mode mode() { return mode; }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        float u = Math.min(getWidth(), getHeight()) / 24f;
+        c.save();
+        c.translate((getWidth() - 24 * u) / 2f, (getHeight() - 24 * u) / 2f);
+        c.scale(u, u);
+        switch (mode) {
+            case FULL:
+                c.drawPath(leaf, fill);
+                c.drawLine(4f, 21f, 15f, 10f, cut);
+                break;
+            case HALF:
+                stroke.setPathEffect(null);
+                c.drawPath(leaf, stroke);
+                c.save();
+                c.clipRect(0f, 0f, 12f, 24f);
+                c.drawPath(leaf, fill);
+                c.restore();
+                c.drawLine(4f, 21f, 15f, 10f, stroke);
+                break;
+            case ALERT:
+                stroke.setPathEffect(null);
+                c.drawPath(leaf, stroke);
+                c.drawLine(12.5f, 7.5f, 12.5f, 13f, stroke);
+                c.drawPoint(12.5f, 16f, stroke);
+                break;
+            default:
+                stroke.setPathEffect(dash);
+                c.drawPath(leaf, stroke);
+                stroke.setPathEffect(null);
+                break;
+        }
+        c.restore();
+    }
+}

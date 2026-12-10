@@ -24,10 +24,10 @@ public final class ThemeStore {
 
     private ThemeStore() {}
 
-    /** Tema salvo; JSON ausente/corrompido → padrão (nunca lança). */
+    /** Tema salvo; JSON ausente → Cockpit V2 (padrão de instalação R2); corrompido → padrão do parse (nunca lança). */
     public static ThemeSpec load(Prefs p) {
         String s = p.getString(PREF, "");
-        return s.isEmpty() ? ThemeSpec.defaults() : ThemeSpec.parse(s);
+        return ThemeSpec.forStored(s);   // R2 (spec 03): sem tema salvo = Cockpit V2; tema salvo (inclusive Clássico/antigo) é respeitado
     }
 
     /** Há um JSON explícito salvo no perfil atual (mesmo se inválido/parcial). */

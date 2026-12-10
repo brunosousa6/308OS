@@ -46,6 +46,25 @@ public class CockpitV2ContrastTest {
         assertTrue(f.toString(), f.isEmpty());
     }
 
+    /** R2: painel ECO. Texto de estado (ok/accent/warn/textDim) >= 4,5:1 e glifo da folha (gráfico, não texto) >= 3:1 sobre as superfícies do pior caso. */
+    @Test public void tonsDoEcoLegiveisDiaENoite() {
+        List<String> f = new ArrayList<>();
+        for (boolean night : new boolean[] {true, false}) {
+            Palette p = Palette.of(ThemeSpec.cockpitV2(), night);
+            for (int bg : NoteContrastC10Test.surfaces(p)) {
+                int[] tones = {p.ok, p.accent, p.warn, p.textDim};
+                for (int fg : tones) {
+                    double c = ThemeSpec.contrast(fg, bg);
+                    if (c < MIN) f.add((night ? "noite" : "dia") + " texto ECO " + String.format(java.util.Locale.ROOT, "%.2f", c));
+                    if (c < 3.0) f.add((night ? "noite" : "dia") + " folha ECO " + String.format(java.util.Locale.ROOT, "%.2f", c));
+                }
+            }
+            double num = ThemeSpec.contrast(p.text, p.surface);   // número do ECO e média DESDE A PARTIDA
+            if (num < MIN) f.add("número ECO " + num);
+        }
+        assertTrue(f.toString(), f.isEmpty());
+    }
+
     @Test public void paletaNoturnaSegueASpec() {
         ThemeSpec t = ThemeSpec.cockpitV2();
         assertEquals(0xFF08111B, (int) t.night.get("bg_bottom"));

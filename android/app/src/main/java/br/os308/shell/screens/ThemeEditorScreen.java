@@ -137,7 +137,7 @@ public final class ThemeEditorScreen extends Screen {
 
         // Layout da Início: troca de um toque, sem tocar nas demais preferências do tema (V04: V2 -> Clássico -> V2 sem perda)
         LinearLayout lay = section("Layout da Início");
-        lay.addView(ui.label("Clássico (padrão) ou Cockpit V2. A troca é imediata e reversível; atalhos, abas e cores do tema são mantidos."));
+        lay.addView(ui.label("Clássico: foto grande à esquerda e cartões à direita. Cockpit V2: painel instrumental (velocímetro, ECO, DESDE A PARTIDA e serviços). A troca é imediata e reversível; atalhos, abas e cores do tema são mantidos."));
         LinearLayout lr = ui.row();
         String[][] opts = {{ThemeSpec.LAYOUT_CLASSIC, "Clássico"}, {ThemeSpec.LAYOUT_V2, "Cockpit V2"}};
         for (String[] o : opts) {
@@ -174,12 +174,12 @@ public final class ThemeEditorScreen extends Screen {
         LinearLayout tb = section("Abas da navegação (Ajustes fica sempre na engrenagem)");
         for (String id : ThemeSpec.TAB_IDS) tb.addView(orderRow(w.tabs, id, tabName(id), ThemeSpec.TAB_IDS, ThemeSpec.MAX_TABS), ui.margins(ui.matchW(), 0, 4, 0, 0));
 
-        LinearLayout cd = section("Cartões do Início");
+        LinearLayout cd = section("Cartões do Início (só no Clássico)");
         for (String id : ThemeSpec.HOME_CARDS) cd.addView(orderRow(w.homeCards, id, cardName(id), ThemeSpec.HOME_CARDS, 3), ui.margins(ui.matchW(), 0, 4, 0, 0));
         LinearLayout cs = section("Cartões da tela dividida (Mapa)");
         for (String id : ThemeSpec.SPLIT_CARDS) cs.addView(orderRow(w.splitCards, id, cardName(id), ThemeSpec.SPLIT_CARDS, 3), ui.margins(ui.matchW(), 0, 4, 0, 0));
 
-        LinearLayout hm = section("Métricas do hero (toque para trocar)");
+        LinearLayout hm = section("Métricas do hero (só no Clássico; toque para trocar)");
         LinearLayout hr = ui.row();
         for (int i = 0; i < 4; i++) {
             final int idx = i;

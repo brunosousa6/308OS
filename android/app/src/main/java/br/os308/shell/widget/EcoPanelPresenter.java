@@ -1,0 +1,80 @@
+package br.os308.shell.widget;
+
+import java.util.Locale;
+
+import br.os308.shell.vehicle.EcoScore;
+import br.os308.shell.vehicle.MyTrip;
+import br.os308.shell.vehicle.TripStats;
+
+/**
+ * Painel ECO da Home Cockpit V2: transforma {@link EcoScore.Result} (já com a histerese do {@code EcoScore.Display}) e a viagem atual
+ * em texto + forma da folha + tom. SEM matemática própria: o estado e o delta vêm do EcoScore; aqui só se decide COMO mostrar.
+ * Regras (R2): estado + texto + número + origem (a cor nunca é o único canal: a forma da folha também muda); confiança BAIXA nunca fica
+ * verde nem de alerta (tom neutro + "estimado, sem calibração"); sem referência / aguardando = sem número e sem cor de estado;
+ * dado simulado leva o selo SIMULADO. Marcha lenta = "aguardando distância" (L/h e litros ficam na faixa DESDE A PARTIDA). Função pura (JVM).
+ */
+public final class EcoPanelPresenter {
+    public enum Shape { FULL, HALF, ALERT, NEUTRAL }
+    public enum Tone { GOOD, NORMAL, WARN, NEUTRAL }
+
+    public static final String NONE = "—";
+
+    private EcoPanelPresenter() {}
+
+    public static final class Model {
+        public final Shape shape;
+        public final Tone tone;
+        public final String state, number, reason, origin, description;
+
+        Model(Shape shape, Tone tone, String state, String number, String reason, String origin) {
+            this.shape = shape;
+            this.tone = tone;
+            this.state = state;
+            this.number = number;
+            this.reason = reason;
+            this.origin = origin;
+            this.description = "ECO: " + state + (NONE.equals(number) ? "" : ", " + number) + ". " + reason;
+        }
+    }
+
+    /** @param r resultado exibido (nunca null; null vira aguardando) @param cur viagem atual (origem/calibração) @param simulated dado simulado */
+    public static Model of(EcoScore.Result r, TripStats.Current cur, boolean simulated) {
+        String sim = simulated ? "SIMULADO · " : "";
+        if (r == null) return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DADOS", NONE, "Aguardando dados da viagem", sim + "sem comparação");
+        boolean low = r.confidence == TripStats.Confidence.LOW;
+        switch (r.state) {
+            case ECO_PLUS:
+                return numeric(Shape.FULL, low ? Tone.NEUTRAL : Tone.GOOD, "ECO+", r, cur, sim, low);
+            case NORMAL:
+                return numeric(Shape.HALF, low ? Tone.NEUTRAL : Tone.NORMAL, "NORMAL", r, cur, sim, low);
+            case ALTO_CONSUMO:
+                return numeric(Shape.ALERT, low ? Tone.NEUTRAL : Tone.WARN, "ALTO CONSUMO", r, cur, sim, low);
+            case SEM_REFERENCIA:
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM REFERÊNCIA", NONE, r.reason, sim + "sem comparação · precisa de histórico semanal");
+            case AGUARDANDO_DISTANCIA:
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DISTÂNCIA", NONE, r.reason, sim + "sem km para comparar");
+            default:
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DADOS", NONE, r.reason, sim + "sem comparação");
+        }
+    }
+
+    private static Model numeric(Shape shape, Tone tone, String state, EcoScore.Result r, TripStats.Current cur, String sim, boolean low) {
+        String origin = sim + "vs. sua média de 7 dias" + (r.referenceL100 == null ? "" : " (" + dec(r.referenceL100) + " L/100 km)");
+        if (low) {
+            boolean est = cur != null && (cur.basis == MyTrip.FuelBasis.ESTIMATED || cur.basis == MyTrip.FuelBasis.MIXED) && !cur.calibrated;
+            origin += " · " + (est ? "estimado, sem calibração" : "confiança baixa");
+        } else if (cur != null) {
+            origin += " · " + SinceStartPresenter.source(cur);
+        }
+        return new Model(shape, tone, state, delta(r.deltaPct), r.reason, origin);
+    }
+
+    /** "−7,2%" / "+12,4%" (uma casa, vírgula, sinal explícito); null/NaN = "—". */
+    public static String delta(Double d) {
+        if (d == null || d.isNaN() || d.isInfinite()) return NONE;
+        String x = String.format(Locale.ROOT, "%.1f", Math.abs(d)).replace('.', ',');
+        return (d < 0 && !"0,0".equals(x) ? "−" : "+") + x + "%";
+    }
+
+    private static String dec(double v) { return String.format(Locale.ROOT, "%.1f", v).replace('.', ','); }
+}
