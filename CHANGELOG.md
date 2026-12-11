@@ -16,6 +16,12 @@
   - RouteWalk;
   - `tests/test_fe_frozen_paths.py`.
 
+## [0.13.0-alpha] vc39 — 2026-12-10 (ROM09 offline, não instalado)
+- **CAN:** leitor Raise filtra `CAN:V` e `Can:V`; velocidade candidata do 0x7D (`RaiseSpeedFrame`, LE ÷100, provável) e `SpeedArbiter` (CAN>OBD>GPS) em modo sombra (`raise_speed_mode=SHADOW`, log `308os.speed`).
+- **ECO:** card da Home usa a mesma referência da tela de 7 dias (`DailyEconomy.WeekRef` D-7..D-1, `EcoWeekly` 5 estados, ±3% com histerese 4/2%).
+- **UI:** Home V2 (células iguais + CTA), Viagens com topo em 3 grupos e aba "Diário", gráfico com referência tracejada e dia sem combustível distinto, piso 13–14 sp.
+- APK `39_launcher_*` (SHA-256 no STATUS); assinatura `7b38b249`.
+
 ## [0.8.3-alpha] — 2026-12-08 (versionCode 33) — candidato V6 offline, NÃO instalado
 - **APK:** `backups/apk/33_SHA256SUMS.txt` (eval `bd1b8c05…00ff`, launcher `1ab4e749…7fe6`). Commit `05e3063`, assinante `7b38b249…eb681`. Retorno: vc27.
 - **Roteiro:** `docs/testing/VISITA_0.8.3_V6.md`.
