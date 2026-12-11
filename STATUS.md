@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 17:54 · OBD bloqueado após instalar a vc45 (processo duplicado) — resolvido em campo
+- Causa: no `install -r` o AMS subiu **dois** processos `br.os308.shell` para a MainActivity (17:49:49, pids 4355/4379, 124 ms de diferença; o 2º ficou com o `NotificationService`). A trava O-08 viu o irmão como "processo legado" e bloqueou OBD e viagem (fail-closed, correto).
+- Matar só o irmão não resolve (o sistema religa o listener em novo processo). `am force-stop` deixou o 4355 vivo (órfão fora do controle do AMS). Solução: `force-stop` + HOME + `kill <órfão>` (root). OBD `status=ok` às 17:54:02, um processo só.
+- Pendente: o `14_deploy_apk.ps1` deve conferir, após instalar, que há **um** processo `br.os308.shell` e alertar se houver dois.
+
 ### 2026-12-11 17:50 · vc45 0.14.3-alpha instalada (dock Navegação → AA dividido)
 - Dock: Navegação com sessão AA viva (`EmbeddedAaProjection.sessionLive()`) chama `setAaMode(SPLIT)` (respeita a guarda de ré); sem sessão abre o mapa como antes. "km/h" centrado sob o velocímetro V3.
 - APK `backups/apk/45_launcher_e60aae7f0fbe.apk` (`e60aae7f…`); JVM tests OK; PREPARE + gate 0 + deploy 44 → 45; AA reconectou sozinho. Toque em Navegação não testado por Claude (usuário usando a tela).
