@@ -37,6 +37,23 @@ public final class AaSurfaceView extends SurfaceView implements SurfaceHolder.Ca
     /** Define a área visível (tela) e o deslocamento desta view (<= 0) dentro dela; chamado antes de a view ficar visível. */
     public void setViewport(AaViewport v) { boxW = v.boxW; boxH = v.boxH; offX = v.touchLeft; offY = v.touchTop; scale = v.scale; }
 
+    /**
+     * Campo 2026-12-11: no recorte 1:1 a view (1280x720) é maior que o contêiner e o "buraco" que a SurfaceView abre na janela
+     * cobria a coluna Minha viagem e a barra superior (ficavam pretas). O buraco fica limitado ao contêiner (pai).
+     */
+    @Override
+    public boolean gatherTransparentRegion(android.graphics.Region region) {
+        if (region == null || !(getParent() instanceof android.view.View)) return super.gatherTransparentRegion(region);
+        android.graphics.Region mine = new android.graphics.Region();
+        boolean opaque = super.gatherTransparentRegion(mine);
+        android.view.View box = (android.view.View) getParent();
+        int[] loc = new int[2];
+        box.getLocationInWindow(loc);
+        mine.op(loc[0], loc[1], loc[0] + box.getWidth(), loc[1] + box.getHeight(), android.graphics.Region.Op.INTERSECT);
+        region.op(mine, android.graphics.Region.Op.UNION);
+        return opaque;
+    }
+
     @Override public void surfaceCreated(SurfaceHolder h) { }
 
     @Override

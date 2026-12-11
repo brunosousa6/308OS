@@ -331,6 +331,8 @@ public final class AutoScreen extends Screen {
             AaMode prev = aaShown;
             aaShown = want;
             if (prev == AaMode.FULL && want != AaMode.FULL) host.setAaFullscreen(false);
+            if (prev == AaMode.SPLIT && want != AaMode.SPLIT) host.setAaSplitTop(false);
+            if (want == AaMode.SPLIT) host.setAaSplitTop(true);   // 2026-12-11: no dividido a faixa do topo vai para o AA (pedido do usuário)
             if (want == null) {
                 aaWaitingLayout = false;
                 aaLayer.setVisibility(View.GONE);
@@ -428,6 +430,7 @@ public final class AutoScreen extends Screen {
         aaLayer.setVisibility(View.GONE);
         aaWaitingLayout = false;
         if (aaShown == AaMode.FULL) host.setAaFullscreen(false);
+        if (aaShown == AaMode.SPLIT) host.setAaSplitTop(false);
         aaShown = null;
         UsbPresence.get(host).detach(usbListener);
         handler.removeCallbacks(tick);

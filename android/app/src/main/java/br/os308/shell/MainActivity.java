@@ -480,6 +480,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     /** Tela cheia do mapa: esconde a barra superior e a inferior do Shell (e a margem do conteúdo). */
+    /** AA dividido: esconde só a barra superior (e os segmentos) para a projeção ganhar a altura; o dock fica. */
+    public void setAaSplitTop(boolean hide) {
+        if (topBarView != null) topBarView.setVisibility(hide ? View.GONE : View.VISIBLE);
+        if (hide) segments.setVisibility(View.GONE);
+        else segments.bind(currentKey, this::show);
+    }
+
     public void setChromeVisible(boolean visible) {
         if (topBarView != null) topBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) segments.setVisibility(View.GONE);
