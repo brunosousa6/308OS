@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 TITLES = {
     "R2-01": "Início · noite · viagem cheia", "R2-02": "Início · layout clássico (comparação)",
-    "R2-03": "Início · dia · viagem cheia", "R2-04": "Início · sem viagem",
+    "R2-03": "Início · dia · viagem cheia (cockpit escuro = igual à noite)", "R2-04": "Início · sem viagem",
     "R2-05": "Início · ECO melhor", "R2-06": "Início · ECO na referência", "R2-07": "Início · ECO pior",
     "R2-08": "Início · ECO sem histórico", "R2-09": "Início · ECO marcha lenta", "R2-10": "Início · dados vencidos",
     "R2-11": "Viagens · Diário km/L", "R2-12": "Viagens · Diário L/100 km com barra tocada",
@@ -40,6 +40,11 @@ TITLES = {
     "FE-HOME": "Início (clássico)", "FE-BORDO": "Carro (clássico)", "FE-AA-OFF": "Android Auto desligado",
     "FE-MUSIC": "Música", "FE-RADIO": "Rádio", "FE-RADIO-EDIT": "Rádio · edição de favoritos", "FE-APPS": "Apps (clássico)",
     "FE-SETTINGS": "Ajustes (clássico)", "FE-QS": "Controles rápidos",
+}
+# Pares com captura idêntica ESPERADA (decisão documentada); outros SHA iguais reprovam o portão.
+EXPECTED_IDENTICAL = {
+    frozenset({"R2-01-home-v2-noite-cheia", "R2-03-home-v2-dia-cheia"}):
+        "Cockpit V2 escuro também de dia (ThemeSpec.cockpitV2: cores dia = noite; escolha do usuário 2026-12-11)",
 }
 FLAGS = {"small_touch_lt48dp": "toque < 48 dp", "ellipsis_or_overflow": "texto cortado/reticências",
          "outside_1024x600": "fora de 1024x600", "clickable_without_label": "clicável sem rótulo"}
@@ -72,7 +77,8 @@ def audit(cases: list[dict]) -> dict:
         if c.get("png_sha256"):
             by_sha.setdefault(c["png_sha256"], []).append(c["case"])
     dups = [sorted(v) for v in by_sha.values() if len(v) > 1]
-    return {"probe_missing": missing, "identical_png": dups}
+    expected = [d for d in dups if frozenset(d) in EXPECTED_IDENTICAL]
+    return {"probe_missing": missing, "identical_png": [d for d in dups if d not in expected], "identical_expected": expected}
 
 
 def title_of(case: str) -> str:
@@ -81,7 +87,7 @@ def title_of(case: str) -> str:
 
 
 def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: str, commit: str,
-         same: list[str] | None = None) -> Image.Image:
+         same: list[str] | None = None, note: str | None = None) -> Image.Image:
     shot = Image.open(png).convert("RGB")
     W, top, bottom = 1104, 96, 150
     pg = Image.new("RGB", (W, top + shot.height + bottom), "white")
@@ -95,6 +101,8 @@ def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: st
     if same:
         msg += " · captura IDÊNTICA a " + ", ".join(same)
         alert = True
+    elif note:
+        msg += " · " + note
     d.text((40, y), msg, fill="#B00020" if alert else "#1B7F3B", font=font(20, True))
     d.text((40, y + 36), "Anotações:", fill="#111", font=font(20))
     for i in range(2):
@@ -112,9 +120,13 @@ def main(argv: list[str]) -> int:
     order = lambda c: (0 if c["case"].startswith("R2") else 1 if c["case"].startswith("FE") else 2, c["case"])
     cases.sort(key=order)
     gaps = audit(cases)
+    note: dict[str, str] = {}
     twin = {name: [o for o in grp if o != name] for grp in gaps["identical_png"] for name in grp}
+    for grp in gaps["identical_expected"]:
+        for name in grp:
+            note[name] = "idêntica a " + ", ".join(o for o in grp if o != name) + " (esperado: cockpit escuro dia = noite)"
     pages = [page(src / (c["case"] + ".png"), c["case"], i + 1, len(cases), c.get("probe_counts"), man.get("label", src.name),
-                  man.get("commit", "?"), twin.get(c["case"])) for i, c in enumerate(cases)]
+                  man.get("commit", "?"), twin.get(c["case"]), note.get(c["case"])) for i, c in enumerate(cases)]
     if not pages:
         print("nenhuma captura em", src)
         return 1
@@ -122,6 +134,8 @@ def main(argv: list[str]) -> int:
     print(f"{out} · {len(pages)} telas")
     print(f"sonda NÃO EXECUTADA: {len(gaps['probe_missing'])}/{len(cases)}"
           + (": " + ", ".join(gaps["probe_missing"][:8]) + (" ..." if len(gaps["probe_missing"]) > 8 else "") if gaps["probe_missing"] else ""))
+    for grp in gaps["identical_expected"]:
+        print("capturas idênticas ESPERADAS:", ", ".join(grp), "-", EXPECTED_IDENTICAL[frozenset(grp)])
     for grp in gaps["identical_png"]:
         print("capturas IDÊNTICAS (SHA-256):", ", ".join(grp))
     if (gaps["probe_missing"] or gaps["identical_png"]) and not allow_gaps:

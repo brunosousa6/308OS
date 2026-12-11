@@ -45,6 +45,8 @@ public final class TripCostScreen extends Screen {
     private static final int P_WEEK = 0, P_SUM = 1, P_CHARTS = 2, P_LIST = 3;
     /** Ordem de exibição dos 6 gráficos (índices de {@link #charts}): tendência e custo primeiro, uso por último. */
     private static final int[] CHART_ORDER = {0, 2, 1, 5, 3, 4};
+    /** Rótulo curto da pílula de cada gráfico (mesmos índices de {@link #charts}). */
+    private static final String[] CHART_CHIP = {"km/L", "R$ viagem", "R$ período", "km/dia", "Litros", "R$/km"};
     private static final String[] WK_LABELS = {"Consumo 7 dias", "Distância", "Combustível", "Custo conhecido", "Viagens"};
     private static final String WK_HINT = "Toque numa barra para ver os detalhes do dia.";
     private static final TripCostModel.SortKey[] SORTS = {TripCostModel.SortKey.DATE, TripCostModel.SortKey.KM, TripCostModel.SortKey.LITERS,
@@ -85,9 +87,11 @@ public final class TripCostScreen extends Screen {
     private final TextView[] cardLabel = new TextView[5], cardValue = new TextView[5], cardSub = new TextView[5];
     private final TripCostChart[] charts = new TripCostChart[6];
     private final boolean[] chartHas = new boolean[6];
-    private final LinearLayout[] chartRow = new LinearLayout[2];
-    private TextView chartEmpty, chartMore;
-    private int chartPage;
+    private final TextView[] chartChip = new TextView[6];
+    private FrameLayout chartBox;
+    private LinearLayout chartPick;
+    private TextView chartEmpty;
+    private int chartSel = -1;   // índice (de charts) do gráfico principal; -1 = ainda não escolhido
     private LinearLayout listBox, detailBox;
     private View weekPanel, summaryPanel, chartsPanel, listPanel, detailPanel;
     private DailyConsumptionChart dayChart;
@@ -109,6 +113,9 @@ public final class TripCostScreen extends Screen {
         b.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         return b;
     }
+
+    private LinearLayout filterRow, pageRow;   // fileira de período/modo/CSV e fileira de visões/unidade
+    private boolean modeInPageRow;
 
     private LinearLayout.LayoutParams btnLp(int widthDp) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(widthDp), ui.dp(48));
@@ -153,6 +160,7 @@ public final class TripCostScreen extends Screen {
         LinearLayout.LayoutParams ex = new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48));   // ação (não filtro): fica à direita do modo
         r1.addView(exportBtn, ex);
         root.addView(r1, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        filterRow = r1;
 
         LinearLayout r2 = ui.row();
         r2.setGravity(Gravity.CENTER_VERTICAL);
@@ -165,8 +173,8 @@ public final class TripCostScreen extends Screen {
         unitL100 = seg("L/100 km", v -> setUnit(DailyConsumptionModel.Unit.L100));
         unitGap = groupGap();
         r2.addView(unitGap, gapLp());
-        r2.addView(unitKmL, btnLp(84));
-        r2.addView(unitL100, btnLp(116));
+        r2.addView(unitKmL, btnLp(72));
+        r2.addView(unitL100, btnLp(106));
         simStrip = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
         simStrip.setVisibility(View.GONE);
         r2.addView(simStrip, ui.wrap());
@@ -176,6 +184,7 @@ public final class TripCostScreen extends Screen {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         sl.leftMargin = ui.dp(8);
         r2.addView(status, sl);
+        pageRow = r2;
         root.addView(r2, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 2, 0, 0));
 
         FrameLayout content = new FrameLayout(ui.ctx());
@@ -283,54 +292,51 @@ public final class TripCostScreen extends Screen {
         return p;
     }
 
-    /** Grade 2x2 que ocupa toda a área útil (sem rolagem): gráficos sem dado ficam de fora; mais de 4 com dado => páginas. */
+    /**
+     * Um gráfico principal grande + seletor (uma fileira de pílulas, uma por gráfico com dado). Substitui a grade 2x2 ilegível:
+     * o gráfico escolhido ocupa toda a área útil, com eixos e rótulos em tamanho de leitura.
+     */
     private View buildCharts() {
         LinearLayout p = ui.col();
         for (int i = 0; i < charts.length; i++) charts[i] = new TripCostChart(ui.ctx(), ui);
-        for (int r = 0; r < 2; r++) {
-            chartRow[r] = ui.row();
-            p.addView(chartRow[r], ui.margins(Ui.vweight(1f), 0, r == 0 ? 0 : 8, 0, 0));
-        }
+        chartBox = new FrameLayout(ui.ctx());
+        p.addView(chartBox, Ui.vweight(1f));
         chartEmpty = ui.label("Sem dados de gráfico no período.");
-        chartEmpty.setTextSize(15);
+        chartEmpty.setTextSize(16);
         chartEmpty.setVisibility(View.GONE);
         p.addView(chartEmpty, ui.margins(ui.matchW(), 4, 4, 0, 0));
-        LinearLayout foot = ui.row();
-        foot.setGravity(Gravity.CENTER_VERTICAL);
-        TextView note = ui.label("Sem barra/linha = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Gráficos sem dado ficam ocultos.");
+        TextView note = ui.label("Sem barra/linha = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos.");
         note.setTextSize(13);
         note.setSingleLine(true);
         note.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        foot.addView(note, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        chartMore = seg("Mais gráficos", v -> { chartPage++; layoutCharts(); });
-        foot.addView(chartMore, new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)));
-        p.addView(foot, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)), 0, 6, 0, 0));
+        p.addView(note, ui.margins(ui.matchW(), 4, 4, 0, 0));
+        chartPick = ui.row();
+        chartPick.setGravity(Gravity.CENTER_VERTICAL);
+        for (int k = 0; k < CHART_ORDER.length; k++) {   // pílulas na ordem de importância
+            final int idx = CHART_ORDER[k];
+            chartChip[idx] = seg(CHART_CHIP[idx], v -> { chartSel = idx; layoutCharts(); });
+            chartChip[idx].setSingleLine(true);
+            chartPick.addView(chartChip[idx], ui.margins(new LinearLayout.LayoutParams(0, ui.dp(48), 1f), 0, 0, k == CHART_ORDER.length - 1 ? 0 : 6, 0));
+        }
+        p.addView(chartPick, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 4, 0, 0));
         return p;
     }
 
-    /** Reparte os gráficos com dado (na ordem de {@link #CHART_ORDER}) em páginas de 4; chamado só ao carregar/trocar de página. */
+    /** Mostra o gráfico escolhido (ou o primeiro com dado, na ordem de {@link #CHART_ORDER}); chamado só ao carregar/trocar de gráfico. */
     private void layoutCharts() {
+        int first = -1;
+        for (int idx : CHART_ORDER) if (chartHas[idx]) { first = idx; break; }
+        if (chartSel < 0 || chartSel >= charts.length || !chartHas[chartSel]) chartSel = first;   // escolhido sem dado: cai no primeiro com dado
+        chartBox.removeAllViews();
+        if (chartSel >= 0) chartBox.addView(charts[chartSel], Ui.fill());
+        chartEmpty.setVisibility(chartSel < 0 ? View.VISIBLE : View.GONE);
         int n = 0;
-        int[] vis = new int[CHART_ORDER.length];
-        for (int idx : CHART_ORDER) if (chartHas[idx]) vis[n++] = idx;
-        int pages = Math.max(1, (n + 3) / 4);
-        if (chartPage >= pages) chartPage = 0;
-        chartRow[0].removeAllViews();
-        chartRow[1].removeAllViews();
-        int first = chartPage * 4, cnt = Math.max(0, Math.min(4, n - first));
-        for (int k = 0; k < 4; k++) {
-            LinearLayout row = chartRow[k / 2];
-            View v;
-            if (k < cnt) v = charts[vis[first + k]];
-            else if (k % 2 == 1 && cnt > 0 && k - 1 < cnt) v = new View(ui.ctx());   // casa ímpar: vaga transparente mantém a largura
-            else continue;
-            row.addView(v, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, k % 2 == 0 ? 8 : 0, 0));
+        for (int idx : CHART_ORDER) {
+            chartChip[idx].setVisibility(chartHas[idx] ? View.VISIBLE : View.GONE);
+            ui.setPrimary(chartChip[idx], idx == chartSel);
+            if (chartHas[idx]) n++;
         }
-        chartRow[0].setVisibility(cnt > 0 ? View.VISIBLE : View.GONE);
-        chartRow[1].setVisibility(cnt > 2 ? View.VISIBLE : View.GONE);
-        chartEmpty.setVisibility(cnt == 0 ? View.VISIBLE : View.GONE);
-        chartMore.setVisibility(pages > 1 ? View.VISIBLE : View.GONE);
-        Ui.setTextIfChanged(chartMore, "Mais gráficos ▸ " + (chartPage + 1) + "/" + pages);
+        chartPick.setVisibility(n > 1 ? View.VISIBLE : View.GONE);   // um único gráfico: sem seletor
     }
 
     private View buildList() {
@@ -356,7 +362,9 @@ public final class TripCostScreen extends Screen {
         listBox = ui.col();
         ScrollView ls = new ScrollView(ui.ctx());
         ls.addView(listBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        listBox.setPadding(0, 0, 0, ui.dp(40));   // a última linha passa por cima do degradê e fica inteira ao rolar até o fim
+        // inset inferior ≥ altura do degradê/selo "mais": a última linha rola para fora do degradê e fica inteira (clipToPadding=false)
+        ls.setClipToPadding(false);
+        ls.setPadding(0, 0, 0, ui.dp(56));
         p.addView(br.os308.shell.widget.ScrollHint.wrap(ui, ls), Ui.vweight(1));
         return p;
     }
@@ -388,6 +396,7 @@ public final class TripCostScreen extends Screen {
         unitKmL.setVisibility(unitVis);
         unitL100.setVisibility(unitVis);
         unitGap.setVisibility(unitVis);
+        placeMode(page == P_WEEK);
         ui.setPrimary(realBtn, !sim);
         ui.setPrimary(simBtn, sim);
         simStrip.setVisibility(sim ? View.VISIBLE : View.GONE);
@@ -399,6 +408,27 @@ public final class TripCostScreen extends Screen {
         detailPanel.setVisibility(det ? View.VISIBLE : View.GONE);
         applySortUi();
         refreshStatus();
+    }
+
+    /**
+     * Guia Diário: o período não se aplica (sempre 7 dias locais) e o CSV é da lista; então a fileira de filtros some e Real/Simulado
+     * sobe para a fileira das visões. Um só nível de botões, mais altura para o gráfico. Move as mesmas views (nada de recriar).
+     */
+    private void placeMode(boolean inPageRow) {
+        filterRow.setVisibility(inPageRow ? View.GONE : View.VISIBLE);
+        if (inPageRow == modeInPageRow) return;
+        modeInPageRow = inPageRow;
+        ((LinearLayout) realBtn.getParent()).removeView(realBtn);
+        ((LinearLayout) simBtn.getParent()).removeView(simBtn);
+        if (inPageRow) {
+            int at = pageRow.indexOfChild(simStrip);   // antes do selo SIMULADO
+            pageRow.addView(realBtn, at, btnLp(76));   // larguras enxutas: a fileira única tem de caber em ~996 dp com o selo SIMULADO
+            pageRow.addView(simBtn, at + 1, btnLp(108));
+        } else {
+            int at = filterRow.indexOfChild(exportBtn) - 1;   // antes do espaçador que empurra o CSV à direita
+            filterRow.addView(realBtn, at, btnLp(80));
+            filterRow.addView(simBtn, at + 1, btnLp(112));
+        }
     }
 
     private void applySortUi() {

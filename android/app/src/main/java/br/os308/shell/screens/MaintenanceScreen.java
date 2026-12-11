@@ -1,8 +1,12 @@
 package br.os308.shell.screens;
 
+import android.graphics.Rect;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -30,6 +34,13 @@ public final class MaintenanceScreen extends Screen {
     private EditText lastKm, lastDate, intKm, intMonths;
     private String editing;
     private int shownLevelHash = Integer.MIN_VALUE;
+    private View rootView;
+    private ScrollView formScroll;
+    private boolean imeUp;   // teclado visível: navegação (segmentos/dock) escondida para sobrar altura ao formulário
+    private final Rect frame = new Rect();   // reutilizados: nada de alocação a cada layout
+    private final android.graphics.Point realSize = new android.graphics.Point();
+    private final int[] loc = new int[2];
+    private final ViewTreeObserver.OnGlobalLayoutListener imeWatcher = this::onLayoutChanged;
 
     public MaintenanceScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -54,35 +65,90 @@ public final class MaintenanceScreen extends Screen {
         left.addView(note, ui.margins(ui.matchW(), 4, 0, 0, 0));
         root.addView(left, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
 
+        // Coluna direita: título fixo, campos rolando e o botão Salvar FIXO no rodapé (sempre acima do teclado)
         LinearLayout right = ui.card();
         editTitle = ui.text("Escolha um item", 20, ui.p.text, true);
         right.addView(editTitle);
+        LinearLayout form = ui.col();
         lastKm = field("Hodômetro no último serviço (km)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         lastDate = field("Data do último serviço (dd/mm/aaaa)", InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
         intKm = field("Intervalo (km), vazio = sem", InputType.TYPE_CLASS_NUMBER);
         intMonths = field("Intervalo (meses), vazio = sem", InputType.TYPE_CLASS_NUMBER);
-        for (EditText e : new EditText[] {lastKm, lastDate, intKm, intMonths}) right.addView(e, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        right.addView(ui.button("Salvar", true, v -> save()), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        right.addView(ui.button("Feito agora (hoje e hodômetro atual)", false, v -> doneNow()), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(ui.button("Voltar aos intervalos padrão", false, v -> resetDefaults()), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        ScrollView rs = new ScrollView(ui.ctx());
-        rs.addView(right);
-        root.addView(rs, Ui.weight(1f));
+        intMonths.setImeOptions(EditorInfo.IME_ACTION_DONE);   // último campo: o botão do teclado fecha o IME
+        for (EditText e : new EditText[] {lastKm, lastDate, intKm, intMonths}) form.addView(e, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        form.addView(ui.button("Feito agora (hoje e hodômetro atual)", false, v -> doneNow()), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        form.addView(ui.button("Voltar aos intervalos padrão", false, v -> resetDefaults()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        formScroll = new ScrollView(ui.ctx());
+        formScroll.setClipToPadding(false);
+        formScroll.setVerticalScrollBarEnabled(true);
+        formScroll.setScrollbarFadingEnabled(false);   // barra sempre visível: indica que há mais campos abaixo
+        formScroll.addView(form);
+        right.addView(formScroll, Ui.vweight(1));
+        right.addView(ui.button("Salvar", true, v -> save()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        root.addView(right, Ui.weight(1f));
+        rootView = root;
         return root;
     }
 
     private EditText field(String hint, int type) {
         EditText e = new EditText(ui.ctx());
         e.setHint(hint);
+        e.setContentDescription(hint);   // sonda vc42: campo vazio sem rótulo acessível
         e.setSingleLine(true);
         e.setInputType(type);
         e.setTextColor(ui.p.text);
         e.setHintTextColor(ui.p.textDim);
         e.setTextSize(17);
+        e.setMinHeight(ui.dp(48));
+        // ao focar, rola até o campo ficar visível (o IME reduz a janela com adjustResize)
+        e.setOnFocusChangeListener((v, has) -> { if (has) v.post(() -> scrollToField(v)); });
         return e;
     }
 
-    @Override public void onShow() { if (listBox != null) { shownLevelHash = Integer.MIN_VALUE; refresh(); } }
+    private void scrollToField(View f) {
+        if (formScroll == null || !f.isAttachedToWindow()) return;
+        f.requestRectangleOnScreen(new Rect(0, 0, f.getWidth(), f.getHeight() + ui.dp(8)), false);
+    }
+
+    /**
+     * Detecta o IME pela área visível da janela (API 25: sem WindowInsets do IME) e libera altura escondendo só a navegação
+     * (a barra superior com o rótulo SIMULADO fica). Em tela cheia/imersivo o adjustResize é ignorado pelo framework: então o
+     * formulário também ganha padding inferior = quanto da sua base está sob o teclado (0 quando a janela já foi redimensionada).
+     */
+    private void onLayoutChanged() {
+        if (rootView == null) return;
+        View top = rootView.getRootView();
+        top.getWindowVisibleDisplayFrame(frame);
+        host.getWindowManager().getDefaultDisplay().getRealSize(realSize);
+        boolean up = realSize.y - frame.bottom > ui.dp(160);   // barra de sistema ~48 dp; teclado numérico/alfa ≥ 200 dp
+        rootView.getLocationOnScreen(loc);
+        int under = up ? Math.max(0, loc[1] + rootView.getHeight() - frame.bottom) : 0;
+        if (under != rootView.getPaddingBottom()) rootView.setPadding(rootView.getPaddingLeft(), rootView.getPaddingTop(), rootView.getPaddingRight(), under);
+        if (up == imeUp) return;
+        imeUp = up;
+        host.setNavChromeVisible(!up);
+        if (up) {
+            View f = rootView.findFocus();
+            if (f != null) f.post(() -> scrollToField(f));
+        }
+    }
+
+    @Override public void onShow() {
+        // somente enquanto esta tela está visível: o resto do app segue em adjustPan
+        host.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
+        if (rootView != null) {
+            rootView.getViewTreeObserver().removeOnGlobalLayoutListener(imeWatcher);   // idempotente (onResume repete onShow)
+            rootView.getViewTreeObserver().addOnGlobalLayoutListener(imeWatcher);
+        }
+        if (listBox != null) { shownLevelHash = Integer.MIN_VALUE; refresh(); }
+    }
+
+    @Override public void onHide() {
+        if (rootView != null && rootView.getViewTreeObserver().isAlive()) rootView.getViewTreeObserver().removeOnGlobalLayoutListener(imeWatcher);
+        if (imeUp) { imeUp = false; host.setNavChromeVisible(true); }
+        if (rootView != null) rootView.setPadding(rootView.getPaddingLeft(), rootView.getPaddingTop(), rootView.getPaddingRight(), 0);
+        host.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+    }
 
     @Override public void onVehicle(VehicleSnapshot s) { if (listBox != null) refresh(); }
 

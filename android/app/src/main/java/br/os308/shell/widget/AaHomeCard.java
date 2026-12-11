@@ -54,7 +54,7 @@ public final class AaHomeCard {
         head.addView(state, ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f), 10, 0, 0, 0));
         view.addView(head, ui.matchW());
         stateWide = ui.label("");   // sem sessão: o motivo é longo; usa a largura toda do cartão (2 linhas) em vez da coluna estreita ao lado do nome
-        stateWide.setMaxLines(2);
+        stateWide.setMaxLines(3);   // cartão inativo é mais estreito (cede largura a Navegação/Mídia): o motivo ganha uma linha, não é cortado
         stateWide.setEllipsize(android.text.TextUtils.TruncateAt.END);
         view.addView(stateWide, ui.margins(ui.matchW(), 0, 2, 0, 0));
         noticeLine = ui.label("");

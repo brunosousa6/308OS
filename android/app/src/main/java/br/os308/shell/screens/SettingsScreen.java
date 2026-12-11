@@ -284,6 +284,24 @@ public final class SettingsScreen extends Screen {
         if (soundCategory != null) soundCategory.setVisibility(sound ? View.VISIBLE : View.GONE);
         if (leftScroll != null) leftScroll.scrollTo(0, 0);
         if (rightScroll != null) rightScroll.scrollTo(0, 0);
+        layoutColumns();
+    }
+
+    /**
+     * Duas colunas só quando as duas têm opções na categoria; com uma vazia, a outra ocupa a largura toda (sem metade direita
+     * vazia e sem moldura de enchimento). Só mexe em visibilidade/margem; roda ao trocar de categoria.
+     */
+    private void layoutColumns() {
+        if (leftScroll == null || rightScroll == null || leftCategory == null || rightCategory == null) return;
+        boolean l = leftCategory.getVisibility() == View.VISIBLE, r = rightCategory.getVisibility() == View.VISIBLE;
+        leftScroll.setVisibility(l ? View.VISIBLE : View.GONE);
+        rightScroll.setVisibility(r ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) leftScroll.getLayoutParams();
+        int gap = r ? ui.dp(12) : 0;
+        if (lp.rightMargin != gap) {
+            lp.rightMargin = gap;
+            leftScroll.setLayoutParams(lp);
+        }
     }
 
     /** Preferências da Minha viagem ficam em Ajustes → Viagens, sem alterar a persistência existente. */

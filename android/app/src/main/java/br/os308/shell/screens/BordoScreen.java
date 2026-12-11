@@ -73,7 +73,7 @@ public final class BordoScreen extends Screen {
         LinearLayout left = ui.col();   // mostrador direto sobre o fundo
         gauge = new DashGauge(ui.ctx(), ui.p);
         left.addView(gauge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
-        body.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.42f), 0, 0, 6, 0));
+        body.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.46f), 0, 0, 6, 0));   // sem dados o painel não fica com meia tela escura: mostrador e cartões equilibrados
 
         // direita: consumo + cartões
         LinearLayout right = ui.col();
@@ -88,7 +88,7 @@ public final class BordoScreen extends Screen {
             }
             right.addView(line, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
         }
-        body.addView(right, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.58f), 6, 0, 0, 0));
+        body.addView(right, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.54f), 6, 0, 0, 0));
         root.addView(body, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
 
         return root;

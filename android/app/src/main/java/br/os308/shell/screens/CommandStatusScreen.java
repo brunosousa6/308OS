@@ -50,7 +50,7 @@ public final class CommandStatusScreen extends Screen {
     private static View column(LinearLayout content, Ui ui) {
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(content);
-        return sv;
+        return br.os308.shell.widget.ScrollHint.wrap(ui, sv);   // texto técnico longo: barra + degradê + "mais" enquanto houver conteúdo abaixo
     }
 
     @Override
@@ -93,7 +93,7 @@ public final class CommandStatusScreen extends Screen {
     }
 
     private String modeText() {
-        return "Modo: " + commands.modeLabel() + ". Transmissão real na ROM 0.6: não existe (flag de build do modo real = "
+        return "Modo: " + commands.modeLabel() + ". Transmissão real: não existe nesta versão (base ROM 0.8; flag de build do modo real = "
                 + (commands.realBuildFlag() ? "ligada" : "desligada") + ").\n"
                 + "A simulação só registra quadros em memória; o botão nunca abre canal com a NWD.";
     }

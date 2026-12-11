@@ -11,7 +11,7 @@ import br.os308.shell.vehicle.BoardModel;
 /**
  * Gráfico de barras ou linhas da tela "Viagens e Custos". NaN = lacuna (sem dado): a barra não é desenhada e a linha quebra;
  * nunca vira zero. Tintas, vetores e textos são preparados em {@link #set}; {@code onDraw} não aloca. Legível a 1024x600
- * (texto >= 12 dp, título e legenda no próprio gráfico).
+ * (eixos >= 14 dp, título 17 dp e legenda no próprio gráfico; gráfico único grande).
  */
 final class TripCostChart extends View {
     private static final int MAXN = TripCostModel.MAX_POINTS;
@@ -31,8 +31,9 @@ final class TripCostChart extends View {
     TripCostChart(Context c, Ui ui) {
         super(c);
         pad = ui.dp(6);
-        textPx = ui.dp(12);
-        titlePx = ui.dp(14);
+        float k = Math.max(1f, ui.p.fontScale);   // escala do tema (≥ 1): eixos 14 dp, título 17 dp no gráfico principal grande
+        textPx = ui.dp(14) * k;
+        titlePx = ui.dp(17) * k;
         colors[0] = ui.p.accent;
         colors[1] = ui.p.ok;
         colors[2] = ui.p.warn;

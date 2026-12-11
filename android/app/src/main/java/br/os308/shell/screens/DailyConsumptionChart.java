@@ -23,7 +23,7 @@ final class DailyConsumptionChart extends View {
             selP = new Paint(), selBg = new Paint(), axisP = new Paint(), refP = new Paint(Paint.ANTI_ALIAS_FLAG),
             valP = new Paint(Paint.ANTI_ALIAS_FLAG), dimP = new Paint(Paint.ANTI_ALIAS_FLAG), lblP = new Paint(Paint.ANTI_ALIAS_FLAG),
             titleP = new Paint(Paint.ANTI_ALIAS_FLAG), refTxtP = new Paint(Paint.ANTI_ALIAS_FLAG), emptyP = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float density, pad, textPx, titlePx;
+    private final float density, pad, textPx, titlePx, valPx;
     // geometria (preenchida em relayout)
     private final float[] colL = new float[N], colR = new float[N], barTop = new float[N];
     private float plotL, plotR, plotTop, plotBottom, refY, titleY, lblY1, lblY2, legendY, legendX, w, h;
@@ -39,18 +39,19 @@ final class DailyConsumptionChart extends View {
         super(c);
         density = c.getResources().getDisplayMetrics().density;
         pad = 6 * density;
-        textPx = 13 * density;   // piso de legibilidade: valores/rótulos 13 sp, título 15 sp
-        titlePx = 15 * density;
+        textPx = 14 * density;   // piso de legibilidade: eixos/rótulos 14 sp, valores 16 sp, título 17 sp
+        valPx = 16 * density;
+        titlePx = 17 * density;
         axisP.setStrokeWidth(Math.max(1f, density));
         refP.setStyle(Paint.Style.STROKE);
-        refP.setStrokeWidth(3 * density);   // referência bem visível (3 dp, tracejada, cor de aviso)
-        refP.setPathEffect(new DashPathEffect(new float[]{12 * density, 6 * density}, 0));
+        refP.setStrokeWidth(1.5f * density);   // referência discreta (1,5 dp, tracejada, translúcida): as barras são o protagonista
+        refP.setPathEffect(new DashPathEffect(new float[]{8 * density, 6 * density}, 0));
         emptyP.setStyle(Paint.Style.STROKE);   // dia sem barra: caixa tracejada vazia (diferente de um zero real, que seria uma barra de altura 0)
         emptyP.setStrokeWidth(Math.max(1f, density));
         emptyP.setPathEffect(new DashPathEffect(new float[]{4 * density, 4 * density}, 0));
         selP.setStyle(Paint.Style.STROKE);
         selP.setStrokeWidth(2 * density);
-        valP.setTextSize(textPx);
+        valP.setTextSize(valPx);
         valP.setTextAlign(Paint.Align.CENTER);
         valP.setFakeBoldText(true);
         dimP.setTextSize(textPx);
@@ -99,7 +100,7 @@ final class DailyConsumptionChart extends View {
         selP.setColor(p.text);
         selBg.setColor(Palette.withAlpha(p.text, 22));
         axisP.setColor(p.line);
-        refP.setColor(p.warn);
+        refP.setColor(Palette.withAlpha(p.warn, 170));
         emptyP.setColor(p.textDim);
         valP.setColor(p.text);
         dimP.setColor(p.textDim);
@@ -129,7 +130,7 @@ final class DailyConsumptionChart extends View {
         titleY = pad + titlePx;
         plotL = pad;
         plotR = w - pad;
-        plotTop = titleY + pad + textPx;               // folga para o valor sobre a barra mais alta
+        plotTop = titleY + pad + valPx;               // folga para o valor sobre a barra mais alta
         legendY = h;   // sem linha própria de legenda: ela vai ao lado do título
         legendX = pad + titleP.measureText(model.title) + 14 * density;
         lblY2 = legendY - textPx - pad;
@@ -160,14 +161,14 @@ final class DailyConsumptionChart extends View {
         for (int i = 0; i < N; i++) {
             DailyConsumptionModel.Bar b = m.bars[i];
             float cx = (colL[i] + colR[i]) / 2;
-            if (i == selected) c.drawRect(colL[i], plotTop - textPx - 2, colR[i], lblY2 + 4, selBg);
+            if (i == selected) c.drawRect(colL[i], plotTop - valPx - 2, colR[i], lblY2 + 4, selBg);
             if (b.hasBar()) {
                 float l = colL[i] + barGap, r = colR[i] - barGap, t = barTop[i];
                 c.drawRect(l, t, r, plotBottom, b.today ? partialP : barP);
                 if (i == selected) c.drawRect(l, t, r, plotBottom, selP);
                 float vy = t - 4 * density;
                 // valor colado na linha de referência: sobe para cima da linha (fica legível; nada é alocado)
-                if (!Float.isNaN(refY) && vy >= refY - 2 * density && vy - textPx <= refY + 2 * density) vy = refY - 4 * density;
+                if (!Float.isNaN(refY) && vy >= refY - 2 * density && vy - valPx <= refY + 2 * density) vy = refY - 4 * density;
                 c.drawText(b.valueText, cx, vy, valP);
             } else {
                 c.drawRect(colL[i] + barGap, plotBottom - emptyH, colR[i] - barGap, plotBottom, emptyP);

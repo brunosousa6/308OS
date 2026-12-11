@@ -289,15 +289,15 @@ public final class HomeScreen extends Screen {
     private View buildV2() {
         ThemeSpec th = ui.theme;
         metricIds = new String[] {"speed", "range", "coolant"};   // consumo médio e "Viagem (OEM)" saíram: a média única é a do bloco DESDE A PARTIDA
-        wNav = 1f; wMedia = 1.35f; wAa = 1f;   // faixa de serviços: pesos HORIZONTAIS
+        wNav = 1f; wMedia = 1.35f; wAa = 0.85f;   // faixa de serviços: pesos HORIZONTAIS
         LinearLayout root = ui.col();
         root.setGravity(Gravity.NO_GRAVITY);
 
         // ---- faixa A: foto (secundária) | velocímetro + autonomia/arrefecimento | painel ECO
         LinearLayout bandA = ui.row();
-        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.31f), 0, 0, 8, 0));
+        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.26f), 0, 0, 8, 0));   // foto é secundária: cede largura ao ECO (velocímetro não perde)
         bandA.addView(speedColumnV2(), ui.margins(Ui.weight(0.41f), 0, 0, 8, 0));
-        bandA.addView(ecoPanelV2(), Ui.weight(0.28f));
+        bandA.addView(ecoPanelV2(), Ui.weight(0.33f));   // ECO mais largo: título, estado/número e a explicação cabem sem quebrar em 4 linhas
         root.addView(bandA, Ui.vweight(1f));
 
         // ---- faixa B: DESDE A PARTIDA em largura total
@@ -361,7 +361,7 @@ public final class HomeScreen extends Screen {
         LinearLayout at = ui.col();
         at.setGravity(Gravity.CENTER_VERTICAL);
         alert = ui.text("", 16, ui.p.warn, true);
-        alert.setSingleLine(true);
+        alert.setMaxLines(2);   // sonda vc42: coluna da foto (0,26) cortava "Aberturas fechadas" em 1 linha
         alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
         at.addView(alert, ui.matchW());
         alertSub = ui.label("");
@@ -426,7 +426,7 @@ public final class HomeScreen extends Screen {
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER_VERTICAL);
         ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, Palette.over(ui.p.surface, ui.p.bgBottom));
-        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)));   // disco na cor do estado: card aguardando não fica vazio
+        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));   // disco na cor do estado: card aguardando não fica vazio
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(8), 0, 0, 0);
         ecoState = ui.text("AGUARDANDO DADOS", 16, ui.p.textDim, true);
@@ -442,7 +442,7 @@ public final class HomeScreen extends Screen {
         ecoReason.setMaxLines(2);
         ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        ecoOrigin = ui.text("", 14, ui.p.textDim, false);   // origem/referência (e motivo, quando o AA esconde a linha dele)
+        ecoOrigin = ui.text("", 13, ui.p.textDim, false);   // microlegenda de origem/referência (13 sp); 2 linhas porque termina em qualificadores de honestidade ("estimado", "confiança baixa") que a elipse não pode cortar
         ecoOrigin.setMaxLines(2);
         noHyphen(ecoOrigin);
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -675,6 +675,8 @@ public final class HomeScreen extends Screen {
             navCardView.setVisibility(live ? View.GONE : View.VISIBLE);
             music.view.setVisibility(live ? View.GONE : View.VISIBLE);
             ecoReason.setVisibility(live ? View.GONE : View.VISIBLE);   // altura da faixa A encolhe: o motivo some, estado/número/origem ficam
+            // AA inativo (sem sessão): o cartão encolhe e Navegação/Mídia ficam com a largura; sem "buraco" de um terço da faixa
+            setWeight(aaCard.view(), live ? 1f : wAa);
             return;
         }
         setWeight(aaCard.view(), live ? (v2 ? 1f : 1.7f) : wAa);

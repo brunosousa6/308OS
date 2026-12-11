@@ -38,9 +38,16 @@ class ScreenBookGate(unittest.TestCase):
         self.assertEqual(g["probe_missing"], ["R2-01"])
         self.assertEqual(g["identical_png"], [["R2-01", "R2-03"]])
 
+    def test_par_identico_esperado_nao_reprova(self):
+        cases = [{"case": "R2-01-home-v2-noite-cheia", "png_sha256": "aa", "probe_counts": {}},
+                 {"case": "R2-03-home-v2-dia-cheia", "png_sha256": "aa", "probe_counts": {}}]
+        g = screen_book.audit(cases)
+        self.assertEqual(g["identical_png"], [])
+        self.assertEqual(g["identical_expected"], [["R2-01-home-v2-noite-cheia", "R2-03-home-v2-dia-cheia"]])
+
     def test_audit_limpo(self):
         g = screen_book.audit([{"case": "A", "png_sha256": "1", "probe_counts": {}}])
-        self.assertEqual(g, {"probe_missing": [], "identical_png": []})
+        self.assertEqual(g, {"probe_missing": [], "identical_png": [], "identical_expected": []})
 
 
 if __name__ == "__main__":

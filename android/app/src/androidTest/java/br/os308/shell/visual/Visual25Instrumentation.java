@@ -324,6 +324,8 @@ public final class Visual25Instrumentation extends Instrumentation {
         if (views[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + views[0]);
         if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
         capture(target, shot);
+        // auditoria vc41: o caminho R2 nunca gravava a sonda (probe_counts null nos 39 casos do book)
+        if ("1".equals(arguments.getString("probe"))) writeProbe(target, first, c.id, shot);
         pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]
                 + (c.preview ? " [PREVIEW: não conta no gate funcional]" : c.expectEco != null ? " [ECO " + c.expectEco + " pela regra real]" : ""));
     }

@@ -253,12 +253,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         driveChip = ui.chip("CONDUÇÃO", pal.accentText, pal.accent);
         driveChip.setVisibility(View.GONE);
         right.addView(driveChip, ui.margins(ui.wrap(), 0, 0, 10, 0));
-        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        final int ib = ui.dp(theme.isCockpitV2() ? 60 : 64);   // sonda vc42: ícone = altura da barra (V2 60 dp), nunca vaza 2 dp acima da tela
+        right.addView(iconButton(Icon.Kind.BELL, v -> openPanel(new NotificationsPanel(this, ui))), new LinearLayout.LayoutParams(ib, ib));
         notifCount = ui.chip("0", 0xFFFFFFFF, pal.accent);
         notifCount.setVisibility(View.GONE);
         right.addView(notifCount);
-        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
-        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));   // fixa: o tema não a remove
+        right.addView(iconButton(Icon.Kind.QUICK, v -> openPanel(new QuickSettingsPanel(this, ui))), new LinearLayout.LayoutParams(ib, ib));
+        right.addView(iconButton(Icon.Kind.SETTINGS, v -> show("settings")), new LinearLayout.LayoutParams(ib, ib));   // fixa: o tema não a remove
         bar.addView(right, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
         return bar;
     }
@@ -476,6 +477,18 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         else segments.bind(currentKey, this::show);
         if (bottomBarView != null) bottomBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (content != null) content.setPadding(ui.dp(visible ? 14 : 0), ui.dp(visible ? 2 : 0), ui.dp(visible ? 14 : 0), ui.dp(visible ? 6 : 0));
+    }
+
+    /**
+     * Esconde só a navegação (segmentos + dock) e mantém a barra superior (pílula SIMULADO, relógio): usado enquanto o teclado
+     * está aberto em telas de formulário, para sobrar altura sem esconder o rótulo de dado simulado.
+     */
+    public void setNavChromeVisible(boolean visible) {
+        if (segments != null) {
+            if (visible) segments.bind(currentKey, this::show);
+            else segments.setVisibility(View.GONE);
+        }
+        if (bottomBarView != null) bottomBarView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     /** Envia ao :aa a estratégia sem Surface do modo atual (minimizado = sem Surface; os demais = handshake legado). */
