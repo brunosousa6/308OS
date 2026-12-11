@@ -15,7 +15,7 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | █████████░ 88% | 🟡 | Na central: 0.8.3-alpha vc33 (imagem 0.4). **0.9.0-alpha vc35 pronto** dentro da ROM 0.5 candidata (não instalada) |
+| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: 0.13.2-alpha vc41 (sobre a ROM 0.8). **0.14.0-alpha vc42 pronto** (auditoria vc41: autonomia retida, ECO pela regra, Som NWD primário) — não instalado |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
@@ -29,9 +29,9 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 908 ✅ (4 pulados) · Windows · 2026-12-10 noite |
-| Testes PowerShell (scripts) | 254/254 ✅ · 2026-12-10 |
-| Testes Android JVM | 1619 ✅ eval + 1619 ✅ launcher (`--rerun-tasks`) · 2026-12-10 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | OK (frozen-paths com BASE vc42) · Windows · 2026-12-11 noite |
+| Testes PowerShell (scripts) | 254/254 ✅ · 2026-12-11 noite |
+| Testes Android JVM | 1991 ✅ eval · lint completo verde · androidTest R2 40/40 no AVD API 25 (sonda 40/40) · 2026-12-11 noite |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -103,6 +103,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **E · Book:** causa do `probe_counts` nulo = caminho R2 não chamava `writeProbe`. `screen_book.py` agora reprova (saída 3) sonda ausente e SHA idêntico não declarado; noite=dia da Home V2 é esperado (cockpit escuro, cores dia = noite). Book vc42: **40/40 OK, sonda em 40/40**, 37 sem alerta; restam toques < 48 dp em Navegação (5), Sensores (10), Bluetooth (1). `diagnostics/ui_offline/book_vc42/BOOK_book_vc42.pdf` (fora do Git, SIMULADO).
 - **Testes:** JUnit 1991/0 falhas · Python OK · PowerShell 254/0 · lint completo verde · androidTest R2 no AVD API 25 (`-Pemu`).
 - **APK vc42 (debug, mesma chave):** launcher `b0b0ea6584bba83df64852a4f2464f3b27371fea3c9c8a2a0993efcf6b5d8738`, eval `31149ae4791d99b75ac4334db2065d145e718ef320afd0158c18a1397c59f8f9` (cópias em `backups/apk/42_*`). Instalar só com autorização: `adb install -r app-launcher-debug.apk`. Reverter: `adb install -r -d backups/apk/41_launcher_c48a664128ca.apk`. ROM 0.8 continua base.
+- **Gates do plano:** 1 CI — lint/Python/PowerShell verdes local; CI do HEAD conferido no fim · 2 autonomia — ✅ JUnit (campo pendente) · 3 ECO — ✅ R2-05/06/07 pela regra no AVD + real×real JUnit · 4 folha — ⚠️ NÃO VERIFICADO em vários tamanhos (só o tamanho da Home) · 5 book — ✅ sonda 40/40, noite=dia declarado; IME da Manutenção conferido no AVD (campo e Salvar acima do teclado; a barra de status do Android cobre o topo com o IME aberto); fonte 1,2x NÃO rodada · 6 Som — ✅ NWD primário, só perfil de referência, sem EQ duplo/TX · 7 APK — ✅ hashes + reversão (abaixo).
+- **Mudança de comportamento (Sprint C):** na guia Diário de Viagens o seletor de período e o "Exportar CSV" ficam ocultos (o Diário é sempre 7 dias); período e CSV seguem visíveis nas demais guias de Viagens. Card ECO da Home ficou com 2 linhas de motivo + 2 de origem (não 1).
 - **Pendente:** validar em campo (autonomia parada, ECO real, IME na central, A/B de som); toques < 48 dp das 3 telas; Home "Estimada" (decisão: hoje a Home não mostra autonomia estimada).
 
 ### 2026-12-11 tarde · vc41 (correções da avaliação + Home cockpit escuro) + book de telas
