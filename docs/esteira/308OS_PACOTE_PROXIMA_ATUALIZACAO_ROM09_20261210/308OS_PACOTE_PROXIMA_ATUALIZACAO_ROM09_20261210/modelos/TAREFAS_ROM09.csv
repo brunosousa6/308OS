@@ -1,0 +1,10 @@
+id,prioridade,frente,tarefa,resultado_esperado,esforco_aprox
+T1,P0,Inventario,Mapear arquivos da Home/Trips/CAN/OBD,Inventário com caminhos e responsabilidades,0.25d
+T2,P0,CAN/OBD,Criar camada única de sinais do veículo,Sinais normalizados com source/timestamp/quality,0.75d
+T3,P0,CAN/OBD,Implementar política de prioridade por sinal,Velocidade/RPM/etc com fallback coerente,0.5d
+T4,P0,CAN/OBD,Instrumentar integração NWD e avaliar decoder 0x7D,Logs e evidências de validação,0.75d
+T5,P0,ECO,Unificar engine do ECO com analytics de viagens,Card ECO funcional,0.75d
+T6,P1,Layout,Auditar telas 1024x600 e remover scroll/cortes,Telas primárias cabendo sem arrasto,0.75d
+T7,P1,Visual,Refinar Home V2,Home mais limpa e legível,0.75d
+T8,P1,Visual,Refinar Viagens/Gráficos V2,Topo simplificado e gráfico melhor,0.75d
+T9,P1,QA,Rodar smoke tests e montar evidências,Relatório final com prints e gates,0.5d
