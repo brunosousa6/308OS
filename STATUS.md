@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 18:21 · vc46 → vc47 0.14.5-alpha instaladas (AA dividido 75%, coluna menor, topo para o AA)
+- vc46: dividido 65% → 75% (coluna 256 px a 1024) e fontes da coluna menores. Em campo a coluna (lado esquerdo) e a barra do topo ficaram pretas: a `AaSurfaceView` em recorte 1:1 (1280×720) é maior que o contêiner e o buraco que ela abre na janela cobria os vizinhos desenhados antes dela (com a coluna à direita aparecia).
+- vc47 (`6be30218…`): `AaSurfaceView.gatherTransparentRegion` limita o buraco ao contêiner; no dividido a barra superior some (`setAaSplitTop`) e a altura vai para o AA; volta ao sair. Print `diagnostics/session_20261211_vc47/split.png`: coluna visível, AA até o topo.
+- PREPARE inicial da vc46 falhou (`trip_err=servico_ausente`): o AMS seguia criando processo novo a cada broadcast desde a instalação das 17:49. Resolvido com reboot normal (autorizado). Partida dupla repetiu na vc46 (um morreu sozinho); vc47 limpa (1 processo, OBD ok).
+
 ### 2026-12-11 17:54 · OBD bloqueado após instalar a vc45 (processo duplicado) — resolvido em campo
 - Causa: no `install -r` o AMS subiu **dois** processos `br.os308.shell` para a MainActivity (17:49:49, pids 4355/4379, 124 ms de diferença; o 2º ficou com o `NotificationService`). A trava O-08 viu o irmão como "processo legado" e bloqueou OBD e viagem (fail-closed, correto).
 - Matar só o irmão não resolve (o sistema religa o listener em novo processo). `am force-stop` deixou o 4355 vivo (órfão fora do controle do AMS). Solução: `force-stop` + HOME + `kill <órfão>` (root). OBD `status=ok` às 17:54:02, um processo só.

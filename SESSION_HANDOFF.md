@@ -1,4 +1,7 @@
 # SESSION_HANDOFF
+## 2026-12-11 18:21 · vc47 INSTALADA (LER PRIMEIRO)
+- 0.14.5-alpha: AA dividido 75% com coluna compacta e topo para o AA; buraco da SurfaceView recortado. Pendentes: cortes de texto (`docs/field/VC43_CORTES_TEXTO_20261211.md`), checagem de processo duplicado no `14_deploy_apk.ps1`.
+
 ## 2026-12-11 17:50 · vc45 INSTALADA (LER PRIMEIRO)
 - 0.14.3-alpha: dock Navegação abre AA dividido quando a sessão AA está viva. Confirmar em campo. Cortes de texto (`docs/field/VC43_CORTES_TEXTO_20261211.md`) pendentes.
 
