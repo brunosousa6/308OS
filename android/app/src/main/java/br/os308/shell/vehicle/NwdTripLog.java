@@ -139,7 +139,7 @@ public final class NwdTripLog {
     }
 
     static final class LogcatSource implements Source {
-        static final String[] CMD = {"logcat", "-v", "time", "-T", "1", "-s", "CAN:V"};
+        static final String[] CMD = {"logcat", "-v", "time", "-T", "1", "-s", "CAN:V", "Can:V"};   // a NWD logava CAN (06/12) e hoje loga Can (10/12): o filtro do logcat diferencia maiúsculas
         static final long REAP_MS = 2000;
         private final Launcher launcher;
         private final ProcessSlot slot;
@@ -247,7 +247,7 @@ public final class NwdTripLog {
         private final TimeZone tz;
         private final Object lock = new Object();
         private volatile boolean stop;
-        private volatile int starts, accepted, preSession, clockJumps, noTime, future, outOfOrder;
+        private volatile int starts, accepted, preSession, clockJumps, noTime, future, outOfOrder, speedAccepted, speedRefused;
         private volatile long session;
 
         Loop(Source src, NwdTripStore store, boolean simulated) { this(src, store, simulated, 1000, 30_000); }
@@ -284,6 +284,11 @@ public final class NwdTripLog {
 
         int outOfOrder() { return outOfOrder; }
 
+        /** Quadros 0x7D aceitos / recusados por sessão ou qualidade temporal (contadores próprios, fora dos de viagem). */
+        int speedAccepted() { return speedAccepted; }
+
+        int speedRefused() { return speedRefused; }
+
         long sessionId() { return session; }
 
         void stop() {
@@ -294,7 +299,7 @@ public final class NwdTripLog {
             src.close();   // não bloqueante
         }
 
-        enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED, NO_TIME, FUTURE, OUT_OF_ORDER }
+        enum Result { NOT_FRAME, PRE_SESSAO, CLOCK_JUMP, ACCEPTED, REFUSED, NO_TIME, FUTURE, OUT_OF_ORDER, SPEED }
 
         /** Uma sessão de leitura (um processo logcat): referências de início, id e a decisão por linha (pura, testável). */
         final class Feed {
@@ -325,6 +330,33 @@ public final class NwdTripLog {
                 if (CanLatencyProbe.on) CanLatencyProbe.get().onTripRefused();
             }
 
+            private long lastSpeedWall = Long.MIN_VALUE;
+            private String lastSpeedHex;
+
+            /**
+             * Raise 0x7D (candidato de velocidade, PROVÁVEL): mesmas regras de sessão/hora dos quadros de viagem, destino próprio
+             * ({@link RaiseSpeedHub}); não toca o store de viagens nem o FrameTap. Linha que não é 0x7D: NOT_FRAME.
+             */
+            private Result speedLine(String l, long nowMono, long nowWall) {
+                RaiseSpeedFrame sf = RaiseSpeedFrame.fromLog(l);
+                if (sf == null) return Result.NOT_FRAME;
+                Long lineWall = parseWall(l, nowWall, tz);
+                if (preSessao(lineWall, startWall, nowMono - startMono)) { speedRefused++; return Result.PRE_SESSAO; }
+                if (lineWall == null) { speedRefused++; return Result.NO_TIME; }
+                if (lineWall > nowWall + PRE_SESSION_TOL_MS) { speedRefused++; return Result.FUTURE; }
+                if (lastSpeedHex != null && (lineWall < lastSpeedWall || (lineWall == lastSpeedWall && sf.hex.equals(lastSpeedHex)))) {
+                    speedRefused++;
+                    return Result.OUT_OF_ORDER;
+                }
+                lastSpeedWall = lineWall;
+                lastSpeedHex = sf.hex;
+                speedAccepted++;
+                long pubMono = nowMono - Math.max(0L, nowWall - lineWall);
+                try { RaiseSpeedHub.get().onCandidate(sf.kmh, pubMono, nowMono); }
+                catch (RuntimeException e) { android.util.Log.w("308os.nwdtrip", "velocidade: " + e); }
+                return Result.SPEED;
+            }
+
             Result onLine(String l, long nowMono, long nowWall) {
                 if (sid == 0) return Result.REFUSED;   // sessão não ativada
                 if (Math.abs((nowWall - nowMono) - ref) > CLOCK_JUMP_MS) {
@@ -332,7 +364,7 @@ public final class NwdTripLog {
                     return Result.CLOCK_JUMP;   // hora civil saltou: reinicia a sessão (referências novas, backlog novo descartado)
                 }
                 NwdTripFrame f = NwdTripFrame.fromLog(l);
-                if (f == null) return Result.NOT_FRAME;
+                if (f == null) return speedLine(l, nowMono, nowWall);
                 Long lineWall = parseWall(l, nowWall, tz);
                 if (preSessao(lineWall, startWall, nowMono - startMono)) {
                     preSession++;

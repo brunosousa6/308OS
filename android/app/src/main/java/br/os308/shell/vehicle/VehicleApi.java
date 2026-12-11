@@ -192,6 +192,7 @@ public final class VehicleApi {
         try { CanLatencyProbe.init(ctx.getExternalFilesDir(null)); } catch (RuntimeException e) { /* sem flag */ }
         mcuState = new SettingsMcuState(ctx);
         applyCarInfoLog();
+        applyRaiseSpeed();
         reloadObd();   // adaptador OBD-II escolhido em Ajustes (Bluetooth/TCP) vira o transporte do provedor obd2
         start();       // os provedores e o BoardFeed rodam independentes de Activity/tela (pausa, Android Auto)
     }
@@ -337,7 +338,27 @@ public final class VehicleApi {
      * C1/P2-06: amostra imutável da velocidade CAN para o scheduler OBD (valor, origem, idade, VALID/RETAINED/ABSENT, geração).
      * Calculada na hora, no relógio ELAPSED do merger; null se o CAN não está rodando. Só VALID pode dispensar 010D.
      */
-    public SpeedSample speedSample() { return nwdCanRunning() ? nwdCan.speedSample(MonoClock.ELAPSED.nowMs()) : null; }
+    public SpeedSample speedSample() {
+        SpeedSample raise = RaiseSpeedHub.get().selectedSample(MonoClock.ELAPSED.nowMs());   // só em ON (pref raise_speed_mode); padrão SHADOW = null
+        if (raise != null) return raise;
+        return nwdCanRunning() ? nwdCan.speedSample(MonoClock.ELAPSED.nowMs()) : null;
+    }
+
+    /** Raise 0x7D (velocidade provável): modo da pref raise_speed_mode (OFF|SHADOW|ON) e leituras de OBD para o árbitro. GPS: sem fonte compartilhada ainda. */
+    private void applyRaiseSpeed() {
+        RaiseSpeedHub h = RaiseSpeedHub.get();
+        h.setMode(prefs);
+        h.setPeers(new RaiseSpeedHub.Peers() {
+            private VehicleSnapshot.Signal sig() {
+                VehicleSnapshot o = lastObd();
+                return o == null || o.simulated ? null : o.signals.get("speed_kmh");
+            }
+            @Override public Float obdKmh() { VehicleSnapshot.Signal g = sig(); return g != null && g.state == SignalBank.State.LIVE ? g.value : null; }
+            @Override public long obdAgeMs() { VehicleSnapshot.Signal g = sig(); return g == null ? -1 : g.ageMs; }
+            @Override public Float gpsKmh() { return null; }
+            @Override public long gpsAgeMs() { return -1; }
+        });
+    }
 
     public VehicleSnapshot lastCan() { return active == nwdCan ? last : lastCan; }
 

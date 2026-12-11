@@ -1,0 +1,30 @@
+12-10 18:06:48.775 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D0340060000CE
+12-10 18:06:49.377 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03A406000032
+12-10 18:06:49.577 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D030807000097
+12-10 18:06:50.179 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D036C070000FB
+12-10 18:06:50.243 D/308os.obdraw( 4634): 010D DATA 410ms '410D12\r\r>'
+12-10 18:06:50.580 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03D00700005F
+12-10 18:06:50.981 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D0334080000C4
+12-10 18:06:51.382 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D039808000028
+12-10 18:06:51.571 D/308os.obdraw( 4634): 010D DATA 415ms '410D15\r\r>'
+12-10 18:06:51.583 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03FC0800008C
+12-10 18:06:51.985 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D0360090000F1
+12-10 18:06:52.389 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03C409000055
+12-10 18:06:52.585 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03280A0000BA
+12-10 18:06:52.989 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D038C0A00001E
+12-10 18:06:53.191 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03F00A000082
+12-10 18:06:53.255 D/308os.obdraw( 4634): 010D DATA 418ms '410D1A\r\r>'
+12-10 18:06:53.590 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03540B0000E7
+12-10 18:06:54.393 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03F00A000082
+12-10 18:06:54.994 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03540B0000E7
+12-10 18:06:55.395 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03B80B00004B
+12-10 18:06:55.433 D/308os.obdraw( 4634): 010D DATA 400ms '410D1D\r\r>'
+12-10 18:06:55.796 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D031C0C0000B0
+12-10 18:06:55.997 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03800C000014
+12-10 18:06:56.398 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03E40C000078
+12-10 18:06:56.738 D/308os.obdraw( 4634): 010D DATA 415ms '410D21\r\r>'
+12-10 18:06:56.799 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03480D0000DD
+12-10 18:06:57.200 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03AC0D000041
+12-10 18:06:57.611 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03100E0000A6
+12-10 18:06:57.801 D/Can     ( 7993): com.nwd.can.setting--DataHandler.java--distribution--443------FD087D03740E00000A
+12-10 18:06:58.544 D/308os.obdraw( 4634): 010D DATA 429ms '410D28\r\r>'
