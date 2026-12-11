@@ -269,6 +269,7 @@ public final class Visual25Instrumentation extends Instrumentation {
         br.os308.shell.MainActivity host = (br.os308.shell.MainActivity) first;
         waitForIdleSync();
         SystemClock.sleep(650L);
+        waitBootOverlayGone(first);
         if (c.baseline) {
             final String[] ev = {null};
             checkedOnMain(() -> ev[0] = R2Fixture.injectHomeBaseline(host, week));
@@ -285,7 +286,13 @@ public final class Visual25Instrumentation extends Instrumentation {
             if (c.select >= 0) checkedOnMain(() -> R2Fixture.selectBar(host, c.select));
             checkedOnMain(() -> R2Fixture.injectWeek(host, week, true));   // reaplica o rótulo SIMULADO sem perder a seleção
         }
-        if (c.click != null) { clickVisible(first, c.click, null); SystemClock.sleep(900L); waitForIdleSync(); }
+        if (c.trips) {
+            final String[] ev = {null};
+            checkedOnMain(() -> ev[0] = R2Fixture.injectTrips(host));
+            info(ev[0]);
+            SystemClock.sleep(600L);
+        }
+        if (c.click != null) { clickPage(first, c.click); SystemClock.sleep(900L); waitForIdleSync(); }
         if (c.scroll) {
             runOnMainSync(() -> scrollToEnd(first.getWindow().getDecorView()));
             waitForIdleSync();
@@ -312,6 +319,55 @@ public final class Visual25Instrumentation extends Instrumentation {
         if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
         capture(target, shot);
         pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]);
+    }
+
+    /** Espera (até ~6 s) a BootOverlay sair da hierarquia (textos de passo "Iniciando 308 System"/"308 Vehicle API"/"308 Media"/"308 Shell"). */
+    private void waitBootOverlayGone(Activity a) throws Exception {
+        long end = SystemClock.uptimeMillis() + 6000L;
+        final boolean[] present = {true};
+        while (present[0] && SystemClock.uptimeMillis() < end) {
+            runOnMainSync(() -> present[0] = bootText(a.getWindow().getDecorView()));
+            if (present[0]) SystemClock.sleep(200L);
+        }
+        waitForIdleSync();
+        SystemClock.sleep(150L);
+    }
+
+    /** Clica a View clicável de texto exato com menor Y na tela (linha de abas), ignorando títulos de cartão. */
+    private void clickPage(Activity a, String text) throws Exception {
+        final View[] best = {null};
+        runOnMainSync(() -> pickTab(a.getWindow().getDecorView(), text, best));
+        if (best[0] == null) throw new IllegalStateException("aba clicável ausente: " + text);
+        runOnMainSync(() -> best[0].performClick());
+        waitForIdleSync();
+    }
+
+    private static void pickTab(View v, String text, View[] best) {
+        if (v instanceof TextView && v.isShown() && v.isClickable() && text.contentEquals(((TextView) v).getText())) {
+            int[] xy = new int[2], bx = new int[2];
+            v.getLocationOnScreen(xy);
+            if (best[0] != null) best[0].getLocationOnScreen(bx);
+            if (best[0] == null || xy[1] < bx[1]) best[0] = v;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) pickTab(g.getChildAt(i), text, best);
+        }
+    }
+
+    private static boolean bootText(View v) {
+        if (v instanceof TextView) {
+            CharSequence t = ((TextView) v).getText();
+            if (t != null) {
+                String s = t.toString();
+                if (s.equals("Iniciando 308 System") || s.equals("308 Vehicle API") || s.equals("308 Media") || s.equals("308 Shell")) return true;
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (bootText(g.getChildAt(i))) return true;
+        }
+        return false;
     }
 
     private static boolean scrollToEnd(View v) {

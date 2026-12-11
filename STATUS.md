@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 tarde · vc41 (correções da avaliação + Home cockpit escuro) + book de telas
+- Correções dos 19 itens de `docs/field/ROM09_AVALIACAO_TELAS_20261211.md` (Início, Mídia/acesso a notificações, Carro, Viagens, Navegação, Apps) e Home V2 redesenhada em **cockpit escuro** (escolha do usuário): azul-marinho, cartões 8% sem contorno, raio 18, glow azul, contraste ≥4,5:1 (`CockpitV2ContrastTest`).
+- Migração única do tema: Cockpit V2 salvo sem `v2_rev=2` (a central tem "Âmbar"+V2) recebe cores/forma do cockpit escuro; abas/textos ficam; Clássico nunca muda (`ThemeFirstInstallTest`).
+- **0.13.2-alpha vc41** `backups/apk/41_launcher_c48a664128ca.apk` (`c48a6641…4982`, assinatura `7b38b249`, marca ok). JVM OK, Python 912 OK. **Não instalada** (instalar com o carro parado; inclui a correção do ECO da vc40).
+- **Book de telas** (AVD API 25, 1024×600, SIMULADO): 39 telas do cockpit V2, sonda sem alertas, `diagnostics/ui_offline/book_vc41/BOOK_book_vc41.pdf` (fora do Git); gerador `tools/screen_book.py`, casos R2-24..R2-40.
+
 ### 2026-12-11 manhã (3) · Avaliação visual das telas na central (vc39)
 - 16 prints reais (`diagnostics/session_20261211_080509/telas/`), avaliação em `docs/field/ROM09_AVALIACAO_TELAS_20261211.md`: 7 itens altos (Aberturas e origem da autonomia cortados na Início; Mídia diz "sem acesso às notificações" com o listener ativo; Fontes, Gráficos e listas cortados no dock; botões do mapa sobrepostos; Computador sem unidades), 8 de densidade (Carro › Mais e Veículo os piores), 4 de imagem em baixa resolução (ícones NWD em Apps, folha ECO, foto do carro).
 

@@ -1,5 +1,9 @@
 # SESSION_HANDOFF
 
+## 2026-12-11 tarde · vc41 pronta, NÃO instalada (LER PRIMEIRO)
+- Instalar `backups/apk/41_launcher_c48a664128ca.apk` com o carro parado: PREPARE_UPDATE → pull do backup → `prepare_check gate` → `14_deploy_apk.ps1`. Conferir que o tema migrou para o cockpit escuro.
+- Usuário avalia `diagnostics/ui_offline/book_vc41/BOOK_book_vc41.pdf` e manda correções.
+
 ## 2026-12-11 manhã · vc39 INSTALADA (LER PRIMEIRO)
 - 0.13.0-alpha vc39 em /data sobre a vc38 da ROM 0.8; backup PREPARE em `diagnostics/session_20261211_080509/`. CAN 0x7D chega ao app (tag Can ok); `canlat.on` apagado. Analisar `logcat_rom09_speed.txt` (CAN×OBD) antes de decidir `raise_speed_mode=ON`.
 

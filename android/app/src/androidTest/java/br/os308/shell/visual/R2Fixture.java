@@ -231,6 +231,66 @@ final class R2Fixture {
         return "série de 7 dias injetada pelo teste";
     }
 
+    // ------------------------------------------------------------------ Viagens e Custos / lista, resumo, gráficos
+
+    /** ~12 viagens sintéticas (30 dias) montadas SÓ em memória (simulated=false: o build/agregado descartam simulated=true); nada vai ao banco. */
+    static List<MyTrip> fakeTrips(long now, TimeZone tz) {
+        int[] off = {0, 0, 1, 2, 3, 5, 6, 9, 13, 18, 24, 28};
+        double[] km = {12.4, 6.1, 18.7, 9.3, 25.0, 7.8, 14.2, 31.5, 11.0, 22.4, 8.6, 17.9};
+        double[] kmpl = {11.2, 8.4, 12.8, 9.9, 13.5, 8.1, 10.6, 14.0, 9.2, 12.1, 8.8, 11.7};
+        double[] price = {5.89, 5.89, 5.89, -1, 5.79, 5.79, -1, 5.79, 5.69, 5.69, -1, 5.69};
+        List<MyTrip> out = new ArrayList<>();
+        for (int i = 0; i < off.length; i++) {
+            MyTrip t = new MyTrip();
+            t.id = "r2-sim-" + i;
+            t.startMs = dayStart(now, tz, -off[i]) + (8 + (i % 4) * 3) * 3600_000L + 12 * 60_000L;
+            if (t.startMs > now - 600_000L) t.startMs = now - 3_600_000L - i * 1_200_000L;
+            double mins = km[i] * 2.4;
+            t.movingMs = (long) (mins * 60_000L * 0.8);
+            t.stoppedMs = (long) (mins * 60_000L * 0.2);
+            t.endMs = t.startMs + t.movingMs + t.stoppedMs;
+            t.closed = true;
+            t.distKm = km[i];
+            t.raiseKm = km[i];
+            t.raiseL = km[i] / kmpl[i];
+            t.calcVersion = MyTrip.CALC_VERSION;
+            t.quality = MyTrip.QUALITY_V2;
+            t.pricedL = 0; t.pricedBrl = 0;
+            t.fuelKnownMs = t.movingMs + t.stoppedMs;
+            t.fuelGapMs = 0; t.fuelGapKm = 0;
+            if (price[i] > 0) { t.pricePerL = Double.valueOf(price[i]); t.priceSrc = "manual"; }
+            out.add(t);
+        }
+        return out;
+    }
+
+    /** Troca o Loaded da tela (agregado, linhas e série) por viagens sintéticas e refaz a UI; rótulo SIMULADO no texto de tendência. Thread principal. */
+    static String injectTrips(br.os308.shell.MainActivity host) throws Exception {
+        Object screen = screen(host, "tripcost");
+        Object cur = get(screen, "cur");
+        if (cur == null) throw new IllegalStateException("TripCostScreen ainda não carregou");
+        long now = System.currentTimeMillis();
+        TimeZone tz = TimeZone.getDefault();
+        List<MyTrip> list = fakeTrips(now, tz);
+        @SuppressWarnings("unchecked") List<br.os308.shell.vehicle.CalibrationLedger.Entry> ledger = (List<br.os308.shell.vehicle.CalibrationLedger.Entry>) get(cur, "ledger");
+        TripStats.Window win = (TripStats.Window) get(screen, "win");
+        TripStats.Aggregate agg = TripStats.aggregate(list, win, now, tz, ledger);
+        Constructor<?> lc = cur.getClass().getDeclaredConstructor();
+        lc.setAccessible(true);
+        Object l = lc.newInstance();
+        set(l, "key", get(cur, "key"));
+        set(l, "agg", agg);
+        set(l, "rows", br.os308.shell.screens.TripCostModel.rows(list, agg));
+        set(l, "ledger", ledger);
+        set(l, "daily", DailyEconomy.build(list, now, tz, ledger, br.os308.shell.vehicle.EcoPolicy.DEFAULT));
+        Method ap = screen.getClass().getDeclaredMethod("apply", l.getClass(), TimeZone.class, long.class);
+        ap.setAccessible(true);
+        ap.invoke(screen, l, tz, now);
+        TextView trend = (TextView) get(screen, "weekTrend");
+        trend.setText("SIMULADO · fixture de teste injetada (não vem do banco) · " + trend.getText());
+        return "12 viagens sintéticas injetadas em memória pelo teste; janela=" + win;
+    }
+
     static void selectBar(br.os308.shell.MainActivity host, int index) throws Exception {
         Object screen = screen(host, "tripcost");
         Object chart = get(screen, "dayChart");

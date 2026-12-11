@@ -8,6 +8,7 @@ final class R2Case {
     boolean worst;    // pior caso da Home V2 (R2Fixture.forceHomeWorst)
     String tone;      // força o painel ECO num estado (ver R2Fixture.forceEco): o dado simulado nunca compara com o histórico real
     String click;     // texto de botão clicado após abrir (sub-aba/página)
+    boolean trips;    // injeta viagens sintéticas na tela tripcost (R2Fixture.injectTrips)
     boolean scroll;   // rola a página até o fim (rótulos dos dias e detalhe ficam abaixo da dobra a 1024x600)
 
     private R2Case(String id, String screen, boolean night, boolean v2, String trip, boolean baseline, String sim,
@@ -63,9 +64,9 @@ final class R2Case {
             case "R2-33-diagnostico": return other(id, "diag");
             case "R2-34-estacionamento": return other(id, "parking");
             case "R2-35-bluetooth": return other(id, "bluetooth");
-            case "R2-36-viagens-resumo": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Resumo"; return c; }
-            case "R2-37-viagens-graficos": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Gráficos"; return c; }
-            case "R2-38-viagens-lista": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Viagens"; return c; }
+            case "R2-36-viagens-resumo": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", false, false, -1); c.trips = true; c.click = "Resumo"; return c; }
+            case "R2-37-viagens-graficos": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", false, false, -1); c.trips = true; c.click = "Gráficos"; return c; }
+            case "R2-38-viagens-lista": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", false, false, -1); c.trips = true; c.click = "Viagens"; return c; }
             case "R2-39-carro-veiculo": { R2Case c = other(id, "trip"); c.click = "Veículo"; return c; }
             case "R2-40-carro-mais": { R2Case c = other(id, "trip"); c.click = "Mais"; return c; }
             default: return null;
