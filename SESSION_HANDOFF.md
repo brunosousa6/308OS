@@ -1,4 +1,8 @@
 # SESSION_HANDOFF
+## 2026-12-11 noite · vc42 pronta (auditoria vc41 executada) — LER PRIMEIRO
+- Resumo e hashes no topo do Diário do STATUS.md. APK vc42 NÃO instalado; instalar só com autorização do usuário. Book: `diagnostics/ui_offline/book_vc42/BOOK_book_vc42.pdf`.
+- Próximo: usuário avalia o book vc42 / autoriza instalação; corrigir toques < 48 dp (Navegação, Sensores, Bluetooth).
+
 
 ## 2026-12-11 tarde · vc41 pronta, NÃO instalada (LER PRIMEIRO)
 - Instalar `backups/apk/41_launcher_c48a664128ca.apk` com o carro parado: PREPARE_UPDATE → pull do backup → `prepare_check gate` → `14_deploy_apk.ps1`. Conferir que o tema migrou para o cockpit escuro.

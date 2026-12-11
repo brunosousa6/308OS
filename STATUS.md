@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-11 manhã · **app 0.13.0-alpha vc39 INSTALADO na central** (atualização em /data sobre a vc38 da ROM 0.8) · CAN 0x7D em sombra vendo quadros ao vivo
+**Última atualização:** 2026-12-11 noite · **app 0.14.0-alpha vc42 pronto (NÃO instalado)** — plano da auditoria vc41 executado (autonomia retida, ECO pela regra, Som NWD primário, book com sonda real) · central segue na vc41/ROM 0.8
 
 ---
 
@@ -93,6 +93,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-11 noite · Auditoria vc41 → vc42 executada (pacote `docs/esteira/308OS_PACOTE_AUDITORIA_VC41_PLANO_VC42/`)
+- **Gate 1 CI:** lint vermelho em `HomeScreen.java:862` (WrongConstant em `setBreakStrategy`) corrigido com `@SuppressLint` (API 25 não tem `LineBreaker`). Lint completo local verde; frozen-paths: BASE movida para o commit da vc42 (RaiseTrip/AudioPolicy/version.properties alterados de propósito).
+- **A · Autonomia:** `RangePresenter` (puro): ao vivo / "Última leitura do carro há N min" / "Restaurado, sem dado novo" / "Sem leitura"; simulado nunca "ao vivo"; só `range` mostra retido (demais métricas seguem "—"). `NwdTripStore` guarda o último 0x33 válido: sentinela não apaga. 25 testes.
+- **B · ECO:** referência do MESMO mundo (`WeekRef.simulated`; real×simulado nunca compara). Textos "Faltam X dias ou Y km válidos" / "Mais X km" / "Consumo parado: X L/h". Folha nova em Canvas/Path, anima só na transição (300 ms, desliga com animações = 0). R2-05/06/07 agora verificam MELHOR/NA REFERÊNCIA/PIOR pela regra; R2-20..22 = PREVIEW.
+- **C · Layout:** Manutenção com IME (Salvar fixo, campo focado visível), Viagens lista com inset, Gráficos 1 grande + pílulas, Diário 1 fileira, Ajustes sem coluna vazia, Status "base ROM 0.8". Parcial: ECO da Home ficou com 2+2 linhas (não 1), Painel só rebalanceado.
+- **D · Som:** "Som da central (NWD)" é a ação principal; perfil de referência 308 Active (31 pontos, só dados, `canAutoApplyNative()=false`), recomendações (loudness/bass/surround off, balanço 0, fader +1, HPF ~90 Hz e ganho = ajuste físico do Taramps); nunca "Ativo na central"; DSP em "avançado" com a fonte realmente processada. Nenhum TX/Binder/I2C novo; `NwdMediaGuard` intocado.
+- **E · Book:** causa do `probe_counts` nulo = caminho R2 não chamava `writeProbe`. `screen_book.py` agora reprova (saída 3) sonda ausente e SHA idêntico não declarado; noite=dia da Home V2 é esperado (cockpit escuro, cores dia = noite). Book vc42: **40/40 OK, sonda em 40/40**, 37 sem alerta; restam toques < 48 dp em Navegação (5), Sensores (10), Bluetooth (1). `diagnostics/ui_offline/book_vc42/BOOK_book_vc42.pdf` (fora do Git, SIMULADO).
+- **Testes:** JUnit 1991/0 falhas · Python OK · PowerShell 254/0 · lint completo verde · androidTest R2 no AVD API 25 (`-Pemu`).
+- **APK vc42 (debug, mesma chave):** launcher `b0b0ea6584bba83df64852a4f2464f3b27371fea3c9c8a2a0993efcf6b5d8738`, eval `31149ae4791d99b75ac4334db2065d145e718ef320afd0158c18a1397c59f8f9` (cópias em `backups/apk/42_*`). Instalar só com autorização: `adb install -r app-launcher-debug.apk`. Reverter: `adb install -r -d backups/apk/41_launcher_c48a664128ca.apk`. ROM 0.8 continua base.
+- **Pendente:** validar em campo (autonomia parada, ECO real, IME na central, A/B de som); toques < 48 dp das 3 telas; Home "Estimada" (decisão: hoje a Home não mostra autonomia estimada).
 
 ### 2026-12-11 tarde · vc41 (correções da avaliação + Home cockpit escuro) + book de telas
 - Correções dos 19 itens de `docs/field/ROM09_AVALIACAO_TELAS_20261211.md` (Início, Mídia/acesso a notificações, Carro, Viagens, Navegação, Apps) e Home V2 redesenhada em **cockpit escuro** (escolha do usuário): azul-marinho, cartões 8% sem contorno, raio 18, glow azul, contraste ≥4,5:1 (`CockpitV2ContrastTest`).
