@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite (4) · **Pacote ROM09 executado offline: app 0.13.0-alpha vc39** (CAN 0x7D sombra, ECO semanal, Home V2/Viagens) · ROM 0.8 (vc38) segue instalada na central
+**Última atualização:** 2026-12-11 manhã · **app 0.13.0-alpha vc39 INSTALADO na central** (atualização em /data sobre a vc38 da ROM 0.8) · CAN 0x7D em sombra vendo quadros ao vivo
 
 ---
 
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-11 manhã · vc39 instalada na central
+- Central 10.170.112.34, ROM `7.1-0.8-integrado`. PREPARE_UPDATE completo (`trip_backup=ok`, 34 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0. `14_deploy_apk.ps1`: 38 → 39, `codePath=/data/app/br.os308.shell-1` (a vc38 de /system segue como retorno: desinstalar atualizações). HOME = `br.os308.shell/.MainActivity`, sem crash.
+- **Correção da tag confirmada:** `logcat -s CAN:V Can:V` aceito pelo K2001N; o leitor recebe o 0x7D. Primeiros 20 s com o carro andando: `308os.speed` CAN × OBD 1/0, 9/5, 18/16, 21/21, 26/21, 32/28, 33/33 km/h; 2 amostras `gate=discorda` (12×20, 20×12) — provável atraso entre fontes em aceleração. Selecionado = OBD (SHADOW).
+- `canlat.on` removido. Log passivo de 10 min em `diagnostics/session_20261211_080509/` (fora do Git).
 
 ### 2026-12-10 noite (4) · Pacote ROM09 offline → app 0.13.0-alpha vc39
 - **CAN:** leitor de quadros filtra `CAN:V` **e** `Can:V`; `RaiseSpeedFrame` decodifica `FD 08 7D 03 LL HH` (LE ÷100 km/h, PROVÁVEL); `SpeedArbiter` CAN>OBD>GPS>nada com gates (0–250, salto, concordância OBD, 3 s). Pref `raise_speed_mode` padrão **SHADOW** (log `308os.speed`, não selecionado). Replay offline do logcat ROM08: 93 pares, Δ médio +0,10, |Δ| 1,19, máx 4 km/h (`docs/field/ROM09_GATE1_REPLAY.md`; pares não independentes, 1:1 dá 29).

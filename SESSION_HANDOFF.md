@@ -1,5 +1,8 @@
 # SESSION_HANDOFF
 
+## 2026-12-11 manhã · vc39 INSTALADA (LER PRIMEIRO)
+- 0.13.0-alpha vc39 em /data sobre a vc38 da ROM 0.8; backup PREPARE em `diagnostics/session_20261211_080509/`. CAN 0x7D chega ao app (tag Can ok); `canlat.on` apagado. Analisar `logcat_rom09_speed.txt` (CAN×OBD) antes de decidir `raise_speed_mode=ON`.
+
 ## 2026-12-10 noite (4) · ROM09 offline → vc39 (LER PRIMEIRO)
 - Pacote `docs/esteira/308OS_PACOTE_PROXIMA_ATUALIZACAO_ROM09_20261210/` executado na branch `feat/rom09-can-home-layout` (mesclada em `main`). APK `backups/apk/39_launcher_e994b4e6c911.apk`, NÃO instalado.
 - Próximo em campo: instalar vc39; conferir `308os.speed` (can × obd) e que `logcat -s CAN:V Can:V` funciona; prints Home V2/Viagens em 1024×600 (Gates 3/4); gfxinfo (Gate 6). Apagar `canlat.on` (ver abaixo).
