@@ -1,4 +1,7 @@
 # SESSION_HANDOFF
+## 2026-12-11 17:50 · vc45 INSTALADA (LER PRIMEIRO)
+- 0.14.3-alpha: dock Navegação abre AA dividido quando a sessão AA está viva. Confirmar em campo. Cortes de texto (`docs/field/VC43_CORTES_TEXTO_20261211.md`) pendentes.
+
 ## 2026-12-11 17:43 · vc44 INSTALADA (LER PRIMEIRO)
 - 0.14.2-alpha vc44 = vc43 + fix do velocímetro V3 (2+ dígitos). Próximo: corrigir cortes de `docs/field/VC43_CORTES_TEXTO_20261211.md` (vc45).
 

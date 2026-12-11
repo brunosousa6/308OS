@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 17:50 · vc45 0.14.3-alpha instalada (dock Navegação → AA dividido)
+- Dock: Navegação com sessão AA viva (`EmbeddedAaProjection.sessionLive()`) chama `setAaMode(SPLIT)` (respeita a guarda de ré); sem sessão abre o mapa como antes. "km/h" centrado sob o velocímetro V3.
+- APK `backups/apk/45_launcher_e60aae7f0fbe.apk` (`e60aae7f…`); JVM tests OK; PREPARE + gate 0 + deploy 44 → 45; AA reconectou sozinho. Toque em Navegação não testado por Claude (usuário usando a tela).
+
 ### 2026-12-11 17:43 · vc44 0.14.2-alpha instalada (fix velocímetro V3)
 - Velocímetro da Início cortava com 2+ dígitos: `speedNum` sem LayoutParams = MATCH_PARENT dentro de pai WRAP_CONTENT; `setText` não pedia relayout e a largura ficava a do 1º texto. Fix: `ui.wrap()` em `CockpitV3Layout`.
 - APK `backups/apk/44_launcher_64aaf38bb2be.apk` (`64aaf38b…`); JVM tests OK; PREPARE (`trip_backup=ok`) + gate exit 0 + `14_deploy_apk.ps1` 43 → 44; HOME ok. Evidências `diagnostics/session_20261211_vc44/`.
