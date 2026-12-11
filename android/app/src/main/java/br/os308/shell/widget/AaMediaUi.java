@@ -32,6 +32,11 @@ public final class AaMediaUi {
     }
 
     public static final AaMediaUi DISCONNECTED = new AaMediaUi(State.DISCONNECTED, "", "", -1, -1, "", null, false);
+    public static final AaMediaUi CONNECTING = new AaMediaUi(State.CONNECTING, "", "", -1, -1, "", null, false);
+    public static final AaMediaUi NO_MEDIA = new AaMediaUi(State.NO_MEDIA, "", "", -1, -1, "", null, false);
+
+    /** Há faixa para mostrar (título/artista/progresso/capa)? */
+    public boolean hasTrack() { return state == State.PLAYING || state == State.PAUSED; }
 
     /** Chave estável da faixa (sem expor título em nome de arquivo: o :aa usa o hash desta chave). */
     public static String trackKey(String title, String artist, int durationSec) {
