@@ -163,11 +163,19 @@ public final class TripScreen extends Screen {
         // texto rolável acima; os atalhos (Estacionamento/Diagnóstico/Bordo) ficam sempre visíveis embaixo
         LinearLayout body = ui.col();
         LinearLayout line = null;
+        openNone = ui.text("Aberturas indisponíveis — o CAN não enviou dados", 17, ui.p.textDim, true);
+        openNone.setGravity(Gravity.CENTER_VERTICAL);
+        openNone.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        openNone.setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), 14));
+        openNone.setVisibility(View.GONE);
+        body.addView(openNone, ui.margins(new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(58)), 0, 0, 0, 6));
+        openGrid = ui.col();
+        body.addView(openGrid, ui.matchW());
         for (Opening o : Opening.values()) {
             int i = o.ordinal();
             if (i % 2 == 0) {
                 line = ui.row();
-                body.addView(line, ui.margins(new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(58)), 0, 0, 0, 6));
+                openGrid.addView(line, ui.margins(new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(58)), 0, 0, 0, 6));
             }
             LinearLayout cell = ui.col();
             cell.setGravity(Gravity.CENTER_VERTICAL);
@@ -280,6 +288,8 @@ public final class TripScreen extends Screen {
     }
 
     private final TextView[] openTxt = new TextView[Opening.values().length];
+    private TextView openNone;
+    private LinearLayout openGrid;
     private final View[] openBox = new View[Opening.values().length];
 
     private TextView gaugeCell(LinearLayout row, String unit) {
@@ -354,8 +364,18 @@ public final class TripScreen extends Screen {
         BoardModel fused = BoardFeed.get().model();   // mesma base de Início/Bordo/Gráficos: fusão CAN+OBD por sinal, só leitura ao vivo
         Ui.setTextIfChanged(speed, Ui.fmt(liveF(fused.reading(BoardModel.Metric.SPEED)), 0));
         Ui.setTextIfChanged(rpm, Ui.fmt(liveF(fused.reading(BoardModel.Metric.RPM)), 0));
-        Ui.setTextIfChanged(source, "Fonte: " + VehicleApi.get().active().description() + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
+        String fonte = VehicleApi.get().active().description();
+        int cut = fonte.indexOf(" — ");   // "NWD CAN (somente leitura) — ligado, aguardando dados" -> só a origem
+        if (cut > 0) fonte = fonte.substring(0, cut);
+        Ui.setTextIfChanged(source, "Fonte: " + fonte + (s.simulated ? "  ·  DADOS SIMULADOS" : ""));
         if (tab == 0) {
+            boolean anyKnown = false;
+            for (Opening o : Opening.values()) {
+                Status st0 = b.effective(o);
+                anyKnown |= st0 == Status.OPEN || st0 == Status.CLOSED;
+            }
+            openNone.setVisibility(anyKnown ? View.GONE : View.VISIBLE);   // tudo desconhecido: 1 aviso no lugar de 6 repetições
+            openGrid.setVisibility(anyKnown ? View.VISIBLE : View.GONE);
             for (Opening o : Opening.values()) {
                 Status st = b.effective(o);
                 int col = st == Status.OPEN ? ui.p.warn : st == Status.CLOSED ? ui.p.ok : ui.p.textDim;

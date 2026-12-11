@@ -33,6 +33,7 @@ public final class BordoScreen extends Screen {
 
     private final MetricCard[] tiles = new MetricCard[TILES.length];
     private boolean avgHint;
+    private int outsideShown = -1;   // 1 = cartão Temp. externa visível; some quando não há leitura
     private final br.os308.shell.widget.ImmersiveMenu menu = new br.os308.shell.widget.ImmersiveMenu();
     private DashGauge gauge;
     private ConsumptionBar bar;
@@ -107,7 +108,7 @@ public final class BordoScreen extends Screen {
         top.setGravity(Gravity.BOTTOM);
 
         LinearLayout avg = ui.col();
-        avg.addView(ui.label("Consumo médio"));
+        avg.addView(ui.label("Média da viagem"));
         LinearLayout av = ui.row();
         av.setGravity(Gravity.BOTTOM);
         avgValue = ui.text("—", 38, ui.p.text, true);
@@ -123,7 +124,7 @@ public final class BordoScreen extends Screen {
 
         LinearLayout inst = ui.col();
         inst.setGravity(Gravity.END);
-        TextView il = ui.label("Instantâneo");
+        TextView il = ui.label("Agora");
         il.setGravity(Gravity.END);
         inst.addView(il, ui.matchW());
         instValue = ui.text("—", 28, ui.p.text, true);
@@ -180,6 +181,13 @@ public final class BordoScreen extends Screen {
         boolean sim = false;
         for (int i = 0; i < TILES.length; i++) {
             BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeBest() : model.reading(TILES[i]);   // original ou estimada (rótulo mostra a origem)
+            if (TILES[i] == BoardModel.Metric.OUTSIDE) {   // sem leitura: esconde o cartão (o do motor ocupa a linha toda)
+                int vis = r.state == BoardModel.State.MISSING ? 0 : 1;
+                if (vis != outsideShown) {
+                    outsideShown = vis;
+                    tiles[i].view.setVisibility(vis == 1 ? View.VISIBLE : View.GONE);
+                }
+            }
             tiles[i].bind(r, model.raise());
             sim |= r.isSimulated();
         }
@@ -207,8 +215,7 @@ public final class BordoScreen extends Screen {
         bar.setValues(f(inst), f(avg));
         VehicleApi api = VehicleApi.get();
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
-        String nwd = BoardFeed.get().model().raise().summaryLine();
-        if (nwd == null) nwd = br.os308.shell.vehicle.NwdTripStore.get().summary(System.currentTimeMillis());
-        Ui.setTextIfChanged(source, nwd != null ? nwd : "Fonte ativa: " + api.active().description());
+        // resumo do computador original (A/B, autonomia) saiu: está na aba Computador
+        Ui.setTextIfChanged(source, "Fonte ativa: " + api.active().description());
     }
 }

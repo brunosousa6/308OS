@@ -17,7 +17,7 @@ import br.os308.shell.widget.RaiseNote;
 /** Leitura independente dos contadores Trip A/B originais; não altera nem reinicia o painel do carro. */
 public final class TripAbScreen extends Screen {
     private boolean tripB;
-    private TextView[] values = new TextView[3], details = new TextView[3];
+    private TextView[] values = new TextView[3], units = new TextView[3], details = new TextView[3];
     private int shownTab = -1;   // aba cujo destaque já foi aplicado (-1 = nenhuma)
     private TextView title, source, tabA, tabB;
 
@@ -59,18 +59,26 @@ public final class TripAbScreen extends Screen {
             card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
             TextView label = ui.text(labels[i], 18, ui.p.textDim, true);
             card.addView(label, ui.matchW());
-            values[i] = ui.text("—", 36, ui.p.text, true);
-            card.addView(values[i], ui.matchW());
+            LinearLayout vr = ui.row();
+            vr.setGravity(Gravity.BOTTOM);
+            values[i] = ui.text("—", 40, ui.p.text, true);
+            vr.addView(values[i]);
+            units[i] = ui.label("");
+            units[i].setTextSize(20);
+            units[i].setPadding(ui.dp(8), 0, 0, ui.dp(6));
+            vr.addView(units[i]);
+            card.addView(vr, ui.matchW());
             details[i] = ui.text("sem dado", 16, ui.p.textDim, false);   // C10: estado/idade/grau; "Peugeot original (Raise) • restaurado há N min (idade aproximada) • provável" ~4 linhas a 16 sp
             details[i].setMaxLines(4);
             details[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             card.addView(details[i], ui.matchW());
             metrics.addView(card, ui.margins(Ui.weight(1f), i == 0 ? 0 : 8, 0, i == 2 ? 0 : 8, 0));
         }
-        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(190)));   // 190 dp: rótulo 22 + valor 43 + 4 linhas de 16 sp (~76) + margens = ~165 dp
+        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)));   // 170 dp (era 190): rótulo 22 + valor 43 + 4 linhas de 16 sp (~76) + margens = ~165 dp
 
-        TextView note = ui.label("SIMULADO permanece identificado. Valores vencidos ou restaurados mostram a idade; a idade de uma viagem encerrada não representa atualidade de sensor.");
-        note.setTextSize(16);
+        TextView note = ui.label("Valores vencidos ou restaurados mostram a idade. Simulado vem sempre identificado.");
+        note.setTextSize(14);
+        note.setSingleLine(true);
         root.addView(note, ui.margins(ui.matchW(), 8, 0, 0, 0));
         refresh();
         return root;
@@ -98,6 +106,7 @@ public final class TripAbScreen extends Screen {
             RaiseTrip.Item item = items[i];
             boolean old = RaiseNote.isOld(item);
             Ui.setTextIfChanged(values[i], item.display());
+            Ui.setTextIfChanged(units[i], item.unitKnown ? item.unitText() : "");
             values[i].setTextColor(item.state == BoardModel.State.LIVE ? ui.p.text : old || item.simulated ? ui.p.warn : ui.p.textDim);
             Ui.setTextIfChanged(details[i], RaiseNote.itemLabel(item));
             details[i].setTextColor(item.simulated || old || item.experimental ? ui.p.warn : ui.p.textDim);
