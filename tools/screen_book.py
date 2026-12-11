@@ -47,7 +47,8 @@ EXPECTED_IDENTICAL = {
         "Cockpit V2 escuro também de dia (ThemeSpec.cockpitV2: cores dia = noite; escolha do usuário 2026-12-11)",
 }
 FLAGS = {"small_touch_lt48dp": "toque < 48 dp", "ellipsis_or_overflow": "texto cortado/reticências",
-         "outside_1024x600": "fora de 1024x600", "clickable_without_label": "clicável sem rótulo"}
+         "outside_1024x600": "fora de 1024x600", "clickable_without_label": "clicável sem rótulo",
+         "overlap": "textos/controles sobrepostos"}
 
 
 def font(size: int, bold: bool = False):

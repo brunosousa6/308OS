@@ -309,7 +309,9 @@ public final class Visual25Instrumentation extends Instrumentation {
             // gate funcional: o estado exibido é o que a REGRA REAL produziu (semana simulada x viagem simulada), nada forçado
             String shown = ecoState(host);
             if (!c.expectEco.equals(shown)) throw new IllegalStateException("ECO esperado " + c.expectEco + " pela regra real, exibido '" + shown + "' (" + ecoText(host) + ")");
-            info("ECO verificado pela regra real: " + shown);
+            String head = ecoHeadline(host);
+            if (!headlineMatches(shown, head)) throw new IllegalStateException("texto grande do ECO '" + head + "' incoerente com o estado " + shown + " (" + ecoText(host) + ")");
+            info("ECO verificado pela regra real: " + shown + " -> '" + head + "'");
         }
         if (c.tone != null) {
             checkedOnMain(() -> R2Fixture.forceEco(host, c.tone));
@@ -392,14 +394,30 @@ public final class Visual25Instrumentation extends Instrumentation {
         return false;
     }
 
-    /** Texto do estado ECO exibido na Home ("MELHOR", "NA REFERÊNCIA", "PIOR"...); "" se indisponível. */
+    /** Estado ECO exibido na Home V3 ("MELHOR", "NA REFERÊNCIA", "PIOR"...; = EcoPanelPresenter.Model.state, depois da histerese); "" se indisponível. */
     private String ecoState(br.os308.shell.MainActivity host) {
         final String[] r = {""};
         try {
             runOnMainSync(() -> {
                 try {
                     Object home = R2Fixture.screen(host, "home");
-                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoState");
+                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoStateName");
+                    a.setAccessible(true);
+                    r[0] = String.valueOf(a.get(home));
+                } catch (Throwable t) { r[0] = ""; }
+            });
+        } catch (Throwable t) { r[0] = ""; }
+        return r[0];
+    }
+
+    /** Texto grande do ECO (headline: "8,4% melhor", "Na sua média", "6,2% pior"...) exibido na Home V3. */
+    private String ecoHeadline(br.os308.shell.MainActivity host) {
+        final String[] r = {""};
+        try {
+            runOnMainSync(() -> {
+                try {
+                    Object home = R2Fixture.screen(host, "home");
+                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoHeadline");
                     a.setAccessible(true);
                     r[0] = String.valueOf(((TextView) a.get(home)).getText());
                 } catch (Throwable t) { r[0] = ""; }
@@ -408,17 +426,25 @@ public final class Visual25Instrumentation extends Instrumentation {
         return r[0];
     }
 
+    /** O texto grande tem de ser coerente com o estado que a regra produziu (nunca "melhor" com estado PIOR). */
+    static boolean headlineMatches(String state, String headline) {
+        if ("MELHOR".equals(state)) return headline.endsWith("% melhor");
+        if ("PIOR".equals(state)) return headline.endsWith("% pior");
+        if ("NA REFERÊNCIA".equals(state)) return "Na sua média".equals(headline);
+        return true;
+    }
+
     private String ecoText(br.os308.shell.MainActivity host) {
         final String[] r = {"ECO: n/d"};
         try {
             runOnMainSync(() -> {
                 try {
                     Object home = R2Fixture.screen(host, "home");
-                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoState");
-                    java.lang.reflect.Field b = home.getClass().getDeclaredField("ecoNumber");
-                    java.lang.reflect.Field d = home.getClass().getDeclaredField("ecoReason");
+                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoStateName");
+                    java.lang.reflect.Field b = home.getClass().getDeclaredField("ecoHeadline");
+                    java.lang.reflect.Field d = home.getClass().getDeclaredField("ecoOrigin");
                     a.setAccessible(true); b.setAccessible(true); d.setAccessible(true);
-                    r[0] = "ECO: " + ((TextView) a.get(home)).getText() + " | " + ((TextView) b.get(home)).getText() + " | " + ((TextView) d.get(home)).getText();
+                    r[0] = "ECO: " + a.get(home) + " | " + ((TextView) b.get(home)).getText() + " | " + ((TextView) d.get(home)).getText();
                 } catch (Throwable t) { r[0] = "ECO: indisponível (" + t.getClass().getSimpleName() + ")"; }
             });
         } catch (Throwable t) { r[0] = "ECO: falha " + t; }

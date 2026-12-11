@@ -49,6 +49,27 @@ class UiProbeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             avd_adb.cmd("connect")
 
+    def test_installed_version_parse(self):
+        txt = "Packages:\n  Package [br.os308.shell.eval] (abc):\n    versionCode=43 minSdk=25 targetSdk=25\n    versionName=0.9.3-vc43\n"
+        v = u.installed_version(txt)
+        self.assertEqual(v, {"version_code": 43, "version_name": "0.9.3-vc43"})
+        self.assertEqual(u.installed_version("Unable to find package"), {"version_code": None, "version_name": None})
+
+    def test_check_version_gate(self):
+        self.assertTrue(u.check_version({"version_code": 43}, 43)[0])
+        ok, why = u.check_version({"version_code": 42}, 43)
+        self.assertFalse(ok)
+        self.assertIn("42 != esperado 43", why)
+        self.assertFalse(u.check_version({"version_code": None}, 43)[0])
+        self.assertTrue(u.check_version({"version_code": 42}, None)[0])   # sem --expect-version: só registra
+
+    def test_main_aborts_on_version_mismatch_before_any_case(self):
+        with mock.patch.object(avd_adb, "devices", return_value=["emulator-5554"]), \
+                mock.patch.object(u, "read_installed_version", return_value={"version_code": 41, "version_name": "x"}), \
+                mock.patch.object(u, "run_case") as rc:
+            self.assertEqual(u.main(["--label", "t", "--expect-version", "43", "UI-01"]), 3)
+            rc.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -149,28 +149,43 @@ final class R2Fixture {
 
     // ------------------------------------------------------------------ Home (referência ECO)
 
-    /** SOMENTE pré-visualização do pior caso de largura/altura da Home V2: número de 3 dígitos, legendas longas e AA ao vivo (faixa de serviços alta). Thread principal. */
+    /**
+     * SOMENTE pré-visualização do pior caso de largura/altura da Home V3: velocidade de 3 dígitos, autonomia com legenda longa, ECO com texto
+     * longo, "Minha viagem" com valores largos e o mini-player do AA AO VIVO com título/artista longos (espaço permanente: nada muda de tamanho).
+     * Para os binds vivos (shown=false, metricIds vazio, viagem/ECO congelados pelo throttle). Thread principal.
+     */
     static void forceHomeWorst(br.os308.shell.MainActivity host) throws Exception {
         Object home = screen(host, "home");
-        set(home, "shown", false);                 // updateAutoState deixa de reverter o modo AA
+        set(home, "shown", false);                 // updateAutoState deixa de reverter o cartão do AA
         set(home, "metricIds", new String[0]);     // onVehicle deixa de reescrever as métricas
+        set(home, "tripNowAtMono", Long.MAX_VALUE);   // viagem e ECO congelados (throttle de 1 s nunca vence)
         android.widget.TextView[] mv = (android.widget.TextView[]) get(home, "mv");
         android.widget.TextView[] mt = (android.widget.TextView[]) get(home, "mt");
         mv[0].setText("188");
         mt[0].setText("SIMULADO");
         mv[1].setText("1.234");
         mt[1].setText("Autonomia · último valor · Carro · não verif.");
-        mv[2].setText("108");
-        mt[2].setText("Arrefecimento · último valor · Carro · não verif.");
-        java.lang.reflect.Method m = home.getClass().getDeclaredMethod("applyAaWeights", boolean.class);
-        m.setAccessible(true);
-        m.invoke(home, true);
+        ((br.os308.shell.widget.SpeedArcView) get(home, "arc")).setSpeed(188f);
+        ((TextView) get(home, "ecoHeadline")).setText("Aguardando 12,5 km para avaliar");
+        ((TextView) get(home, "ecoOrigin")).setText("SIMULADO · base: 7 dias completos (5 dias) · estimado · último dado (vencido)");
+        Object v3 = get(home, "v3");
+        ((TextView) get(get(v3, "tnKmpl"), "v")).setText("88,8");
+        ((TextView) get(get(v3, "tnKm"), "v")).setText("1.234,5");
+        ((TextView) get(get(v3, "tnLiters"), "v")).setText("~99,9");
+        ((TextView) get(get(v3, "tnDur"), "v")).setText("123:45");
+        ((TextView) get(get(v3, "tnCost"), "v")).setText("R$ 1.234,56");
+        ((TextView) get(get(v3, "tnCost"), "u")).setText(" (parcial)");
+        ((TextView) get(v3, "tnSource")).setText("SIMULADO · Estimado (OBD) + OEM · dado vencido");
+        br.os308.shell.widget.AaHomeCard aa = (br.os308.shell.widget.AaHomeCard) get(home, "aaCard");
+        aa.show(new br.os308.shell.widget.AaMediaUi(br.os308.shell.widget.AaMediaUi.State.PLAYING,
+                "Faixa com um título bastante longo que precisa quebrar linha sem estourar o cartão", "Artista Com Nome Longo & Convidados Especiais",
+                305, 123, "worst", null, true), "conectado · tela cheia");
     }
 
     /** SOMENTE PREVIEW (R2-20/21/22; não conta no gate funcional) de cor/forma: aplica um modelo ECO FIXO (sem número real) e para o bind vivo (since = null). Thread principal. */
     static void forceEco(br.os308.shell.MainActivity host, String tone) throws Exception {
         Object home = screen(host, "home");
-        set(home, "since", null);   // bindSinceStart sai cedo: o painel ECO deixa de ser reescrito pelos snapshots
+        set(home, "tripNowAtMono", Long.MAX_VALUE);   // bindTripNow sai cedo (throttle): o painel ECO deixa de ser reescrito pelos snapshots
         Class<?> mc = br.os308.shell.widget.EcoPanelPresenter.Model.class;
         Constructor<?> c = mc.getDeclaredConstructor(br.os308.shell.widget.EcoPanelPresenter.Shape.class, br.os308.shell.widget.EcoPanelPresenter.Tone.class,
                 String.class, String.class, String.class, String.class);

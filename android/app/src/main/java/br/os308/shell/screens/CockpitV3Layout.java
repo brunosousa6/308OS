@@ -1,0 +1,223 @@
+package br.os308.shell.screens;
+
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import br.os308.shell.core.Palette;
+import br.os308.shell.core.ThemeSpec;
+import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.TripNowUiModel;
+import br.os308.shell.widget.AaHomeCard;
+import br.os308.shell.widget.CockpitVehicleStage;
+import br.os308.shell.widget.EcoLeafView;
+import br.os308.shell.widget.SpeedArcView;
+
+/**
+ * Árvore de views da Home Cockpit V3 (miolo entre o cabeçalho de 60 dp do shell e o dock; sem rolagem; ~996 x ~458 dp a 1024x600):
+ * <pre>
+ *  esquerda 27%                 centro 40%                      direita 33%
+ *  velocímetro (57%)            cumprimento                     mini-player Android Auto (52%, espaço PERMANENTE)
+ *    arco + número 72 sp        palco do carro (CarHero)        Minha viagem (48%)
+ *    autonomia retida (1 linha)   luz ambiente/piso estáticos     km/L km / L duração / custo / origem
+ *  ECO (43%)                    aberturas + faróis (abaixo)
+ *    folha quadrada 72 dp + texto grande
+ * </pre>
+ * Só constrói e expõe as views; os dados chegam pela {@link HomeScreen} (nada é calculado aqui). {@link #bindTrip} só troca texto que mudou.
+ */
+final class CockpitV3Layout {
+    /** Destinos de toque (a Home decide o que abrir). */
+    interface Nav { void profiles(); void car(); void tripCost(); }
+
+    static final int GAP_DP = 10;
+    private static final float W_LEFT = 0.27f, W_CENTER = 0.40f, W_RIGHT = 0.33f;
+    private static final float H_SPEED = 0.57f, H_ECO = 0.43f, H_AA = 0.52f, H_TRIP = 0.48f;
+    private static final String NONE = "—";
+
+    final Ui ui;
+    final LinearLayout root;
+    // esquerda
+    final SpeedArcView arc;
+    final TextView speedNum, speedTag, rangeNum, rangeLegend;
+    final EcoLeafView ecoLeaf;
+    final TextView ecoHeadline, ecoOrigin;
+    final View ecoPanel;
+    // centro
+    final CockpitVehicleStage stage;
+    // direita
+    final AaHomeCard aaCard;
+    final View tripCard;
+    final Cell tnKmpl, tnKm, tnLiters, tnDur, tnCost;
+    final TextView tnSource;
+    private final View tnValues;
+    private boolean tnDim;
+
+    /** Valor + unidade na mesma linha. */
+    static final class Cell {
+        final LinearLayout box;
+        final TextView v, u;
+
+        Cell(Ui ui, int valueSp, String unit, Palette p) {
+            box = ui.row();
+            box.setGravity(Gravity.BOTTOM);
+            v = ui.text(NONE, valueSp, p.text, true);
+            v.setSingleLine(true);
+            u = ui.text(unit, 13, p.textDim, false);
+            u.setSingleLine(true);
+            u.setPadding(ui.dp(4), 0, 0, ui.dp(2));
+            box.addView(v);
+            box.addView(u);
+        }
+    }
+
+    CockpitV3Layout(Ui ui, ThemeSpec th, Nav nav, AaHomeCard.Actions aa) {
+        this.ui = ui;
+        Palette p = ui.p;
+        root = ui.row();
+        root.setGravity(Gravity.NO_GRAVITY);
+
+        // ------------------------------------------------------------ esquerda: velocímetro + ECO
+        LinearLayout left = ui.col();
+
+        LinearLayout speed = ui.col();
+        speed.setBackground(ui.cardBg(p.surface));
+        speed.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        FrameLayout gauge = new FrameLayout(ui.ctx());
+        arc = new SpeedArcView(ui.ctx(), Palette.withAlpha(p.text, 0x22), p.accent, Palette.withAlpha(p.glow, (int) (0x14 + 0x50 * p.glowK)), ui.dp(13));
+        gauge.addView(arc, Ui.fill());
+        LinearLayout num = ui.col();
+        num.setGravity(Gravity.CENTER_HORIZONTAL);
+        speedNum = ui.text(NONE, 72, p.text, true);
+        speedNum.setSingleLine(true);
+        num.addView(speedNum);
+        num.addView(ui.text("km/h", 16, p.textDim, false));
+        speedTag = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 12, p.textDim, false);
+        speedTag.setGravity(Gravity.CENTER_HORIZONTAL);
+        speedTag.setSingleLine(true);
+        speedTag.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        num.addView(speedTag, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        np.topMargin = ui.dp(-6);
+        gauge.addView(num, np);
+        speed.addView(gauge, Ui.vweight(1f));
+        // autonomia retida (vc42): continua visível como linha secundária do bloco de velocidade
+        LinearLayout rr = ui.row();
+        rr.setMinimumHeight(ui.dp(34));
+        rangeNum = ui.text(NONE, 22, p.text, true);
+        rangeNum.setSingleLine(true);
+        rr.addView(rangeNum);
+        TextView ru = ui.text(" km", 13, p.textDim, false);
+        ru.setPadding(0, 0, 0, ui.dp(2));
+        rr.addView(ru, ui.wrap());
+        rangeLegend = ui.text("", 12, p.textDim, false);
+        rangeLegend.setMaxLines(2);
+        rangeLegend.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        rangeLegend.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        CockpitVehicleStage.noHyphen(rangeLegend);
+        rr.addView(rangeLegend, ui.margins(Ui.weight(1f), 8, 0, 0, 0));
+        speed.addView(rr, ui.margins(ui.matchW(), 2, 0, 2, 0));
+        left.addView(speed, ui.vweight(H_SPEED));
+
+        LinearLayout eco = ui.col();
+        eco.setBackground(ui.cardBg(p.surface));
+        eco.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        eco.setClickable(true);
+        eco.setOnClickListener(v -> nav.tripCost());
+        TextView eh = ui.text("ECO · nesta viagem", 13, p.textDim, true);
+        eh.setSingleLine(true);
+        eco.addView(eh, ui.matchW());
+        LinearLayout er = ui.row();
+        ecoLeaf = new EcoLeafView(ui.ctx(), p.textDim, Palette.over(p.surface, p.bgBottom));
+        er.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)));   // QUADRADA: a folha desenha em quadrado
+        ecoHeadline = ui.text("Aguardando viagem", 23, p.textDim, true);
+        ecoHeadline.setMaxLines(3);
+        ecoHeadline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        CockpitVehicleStage.noHyphen(ecoHeadline);
+        er.addView(ecoHeadline, ui.margins(Ui.weight(1f), 10, 0, 0, 0));
+        eco.addView(er, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        ecoOrigin = ui.text("", 12, p.textDim, false);   // 1 linha de origem; 2 porque termina em qualificadores de honestidade (estimado, vencido)
+        ecoOrigin.setMaxLines(2);
+        ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        ecoOrigin.setGravity(Gravity.BOTTOM);
+        CockpitVehicleStage.noHyphen(ecoOrigin);
+        eco.addView(ecoOrigin, ui.margins(Ui.vweight(1f), 0, 6, 0, 0));
+        ecoPanel = eco;
+        left.addView(eco, ui.margins(ui.vweight(H_ECO), 0, GAP_DP, 0, 0));
+        root.addView(left, ui.margins(Ui.weight(W_LEFT), 0, 0, GAP_DP, 0));
+
+        // ------------------------------------------------------------ centro: o carro
+        stage = new CockpitVehicleStage(ui, th, v -> nav.profiles(), v -> nav.car());
+        root.addView(stage, ui.margins(Ui.weight(W_CENTER), 0, 0, GAP_DP, 0));
+
+        // ------------------------------------------------------------ direita: Android Auto + Minha viagem
+        LinearLayout right = ui.col();
+        aaCard = new AaHomeCard(ui, aa);
+        right.addView(aaCard.view(), ui.vweight(H_AA));
+
+        LinearLayout trip = ui.col();
+        trip.setBackground(ui.cardBg(p.surface));
+        trip.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        trip.setClickable(true);
+        trip.setOnClickListener(v -> nav.tripCost());
+        TextView th0 = ui.text("Minha viagem", 16, p.text, true);
+        th0.setSingleLine(true);
+        trip.addView(th0, ui.matchW());
+        LinearLayout vals = ui.col();
+        vals.setGravity(Gravity.CENTER_VERTICAL);
+        tnValues = vals;
+        tnKmpl = new Cell(ui, 32, " km/L", p);
+        tnKm = new Cell(ui, 32, " km", p);
+        tnLiters = new Cell(ui, 22, " L", p);
+        tnDur = new Cell(ui, 22, "", p);
+        tnCost = new Cell(ui, 22, "", p);
+        vals.addView(row2(tnKmpl.box, tnKm.box), ui.matchW());
+        vals.addView(row2(tnLiters.box, tnDur.box), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        TextView more = ui.text("Detalhes ›", 16, p.accent, true);
+        more.setGravity(Gravity.END);
+        more.setSingleLine(true);
+        LinearLayout r3 = ui.row();
+        r3.addView(tnCost.box, Ui.weight(1f));
+        r3.addView(more, ui.wrap());
+        r3.setMinimumHeight(ui.dp(32));
+        vals.addView(r3, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        trip.addView(vals, ui.margins(ui.vweight(1f), 0, 4, 0, 0));
+        tnSource = ui.text("", 12, p.textDim, false);
+        tnSource.setSingleLine(true);
+        tnSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        trip.addView(tnSource, ui.matchW());
+        tripCard = trip;
+        right.addView(trip, ui.margins(ui.vweight(H_TRIP), 0, GAP_DP, 0, 0));
+        root.addView(right, Ui.weight(W_RIGHT));
+
+        bindTrip(null);
+    }
+
+    private LinearLayout row2(View a, View b) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.BOTTOM);
+        r.addView(a, Ui.weight(1f));
+        r.addView(b, Ui.weight(1f));
+        return r;
+    }
+
+    /** "Minha viagem" agora (TripNowPresenter é o formatador único): km/L, km, L ("~" se estimado), duração, custo SÓ com preço, 1 linha de origem. */
+    void bindTrip(TripNowUiModel m) {
+        if (m == null) m = new br.os308.shell.vehicle.TripNowUiModel(false, NONE, NONE, NONE, false, NONE, null, "Sem viagem", null, NONE, false);
+        Ui.setTextIfChanged(tnKmpl.v, m.kmPerL);
+        Ui.setTextIfChanged(tnKmpl.u, " " + m.consumptionUnit);
+        Ui.setTextIfChanged(tnKm.v, m.km);
+        Ui.setTextIfChanged(tnLiters.v, m.litersEstimated && !NONE.equals(m.liters) ? "~" + m.liters : m.liters);
+        Ui.setTextIfChanged(tnDur.v, m.duration);
+        boolean hasCost = m.cost != null;
+        Ui.setTextIfChanged(tnCost.v, hasCost ? m.cost : "");
+        Ui.setTextIfChanged(tnCost.u, hasCost && m.costPartial ? " (parcial)" : "");
+        String src;
+        if (!m.available) src = (m.simulated ? "SIMULADO · " : "") + "Sem viagem em andamento";
+        else src = m.source + (m.idle ? " · parado" : "") + (m.stale ? " · dado vencido" : "");
+        Ui.setTextIfChanged(tnSource, src);
+        boolean dim = m.stale;   // dado vencido atenua os números; eles nunca viram zero
+        if (dim != tnDim) { tnDim = dim; tnValues.setAlpha(dim ? 0.6f : 1f); }
+    }
+}

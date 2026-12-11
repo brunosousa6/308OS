@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 noite (2) · Cockpit V3 → 0.14.1-alpha vc43 (APK pronto, NÃO instalado)
+- **Feito:** V3-A Home (carro central, velocidade+ECO à esquerda, mini-player AA + Minha viagem à direita); V3-B capa real do AA (AIDL v6); V3-C AA dividido padrão "Minha viagem"; V3-D áudio nativo "Meu som – Peugeot 308" (leitura/aplicação com readback); V3-E folha ECO vetorial; V3-F AVD clicável + cenários demo (eval, SIMULADO).
+- **APK:** `backups/apk/43_launcher_9c8a18db690b.apk` · SHA-256 `9c8a18db690b397866084c1b8c0054469cdddefa51d92a0f2498c8e4574538e9` · release `77e4b8b`.
+- **Testes:** `testEvalDebugUnitTest` verde; Python 922 testes verde após mover BASE frozen-paths para `77e4b8b`.
+- **Pendente em campo:** G3 (capa/progresso AA real), G5 (prints 1024×600), G6 (áudio provado no hardware), G7 regressão CAN/OBD/rádio/BT. Rollback: reinstalar `42_app-launcher-debug_b0b0ea6584bb.apk` ou vc39 da ROM.
+- **Instalação:** carro parado → PREPARE_UPDATE → backup → `prepare_check gate` → `14_deploy_apk.ps1` com o APK vc43.
+
 ### 2026-12-11 noite · Auditoria vc41 → vc42 executada (pacote `docs/esteira/308OS_PACOTE_AUDITORIA_VC41_PLANO_VC42/`)
 - **Gate 1 CI:** lint vermelho em `HomeScreen.java:862` (WrongConstant em `setBreakStrategy`) corrigido com `@SuppressLint` (API 25 não tem `LineBreaker`). Lint completo local verde; frozen-paths: BASE movida para o commit da vc42 (RaiseTrip/AudioPolicy/version.properties alterados de propósito).
 - **A · Autonomia:** `RangePresenter` (puro): ao vivo / "Última leitura do carro há N min" / "Restaurado, sem dado novo" / "Sem leitura"; simulado nunca "ao vivo"; só `range` mostra retido (demais métricas seguem "—"). `NwdTripStore` guarda o último 0x33 válido: sentinela não apaga. 25 testes.

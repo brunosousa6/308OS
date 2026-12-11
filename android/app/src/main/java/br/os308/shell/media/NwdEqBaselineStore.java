@@ -18,7 +18,10 @@ public interface NwdEqBaselineStore {
         static final String FILE = "nwd_eq_reference", KEY = "record";
         private final SharedPreferences sp;
 
-        public Prefs(Context ctx) { sp = ctx.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE); }
+        public Prefs(Context ctx) { this(ctx, FILE); }
+
+        /** Arquivo próprio por finalidade (ex.: "Meu som"/som anterior); nunca reutilizar o arquivo da referência "como estava". */
+        public Prefs(Context ctx, String file) { sp = ctx.getApplicationContext().getSharedPreferences(file, Context.MODE_PRIVATE); }
 
         @Override public String load() { return sp.getString(KEY, null); }
 

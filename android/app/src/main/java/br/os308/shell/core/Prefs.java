@@ -45,13 +45,12 @@ public final class Prefs implements KeyValueStore.Writable {
     public void setAaMode(String id) { putString(br.os308.shell.projection.AaModeController.KEY_MODE, br.os308.shell.projection.AaMode.fromId(id).id); }
     public boolean aaSplitInverted() { return getBool(br.os308.shell.projection.AaModeController.KEY_SPLIT_INVERTED, false); }
     public void setAaSplitInverted(boolean v) { putBool(br.os308.shell.projection.AaModeController.KEY_SPLIT_INVERTED, v); }
-    /** Coluna do dividido do AA: "bordo" (padrão) ou "motor" (OBD). Qualquer outro valor vale "bordo". */
-    public static final String KEY_AA_TC_VIEW = "aa_tc_view";
-    public boolean aaTcMotor() { return "motor".equals(getString(KEY_AA_TC_VIEW, "bordo")); }
-    public void setAaTcMotor(boolean motor) { putString(KEY_AA_TC_VIEW, motor ? "motor" : "bordo"); }
-    /** Aba da coluna do AA: "bordo" (computador de bordo, Trip A), "viagem" (Minha viagem) ou "motor" (OBD); outro valor vale "bordo". */
-    public String aaTcView() { String v = getString(KEY_AA_TC_VIEW, "bordo"); return "motor".equals(v) || "viagem".equals(v) ? v : "bordo"; }
-    public void setAaTcView(String v) { putString(KEY_AA_TC_VIEW, "motor".equals(v) || "viagem".equals(v) ? v : "bordo"); }
+    /** Coluna do dividido do AA: padrão "viagem" (Minha viagem); "bordo" e "motor" por escolha manual. Migração única: {@link AaTcView}. */
+    public static final String KEY_AA_TC_VIEW = AaTcView.KEY;
+    public boolean aaTcMotor() { return AaTcView.MOTOR.equals(aaTcView()); }
+    public void setAaTcMotor(boolean motor) { setAaTcView(motor ? AaTcView.MOTOR : AaTcView.BORDO); }
+    public String aaTcView() { return AaTcView.read(this); }
+    public void setAaTcView(String v) { AaTcView.write(this, v); }
     /** Chave alternativa (campo): "keep" mantém o foco de vídeo no minimizado; padrão "release". */
     public String aaMinFocus() { return getString(br.os308.shell.projection.AaModeController.KEY_FOCUS, "release"); }
     /** Chave alternativa (campo): "scale" usa letterbox escalado no dividido; padrão "crop". */

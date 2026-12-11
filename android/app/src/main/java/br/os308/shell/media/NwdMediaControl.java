@@ -406,6 +406,69 @@ public final class NwdMediaControl {
         return s;
     }
 
+    /** Chave numérica de Settings.System (somente leitura; null = ausente ou não numérica). */
+    public Integer readSetting(String key) { return num(key); }
+
+    /**
+     * Envia UM ajuste de EQ (tx 6, e só ele) pela MESMA fila, guarda e link de {@link #eqSet}, e ESPERA o resultado. Para o
+     * {@link NativeAudioStateRepository} (aplicação em sequência com intervalo e leitura de volta). NUNCA chamar na main.
+     * Não entrega o resultado aos ouvintes da tela (o repositório monta o relatório por controle).
+     */
+    public NwdMediaOutcome eqSendAndWait(final NwdMediaGuard.Command c) {
+        long now = SystemClock.elapsedRealtime();
+        if (c == null || c.kind != NwdMediaGuard.Kind.BINDER || !NwdMediaGuard.DESC_SETTING.equals(c.target) || c.tx != 6) {
+            return NwdMediaOutcome.refused("só ajuste de áudio tx 6 por este caminho", now);
+        }
+        if (!claim()) return NwdMediaOutcome.refused("ocupado (aguarde o comando anterior)", now);
+        java.util.concurrent.Future<NwdMediaOutcome> f = exec.submit(new java.util.concurrent.Callable<NwdMediaOutcome>() {
+            @Override public NwdMediaOutcome call() {
+                try {
+                    return runOne(c, true, null, null);
+                } finally {
+                    pending.decrementAndGet();
+                }
+            }
+        });
+        try {
+            return f.get(NwdMediaOutcome.WAIT_MS * 2, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return NwdMediaOutcome.failed("interrompido", now);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return NwdMediaOutcome.failed("a NWD não respondeu", now);
+        }
+    }
+
+    private NativeAudioStateRepository nativeAudio;
+
+    /** Estado/perfil do áudio nativo (§5 do Cockpit V3), embrulhando a leitura e o envio já existentes. */
+    public synchronized NativeAudioStateRepository nativeAudio() {
+        if (nativeAudio == null) {
+            nativeAudio = new NativeAudioStateRepository(new NativeAudioStateRepository.Reader() {
+                @Override public NwdEqBaseline baseline() { return readBaseline(); }
+
+                @Override public NwdMediaGuard.Snapshot snapshot() { return readSnapshot(); }
+
+                @Override public Integer setting(String key) { return num(key); }
+            }, new NativeAudioStateRepository.Sender() {
+                @Override public NativeAudioStateRepository.SendResult send(NwdMediaGuard.Command c) {
+                    NwdMediaOutcome o = eqSendAndWait(c);
+                    boolean ok = o.state == NwdMediaOutcome.State.SENT;
+                    return new NativeAudioStateRepository.SendResult(ok, o.state == NwdMediaOutcome.State.FAILED, ok ? o.label : o.detail);
+                }
+            }, new NwdEqBaselineStore.Prefs(app, "nwd_native_mine"), new NwdEqBaselineStore.Prefs(app, "nwd_native_prev"),
+                    new NwdEqBaselineStore.Prefs(app, "nwd_native_effect"), android.os.Build.FINGERPRINT,
+                    new NativeAudioStateRepository.Clock() {
+                        @Override public long now() { return System.currentTimeMillis(); }
+
+                        @Override public void sleep(long ms) {
+                            try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        }
+                    });
+        }
+        return nativeAudio;
+    }
+
     /** Valores atuais do EQ em Settings.System (para a UI mostrar e para o estado "como estava"). */
     public NwdEqBaseline readBaseline() {
         NwdEqBaseline b = new NwdEqBaseline();

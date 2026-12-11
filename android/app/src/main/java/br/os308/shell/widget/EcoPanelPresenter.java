@@ -27,16 +27,48 @@ public final class EcoPanelPresenter {
         public final Shape shape;
         public final Tone tone;
         public final String state, number, reason, origin, description;
+        /**
+         * Texto curto da Home V3 (tabela 2.3): "8,4% melhor", "Na sua média", "6,2% pior", "Formando sua média", "Aguardando 2 km" ou o motivo
+         * real. A cor nunca substitui este texto. Segue o estado EXIBIDO (depois da histerese), nunca o delta cru.
+         */
+        public final String headline;
+        /**
+         * Chave quantizada do valor apresentado (|delta| em degraus de {@link #VALUE_STEP_PCT} pontos; 0 sem número). A folha só faz o pulso
+         * de valor quando ela muda: oscilações de décimos não animam.
+         */
+        public final int valueKey;
 
         Model(Shape shape, Tone tone, String state, String number, String reason, String origin) {
+            this(shape, tone, state, number, reason, origin, reason, 0, legacyDescription(state, number, reason));
+        }
+
+        Model(Shape shape, Tone tone, String state, String number, String reason, String origin, String headline, int valueKey) {
+            this(shape, tone, state, number, reason, origin, headline, valueKey,
+                    "ECO: " + headline + (origin == null || origin.length() == 0 ? "" : ". " + origin));
+        }
+
+        Model(Shape shape, Tone tone, String state, String number, String reason, String origin, String headline, int valueKey, String description) {
             this.shape = shape;
             this.tone = tone;
             this.state = state;
             this.number = number;
             this.reason = reason;
             this.origin = origin;
-            this.description = "ECO: " + state + (NONE.equals(number) ? "" : ", " + number) + ". " + reason;
+            this.headline = headline;
+            this.valueKey = valueKey;
+            this.description = description;
         }
+    }
+
+    static String legacyDescription(String state, String number, String reason) {
+        return "ECO: " + state + (NONE.equals(number) ? "" : ", " + number) + ". " + reason;
+    }
+
+    /** Degrau (pontos percentuais de |delta|) da chave de valor que dispara o pulso da folha. */
+    public static final double VALUE_STEP_PCT = 2.0;
+
+    static int valueKey(Double delta) {
+        return delta == null || delta.isNaN() || delta.isInfinite() ? 0 : 1 + (int) Math.floor(Math.abs(delta) / VALUE_STEP_PCT);
     }
 
     /** @param r resultado exibido (nunca null; null vira aguardando) @param cur viagem atual (origem/calibração) @param simulated dado simulado */
@@ -52,9 +84,11 @@ public final class EcoPanelPresenter {
             case ALTO_CONSUMO:
                 return numeric(Shape.ALERT, low ? Tone.NEUTRAL : Tone.WARN, "ALTO CONSUMO", r, cur, sim, low);
             case SEM_REFERENCIA:
-                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM REFERÊNCIA", NONE, r.reason, sim + "sem comparação · precisa de histórico semanal");
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM REFERÊNCIA", NONE, r.reason, sim + "sem comparação · precisa de histórico semanal",
+                        "Formando sua média", 0, legacyDescription("SEM REFERÊNCIA", NONE, r.reason));
             case AGUARDANDO_DISTANCIA:
-                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DISTÂNCIA", NONE, r.reason, sim + "sem km para comparar");
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DISTÂNCIA", NONE, r.reason, sim + "sem km para comparar",
+                        "Aguardando distância", 0, legacyDescription("AGUARDANDO DISTÂNCIA", NONE, r.reason));
             default:
                 return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DADOS", NONE, r.reason, sim + "sem comparação");
         }
@@ -66,28 +100,50 @@ public final class EcoPanelPresenter {
      */
     public static Model ofWeekly(EcoWeekly.Result r, TripStats.Current cur, boolean simulated) {
         String sim = simulated ? "SIMULADO · " : "";
-        if (r == null) return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "Aguardando dados da viagem", sim + "sem comparação");
+        if (r == null) return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "Aguardando dados da viagem", sim + "sem comparação",
+                "Aguardando dados da viagem", 0);
         String base = "base: 7 dias completos (" + r.refDays + (r.refDays == 1 ? " dia)" : " dias)");
         switch (r.state) {
             case SEM_HISTORICO:
-                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM HISTÓRICO", NONE, historyText(r), sim + base);
+                // mundos diferentes (real x simulado): não é "formando a média", é "sem comparação"
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM HISTÓRICO", NONE, historyText(r), sim + base,
+                        r.worldMismatch ? "Sem comparação" : "Formando sua média", 0);
             case AGUARDANDO_VIAGEM:
-                return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, waitingText(r), sim + base);
+                return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, waitingText(r), sim + base, waitingHeadline(r), 0);
             default:
                 break;
         }
         boolean low = cur != null && cur.confidence == TripStats.Confidence.LOW;
         String pct = Math.round(Math.abs(r.deltaPct)) + "% ";
-        String origin = sim + base + (low ? " · estimado" : "");
+        // dado vencido: o estado e o número NÃO somem (nada de zero inventado), só a origem avisa que é o último dado conhecido
+        String origin = sim + base + (low ? " · estimado" : "") + (cur != null && cur.stale ? " · último dado (vencido)" : "");
+        int key = valueKey(r.deltaPct);
+        String mag = dec(Math.abs(r.deltaPct));
         switch (r.state) {
             case MELHOR:
-                return new Model(Shape.FULL, low ? Tone.NEUTRAL : Tone.GOOD, "MELHOR", delta(r.deltaPct), pct + "melhor que sua média semanal", origin);
+                return new Model(Shape.FULL, low ? Tone.NEUTRAL : Tone.GOOD, "MELHOR", delta(r.deltaPct), pct + "melhor que sua média semanal", origin,
+                        mag + "% melhor", key);
             case PIOR:
-                return new Model(Shape.ALERT, low ? Tone.NEUTRAL : Tone.WARN, "PIOR", delta(r.deltaPct), pct + "pior que sua média semanal", origin);
+                return new Model(Shape.ALERT, low ? Tone.NEUTRAL : Tone.WARN, "PIOR", delta(r.deltaPct), pct + "pior que sua média semanal", origin,
+                        mag + "% pior", key);
             default:
                 return new Model(Shape.HALF, low ? Tone.NEUTRAL : Tone.NORMAL, "NA REFERÊNCIA", delta(r.deltaPct),
-                        "na sua média semanal (±" + (int) EcoWeekly.BAND_PCT + "%)", origin);
+                        "na sua média semanal (±" + (int) EcoWeekly.BAND_PCT + "%)", origin, "Na sua média", 0);
         }
+    }
+
+    /** "Aguardando 2 km" (falta de km), "Parado com motor ligado" / "Consumo parado: X L/h" (marcha lenta) ou o motivo real. */
+    static String waitingHeadline(EcoWeekly.Result r) {
+        if (r.idle) return waitingText(r);
+        if (r.tripMissingKm > 0) return "Aguardando " + kmUp(r.tripMissingKm) + " km";
+        return waitingText(r);
+    }
+
+    /** Km que faltam, arredondado PARA CIMA em 0,1 (nunca "0 km" com falta), sem ",0" final: 2 -> "2", 1,2 -> "1,2". */
+    static String kmUp(double km) {
+        double v = Math.ceil(km * 10.0 - 1e-9) / 10.0;
+        String t = dec(v);
+        return t.endsWith(",0") ? t.substring(0, t.length() - 2) : t;
     }
 
     /** Referência insuficiente: "Faltam X dias ou Y km válidos" (só o que realmente falta); mundos diferentes = texto próprio. */
@@ -116,7 +172,10 @@ public final class EcoPanelPresenter {
         } else if (cur != null) {
             origin += " · " + SinceStartPresenter.source(cur);
         }
-        return new Model(shape, tone, state, delta(r.deltaPct), r.reason, origin);
+        String head = r.deltaPct == null || r.deltaPct.isNaN() ? r.reason
+                : shape == Shape.HALF ? "Na sua média"
+                : dec(Math.abs(r.deltaPct)) + (shape == Shape.FULL ? "% melhor" : "% pior");
+        return new Model(shape, tone, state, delta(r.deltaPct), r.reason, origin, head, valueKey(r.deltaPct), legacyDescription(state, delta(r.deltaPct), r.reason));
     }
 
     /** "−7,2%" / "+12,4%" (uma casa, vírgula, sinal explícito); null/NaN = "—". */

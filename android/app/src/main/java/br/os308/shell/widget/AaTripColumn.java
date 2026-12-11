@@ -11,15 +11,19 @@ import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripRecorder;
+import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.MyTripService;
 import br.os308.shell.vehicle.ObdEngineView;
+import br.os308.shell.vehicle.TripNowSource;
+import br.os308.shell.vehicle.TripNowUiModel;
+import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleSnapshot;
 
-/** Coluna de leitura do AA dividido. Reutiliza BoardModel e TripPresenter, sem cálculos paralelos. */
+/** Coluna de leitura do AA dividido: Minha viagem (padrão; TripNowSource/TripNowPresenter, mesmo cálculo da Home), Computador original (BoardModel) ou Motor (OBD). */
 public final class AaTripColumn {
     public interface Actions { void swap(); void expand(); void minimize(); }
     private static final BoardModel.Metric[] ROWS = {BoardModel.Metric.SPEED, BoardModel.Metric.AVG, BoardModel.Metric.INST,
             BoardModel.Metric.TRIP, BoardModel.Metric.RANGE};
-    private static final String[] TRIP_NAMES = {"Distância", "Consumo médio", "", "", "", "Duração"};
     private static final int[] MOTOR_ROWS = {0, 2, 4}; // RPM, temperatura, tensão
     public static int motorRowForDisplay(int row) { return MOTOR_ROWS[row]; }
     private final LinearLayout view;
@@ -31,15 +35,17 @@ public final class AaTripColumn {
     private final TextView contentButton;
     private final Prefs prefs;
     private final Ui ui;
-    private int view_; // 0 computador, 1 minha viagem, 2 motor; persisted key aa_tc_view is unchanged
+    private int view_; // 0 computador, 1 minha viagem, 2 motor; persisted key aa_tc_view (padrão "viagem", migração única em core/AaTcView)
+    private final LinearLayout tripBlocks;
+    private final TextView tAvgValue, tAvgUnit, tEco, tSource, tDistance, tDuration, tLitersLabel, tLiters, tCostLabel, tCost, tRange;
+    private final TripNowSource tripSource = TripNowSource.withSharedExecutor();
     private int shownView = -1;
     private final LiveDebounce[] deb = new LiveDebounce[ROWS.length + 1];
     private final TripPresenter.Cell[] lastLive = new TripPresenter.Cell[ROWS.length + 1];
 
     public AaTripColumn(Ui ui, Actions actions, Prefs prefs) {
         this.ui = ui; this.prefs = prefs;
-        String saved = prefs == null ? "bordo" : prefs.aaTcView();
-        view_ = "motor".equals(saved) ? 2 : "viagem".equals(saved) ? 1 : 0;
+        view_ = viewFor(prefs == null ? "viagem" : prefs.aaTcView());
         for (int i = 0; i < deb.length; i++) deb[i] = new LiveDebounce(2000, 1000);
         view = ui.col(); view.setBackgroundColor(ui.p.bg); view.setPadding(ui.dp(10), ui.dp(4), 0, 0);
         view.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {   // coluna oculta/destruída: fecha o menu
@@ -70,6 +76,46 @@ public final class AaTripColumn {
             values[i] = ui.text("—", 32, ui.p.text, true); values[i].setSingleLine(true); card.addView(values[i]);
             view.addView(card, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         }
+        // Minha viagem (padrão): 3 blocos compactos (consumo + ECO / distância + duração / litros + custo) e autonomia secundária
+        tripBlocks = ui.col();
+        LinearLayout b1 = block(), b2 = block(), b3 = block();
+        LinearLayout h1 = ui.row();
+        h1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l1 = ui.label("Consumo médio");
+        l1.setSingleLine(true); l1.setTextSize(16);
+        tSource = ui.text("", 14, ui.p.textDim, false);
+        tSource.setSingleLine(true); tSource.setGravity(Gravity.END);
+        tSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        h1.addView(l1); h1.addView(tSource, ui.margins(Ui.weight(1), 8, 0, 0, 0));
+        b1.addView(h1, ui.matchW());
+        LinearLayout vr = ui.row();
+        vr.setGravity(Gravity.BOTTOM);
+        tAvgValue = ui.text("—", 44, ui.p.text, true); tAvgValue.setSingleLine(true);
+        tAvgUnit = ui.text("km/L", 18, ui.p.textDim, true); tAvgUnit.setSingleLine(true); tAvgUnit.setPadding(ui.dp(6), 0, 0, ui.dp(8));
+        vr.addView(tAvgValue); vr.addView(tAvgUnit);
+        b1.addView(vr);
+        tEco = ui.text("—", 20, ui.p.textDim, true);
+        tEco.setSingleLine(true); tEco.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b1.addView(tEco, ui.matchW());
+        LinearLayout r2 = ui.row();
+        tDistance = cell(r2, "Distância");
+        tDuration = cell(r2, "Duração");
+        b2.addView(r2, ui.matchW());
+        LinearLayout r3 = ui.row();
+        tLiters = cell(r3, "Litros");
+        tCost = cell(r3, "Custo");
+        b3.addView(r3, ui.matchW());
+        tLitersLabel = (TextView) ((LinearLayout) tLiters.getParent()).getChildAt(0);
+        tCostLabel = (TextView) ((LinearLayout) tCost.getParent()).getChildAt(0);
+        tripBlocks.addView(b1, ui.margins(Ui.vweight(1.3f), 0, 6, 0, 0));
+        tripBlocks.addView(b2, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
+        tripBlocks.addView(b3, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
+        tRange = ui.text("", 15, ui.p.textDim, false);   // autonomia: secundária, some quando indisponível
+        tRange.setSingleLine(true); tRange.setEllipsize(android.text.TextUtils.TruncateAt.END); tRange.setVisibility(View.GONE);
+        tRange.setPadding(ui.dp(4), 0, 0, 0);
+        tripBlocks.addView(tRange, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 0, 4, 0, 0));
+        view.addView(tripBlocks, Ui.vweight(ROWS.length + 1));   // mesma altura que os 6 cartões dos outros modos; um só visível por vez
+
         LinearLayout footer = ui.row();
         TextView expand = ui.button("Expandir", false, v -> actions.expand());
         TextView minimize = ui.button("Minimizar", false, v -> actions.minimize());
@@ -80,6 +126,27 @@ public final class AaTripColumn {
     }
 
     private final ImmersiveMenu contentMenu = new ImmersiveMenu();   // não focável: não devolve as barras do Android sobre a projeção
+
+    private LinearLayout block() {
+        LinearLayout b = ui.col();
+        b.setBackground(ui.cardBg(ui.p.surface)); b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4));
+        return b;
+    }
+
+    /** Célula rótulo + valor em coluna, metade da linha (o rótulo é o filho 0 do pai do valor). */
+    private TextView cell(LinearLayout row, String label) {
+        LinearLayout box = ui.col();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = ui.label(label); l.setSingleLine(true); l.setTextSize(16);
+        TextView v = ui.text("—", 30, ui.p.text, true); v.setSingleLine(true); v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(l); box.addView(v);
+        row.addView(box, Ui.weight(1));
+        return v;
+    }
+
+    /** Preferência -> modo: "motor" 2, "bordo" 0, qualquer outro (inclusive ausente) = "viagem" (padrão do Cockpit V3). */
+    static int viewFor(String saved) { return "motor".equals(saved) ? 2 : "bordo".equals(saved) ? 0 : 1; }
 
     private void showContentMenu() {
         contentMenu.show(ui, contentButton, new String[] {"Minha viagem", "Computador original", "Motor"},
@@ -97,18 +164,18 @@ public final class AaTripColumn {
     }
     private void applyLabels() {
         shownView = view_;
+        tripBlocks.setVisibility(view_ == 1 ? View.VISIBLE : View.GONE);
         List<ObdEngineView.Item> motor = view_ == 2 ? ObdEngineView.tcColumn(null, false) : null;
         for (int i = 0; i < cards.length; i++) {
             last[i] = null; lastTag[i] = null; lastLive[i] = null;
-            ui.scaleText(values[i], view_ == 1 ? 28f : 32f);
+            ui.scaleText(values[i], 32f);
             boolean visible;
             if (view_ == 2) {
                 int motorIndex = motorRowForDisplay(i);
                 if (motor != null && motorIndex < motor.size()) names[i].setText(motor.get(motorIndex).label);
                 visible = i < Math.min(3, ObdEngineView.tcSize());
             } else if (view_ == 1) {
-                if (!TRIP_NAMES[i].isEmpty()) names[i].setText(TRIP_NAMES[i]);
-                visible = i == 0 || i == 1 || i == 5;
+                visible = false;   // Minha viagem usa os blocos próprios (tripBlocks)
             } else {
                 if (i < ROWS.length) names[i].setText(ROWS[i].label);
                 visible = i == 0 || i == 1 || i == 4;
@@ -127,20 +194,7 @@ public final class AaTripColumn {
             for (int i = 0; i < MOTOR_ROWS.length; i++) { ObdEngineView.Item item = items.get(motorRowForDisplay(i)); set(i, item.value + (item.unit.isEmpty() ? "" : " " + item.unit), item.note); }
             return;
         }
-        if (view_ == 1) {
-            MyTripRecorder recorder = MyTripService.get().recorder();
-            MyTrip trip = recorder == null ? null : recorder.current();
-            TripPresenter.MyTripView model = TripPresenter.myTrip(trip);
-            if (model == null) {
-                String why = recorder == null ? "indisponível" : "Aguardando início da viagem";
-                set(0, "—", why); set(1, "—", "Sem dados de consumo"); set(5, "—", why); return;
-            }
-            String retention = TripPresenter.retentionShort(trip);
-            set(0, model.distance, retention.isEmpty() ? "Viagem atual" : retention);
-            set(1, model.avg + (model.avgUnit.isEmpty() ? "" : " " + model.avgUnit), model.quality);
-            set(5, model.duration, "mesma viagem");
-            return;
-        }
+        if (view_ == 1) { updateTrip(); return; }
         BoardModel model = BoardFeed.get().model();
         long mono = android.os.SystemClock.elapsedRealtime();
         for (int i = 0; i < ROWS.length; i++) {
@@ -158,6 +212,42 @@ public final class AaTripColumn {
             if (live) deb[i].update(true, mono);
             set(i, cell.text(), cell.tag);
         }
+    }
+
+    /** Minha viagem: mesmo cálculo da Home (TripNowSource -> TripStats.current + EcoWeekly); texto só muda se mudou. */
+    private void updateTrip() {
+        MyTripRecorder recorder = MyTripService.get().recorder();
+        MyTrip trip = recorder == null ? null : recorder.current();
+        BoardModel board = BoardFeed.get().model();
+        long mono = android.os.SystemClock.elapsedRealtime();
+        BoardModel.Reading sp = board.reading(BoardModel.Metric.SPEED);
+        long age = sp.value != null && sp.ageMs >= 0 ? sp.ageMs : -1;   // sem leitura de velocidade = frescor desconhecido (vencido)
+        VehicleSnapshot snap = VehicleApi.get().last();
+        boolean simulated = snap != null && snap.simulated;
+        bindTrip(tripSource.model(trip, age, prefs, MyTripService.get().repo(), HeroMetrics.rangePresenter(board, mono), simulated, System.currentTimeMillis()),
+                recorder == null);
+    }
+
+    /** Aplica o modelo aos blocos (sem alocar além do texto; setTextIfChanged evita invalidar sem mudança). */
+    void bindTrip(TripNowUiModel m, boolean recorderMissing) {
+        int dim = m.stale || !m.available ? ui.p.textDim : ui.p.text;
+        Ui.setTextIfChanged(tAvgValue, m.kmPerL);
+        tAvgValue.setTextColor(dim);
+        Ui.setTextIfChanged(tAvgUnit, m.consumptionUnit);
+        Ui.setTextIfChanged(tSource, recorderMissing ? "indisponível" : m.simulated ? "SIMULADO" : m.stale && m.available ? "sem leitura recente" : m.source);
+        tSource.setTextColor(m.simulated || m.stale ? ui.p.warn : ui.p.textDim);
+        Ui.setTextIfChanged(tEco, m.eco);
+        tEco.setTextColor("good".equals(m.ecoTone) ? ui.p.ok : "warn".equals(m.ecoTone) ? ui.p.warn : "normal".equals(m.ecoTone) ? ui.p.accent : ui.p.textDim);
+        Ui.setTextIfChanged(tDistance, m.km.equals("—") ? "—" : m.km + " km");
+        Ui.setTextIfChanged(tDuration, m.duration);
+        Ui.setTextIfChanged(tLitersLabel, m.litersEstimated ? "Litros (estimado)" : "Litros");
+        Ui.setTextIfChanged(tLiters, m.liters.equals("—") ? "—" : (m.litersEstimated ? "~" : "") + m.liters + " L");
+        Ui.setTextIfChanged(tCostLabel, m.cost == null ? "Custo" : m.costPartial ? "Custo parcial" : m.litersEstimated ? "Custo estimado" : "Custo");
+        Ui.setTextIfChanged(tCost, m.cost == null ? "Sem preço" : m.cost);
+        tCost.setTextColor(m.cost == null ? ui.p.textDim : ui.p.text);
+        boolean hasRange = m.range != null;
+        Ui.setTextIfChanged(tRange, hasRange ? "Autonomia " + m.range : "");
+        tRange.setVisibility(hasRange ? View.VISIBLE : View.GONE);
     }
 
     private void set(int i, String value, String tag) {

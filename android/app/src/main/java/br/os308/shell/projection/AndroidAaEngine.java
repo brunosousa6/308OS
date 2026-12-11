@@ -163,6 +163,8 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             @Override public void onNavigation(String a, int d, String r) { post(g, t -> t.onEngineNavigation(a, d, r)); }
             @Override public void onNavigationEnded() { post(g, EmbeddedAaProjection::onEngineNavigationEnded); }
             @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(g, t -> t.onEngineMedia(title, artist, dur, pos, st)); }
+            /** v6: miniatura da capa (só o caminho; o :aa grava em cacheDir/aa_art). Amarrada à chave da faixa no EmbeddedAaProjection. */
+            @Override public void onAlbumArt(String trackKey, String path) { post(g, t -> t.onEngineAlbumArt(trackKey, path)); }
         };
     }
 

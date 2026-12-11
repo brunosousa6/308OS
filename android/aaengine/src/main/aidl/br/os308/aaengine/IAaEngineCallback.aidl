@@ -15,7 +15,14 @@ oneway interface IAaEngineCallback {
     void onNavigationEnded();
     /**
      * Agora tocando no telefone (v5). state = EngineState.MEDIA_*; durationSec/positionSec = -1 quando desconhecidos. Posição limitada
-     * a ~1 Hz; sem capa do álbum (limite de ~1 MB da transação).
+     * a ~1 Hz; nunca leva a capa do álbum (limite de ~1 MB da transação): ela chega por {@link #onAlbumArt}.
      */
     void onMedia(String title, String artist, int durationSec, int positionSec, int state);
+    /**
+     * v6 (Cockpit V3): miniatura da capa da faixa. trackKey = hash de título+artista+duração (igual a AaMediaUi.trackKey no Shell);
+     * path = arquivo JPEG (<= 256 px) em cacheDir/aa_art, gravado de forma atômica pelo :aa; "" = sem capa (placeholder). NUNCA leva bytes.
+     * O Shell só aceita se trackKey for o da faixa atual (callback de faixa anterior é descartado) e só lê caminhos dentro de aa_art.
+     * Não passa pelo limitador de onMedia (que é por título/estado). Método ao FIM da interface (códigos dos métodos antigos intactos).
+     */
+    void onAlbumArt(String trackKey, String path);
 }

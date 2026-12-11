@@ -6,7 +6,9 @@ package br.os308.aaengine
  */
 object EngineState {
     /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). */
-    const val PROTOCOL_VERSION = 5
+    const val PROTOCOL_VERSION = 6
+
+    /** v6 (Cockpit V3): + callback onAlbumArt(trackKey, path) com a miniatura da capa em cacheDir/aa_art (nunca bytes pelo Binder). */
 
     /**
      * v5 (0.6.0, modos de apresentação): + setSurfaceless (sessão sem Surface: handshake, áudio, mídia e navegação sem a tela do

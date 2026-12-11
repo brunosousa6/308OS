@@ -80,6 +80,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     private val suppressLock = Any()
     private var videoSuppression: com.andrerinas.openheadunit.device.VideoSuppression? = null
     private val mediaThrottle = MediaThrottle()
+    private var mediaKey = ""   // main: chave da faixa atual (AlbumArtLogic.trackKey)
+    private lateinit var art: AlbumArtPipeline
+    private var artExec: java.util.concurrent.ExecutorService? = null
     @Volatile private var mediaTitle = ""
     @Volatile private var mediaArtist = ""
     @Volatile private var mediaDuration = -1
@@ -119,6 +122,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
             try {
                 cb.onState(engineState, engineReason); cb.onSuspended(suspendMask)
                 if (mediaTitle.isNotEmpty() || mediaState != EngineState.MEDIA_UNKNOWN) cb.onMedia(mediaTitle, mediaArtist, mediaDuration, mediaPosition, mediaState)
+                // Shell religado no meio da faixa: reenvia a capa atual (a chave a amarra à faixa que o onMedia acima acabou de entregar)
+                val ref = art.current   // uma leitura só: chave e caminho sempre do mesmo par
+                if (ref.path.isNotEmpty()) cb.onAlbumArt(ref.key, ref.path)
             } catch (_: RemoteException) {}
         }
 
@@ -195,13 +201,33 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         wireMedia()
     }
 
-    /** Mídia do telefone (título/artista/posição) para o cartão da Home; sem capa. Os callbacks chegam na main (CommManager). */
+    /**
+     * Mídia do telefone (título/artista/posição/capa) para o cartão da Home. Os callbacks chegam na main (CommManager). A capa
+     * (album_art) é validada, reduzida e gravada em cacheDir/aa_art numa thread própria ("aa-art"); só o caminho vai ao Shell
+     * (onAlbumArt), de volta na main e só se a faixa ainda é a mesma. Não passa pelo [mediaThrottle].
+     */
     private fun wireMedia() {
+        val exec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "aa-art").apply { isDaemon = true } }
+        artExec = exec
+        art = AlbumArtPipeline(
+            cache = AlbumArtCache(java.io.File(cacheDir, "aa_art")),
+            decode = AlbumArtDecoder::toThumbnailJpeg,
+            runBg = { r -> try { exec.execute(r) } catch (_: java.util.concurrent.RejectedExecutionException) {} },
+            runMain = { r -> scope.launch { r.run() } },
+            publish = { key, path -> broadcast { it.onAlbumArt(key, path) } },
+            alive = { !destroyed },
+        )
+        art.reset()   // órfãos (e .tmp) de um :aa que morreu no meio de uma sessão
         comm.onAaMediaMetadata = { meta, _ ->
             mediaTitle = meta.song ?: ""
             mediaArtist = meta.artist ?: ""
             mediaDuration = if (meta.hasDurationSeconds()) meta.durationSeconds else -1
+            val key = AlbumArtLogic.trackKey(mediaTitle, mediaArtist, mediaDuration)
+            // o limitador compara só título/estado: com artista/duração novos o onMedia tem de passar, senão o Shell fica com a chave velha
+            if (key != mediaKey) { mediaKey = key; mediaThrottle.reset() }
             publishMedia()
+            val artSize = if (meta.hasAlbumArt()) meta.albumArt.size() else 0
+            art.onMetadata(key, artSize) { meta.albumArt.toByteArray() }
         }
         comm.onAaPlaybackStatus = { st, _ ->
             mediaState = MediaStateMap.of(st.state.number)
@@ -218,7 +244,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     private fun clearMedia() {
         mediaTitle = ""; mediaArtist = ""; mediaDuration = -1; mediaPosition = -1; mediaState = EngineState.MEDIA_UNKNOWN
         mediaThrottle.reset()
+        mediaKey = ""
         broadcast { it.onMedia("", "", -1, -1, EngineState.MEDIA_UNKNOWN) }
+        art.clear()   // fim de sessão/IDLE: apaga o cache de capas e manda caminho vazio
     }
 
     override fun onDestroy() {
@@ -229,6 +257,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         unsuppressVideo()
         comm.onAaMediaMetadata = null
         comm.onAaPlaybackStatus = null
+        artExec?.shutdownNow()
+        if (::art.isInitialized) art.reset()   // sem notificar (callbacks.kill() logo abaixo): nenhuma capa sobrevive à sessão
         reconnect.cancel()
         usbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         permReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }

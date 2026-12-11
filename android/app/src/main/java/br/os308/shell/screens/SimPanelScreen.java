@@ -7,9 +7,14 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.DemoScenarios;
+import br.os308.shell.core.DemoState;
+import br.os308.shell.core.Motion;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.DemoTripState;
 import br.os308.shell.vehicle.ManualSimSource;
+import br.os308.shell.vehicle.SimCommands;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState.Opening;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -109,6 +114,7 @@ public final class SimPanelScreen extends Screen {
             done();
         }), Ui.weight(1));
         left.addView(act, ui.matchW());
+        buildDemoSection(left);
         left.addView(ui.title("Aberturas"), ui.margins(ui.matchW(), 0, 12, 0, 4));
         ManualSimSource.Door[] doors = ManualSimSource.Door.values();
         for (ManualSimSource.Door d : doors) {
@@ -168,7 +174,116 @@ public final class SimPanelScreen extends Screen {
         return root;
     }
 
-    private static final String[] SNAMES = {"F1", "F2", "F3", "F4", "T1", "T2", "T3", "T4"};
+    // ---- Cenários de demonstração (Cockpit V3): tudo SIMULADO, só em memória; nunca grava banco real -----------------------------
+
+    private TextView demoState;
+
+    private void buildDemoSection(LinearLayout left) {
+        LinearLayout head = ui.row();
+        head.addView(ui.title("Cenários de demonstração"), Ui.weight(1));
+        head.addView(ui.chip(ui.theme.text("sim_label").toUpperCase(java.util.Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8));
+        left.addView(head, ui.margins(ui.matchW(), 0, 12, 0, 4));
+        demoState = ui.label("");
+        left.addView(demoState, ui.margins(ui.matchW(), 0, 0, 0, 4));
+        LinearLayout row = null;
+        for (int i = 0; i < DemoScenarios.ALL.length; i++) {
+            final String id = DemoScenarios.ALL[i];
+            if (i % 2 == 0) {
+                row = ui.row();
+                left.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 4));
+            }
+            TextView b = btn(DemoScenarios.label(id), v -> runDemo(id));
+            b.setMinHeight(ui.dp(48));
+            b.setMinWidth(ui.dp(48));
+            row.addView(b, ui.margins(Ui.weight(1), 0, 0, 4, 0));
+        }
+        left.addView(ui.label("Split AA: precisa da projeção Android Auto conectada; no AVD abre a tela Auto com a viagem simulada preparada."),
+                ui.margins(ui.matchW(), 0, 4, 0, 0));
+        refreshDemoState();
+    }
+
+    private void refreshDemoState() {
+        if (demoState == null) return;
+        demoState.setText(DemoState.active() || DemoTripState.active()
+                ? "Demonstração ativa (SIMULADO): " + DemoState.scenario() + (DemoState.lightMotion() ? " · modo leve" : "")
+                : "Nenhuma demonstração ativa. Cada botão muda só a sua parte; combine à vontade.");
+    }
+
+    /** Aplica o cenário: memória (mídia/leve/viagem), veículo simulado (SimCommands) e, se pedido, abre outra tela. */
+    private void runDemo(String id) {
+        if (DemoScenarios.AA_ART.equals(id) || DemoScenarios.PLAYING.equals(id) || DemoScenarios.PAUSED.equals(id)) {
+            ensureFixtureArt(path -> applyDemo(DemoScenarios.plan(id, path, System.currentTimeMillis())));
+        } else {
+            applyDemo(DemoScenarios.plan(id, null, System.currentTimeMillis()));
+        }
+    }
+
+    private void applyDemo(DemoScenarios.Plan p) {
+        if (p == null) return;
+        DemoScenarios.applyMemory(p);
+        ManualSimSource m = src();
+        if (p.clear) {
+            if (m != null) m.reset();
+            Motion.setLight(host.prefs().lightEffects());   // volta à preferência real do usuário, não a "false"
+        } else if (p.setLight) {
+            Motion.setLight(p.light);
+        }
+        if (!p.clear && p.sim != null && m != null) {
+            use();
+            SimCommands.apply(m, p.sim);
+        }
+        VehicleApi.get().refreshNow();
+        refreshState();
+        refreshDemoState();
+        if (p.openScreen != null) host.show(p.openScreen);
+    }
+
+    private interface PathCb { void done(String path); }
+
+    /**
+     * Capa de FIXTURE: bitmap 256x256 desenhado em código (gradiente e formas; não é capa de artista real), gravado como o :aa grava:
+     * cacheDir/aa_art/&lt;hash&gt;.png (nome por hash da chave da faixa, nunca o título), via arquivo temporário + rename. Fora da thread principal.
+     * Se falhar, devolve null e o cenário vira "sem capa" (honesto).
+     */
+    private void ensureFixtureArt(final PathCb cb) {
+        final android.content.Context c = ui.ctx();
+        new Thread(() -> {
+            String path = null;
+            try {
+                java.io.File dir = new java.io.File(c.getCacheDir(), "aa_art");
+                if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new java.io.IOException("sem aa_art");
+                String key = br.os308.shell.widget.AaMediaUi.trackKey(DemoScenarios.TITLE, DemoScenarios.ARTIST, DemoScenarios.DURATION_SEC);
+                java.io.File f = new java.io.File(dir, "demo-" + key + ".png");
+                if (!f.isFile() || f.length() == 0) {
+                    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+                    android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    pt.setShader(new android.graphics.LinearGradient(0, 0, 256, 256, 0xFF1F6FEB, 0xFF8E2DA8, android.graphics.Shader.TileMode.CLAMP));
+                    cv.drawRect(0, 0, 256, 256, pt);
+                    pt.setShader(null);
+                    pt.setColor(0x55FFFFFF);
+                    cv.drawCircle(128, 128, 84, pt);
+                    pt.setColor(0x88000000);
+                    cv.drawCircle(128, 128, 36, pt);
+                    pt.setColor(0xFFFFFFFF);
+                    cv.drawCircle(128, 128, 8, pt);
+                    java.io.File tmp = new java.io.File(dir, f.getName() + ".tmp");
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+                    }
+                    bmp.recycle();
+                    if (!tmp.renameTo(f)) throw new java.io.IOException("rename");
+                }
+                path = f.getCanonicalPath();
+            } catch (java.io.IOException | RuntimeException e) {
+                path = null;
+            }
+            final String result = path;
+            host.runOnUiThread(() -> cb.done(result));
+        }, "demo-fixture-art").start();
+    }
+
+    private static final String[] SNAMES ={"F1", "F2", "F3", "F4", "T1", "T2", "T3", "T4"};
 
     private void sensorText(int i) { sensorText(i, SNAMES[i]); }
 

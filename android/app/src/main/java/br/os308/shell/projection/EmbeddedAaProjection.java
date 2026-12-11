@@ -4,6 +4,7 @@ import android.view.Surface;
 
 import br.os308.shell.media.MediaCommand;
 import br.os308.shell.media.MediaCommandRouter;
+import br.os308.shell.widget.AaMediaUi;
 
 /**
  * Backend do motor Android Auto INCORPORADO (ADR-016, Etapa B): o motor (:aaengine, AGPL-3.0) roda no processo ":aa" e este
@@ -118,6 +119,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private boolean sessionWasConnected;   // a sessão atual chegou a CONNECTED (guardado por this)
     private volatile String mediaTitle = "", mediaArtist = "";
     private volatile int mediaDuration = -1, mediaPosition = -1, mediaState;
+    /** Capa da faixa atual (chave + caminho da miniatura do :aa); só vale se a chave é a da faixa de {@link #mediaTitle}. */
+    private final AaArtState art = new AaArtState();
     private final java.util.concurrent.CopyOnWriteArrayList<Runnable> infoListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public EmbeddedAaProjection(Engine engine) { this(engine, new SystemTiming()); }
@@ -301,6 +304,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         timing.cancel(resumeTask);
         wantReconnectBind = false;
         awaitingSurface = false;
+        art.clear();
         engine.unbind();   // sem cliente o serviço morre e libera a memória do :aa
     }
 
@@ -321,6 +325,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     public synchronized void onEngineState(int st, String reason) {
+        if (st != ST_RUNNING) art.clear();   // sessão caiu/reiniciou: nenhuma capa sobrevive (o card relê no próximo refresh)
         try {
             applyEngineState(st, reason);
         } finally {
@@ -423,7 +428,31 @@ public final class EmbeddedAaProjection extends BaseProjection {
         mediaDuration = durationSec;
         mediaPosition = positionSec;
         mediaState = state;
+        art.onMedia(mediaTitle, mediaArtist, durationSec);   // faixa nova (qualquer campo da chave): capa antiga cai na hora
         notifyInfo();
+    }
+
+    /**
+     * Capa da faixa (callback v6): só o caminho da miniatura, gravada pelo :aa. Aceita só se a chave é a da faixa atual; capa de uma
+     * faixa que já passou é descartada. Chega depois do onMedia da mesma faixa (mesma fila Binder oneway).
+     */
+    public void onEngineAlbumArt(String trackKey, String path) {
+        if (!engine.bound()) return;   // callback tardio de um :aa que já morreu
+        if (art.onArt(trackKey, path)) notifyInfo();
+    }
+
+    /** O que o mini-player do cartão da Home desenha agora (derivado do estado real; nunca simulado). */
+    public AaMediaUi mediaUi() {
+        State s = state();
+        AaMediaUi.State ui;
+        if (s == State.CONNECTING) ui = AaMediaUi.State.CONNECTING;
+        else if (s != State.CONNECTED) ui = AaMediaUi.State.DISCONNECTED;
+        else if (mediaState == 1) ui = AaMediaUi.State.PLAYING;
+        else if (mediaTitle.isEmpty()) ui = AaMediaUi.State.NO_MEDIA;
+        else ui = AaMediaUi.State.PAUSED;   // título conhecido sem "tocando" confirmado: não afirma reprodução
+        boolean withTrack = ui == AaMediaUi.State.PLAYING || ui == AaMediaUi.State.PAUSED;
+        if (!withTrack) return ui == AaMediaUi.State.CONNECTING ? AaMediaUi.CONNECTING : ui == AaMediaUi.State.NO_MEDIA ? AaMediaUi.NO_MEDIA : AaMediaUi.DISCONNECTED;
+        return new AaMediaUi(ui, mediaTitle, mediaArtist, mediaDuration, mediaPosition, art.key(), art.path(), false);
     }
 
     public String mediaTitle() { return mediaTitle; }
@@ -437,6 +466,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
 
     private void clearInfo() {
         mediaTitle = ""; mediaArtist = ""; mediaDuration = -1; mediaPosition = -1; mediaState = 0;
+        art.clear();
         navAction = ""; navRoad = ""; navDistance = -1;
     }
 
