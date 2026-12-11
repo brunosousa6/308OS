@@ -69,12 +69,51 @@ public final class DailyEconomy {
         public int policyVersion;
     }
 
+    /**
+     * Referência ECO semanal (EcoWeekly): Σkm ÷ Σlitros dos dias COMPLETOS D-7..D-1 (hoje fora) com combustível válido. É a MESMA agregação por
+     * dia das barras ({@link Day}); a tela de 7 dias e o card ECO da Home leem este objeto (um valor só).
+     */
+    public static final class WeekRef {
+        /** Cobertura mínima: >= 3 dias válidos OU >= 30 km somados. */
+        public static final int MIN_DAYS = 3;
+        public static final double MIN_KM = 30.0;
+        public final int validDays;
+        public final double km, liters;
+        /** null se a cobertura mínima não foi atingida (nenhum número é inventado). */
+        public final Double kmPerL;
+        public final long fromMs, toMs;
+
+        WeekRef(int validDays, double km, double liters, Double kmPerL, long fromMs, long toMs) {
+            this.validDays = validDays;
+            this.km = km;
+            this.liters = liters;
+            this.kmPerL = kmPerL;
+            this.fromMs = fromMs;
+            this.toMs = toMs;
+        }
+
+        public boolean valid() { return kmPerL != null; }
+
+        /** @param prior os 7 dias completos anteriores a hoje (nunca inclui hoje) */
+        static WeekRef of(List<Day> prior, long fromMs, long toMs) {
+            int n = 0;
+            double km = 0, l = 0;
+            for (Day d : prior) {
+                if (d.tripsWithFuel > 0 && d.hasBar() && d.km > 0 && d.liters > 0) { n++; km += d.km; l += d.liters; }
+            }
+            boolean ok = (n >= MIN_DAYS || km >= MIN_KM) && km > 0 && l > 0;
+            return new WeekRef(n, km, l, ok ? Double.valueOf(km / l) : null, fromMs, toMs);
+        }
+    }
+
     public final List<Day> days;
     public final Baseline baseline;
+    public final WeekRef weekRef;
     /** Viagens reais fechadas dos 7 dias exibidos sem combustível válido (não entram em km/litros). */
     public final int excludedTrips;
 
-    DailyEconomy(List<Day> days, Baseline baseline, int excludedTrips) {
+    DailyEconomy(List<Day> days, Baseline baseline, int excludedTrips, WeekRef weekRef) {
+        this.weekRef = weekRef;
         this.days = days;
         this.baseline = baseline;
         this.excludedTrips = excludedTrips;
@@ -99,28 +138,29 @@ public final class DailyEconomy {
         int y = c.get(Calendar.YEAR), m = c.get(Calendar.MONTH), d = c.get(Calendar.DAY_OF_MONTH);
         for (int i = 0; i < starts.length; i++) starts[i] = dayStart(tz, y, m, d + (i - DAYS));   // i=7 -> hoje
 
-        List<Day> days = new ArrayList<>(DAYS);
-        for (int i = 1; i <= DAYS; i++) {
+        // all = D-7..D (8 dias): D-7..D-1 alimentam a referência ECO ({@link WeekRef}); D-6..D são as barras exibidas
+        List<Day> all = new ArrayList<>(DAYS + 1);
+        for (int i = 0; i <= DAYS; i++) {
             Day day = new Day();
             day.dayStartMs = starts[i];
             day.today = i == DAYS;
-            days.add(day);
+            all.add(day);
         }
         int excluded = 0;
-        double[] distKm = new double[DAYS];
-        double[] fuelKmSum = new double[DAYS];
-        boolean[] est = new boolean[DAYS], meas = new boolean[DAYS];
+        double[] distKm = new double[DAYS + 1];
+        double[] fuelKmSum = new double[DAYS + 1];
+        boolean[] est = new boolean[DAYS + 1], meas = new boolean[DAYS + 1];
         for (MyTrip t : real) {
-            int idx = indexOf(starts, 1, DAYS + 1, t.startMs);
+            int idx = indexOf(starts, 0, DAYS + 1, t.startMs);
             if (idx < 0) continue;
-            Day day = days.get(idx - 1);
+            Day day = all.get(idx);
             day.trips++;
             double km = t.fuelKm(), l = t.fuelL();
             if (!t.hasFuel() || !EcoPolicy.finite(km) || !EcoPolicy.finite(l) || km < 0 || !(l > 0)) {
-                excluded++;
+                if (idx >= 1) excluded++;
                 continue;
             }
-            int k = idx - 1;
+            int k = idx;
             day.tripsWithFuel++;
             day.km += km;
             day.liters += l;
@@ -139,8 +179,8 @@ public final class DailyEconomy {
                 if (t.cost() == null) day.costPartial = true;   // preço conhecido, mas litros só de parte da viagem
             }
         }
-        for (int k = 0; k < DAYS; k++) {
-            Day day = days.get(k);
+        for (int k = 0; k <= DAYS; k++) {
+            Day day = all.get(k);
             if (day.tripsWithoutPrice > 0 && day.costKnownBrl != null) day.costPartial = true;
             if (day.tripsWithoutPrice > 0 && day.costKnownBrl == null) day.costPartial = false;   // sem nenhum preço: custo ausente, não "parcial"
             if (day.km >= p.idleKm && day.liters > 0) {
@@ -150,7 +190,9 @@ public final class DailyEconomy {
             day.coverage = distKm[k] > 0 ? Math.min(1.0, fuelKmSum[k] / distKm[k]) : 0;
             day.sourceLabel = est[k] && meas[k] ? "Estimado + OEM" : est[k] ? "Estimado" : meas[k] ? "OEM (medido)" : "—";
         }
-        return new DailyEconomy(Collections.unmodifiableList(days), baseline(real, starts, ledger, p), excluded);
+        List<Day> days = new ArrayList<>(all.subList(1, DAYS + 1));
+        return new DailyEconomy(Collections.unmodifiableList(days), baseline(real, starts, ledger, p), excluded,
+                WeekRef.of(all.subList(0, DAYS), starts[0], starts[DAYS]));
     }
 
     // ---- referência

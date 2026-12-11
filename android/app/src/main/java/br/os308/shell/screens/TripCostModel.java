@@ -15,6 +15,7 @@ import java.util.TimeZone;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.CalibrationLedger;
 import br.os308.shell.vehicle.DailyEconomy;
+import br.os308.shell.vehicle.EcoWeekly;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.TripStats;
 import br.os308.shell.vehicle.TripSummaries;
@@ -402,7 +403,24 @@ public final class TripCostModel {
 
     /** Resumo ponderado: consumo = Σkm cobertos ÷ Σlitros (nunca média de médias); custo = só viagens com preço, com aviso se parcial. */
     static WeekSummary weekSummary(DailyEconomy e, DailyConsumptionModel.Unit unit) {
-        return e == null ? new WeekSummary() : weekSummary(e.days, e.baseline, unit);
+        if (e == null) return new WeekSummary();
+        WeekSummary w = weekSummary(e.days, e.baseline, unit);
+        if (e.weekRef != null) w.trend = trendEco(e.weekRef, e.days, unit);   // mesma referência do card ECO da Home (EcoWeekly)
+        return w;
+    }
+
+    /** Tendência contra a referência ECO ({@link DailyEconomy.WeekRef}): o MESMO valor que o card ECO da Home usa. */
+    static String trendEco(DailyEconomy.WeekRef ref, List<DailyEconomy.Day> days, DailyConsumptionModel.Unit unit) {
+        double km = 0, l = 0;
+        for (DailyEconomy.Day d : days) if (d.km > 0 && d.liters > 0) { km += d.km; l += d.liters; }
+        if (km <= 0 || l <= 0) return "Sem consumo calculável nos 7 dias.";
+        if (!ref.valid()) return "Sem referência ECO: " + ref.validDays + " de " + DailyEconomy.WeekRef.MIN_DAYS + " dias completos válidos ("
+                + BoardModel.formatDec(ref.km, 1) + " de " + (int) DailyEconomy.WeekRef.MIN_KM + " km).";
+        double pct = ((km / l) / ref.kmPerL - 1.0) * 100.0;   // + = rende mais (km/L)
+        String rf = unit == DailyConsumptionModel.Unit.KMPL ? kmPerL(ref.kmPerL) + " km/L" : BoardModel.formatDec(100.0 / ref.kmPerL, 1) + " L/100 km";
+        String tail = " (referência ECO: " + rf + ", " + ref.validDays + " dias completos antes de hoje)";
+        if (Math.abs(pct) <= EcoWeekly.BAND_PCT) return "Consumo em linha com a referência" + tail + ".";
+        return "Consumo " + BoardModel.formatDec(Math.abs(pct), 0) + "% " + (pct > 0 ? "menor" : "maior") + " que a referência" + tail + ".";
     }
 
     static WeekSummary weekSummary(List<DailyEconomy.Day> days, DailyEconomy.Baseline baseline, DailyConsumptionModel.Unit unit) {

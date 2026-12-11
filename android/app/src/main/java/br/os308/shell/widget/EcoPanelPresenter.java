@@ -3,6 +3,7 @@ package br.os308.shell.widget;
 import java.util.Locale;
 
 import br.os308.shell.vehicle.EcoScore;
+import br.os308.shell.vehicle.EcoWeekly;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.TripStats;
 
@@ -55,6 +56,36 @@ public final class EcoPanelPresenter {
                 return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DISTÂNCIA", NONE, r.reason, sim + "sem km para comparar");
             default:
                 return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO DADOS", NONE, r.reason, sim + "sem comparação");
+        }
+    }
+
+    /**
+     * ECO ROM09 (EcoWeekly, km/L, referência = a da tela de 7 dias). Origem: {@code base: 7 dias completos (N dias)}; confiança BAIXA
+     * nunca fica verde nem de alerta; simulado leva o selo SIMULADO e nunca tem número.
+     */
+    public static Model ofWeekly(EcoWeekly.Result r, TripStats.Current cur, boolean simulated) {
+        String sim = simulated ? "SIMULADO · " : "";
+        if (r == null) return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "aguardando dados da viagem", sim + "sem comparação");
+        String base = "base: 7 dias completos (" + r.refDays + (r.refDays == 1 ? " dia)" : " dias)");
+        switch (r.state) {
+            case SEM_HISTORICO:
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM HISTÓRICO", NONE, r.missing, sim + base);
+            case AGUARDANDO_VIAGEM:
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, r.missing, sim + base);
+            default:
+                break;
+        }
+        boolean low = cur != null && cur.confidence == TripStats.Confidence.LOW;
+        String pct = Math.round(Math.abs(r.deltaPct)) + "% ";
+        String origin = sim + base + (low ? " · estimado" : "");
+        switch (r.state) {
+            case MELHOR:
+                return new Model(Shape.FULL, low ? Tone.NEUTRAL : Tone.GOOD, "MELHOR", delta(r.deltaPct), pct + "melhor que sua média semanal", origin);
+            case PIOR:
+                return new Model(Shape.ALERT, low ? Tone.NEUTRAL : Tone.WARN, "PIOR", delta(r.deltaPct), pct + "pior que sua média semanal", origin);
+            default:
+                return new Model(Shape.HALF, low ? Tone.NEUTRAL : Tone.NORMAL, "NA REFERÊNCIA", delta(r.deltaPct),
+                        "na sua média semanal (±" + (int) EcoWeekly.BAND_PCT + "%)", origin);
         }
     }
 

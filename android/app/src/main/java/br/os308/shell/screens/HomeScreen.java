@@ -245,8 +245,8 @@ public final class HomeScreen extends Screen {
     private EcoLeafView ecoLeaf;
     private TextView ecoState, ecoNumber, ecoReason, ecoOrigin;
     private View ecoPanel, servicesRow;
-    private final br.os308.shell.vehicle.EcoScore.Display ecoDisplay = new br.os308.shell.vehicle.EcoScore.Display();
-    private volatile br.os308.shell.vehicle.DailyEconomy.Baseline baseline;
+    private final br.os308.shell.vehicle.EcoWeekly.Display ecoDisplay = new br.os308.shell.vehicle.EcoWeekly.Display();
+    private volatile br.os308.shell.vehicle.DailyEconomy.WeekRef baseline;
     private long baseVer = Long.MIN_VALUE, baseLedgerVer = Long.MIN_VALUE;
     private int baseDay = -1;
     private boolean baseBusy;
@@ -383,7 +383,7 @@ public final class HomeScreen extends Screen {
         c.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         c.setClickable(true);
         c.setOnClickListener(v -> host.show("tripcost"));
-        TextView head = ui.text("ECO · NESTA VIAGEM", 13, ui.p.textDim, true);
+        TextView head = ui.text("ECO · nesta viagem", 13, ui.p.textDim, true);
         head.setSingleLine(true);
         c.addView(head, ui.matchW());
         LinearLayout row = ui.row();
@@ -411,7 +411,7 @@ public final class HomeScreen extends Screen {
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoOrigin, ui.margins(ui.matchW(), 0, 4, 0, 0));
         ecoPanel = c;
-        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.of(null, null, false));
+        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(null, null, false));
         return c;
     }
 
@@ -451,13 +451,11 @@ public final class HomeScreen extends Screen {
         bindEco(tc, simulated, mono);
     }
 
-    /** ECO: EcoScore.evaluate (sem matemática aqui) -> histerese de exibição -> apresentador puro -> views (texto só se mudou). */
+    /** ECO: EcoWeekly.evaluate (referência = a da tela de 7 dias) -> apresentador puro -> views (texto só se mudou). */
     private void bindEco(br.os308.shell.vehicle.TripStats.Current tc, boolean simulated, long mono) {
         if (ecoLeaf == null) return;
         refreshBaseline();
-        br.os308.shell.vehicle.EcoScore.Result raw = br.os308.shell.vehicle.EcoScore.evaluate(tc, tc.engineMs, tc.coverageDistance, baseline,
-                br.os308.shell.vehicle.EcoPolicy.DEFAULT);
-        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.of(ecoDisplay.update(raw, mono), tc, simulated));
+        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(ecoDisplay.update(br.os308.shell.vehicle.EcoWeekly.evaluate(tc, baseline, simulated)), tc, simulated));
     }
 
     private void bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.Model m) {
@@ -496,14 +494,14 @@ public final class HomeScreen extends Screen {
             });
         }
         baseBg.execute(() -> {
-            br.os308.shell.vehicle.DailyEconomy.Baseline b = null;
+            br.os308.shell.vehicle.DailyEconomy.WeekRef b = null;
             try {
                 b = br.os308.shell.vehicle.DailyEconomy.build(repo.listClosed(), System.currentTimeMillis(), java.util.TimeZone.getDefault(), led,
-                        br.os308.shell.vehicle.EcoPolicy.DEFAULT).baseline;
+                        br.os308.shell.vehicle.EcoPolicy.DEFAULT).weekRef;
             } catch (RuntimeException e) {
-                b = null;   // histórico ilegível: sem referência (SEM_REFERENCIA), nunca número inventado
+                b = null;   // histórico ilegível: sem referência (SEM_HISTORICO), nunca número inventado
             }
-            final br.os308.shell.vehicle.DailyEconomy.Baseline fb = b;
+            final br.os308.shell.vehicle.DailyEconomy.WeekRef fb = b;
             uiHandler.post(() -> { baseline = fb; baseVer = ver; baseDay = day; baseLedgerVer = lv; baseBusy = false; });
         });
     }
