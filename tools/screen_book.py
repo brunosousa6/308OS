@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Book de telas: monta um PDF (uma tela por página, 1024x600 em tamanho real) a partir de uma pasta de capturas do
+tools/ui_probe_run.py (diagnostics/ui_offline/<rotulo>/), com título legível, caso, alertas da sonda de geometria e um
+campo em branco para anotações do usuário. Uso: python tools/screen_book.py diagnostics/ui_offline/book_vc41 [saida.pdf]
+Requer Pillow. Capturas do simulador: sempre marcadas SIMULADO (regra 3)."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+TITLES = {
+    "R2-01": "Início · noite · viagem cheia", "R2-02": "Início · layout clássico (comparação)",
+    "R2-03": "Início · dia · viagem cheia", "R2-04": "Início · sem viagem",
+    "R2-05": "Início · ECO melhor", "R2-06": "Início · ECO na referência", "R2-07": "Início · ECO pior",
+    "R2-08": "Início · ECO sem histórico", "R2-09": "Início · ECO marcha lenta", "R2-10": "Início · dados vencidos",
+    "R2-11": "Viagens · Diário km/L", "R2-12": "Viagens · Diário L/100 km com barra tocada",
+    "R2-13": "Carro · Painel/aba", "R2-14": "Carro · Mais (OBD)", "R2-15": "Mídia", "R2-16": "Ajustes",
+    "R2-17": "Status de comandos", "R2-18": "Viagens · Diário L/100 rolado", "R2-19": "Viagens · Diário km/L rolado",
+    "R2-20": "Início · ECO forçado bom", "R2-21": "Início · ECO forçado normal", "R2-22": "Início · ECO forçado alto",
+    "R2-23": "Início · pior caso (AA ao vivo, 3 dígitos)",
+    "R2-24": "Carro · Painel", "R2-25": "Carro · Computador (Trip A/B)", "R2-26": "Navegação", "R2-27": "Apps",
+    "R2-28": "Sensores (gráficos)", "R2-29": "Histórico", "R2-30": "Equalizador", "R2-31": "Rádio",
+    "R2-32": "Manutenção", "R2-33": "Diagnóstico", "R2-34": "Estacionamento", "R2-35": "Bluetooth",
+    "R2-36": "Viagens · Resumo", "R2-37": "Viagens · Gráficos", "R2-38": "Viagens · Lista",
+    "R2-39": "Carro · Veículo", "R2-40": "Carro · Mais",
+    "UI-01": "Início (tema legado) · dia", "UI-02": "Início (tema legado) · noite", "UI-03": "Android Auto · dia",
+    "UI-04": "Android Auto · noite", "UI-05": "Histórico · dia", "UI-06": "Histórico · noite · fonte 1,2x",
+    "UI-07": "Ajustes · dia", "UI-08": "Ajustes · noite", "UI-09": "Início · noite · fonte 1,2x",
+    "UI-10": "Android Auto · noite · fonte 1,2x", "UI-11": "Android Auto · noite · fonte 1,2x (2)",
+    "UI-12": "Histórico · fonte 1,2x", "UI-13": "Ajustes · fonte 1,2x", "UI-14": "Equalizador · fonte 1,2x",
+    "UI-15": "Android Auto · fonte 1,2x", "UI-16": "Início · noite (2)", "UI-17": "Histórico · noite (2)",
+    "UI-18": "Computador Trip A/B", "UI-19": "Computador Trip A/B · fonte 1,2x", "UI-20": "Início (2)",
+    "UI-21": "Caso UI-21", "UI-22": "Caso UI-22",
+    "FE-HOME": "Início (clássico)", "FE-BORDO": "Carro (clássico)", "FE-AA-OFF": "Android Auto desligado",
+    "FE-MUSIC": "Música", "FE-RADIO": "Rádio", "FE-RADIO-EDIT": "Rádio · edição de favoritos", "FE-APPS": "Apps (clássico)",
+    "FE-SETTINGS": "Ajustes (clássico)", "FE-QS": "Controles rápidos",
+}
+FLAGS = {"small_touch_lt48dp": "toque < 48 dp", "ellipsis_or_overflow": "texto cortado/reticências",
+         "outside_1024x600": "fora de 1024x600", "clickable_without_label": "clicável sem rótulo"}
+
+
+def font(size: int, bold: bool = False):
+    for name in (("arialbd.ttf" if bold else "arial.ttf"), ("segoeuib.ttf" if bold else "segoeui.ttf")):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def title_of(case: str) -> str:
+    key = case if case in TITLES else "-".join(case.split("-")[:2])
+    return TITLES.get(key, case)
+
+
+def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: str, commit: str) -> Image.Image:
+    shot = Image.open(png).convert("RGB")
+    W, top, bottom = 1104, 96, 150
+    pg = Image.new("RGB", (W, top + shot.height + bottom), "white")
+    d = ImageDraw.Draw(pg)
+    d.text((40, 22), f"{n:02d}/{total}  {title_of(case)}", fill="#111", font=font(30, True))
+    d.text((40, 62), f"caso {case} · {label} · commit {commit} · SIMULADO (AVD API 25, 1024x600 mdpi)", fill="#666", font=font(18))
+    pg.paste(shot, (40, top))
+    d.rectangle([39, top - 1, 40 + shot.width, top + shot.height], outline="#999")
+    y = top + shot.height + 14
+    bad = {k: v for k, v in (flags or {}).items() if v}
+    msg = "sonda: ok" if not bad else "sonda: " + ", ".join(f"{FLAGS.get(k, k)} ×{v}" for k, v in bad.items())
+    d.text((40, y), msg, fill="#B00020" if bad else "#1B7F3B", font=font(20, True))
+    d.text((40, y + 36), "Anotações:", fill="#111", font=font(20))
+    for i in range(2):
+        d.line([(170, y + 58 + i * 34), (W - 40, y + 58 + i * 34)], fill="#BBB", width=1)
+    return pg
+
+
+def main(argv: list[str]) -> int:
+    src = Path(argv[1]) if len(argv) > 1 else Path("diagnostics/ui_offline/book_vc41")
+    out = Path(argv[2]) if len(argv) > 2 else src / ("BOOK_" + src.name + ".pdf")
+    man = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    cases = [c for c in man["cases"] if (src / (c["case"] + ".png")).exists()]
+    order = lambda c: (0 if c["case"].startswith("R2") else 1 if c["case"].startswith("FE") else 2, c["case"])
+    cases.sort(key=order)
+    pages = [page(src / (c["case"] + ".png"), c["case"], i + 1, len(cases), c.get("probe_counts"), man.get("label", src.name),
+                  man.get("commit", "?")) for i, c in enumerate(cases)]
+    if not pages:
+        print("nenhuma captura em", src)
+        return 1
+    pages[0].save(out, save_all=True, append_images=pages[1:], resolution=110)
+    print(f"{out} · {len(pages)} telas")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

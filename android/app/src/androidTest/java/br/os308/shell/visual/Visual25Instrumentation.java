@@ -285,6 +285,7 @@ public final class Visual25Instrumentation extends Instrumentation {
             if (c.select >= 0) checkedOnMain(() -> R2Fixture.selectBar(host, c.select));
             checkedOnMain(() -> R2Fixture.injectWeek(host, week, true));   // reaplica o rótulo SIMULADO sem perder a seleção
         }
+        if (c.click != null) { clickVisible(first, c.click, null); SystemClock.sleep(900L); waitForIdleSync(); }
         if (c.scroll) {
             runOnMainSync(() -> scrollToEnd(first.getWindow().getDecorView()));
             waitForIdleSync();

@@ -7,6 +7,7 @@ final class R2Case {
     final int select;
     boolean worst;    // pior caso da Home V2 (R2Fixture.forceHomeWorst)
     String tone;      // força o painel ECO num estado (ver R2Fixture.forceEco): o dado simulado nunca compara com o histórico real
+    String click;     // texto de botão clicado após abrir (sub-aba/página)
     boolean scroll;   // rola a página até o fim (rótulos dos dias e detalhe ficam abaixo da dobra a 1024x600)
 
     private R2Case(String id, String screen, boolean night, boolean v2, String trip, boolean baseline, String sim,
@@ -21,7 +22,7 @@ final class R2Case {
             "R2-09-eco-marcha-lenta", "R2-10-eco-stale",
             "R2-11-7d-kml", "R2-12-7d-l100-barra", "R2-13-carro", "R2-14-motor", "R2-15-midia", "R2-16-ajustes", "R2-17-cmdstatus",
             "R2-18-7d-l100-rolado", "R2-19-7d-kml-rolado",
-            "R2-20-eco-forcado-bom", "R2-21-eco-forcado-normal", "R2-22-eco-forcado-alto", "R2-23-home-pior-caso-aa"
+            "R2-20-eco-forcado-bom", "R2-21-eco-forcado-normal", "R2-22-eco-forcado-alto", "R2-23-home-pior-caso-aa", "R2-24-painel", "R2-25-computador", "R2-26-navegacao", "R2-27-apps", "R2-28-sensores", "R2-29-historico", "R2-30-eq", "R2-31-radio", "R2-32-manutencao", "R2-33-diagnostico", "R2-34-estacionamento", "R2-35-bluetooth", "R2-36-viagens-resumo", "R2-37-viagens-graficos", "R2-38-viagens-lista", "R2-39-carro-veiculo", "R2-40-carro-mais"
     };
 
     static R2Case find(String id) {
@@ -50,6 +51,23 @@ final class R2Case {
             case "R2-21-eco-forcado-normal": { R2Case c = home(id, true, true, "r2-normal", true, "base"); c.tone = "NORMAL"; return c; }
             case "R2-22-eco-forcado-alto": { R2Case c = home(id, true, true, "r2-alto", true, "base"); c.tone = "WARN"; return c; }
             case "R2-23-home-pior-caso-aa": { R2Case c = home(id, true, true, "r2-full", true, "base"); c.worst = true; return c; }
+            case "R2-24-painel": return other(id, "bordo");
+            case "R2-25-computador": return other(id, "tripab");
+            case "R2-26-navegacao": return other(id, "nav");
+            case "R2-27-apps": return other(id, "apps");
+            case "R2-28-sensores": return other(id, "charts");
+            case "R2-29-historico": return other(id, "history");
+            case "R2-30-eq": return other(id, "eq");
+            case "R2-31-radio": return other(id, "radio");
+            case "R2-32-manutencao": return other(id, "maint");
+            case "R2-33-diagnostico": return other(id, "diag");
+            case "R2-34-estacionamento": return other(id, "parking");
+            case "R2-35-bluetooth": return other(id, "bluetooth");
+            case "R2-36-viagens-resumo": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Resumo"; return c; }
+            case "R2-37-viagens-graficos": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Gráficos"; return c; }
+            case "R2-38-viagens-lista": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, -1); c.click = "Viagens"; return c; }
+            case "R2-39-carro-veiculo": { R2Case c = other(id, "trip"); c.click = "Veículo"; return c; }
+            case "R2-40-carro-mais": { R2Case c = other(id, "trip"); c.click = "Mais"; return c; }
             default: return null;
         }
     }

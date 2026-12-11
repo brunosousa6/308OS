@@ -40,4 +40,24 @@ public class ThemeFirstInstallTest {
         assertFalse(bad.isCockpitV2());   // corrompido = padrão do parse (Clássico), nunca troca de layout por acidente
         assertFalse(bad.problems.isEmpty());
     }
+
+    /** Central de campo: tema "Âmbar" com layout V2 (sem v2_rev) migra uma vez para as cores do cockpit escuro; abas/textos ficam. */
+    @Test public void v2AntigoMigraParaCockpitEscuroUmaVez() {
+        ThemeSpec old = ThemeSpec.preset("Âmbar");
+        old.layout = ThemeSpec.LAYOUT_V2;
+        old.v2Rev = 0;
+        old.texts.put("home_title", "Meu 308");
+        String json = old.toJson().replace("\"v2_rev\":0,\n", "");
+        ThemeSpec t = ThemeSpec.forStored(json);
+        assertTrue(t.isCockpitV2());
+        assertEquals(ThemeSpec.V2_REV, t.v2Rev);
+        assertEquals(ThemeSpec.cockpitV2().night, t.night);
+        assertEquals(0f, t.borderDp, 0f);
+        assertEquals("Meu 308", t.texts.get("home_title"));
+        // depois de migrado e salvo, a edição do usuário é respeitada
+        t.night.put(ThemeSpec.COLOR_KEYS[0], 0xFF112233);
+        assertEquals(Integer.valueOf(0xFF112233), ThemeSpec.forStored(t.toJson()).night.get(ThemeSpec.COLOR_KEYS[0]));
+        // Clássico nunca migra
+        assertEquals(ThemeSpec.preset("Âmbar").night, ThemeSpec.forStored(ThemeSpec.preset("Âmbar").toJson()).night);
+    }
 }

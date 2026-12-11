@@ -34,6 +34,9 @@ public final class ThemeSpec {
 
     public String name = "Padrão";
     public String layout = LAYOUT_CLASSIC;
+    /** Revisão do visual do Cockpit V2 gravada no JSON ({@code v2_rev}); 2 = cockpit escuro (2026-12-11). */
+    public int v2Rev = 0;
+    public static final int V2_REV = 2;
     public final Map<String, Integer> night = new LinkedHashMap<>();
     public final Map<String, Integer> day = new LinkedHashMap<>();
     public int radiusDp = 18;
@@ -126,6 +129,7 @@ public final class ThemeSpec {
         ThemeSpec t = defaults();
         t.name = PRESET_V2;
         t.layout = LAYOUT_V2;
+        t.v2Rev = V2_REV;
         String[] n = {"#0E1A2E", "#080F1D", "#14FFFFFF", "#1FFFFFFF", "#EAF0FA", "#9FB2CE", "#5CA2FF", "#07101E", "#FFB020", "#3DDC97", "#FF7B80", "#3D8BFF", "#F00E1829"};
         for (int i = 0; i < COLOR_KEYS.length; i++) {
             t.night.put(COLOR_KEYS[i], parseColor(n[i]));
@@ -144,7 +148,25 @@ public final class ThemeSpec {
      * Ligação sugerida em {@code ThemeStore.load}: {@code return ThemeSpec.forStored(s);}.
      */
     public static ThemeSpec forStored(String savedJson) {
-        return savedJson == null || savedJson.isEmpty() ? cockpitV2() : parse(savedJson);
+        if (savedJson == null || savedJson.isEmpty()) return cockpitV2();
+        return upgradeV2(parse(savedJson));
+    }
+
+    /**
+     * Migração única (2026-12-11, escolha do usuário "cockpit escuro"): tema salvo com layout Cockpit V2 de revisão anterior ({@code v2_rev}
+     * ausente/menor que {@link #V2_REV}) recebe as cores e a forma do preset novo; abas, textos, métricas e carro ficam como estavam. Depois
+     * de salvo com {@code v2_rev=2}, qualquer edição do usuário é respeitada. Clássico nunca muda.
+     */
+    static ThemeSpec upgradeV2(ThemeSpec t) {
+        if (t == null || !t.isCockpitV2() || t.v2Rev >= V2_REV) return t;
+        ThemeSpec n = cockpitV2();
+        t.night.putAll(n.night);
+        t.day.putAll(n.day);
+        t.radiusDp = n.radiusDp;
+        t.borderDp = n.borderDp;
+        t.glow = n.glow;
+        t.v2Rev = V2_REV;
+        return t;
     }
 
     public boolean isCockpitV2() { return LAYOUT_V2.equals(layout); }
@@ -215,6 +237,7 @@ public final class ThemeSpec {
         }
         if (m.get("name") instanceof String && !((String) m.get("name")).trim().isEmpty()) t.name = clip((String) m.get("name"), 30);
         if (LAYOUT_V2.equals(m.get("layout"))) t.layout = LAYOUT_V2;
+        if (m.get("v2_rev") instanceof Number) t.v2Rev = ((Number) m.get("v2_rev")).intValue();
         else if (m.containsKey("layout") && !LAYOUT_CLASSIC.equals(m.get("layout"))) t.problems.add("layout");
         readColors(t, m.get("colors"), t.night, "colors");
         readColors(t, m.get("colors_day"), t.day, "colors_day");
@@ -376,7 +399,7 @@ public final class ThemeSpec {
     public String toJson() {
         StringBuilder b = new StringBuilder("{\n");
         b.append("\"schema\":").append(q(SCHEMA)).append(",\n\"name\":").append(q(name)).append(",\n");
-        if (isCockpitV2()) b.append("\"layout\":").append(q(layout)).append(",\n");   // classic = campo omitido: JSON antigo idêntico
+        if (isCockpitV2()) b.append("\"layout\":").append(q(layout)).append(",\n\"v2_rev\":").append(v2Rev).append(",\n");   // classic = campo omitido: JSON antigo idêntico
         colorsJson(b, "colors", night);
         b.append(",\n");
         colorsJson(b, "colors_day", day);
