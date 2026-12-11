@@ -470,7 +470,13 @@ public final class HomeScreen extends Screen {
         ecoState.setTextColor(color);
         Ui.setTextIfChanged(ecoNumber, m.number);
         Ui.setTextIfChanged(ecoReason, m.reason);
-        Ui.setTextIfChanged(ecoOrigin, m.origin);
+        // AA ao vivo esconde a linha do motivo (applyAaWeights): sem número, o motivo ("faltam 0,7 km ou 1 min") sobe para a linha
+        // de origem, senão o card fica só "AGUARDANDO VIAGEM —" e parece quebrado (campo 2026-12-11).
+        boolean reasonHidden = ecoReason.getVisibility() != View.VISIBLE;
+        boolean noNumber = m.number == null || m.number.length() == 0 || "—".equals(m.number);
+        String origin = reasonHidden && noNumber && m.reason != null && m.reason.length() > 0
+                ? m.reason + (m.origin == null || m.origin.length() == 0 ? "" : " · " + m.origin) : m.origin;
+        Ui.setTextIfChanged(ecoOrigin, origin);
         ecoPanel.setContentDescription(m.description);
     }
 
