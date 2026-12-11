@@ -3,7 +3,8 @@
 ## 2026-12-10 noite (4) · ROM09 offline → vc39 (LER PRIMEIRO)
 - Pacote `docs/esteira/308OS_PACOTE_PROXIMA_ATUALIZACAO_ROM09_20261210/` executado na branch `feat/rom09-can-home-layout` (mesclada em `main`). APK `backups/apk/39_launcher_e994b4e6c911.apk`, NÃO instalado.
 - Próximo em campo: instalar vc39; conferir `308os.speed` (can × obd) e que `logcat -s CAN:V Can:V` funciona; prints Home V2/Viagens em 1024×600 (Gates 3/4); gfxinfo (Gate 6). Apagar `canlat.on` (ver abaixo).
-- Decisões do usuário: `raise_speed_mode=ON` + velocidade CAN na UI; nome "Diário" da aba de barras.
+- Decisões do usuário: `raise_speed_mode=ON` + velocidade CAN na UI; nome "Diário" da aba de barras. ECO: referência semanal mistura origens (sem selo próprio).
+- Gate 3 offline: AVD `os308_t3_71` boota (kill-server + cold boot, APK `-Pemu`); captura parou por falta de RAM — repetir.
 
 ## 2026-12-10 noite (3) · ROM 0.8 INSTALADA na central (vc38, relida idêntica, boot ok) — LER PRIMEIRO
 - Resumo: `ENTREGA_ROM_08/RESUMO_EXECUTIVO.md`. Receita CAN/OBD2 R1–R8 feita offline; R9/R10 só análise (`docs/research/R9_*`, `docs/field/R10_*`).
