@@ -326,7 +326,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             // uma View por aba (ícone + rótulo desenhados juntos); V2 atenua as inativas, o Clássico mantém tudo em p.text
             br.os308.shell.widget.DockTab b = new br.os308.shell.widget.DockTab(this, tabIcon(key), tabLabel(key, v2), pal.text, v2 ? pal.textDim : pal.text,
                     textPx, ui.dp(28), ui.dp(10));
-            b.setOnClickListener(v -> show("trip".equals(key) ? "bordo" : key));   // Carro abre no Painel
+            b.setOnClickListener(v -> onDockTab(key));
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             tabItems.put(key, b);
         }
@@ -400,6 +400,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
+    }
+
+    /** Dock: Carro abre no Painel; Navegação com sessão do Android Auto viva abre o AA dividido (pedido do usuário 2026-12-11). */
+    private void onDockTab(String key) {
+        if ("nav".equals(key)) {
+            EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
+            if (emb != null && emb.sessionLive()) { setAaMode(br.os308.shell.projection.AaMode.SPLIT); return; }
+        }
+        show("trip".equals(key) ? "bordo" : key);
     }
 
     public void show(String key) {

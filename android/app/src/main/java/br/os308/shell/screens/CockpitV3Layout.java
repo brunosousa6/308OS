@@ -93,7 +93,7 @@ final class CockpitV3Layout {
         speedNum.setSingleLine(true);
         // WRAP_CONTENT explícito: com o default MATCH_PARENT o setText não pede relayout e "23" cortava na largura do "3" (campo vc43)
         num.addView(speedNum, ui.wrap());
-        num.addView(ui.text("km/h", 16, p.textDim, false));
+        num.addView(ui.text("km/h", 16, p.textDim, false), ui.wrap());   // centrado sob o número (pai CENTER_HORIZONTAL)
         speedTag = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 12, p.textDim, false);
         speedTag.setGravity(Gravity.CENTER_HORIZONTAL);
         speedTag.setSingleLine(true);
