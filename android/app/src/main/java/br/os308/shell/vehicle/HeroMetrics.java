@@ -97,7 +97,26 @@ public final class HeroMetrics {
      * VIVO (vencida vira "—"). Hodômetro: o real e atual do modelo. Nível e bateria seguem o caminho por snapshot.
      */
     public static String value(String id, BoardModel model, VehicleSnapshot s, VehicleSnapshot obd, long nowMs) {
+        return value(id, model, s, obd, nowMs, Long.MIN_VALUE);
+    }
+
+    /**
+     * Autonomia da Início (VC41 A3): vem de {@link RangePresenter}, que mostra o último número VÁLIDO retido (com a idade na
+     * legenda) em vez de apagá-lo ao vencer o TTL; só "range" (as demais métricas seguem "—" quando não ao vivo).
+     * {@code nowMono} = relógio monotônico atual (mesma base do {@code update} do modelo); {@code Long.MIN_VALUE} = sem
+     * envelhecimento extra desde o último update.
+     */
+    public static RangePresenter rangePresenter(BoardModel model, long nowMono) {
+        if (model == null) return RangePresenter.of(null);
+        return RangePresenter.of(model.readingAt(BoardModel.Metric.RANGE, nowMono), null, model.raise() == null ? null : model.raise().range);
+    }
+
+    public static String value(String id, BoardModel model, VehicleSnapshot s, VehicleSnapshot obd, long nowMs, long nowMono) {
         if (model == null) return value(id, s, obd, nowMs);
+        if ("range".equals(id)) {
+            RangePresenter p = rangePresenter(model, nowMono);
+            return p.hasValue() ? p.number : "—";
+        }
         BoardModel.Metric m = metricOf(id);
         if (m != null) {
             BoardModel.Reading r = model.reading(m);

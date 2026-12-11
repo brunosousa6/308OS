@@ -798,11 +798,12 @@ public final class HomeScreen extends Screen {
         br.os308.shell.vehicle.MyTrip cur = rec == null ? null : rec.current();
         for (int i = 0; i < metricIds.length; i++) {
             String id = metricIds[i];
-            String hv = "mytrip_avg".equals(id) ? br.os308.shell.widget.TripPresenter.avgText(cur) : HeroMetrics.value(id, board, bs, obd, now);
-            // histerese: velocidade CAN em cruzeiro cruza o limite de 3 s e volta; "—" só após 2 s contínuos sem dado (só texto)
             long mono = android.os.SystemClock.elapsedRealtime();
+            String hv = "mytrip_avg".equals(id) ? br.os308.shell.widget.TripPresenter.avgText(cur) : HeroMetrics.value(id, board, bs, obd, now, mono);
+            // histerese: velocidade CAN em cruzeiro cruza o limite de 3 s e volta; "—" só após 2 s contínuos sem dado (só texto)
             boolean has = !"—".equals(hv);
             String tag = br.os308.shell.vehicle.HeroProvenance.tag(id, board, bs, obd, hv);
+            if ("range".equals(id)) tag = rangeTag(board, mono, tag);   // autonomia retida: idade/origem do apresentador
             boolean held = false;
             if (heroLive[i].update(has, mono)) {
                 if (has) { heroLast[i] = hv; heroTagLast[i] = tag; }
@@ -854,6 +855,21 @@ public final class HomeScreen extends Screen {
                 Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
             }
         }
+    }
+
+    private br.os308.shell.vehicle.RangePresenter.Freshness rangeFresh;
+    private String rangeOrigin;
+
+    /** Legenda da autonomia: ao vivo mantém a etiqueta de proveniência; retida/restaurada/sem leitura mostra a idade (VC41 A3). Loga só a TRANSIÇÃO (A1). */
+    private String rangeTag(br.os308.shell.vehicle.BoardModel board, long mono, String liveTag) {
+        br.os308.shell.vehicle.RangePresenter p = HeroMetrics.rangePresenter(board, mono);
+        if (p.freshness != rangeFresh || !p.origin.equals(rangeOrigin)) {
+            rangeFresh = p.freshness;
+            rangeOrigin = p.origin;
+            android.util.Log.i("Home", p.transitionNote());
+        }
+        if (p.freshness == br.os308.shell.vehicle.RangePresenter.Freshness.LIVE) return liveTag;
+        return v2 ? p.shortText() : p.explanation;
     }
 
     /** Sem hifenização automática (API 23+): palavra nunca é partida ("indis-ponível").

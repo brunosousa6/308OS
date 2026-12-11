@@ -149,7 +149,8 @@ public final class RaiseTrip {
         NwdTripStore.Stamped a = store == null ? null : store.latest(NwdTripFrame.TRIP_A);
         NwdTripStore.Stamped b = store == null ? null : store.latest(NwdTripFrame.TRIP_B);
         it[0] = cons("Consumo instantâneo", f, 0, false, cfg, nowMs);
-        it[1] = phys("Autonomia", "km", 0, f, 1, true, cfg, nowMs);
+        NwdTripStore.Stamped fr = store == null ? null : store.latestRange();   // A5: sentinela no quadro novo não apaga a última autonomia válida
+        it[1] = phys("Autonomia", "km", 0, fr, 1, true, cfg, nowMs);
         it[2] = cons("Consumo médio A", a, 0, true, cfg, nowMs);
         it[3] = phys("Velocidade média A", "km/h", 0, a, 1, true, cfg, nowMs);
         it[4] = phys("Distância A", "km", 0, a, 2, true, cfg, nowMs);

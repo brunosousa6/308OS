@@ -48,6 +48,12 @@ public final class NwdTripStore {
 
     private final MonoClock clock;
     private final Stamped[] last = new Stamped[3];
+    /**
+     * Último 0x33 cuja AUTONOMIA era fisicamente válida (VC41 A5). Um quadro seguinte com sentinela (0xFFFF/0x1999/0) NÃO apaga a
+     * última autonomia boa: ela segue com a idade do quadro de origem (vence pelo TTL/HOLD de {@link RaiseTrip}). Só é retida
+     * dentro do mesmo "mundo" (real/simulado) e da mesma sessão do leitor (sessão 0 = legado/restaurado/teste casa com qualquer).
+     */
+    private Stamped lastRange;
     private int count, duplicates;
     private long minSession, nextSession;
 
@@ -88,12 +94,32 @@ public final class NwdTripStore {
         int i = f.type - NwdTripFrame.INSTANT;
         Stamped old = last[i];
         if (old != null && !old.restored && old.frame.hex.equals(f.hex) && old.simulated == simulated) duplicates++;
-        last[i] = new Stamped(f, atMono, readMono, wallMs, sessionId, simulated, false);
+        Stamped n = new Stamped(f, atMono, readMono, wallMs, sessionId, simulated, false);
+        last[i] = n;
+        if (i == 0) {
+            if (f.second != null) lastRange = n;
+            else if (old != null && old.frame.second != null && old.simulated == simulated
+                    && (old.sessionId == 0 || sessionId == 0 || old.sessionId == sessionId)) lastRange = old;   // sentinela: mantém a última boa
+            else if (lastRange != null && (lastRange.simulated != simulated || (lastRange.sessionId != 0 && sessionId != 0 && lastRange.sessionId != sessionId))) lastRange = null;
+        }
         count++;
         return true;
     }
 
     public synchronized int count() { return count; }
+
+    /**
+     * Quadro 0x33 que sustenta a AUTONOMIA: o último com autonomia válida (mesmo que um quadro mais novo tenha vindo com
+     * sentinela); sem ele, o último 0x33 como veio (inválido => "valor inválido no quadro"). Sessão antiga ({@link #beginSession})
+     * invalida a retenção. null = nunca chegou 0x33.
+     */
+    public synchronized Stamped latestRange() {
+        Stamped cur = last[0];
+        if (cur != null && cur.frame.second != null) return cur;
+        Stamped r = lastRange;
+        if (r != null && !(r.sessionId != 0 && r.sessionId < minSession)) return r;
+        return cur;
+    }
 
     /** Quadros idênticos ao anterior (renovaram a chegada sem mudar o valor). */
     public synchronized int duplicates() { return duplicates; }
@@ -145,6 +171,7 @@ public final class NwdTripStore {
     /** Esquece tudo (troca de fonte/teste). */
     public synchronized void clear() {
         java.util.Arrays.fill(last, null);
+        lastRange = null;
         count = 0;
         duplicates = 0;
     }
