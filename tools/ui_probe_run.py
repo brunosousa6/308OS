@@ -181,13 +181,17 @@ def main(argv: list[str]) -> int:
         if res["png_ok"]:
             (out / (case + ".png")).write_bytes(res["png"])
             entry["png_sha256"] = sha(res["png"])
+        entry["probe_counts"] = None
+        entry["probe_status"] = "NAO_EXECUTADA"   # auditoria vc41: sonda ausente nunca conta como ok
         if res["json"]:
             try:
                 probe = json.loads(res["json"].decode("utf-8"))
                 (out / (case + ".json")).write_bytes(res["json"])
                 entry["probe_counts"] = probe.get("counts")
+                entry["probe_status"] = "OK" if isinstance(entry["probe_counts"], dict) else "SEM_CONTAGENS"
             except ValueError:
-                entry["probe_counts"] = None
+                entry["probe_status"] = "ILEGIVEL"
+                entry["probe_raw_head"] = res["json"][:160].decode("utf-8", "replace")
         manifest["cases"].append(entry)
         print(case, entry["status"], entry.get("probe_counts"), flush=True)
         (out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")

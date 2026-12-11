@@ -856,7 +856,10 @@ public final class HomeScreen extends Screen {
         }
     }
 
-    /** Sem hifenização automática (API 23+): palavra nunca é partida ("indis-ponível"). */
+    /** Sem hifenização automática (API 23+): palavra nunca é partida ("indis-ponível").
+     *  WrongConstant: o lint de compileSdk ≥ 29 exige LineBreaker.* (API 29), inexistente na API 25;
+     *  Layout.BREAK_STRATEGY_SIMPLE tem o mesmo valor (0) e é a constante correta para API 23–28. */
+    @android.annotation.SuppressLint("WrongConstant")
     private static void noHyphen(TextView t) {
         if (android.os.Build.VERSION.SDK_INT >= 23) {
             t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);

@@ -2,7 +2,10 @@
 """Book de telas: monta um PDF (uma tela por página, 1024x600 em tamanho real) a partir de uma pasta de capturas do
 tools/ui_probe_run.py (diagnostics/ui_offline/<rotulo>/), com título legível, caso, alertas da sonda de geometria e um
 campo em branco para anotações do usuário. Uso: python tools/screen_book.py diagnostics/ui_offline/book_vc41 [saida.pdf]
-Requer Pillow. Capturas do simulador: sempre marcadas SIMULADO (regra 3)."""
+[--allow-gaps]. Requer Pillow. Capturas do simulador: sempre marcadas SIMULADO (regra 3).
+Portão (auditoria vc41): sonda ausente (probe_counts null) é "NÃO EXECUTADA", nunca "ok"; capturas com SHA idêntico
+(ex.: noite × dia) são apontadas na página e no resumo. Com qualquer um dos dois o PDF ainda é gerado, mas a saída é 3
+(portão reprovado), salvo --allow-gaps."""
 from __future__ import annotations
 
 import json
@@ -51,12 +54,34 @@ def font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
+def probe_line(flags) -> tuple[str, bool]:
+    """Texto da sonda e se é alerta. None = sonda não rodou/ilegível: NUNCA "ok" (auditoria vc41, item 4)."""
+    if flags is None:
+        return "sonda: NÃO EXECUTADA", True
+    bad = {k: v for k, v in flags.items() if v}
+    if not bad:
+        return f"sonda: ok ({len(flags)} verificações)", False
+    return "sonda: " + ", ".join(f"{FLAGS.get(k, k)} ×{v}" for k, v in bad.items()), True
+
+
+def audit(cases: list[dict]) -> dict:
+    """Lacunas do portão: casos sem sonda e grupos de capturas com SHA-256 idêntico."""
+    missing = [c["case"] for c in cases if c.get("probe_counts") is None]
+    by_sha: dict[str, list[str]] = {}
+    for c in cases:
+        if c.get("png_sha256"):
+            by_sha.setdefault(c["png_sha256"], []).append(c["case"])
+    dups = [sorted(v) for v in by_sha.values() if len(v) > 1]
+    return {"probe_missing": missing, "identical_png": dups}
+
+
 def title_of(case: str) -> str:
     key = case if case in TITLES else "-".join(case.split("-")[:2])
     return TITLES.get(key, case)
 
 
-def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: str, commit: str) -> Image.Image:
+def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: str, commit: str,
+         same: list[str] | None = None) -> Image.Image:
     shot = Image.open(png).convert("RGB")
     W, top, bottom = 1104, 96, 150
     pg = Image.new("RGB", (W, top + shot.height + bottom), "white")
@@ -66,9 +91,11 @@ def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: st
     pg.paste(shot, (40, top))
     d.rectangle([39, top - 1, 40 + shot.width, top + shot.height], outline="#999")
     y = top + shot.height + 14
-    bad = {k: v for k, v in (flags or {}).items() if v}
-    msg = "sonda: ok" if not bad else "sonda: " + ", ".join(f"{FLAGS.get(k, k)} ×{v}" for k, v in bad.items())
-    d.text((40, y), msg, fill="#B00020" if bad else "#1B7F3B", font=font(20, True))
+    msg, alert = probe_line(flags)
+    if same:
+        msg += " · captura IDÊNTICA a " + ", ".join(same)
+        alert = True
+    d.text((40, y), msg, fill="#B00020" if alert else "#1B7F3B", font=font(20, True))
     d.text((40, y + 36), "Anotações:", fill="#111", font=font(20))
     for i in range(2):
         d.line([(170, y + 58 + i * 34), (W - 40, y + 58 + i * 34)], fill="#BBB", width=1)
@@ -76,21 +103,31 @@ def page(png: Path, case: str, n: int, total: int, flags: dict | None, label: st
 
 
 def main(argv: list[str]) -> int:
-    src = Path(argv[1]) if len(argv) > 1 else Path("diagnostics/ui_offline/book_vc41")
-    out = Path(argv[2]) if len(argv) > 2 else src / ("BOOK_" + src.name + ".pdf")
+    allow_gaps = "--allow-gaps" in argv
+    args = [a for a in argv if a != "--allow-gaps"]
+    src = Path(args[1]) if len(args) > 1 else Path("diagnostics/ui_offline/book_vc41")
+    out = Path(args[2]) if len(args) > 2 else src / ("BOOK_" + src.name + ".pdf")
     man = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     cases = [c for c in man["cases"] if (src / (c["case"] + ".png")).exists()]
     order = lambda c: (0 if c["case"].startswith("R2") else 1 if c["case"].startswith("FE") else 2, c["case"])
     cases.sort(key=order)
+    gaps = audit(cases)
+    twin = {name: [o for o in grp if o != name] for grp in gaps["identical_png"] for name in grp}
     pages = [page(src / (c["case"] + ".png"), c["case"], i + 1, len(cases), c.get("probe_counts"), man.get("label", src.name),
-                  man.get("commit", "?")) for i, c in enumerate(cases)]
+                  man.get("commit", "?"), twin.get(c["case"])) for i, c in enumerate(cases)]
     if not pages:
         print("nenhuma captura em", src)
         return 1
     pages[0].save(out, save_all=True, append_images=pages[1:], resolution=110)
     print(f"{out} · {len(pages)} telas")
+    print(f"sonda NÃO EXECUTADA: {len(gaps['probe_missing'])}/{len(cases)}"
+          + (": " + ", ".join(gaps["probe_missing"][:8]) + (" ..." if len(gaps["probe_missing"]) > 8 else "") if gaps["probe_missing"] else ""))
+    for grp in gaps["identical_png"]:
+        print("capturas IDÊNTICAS (SHA-256):", ", ".join(grp))
+    if (gaps["probe_missing"] or gaps["identical_png"]) and not allow_gaps:
+        print("PORTÃO DO BOOK: REPROVADO (use --allow-gaps só para revisão manual)")
+        return 3
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

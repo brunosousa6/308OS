@@ -1,0 +1,143 @@
+{
+  "name": "Peugeot 308 Active 2015 - Audiophonic KC650, JBL 5in, Taramps TS400x4",
+  "source": "user provided reference, not a validated native NWD preset",
+  "curve_kind": "one_third_octave_reference",
+  "native_auto_apply_allowed": false,
+  "observations": "31 frequency points supplied although head unit was described as 32-band. Native EQ band mapping and transport must be validated before applying.",
+  "bands": [
+    {
+      "hz": 20,
+      "db": -6
+    },
+    {
+      "hz": 25,
+      "db": -6
+    },
+    {
+      "hz": 31.5,
+      "db": -4
+    },
+    {
+      "hz": 40,
+      "db": -3
+    },
+    {
+      "hz": 50,
+      "db": -1
+    },
+    {
+      "hz": 63,
+      "db": 1
+    },
+    {
+      "hz": 80,
+      "db": 2
+    },
+    {
+      "hz": 100,
+      "db": 3
+    },
+    {
+      "hz": 125,
+      "db": 2
+    },
+    {
+      "hz": 160,
+      "db": 1
+    },
+    {
+      "hz": 200,
+      "db": 0
+    },
+    {
+      "hz": 250,
+      "db": -1
+    },
+    {
+      "hz": 315,
+      "db": -2
+    },
+    {
+      "hz": 400,
+      "db": -2
+    },
+    {
+      "hz": 500,
+      "db": -1
+    },
+    {
+      "hz": 630,
+      "db": 0
+    },
+    {
+      "hz": 800,
+      "db": 0
+    },
+    {
+      "hz": 1000,
+      "db": 0
+    },
+    {
+      "hz": 1250,
+      "db": 0
+    },
+    {
+      "hz": 1600,
+      "db": 1
+    },
+    {
+      "hz": 2000,
+      "db": 1
+    },
+    {
+      "hz": 2500,
+      "db": 0
+    },
+    {
+      "hz": 3150,
+      "db": -1
+    },
+    {
+      "hz": 4000,
+      "db": -1
+    },
+    {
+      "hz": 5000,
+      "db": 0
+    },
+    {
+      "hz": 6300,
+      "db": 1
+    },
+    {
+      "hz": 8000,
+      "db": 1
+    },
+    {
+      "hz": 10000,
+      "db": 1
+    },
+    {
+      "hz": 12500,
+      "db": 1
+    },
+    {
+      "hz": 16000,
+      "db": 0
+    },
+    {
+      "hz": 20000,
+      "db": 0
+    }
+  ],
+  "other_recommendations": {
+    "loudness": "off",
+    "bass_boost": "off",
+    "virtual_bass": "off",
+    "surround": "off",
+    "balance": 0,
+    "fader": "slightly front +1",
+    "amplifier_hpf": "approximately 90Hz if appropriate for exact TS400x4 version; physical hardware setting"
+  },
+  "safety": "Do not send unverified Binder/I2C commands; preserve current tuned profile and baseline."
+}
