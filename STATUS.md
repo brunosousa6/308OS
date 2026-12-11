@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 implementada offline (R9/R10 análise) · **ROM 0.8 (vc38, `96a64a1b…`) INSTALADA na central** (gravada e relida idêntica, boot normal)
+**Última atualização:** 2026-12-10 noite (4) · **Pacote ROM09 executado offline: app 0.13.0-alpha vc39** (CAN 0x7D sombra, ECO semanal, Home V2/Viagens) · ROM 0.8 (vc38) segue instalada na central
 
 ---
 
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-10 noite (4) · Pacote ROM09 offline → app 0.13.0-alpha vc39
+- **CAN:** leitor de quadros filtra `CAN:V` **e** `Can:V`; `RaiseSpeedFrame` decodifica `FD 08 7D 03 LL HH` (LE ÷100 km/h, PROVÁVEL); `SpeedArbiter` CAN>OBD>GPS>nada com gates (0–250, salto, concordância OBD, 3 s). Pref `raise_speed_mode` padrão **SHADOW** (log `308os.speed`, não selecionado). Replay offline do logcat ROM08: 93 pares, Δ médio +0,10, |Δ| 1,19, máx 4 km/h (`docs/field/ROM09_GATE1_REPLAY.md`; pares não independentes, 1:1 dá 29).
+- **ECO:** causa = Home usava `DailyEconomy.Baseline` (≥3 viagens elegíveis, cobertura 70%, mesmo grupo origem/calibração) e a tela de 7 dias soma qualquer dia com combustível. Agora `WeekRef` (D-7..D-1, ≥3 dias ou ≥30 km) é a mesma base nas duas telas; `EcoWeekly` com 5 estados, faixa ±3% e histerese 4%/2%; simulado nunca comparado com real.
+- **Layout:** Home V2 (5 células iguais + CTA alinhado), Viagens com topo em 3 grupos ("7 dias" → "Diário"), gráfico com referência tracejada forte e dia sem combustível distinto, piso 13–14 sp nas primárias. Orçamento 456 dp por cálculo.
+- **Testes:** JVM `testEvalDebugUnitTest` OK; Python 912 OK (4 skip); PowerShell 254/0. `BASE` do congelamento → `38f025f` (UD-08h). APK `backups/apk/39_launcher_e994b4e6c911.apk` (`e994b4e6c911e0be…84ff`).
+- **Pendente (campo/AVD):** Gate 3/4 sem capturas (AVD API 36 x86_64 recusa ABI armeabi-v7a; `os308_t3_71` ficou offline); Gate 1 ao vivo, jank (Gate 6), aceitação de `logcat -s CAN:V Can:V` no K2001N. Decisões: ligar `raise_speed_mode=ON` e levar a velocidade CAN à UI; GPS compartilhado ainda não existe.
+- Agentes: android-developer ×3 (Sonnet médio), cavecrew-investigator (Haiku). Opus só integração.
 
 ### 2026-12-10 noite (3) · Receita CAN/OBD2 R1–R8 + ROM 0.8 INSTALADA
 - **Campo pós-instalação:** NWD não entrega CarInfo ao app (cb=0; o NWD usa velocidade do GPS); Raise 0x7D = velocidade ×0,01 km/h (provável forte, 93 pares × OBD); bug do app: filtro de tag `CAN` × `Can` deixa o leitor de quadros cego; Trip A casou com o painel (170 km, 6,2 km/L, 20 km/h). Cockpit V2 ativado. Detalhes `docs/field/CAMPO_20261210_ROM08_CAN.md`.

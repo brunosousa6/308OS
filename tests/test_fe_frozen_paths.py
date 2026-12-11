@@ -9,7 +9,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 # ATENÇÃO: BASE fixa só vale durante a onda de frontend offline (2026-12). O próximo bump de versão ou a próxima
 # correção de veículo (V7) alteram estes caminhos de propósito: nesse momento, mova BASE para o HEAD que fechar a onda
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
-BASE = "9181539"  # movida em 2026-12-10 (6): receita CAN/OBD2 R2–R4 (ElmSession, ObdGuard) e versão 0.12.0 vc38 da ROM 0.8 (UD-08g)
+BASE = "38f025f"  # movida em 2026-12-10 (7): ROM09 vc39 (VehicleApi + Raise 0x7D sombra, versão 0.13.0) (UD-08h)
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
