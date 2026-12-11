@@ -98,7 +98,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - Central 10.170.112.34, ROM `7.1-0.8-integrado`, vc39 → **vc43 0.14.1-alpha** (`9c8a18db…`). Usuário autorizou instalar com o carro a ~45 km/h.
 - PREPARE_UPDATE completo (`trip_backup=ok`, 37 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0; `14_deploy_apk.ps1` exit 0. HOME = `br.os308.shell/.MainActivity`, 0 crash. Evidências em `diagnostics/session_20261211_173620/` (fora do Git).
 - Lição: no Git Bash, `adb pull` de caminho absoluto exige `MSYS_NO_PATHCONV=1`.
-- Próximo: validar G3/G5/G6/G7 do Cockpit V3 em campo (carro parado para toques).
+- 12 prints reais (17:37–17:39): cortes de texto em 6 telas, lista em `docs/field/VC43_CORTES_TEXTO_20261211.md`.
+- Próximo: corrigir cortes (vc44); validar G3/G5/G6/G7 do Cockpit V3 em campo.
 
 ### 2026-12-11 noite (2) · Cockpit V3 → 0.14.1-alpha vc43 (APK pronto, NÃO instalado)
 - **Feito:** V3-A Home (carro central, velocidade+ECO à esquerda, mini-player AA + Minha viagem à direita); V3-B capa real do AA (AIDL v6); V3-C AA dividido padrão "Minha viagem"; V3-D áudio nativo "Meu som – Peugeot 308" (leitura/aplicação com readback); V3-E folha ECO vetorial; V3-F AVD clicável + cenários demo (eval, SIMULADO).
