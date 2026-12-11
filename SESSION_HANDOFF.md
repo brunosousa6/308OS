@@ -1,4 +1,7 @@
 # SESSION_HANDOFF
+## 2026-12-11 noite (2) · vc43 Cockpit V3 pronta, NÃO instalada — LER PRIMEIRO
+- APK `backups/apk/43_launcher_9c8a18db690b.apk` (0.14.1-alpha). Instalar com carro parado pelo fluxo PREPARE_UPDATE → `14_deploy_apk.ps1`. Validar G3/G5/G6/G7 em campo (ver topo do Diário no STATUS.md).
+
 ## 2026-12-11 noite · vc42 pronta (auditoria vc41 executada) — LER PRIMEIRO
 - Resumo e hashes no topo do Diário do STATUS.md. APK vc42 NÃO instalado; instalar só com autorização do usuário. Book: `diagnostics/ui_offline/book_vc42/BOOK_book_vc42.pdf`.
 - Próximo: usuário avalia o book vc42 / autoriza instalação; corrigir toques < 48 dp (Navegação, Sensores, Bluetooth).

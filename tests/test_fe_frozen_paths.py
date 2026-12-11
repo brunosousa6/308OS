@@ -9,7 +9,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 # ATENÇÃO: BASE fixa só vale durante a onda de frontend offline (2026-12). O próximo bump de versão ou a próxima
 # correção de veículo (V7) alteram estes caminhos de propósito: nesse momento, mova BASE para o HEAD que fechar a onda
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
-BASE = "5514547"  # movida em 2026-12-11 (3): 0.14.0-alpha vc42 (version.properties; RaiseTrip/AudioPolicy do plano vc42)
+BASE = "77e4b8b"  # movida em 2026-12-11 (4): 0.14.1-alpha vc43 (Cockpit V3 V3-A..F)
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
