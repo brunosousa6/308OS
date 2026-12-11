@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 manhã (2) · ECO em campo + vc40 pronta
+- Prints em `diagnostics/session_20261211_080509/home_eco*.png`: com referência de 5 dias, o card ficou "AGUARDANDO VIAGEM —" até 5 min de motor e então mudou para **PIOR −22,7% (estimado)** a 1,7 km/7 min (início de viagem a frio). A regra funciona; o defeito era a linha "faltam X km ou Y min" escondida com o AA ao vivo (`applyAaWeights`), deixando o card mudo.
+- Correção: sem número, o motivo sobe para a linha de origem. **0.13.1-alpha vc40** `backups/apk/40_launcher_c41e22134e2a.apk`; JVM OK; `BASE` → UD-08i. **Não instalada:** carro em movimento (PREPARE derruba AA/áudio) — instalar parado.
+
 ### 2026-12-11 manhã · vc39 instalada na central
 - Central 10.170.112.34, ROM `7.1-0.8-integrado`. PREPARE_UPDATE completo (`trip_backup=ok`, 34 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0. `14_deploy_apk.ps1`: 38 → 39, `codePath=/data/app/br.os308.shell-1` (a vc38 de /system segue como retorno: desinstalar atualizações). HOME = `br.os308.shell/.MainActivity`, sem crash.
 - **Correção da tag confirmada:** `logcat -s CAN:V Can:V` aceito pelo K2001N; o leitor recebe o 0x7D. Primeiros 20 s com o carro andando: `308os.speed` CAN × OBD 1/0, 9/5, 18/16, 21/21, 26/21, 32/28, 33/33 km/h; 2 amostras `gate=discorda` (12×20, 20×12) — provável atraso entre fontes em aceleração. Selecionado = OBD (SHADOW).
