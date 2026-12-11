@@ -13,7 +13,6 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.BrandPack;
 import br.os308.shell.core.Motion;
-import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
@@ -36,9 +35,10 @@ import br.os308.shell.widget.EcoLeafView;
 import br.os308.shell.widget.SpeedArcView;
 
 /**
- * Início: hero (título do tema, subtítulo "Simulação", foto decorativa, widget de aberturas, 4 métricas) | cartões configuráveis
+ * Início. Clássico: hero (título do tema, subtítulo "Simulação", foto decorativa, widget de aberturas, 4 métricas) | cartões configuráveis
  * (Navegar, mídia, Android Auto) na ordem do tema. Valores ausentes aparecem como "—"; DESATUALIZADO/SEM DADOS
- * continuam visíveis na linha de aviso.
+ * continuam visíveis na linha de aviso. Cockpit V2 salvo (ThemeSpec.layout): Home V3 de 3 colunas ({@link CockpitV3Layout}): velocímetro e
+ * ECO | carro | mini-player Android Auto e Minha viagem.
  */
 public final class HomeScreen extends Screen {
     private TextView greet, subtitle, alert, alertSub, autoState;
@@ -49,13 +49,11 @@ public final class HomeScreen extends Screen {
     private LinearLayout cards, strip;
     private TextView lightsChip;
     private MusicCard music;
-    private static final int MAXM = 5;   // Clássico: 4 métricas do tema; Cockpit V2: velocidade, autonomia + 3 no rodapé
+    private static final int MAXM = 5;   // Clássico: 4 métricas do tema; V3: velocidade e autonomia
     private final TextView[] mv = new TextView[MAXM];
     private final TextView[] mt = new TextView[MAXM];   // proveniência por métrica (fonte + estado)
     private String[] metricIds;
-    private boolean v2;   // layout Cockpit V2 (ThemeSpec.layout); Clássico segue idêntico
-    private br.os308.shell.widget.SinceStartCard since;   // UI01: só no V2
-    private long sinceAtMono;
+    private boolean v2;   // layout Cockpit V2 salvo na central = Home V3 (ThemeSpec.layout); Clássico segue idêntico
     private java.util.List<br.os308.shell.vehicle.CalibrationLedger.Entry> ledger = new java.util.ArrayList<>();
     private int ledgerVer = -1;
     public static final String KEY_SINCE_L100 = "since_start_l100";   // preferência do bloco DESDE A PARTIDA (false = km/L)
@@ -81,7 +79,7 @@ public final class HomeScreen extends Screen {
     @Override
     protected View build() {
         v2 = ui.theme.isCockpitV2();
-        return v2 ? buildV2() : buildClassic();
+        return v2 ? buildV3() : buildClassic();
     }
 
     private View buildClassic() {
@@ -202,7 +200,7 @@ public final class HomeScreen extends Screen {
         return root;
     }
 
-    // ------------------------------------------------------------------ Cockpit V2 (UI03 + UI01)
+    // ------------------------------------------------------------------ Textos do layout compacto (V3)
 
     /** Rótulo da métrica no V2 (spec: consumo, arrefecimento, viagem; "Viagem (OEM)" = Trip do carro, não "desde a partida"). */
     static String v2Label(String id) {
@@ -211,32 +209,6 @@ public final class HomeScreen extends Screen {
             case "trip": return "Viagem (OEM)";
             default: return HeroMetrics.label(id);
         }
-    }
-
-    /** Célula de métrica: valor, unidade, rótulo e proveniência (fonte + estado) desta leitura. */
-    private LinearLayout metricBox(int i, int valueSp, int align) {
-        String id = metricIds[i];
-        LinearLayout box = ui.col();
-        box.setGravity(align);
-        LinearLayout vr = ui.row();
-        vr.setGravity(Gravity.BOTTOM | align);
-        mv[i] = ui.text("—", valueSp, ui.p.text, true);
-        mv[i].setSingleLine(true);
-        vr.addView(mv[i]);
-        TextView u = ui.text(" " + HeroMetrics.unit(id), 14, ui.p.textDim, false);
-        u.setPadding(0, 0, 0, ui.dp(4));
-        vr.addView(u);
-        box.addView(vr);
-        TextView lb = ui.label(v2Label(id));
-        lb.setGravity(align);
-        lb.setSingleLine(true);
-        box.addView(lb, ui.matchW());
-        mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 13, ui.p.textDim, false);   // microtexto de proveniência: 13 sp (técnico), 1 linha; o estado vem primeiro
-        mt[i].setGravity(align);
-        mt[i].setMaxLines(1);
-        mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
-        box.addView(mt[i], ui.matchW());
-        return box;
     }
 
     private final String[] legendLabel = new String[MAXM], legendTag = new String[MAXM], legendText = new String[MAXM];
@@ -250,34 +222,19 @@ public final class HomeScreen extends Screen {
         return legendText[i];
     }
 
-    /** Métrica secundária do V2: valor + unidade e UMA linha de legenda (rótulo · fonte/estado). 3 views em vez de 6. */
-    private LinearLayout metricBoxV2(int i, int valueSp) {
-        String id = metricIds[i];
-        LinearLayout box = ui.col();
-        LinearLayout vr = ui.row();
-        vr.setGravity(Gravity.BOTTOM);
-        mv[i] = ui.text("—", valueSp, ui.p.text, true);
-        mv[i].setSingleLine(true);
-        vr.addView(mv[i]);
-        TextView u = ui.text(" " + HeroMetrics.unit(id), 14, ui.p.textDim, false);
-        u.setPadding(0, 0, 0, ui.dp(4));
-        vr.addView(u);
-        box.addView(vr);
-        legendLabel[i] = v2Label(id);
-        mt[i] = ui.text(legend(i, br.os308.shell.vehicle.HeroProvenance.NONE), 13, ui.p.textDim, false);
-        mt[i].setMaxLines(2);   // quebra só quando precisa: o qualificador de origem/estado (fim do texto) nunca é cortado numa linha só
-        mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
-        box.addView(mt[i], ui.matchW());
-        return box;
-    }
-
-    // Cockpit V2 (R2): grade instrumental em 3 faixas que atravessam a largura (A: foto | velocímetro | ECO; B: DESDE A PARTIDA; C: serviços).
-    // O eixo antigo "carro 56% + 3 caixas à direita" acabou; a foto é secundária e a velocidade, a média, o ECO e o custo dominam.
-    private static final int V2_SERVICES_DP = 140, V2_SERVICES_AA_LIVE_DP = 190;
+    // ------------------------------------------------------------------ Cockpit V3 (Home de 3 colunas: velocidade/ECO | carro | Android Auto/viagem)
+    // O layout "Cockpit V2" salvo na central renderiza esta Home (decisão do arquiteto 2026-12-11); o Clássico segue idêntico. A árvore de views mora
+    // em CockpitV3Layout; aqui ficam só os dados: velocidade/autonomia (BoardModel), carroceria (VehicleBodyState), ECO (EcoWeekly, mesma
+    // referência da tela de 7 dias) e "Minha viagem" (TripNowSource/TripNowPresenter, formatador único).
+    private CockpitV3Layout v3;
     private SpeedArcView arc;
     private EcoLeafView ecoLeaf;
-    private TextView ecoState, ecoNumber, ecoReason, ecoOrigin;
-    private View ecoPanel, servicesRow;
+    private TextView ecoHeadline, ecoOrigin;
+    private View ecoPanel;
+    /** m.state do último modelo ECO (estado EXIBIDO, depois da histerese): "MELHOR", "NA REFERÊNCIA", "PIOR"... Lido pelos testes visuais (R2-05/06/07). */
+    private String ecoStateName = "";
+    private int ecoColor;
+    private boolean ecoColorSet;
     private final br.os308.shell.vehicle.EcoWeekly.Display ecoDisplay = new br.os308.shell.vehicle.EcoWeekly.Display();
     private volatile br.os308.shell.vehicle.DailyEconomy.WeekRef baseline;
     private long baseVer = Long.MIN_VALUE, baseLedgerVer = Long.MIN_VALUE;
@@ -285,217 +242,85 @@ public final class HomeScreen extends Screen {
     private int baseDay = -1;
     private boolean baseBusy;
     private static java.util.concurrent.ExecutorService baseBg;
+    private final br.os308.shell.vehicle.TripNowSource tripNow = br.os308.shell.vehicle.TripNowSource.withSharedExecutor();
+    private long tripNowAtMono;   // throttle de 1 s da viagem/ECO (o teste visual o congela com Long.MAX_VALUE)
+    private boolean ecoDemoWas;
+    private final Runnable demoApply = () -> {
+        if (!shown || aaCard == null) return;
+        aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);   // faixa SIMULADA do menu de demonstração; null = estado real
+        updateAutoState();
+        tripNowAtMono = 0;   // viagem/ECO da demonstração entram já (sem esperar o throttle de 1 s)
+        VehicleSnapshot ls = VehicleApi.get().last();
+        if (ls != null) onVehicle(ls);
+    };
+    private final br.os308.shell.core.DemoState.Listener demoListener = () -> uiHandler.post(demoApply);
 
-    private View buildV2() {
+    private View buildV3() {
         ThemeSpec th = ui.theme;
-        metricIds = new String[] {"speed", "range", "coolant"};   // consumo médio e "Viagem (OEM)" saíram: a média única é a do bloco DESDE A PARTIDA
-        wNav = 1f; wMedia = 1.35f; wAa = 0.85f;   // faixa de serviços: pesos HORIZONTAIS
-        LinearLayout root = ui.col();
-        root.setGravity(Gravity.NO_GRAVITY);
-
-        // ---- faixa A: foto (secundária) | velocímetro + autonomia/arrefecimento | painel ECO
-        LinearLayout bandA = ui.row();
-        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.26f), 0, 0, 8, 0));   // foto é secundária: cede largura ao ECO (velocímetro não perde)
-        bandA.addView(speedColumnV2(), ui.margins(Ui.weight(0.41f), 0, 0, 8, 0));
-        bandA.addView(ecoPanelV2(), Ui.weight(0.33f));   // ECO mais largo: título, estado/número e a explicação cabem sem quebrar em 4 linhas
-        root.addView(bandA, Ui.vweight(1f));
-
-        // ---- faixa B: DESDE A PARTIDA em largura total
-        since = new br.os308.shell.widget.SinceStartCard(ui, new br.os308.shell.widget.SinceStartCard.Actions() {
-            @Override public void toggleUnit() {
-                host.prefs().putBool(KEY_SINCE_L100, !host.prefs().getBool(KEY_SINCE_L100, false));
-                sinceAtMono = 0;
-                VehicleSnapshot s = VehicleApi.get().last();
-                if (s != null) onVehicle(s);
-            }
-            // ENTRADA PARA "Viagens e Custos" (tela UI02, chave "tripcost"): 1 toque a partir da Home
-            @Override public void openDetails() { host.show("tripcost"); }
-        });
-        root.addView(since.view, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
-
-        // ---- faixa C: serviços lado a lado (Navegação | Mídia | Android Auto)
-        LinearLayout svc = ui.row();
-        svc.setGravity(Gravity.NO_GRAVITY);
-        servicesRow = svc;
-        cards = svc;
-        navCardView = navPanelV2();
-        svc.addView(navCardView, Ui.weight(wNav));
-        music = new MusicCard(ui, false, true);
-        music.view.setPadding(music.view.getPaddingLeft(), ui.dp(8), music.view.getPaddingRight(), ui.dp(8));
-        svc.addView(music.view, ui.margins(Ui.weight(wMedia), 8, 0, 0, 0));
-        svc.addView(autoCard(), ui.margins(Ui.weight(wAa), 8, 0, 0, 0));
-        root.addView(svc, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(V2_SERVICES_DP)), 0, 8, 0, 0));
-        return root;
-    }
-
-    /** Foto do 308 (hero secundário) com o cumprimento por cima do canto livre, e a linha de aberturas/faróis ABAIXO da foto (nunca sobre ela). */
-    private View heroColumnV2(ThemeSpec th) {
-        LinearLayout col = ui.col();
-        FrameLayout stage = new FrameLayout(ui.ctx());
-        android.graphics.drawable.GradientDrawable aura = new android.graphics.drawable.GradientDrawable();   // vinheta: halo azul suave atrás do carro (um drawable, sem sombra)
-        aura.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        aura.setGradientRadius(ui.dp(72));   // <= meia altura da palco: o halo some antes da borda (nenhum retângulo visível)
-        aura.setGradientCenter(0.5f, 0.55f);
-        aura.setColors(new int[] {Palette.withAlpha(ui.p.glow, (int) (0x0C + 0x28 * ui.p.glowK)), Palette.withAlpha(ui.p.glow, 0)});
-        stage.setBackground(aura);
-        hero = new CarHero(ui.ctx(), ui.p, th);
-        hero.setInsets(ui.dp(8), ui.dp(100));
-        FrameLayout.LayoutParams hlp = Ui.fill();
-        hlp.leftMargin = ui.dp(12);   // desloca a foto para a direita do cumprimento (o canto livre da foto é o de cima à esquerda)
-        stage.addView(hero, hlp);
-        greet = ui.text(th.text("home_title"), 17, ui.p.textDim, true);
-        greet.setSingleLine(true);
-        greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp: abre Perfis
-        greet.setGravity(Gravity.CENTER_VERTICAL);
-        greet.setOnClickListener(v -> host.show("profiles"));
-        stage.addView(greet, new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.TOP | Gravity.START));
-        col.addView(stage, Ui.vweight(1f));
-        // aberturas e faróis: estado real das portas, toque abre o Carro
-        LinearLayout aw = ui.row();
-        aw.setBackground(ui.cardBg(ui.p.surface));
-        aw.setPadding(ui.dp(16), ui.dp(8), ui.dp(12), ui.dp(8));
-        aw.setMinimumHeight(ui.dp(56));
-        aw.setGravity(Gravity.CENTER_VERTICAL);
-        aw.setClickable(true);
-        aw.setOnClickListener(v -> host.show("trip"));
-        LinearLayout at = ui.col();
-        at.setGravity(Gravity.CENTER_VERTICAL);
-        alert = ui.text("", 16, ui.p.warn, true);
-        alert.setMaxLines(2);   // sonda vc42: coluna da foto (0,26) cortava "Aberturas fechadas" em 1 linha
-        alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        at.addView(alert, ui.matchW());
-        alertSub = ui.label("");
-        alertSub.setMaxLines(2);   // piso 14 sp; 2 linhas porque o texto de ressalva é composto (cortar o fim, nunca o estado)
-        alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        noHyphen(alert);
-        noHyphen(alertSub);
-        at.addView(alertSub, ui.matchW());
-        aw.addView(at, Ui.weight(1f));
-        lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);
-        lightsChip.setTextSize(14);
-        lightsChip.setMaxLines(2);              // "Faróis ligados (provável)" quebra em 2 linhas em vez de roubar a largura do texto
-        lightsChip.setMaxWidth(ui.dp(120));
-        lightsChip.setGravity(Gravity.CENTER);
-        noHyphen(lightsChip);
-        lightsTone = null;
-        aw.addView(lightsChip, ui.margins(ui.wrap(), 6, 0, 0, 0));
-        col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
-        return col;
-    }
-
-    /** Velocímetro: arco com brilho + o maior número da tela; autonomia e arrefecimento ao lado, cada um com valor e 1 linha de legenda. */
-    private View speedColumnV2() {
-        LinearLayout row = ui.row();
-        row.setBackground(ui.cardBg(ui.p.surface));
-        row.setPadding(ui.dp(8), ui.dp(8), ui.dp(16), ui.dp(8));
-        FrameLayout gauge = new FrameLayout(ui.ctx());
-        arc = new SpeedArcView(ui.ctx(), Palette.withAlpha(ui.p.text, 0x22), ui.p.accent, Palette.withAlpha(ui.p.glow, (int) (0x14 + 0x50 * ui.p.glowK)), ui.dp(10));
-        gauge.addView(arc, Ui.fill());
-        LinearLayout num = ui.col();
-        num.setGravity(Gravity.CENTER_HORIZONTAL);
-        mv[0] = ui.text("—", 72, ui.p.text, true);
-        mv[0].setSingleLine(true);
-        num.addView(mv[0]);
-        num.addView(ui.text(HeroMetrics.unit("speed"), 16, ui.p.textDim, false));   // unidade abaixo do número: 3 dígitos cabem dentro do anel
-        mt[0] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 13, ui.p.textDim, false);
-        mt[0].setGravity(Gravity.CENTER_HORIZONTAL);
-        mt[0].setMaxLines(1);
-        mt[0].setEllipsize(android.text.TextUtils.TruncateAt.END);
-        num.addView(mt[0], ui.margins(ui.matchW(), 0, 4, 0, 0));
-        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.CENTER);
-        np.topMargin = ui.dp(8);
-        gauge.addView(num, np);
-        row.addView(gauge, Ui.weight(1f));
-        LinearLayout side = ui.col();
-        side.setGravity(Gravity.CENTER_VERTICAL);
-        side.addView(metricBoxV2(1, 32), ui.matchW());
-        side.addView(metricBoxV2(2, 32), ui.margins(ui.matchW(), 0, 16, 0, 0));
-        row.addView(side, ui.margins(Ui.weight(1f), 8, 0, 0, 0));
-        return row;
-    }
-
-    /** Painel ECO: folha (forma = estado) + estado + número + motivo + origem; toque abre Viagens e Custos. */
-    private View ecoPanelV2() {
-        LinearLayout c = ui.card();
-        c.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        c.setClickable(true);
-        c.setOnClickListener(v -> host.show("tripcost"));
-        TextView head = ui.text("ECO · nesta viagem", 14, ui.p.textDim, true);
-        head.setSingleLine(true);
-        c.addView(head, ui.matchW());
-        LinearLayout row = ui.row();
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, Palette.over(ui.p.surface, ui.p.bgBottom));
-        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));   // disco na cor do estado: card aguardando não fica vazio
-        LinearLayout t = ui.col();
-        t.setPadding(ui.dp(8), 0, 0, 0);
-        ecoState = ui.text("AGUARDANDO DADOS", 16, ui.p.textDim, true);
-        ecoState.setMaxLines(2);
-        ecoState.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.addView(ecoState, ui.matchW());
-        ecoNumber = ui.text("—", 36, ui.p.text, true);
-        ecoNumber.setSingleLine(true);
-        t.addView(ecoNumber, ui.matchW());
-        row.addView(t, Ui.weight(1f));
-        c.addView(row, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        ecoReason = ui.text("", 14, ui.p.text, false);
-        ecoReason.setMaxLines(2);
-        ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        ecoOrigin = ui.text("", 13, ui.p.textDim, false);   // microlegenda de origem/referência (13 sp); 2 linhas porque termina em qualificadores de honestidade ("estimado", "confiança baixa") que a elipse não pode cortar
-        ecoOrigin.setMaxLines(2);
-        noHyphen(ecoOrigin);
-        ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        ecoOrigin.setGravity(Gravity.BOTTOM);   // ocupa o resto da altura e fica colada na base do painel (sem View espaçadora)
-        c.addView(ecoOrigin, ui.margins(Ui.vweight(1f), 0, 4, 0, 0));
-        ecoPanel = c;
+        metricIds = new String[] {"speed", "range"};
+        v3 = new CockpitV3Layout(ui, th, new CockpitV3Layout.Nav() {
+            @Override public void profiles() { host.show("profiles"); }
+            @Override public void car() { host.show("trip"); }
+            @Override public void tripCost() { host.show("tripcost"); }
+        }, aaActions());
+        mv[0] = v3.speedNum;
+        mt[0] = v3.speedTag;
+        mv[1] = v3.rangeNum;
+        legendLabel[1] = v2Label("range");
+        mt[1] = v3.rangeLegend;
+        Ui.setTextIfChanged(mt[1], legend(1, br.os308.shell.vehicle.HeroProvenance.NONE));
+        arc = v3.arc;
+        ecoLeaf = v3.ecoLeaf;
+        ecoHeadline = v3.ecoHeadline;
+        ecoOrigin = v3.ecoOrigin;
+        ecoPanel = v3.ecoPanel;
+        greet = v3.stage.greet;
+        alert = v3.stage.alert;
+        alertSub = v3.stage.alertSub;
+        lightsChip = v3.stage.lightsChip;
+        lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
+        hero = v3.stage.hero();
+        aaCard = v3.aaCard;
+        cards = v3.root;   // entrada em cascata das 3 colunas (modo condução: sem animação)
         bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(null, null, false));
-        return c;
+        return v3.root;
     }
 
-    /** Navegação: "Para onde vamos?" (mapa offline) + Abrir mapas e 1 atalho configurado. Casa/Trabalho: não existem favoritos no app (pendência). */
-    private View navPanelV2() {
-        LinearLayout c = ui.col();
-        c.setBackground(ui.cardBg(ui.p.surface));
-        c.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
-        c.setGravity(Gravity.CENTER_VERTICAL);
-        TextView cta = ui.text("Para onde vamos?", 18, ui.p.accentText, true);
-        cta.setGravity(Gravity.CENTER);
-        cta.setBackground(ui.round(ui.p.accent, 26));
-        cta.setClickable(true);
-        cta.setOnClickListener(v -> host.show("nav"));
-        cta.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.p.accentText), null, null, null);
-        cta.setCompoundDrawablePadding(ui.dp(8));
-        cta.setPadding(ui.dp(14), 0, ui.dp(14), 0);
-        c.addView(cta, new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(52)));
-        strip = ui.row();
-        c.addView(strip, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ui.dp(48)), 0, 8, 0, 0));
-        refreshShortcuts();
-        return c;
-    }
+    /** Menu de demonstração ativo (só flavor eval): mídia, viagem e referência ECO SIMULADAS em memória; fora dele tudo é real. */
+    private static boolean demo() { return BuildConfig.SIM_PANEL && br.os308.shell.core.DemoState.active(); }
 
-    /** UI01 + ECO: DESDE A PARTIDA a partir de TripStats.current (viagem aberta do gravador; nunca Trip A/B OEM). Throttle de 1 s; sem preço padrão. */
-    private void bindSinceStart(br.os308.shell.vehicle.BoardModel board, br.os308.shell.vehicle.MyTrip cur, boolean simulated) {
-        if (since == null) return;
+    /** Demonstração com movimento leve (DemoState.lightMotion) ou "efeitos leves" do usuário: nada anima na Home. */
+    private boolean lightMotion() { return br.os308.shell.core.Motion.light() || (demo() && br.os308.shell.core.DemoState.lightMotion()); }
+
+    /** "Minha viagem" + ECO (1 Hz): o gravador (MyTripRecorder) é o mesmo da tela Viagens; ECO = EcoWeekly.evaluate com a referência semanal. */
+    private void bindTripNow(br.os308.shell.vehicle.BoardModel board, br.os308.shell.vehicle.MyTrip cur, boolean simulated) {
+        if (v3 == null) return;
         long mono = android.os.SystemClock.elapsedRealtime();
-        if (sinceAtMono != 0 && mono - sinceAtMono < 1000) return;
-        sinceAtMono = mono;
+        if (tripNowAtMono != 0 && mono - tripNowAtMono < 1000) return;
+        tripNowAtMono = mono;
+        // demonstração: viagem aberta SIMULADA (DemoTripState, só memória) no lugar do gravador; a referência entra em bindEco
+        br.os308.shell.vehicle.MyTrip demoTrip = demo() ? br.os308.shell.vehicle.DemoTripState.openTrip() : null;
+        if (demoTrip != null) { cur = demoTrip; simulated = true; }
         int ver = br.os308.shell.vehicle.CalibrationLedger.version(host.prefs());
         if (ver != ledgerVer) { ledger = br.os308.shell.vehicle.CalibrationLedger.entries(host.prefs()); ledgerVer = ver; }
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         long age = sp.value != null && sp.ageMs >= 0 ? sp.ageMs : -1;   // sem leitura de velocidade = frescor desconhecido (vencido), nunca "agora"
-        br.os308.shell.vehicle.TripStats.Current tc = br.os308.shell.vehicle.TripStats.current(cur, age, ledger);
-        since.bind(tc, host.prefs().getBool(KEY_SINCE_L100, false));
-        bindEco(tc, simulated, mono);
+        v3.bindTrip(tripNow.model(cur, age, host.prefs(), br.os308.shell.vehicle.MyTripService.get().repo(),
+                HeroMetrics.rangePresenter(board, mono), simulated, System.currentTimeMillis()));
+        bindEco(tripNow.lastCurrent(), simulated, mono);
     }
 
     /** ECO: EcoWeekly.evaluate (referência = a da tela de 7 dias) -> apresentador puro -> views (texto só se mudou). */
     private void bindEco(br.os308.shell.vehicle.TripStats.Current tc, boolean simulated, long mono) {
         if (ecoLeaf == null) return;
-        refreshBaseline(simulated);
-        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(ecoDisplay.update(br.os308.shell.vehicle.EcoWeekly.evaluate(tc, baseline, simulated)), tc, simulated));
+        br.os308.shell.vehicle.DailyEconomy.WeekRef demoRef = demo() ? br.os308.shell.vehicle.DemoTripState.weekRef() : null;
+        if (demoRef != null != ecoDemoWas) { ecoDemoWas = demoRef != null; ecoDisplay.reset(); }   // trocou de mundo: zera a histerese
+        if (demoRef == null) refreshBaseline(simulated);   // referência real intacta: a demonstração nunca a sobrescreve
+        bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(
+                ecoDisplay.update(br.os308.shell.vehicle.EcoWeekly.evaluate(tc, demoRef != null ? demoRef : baseline, simulated)), tc, simulated));
     }
 
+    /** Aplica um modelo ECO: folha (forma = estado, a cor nunca é o único canal), texto grande (headline) e 1 linha de origem. */
     private void bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.Model m) {
         int color;
         switch (m.tone) {
@@ -504,18 +329,11 @@ public final class HomeScreen extends Screen {
             case WARN: color = ui.p.warn; break;
             default: color = ui.p.textDim; break;   // neutro: sem referência, aguardando ou confiança baixa (nunca verde)
         }
-        ecoLeaf.set(EcoLeafView.Mode.valueOf(m.shape.name()), color);
-        Ui.setTextIfChanged(ecoState, m.state);
-        ecoState.setTextColor(color);
-        Ui.setTextIfChanged(ecoNumber, m.number);
-        Ui.setTextIfChanged(ecoReason, m.reason);
-        // AA ao vivo esconde a linha do motivo (applyAaWeights): sem número, o motivo ("faltam 0,7 km ou 1 min") sobe para a linha
-        // de origem, senão o card fica só "AGUARDANDO VIAGEM —" e parece quebrado (campo 2026-12-11).
-        boolean reasonHidden = ecoReason.getVisibility() != View.VISIBLE;
-        boolean noNumber = m.number == null || m.number.length() == 0 || "—".equals(m.number);
-        String origin = reasonHidden && noNumber && m.reason != null && m.reason.length() > 0
-                ? m.reason + (m.origin == null || m.origin.length() == 0 ? "" : " · " + m.origin) : m.origin;
-        Ui.setTextIfChanged(ecoOrigin, origin);
+        ecoLeaf.set(EcoLeafView.Mode.valueOf(m.shape.name()), color, m.valueKey);
+        ecoStateName = m.state;
+        Ui.setTextIfChanged(ecoHeadline, m.headline);
+        if (!ecoColorSet || ecoColor != color) { ecoColor = color; ecoColorSet = true; ecoHeadline.setTextColor(color); }
+        Ui.setTextIfChanged(ecoOrigin, m.origin);
         ecoPanel.setContentDescription(m.description);
     }
 
@@ -582,6 +400,7 @@ public final class HomeScreen extends Screen {
             new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000), new br.os308.shell.widget.LiveDebounce(2000, 1000)};
     private final String[] heroLast = new String[MAXM];
     private final String[] heroTagLast = new String[MAXM];
+    private boolean speedShown;   // o número de velocidade exibido não é "—"
 
     /** "Minha viagem" na Home (emulador aprovado 2026-12-06): estado, km, duração e Detalhes (abre Carro > Viagens > Viagem atual). */
     private View tripCard() {
@@ -651,12 +470,16 @@ public final class HomeScreen extends Screen {
      * do motor embutido; o cartão abre a tela Auto do 308 OS). Com sessão (minimizada): navegação, mídia e Dividir/Abrir.
      */
     private View autoCard() {
-        aaCard = new br.os308.shell.widget.AaHomeCard(ui, new br.os308.shell.widget.AaHomeCard.Actions() {
+        aaCard = new br.os308.shell.widget.AaHomeCard(ui, aaActions());
+        return aaCard.view();
+    }
+
+    private br.os308.shell.widget.AaHomeCard.Actions aaActions() {
+        return new br.os308.shell.widget.AaHomeCard.Actions() {
             @Override public void openAuto() { host.show("auto"); }
             @Override public void split() { host.setAaMode(br.os308.shell.projection.AaMode.SPLIT); }
             @Override public void open() { host.setAaMode(br.os308.shell.projection.AaMode.FULL); }
-        });
-        return aaCard.view();
+        };
     }
 
     /**
@@ -664,22 +487,7 @@ public final class HomeScreen extends Screen {
      * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
      */
     private void applyAaWeights(boolean live) {
-        if (v2) {   // faixa de serviços horizontal: AA ao vivo ganha altura e a faixa inteira; Navegação e Mídia somem (como no Clássico)
-            android.view.ViewGroup.LayoutParams lp = servicesRow.getLayoutParams();
-            int h = ui.dp(live ? V2_SERVICES_AA_LIVE_DP : V2_SERVICES_DP);
-            if (lp.height != h) {
-                lp.height = h;
-                servicesRow.setLayoutParams(lp);
-                ui.scaleText(mv[0], live ? 56 : 72);   // faixa A encolhe (~172 dp): 3 dígitos a 72 sp invadiriam o anel; só troca quando a altura muda
-            }
-            navCardView.setVisibility(live ? View.GONE : View.VISIBLE);
-            music.view.setVisibility(live ? View.GONE : View.VISIBLE);
-            ecoReason.setVisibility(live ? View.GONE : View.VISIBLE);   // altura da faixa A encolhe: o motivo some, estado/número/origem ficam
-            // AA inativo (sem sessão): o cartão encolhe e Navegação/Mídia ficam com a largura; sem "buraco" de um terço da faixa
-            setWeight(aaCard.view(), live ? 1f : wAa);
-            return;
-        }
-        setWeight(aaCard.view(), live ? (v2 ? 1f : 1.7f) : wAa);
+        setWeight(aaCard.view(), live ? 1.7f : wAa);
         if (navCardView != null) { setWeight(navCardView, live ? 0f : wNav); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
         if (music != null) { setWeight(music.view, live ? 0f : wMedia); music.view.setVisibility(live ? View.GONE : View.VISIBLE); }   // AA ao vivo: a mídia já está no cartão do AA (emulador aprovado)
     }
@@ -694,17 +502,10 @@ public final class HomeScreen extends Screen {
 
     /** Recria a faixa de atalhos a partir da preferência (apps desinstalados são ignorados). */
     private void refreshShortcuts() {
+        if (strip == null) return;   // V3 não tem faixa de atalhos
         strip.removeAllViews();
-        int cap = v2 ? 1 : Integer.MAX_VALUE;   // V2 (bloco estreito da faixa de serviços): "Abrir mapas" + o 1º atalho configurado (Ajustes > Atalhos)
+        int cap = Integer.MAX_VALUE;
         int n = 0;
-        if (v2) {
-            TextView maps = ui.button("Abrir mapas", false, v -> host.show("navapps"));
-            ui.scaleText(maps, 15);
-            maps.setMinHeight(ui.dp(48));
-            maps.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-            strip.addView(maps, Ui.weight(1));
-            n = 1;
-        }
         java.util.List<String> ids = host.prefs().shortcuts();
         android.content.pm.PackageManager pm = host.getPackageManager();
         int added = 0;
@@ -721,11 +522,10 @@ public final class HomeScreen extends Screen {
                 go = v -> host.show(target);
             }
             TextView b = ui.button(label, false, go);
-            ui.scaleText(b, label.length() > 9 ? 13 : v2 ? 15 : 16);   // rótulo longo (ex.: Manutenção) cabe sem cortar
+            ui.scaleText(b, label.length() > 9 ? 13 : 16);   // rótulo longo (ex.: Manutenção) cabe sem cortar
             b.setMaxLines(2);
             b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            if (v2) { b.setMinHeight(ui.dp(48)); b.setPadding(ui.dp(2), 0, ui.dp(2), 0); }
-            else b.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
+            b.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
             strip.addView(b, ui.margins(Ui.weight(1), n == 0 ? 0 : 8, 0, 0, 0));
             n++;
             added++;
@@ -740,7 +540,7 @@ public final class HomeScreen extends Screen {
         aaCard.setNotice(host.aaBlockNote());   // AA-01: motivo visível do bloqueio por ré/suspensão
         aaCard.refresh(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
-        applyAaWeights(aaCard.liveShown());
+        if (v3 == null) applyAaWeights(aaCard.liveShown());   // V3: espaço do AA PERMANENTE (nada muda de tamanho quando o telefone conecta)
     }
 
     private void applyLogo() {
@@ -753,13 +553,18 @@ public final class HomeScreen extends Screen {
 
     @Override
     public void onShow() {
-        music.attach();
+        if (music != null) music.attach();
         refreshShortcuts();
         hero.onShow();
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
         if (!host.driveActive()) Motion.cascade(cards, ui.dp(22));   // modo condução: sem animação de entrada
         shown = true;
         ecoDisplay.reset();
+        if (v3 != null) {   // mini-player e demonstração: ganchos de primeiro plano do AaHomeCard
+            aaCard.setForeground(true);
+            if (BuildConfig.SIM_PANEL) br.os308.shell.core.DemoState.addListener(demoListener);
+            aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);
+        }
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
         if (watched != null) { watched.addListener(aaListener); watched.addInfoListener(infoTick); }   // cartão acompanha estado, mídia e navegação; removidos em onHide
@@ -770,12 +575,18 @@ public final class HomeScreen extends Screen {
 
     @Override
     public void onHide() {
-        music.detach();
+        if (music != null) music.detach();
         hero.onHide();
         Motion.reset(hero);
         if (floor != null) floor.setSpeed(null);
         if (arc != null) arc.setSpeed(null);
-        sinceAtMono = 0;
+        tripNowAtMono = 0;
+        if (v3 != null) {   // nada anima fora de primeiro plano
+            aaCard.setForeground(false);
+            br.os308.shell.core.DemoState.removeListener(demoListener);
+            uiHandler.removeCallbacks(demoApply);
+            v3.stage.settle();
+        }
         UsbPresence.get(host).detach(usbListener);
         shown = false;
         uiHandler.removeCallbacks(autoStateTick);
@@ -817,16 +628,21 @@ public final class HomeScreen extends Screen {
                 else if (heroLast[i] != null) { hv = heroLast[i]; held = true; }
             }
             Ui.setTextIfChanged(mv[i], hv);
+            if (i == 0) speedShown = !"—".equals(hv);
             String shownTag = held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag;
             Ui.setTextIfChanged(mt[i], v2 ? (i == 0 ? compactTag(shownTag) : legend(i, compactTag(shownTag))) : shownTag);
         }
         bindTripCard(cur, rec);
-        bindSinceStart(board, cur, s.simulated);
+        bindTripNow(board, cur, s.simulated);
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         boolean spLive = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
         Float spf = spLive ? Float.valueOf(sp.value.floatValue()) : null;
         if (floor != null) floor.setSpeed(spf);
-        if (arc != null) arc.setSpeed(spf);
+        if (arc != null) {   // ao vivo: arco amortecido; vencido mas ainda exibido: congela esmaecido; sem leitura nenhuma: só a trilha (nunca "zero")
+            if (spLive) arc.setSpeed(spf);
+            else if (speedShown && arc.step() >= 0) arc.setStale(true);
+            else arc.setSpeed(null);
+        }
         VehicleBodyState body = VehicleBodyState.fromSnapshot(bs);
         if (miniCar != null) miniCar.setBodyState(body);
         LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));
@@ -841,6 +657,10 @@ public final class HomeScreen extends Screen {
         int cut = health.indexOf(10);   // primeira linha do resumo de saúde dos dados
         String h1 = shortHealth(cut < 0 ? health : health.substring(0, cut));
         int open = body.openMask();
+        if (v3 != null) {   // palco do carro: só uma MUDANÇA REAL de abertura/luz anima (valor desconhecido nunca vira "fechado")
+            int key = open | body.unknownMask() << 8 | (lc.tone.ordinal() + 1) << 16;
+            v3.stage.applyState(key, open != 0, shown && !lightMotion());
+        }
         if (open != 0) {                   // aberturas confirmadas por dado válido
             Ui.setTextIfChanged(alert, "⚠ " + VehicleBodyState.title(open));
             alert.setTextColor(spLive && sp.value > 5 ? ui.p.bad : ui.p.warn);
@@ -854,13 +674,9 @@ public final class HomeScreen extends Screen {
             Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
             boolean all = body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK;
-            Ui.setTextIfChanged(alert, v2 ? "Aberturas" : all ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
+            Ui.setTextIfChanged(alert, all ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);
-            if (v2) {   // card estreito ao lado do chip: título + estado curto; o detalhe vai no toque (Carro)
-                Ui.setTextIfChanged(alertSub, all ? "Sem leitura" : "Parte sem leitura");
-            } else {
-                Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
-            }
+            Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }
     }
 

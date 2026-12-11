@@ -1,13 +1,13 @@
 package br.os308.shell.visual;
 
-/** Casos de captura R2 (ECO + Cockpit V2). Só no APK de teste; cada caso roda em processo novo (ver scripts/avd_r2_fixtures.sh). */
+/** Casos de captura R2 (ECO + Cockpit V2 salvo = Home V3 de 3 colunas). Só no APK de teste; cada caso roda em processo novo (ver scripts/avd_r2_fixtures.sh). */
 final class R2Case {
     final String id, screen, trip, sim;
     final boolean night, v2, baseline, week, l100;
     final int select;
-    boolean worst;    // pior caso da Home V2 (R2Fixture.forceHomeWorst)
+    boolean worst;    // pior caso da Home V3 (R2Fixture.forceHomeWorst)
     String tone;      // força o painel ECO num estado (ver R2Fixture.forceEco): PREVIEW de cor/forma, NÃO valida a regra
-    String expectEco; // estado ECO que a regra real (EcoWeekly, mundo simulado) DEVE produzir na Home; verificado em runR2 (gate funcional)
+    String expectEco; // estado ECO (EcoPanelPresenter.Model.state, campo ecoStateName da Home V3) que a regra real (EcoWeekly, mundo simulado) DEVE produzir; o texto grande (headline) tem de ser coerente; verificado em runR2 (gate funcional)
     boolean preview;  // true = só pré-visualização visual (R2-20/21/22): não conta no gate funcional
     String click;     // texto de botão clicado após abrir (sub-aba/página)
     boolean trips;    // injeta viagens sintéticas na tela tripcost (R2Fixture.injectTrips)
