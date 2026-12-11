@@ -1,4 +1,7 @@
 # SESSION_HANDOFF
+## 2026-12-11 17:36 · vc43 INSTALADA (LER PRIMEIRO)
+- 0.14.1-alpha vc43 em /data (vc39 → 43); backup PREPARE em `diagnostics/session_20261211_173620/`. Próximo: validar G3/G5/G6/G7 do Cockpit V3 em campo.
+
 ## 2026-12-11 noite (2) · vc43 Cockpit V3 pronta, NÃO instalada — LER PRIMEIRO
 - APK `backups/apk/43_launcher_9c8a18db690b.apk` (0.14.1-alpha). Instalar com carro parado pelo fluxo PREPARE_UPDATE → `14_deploy_apk.ps1`. Validar G3/G5/G6/G7 em campo (ver topo do Diário no STATUS.md).
 
