@@ -1,4 +1,7 @@
 # SESSION_HANDOFF
+## 2026-12-11 17:43 · vc44 INSTALADA (LER PRIMEIRO)
+- 0.14.2-alpha vc44 = vc43 + fix do velocímetro V3 (2+ dígitos). Próximo: corrigir cortes de `docs/field/VC43_CORTES_TEXTO_20261211.md` (vc45).
+
 ## 2026-12-11 17:36 · vc43 INSTALADA (LER PRIMEIRO)
 - 0.14.1-alpha vc43 em /data (vc39 → 43); backup PREPARE em `diagnostics/session_20261211_173620/`. Próximo: validar G3/G5/G6/G7 do Cockpit V3 em campo.
 

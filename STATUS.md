@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 17:43 · vc44 0.14.2-alpha instalada (fix velocímetro V3)
+- Velocímetro da Início cortava com 2+ dígitos: `speedNum` sem LayoutParams = MATCH_PARENT dentro de pai WRAP_CONTENT; `setText` não pedia relayout e a largura ficava a do 1º texto. Fix: `ui.wrap()` em `CockpitV3Layout`.
+- APK `backups/apk/44_launcher_64aaf38bb2be.apk` (`64aaf38b…`); JVM tests OK; PREPARE (`trip_backup=ok`) + gate exit 0 + `14_deploy_apk.ps1` 43 → 44; HOME ok. Evidências `diagnostics/session_20261211_vc44/`.
+- Cortes de texto das outras telas (`docs/field/VC43_CORTES_TEXTO_20261211.md`) seguem pendentes.
+
 ### 2026-12-11 17:36 · vc43 instalada na central (carro andando, autorizado pelo usuário)
 - Central 10.170.112.34, ROM `7.1-0.8-integrado`, vc39 → **vc43 0.14.1-alpha** (`9c8a18db…`). Usuário autorizou instalar com o carro a ~45 km/h.
 - PREPARE_UPDATE completo (`trip_backup=ok`, 37 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0; `14_deploy_apk.ps1` exit 0. HOME = `br.os308.shell/.MainActivity`, 0 crash. Evidências em `diagnostics/session_20261211_173620/` (fora do Git).
