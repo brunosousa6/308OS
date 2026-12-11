@@ -1,5 +1,7 @@
 package br.os308.shell.screens;
 
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -10,6 +12,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -31,6 +35,7 @@ import br.os308.shell.media.NwdMediaControl;
 import br.os308.shell.media.NwdMediaDecode;
 import br.os308.shell.media.NwdMediaGuard;
 import br.os308.shell.media.NwdMediaOutcome;
+import br.os308.shell.media.NwdReferenceProfile;
 import br.os308.shell.player.LocalPlayer;
 import br.os308.shell.player.PlayerStateMachine;
 import br.os308.shell.player.PlayerTelemetry;
@@ -75,8 +80,13 @@ public final class EqScreen extends Screen implements StudioHost {
     private LinearLayout page;
     private FrameLayout screenRoot;
     private LinearLayout summaryPage;
-    private SourcePane summarySources;
     private TextView summaryLine;
+    // Resumo (Som da central / perfil de referência / DSP avançado)
+    private NwdReferenceProfile profile;
+    private TextView keepChip, refStatus, refNote;
+    private LinearLayout statusInfo;
+    private final TextView[] sumBadge = new TextView[4], sumText = new TextView[4];
+    private final String[] sumKey = new String[4];
     private GraphicPane graphic;
     private ParamPane param;
     private TuningPane tuning;
@@ -115,17 +125,7 @@ public final class EqScreen extends Screen implements StudioHost {
         dsp = DspSettings.get(host);
         working = dsp.config();
         screenRoot = new FrameLayout(ui.ctx());
-        summaryPage = ui.col();
-        summaryPage.addView(ui.title("Som"));
-        summaryLine = ui.text("Verificando fonte de áudio…", 20, ui.p.text, true);
-        summaryPage.addView(summaryLine, ui.margins(ui.matchW(), 0, 8, 0, 8));
-        summaryPage.addView(ui.label("O estado do processamento só aparece como ativo quando o app confirma o caminho de áudio."), ui.margins(ui.matchW(), 0, 0, 0, 12));
-        summarySources = new SourcePane(ui);
-        summaryPage.addView(summarySources.view(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        LinearLayout summaryActions = ui.row();
-        summaryActions.addView(ui.button("Ajustes avançados de som", true, v -> showStudio(true)), Ui.weight(1));
-        summaryActions.addView(ui.button("Som da central", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.margins(Ui.weight(1), 0, 0, 0, 0));
-        summaryPage.addView(summaryActions, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        summaryPage = buildSummary();
         page = ui.col();
         LinearLayout studioNav = ui.row();
         studioNav.addView(ui.button("‹ Voltar ao som", false, v -> showStudio(false)), ui.margins(new LinearLayout.LayoutParams(ui.dp(176), ui.dp(56)), 0, 0, 10, 0));
@@ -198,6 +198,187 @@ public final class EqScreen extends Screen implements StudioHost {
         screenRoot.addView(summaryPage, Ui.fill());
         screenRoot.addView(page, Ui.fill());
         return screenRoot;
+    }
+
+    // ---- Resumo do Som (plano VC42, S1-S5): Som da central (primário) / Meu perfil de referência / DSP avançado
+
+    private LinearLayout buildSummary() {
+        InputStream in = null;
+        try { in = host.getAssets().open(NwdReferenceProfile.ASSET); } catch (IOException | RuntimeException ignored) { }
+        profile = NwdReferenceProfile.load(in);   // null = ausente/inválido: a seção avisa, nada quebra
+
+        LinearLayout pg = ui.col();
+        pg.addView(ui.title("Som"));
+
+        // 1) primário: o ajuste nativo da central (app NWD)
+        LinearLayout primary = ui.card();
+        LinearLayout prow = ui.row();
+        TextView nwdBtn = ui.button("Som da central (NWD)", true, v -> Apps.launch(host, Apps.NWD_AUDIO));
+        prow.addView(nwdBtn, new LinearLayout.LayoutParams(ui.dp(300), ui.dp(72)));
+        statusInfo = ui.col();
+        statusInfo.addView(ui.text("Ajuste principal: equalizador, balanço e fader no app NWD da central. "
+                + "Rádio FM e Bluetooth passam só por esta rota.", 15, ui.p.text, false), ui.matchW());
+        LinearLayout srow = ui.row();
+        keepChip = ui.chip(AudioPolicy.KEEP_CURRENT, ui.p.accentText, ui.p.accent);
+        keepChip.setVisibility(View.GONE);
+        srow.addView(keepChip, ui.margins(ui.wrap(), 0, 0, 10, 0));
+        refStatus = ui.text(AudioPolicy.REFERENCE_STATUS, 16, ui.p.accent, true);
+        srow.addView(refStatus, ui.wrap());
+        statusInfo.addView(srow, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        refNote = ui.text("", 12, ui.p.textDim, false);
+        statusInfo.addView(refNote, ui.margins(ui.matchW(), 0, 3, 0, 0));
+        prow.addView(statusInfo, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 18, 0, 0, 0));
+        primary.addView(prow, ui.matchW());
+        pg.addView(primary, ui.margins(ui.matchW(), 0, 6, 0, 8));
+
+        // 2) perfil de referência (esquerda) e 3) DSP avançado (direita), cada um rolável
+        LinearLayout lower = ui.row();
+        lower.setGravity(Gravity.NO_GRAVITY);
+        ScrollView refScroll = new ScrollView(ui.ctx());
+        refScroll.addView(buildReferenceCard());
+        lower.addView(refScroll, ui.margins(Ui.weight(1.15f), 0, 0, 10, 0));
+        ScrollView dspScroll = new ScrollView(ui.ctx());
+        dspScroll.addView(buildDspCard());
+        lower.addView(dspScroll, Ui.weight(1f));
+        pg.addView(lower, Ui.vweight(1));
+        return pg;
+    }
+
+    /** Perfil do usuário: curva dos 31 pontos e recomendações como ORIENTAÇÃO manual; nada é enviado à central. */
+    private LinearLayout buildReferenceCard() {
+        LinearLayout c = ui.card();
+        c.addView(ui.text("Meu perfil de referência", 19, ui.p.text, true), ui.matchW());
+        if (profile == null) {
+            c.addView(ui.text("Perfil de referência indisponível (arquivo ausente ou inválido). Nada é enviado à central.",
+                    14, ui.p.warn, false), ui.margins(ui.matchW(), 0, 6, 0, 0));
+            return c;
+        }
+        c.addView(ui.text(profile.name(), 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        c.addView(ui.text("Orientação para configurar MANUALMENTE no app NWD. Não é preset nativo validado e o 308 OS não a aplica sozinho.",
+                13, ui.p.warn, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
+        c.addView(new RefCurveView(ui.ctx(), profile, ui.p.accent, ui.p.warn, ui.p.line, ui.p.textDim, ui.dp(11), ui.dp(2)),
+                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(110)));
+        c.addView(ui.text(profile.bandCount() + " pontos (Hz, dB):", 12, ui.p.textDim, true), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        c.addView(ui.text(profile.bandsList(6), 12, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
+        c.addView(ui.text("Configurar no app NWD:", 14, ui.p.text, true), ui.matchW());
+        for (String line : profile.recommendationLines()) c.addView(ui.text("• " + line, 14, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        c.addView(ui.text("Ajuste físico do amplificador:", 14, ui.p.warn, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        for (String line : profile.hardwareLines()) c.addView(ui.text("• " + line, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        return c;
+    }
+
+    /** DSP do 308 OS: seção secundária, só para as fontes que o motor próprio realmente cobre. */
+    private LinearLayout buildDspCard() {
+        LinearLayout c = ui.card();
+        c.addView(ui.text("DSP avançado", 19, ui.p.text, true), ui.matchW());
+        c.addView(ui.text(AudioPolicy.DSP_SCOPE, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 6));
+        summaryLine = ui.text("Verificando fonte de áudio…", 15, ui.p.text, true);
+        c.addView(summaryLine, ui.margins(ui.matchW(), 0, 0, 0, 6));
+        SourceStatus.Source[] src = SourceStatus.Source.values();
+        for (int i = 0; i < src.length && i < sumBadge.length; i++) {
+            LinearLayout head = ui.row();
+            head.addView(ui.text(src[i].label, 14, ui.p.text, true), Ui.weight(1));
+            sumBadge[i] = ui.text("", 12, ui.p.text, true);
+            sumBadge[i].setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
+            head.addView(sumBadge[i], ui.wrap());
+            c.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(24)));
+            sumText[i] = ui.text("", 12, ui.p.textDim, false);
+            sumText[i].setMaxLines(2);
+            sumText[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            c.addView(sumText[i], ui.margins(ui.matchW(), 0, 0, 0, 4));
+        }
+        c.addView(ui.button("Abrir Audio Studio (DSP)", false, v -> showStudio(true)), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        return c;
+    }
+
+    /** Quais fontes passam pelo DSP AGORA (prova de caminho do SourceStatus); nada é inferido além disso. */
+    private static String processedNow(SourceStatus[] all) {
+        StringBuilder b = new StringBuilder();
+        for (SourceStatus s : all) {
+            if (s == null || s.level != SourceStatus.Level.ACTIVE || !s.inUse) continue;
+            b.append(b.length() == 0 ? "" : ", ").append(s.source.label);
+        }
+        return b.length() == 0 ? "Nenhuma fonte passa pelo DSP agora" : "Processada pelo DSP agora: " + b;
+    }
+
+    /** Atualiza as linhas por fonte (4 Hz); só mexe nas views que mudaram. */
+    private void updateSummaryRows(SourceStatus[] all) {
+        for (int i = 0; i < sumBadge.length && i < all.length; i++) {
+            SourceStatus s = all[i];
+            if (sumBadge[i] == null || s == null) continue;
+            String key = s.level + "|" + s.inUse + "|" + s.text;
+            if (key.equals(sumKey[i])) continue;
+            sumKey[i] = key;
+            boolean quiet = s.level == SourceStatus.Level.NONE || s.level == SourceStatus.Level.IDLE;
+            int color = s.level == SourceStatus.Level.ACTIVE ? ui.p.ok : quiet ? ui.p.surface2 : ui.p.warn;
+            sumBadge[i].setText(s.inUse ? s.badge() + " · EM USO" : s.badge());
+            sumBadge[i].setTextColor(quiet ? ui.p.text : ui.p.accentText);
+            sumBadge[i].setBackground(ui.round(color, 20));
+            sumText[i].setText(s.text);
+        }
+    }
+
+    /** Estado do ajuste nativo: com referência salva por este app o padrão é manter o ajuste atual (sem reset). */
+    private void refreshSummaryStatus() {
+        if (refStatus == null) return;
+        boolean saved = nwdControl != null && nwdControl.hasEqBaseline();
+        keepChip.setVisibility(saved ? View.VISIBLE : View.GONE);
+        statusInfo.setContentDescription(AudioPolicy.referenceStatus(saved));
+        Ui.setTextIfChanged(refNote, saved
+                ? referenceText() + " O 308 OS não redefine o ajuste da central."
+                : "O 308 OS não lê de volta o ajuste da central: não confirma o que está valendo. Configure no app NWD.");
+    }
+
+    /** Curva de referência (31 pontos) em barras: Paint/Rect pré-alocados, nada é criado em onDraw. */
+    private static final class RefCurveView extends View {
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG), axisPaint = new Paint(), txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int boost, cut;
+        private final float labelH;
+        private final double[] db;
+        private final String[] hzLbl;
+        private final String topLbl, botLbl;
+        private final double scale;
+
+        RefCurveView(android.content.Context ctx, NwdReferenceProfile p, int boost, int cut, int axis, int text, int textPx, int axisPx) {
+            super(ctx);
+            this.boost = boost; this.cut = cut;
+            int n = p.bandCount();
+            db = new double[n];
+            hzLbl = new String[n];
+            double maxAbs = 0;
+            for (int i = 0; i < n; i++) {
+                db[i] = p.db(i);
+                hzLbl[i] = NwdReferenceProfile.hzLabel(p.hz(i));
+                maxAbs = Math.max(maxAbs, Math.abs(db[i]));
+            }
+            scale = Math.max(6, Math.ceil(maxAbs / 2) * 2);
+            topLbl = NwdReferenceProfile.dbLabel(scale) + " dB";
+            botLbl = NwdReferenceProfile.dbLabel(-scale) + " dB";
+            axisPaint.setColor(axis);
+            axisPaint.setStrokeWidth(axisPx);
+            txtPaint.setColor(text);
+            txtPaint.setTextSize(textPx);
+            labelH = textPx * 1.5f;
+            setContentDescription("Curva de referência com " + n + " pontos, de " + hzLbl[0] + " Hz a " + hzLbl[n - 1] + " Hz");
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight(), n = db.length;
+            float top = 2, bottom = h - labelH, mid = (top + bottom) / 2, half = (bottom - top) / 2;
+            float slot = w / (float) n, bw = slot * 0.62f;
+            c.drawLine(0, mid, w, mid, axisPaint);
+            txtPaint.setTextAlign(Paint.Align.LEFT);
+            c.drawText(topLbl, 2, top + txtPaint.getTextSize(), txtPaint);
+            c.drawText(botLbl, 2, bottom - 3, txtPaint);
+            txtPaint.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < n; i++) {
+                float x = i * slot + (slot - bw) / 2, len = (float) (db[i] / scale) * half;
+                barPaint.setColor(db[i] >= 0 ? boost : cut);
+                if (len >= 0) c.drawRect(x, mid - Math.max(len, 2), x + bw, mid, barPaint);
+                else c.drawRect(x, mid, x + bw, mid - len, barPaint);
+                if (i % 5 == 0) c.drawText(hzLbl[i], x + bw / 2, h - 2, txtPaint);
+            }
+        }
     }
 
     private void showStudio(boolean visible) {
@@ -372,8 +553,8 @@ public final class EqScreen extends Screen implements StudioHost {
         lastSources = all;
         String sum = SourceStatus.summary(all);
         if (!sum.equals(lastSrcText)) { lastSrcText = sum; srcLine.setText(sum); }
-        if (summaryLine != null) summaryLine.setText(sum);
-        if (summarySources != null) summarySources.update(all);
+        if (summaryLine != null) Ui.setTextIfChanged(summaryLine, processedNow(all));
+        updateSummaryRows(all);
         if (tab == 3) sources.update(all);
 
         // medidor: só mede o que realmente passa pelo DSP
@@ -456,6 +637,7 @@ public final class EqScreen extends Screen implements StudioHost {
             if (o != null && o.isWarn()) { stopSending(); buildNwd(); return; }   // recusado/falhou: relê o Settings e reposiciona os controles (e reexibe o motivo)
             if (o != null && o == nwdControl.last()) showOutcome(o);              // resultado velho não reescreve a nota
             if (refInfo != null) refInfo.setText(referenceText());
+            refreshSummaryStatus();
             // preset nativo: a NWD recarrega agudos/médios/graves; depois da leitura de volta a tela mostra o PUBLICADO, não o local
             if (o != null && o.eqType() == 5 && o.isResolved()) syncFromPublished();
         }
@@ -691,6 +873,7 @@ public final class EqScreen extends Screen implements StudioHost {
         computeExact(working);
         selectTab(tab);
         buildNwd();
+        refreshSummaryStatus();
         nwdControl.addListener(nwdListener);
         main.removeCallbacks(poll);
         main.post(poll);

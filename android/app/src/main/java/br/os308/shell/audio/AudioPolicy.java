@@ -53,6 +53,24 @@ public final class AudioPolicy {
         }
     }
 
+    // ---- Tela Som (plano VC42, S1-S3): textos de honestidade, sem dependência de Android
+
+    /** Rótulo padrão do perfil de referência: orientação manual, sem leitura de volta da central. */
+    public static final String REFERENCE_STATUS = "Perfil de referência — configure no app NWD";
+    /** Padrão quando já existe ajuste nativo salvo: nada é redefinido. */
+    public static final String KEEP_CURRENT = "Manter ajuste atual";
+    /** Escopo do DSP do 308 OS (somente fontes cobertas). */
+    public static final String DSP_SCOPE = "Ajustes avançados 308 OS — DSP só para fontes cobertas (player próprio e Android Auto); "
+            + "rádio FM e Bluetooth nativos não passam por ele";
+
+    /**
+     * Rótulo de estado do ajuste nativo. Não há contrato de leitura de volta que prove a curva ativa na central: o texto
+     * NUNCA diz "Ativo na central". Com referência nativa já salva, o padrão é manter o ajuste atual (sem reset).
+     */
+    public static String referenceStatus(boolean nativeAdjustSaved) {
+        return nativeAdjustSaved ? KEEP_CURRENT + " · " + REFERENCE_STATUS : REFERENCE_STATUS;
+    }
+
     public static String nwdStatus() {
         return "INDISPONÍVEL: sem arm_ctrl_ic = 1 o processador de áudio da central não é controlado pelo ARM (ADR-008). "
                 + "Nada é gravado nem enviado; use o app de áudio NWD.";
