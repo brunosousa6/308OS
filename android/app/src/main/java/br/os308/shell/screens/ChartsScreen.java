@@ -70,7 +70,7 @@ public final class ChartsScreen extends Screen {
         info = ui.text("", 15, ui.p.text, true);
         card.addView(info, ui.margins(ui.matchW(), 0, 6, 0, 0));
         note = ui.label("");
-        note.setTextSize(12);
+        note.setTextSize(13);
         card.addView(note, ui.matchW());
         root.addView(card, Ui.vweight(1));
         return root;

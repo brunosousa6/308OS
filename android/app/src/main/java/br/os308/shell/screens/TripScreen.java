@@ -151,7 +151,7 @@ public final class TripScreen extends Screen {
         for (View p : panels) body.addView(p, Ui.fill());
         data.addView(body, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
         source = ui.label("");
-        source.setTextSize(12);
+        source.setTextSize(13);
         data.addView(source, ui.margins(ui.matchW(), 0, 6, 0, 0));
         root.addView(data, Ui.weight(1.18f));
         selectTab(0);
@@ -192,7 +192,7 @@ public final class TripScreen extends Screen {
         health.setVisibility(View.GONE);
         body.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
         events = ui.label("");
-        events.setTextSize(12);
+        events.setTextSize(13);
         events.setVisibility(View.GONE);
         body.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());

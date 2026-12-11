@@ -52,7 +52,7 @@ public final class BordoScreen extends Screen {
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 12, 0, 0, 0));
         source = ui.label("");
-        source.setTextSize(13);
+        source.setTextSize(14);
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 12, 0, 0, 0));
@@ -117,7 +117,7 @@ public final class BordoScreen extends Screen {
         u.setPadding(ui.dp(6), 0, 0, ui.dp(8));
         av.addView(u);
         avg.addView(av);
-        avgOrigin = ui.text("", 12, ui.p.accent, true);
+        avgOrigin = ui.text("", 13, ui.p.accent, true);
         avg.addView(avgOrigin);
         top.addView(avg, Ui.weight(1));
 
@@ -129,7 +129,7 @@ public final class BordoScreen extends Screen {
         instValue = ui.text("—", 28, ui.p.text, true);
         instValue.setGravity(Gravity.END);
         inst.addView(instValue, ui.matchW());
-        instOrigin = ui.text("", 12, ui.p.accent, true);
+        instOrigin = ui.text("", 13, ui.p.accent, true);
         instOrigin.setGravity(Gravity.END);
         inst.addView(instOrigin, ui.matchW());
         top.addView(inst, Ui.weight(1));
@@ -139,10 +139,10 @@ public final class BordoScreen extends Screen {
         card.addView(bar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(12)), 0, 2, 0, 0));   // C10: 18 -> 12 dp; a escala (0 / 30 km/L) deixava de ser cortada pela borda do cartão
         LinearLayout scale = ui.row();
         TextView s0 = ui.label("0");
-        s0.setTextSize(11);
+        s0.setTextSize(13);
         scale.addView(s0, Ui.weight(1));
         TextView s1 = ui.label((int) ConsumptionBar.MAX + " km/L  ·  traço = média");
-        s1.setTextSize(11);
+        s1.setTextSize(13);
         s1.setGravity(Gravity.END);
         scale.addView(s1, Ui.weight(1));
         card.addView(scale, ui.matchW());

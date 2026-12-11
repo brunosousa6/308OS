@@ -22,7 +22,7 @@ final class DailyConsumptionChart extends View {
     private final Paint barP = new Paint(Paint.ANTI_ALIAS_FLAG), partialP = new Paint(Paint.ANTI_ALIAS_FLAG),
             selP = new Paint(), selBg = new Paint(), axisP = new Paint(), refP = new Paint(Paint.ANTI_ALIAS_FLAG),
             valP = new Paint(Paint.ANTI_ALIAS_FLAG), dimP = new Paint(Paint.ANTI_ALIAS_FLAG), lblP = new Paint(Paint.ANTI_ALIAS_FLAG),
-            titleP = new Paint(Paint.ANTI_ALIAS_FLAG), refTxtP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            titleP = new Paint(Paint.ANTI_ALIAS_FLAG), refTxtP = new Paint(Paint.ANTI_ALIAS_FLAG), emptyP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float density, pad, textPx, titlePx;
     // geometria (preenchida em relayout)
     private final float[] colL = new float[N], colR = new float[N], barTop = new float[N];
@@ -39,12 +39,15 @@ final class DailyConsumptionChart extends View {
         super(c);
         density = c.getResources().getDisplayMetrics().density;
         pad = 6 * density;
-        textPx = 12 * density;
-        titlePx = 14 * density;
+        textPx = 13 * density;   // piso de legibilidade: valores/rótulos 13 sp, título 15 sp
+        titlePx = 15 * density;
         axisP.setStrokeWidth(Math.max(1f, density));
         refP.setStyle(Paint.Style.STROKE);
-        refP.setStrokeWidth(2 * density);
-        refP.setPathEffect(new DashPathEffect(new float[]{8 * density, 5 * density}, 0));
+        refP.setStrokeWidth(3 * density);   // referência bem visível (3 dp, tracejada, cor de aviso)
+        refP.setPathEffect(new DashPathEffect(new float[]{12 * density, 6 * density}, 0));
+        emptyP.setStyle(Paint.Style.STROKE);   // dia sem barra: caixa tracejada vazia (diferente de um zero real, que seria uma barra de altura 0)
+        emptyP.setStrokeWidth(Math.max(1f, density));
+        emptyP.setPathEffect(new DashPathEffect(new float[]{4 * density, 4 * density}, 0));
         selP.setStyle(Paint.Style.STROKE);
         selP.setStrokeWidth(2 * density);
         valP.setTextSize(textPx);
@@ -58,7 +61,8 @@ final class DailyConsumptionChart extends View {
         titleP.setFakeBoldText(true);
         refTxtP.setTextSize(textPx);
         refTxtP.setTextAlign(Paint.Align.RIGHT);
-        setMinimumHeight((int) (220 * density));
+        refTxtP.setFakeBoldText(true);
+        setMinimumHeight((int) (150 * density));
         setFocusable(true);
     }
 
@@ -96,6 +100,7 @@ final class DailyConsumptionChart extends View {
         selBg.setColor(Palette.withAlpha(p.text, 22));
         axisP.setColor(p.line);
         refP.setColor(p.warn);
+        emptyP.setColor(p.textDim);
         valP.setColor(p.text);
         dimP.setColor(p.textDim);
         lblP.setColor(p.textDim);
@@ -138,10 +143,11 @@ final class DailyConsumptionChart extends View {
         }
         refY = model.hasRef ? plotBottom - DailyConsumptionModel.barHeight(model.refValue, model.axisMax, ph) : Float.NaN;
         barGap = gap;
+        emptyH = Math.min(30 * density, ph * 0.5f);
         laidOut = true;
     }
 
-    private float barGap;
+    private float barGap, emptyH;
 
     @Override protected void onDraw(Canvas c) {
         DailyConsumptionModel m = model;
@@ -163,7 +169,8 @@ final class DailyConsumptionChart extends View {
                 if (!Float.isNaN(refY) && vy >= refY - 2 * density && vy - textPx <= refY + 2 * density) vy = refY - 4 * density;
                 c.drawText(b.valueText, cx, vy, valP);
             } else {
-                c.drawText(b.sub, cx, plotBottom - 6 * density, dimP);   // motivo escrito: dia identificado, sem barra
+                c.drawRect(colL[i] + barGap, plotBottom - emptyH, colR[i] - barGap, plotBottom, emptyP);
+                c.drawText(b.sub, cx, plotBottom - 8 * density, dimP);   // motivo escrito dentro da caixa vazia: dia identificado, sem barra
             }
             c.drawText(b.label, cx, lblY1 + textPx, lblP);
             if (!b.tag.isEmpty()) c.drawText(b.tag, cx, lblY2 + textPx, dimP);

@@ -230,9 +230,9 @@ public final class HomeScreen extends Screen {
         lb.setGravity(align);
         lb.setSingleLine(true);
         box.addView(lb, ui.matchW());
-        mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, UiTokens.FONT_NOTE, ui.p.textDim, false);
+        mt[i] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 13, ui.p.textDim, false);   // microtexto de proveniência: 13 sp (técnico), 1 linha; o estado vem primeiro
         mt[i].setGravity(align);
-        mt[i].setMaxLines(2);
+        mt[i].setMaxLines(1);
         mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
         box.addView(mt[i], ui.matchW());
         return box;
@@ -325,13 +325,12 @@ public final class HomeScreen extends Screen {
         alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
         at.addView(alert, ui.matchW());
         alertSub = ui.label("");
-        alertSub.setMaxLines(2);
+        alertSub.setMaxLines(2);   // piso 14 sp; 2 linhas porque o texto de ressalva é composto (cortar o fim, nunca o estado)
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        alertSub.setTextSize(12);
         at.addView(alertSub, ui.matchW());
         aw.addView(at, Ui.weight(1f));
         lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);
-        lightsChip.setTextSize(13);
+        lightsChip.setTextSize(14);
         lightsTone = null;
         aw.addView(lightsChip, ui.margins(ui.wrap(), 6, 0, 0, 0));
         col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 6, 0, 0));
@@ -357,9 +356,9 @@ public final class HomeScreen extends Screen {
         u.setPadding(0, 0, 0, ui.dp(10));
         vr.addView(u);
         num.addView(vr);
-        mt[0] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, UiTokens.FONT_NOTE, ui.p.textDim, false);
+        mt[0] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 13, ui.p.textDim, false);
         mt[0].setGravity(Gravity.CENTER_HORIZONTAL);
-        mt[0].setMaxLines(2);
+        mt[0].setMaxLines(1);
         mt[0].setEllipsize(android.text.TextUtils.TruncateAt.END);
         num.addView(mt[0], ui.margins(ui.matchW(), 0, 2, 0, 0));
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.CENTER);
@@ -383,7 +382,7 @@ public final class HomeScreen extends Screen {
         c.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         c.setClickable(true);
         c.setOnClickListener(v -> host.show("tripcost"));
-        TextView head = ui.text("ECO · nesta viagem", 13, ui.p.textDim, true);
+        TextView head = ui.text("ECO · nesta viagem", 14, ui.p.textDim, true);
         head.setSingleLine(true);
         c.addView(head, ui.matchW());
         LinearLayout row = ui.row();
@@ -402,12 +401,12 @@ public final class HomeScreen extends Screen {
         row.addView(t, Ui.weight(1f));
         c.addView(row, ui.margins(ui.matchW(), 0, 6, 0, 0));
         ecoReason = ui.text("", 14, ui.p.text, false);
-        ecoReason.setMaxLines(3);
+        ecoReason.setMaxLines(2);
         ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
         c.addView(new View(ui.ctx()), Ui.vweight(1f));   // a origem fica colada na base do painel
-        ecoOrigin = ui.text("", 12, ui.p.textDim, false);
-        ecoOrigin.setMaxLines(3);
+        ecoOrigin = ui.text("", 13, ui.p.textDim, false);   // origem/referência: microtexto técnico 13 sp
+        ecoOrigin.setMaxLines(2);
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoOrigin, ui.margins(ui.matchW(), 0, 4, 0, 0));
         ecoPanel = c;

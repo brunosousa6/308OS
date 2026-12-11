@@ -21,6 +21,8 @@ public final class SinceStartCard {
     private final Ui ui;
     private final TextView source, fresh, avgV, avgU, avgL, distV, litersV, costV, costL, timeV, footer;
     private boolean idle;
+    /** Largura do CTA "Viagens e Custos"; o espaço reservado na linha do cabeçalho segue este valor. */
+    private static final int CTA_W_DP = 140, ROW_H_DP = 52;
 
     public SinceStartCard(Ui ui, Actions a) {
         this.ui = ui;
@@ -32,22 +34,22 @@ public final class SinceStartCard {
 
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = ui.text(SinceStartPresenter.TITLE, 13, ui.p.textDim, true);
+        TextView title = ui.text(SinceStartPresenter.TITLE, 14, ui.p.textDim, true);
         title.setSingleLine(true);
         head.addView(title);
-        source = ui.text("", 13, ui.p.textDim, true);
+        source = ui.text("", 14, ui.p.textDim, true);
         source.setSingleLine(true);
         source.setPadding(ui.dp(12), 0, 0, 0);
         head.addView(source);
-        footer = ui.text("", 12, ui.p.textDim, false);   // preço e origem do preço: na linha do cabeçalho (poupa uma linha de altura)
+        footer = ui.text("", 13, ui.p.textDim, false);   // preço e origem do preço: na linha do cabeçalho (poupa uma linha de altura)
         footer.setSingleLine(true);
         footer.setEllipsize(android.text.TextUtils.TruncateAt.END);
         footer.setPadding(ui.dp(12), 0, ui.dp(8), 0);
         head.addView(footer, Ui.weight(1));
-        fresh = ui.text("", 13, ui.p.textDim, false);
+        fresh = ui.text("", 14, ui.p.textDim, false);
         fresh.setSingleLine(true);
         fresh.setGravity(Gravity.END);
-        fresh.setPadding(0, 0, ui.dp(150), 0);   // não passa por cima do botão "Viagens e Custos"
+        fresh.setPadding(0, 0, ui.dp(CTA_W_DP + 8), 0);   // não passa por cima do botão "Viagens e Custos"
         head.addView(fresh);
         view.addView(head, ui.matchW());
 
@@ -55,14 +57,15 @@ public final class SinceStartCard {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout avgBox = ui.col();   // célula tocável: alterna unidade
         avgBox.setClickable(true);
-        avgBox.setMinimumHeight(ui.dp(52));
+        avgBox.setMinimumHeight(ui.dp(ROW_H_DP));
         avgBox.setGravity(Gravity.CENTER_VERTICAL);
         avgBox.setOnClickListener(v -> { if (!idle) a.toggleUnit(); });
         LinearLayout vr = ui.row();
         vr.setGravity(Gravity.BOTTOM);
-        avgV = ui.text("—", 32, ui.p.text, true);   // a média desde a partida é o número de consumo dominante da Home
+        avgV = ui.text("—", 30, ui.p.text, true);   // a média desde a partida é o número de consumo dominante da Home
         avgV.setSingleLine(true);
-        avgU = ui.text("", 14, ui.p.accent, true);   // acento = "toque troca"
+        avgU = ui.text("", 14, ui.p.textDim, true);   // sublinhado = "toque troca" (amarelo fica para foco/estado/CTA)
+        avgU.setPaintFlags(avgU.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         avgU.setSingleLine(true);
         avgU.setPadding(ui.dp(4), 0, 0, ui.dp(5));
         vr.addView(avgV);
@@ -71,36 +74,36 @@ public final class SinceStartCard {
         avgL.setSingleLine(true);
         avgBox.addView(vr);
         avgBox.addView(avgL);
-        row.addView(avgBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f));
-        distV = cell(row, "Distância", 1f, null);
-        litersV = cell(row, "Litros", 0.9f, null);
-        timeV = cell(row, "Tempo", 0.8f, null);
+        row.addView(avgBox, new LinearLayout.LayoutParams(0, ui.dp(ROW_H_DP), 1f));   // 5 células de mesma largura
+        distV = cell(row, "Distância", null);
+        litersV = cell(row, "Litros", null);
+        timeV = cell(row, "Tempo", null);
         TextView[] lbl = new TextView[1];
-        costV = cell(row, "Gasto", 1.15f, lbl);
+        costV = cell(row, "Gasto", lbl);
         costL = lbl[0];
         TextView go = ui.button("Viagens e Custos ›", true, v -> a.openDetails());
-        go.setTextSize(14);
+        go.setTextSize(15);
         go.setSingleLine(false);
         go.setMaxLines(2);
         go.setMinHeight(ui.dp(48));
         go.setPadding(ui.dp(8), 0, ui.dp(8), 0);
-        row.addView(go, ui.margins(new LinearLayout.LayoutParams(ui.dp(140), ui.dp(52)), 8, 0, 0, 0));
+        row.addView(go, ui.margins(new LinearLayout.LayoutParams(ui.dp(CTA_W_DP), ui.dp(ROW_H_DP)), 8, 0, 0, 0));
         view.addView(row, ui.matchW());
 
         bind(SinceStartPresenter.of(null, false));
     }
 
-    private TextView cell(LinearLayout row, String label, float w, TextView[] labelOut) {
+    private TextView cell(LinearLayout row, String label, TextView[] labelOut) {
         LinearLayout box = ui.col();
         box.setGravity(Gravity.CENTER_VERTICAL);
-        TextView v = ui.text("—", 24, ui.p.text, true);
+        TextView v = ui.text("—", 26, ui.p.text, true);
         v.setSingleLine(true);
         v.setEllipsize(android.text.TextUtils.TruncateAt.END);
         TextView l = ui.label(label);
         l.setSingleLine(true);
         box.addView(v);
         box.addView(l);
-        row.addView(box, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w));
+        row.addView(box, new LinearLayout.LayoutParams(0, ui.dp(ROW_H_DP), 1f));
         if (labelOut != null) labelOut[0] = l;
         return v;
     }
