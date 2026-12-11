@@ -18,11 +18,21 @@ public final class SpeedArcView extends View {
 
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);   // halo sob o arco: traço largo e translúcido (sem blur/sombra)
+    private boolean hasGlow;
     private final RectF box = new RectF();
     private int step = -1;   // -1 = sem leitura: só a trilha
 
-    public SpeedArcView(Context c, int trackColor, int arcColor, float strokePx) {
+    public SpeedArcView(Context c, int trackColor, int arcColor, float strokePx) { this(c, trackColor, arcColor, 0, strokePx); }
+
+    /** @param glowColor cor ARGB do halo atrás do arco (alfa 0 = sem halo). */
+    public SpeedArcView(Context c, int trackColor, int arcColor, int glowColor, float strokePx) {
         super(c);
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeCap(Paint.Cap.ROUND);
+        glow.setStrokeWidth(strokePx * 2.4f);
+        glow.setColor(glowColor);
+        hasGlow = (glowColor >>> 24) != 0;
         track.setStyle(Paint.Style.STROKE);
         track.setStrokeCap(Paint.Cap.ROUND);
         track.setStrokeWidth(strokePx);
@@ -51,7 +61,7 @@ public final class SpeedArcView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        float pad = track.getStrokeWidth() / 2f + 1f;
+        float pad = (hasGlow ? glow.getStrokeWidth() : track.getStrokeWidth()) / 2f + 1f;
         float d = Math.min(w, h) - 2 * pad;
         float l = (w - d) / 2f, t = (h - d) / 2f;
         box.set(l, t, l + d, t + d);
@@ -60,6 +70,10 @@ public final class SpeedArcView extends View {
     @Override
     protected void onDraw(Canvas c) {
         c.drawArc(box, START, SWEEP, false, track);
-        if (step > 0) c.drawArc(box, START, SWEEP * Math.min(1f, step * STEP_KMH / MAX_KMH), false, arc);
+        if (step > 0) {
+            float sweep = SWEEP * Math.min(1f, step * STEP_KMH / MAX_KMH);
+            if (hasGlow) c.drawArc(box, START, sweep, false, glow);
+            c.drawArc(box, START, sweep, false, arc);
+        }
     }
 }

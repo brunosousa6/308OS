@@ -75,7 +75,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private Palette pal;
     private ThemeSpec theme;
     private final Map<String, Screen> screens = new LinkedHashMap<>();
-    private final Map<String, LinearLayout> tabItems = new LinkedHashMap<>();
+    private final Map<String, View> tabItems = new LinkedHashMap<>();
     private br.os308.shell.widget.SegmentBar segments;   // abas internas de Carro e Música
     private View pill;   // destaque deslizante da barra inferior
     private FrameLayout content, overlay;
@@ -319,16 +319,12 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         dock.addView(pill, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
         dock.addView(bar, Ui.fill());
         bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol) v.post(this::placePill); });
+        boolean v2 = theme.isCockpitV2();
+        float textPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 18 * pal.fontScale, getResources().getDisplayMetrics());
         for (String key : theme.dockTabs()) {   // Clássico: abas do tema; Cockpit V2: cinco destinos fixos
-            LinearLayout b = ui.row();
-            b.setGravity(Gravity.CENTER);
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(new Icon(tabIcon(key), pal.text));
-            b.addView(iv, new LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)));
-            TextView t = ui.text(tabLabel(key, theme.isCockpitV2()), 18, pal.text, false);
-            t.setPadding(ui.dp(10), 0, 0, 0);
-            b.addView(t);
-            b.setClickable(true);
+            // uma View por aba (ícone + rótulo desenhados juntos); V2 atenua as inativas, o Clássico mantém tudo em p.text
+            br.os308.shell.widget.DockTab b = new br.os308.shell.widget.DockTab(this, tabIcon(key), tabLabel(key, v2), pal.text, v2 ? pal.textDim : pal.text,
+                    textPx, ui.dp(28), ui.dp(10));
             b.setOnClickListener(v -> show("trip".equals(key) ? "bordo" : key));   // Carro abre no Painel
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             tabItems.put(key, b);
@@ -337,7 +333,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     private void placePill() {
-        LinearLayout b = tabItems.get(tabFor(currentKey) == null ? "" : tabFor(currentKey));
+        String cur = tabFor(currentKey);
+        View b = tabItems.get(cur == null ? "" : cur);
+        for (Map.Entry<String, View> e : tabItems.entrySet()) ((br.os308.shell.widget.DockTab) e.getValue()).setActive(e.getValue() == b);
         boolean on = b != null && b.getWidth() > 0;
         boolean was = pill.getVisibility() == View.VISIBLE;
         pill.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
@@ -355,8 +353,22 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         return t == null ? -1 : theme.dockTabs().indexOf(t);
     }
 
-    /** Pílula ativa com brilho (preenchimento em degradê + borda no destaque; intensidade = theme.glow). */
-    private GradientDrawable activePill() {
+    /**
+     * Pílula ativa com brilho. Clássico: degradê + borda no destaque. Cockpit V2: sem contorno; halo translúcido (anel externo) + núcleo em
+     * degradê azul, um só drawable em duas camadas (intensidade = theme.glow, sem sombra/blur).
+     */
+    private android.graphics.drawable.Drawable activePill() {
+        if (theme.isCockpitV2()) {
+            GradientDrawable halo = new GradientDrawable();
+            halo.setColor(Palette.withAlpha(pal.glow, (int) (0x14 + 0x40 * pal.glowK)));
+            halo.setCornerRadius(ui.dp(30));
+            GradientDrawable core = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {Palette.withAlpha(pal.glow, (int) (0x70 + 0x60 * pal.glowK)), Palette.withAlpha(pal.glow, (int) (0x40 + 0x50 * pal.glowK))});
+            core.setCornerRadius(ui.dp(27));
+            android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {halo, core});
+            ld.setLayerInset(1, ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
+            return ld;
+        }
         int a = Palette.withAlpha(pal.glow, (int) (0x2A + 0x50 * pal.glowK));
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[] {Palette.withAlpha(pal.glow, (int) (0x40 + 0x60 * pal.glowK)), a});

@@ -5,6 +5,8 @@ final class R2Case {
     final String id, screen, trip, sim;
     final boolean night, v2, baseline, week, l100;
     final int select;
+    boolean worst;    // pior caso da Home V2 (R2Fixture.forceHomeWorst)
+    String tone;      // força o painel ECO num estado (ver R2Fixture.forceEco): o dado simulado nunca compara com o histórico real
     boolean scroll;   // rola a página até o fim (rótulos dos dias e detalhe ficam abaixo da dobra a 1024x600)
 
     private R2Case(String id, String screen, boolean night, boolean v2, String trip, boolean baseline, String sim,
@@ -18,7 +20,8 @@ final class R2Case {
             "R2-05-eco-plus", "R2-06-eco-normal", "R2-07-eco-alto-consumo", "R2-08-eco-sem-referencia",
             "R2-09-eco-marcha-lenta", "R2-10-eco-stale",
             "R2-11-7d-kml", "R2-12-7d-l100-barra", "R2-13-carro", "R2-14-motor", "R2-15-midia", "R2-16-ajustes", "R2-17-cmdstatus",
-            "R2-18-7d-l100-rolado", "R2-19-7d-kml-rolado"
+            "R2-18-7d-l100-rolado", "R2-19-7d-kml-rolado",
+            "R2-20-eco-forcado-bom", "R2-21-eco-forcado-normal", "R2-22-eco-forcado-alto", "R2-23-home-pior-caso-aa"
     };
 
     static R2Case find(String id) {
@@ -43,6 +46,10 @@ final class R2Case {
             case "R2-17-cmdstatus": return other(id, "cmdstatus");
             case "R2-18-7d-l100-rolado": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, true, 4); c.scroll = true; return c; }
             case "R2-19-7d-kml-rolado": { R2Case c = new R2Case(id, "tripcost", true, true, "trip-empty", false, "base", true, false, 4); c.scroll = true; return c; }
+            case "R2-20-eco-forcado-bom": { R2Case c = home(id, true, true, "r2-plus", true, "base"); c.tone = "GOOD"; return c; }
+            case "R2-21-eco-forcado-normal": { R2Case c = home(id, true, true, "r2-normal", true, "base"); c.tone = "NORMAL"; return c; }
+            case "R2-22-eco-forcado-alto": { R2Case c = home(id, true, true, "r2-alto", true, "base"); c.tone = "WARN"; return c; }
+            case "R2-23-home-pior-caso-aa": { R2Case c = home(id, true, true, "r2-full", true, "base"); c.worst = true; return c; }
             default: return null;
         }
     }

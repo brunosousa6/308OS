@@ -88,10 +88,10 @@ public final class Ui {
         return l;
     }
 
-    /** Cartão do tema: preenchimento translúcido, borda fina clara e raio editáveis. */
+    /** Cartão do tema: preenchimento translúcido, borda fina clara (border_dp 0 = sem contorno) e raio editáveis. */
     public GradientDrawable cardBg(int fill) {
         GradientDrawable g = new GradientDrawable();
-        if (p.night) {   // vidro: leve clareada no canto superior esquerdo
+        if (p.dark && !theme.isCockpitV2()) {   // vidro: leve clareada no canto superior esquerdo (Cockpit V2: cartão liso, um só preenchimento)
             g.setOrientation(GradientDrawable.Orientation.TL_BR);
             g.setColors(new int[] {lighten(fill), fill});
         } else g.setColor(fill);

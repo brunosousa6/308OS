@@ -115,23 +115,25 @@ public final class ThemeSpec {
     }
 
     /**
-     * Preset Cockpit V2 (spec UI03): grafite-azulado noturno (#08111B/#0A1522, cartões #152639, borda #2B4055, texto #E9F1F8,
-     * secundário #90A8BA, azul #2B9EE8/#47B8FF, sucesso #2ED6A1, alerta #FFA21A) e variante diurna própria. Desvios medidos (contraste >= 4,5:1
-     * sobre o pior cartão do C10): secundário #A3B9CA (o #90A8BA dá 4,29:1), acento #47B8FF (o #2B9EE8 dá 3,61:1; fica como brilho), erro #FF8A8E. Muda só cores e layout:
-     * abas, cartões, métricas e textos do tema anterior não são tocados (o dock V2 usa {@link #V2_TABS}).
+     * Preset Cockpit V2 "cockpit escuro" (pedido do usuário 2026-12-11): azul-marinho #0E1A2E -> #080F1D, cartões = branco a 8% SEM contorno
+     * (border_dp 0), texto #EAF0FA (~92% branco), secundário #9FB2CE (~60%), acento #5CA2FF (texto/botão/anel) e brilho #3D8BFF, ok #3DDC97,
+     * alerta #FFB020, erro #FF7B80, dock #F00E1829. Dia = noite (cockpit sempre escuro; o usuário edita os dois). Desvio medido: o azul
+     * #3D8BFF puro dá 4,1:1 como TEXTO sobre o cartão clareado + halo, então o acento de texto é #5CA2FF (4,68:1, pior superfície) e o #3D8BFF
+     * fica como brilho (glow). Texto do botão sobre o acento: #07101E (7,3:1; branco daria 2,6:1). Só cores e forma: abas, métricas e textos
+     * do tema anterior não são tocados (o dock V2 usa {@link #V2_TABS}).
      */
     public static ThemeSpec cockpitV2() {
         ThemeSpec t = defaults();
         t.name = PRESET_V2;
         t.layout = LAYOUT_V2;
-        String[] n = {"#0A1522", "#08111B", "#FF152639", "#FF2B4055", "#E9F1F8", "#A3B9CA", "#47B8FF", "#08111B", "#FFA21A", "#2ED6A1", "#FF8A8E", "#2B9EE8", "#F2132638"};
-        String[] d = {"#EEF3F8", "#DCE6EF", "#FFFFFFFF", "#FF9FB3C6", "#0B1B2A", "#3E5266", "#0A5FA8", "#FFFFFF", "#7D4800", "#08623C", "#A41E1E", "#2B9EE8", "#F2FFFFFF"};
+        String[] n = {"#0E1A2E", "#080F1D", "#14FFFFFF", "#1FFFFFFF", "#EAF0FA", "#9FB2CE", "#5CA2FF", "#07101E", "#FFB020", "#3DDC97", "#FF7B80", "#3D8BFF", "#F00E1829"};
         for (int i = 0; i < COLOR_KEYS.length; i++) {
             t.night.put(COLOR_KEYS[i], parseColor(n[i]));
-            t.day.put(COLOR_KEYS[i], parseColor(d[i]));
+            t.day.put(COLOR_KEYS[i], parseColor(n[i]));
         }
-        t.radiusDp = 14;
-        t.glow = 0.35f;   // sem neon excessivo
+        t.radiusDp = 18;
+        t.borderDp = 0f;   // cartões sem contorno (só o preenchimento translúcido)
+        t.glow = 0.35f;    // sem neon excessivo
         return t;
     }
 

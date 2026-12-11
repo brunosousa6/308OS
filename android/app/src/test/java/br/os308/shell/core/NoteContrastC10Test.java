@@ -28,16 +28,16 @@ public class NoteContrastC10Test {
 
     /** Superfícies possíveis sob uma nota de cartão: fundo (topo/base, com halo/faixa) e cartão (liso/clareado) sobre ele. */
     static int[] surfaces(Palette p) {
-        int haloA = p.night ? (int) (70 * p.glowK) : 0;
+        int haloA = p.dark ? (int) (70 * p.glowK) : 0;
         int[] grounds = {p.bgTop, p.bgBottom, 0, 0};
         grounds[2] = over(Palette.withAlpha(p.glow, haloA), p.bgTop);
-        grounds[3] = p.night ? over(Palette.withAlpha(p.glow, haloA), p.bgBottom) : over(0x0A000000, p.bgBottom);   // dia: faixa preta a 10/255
+        grounds[3] = p.dark ? over(Palette.withAlpha(p.glow, haloA), p.bgBottom) : over(0x0A000000, p.bgBottom);   // dia: faixa preta a 10/255
         int[] out = new int[grounds.length * 3];
         int k = 0;
         for (int g : grounds) {
             out[k++] = g;
             out[k++] = over(p.surface, g);
-            out[k++] = over(p.night ? lighten(p.surface) : p.surface, g);
+            out[k++] = over(p.dark ? lighten(p.surface) : p.surface, g);
         }
         return out;
     }
@@ -52,7 +52,7 @@ public class NoteContrastC10Test {
 
     private static void check(String name, int fg, Palette p) {
         double w = worst(fg, p);
-        String line = (p.night ? "noite " : "dia ") + name + " = " + String.format(java.util.Locale.ROOT, "%.2f", w) + ":1";
+        String line = (p.dark ? "noite " : "dia ") + name + " = " + String.format(java.util.Locale.ROOT, "%.2f", w) + ":1";
         TABLE.add(line);
         if (w < MIN) FAILS.add(line + " < " + MIN);
     }
@@ -70,7 +70,7 @@ public class NoteContrastC10Test {
         check("ok", p.ok, p);
         check("bad", p.bad, p);
         check("accent (tag PID, origem)", p.accent, p);
-        check("SIMULADO (MetricCard)", p.night ? br.os308.shell.widget.MetricCard.SIM_ON_DARK : br.os308.shell.widget.MetricCard.SIM_ON_LIGHT, p);
+        check("SIMULADO (MetricCard)", p.dark ? br.os308.shell.widget.MetricCard.SIM_ON_DARK : br.os308.shell.widget.MetricCard.SIM_ON_LIGHT, p);
     }
 
     @Test public void noiteNotasContraste() { FAILS.clear(); TABLE.clear(); all(Palette.NIGHT); done(); }

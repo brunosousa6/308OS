@@ -106,7 +106,7 @@ public final class SettingsScreen extends Screen {
         });
         left.addView(fx, ui.margins(ui.matchW(), 0, 0, 0, 8));
         left.addView(ui.button("Personalizar aparência (tema)", false, v -> host.show("theme")), ui.margins(ui.matchW(), 0, 0, 0, 12));
-        android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo(ui.p.night);
+        android.graphics.Bitmap logo = br.os308.shell.core.BrandPack.get().logo(ui.p.dark);
         if (ui.theme.logoAbout && logo != null) {   // Sobre: logo do pacote de marca local, quando existir
             android.widget.ImageView iv = new android.widget.ImageView(ui.ctx());
             iv.setImageBitmap(logo);

@@ -13,6 +13,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.BrandPack;
 import br.os308.shell.core.Motion;
+import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
@@ -238,6 +239,38 @@ public final class HomeScreen extends Screen {
         return box;
     }
 
+    private final String[] legendLabel = new String[MAXM], legendTag = new String[MAXM], legendText = new String[MAXM];
+
+    /** Legenda de uma linha da métrica secundária do V2: "Autonomia · Carro · provável" (só remonta a string quando a origem muda). */
+    private String legend(int i, String tag) {
+        if (legendText[i] == null || !tag.equals(legendTag[i])) {
+            legendTag[i] = tag;
+            legendText[i] = tag.isEmpty() ? legendLabel[i] : legendLabel[i] + " · " + tag;
+        }
+        return legendText[i];
+    }
+
+    /** Métrica secundária do V2: valor + unidade e UMA linha de legenda (rótulo · fonte/estado). 3 views em vez de 6. */
+    private LinearLayout metricBoxV2(int i, int valueSp) {
+        String id = metricIds[i];
+        LinearLayout box = ui.col();
+        LinearLayout vr = ui.row();
+        vr.setGravity(Gravity.BOTTOM);
+        mv[i] = ui.text("—", valueSp, ui.p.text, true);
+        mv[i].setSingleLine(true);
+        vr.addView(mv[i]);
+        TextView u = ui.text(" " + HeroMetrics.unit(id), 14, ui.p.textDim, false);
+        u.setPadding(0, 0, 0, ui.dp(4));
+        vr.addView(u);
+        box.addView(vr);
+        legendLabel[i] = v2Label(id);
+        mt[i] = ui.text(legend(i, br.os308.shell.vehicle.HeroProvenance.NONE), 13, ui.p.textDim, false);
+        mt[i].setMaxLines(2);   // quebra só quando precisa: o qualificador de origem/estado (fim do texto) nunca é cortado numa linha só
+        mt[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(mt[i], ui.matchW());
+        return box;
+    }
+
     // Cockpit V2 (R2): grade instrumental em 3 faixas que atravessam a largura (A: foto | velocímetro | ECO; B: DESDE A PARTIDA; C: serviços).
     // O eixo antigo "carro 56% + 3 caixas à direita" acabou; a foto é secundária e a velocidade, a média, o ECO e o custo dominam.
     private static final int V2_SERVICES_DP = 140, V2_SERVICES_AA_LIVE_DP = 190;
@@ -261,9 +294,9 @@ public final class HomeScreen extends Screen {
 
         // ---- faixa A: foto (secundária) | velocímetro + autonomia/arrefecimento | painel ECO
         LinearLayout bandA = ui.row();
-        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.31f), 0, 0, 10, 0));
-        bandA.addView(speedColumnV2(), ui.margins(Ui.weight(0.40f), 0, 0, 10, 0));
-        bandA.addView(ecoPanelV2(), Ui.weight(0.29f));
+        bandA.addView(heroColumnV2(th), ui.margins(Ui.weight(0.31f), 0, 0, 8, 0));
+        bandA.addView(speedColumnV2(), ui.margins(Ui.weight(0.41f), 0, 0, 8, 0));
+        bandA.addView(ecoPanelV2(), Ui.weight(0.28f));
         root.addView(bandA, Ui.vweight(1f));
 
         // ---- faixa B: DESDE A PARTIDA em largura total
@@ -298,12 +331,18 @@ public final class HomeScreen extends Screen {
     private View heroColumnV2(ThemeSpec th) {
         LinearLayout col = ui.col();
         FrameLayout stage = new FrameLayout(ui.ctx());
+        android.graphics.drawable.GradientDrawable aura = new android.graphics.drawable.GradientDrawable();   // vinheta: halo azul suave atrás do carro (um drawable, sem sombra)
+        aura.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        aura.setGradientRadius(ui.dp(72));   // <= meia altura da palco: o halo some antes da borda (nenhum retângulo visível)
+        aura.setGradientCenter(0.5f, 0.55f);
+        aura.setColors(new int[] {Palette.withAlpha(ui.p.glow, (int) (0x0C + 0x28 * ui.p.glowK)), Palette.withAlpha(ui.p.glow, 0)});
+        stage.setBackground(aura);
         hero = new CarHero(ui.ctx(), ui.p, th);
         hero.setInsets(ui.dp(8), ui.dp(100));
         FrameLayout.LayoutParams hlp = Ui.fill();
         hlp.leftMargin = ui.dp(12);   // desloca a foto para a direita do cumprimento (o canto livre da foto é o de cima à esquerda)
         stage.addView(hero, hlp);
-        greet = ui.text(th.text("home_title"), 17, ui.p.text, true);
+        greet = ui.text(th.text("home_title"), 17, ui.p.textDim, true);
         greet.setSingleLine(true);
         greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp: abre Perfis
         greet.setGravity(Gravity.CENTER_VERTICAL);
@@ -313,8 +352,8 @@ public final class HomeScreen extends Screen {
         // aberturas e faróis: estado real das portas, toque abre o Carro
         LinearLayout aw = ui.row();
         aw.setBackground(ui.cardBg(ui.p.surface));
-        aw.setPadding(ui.dp(12), ui.dp(4), ui.dp(10), ui.dp(4));
-        aw.setMinimumHeight(ui.dp(52));
+        aw.setPadding(ui.dp(16), ui.dp(8), ui.dp(12), ui.dp(8));
+        aw.setMinimumHeight(ui.dp(56));
         aw.setGravity(Gravity.CENTER_VERTICAL);
         aw.setClickable(true);
         aw.setOnClickListener(v -> host.show("trip"));
@@ -339,53 +378,45 @@ public final class HomeScreen extends Screen {
         noHyphen(lightsChip);
         lightsTone = null;
         aw.addView(lightsChip, ui.margins(ui.wrap(), 6, 0, 0, 0));
-        col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 6, 0, 0));
+        col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 8, 0, 0));
         return col;
     }
 
-    /** Velocímetro: arco + número dominante; autonomia e arrefecimento ao lado, cada um com fonte/estado. */
+    /** Velocímetro: arco com brilho + o maior número da tela; autonomia e arrefecimento ao lado, cada um com valor e 1 linha de legenda. */
     private View speedColumnV2() {
         LinearLayout row = ui.row();
         row.setBackground(ui.cardBg(ui.p.surface));
-        row.setPadding(ui.dp(8), ui.dp(6), ui.dp(10), ui.dp(6));
+        row.setPadding(ui.dp(8), ui.dp(8), ui.dp(16), ui.dp(8));
         FrameLayout gauge = new FrameLayout(ui.ctx());
-        arc = new SpeedArcView(ui.ctx(), ui.p.line, ui.p.accent, ui.dp(9));
+        arc = new SpeedArcView(ui.ctx(), Palette.withAlpha(ui.p.text, 0x22), ui.p.accent, Palette.withAlpha(ui.p.glow, (int) (0x14 + 0x50 * ui.p.glowK)), ui.dp(10));
         gauge.addView(arc, Ui.fill());
         LinearLayout num = ui.col();
         num.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout vr = ui.row();
-        vr.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        mv[0] = ui.text("—", 64, ui.p.text, true);
+        mv[0] = ui.text("—", 72, ui.p.text, true);
         mv[0].setSingleLine(true);
-        vr.addView(mv[0]);
-        TextView u = ui.text(" " + HeroMetrics.unit("speed"), 16, ui.p.textDim, false);
-        u.setPadding(0, 0, 0, ui.dp(10));
-        vr.addView(u);
-        num.addView(vr);
+        num.addView(mv[0]);
+        num.addView(ui.text(HeroMetrics.unit("speed"), 16, ui.p.textDim, false));   // unidade abaixo do número: 3 dígitos cabem dentro do anel
         mt[0] = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 13, ui.p.textDim, false);
         mt[0].setGravity(Gravity.CENTER_HORIZONTAL);
         mt[0].setMaxLines(1);
         mt[0].setEllipsize(android.text.TextUtils.TruncateAt.END);
-        num.addView(mt[0], ui.margins(ui.matchW(), 0, 2, 0, 0));
+        num.addView(mt[0], ui.margins(ui.matchW(), 0, 4, 0, 0));
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ViewWrap.WRAP, ViewWrap.WRAP, Gravity.CENTER);
-        np.topMargin = ui.dp(6);
+        np.topMargin = ui.dp(8);
         gauge.addView(num, np);
-        row.addView(gauge, Ui.weight(1.15f));
+        row.addView(gauge, Ui.weight(1f));
         LinearLayout side = ui.col();
         side.setGravity(Gravity.CENTER_VERTICAL);
-        side.addView(metricBox(1, 30, Gravity.START), ui.matchW());
-        View div = new View(ui.ctx());
-        div.setBackgroundColor(ui.p.line);
-        side.addView(div, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, Math.max(1, ui.dp(1))), 0, 8, 0, 8));
-        side.addView(metricBox(2, 30, Gravity.START), ui.matchW());
-        row.addView(side, ui.margins(Ui.weight(0.85f), 6, 0, 0, 0));
+        side.addView(metricBoxV2(1, 32), ui.matchW());
+        side.addView(metricBoxV2(2, 32), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        row.addView(side, ui.margins(Ui.weight(1f), 8, 0, 0, 0));
         return row;
     }
 
     /** Painel ECO: folha (forma = estado) + estado + número + motivo + origem; toque abre Viagens e Custos. */
     private View ecoPanelV2() {
         LinearLayout c = ui.card();
-        c.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        c.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         c.setClickable(true);
         c.setOnClickListener(v -> host.show("tripcost"));
         TextView head = ui.text("ECO · nesta viagem", 14, ui.p.textDim, true);
@@ -393,29 +424,29 @@ public final class HomeScreen extends Screen {
         c.addView(head, ui.matchW());
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, ui.p.surface);
-        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(68), ui.dp(68)));   // folha maior: card aguardando não fica vazio
+        ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, Palette.over(ui.p.surface, ui.p.bgBottom));
+        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)));   // disco na cor do estado: card aguardando não fica vazio
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(8), 0, 0, 0);
-        ecoState = ui.text("AGUARDANDO DADOS", 17, ui.p.textDim, true);
+        ecoState = ui.text("AGUARDANDO DADOS", 16, ui.p.textDim, true);
         ecoState.setMaxLines(2);
         ecoState.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.addView(ecoState, ui.matchW());
-        ecoNumber = ui.text("—", 34, ui.p.text, true);
+        ecoNumber = ui.text("—", 36, ui.p.text, true);
         ecoNumber.setSingleLine(true);
         t.addView(ecoNumber, ui.matchW());
         row.addView(t, Ui.weight(1f));
-        c.addView(row, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        c.addView(row, ui.margins(ui.matchW(), 0, 8, 0, 0));
         ecoReason = ui.text("", 14, ui.p.text, false);
         ecoReason.setMaxLines(2);
         ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        c.addView(new View(ui.ctx()), Ui.vweight(1f));   // a origem fica colada na base do painel
         ecoOrigin = ui.text("", 14, ui.p.textDim, false);   // origem/referência (e motivo, quando o AA esconde a linha dele)
         ecoOrigin.setMaxLines(2);
         noHyphen(ecoOrigin);
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        c.addView(ecoOrigin, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        ecoOrigin.setGravity(Gravity.BOTTOM);   // ocupa o resto da altura e fica colada na base do painel (sem View espaçadora)
+        c.addView(ecoOrigin, ui.margins(Ui.vweight(1f), 0, 4, 0, 0));
         ecoPanel = c;
         bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(null, null, false));
         return c;
@@ -425,7 +456,7 @@ public final class HomeScreen extends Screen {
     private View navPanelV2() {
         LinearLayout c = ui.col();
         c.setBackground(ui.cardBg(ui.p.surface));
-        c.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        c.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
         c.setGravity(Gravity.CENTER_VERTICAL);
         TextView cta = ui.text("Para onde vamos?", 18, ui.p.accentText, true);
         cta.setGravity(Gravity.CENTER);
@@ -631,7 +662,11 @@ public final class HomeScreen extends Screen {
         if (v2) {   // faixa de serviços horizontal: AA ao vivo ganha altura e a faixa inteira; Navegação e Mídia somem (como no Clássico)
             android.view.ViewGroup.LayoutParams lp = servicesRow.getLayoutParams();
             int h = ui.dp(live ? V2_SERVICES_AA_LIVE_DP : V2_SERVICES_DP);
-            if (lp.height != h) { lp.height = h; servicesRow.setLayoutParams(lp); }
+            if (lp.height != h) {
+                lp.height = h;
+                servicesRow.setLayoutParams(lp);
+                ui.scaleText(mv[0], live ? 56 : 72);   // faixa A encolhe (~172 dp): 3 dígitos a 72 sp invadiriam o anel; só troca quando a altura muda
+            }
             navCardView.setVisibility(live ? View.GONE : View.VISIBLE);
             music.view.setVisibility(live ? View.GONE : View.VISIBLE);
             ecoReason.setVisibility(live ? View.GONE : View.VISIBLE);   // altura da faixa A encolhe: o motivo some, estado/número/origem ficam
@@ -703,7 +738,7 @@ public final class HomeScreen extends Screen {
 
     private void applyLogo() {
         if (logo == null) return;   // V2: o leão fica no topo do shell
-        Bitmap b = BrandPack.get().logo(ui.p.night);
+        Bitmap b = BrandPack.get().logo(ui.p.dark);
         boolean on = ui.theme.logoHome && b != null;
         logo.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) logo.setImageBitmap(b);
@@ -775,7 +810,7 @@ public final class HomeScreen extends Screen {
             }
             Ui.setTextIfChanged(mv[i], hv);
             String shownTag = held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag;
-            Ui.setTextIfChanged(mt[i], v2 ? compactTag(shownTag) : shownTag);
+            Ui.setTextIfChanged(mt[i], v2 ? (i == 0 ? compactTag(shownTag) : legend(i, compactTag(shownTag))) : shownTag);
         }
         bindTripCard(cur, rec);
         bindSinceStart(board, cur, s.simulated);

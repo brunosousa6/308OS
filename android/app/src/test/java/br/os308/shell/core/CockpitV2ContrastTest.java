@@ -34,8 +34,9 @@ public class CockpitV2ContrastTest {
             pair(f, m + "ok (OEM)", p.ok, bg);
         }
         pair(f, m + "botão: accentText/accent", p.accentText, p.accent);
-        int rail = NoteContrastC10Test.over(p.rail, NoteContrastC10Test.over(Palette.withAlpha(p.glow, p.night ? (int) (70 * p.glowK) : 0), p.bgBottom));
+        int rail = NoteContrastC10Test.over(p.rail, NoteContrastC10Test.over(Palette.withAlpha(p.glow, p.dark ? (int) (70 * p.glowK) : 0), p.bgBottom));
         pair(f, m + "dock: text/rail", p.text, rail);
+        pair(f, m + "dock: textDim (aba inativa)/rail", p.textDim, rail);
         return f;
     }
 
@@ -59,23 +60,34 @@ public class CockpitV2ContrastTest {
                     if (c < 3.0) f.add((night ? "noite" : "dia") + " folha ECO " + String.format(java.util.Locale.ROOT, "%.2f", c));
                 }
             }
-            double num = ThemeSpec.contrast(p.text, p.surface);   // número do ECO e média DESDE A PARTIDA
-            if (num < MIN) f.add("número ECO " + num);
+            for (int g : new int[] {p.bgTop, p.bgBottom}) {   // cartão translúcido: compõe sobre o fundo antes de medir
+                double num = ThemeSpec.contrast(p.text, NoteContrastC10Test.over(p.surface, g));   // número do ECO e média DESDE A PARTIDA
+                if (num < MIN) f.add("número ECO " + num);
+            }
         }
         assertTrue(f.toString(), f.isEmpty());
     }
 
-    @Test public void paletaNoturnaSegueASpec() {
+    @Test public void paletaCockpitEscuroSegueASpec() {
         ThemeSpec t = ThemeSpec.cockpitV2();
-        assertEquals(0xFF08111B, (int) t.night.get("bg_bottom"));
-        assertEquals(0xFF0A1522, (int) t.night.get("bg_top"));
-        assertEquals(0xFF152639, (int) t.night.get("card"));
-        assertEquals(0xFF2B4055, (int) t.night.get("border"));
-        assertEquals(0xFFE9F1F8, (int) t.night.get("text"));
-        assertEquals("desvio medido: #90A8BA dá 4,29:1", 0xFFA3B9CA, (int) t.night.get("text_dim"));
-        assertEquals("desvio medido: #2B9EE8 dá 3,61:1", 0xFF47B8FF, (int) t.night.get("accent"));
-        assertEquals(0xFF2ED6A1, (int) t.night.get("ok"));
-        assertEquals(0xFFFFA21A, (int) t.night.get("warn"));
+        for (java.util.Map<String, Integer> m : java.util.Arrays.asList(t.night, t.day)) {   // dia = noite: cockpit sempre escuro
+            assertEquals(0xFF080F1D, (int) m.get("bg_bottom"));
+            assertEquals(0xFF0E1A2E, (int) m.get("bg_top"));
+            assertEquals("cartão = branco a 8%, sem borda", 0x14FFFFFF, (int) m.get("card"));
+            assertEquals(0xFFEAF0FA, (int) m.get("text"));
+            assertEquals(0xFF9FB2CE, (int) m.get("text_dim"));
+            assertEquals("desvio medido: #3D8BFF puro dá 4,1:1 como texto; fica como brilho", 0xFF5CA2FF, (int) m.get("accent"));
+            assertEquals(0xFF3D8BFF, (int) m.get("glow"));
+            assertEquals(0xFF07101E, (int) m.get("accent_text"));
+            assertEquals(0xFF3DDC97, (int) m.get("ok"));
+            assertEquals(0xFFFFB020, (int) m.get("warn"));
+        }
+        assertEquals("sem contorno", 0f, t.borderDp, 0f);
+        assertEquals(18, t.radiusDp);
+        assertEquals(0.35f, t.glow, 0f);
+        assertTrue("dia e noite escuros (Palette.dark)", Palette.of(t, false).dark && Palette.of(t, true).dark);
+        assertFalse("tema clássico de dia segue claro", Palette.of(ThemeSpec.defaults(), false).dark);
+        assertTrue(Palette.of(ThemeSpec.defaults(), true).dark);
     }
 
     @Test public void padraoEClassicoEJsonAntigoNaoMuda() {

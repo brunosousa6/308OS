@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.View;
 
+import br.os308.shell.core.Palette;
+
 /**
  * Folha do selo ECO (Home Cockpit V2): glifo desenhado em código, sem ativo, sem animação, sem sombra/blur. O ESTADO sai pela GEOMETRIA, não só pela cor
  * (a cor sozinha nunca informa): cheia = ECO+, meia folha = NORMAL, contorno com "!" = ALTO CONSUMO, contorno tracejado = sem referência /
@@ -18,9 +20,11 @@ public final class EcoLeafView extends View {
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final int SOFT_ALPHA = 70;
+    private static final int SOFT_ALPHA = 70, DISC_ALPHA = 0x2B;
     private final Paint soft = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint cut =new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint disc = new Paint(Paint.ANTI_ALIAS_FLAG);   // disco translúcido na cor do estado atrás da folha
+    private final int veinBase;
     private final Path leaf = new Path();
     private final DashPathEffect dash = new DashPathEffect(new float[] {2.2f, 1.6f}, 0f);
     private Mode mode = Mode.NEUTRAL;
@@ -30,6 +34,7 @@ public final class EcoLeafView extends View {
     public EcoLeafView(Context c, int color, int veinColor) {
         super(c);
         this.color = color;
+        this.veinBase = veinColor;
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(color);
         stroke.setStyle(Paint.Style.STROKE);
@@ -43,7 +48,9 @@ public final class EcoLeafView extends View {
         cut.setStyle(Paint.Style.STROKE);
         cut.setStrokeCap(Paint.Cap.ROUND);
         cut.setStrokeWidth(1.5f);
-        cut.setColor(veinColor);
+        disc.setStyle(Paint.Style.FILL);
+        disc.setColor(Palette.withAlpha(color, DISC_ALPHA));
+        cut.setColor(Palette.over(Palette.withAlpha(color, DISC_ALPHA), veinColor));
         leaf.moveTo(4f, 21f);
         leaf.cubicTo(2.5f, 10f, 9f, 3f, 21f, 3f);
         leaf.cubicTo(21f, 14.5f, 14f, 21f, 4f, 21f);
@@ -60,6 +67,8 @@ public final class EcoLeafView extends View {
         stroke.setColor(newColor);
         soft.setColor(newColor);
         soft.setAlpha(SOFT_ALPHA);
+        disc.setColor(Palette.withAlpha(newColor, DISC_ALPHA));
+        cut.setColor(Palette.over(Palette.withAlpha(newColor, DISC_ALPHA), veinBase));   // o veio "recortado" acompanha o disco do estado
         invalidate();
     }
 
@@ -67,10 +76,13 @@ public final class EcoLeafView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float u = Math.min(getWidth(), getHeight()) / 24f;
+        float w = getWidth(), h = getHeight();
+        float u = Math.min(w, h) / 24f;
+        c.drawCircle(w / 2f, h / 2f, 12f * u, disc);
         c.save();
-        c.translate((getWidth() - 24 * u) / 2f, (getHeight() - 24 * u) / 2f);
-        c.scale(u, u);
+        c.translate(w / 2f, h / 2f);   // folha a 64% dentro do disco (o disco ocupa a caixa toda)
+        c.scale(u * 0.64f, u * 0.64f);
+        c.translate(-12f, -12f);
         switch (mode) {
             case FULL:
                 c.drawPath(leaf, fill);

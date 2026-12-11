@@ -293,6 +293,14 @@ public final class Visual25Instrumentation extends Instrumentation {
         waitForIdleSync();
         SystemClock.sleep(c.baseline || "home".equals(c.screen) ? 3200L : 900L);
         if ("home".equals(c.screen)) info(ecoText(host));
+        if (c.worst) {
+            checkedOnMain(() -> R2Fixture.forceHomeWorst(host));
+            SystemClock.sleep(400L);
+        }
+        if (c.tone != null) {
+            checkedOnMain(() -> R2Fixture.forceEco(host, c.tone));
+            SystemClock.sleep(300L);
+        }
         final boolean[] simBadge = {false};
         final int[] views = {0};
         runOnMainSync(() -> {

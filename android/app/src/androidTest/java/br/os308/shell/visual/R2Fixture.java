@@ -99,6 +99,13 @@ final class R2Fixture {
         return b;
     }
 
+    /** Referência semanal (WeekRef, construtor do pacote: a fixture reflete como nos demais campos) com os mesmos números do CSV. */
+    static DailyEconomy.WeekRef weekRef(Week w, long now, TimeZone tz) throws Exception {
+        Constructor<DailyEconomy.WeekRef> c = DailyEconomy.WeekRef.class.getDeclaredConstructor(int.class, double.class, double.class, Double.class, long.class, long.class);
+        c.setAccessible(true);
+        return c.newInstance(w.rows.size(), w.km, w.liters, Double.valueOf(w.km / w.liters), dayStart(now, tz, -7), dayStart(now, tz, 0));
+    }
+
     /** Série de 7 barras = D-6..D (como DailyEconomy.build); linhas do CSV caem no dia local D+offset; hoje e dia -4 sem barra. */
     static DailyEconomy daily(Week w, long now, TimeZone tz) throws Exception {
         List<DailyEconomy.Day> days = new ArrayList<>();
@@ -122,9 +129,9 @@ final class R2Fixture {
             }
             days.add(d);
         }
-        Constructor<DailyEconomy> c = DailyEconomy.class.getDeclaredConstructor(List.class, DailyEconomy.Baseline.class, int.class);
+        Constructor<DailyEconomy> c = DailyEconomy.class.getDeclaredConstructor(List.class, DailyEconomy.Baseline.class, int.class, DailyEconomy.WeekRef.class);
         c.setAccessible(true);
-        return c.newInstance(Collections.unmodifiableList(days), baseline(w, now, tz), 0);
+        return c.newInstance(Collections.unmodifiableList(days), baseline(w, now, tz), 0, weekRef(w, now, tz));
     }
 
     static long dayStart(long now, TimeZone tz, int dayOffset) {
@@ -140,6 +147,41 @@ final class R2Fixture {
 
     // ------------------------------------------------------------------ Home (referência ECO)
 
+    /** SOMENTE pré-visualização do pior caso de largura/altura da Home V2: número de 3 dígitos, legendas longas e AA ao vivo (faixa de serviços alta). Thread principal. */
+    static void forceHomeWorst(br.os308.shell.MainActivity host) throws Exception {
+        Object home = screen(host, "home");
+        set(home, "shown", false);                 // updateAutoState deixa de reverter o modo AA
+        set(home, "metricIds", new String[0]);     // onVehicle deixa de reescrever as métricas
+        android.widget.TextView[] mv = (android.widget.TextView[]) get(home, "mv");
+        android.widget.TextView[] mt = (android.widget.TextView[]) get(home, "mt");
+        mv[0].setText("188");
+        mt[0].setText("SIMULADO");
+        mv[1].setText("1.234");
+        mt[1].setText("Autonomia · último valor · Carro · não verif.");
+        mv[2].setText("108");
+        mt[2].setText("Arrefecimento · último valor · Carro · não verif.");
+        java.lang.reflect.Method m = home.getClass().getDeclaredMethod("applyAaWeights", boolean.class);
+        m.setAccessible(true);
+        m.invoke(home, true);
+    }
+
+    /** SOMENTE pré-visualização de cor/forma: aplica um modelo ECO FIXO (sem número real) e para o bind vivo (since = null). Thread principal. */
+    static void forceEco(br.os308.shell.MainActivity host, String tone) throws Exception {
+        Object home = screen(host, "home");
+        set(home, "since", null);   // bindSinceStart sai cedo: o painel ECO deixa de ser reescrito pelos snapshots
+        Class<?> mc = br.os308.shell.widget.EcoPanelPresenter.Model.class;
+        Constructor<?> c = mc.getDeclaredConstructor(br.os308.shell.widget.EcoPanelPresenter.Shape.class, br.os308.shell.widget.EcoPanelPresenter.Tone.class,
+                String.class, String.class, String.class, String.class);
+        c.setAccessible(true);
+        Object m;
+        if ("GOOD".equals(tone)) m = c.newInstance(br.os308.shell.widget.EcoPanelPresenter.Shape.FULL, br.os308.shell.widget.EcoPanelPresenter.Tone.GOOD, "ECO+", "+12,4%", "Melhor que a semana", "SIMULADO · PREVIEW · base: 7 dias completos (5 dias)");
+        else if ("NORMAL".equals(tone)) m = c.newInstance(br.os308.shell.widget.EcoPanelPresenter.Shape.HALF, br.os308.shell.widget.EcoPanelPresenter.Tone.NORMAL, "NORMAL", "+1,8%", "Na média da semana", "SIMULADO · PREVIEW · base: 7 dias completos (5 dias)");
+        else m = c.newInstance(br.os308.shell.widget.EcoPanelPresenter.Shape.ALERT, br.os308.shell.widget.EcoPanelPresenter.Tone.WARN, "ALTO CONSUMO", "-22,7%", "Pior que a semana", "SIMULADO · PREVIEW · base: 7 dias completos (5 dias)");
+        java.lang.reflect.Method bm = home.getClass().getDeclaredMethod("bindEcoModel", mc);
+        bm.setAccessible(true);
+        bm.invoke(home, m);
+    }
+
     /** Injeta a referência na Home e zera a histerese de exibição: o próximo bind mostra o estado cru. Chamar na thread principal. */
     static String injectHomeBaseline(br.os308.shell.MainActivity host, Week w) throws Exception {
         Object home = screen(host, "home");
@@ -149,7 +191,7 @@ final class R2Fixture {
         long ver = MyTripService.get().repo().version();
         Calendar cal = Calendar.getInstance();
         int day = cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR);
-        set(home, "baseline", b);
+        set(home, "baseline", weekRef(w, now, tz));
         set(home, "baseVer", ver);       // impede o refresh natural (só real) de sobrescrever a referência de teste
         set(home, "baseDay", day);
         int lv = br.os308.shell.vehicle.CalibrationLedger.version(host.prefs());

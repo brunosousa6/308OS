@@ -25,8 +25,8 @@ public final class BgDrawable extends Drawable {
     public BgDrawable(Palette p) {
         top = p.bgTop;
         bottom = p.bgBottom;
-        haloColor = Palette.withAlpha(p.glow, p.night ? (int) (70 * p.glowK) : 0);
-        bandColor = Palette.withAlpha(p.night ? 0xFFFFFFFF : 0xFF000000, p.night ? 14 : 10);
+        haloColor = Palette.withAlpha(p.glow, p.dark ? (int) (70 * p.glowK) : 0);
+        bandColor = Palette.withAlpha(p.dark ? 0xFFFFFFFF : 0xFF000000, p.dark ? 14 : 10);
     }
 
     @Override

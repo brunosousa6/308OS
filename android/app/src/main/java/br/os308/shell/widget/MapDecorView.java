@@ -23,11 +23,11 @@ public final class MapDecorView extends View {
         float d = c.getResources().getDisplayMetrics().density;
         street.setStyle(Paint.Style.STROKE);
         street.setStrokeWidth(1.5f * d);
-        street.setColor(Palette.withAlpha(p.glow, p.night ? 70 : 90));
+        street.setColor(Palette.withAlpha(p.glow, p.dark ? 70 : 90));
         main.setStyle(Paint.Style.STROKE);
         main.setStrokeWidth(3f * d);
         main.setStrokeCap(Paint.Cap.ROUND);
-        main.setColor(Palette.withAlpha(p.glow, p.night ? 110 : 130));
+        main.setColor(Palette.withAlpha(p.glow, p.dark ? 110 : 130));
     }
 
     @Override

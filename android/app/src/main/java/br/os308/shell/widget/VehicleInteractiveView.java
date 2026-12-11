@@ -546,15 +546,15 @@ public final class VehicleInteractiveView extends View {
 
     private void buildPaints() {
         final int body = pal.carBody, glass = pal.carGlass;
-        final int edge = mix(body, 0xFF5C6676, pal.night ? 0.30f : 0.18f);
+        final int edge = mix(body, 0xFF5C6676, pal.dark ? 0.30f : 0.18f);
         final int sheen = mix(body, 0xFFFFFFFF, 0.55f);
-        final int line = pal.night ? 0xFF6B7585 : 0xFF8C95A3;
+        final int line = pal.dark ? 0xFF6B7585 : 0xFF8C95A3;
 
         shadowP.setStyle(Paint.Style.FILL);
         shadowP.setColor(pal.carShadow);
 
         tireP.setColor(0xFF15181D);
-        rimP.setColor(pal.night ? 0xFFAEB7C4 : 0xFFC4CBD6);
+        rimP.setColor(pal.dark ? 0xFFAEB7C4 : 0xFFC4CBD6);
 
         Shader horiz = new LinearGradient(0f, 0f, CAR_W, 0f, new int[]{edge, body, sheen, body, edge},
                 new float[]{0f, 0.28f, 0.5f, 0.72f, 1f}, Shader.TileMode.CLAMP);

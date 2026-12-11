@@ -72,7 +72,7 @@ public final class CarSideView extends View {
         plastic = 0xFF23262B;
         glassTop = 0xFF2E3A47;
         glassBottom = 0xFF10161D;
-        lineColor = Color.luminance(p.surface) > 0.5f ? 0x55313A44 : 0x66A8B3BF;
+        lineColor = p.dark ? 0x66A8B3BF : 0x55313A44;
         accent = p.accent;
         warn = p.warn;
         bad = p.bad;

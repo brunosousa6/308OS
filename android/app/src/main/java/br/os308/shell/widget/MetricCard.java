@@ -24,7 +24,7 @@ public final class MetricCard {
 
     public MetricCard(Ui ui, String label, boolean compact) {
         this.ui = ui;
-        this.simText = android.graphics.Color.luminance(ui.p.surface) > 0.5f ? SIM_ON_LIGHT : SIM_ON_DARK;
+        this.simText = ui.p.dark ? SIM_ON_DARK : SIM_ON_LIGHT;
         view = ui.card();
         view.setPadding(ui.dp(compact ? 14 : 16), ui.dp(compact ? 10 : 12), ui.dp(compact ? 14 : 16), ui.dp(compact ? 10 : 12));
         labelTv = ui.label(label);

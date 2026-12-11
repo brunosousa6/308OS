@@ -35,7 +35,7 @@ public final class CarView extends View {
         super(c);
         body.setColor(p.carBody);
         glass.setColor(p.carGlass);
-        strokeColor = p.night ? 0xFF6B7585 : 0xFF9AA3B0;
+        strokeColor = p.dark ? 0xFF6B7585 : 0xFF9AA3B0;
         stroke.setColor(strokeColor);
         stroke.setStyle(Paint.Style.STROKE);
         tire.setColor(0xFF15181D);
