@@ -24,6 +24,7 @@
 | UD-08g | `BASE` movida para `9181539` (2026-12-10) | Receita CAN/OBD2 R2–R4: `ElmSession`/`ObdGuard` (ATAT1 opt-in, desligado por padrão) e versão 0.12.0-alpha vc38 da ROM 0.8 (`version.properties`). Nenhum outro caminho congelado mudou desde `ec677c4`. |
 | UD-08h | `BASE` movida para `38f025f` (2026-12-10) | ROM09: `VehicleApi` (Raise 0x7D em sombra via `RaiseSpeedHub`) e versão 0.13.0-alpha vc39 (`version.properties`). Nenhum outro caminho congelado mudou desde `9181539`. |
 | UD-08i | `BASE` movida para `e674c92` (2026-12-11) | Versão 0.13.1-alpha vc40 (`version.properties`), correção do motivo do ECO com AA ao vivo. Nenhum outro caminho congelado mudou desde `38f025f`. |
+| UD-08j | `BASE` movida para `1e687b0` (2026-12-11) | Versão 0.13.2-alpha vc41 (`version.properties`): correções da avaliação de campo e Home V2 cockpit escuro. Nenhum outro caminho congelado mudou desde `e674c92`. |
 
 ## O que NÃO mudou
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.
