@@ -143,6 +143,33 @@ def git_commit() -> str:
         return "?"
 
 
+VERSION_CODE = re.compile(r"versionCode=(\d+)")
+VERSION_NAME = re.compile(r"versionName=(\S+)")
+
+
+def installed_version(dumpsys_text: str) -> dict:
+    """Extrai versionCode/versionName do PRIMEIRO bloco de `dumpsys package <pkg>`; ausente = None (pacote não instalado)."""
+    mc = VERSION_CODE.search(dumpsys_text or "")
+    mn = VERSION_NAME.search(dumpsys_text or "")
+    return {"version_code": int(mc.group(1)) if mc else None, "version_name": mn.group(1) if mn else None}
+
+
+def check_version(installed: dict, expected: int | None) -> tuple[bool, str]:
+    """Portão 6.4: a captura só vale se o APK instalado é o esperado. expected=None = não exigido (só registra)."""
+    got = installed.get("version_code")
+    if expected is None:
+        return True, "versionCode instalado %s (não exigido)" % got
+    if got is None:
+        return False, "pacote %s não instalado (sem versionCode)" % PKG
+    if got != expected:
+        return False, "versionCode instalado %s != esperado %s" % (got, expected)
+    return True, "versionCode %s confere" % got
+
+
+def read_installed_version() -> dict:
+    return installed_version(avd_adb.sh("dumpsys package " + PKG))
+
+
 def device_info() -> dict:
     def prop(p: str) -> str:
         return avd_adb.sh("getprop " + p).strip()
@@ -155,6 +182,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True)
     ap.add_argument("--apk", default=str(ROOT / "android/app/build/outputs/apk/eval/debug/app-eval-debug.apk"))
+    ap.add_argument("--expect-version", type=int, default=None, help="versionCode esperado do APK instalado; diferente = aborta (exit 3)")
     ap.add_argument("cases", nargs="*")
     a = ap.parse_args(argv)
     cases = a.cases or DEFAULT_CASES
@@ -163,11 +191,18 @@ def main(argv: list[str]) -> int:
         print("nome recusado (use só letras, dígitos, '-' e '_'):", bad, file=sys.stderr)
         return 2
     avd_adb.guard()
+    installed = read_installed_version()
+    ok_ver, why_ver = check_version(installed, a.expect_version)
+    print(why_ver, file=sys.stdout if ok_ver else sys.stderr, flush=True)
+    if not ok_ver:
+        return 3
     out = ROOT / "diagnostics" / "ui_offline" / a.label
     out.mkdir(parents=True, exist_ok=True)
     apk = Path(a.apk)
     manifest = {
         "label": a.label, "commit": git_commit(), "apk_sha256": sha(apk.read_bytes()) if apk.exists() else None,
+        "installed_version_code": installed["version_code"], "installed_version_name": installed["version_name"],
+        "expected_version_code": a.expect_version,
         "date": datetime.datetime.now().isoformat(timespec="seconds"), "device": device_info(), "simulated": True, "cases": [],
     }
     for case in cases:

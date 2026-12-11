@@ -28,6 +28,13 @@ class ScreenBookGate(unittest.TestCase):
         self.assertIn("texto cortado/reticências ×2", msg)
         self.assertTrue(alert)
 
+    def test_sonda_overlap_tem_rotulo_proprio(self):
+        msg, alert = screen_book.probe_line({"overlap": 3, "small_touch_lt48dp": 0})
+        self.assertIn("textos/controles sobrepostos ×3", msg)
+        self.assertNotIn("overlap", msg)
+        self.assertTrue(alert)
+        self.assertFalse(screen_book.probe_line({"overlap": 0})[1])
+
     def test_audit_lacunas_e_hash_identico(self):
         cases = [
             {"case": "R2-01", "png_sha256": "aa", "probe_counts": None},

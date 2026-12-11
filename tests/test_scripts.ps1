@@ -64,6 +64,30 @@ Assert (Test-CaptureApi '25' -and -not (Test-CaptureApi '36') -and -not (Test-Ca
 $pngHash = [Security.Cryptography.SHA256]::Create().ComputeHash($fixturePng)
 Assert (([Convert]::ToHexString($pngHash)).Length -eq 64) 'PNG: SHA-256 fixture calculável'
 Remove-Module (Split-Path $pngModule -LeafBase) -ErrorAction SilentlyContinue
+Write-Host 'Emulador clicável (avd_clickable.ps1): plano em -DryRun, janela visível, só emulador'
+$clk = Join-Path $Root 'scripts\avd_clickable.ps1'
+$clkSource = Get-Content $clk -Raw -Encoding utf8
+$clkCode = (($clkSource -replace '(?s)<#.*?#>', '') -split "`n" | Where-Object { $_.TrimStart() -notmatch '^#' }) -join "`n"
+$pwshExe = (Get-Process -Id $PID).Path
+foreach ($flag in '-DryRun', '-Simulate') {
+    $clkOut = (& $pwshExe -NoProfile -File $clk -Build $flag 2>&1 | Out-String)
+    Assert ($LASTEXITCODE -eq 0 -and $clkOut -match 'nada sera executado') "clicável $flag`: plano impresso, exit 0"
+    Assert ($clkOut -match 'assembleEvalDebug' -and $clkOut -match '-Pemu') "clicável $flag`: compila com -Pemu"
+    Assert ($clkOut -match 'install -r -t' -and $clkOut -match 'RECORD_AUDIO' -and $clkOut -match 'show_ime_with_hard_keyboard 1') "clicável $flag`: install, permissão e teclado"
+    Assert ($clkOut -match '--es screen home' -and $clkOut -match 'git rev-parse --short HEAD' -and $clkOut -match 'SHA-256') "clicável $flag`: abre a Home e imprime commit/SHA-256"
+    Assert ($clkOut -match 'NAO e encerrado') "clicável $flag`: não encerra o emulador"
+}
+$badPort = (& $pwshExe -NoProfile -File $clk -DryRun -Port 5555 2>&1 | Out-String); $badPortExit = $LASTEXITCODE
+Assert ($badPortExit -ne 0 -and $badPort -match 'recusado|invalida') 'clicável: porta ímpar/fora da faixa recusada'
+Assert ($clkCode -notmatch "'-no-window'" -and $clkCode -notmatch 'WindowStyle' -and $clkCode -notmatch 'Hidden') 'clicável: emulador com janela (sem -no-window/WindowStyle Hidden)'
+Assert ($clkCode -notmatch '(?i)\badb(\.exe)?\s+connect|\$Adb\s+(connect|disconnect|tcpip|pair)|emu\s+kill') 'clicável: nunca adb connect/tcpip/pair nem encerra o emulador'
+Assert ($clkCode -match "'install',\s*'-r',\s*'-t'" -and $clkCode -match '-Pemu assembleEvalDebug') 'clicável: install -r -t e gradle -Pemu no código'
+$cfStart = $clkSource.IndexOf('function Test-EmulatorSerial'); $cfEnd = $clkSource.IndexOf('if (-not (Test-EmulatorSerial', $cfStart)
+$clkModule = Join-Path $tmp 'clk_serial.psm1'
+Set-Content -LiteralPath $clkModule -Value ($clkSource.Substring($cfStart, $cfEnd - $cfStart) + "`nExport-ModuleMember -Function Test-EmulatorSerial") -Encoding utf8
+Import-Module $clkModule -Force
+Assert ((Test-EmulatorSerial 'emulator-5676' 5676) -and -not (Test-EmulatorSerial '192.168.0.5:5555' 5676) -and -not (Test-EmulatorSerial 'emulator-5554' 5676)) 'clicável: só serial emulator-N igual à porta'
+Remove-Module (Split-Path $clkModule -LeafBase) -ErrorAction SilentlyContinue
 Write-Host 'Redação de identificadores'
 $red = Protect-308Text "[ro.serialno]: [ABC123]`n[ro.product.model]: [X]`n[wifi.interface.mac]: [02:00:00:aa:bb:cc]`nSerial`t: 12345`nfoo aa:bb:cc:dd:ee:ff bar`nandroidboot.serialno=XYZ"
 Assert ($red -notmatch 'ABC123') 'serial redigido'
