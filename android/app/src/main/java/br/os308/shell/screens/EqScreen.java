@@ -30,6 +30,7 @@ import br.os308.shell.core.Motion;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.NativeAudioStateRepository;
 import br.os308.shell.media.NwdEqBaseline;
 import br.os308.shell.media.NwdMediaControl;
 import br.os308.shell.media.NwdMediaDecode;
@@ -115,6 +116,17 @@ public final class EqScreen extends Screen implements StudioHost {
     private LinearLayout nwdBox;
     private TextView nwdNote, nwdStatusView;
     private NwdMediaControl nwdControl;
+
+    // ---- Meu som — Peugeot 308 (áudio nativo real, Cockpit V3 §5): ler / capturar / aplicar / restaurar, 4 níveis por controle
+    private NativeAudioStateRepository nativeAudio;
+    private TextView mineHead, mineNote, mineBands, mineMsg;
+    private final TextView[] mineRow = new TextView[NativeAudioStateRepository.Control.values().length];
+    private TextView mineCapture, mineApply, mineRestore, mineConfirm;
+    private boolean mineBusy, applyArmed;
+    private final Runnable disarmApply = new Runnable() {
+        @Override public void run() { applyArmed = false; paintMineButtons(null); }
+    };
+    private volatile NativeAudioStateRepository.State mineState;
 
     public EqScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -235,13 +247,207 @@ public final class EqScreen extends Screen implements StudioHost {
         LinearLayout lower = ui.row();
         lower.setGravity(Gravity.NO_GRAVITY);
         ScrollView refScroll = new ScrollView(ui.ctx());
-        refScroll.addView(buildReferenceCard());
+        LinearLayout leftCol = ui.col();
+        leftCol.addView(buildMineCard(), ui.margins(ui.matchW(), 0, 0, 0, 8));
+        leftCol.addView(buildReferenceCard());
+        refScroll.addView(leftCol);
         lower.addView(refScroll, ui.margins(Ui.weight(1.15f), 0, 0, 10, 0));
         ScrollView dspScroll = new ScrollView(ui.ctx());
         dspScroll.addView(buildDspCard());
         lower.addView(dspScroll, Ui.weight(1f));
         pg.addView(lower, Ui.vweight(1));
         return pg;
+    }
+
+    // ---- Meu som — Peugeot 308
+
+    private NativeAudioStateRepository repo() {
+        if (nativeAudio == null) nativeAudio = MediaHub.get(host).control().nativeAudio();
+        return nativeAudio;
+    }
+
+    private LinearLayout buildMineCard() {
+        LinearLayout c = ui.card();
+        c.addView(ui.text(NativeAudioStateRepository.PROFILE_NAME, 19, ui.p.text, true), ui.matchW());
+        mineHead = ui.text("Lendo o som da central…", 13, ui.p.textDim, false);
+        c.addView(mineHead, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        mineNote = ui.text(AudioPolicy.KEEP_CURRENT + ": nada é aplicado sozinho (nem ao ligar). Publicado pela NWD não prova que o som mudou: "
+                + "o efeito só conta quando você ouvir e confirmar.", 12, ui.p.warn, false);
+        c.addView(mineNote, ui.margins(ui.matchW(), 0, 3, 0, 6));
+        NativeAudioStateRepository.Control[] ctl = NativeAudioStateRepository.Control.values();
+        for (int i = 0; i < ctl.length; i++) {
+            mineRow[i] = ui.text("", 12, ui.p.text, false);
+            mineRow[i].setMaxLines(2);
+            mineRow[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
+            c.addView(mineRow[i], ui.margins(ui.matchW(), 0, 1, 0, 0));
+        }
+        mineBands = ui.text("", 11, ui.p.textDim, false);
+        c.addView(mineBands, ui.margins(ui.matchW(), 0, 6, 0, 4));
+        mineMsg = ui.text("", 13, ui.p.text, false);
+        c.addView(mineMsg, ui.margins(ui.matchW(), 0, 2, 0, 6));
+        LinearLayout r1 = ui.row();
+        mineCapture = ui.button("Capturar o som atual", false, v -> onMineCapture());
+        mineApply = ui.button("Aplicar meu som", true, v -> onMineApply());
+        r1.addView(mineCapture, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 0, 8, 0));
+        r1.addView(mineApply, new LinearLayout.LayoutParams(0, ui.dp(52), 1f));
+        c.addView(r1, ui.matchW());
+        LinearLayout r2 = ui.row();
+        mineRestore = ui.button("Restaurar som anterior", false, v -> onMineRestore());
+        mineConfirm = ui.button("Confirmei no som", false, v -> onMineConfirm());
+        r2.addView(mineRestore, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 8, 0));
+        r2.addView(mineConfirm, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 0, 0));
+        c.addView(r2, ui.matchW());
+        for (TextView b : new TextView[] {mineCapture, mineApply, mineRestore, mineConfirm}) {
+            b.setTextSize(15);
+            b.setSingleLine(true);
+            b.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        }
+        return c;
+    }
+
+    private static String yn(Boolean b) { return b == null ? "—" : b ? "sim" : "não"; }
+
+    private String mineRowText(NativeAudioStateRepository.ControlStatus s) {
+        StringBuilder b = new StringBuilder(s.control.label).append(": ").append(s.current == null ? "—" : String.valueOf(s.current));
+        if (!s.supported) return b.append("  · sem suporte: ").append(s.supportNote).toString();
+        NativeAudioStateRepository.Op op = s.op;
+        b.append("  · perfil ").append(s.profileValue == null ? "—" : String.valueOf(s.profileValue));
+        b.append(" · solicitado ").append(op == null || op.requested == null ? "—" : String.valueOf(op.requested));
+        b.append(" · aceito ").append(op == null ? "—" : yn(op.accepted));
+        b.append(" · publicado ").append(op == null ? "—" : op.published == null ? "—" : op.published ? "sim" : "não" + (op.publishedValue == null ? "" : " (" + op.publishedValue + ")"));
+        b.append(" · efeito ").append(s.effectConfirmed ? "confirmado por você" : "não confirmado");
+        if (op != null && op.result() != NativeAudioStateRepository.Result.NONE && !op.detail.isEmpty()) b.append("  [").append(op.detail).append(']');
+        else if (!s.supportNote.isEmpty()) b.append("  [").append(s.supportNote).append(']');
+        return b.toString();
+    }
+
+    private void paintMine(NativeAudioStateRepository.State st) {
+        if (mineHead == null || st == null) return;
+        mineState = st;
+        String when = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(st.readAtMs));
+        Ui.setTextIfChanged(mineHead, "Fonte atual: " + st.sourceLabel + " · lido às " + when + " · "
+                + (st.armOk ? "controle ARM liberado (arm_ctrl_ic = 1)" : "INDISPONÍVEL: " + st.blockReason));
+        for (int i = 0; i < mineRow.length && i < st.controls.size(); i++) {
+            NativeAudioStateRepository.ControlStatus cs = st.controls.get(i);
+            Ui.setTextIfChanged(mineRow[i], mineRowText(cs));
+            mineRow[i].setTextColor(cs.supported ? ui.p.text : ui.p.warn);
+        }
+        StringBuilder bd = new StringBuilder("Bandas DSP (leitura):");
+        for (NativeAudioStateRepository.BandStatus b : st.bands) bd.append(' ').append(b.hz).append(' ').append(b.value == null ? "—" : String.valueOf(b.value)).append(" ·");
+        Ui.setTextIfChanged(mineBands, bd.toString() + "\n" + st.bandsNote);
+        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+        String prof = !st.hasMine ? "Nenhum som capturado ainda. Ajuste a central como gosta (app NWD) e toque em Capturar."
+                : "Meu som capturado em " + df.format(new java.util.Date(st.mineAt)) + (st.mineMatchesCurrent ? " (igual ao que está na central)." : " (difere do que está na central).")
+                + (st.hasPrev ? " Som anterior guardado em " + df.format(new java.util.Date(st.prevAt)) + "." : "");
+        NativeAudioStateRepository.Report rep = st.last;
+        Ui.setTextIfChanged(mineMsg, rep == null ? prof : rep.headline + "\n" + prof);
+        paintMineButtons(st);
+    }
+
+    private void paintMineButtons(NativeAudioStateRepository.State st) {
+        if (st == null) st = mineState;
+        if (mineApply == null) return;
+        boolean can = st != null && st.applyBlock == null && !mineBusy;
+        mineApply.setText(applyArmed ? "Toque de novo: aplicar agora" : "Aplicar meu som");
+        mineApply.setAlpha(can ? 1f : 0.45f);
+        mineCapture.setAlpha(mineBusy ? 0.45f : 1f);
+        mineRestore.setAlpha(st != null && st.hasPrev && !mineBusy ? 1f : 0.45f);
+        mineConfirm.setAlpha(st != null && st.last != null && st.last.sentAnything && !mineBusy ? 1f : 0.45f);
+    }
+
+    /** Lê o estado em fundo (Settings.System, só leitura) e pinta na main. */
+    private void refreshMine() {
+        if (mineHead == null) return;
+        final NativeAudioStateRepository r = repo();
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                final NativeAudioStateRepository.State st = r.state();
+                main.post(new Runnable() { @Override public void run() { if (shown) paintMine(st); } });
+            }
+        });
+    }
+
+    private void onMineCapture() {
+        if (mineBusy) return;
+        applyArmed = false;
+        final NativeAudioStateRepository r = repo();
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                final String why = r.capture();
+                final NativeAudioStateRepository.State st = r.state();
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        paintMine(st);
+                        mineMsg.setText(why == null ? "Som atual capturado como \"" + NativeAudioStateRepository.PROFILE_NAME
+                                + "\". Nada foi enviado à central." : "Não capturado: " + why);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Dois toques: o primeiro arma (6 s), o segundo envia. Só com perfil e cópia do som atual guardada pelo repositório. */
+    private void onMineApply() {
+        NativeAudioStateRepository.State st = mineState;
+        if (mineBusy || st == null) return;
+        if (st.applyBlock != null) { mineMsg.setText("Não é possível aplicar: " + st.applyBlock); return; }
+        if (!applyArmed) {
+            applyArmed = true;
+            paintMineButtons(st);
+            mineMsg.setText("Baixe o volume antes. Isto envia o seu som à central (cópia do som atual é guardada antes). "
+                    + "Toque de novo para aplicar; \"Restaurar som anterior\" desfaz.");
+            main.removeCallbacks(disarmApply);
+            main.postDelayed(disarmApply, 6000);
+            return;
+        }
+        main.removeCallbacks(disarmApply);
+        applyArmed = false;
+        runMine(false);
+    }
+
+    private void onMineRestore() {
+        NativeAudioStateRepository.State st = mineState;
+        if (mineBusy || st == null) return;
+        if (!st.hasPrev) { mineMsg.setText("Não há som anterior guardado (ele é gravado antes de cada aplicação)."); return; }
+        applyArmed = false;
+        runMine(true);
+    }
+
+    private void runMine(final boolean restore) {
+        mineBusy = true;
+        mineMsg.setText(restore ? "Restaurando o som anterior…" : "Aplicando…");
+        paintMineButtons(null);
+        final NativeAudioStateRepository r = repo();
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                if (restore) r.restorePrevious(); else r.apply();
+                final NativeAudioStateRepository.State st = r.state();
+                main.post(new Runnable() {
+                    @Override public void run() { mineBusy = false; paintMine(st); }
+                });
+            }
+        });
+    }
+
+    private void onMineConfirm() {
+        NativeAudioStateRepository.State st = mineState;
+        if (mineBusy || st == null || st.last == null || !st.last.sentAnything) {
+            mineMsg.setText("Nada aplicado para confirmar. Aplique, ouça em volume controlado e então confirme.");
+            return;
+        }
+        final NativeAudioStateRepository r = repo();
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                final boolean ok = r.confirmEffect();
+                final NativeAudioStateRepository.State s2 = r.state();
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        paintMine(s2);
+                        mineMsg.setText(ok ? "Efeito confirmado por você nos controles publicados de volta." : "Nenhum controle publicado de volta para confirmar.");
+                    }
+                });
+            }
+        });
     }
 
     /** Perfil do usuário: curva dos 31 pontos e recomendações como ORIENTAÇÃO manual; nada é enviado à central. */
@@ -326,7 +532,8 @@ public final class EqScreen extends Screen implements StudioHost {
         statusInfo.setContentDescription(AudioPolicy.referenceStatus(saved));
         Ui.setTextIfChanged(refNote, saved
                 ? referenceText() + " O 308 OS não redefine o ajuste da central."
-                : "O 308 OS não lê de volta o ajuste da central: não confirma o que está valendo. Configure no app NWD.");
+                : "O 308 OS lê o que a NWD publica (somente leitura), mas isso não prova o som: o efeito só conta quando você confirma. "
+                + "Capture o seu som no bloco \"Meu som\" ou configure no app NWD.");
     }
 
     /** Curva de referência (31 pontos) em barras: Paint/Rect pré-alocados, nada é criado em onDraw. */
@@ -638,6 +845,7 @@ public final class EqScreen extends Screen implements StudioHost {
             if (o != null && o == nwdControl.last()) showOutcome(o);              // resultado velho não reescreve a nota
             if (refInfo != null) refInfo.setText(referenceText());
             refreshSummaryStatus();
+            if (!mineBusy) refreshMine();
             // preset nativo: a NWD recarrega agudos/médios/graves; depois da leitura de volta a tela mostra o PUBLICADO, não o local
             if (o != null && o.eqType() == 5 && o.isResolved()) syncFromPublished();
         }
@@ -874,6 +1082,7 @@ public final class EqScreen extends Screen implements StudioHost {
         selectTab(tab);
         buildNwd();
         refreshSummaryStatus();
+        refreshMine();
         nwdControl.addListener(nwdListener);
         main.removeCallbacks(poll);
         main.post(poll);
@@ -881,6 +1090,8 @@ public final class EqScreen extends Screen implements StudioHost {
 
     @Override public void onHide() {
         shown = false;
+        applyArmed = false;
+        main.removeCallbacks(disarmApply);
         main.removeCallbacks(poll);
         dsp.removeListener(dspListener);
         stopSending();
