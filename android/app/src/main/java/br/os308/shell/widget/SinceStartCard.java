@@ -126,7 +126,19 @@ public final class SinceStartCard {
         Ui.setTextIfChanged(costV, costValue(m.cost));
         Ui.setTextIfChanged(costL, m.cost.contains("(parcial)") ? "Gasto (parcial)" : "Gasto");
         Ui.setTextIfChanged(timeV, m.time);
-        Ui.setTextIfChanged(footer, m.footer);
+        Ui.setTextIfChanged(footer, footerShort(m.footer));
+        if (!m.footer.equals(lastFull)) {   // ressalvas (origem do preço, precisão não validada) ficam na descrição/toque
+            lastFull = m.footer;
+            view.setContentDescription("Desde a partida: detalhes da viagem. " + m.source + ". " + m.footer.replace(" · ", ", "));
+        }
+    }
+
+    private String lastFull = "";
+
+    /** No máx. 2 rótulos no cabeçalho (origem + preço): corta as ressalvas depois de "/L". */
+    static String footerShort(String f) {
+        int i = f.indexOf("/L");
+        return f.startsWith("R$") && i > 0 ? f.substring(0, i + 2) : f;
     }
 
     /** Conveniência: {@link TripStats.Current} direto (null = sem viagem). */

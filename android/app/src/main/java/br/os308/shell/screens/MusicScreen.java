@@ -38,22 +38,44 @@ public final class MusicScreen extends Screen implements MediaHub.Listener {
         root.addView(card.view, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
         LinearLayout src = ui.card();
         src.addView(ui.title("Fontes"));
+        // grade de 2 colunas: 5 fontes (+ permissão) cabem na altura útil sem rolagem
+        LinearLayout pair = null;
+        int n = 0;
         for (int i = 0; i < SOURCES.length; i++) {
             final String pkg = SOURCES[i][1];
             buttons[i] = ui.button(SOURCES[i][0], false, v -> selectSource(pkg));
             // toque longo: abre o app de origem (ex.: app de rádio/BT da NWD), como alternativa
             buttons[i].setOnLongClickListener(v -> { Apps.launch(host, pkg); return true; });
-            src.addView(buttons[i], ui.margins(ui.matchW(), 0, 10, 0, 0));
+            pair = addCell(src, pair, n++, buttons[i]);
         }
-        src.addView(ui.button("Arquivos (interno / USB)", false, v -> host.show("player")), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        if (!MediaHub.get(host).hasNotificationAccess()) {
-            src.addView(ui.button("Permitir ver o player", false, v -> Apps.start(host,
-                    new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))), ui.margins(ui.matchW(), 0, 10, 0, 0));
+        pair = addCell(src, pair, n++, ui.button("Arquivos", false, v -> host.show("player")));
+        br.os308.shell.media.NotificationAccess.State ns = MediaHub.get(host).notificationState();
+        if (ns != br.os308.shell.media.NotificationAccess.State.CONNECTED) {
+            boolean granted = ns == br.os308.shell.media.NotificationAccess.State.GRANTED_WAITING;
+            addCell(src, pair, n++, ui.button(granted ? "Reconectar" : "Permitir player", false,
+                    v -> {
+                        if (granted) MediaHub.get(host).rebindListener();
+                        else Apps.start(host, new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+                    }));
         }
-        android.widget.ScrollView sv = new android.widget.ScrollView(ui.ctx());
-        sv.addView(src);
-        root.addView(sv, Ui.weight(1));
+        root.addView(src, Ui.weight(1));
         return root;
+    }
+
+    /** Põe o botão em células de 2 por linha (compactas); devolve a linha corrente. */
+    private LinearLayout addCell(LinearLayout parent, LinearLayout pair, int n, TextView b) {
+        b.setTextSize(16);
+        b.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (n % 2 == 0) {
+            pair = ui.row();
+            parent.addView(pair, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(64), 1f);
+        lp.setMargins(n % 2 == 0 ? 0 : ui.dp(4), 0, n % 2 == 0 ? ui.dp(4) : 0, 0);
+        pair.addView(b, lp);
+        return pair;
     }
 
     /** Destaca o botão da fonte ativa; só toca nas Views quando o índice muda. */

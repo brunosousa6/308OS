@@ -89,7 +89,10 @@ public final class PhotoCarView extends View {
 
     public void setPalette(Palette p) { warn = p.warn; invalidate(); }
 
-    public void setBitmap(Bitmap b) { bmp = b; fit(); invalidate(); }
+    public void setBitmap(Bitmap b) {
+        bmp = b;
+        if (b != null && android.os.Build.VERSION.SDK_INT >= 17) b.setHasMipMap(true);   // reduzida na tela: mipmap evita serrilhado/borrão
+        fit(); invalidate(); }
 
     public boolean hasBitmap() { return bmp != null; }
 

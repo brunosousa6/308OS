@@ -18,7 +18,9 @@ public final class EcoLeafView extends View {
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint cut = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final int SOFT_ALPHA = 70;
+    private final Paint soft = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cut =new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path leaf = new Path();
     private final DashPathEffect dash = new DashPathEffect(new float[] {2.2f, 1.6f}, 0f);
     private Mode mode = Mode.NEUTRAL;
@@ -33,8 +35,11 @@ public final class EcoLeafView extends View {
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
-        stroke.setStrokeWidth(1.7f);
+        stroke.setStrokeWidth(2.1f);   // unidades de 24: com a folha >= 24 dp o traço fica >= 2 dp
         stroke.setColor(color);
+        soft.setStyle(Paint.Style.FILL);
+        soft.setColor(color);
+        soft.setAlpha(SOFT_ALPHA);
         cut.setStyle(Paint.Style.STROKE);
         cut.setStrokeCap(Paint.Cap.ROUND);
         cut.setStrokeWidth(1.5f);
@@ -53,6 +58,8 @@ public final class EcoLeafView extends View {
         color = newColor;
         fill.setColor(newColor);
         stroke.setColor(newColor);
+        soft.setColor(newColor);
+        soft.setAlpha(SOFT_ALPHA);
         invalidate();
     }
 
@@ -85,6 +92,7 @@ public final class EcoLeafView extends View {
                 c.drawPoint(12.5f, 16f, stroke);
                 break;
             default:
+                c.drawPath(leaf, soft);   // aguardando/sem referência: preenchimento suave, para não parecer ícone vazio
                 stroke.setPathEffect(dash);
                 c.drawPath(leaf, stroke);
                 stroke.setPathEffect(null);

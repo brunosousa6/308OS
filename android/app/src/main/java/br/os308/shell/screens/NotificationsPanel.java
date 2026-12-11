@@ -63,6 +63,13 @@ public final class NotificationsPanel extends Screen implements NotificationServ
         list.removeAllViews();
         lastCollapsed = NotificationPolicy.collapsed(host.driveActive(), host.prefs().driveHideNotif());
         renderVehicleAlerts();
+        if (MediaHub.get(host).notificationState() == br.os308.shell.media.NotificationAccess.State.GRANTED_WAITING) {
+            MediaHub.get(host).rebindListener();
+            list.addView(ui.body("Acesso concedido. Conectando ao serviço de notificações…"));
+            list.addView(ui.button("Reconectar", true, v -> { MediaHub.get(host).rebindListener(); render(); }),
+                    ui.margins(ui.matchW(), 0, 12, 0, 0));
+            return;
+        }
         if (!MediaHub.get(host).hasNotificationAccess()) {
             list.addView(ui.body("O 308 OS precisa de acesso às notificações para mostrá-las aqui e para ler o player de mídia."));
             list.addView(ui.button("Conceder acesso", true, v -> Apps.start(host, new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))),

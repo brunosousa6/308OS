@@ -301,7 +301,7 @@ public final class HomeScreen extends Screen {
         hero = new CarHero(ui.ctx(), ui.p, th);
         hero.setInsets(ui.dp(8), ui.dp(100));
         FrameLayout.LayoutParams hlp = Ui.fill();
-        hlp.leftMargin = ui.dp(26);   // desloca a foto para a direita do cumprimento (o canto livre da foto é o de cima à esquerda)
+        hlp.leftMargin = ui.dp(12);   // desloca a foto para a direita do cumprimento (o canto livre da foto é o de cima à esquerda)
         stage.addView(hero, hlp);
         greet = ui.text(th.text("home_title"), 17, ui.p.text, true);
         greet.setSingleLine(true);
@@ -327,10 +327,16 @@ public final class HomeScreen extends Screen {
         alertSub = ui.label("");
         alertSub.setMaxLines(2);   // piso 14 sp; 2 linhas porque o texto de ressalva é composto (cortar o fim, nunca o estado)
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        noHyphen(alert);
+        noHyphen(alertSub);
         at.addView(alertSub, ui.matchW());
         aw.addView(at, Ui.weight(1f));
         lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);
         lightsChip.setTextSize(14);
+        lightsChip.setMaxLines(2);              // "Faróis ligados (provável)" quebra em 2 linhas em vez de roubar a largura do texto
+        lightsChip.setMaxWidth(ui.dp(120));
+        lightsChip.setGravity(Gravity.CENTER);
+        noHyphen(lightsChip);
         lightsTone = null;
         aw.addView(lightsChip, ui.margins(ui.wrap(), 6, 0, 0, 0));
         col.addView(aw, ui.margins(new LinearLayout.LayoutParams(ViewGroup2.MATCH, ViewWrap.WRAP), 0, 6, 0, 0));
@@ -388,7 +394,7 @@ public final class HomeScreen extends Screen {
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER_VERTICAL);
         ecoLeaf = new EcoLeafView(ui.ctx(), ui.p.textDim, ui.p.surface);
-        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(60), ui.dp(60)));
+        row.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(68), ui.dp(68)));   // folha maior: card aguardando não fica vazio
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(8), 0, 0, 0);
         ecoState = ui.text("AGUARDANDO DADOS", 17, ui.p.textDim, true);
@@ -405,8 +411,9 @@ public final class HomeScreen extends Screen {
         ecoReason.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoReason, ui.margins(ui.matchW(), 0, 8, 0, 0));
         c.addView(new View(ui.ctx()), Ui.vweight(1f));   // a origem fica colada na base do painel
-        ecoOrigin = ui.text("", 13, ui.p.textDim, false);   // origem/referência: microtexto técnico 13 sp
+        ecoOrigin = ui.text("", 14, ui.p.textDim, false);   // origem/referência (e motivo, quando o AA esconde a linha dele)
         ecoOrigin.setMaxLines(2);
+        noHyphen(ecoOrigin);
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(ecoOrigin, ui.margins(ui.matchW(), 0, 4, 0, 0));
         ecoPanel = c;
@@ -767,7 +774,8 @@ public final class HomeScreen extends Screen {
                 else if (heroLast[i] != null) { hv = heroLast[i]; held = true; }
             }
             Ui.setTextIfChanged(mv[i], hv);
-            Ui.setTextIfChanged(mt[i], held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag);
+            String shownTag = held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag;
+            Ui.setTextIfChanged(mt[i], v2 ? compactTag(shownTag) : shownTag);
         }
         bindTripCard(cur, rec);
         bindSinceStart(board, cur, s.simulated);
@@ -802,10 +810,31 @@ public final class HomeScreen extends Screen {
             String tail = bs.alerts.isEmpty() ? "Dado atual" : "⚠ " + bs.alerts.get(0).text;
             Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
-            Ui.setTextIfChanged(alert, body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
+            boolean all = body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK;
+            Ui.setTextIfChanged(alert, v2 ? "Aberturas" : all ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);
-            Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
+            if (v2) {   // card estreito ao lado do chip: título + estado curto; o detalhe vai no toque (Carro)
+                Ui.setTextIfChanged(alertSub, all ? "Sem leitura" : "Parte sem leitura");
+            } else {
+                Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
+            }
         }
+    }
+
+    /** Sem hifenização automática (API 23+): palavra nunca é partida ("indis-ponível"). */
+    private static void noHyphen(TextView t) {
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        }
+    }
+
+    /** Etiqueta de origem curta para o layout V2 (coluna estreita): "Carro (original) — PROVÁVEL" vira "Carro · provável". */
+    static String compactTag(String t) {
+        if (t == null) return "";
+        return t.replace("Carro (original) — PROVÁVEL", "Carro · provável")
+                .replace("Carro (original) — NÃO VERIF.", "Carro · não verif.")
+                .replace("Carro (original)", "Carro");
     }
 
     /** Nota curta do estado das portas sem leitura utilizável: nunca esconde a indisponibilidade (detalhe no toque). */

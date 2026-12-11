@@ -87,6 +87,7 @@ public final class MediaHub {
     private boolean radioFreqRequested;
     /** Cache de enabled_notification_listeners (null = ainda não lido). Atualizado por ContentObserver. */
     private Boolean notifAccess;
+    private long notifAccessAt, lastRebindAt = -100000;
     private final ContentObserver notifObserver = new ContentObserver(handler) {
         @Override public void onChange(boolean selfChange) {
             notifAccess = null;
@@ -146,14 +147,52 @@ public final class MediaHub {
     /** Comandos diretos da NWD (ADR-008) e o estado "enviado, aguardando NWD". */
     public NwdMediaControl control() { return control; }
 
+    /** Permissão concedida (setting lista este componente). Cache curto: não fica preso a leitura antiga. */
     public boolean hasNotificationAccess() {
+        long now = android.os.SystemClock.elapsedRealtime();
         Boolean v = notifAccess;
-        if (v == null) {
+        if (v == null || now - notifAccessAt > 3000) {
             String enabled = Settings.Secure.getString(app.getContentResolver(), "enabled_notification_listeners");
-            v = enabled != null && enabled.contains(app.getPackageName());
+            v = NotificationAccess.isEnabled(enabled, app.getPackageName(), NotificationService.class.getName());
             notifAccess = v;
+            notifAccessAt = now;
         }
         return v;
+    }
+
+    /** Chamado pelo NotificationService ao conectar: religa a sessão de mídia sem esperar o observer. */
+    public void onListenerConnected() {
+        handler.post(new Runnable() {
+            @Override public void run() {
+                notifAccess = null;
+                if (msm != null) {
+                    try {
+                        msm.removeOnActiveSessionsChangedListener(sessionsListener);
+                        msm.addOnActiveSessionsChangedListener(sessionsListener, new ComponentName(app, NotificationService.class));
+                    } catch (SecurityException ignored) {
+                    }
+                    bind();
+                    publish();
+                }
+            }
+        });
+    }
+
+    public boolean listenerEnabled() { return hasNotificationAccess(); }
+
+    /** Permissão ok mas serviço desconectado: pede religação (API 24+). Limitado a 1 pedido / 15 s. */
+    public void rebindListener() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastRebindAt < 15000) return;
+        lastRebindAt = now;
+        try {
+            android.service.notification.NotificationListenerService.requestRebind(new ComponentName(app, NotificationService.class));
+        } catch (Exception ignored) {
+        }
+    }
+
+    public NotificationAccess.State notificationState() {
+        return NotificationAccess.state(hasNotificationAccess(), NotificationService.isConnected());
     }
 
     public void start() {
@@ -295,7 +334,10 @@ public final class MediaHub {
     private NowPlaying session() {
         NowPlaying np = new NowPlaying();
         if (controller == null) {
-            np.kind = MediaState.of(hasNotificationAccess(), false);
+            boolean en = hasNotificationAccess();
+            boolean conn = NotificationService.isConnected();
+            if (en && !conn) rebindListener();
+            np.kind = MediaState.of(en, conn, false);
             np.artist = MediaState.reason(np.kind);
             return np;
         }

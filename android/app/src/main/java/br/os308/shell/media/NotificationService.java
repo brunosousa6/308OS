@@ -36,9 +36,13 @@ public final class NotificationService extends NotificationListenerService {
     @Override public void onListenerConnected() {
         connected = true;
         refresh();
+        MediaHub.get(this).onListenerConnected();
     }
 
-    @Override public void onListenerDisconnected() { connected = false; }
+    @Override public void onListenerDisconnected() {
+        connected = false;
+        MediaHub.get(this).rebindListener();
+    }
     @Override public void onNotificationPosted(StatusBarNotification sbn) { refresh(); }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) { refresh(); }
 

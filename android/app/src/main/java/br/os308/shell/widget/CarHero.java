@@ -112,6 +112,7 @@ public final class CarHero extends FrameLayout {
 
         void setBitmap(Bitmap b) {
             bitmap = b;
+            if (b != null && android.os.Build.VERSION.SDK_INT >= 17) b.setHasMipMap(true);
             fit();
             invalidate();
         }
