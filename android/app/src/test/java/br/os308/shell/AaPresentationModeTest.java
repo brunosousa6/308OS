@@ -105,9 +105,9 @@ public class AaPresentationModeTest {
 
     @Test public void ladosInvertiveisELarguraDe65Por100() {
         int[] w = AaModeController.splitWidths(1000);
-        assertEquals(650, w[0]); assertEquals(350, w[1]);
+        assertEquals(750, w[0]); assertEquals(250, w[1]);
         int[] t = AaModeController.splitWidths(1024);
-        assertEquals(666, t[0]); assertEquals(358, t[1]); assertEquals(1024, t[0] + t[1]);
+        assertEquals(768, t[0]); assertEquals(256, t[1]); assertEquals(1024, t[0] + t[1]);
         assertFalse(c.inverted());
         c.setInverted(true);
         assertTrue(c.inverted());
@@ -122,15 +122,15 @@ public class AaPresentationModeTest {
     }
 
     @Test public void dividido65PorCentoRecortaUmParaUmSemEsticar() {
-        int box = AaModeController.splitWidths(1024)[0];          // 666
+        int box = AaModeController.splitWidths(1024)[0];          // 768
         AaViewport v = AaViewport.fit(1280, 720, box, 600);
         assertEquals(1280, v.width); assertEquals(720, v.height);  // vídeo inteiro, 1:1
-        assertEquals(-307, v.left); assertEquals(-60, v.top);      // miolo centrado
+        assertEquals(-256, v.left); assertEquals(-60, v.top);      // miolo centrado
         assertEquals(box, v.boxW); assertEquals(600, v.boxH);
         // borda esquerda/direita do contêiner viram 0 e boxW (o motor soma as margens do vídeo)
-        assertEquals(0f, AaViewport.toBox(307f, v.touchLeft, v.boxW, v.scale), 0f);
-        assertEquals((float) box, AaViewport.toBox(307f + box, v.touchLeft, v.boxW, v.scale), 0f);
-        assertEquals(333f, AaViewport.toBox(640f, v.touchLeft, v.boxW, v.scale), 0f);   // centro do vídeo = centro do contêiner
+        assertEquals(0f, AaViewport.toBox(256f, v.touchLeft, v.boxW, v.scale), 0f);
+        assertEquals((float) box, AaViewport.toBox(256f + box, v.touchLeft, v.boxW, v.scale), 0f);
+        assertEquals(384f, AaViewport.toBox(640f, v.touchLeft, v.boxW, v.scale), 0f);   // centro do vídeo = centro do contêiner
         assertEquals(0f, AaViewport.toBox(10f, v.touchLeft, v.boxW, v.scale), 0f);     // fora do miolo: limitado
     }
 

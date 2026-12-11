@@ -15,8 +15,8 @@ public final class AaModeController {
     public static final String KEY_FOCUS = "aa_min_focus";
     /** "crop" (padrão: margens re-anunciadas, recorte 1:1) | "scale" (letterbox escalado, sem re-anúncio). */
     public static final String KEY_SPLIT_FIT = "aa_split_fit";
-    /** Largura da projeção no modo dividido (65%); o restante é do computador de bordo. */
-    public static final float SPLIT_RATIO = 0.65f;
+    /** Largura da projeção no modo dividido (75%); o restante é do computador de bordo. */
+    public static final float SPLIT_RATIO = 0.75f;   // 2026-12-11: era 0.65; usuário pediu mais espaço para o AA (coluna 256 px a 1024)
 
     private static final AaModeController INSTANCE = new AaModeController();
     public static AaModeController get() { return INSTANCE; }

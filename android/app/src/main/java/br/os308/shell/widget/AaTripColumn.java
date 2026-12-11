@@ -55,25 +55,25 @@ public final class AaTripColumn {
 
         LinearLayout head = ui.row();
         contentButton = ui.button(contentLabel(view_), false, v -> showContentMenu());
-        contentButton.setTextSize(18); contentButton.setMinHeight(ui.dp(64));
+        contentButton.setTextSize(15); contentButton.setMinHeight(ui.dp(64));
         contentButton.setContentDescription("Escolher conteúdo: " + contentLabel(view_));
         head.addView(contentButton, Ui.weight(1));
         TextView swap = ui.button("Inverter", false, v -> actions.swap());
-        swap.setTextSize(16); swap.setMinHeight(ui.dp(64)); swap.setMinWidth(ui.dp(96)); swap.setContentDescription("Inverter lados da tela dividida");
+        swap.setTextSize(14); swap.setMinHeight(ui.dp(64)); swap.setMinWidth(ui.dp(72)); swap.setContentDescription("Inverter lados da tela dividida");
         head.addView(swap, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(64)), 6, 0, 0, 0));
         view.addView(head, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)));
 
         for (int i = 0; i < cards.length; i++) {
             LinearLayout card = ui.row(); cards[i] = card;
             card.setBackground(ui.cardBg(ui.p.surface)); card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setPadding(ui.dp(14), 0, ui.dp(14), 0);
+            card.setPadding(ui.dp(10), 0, ui.dp(10), 0);
             LinearLayout left = ui.col();
             names[i] = ui.label(i < ROWS.length ? ROWS[i].label : "Duração");
-            names[i].setSingleLine(true); names[i].setTextSize(18);
-            tags[i] = ui.text("", 16, ui.p.warn, true); tags[i].setMaxLines(3);
+            names[i].setSingleLine(true); names[i].setTextSize(15);
+            tags[i] = ui.text("", 13, ui.p.warn, true); tags[i].setMaxLines(3);
             tags[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             left.addView(names[i]); left.addView(tags[i]); card.addView(left, Ui.weight(1));
-            values[i] = ui.text("—", 32, ui.p.text, true); values[i].setSingleLine(true); card.addView(values[i]);
+            values[i] = ui.text("—", 24, ui.p.text, true); values[i].setSingleLine(true); card.addView(values[i]);
             view.addView(card, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         }
         // Minha viagem (padrão): 3 blocos compactos (consumo + ECO / distância + duração / litros + custo) e autonomia secundária
@@ -82,19 +82,19 @@ public final class AaTripColumn {
         LinearLayout h1 = ui.row();
         h1.setGravity(Gravity.CENTER_VERTICAL);
         TextView l1 = ui.label("Consumo médio");
-        l1.setSingleLine(true); l1.setTextSize(16);
-        tSource = ui.text("", 14, ui.p.textDim, false);
+        l1.setSingleLine(true); l1.setTextSize(14);
+        tSource = ui.text("", 12, ui.p.textDim, false);
         tSource.setSingleLine(true); tSource.setGravity(Gravity.END);
         tSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
         h1.addView(l1); h1.addView(tSource, ui.margins(Ui.weight(1), 8, 0, 0, 0));
         b1.addView(h1, ui.matchW());
         LinearLayout vr = ui.row();
         vr.setGravity(Gravity.BOTTOM);
-        tAvgValue = ui.text("—", 44, ui.p.text, true); tAvgValue.setSingleLine(true);
-        tAvgUnit = ui.text("km/L", 18, ui.p.textDim, true); tAvgUnit.setSingleLine(true); tAvgUnit.setPadding(ui.dp(6), 0, 0, ui.dp(8));
+        tAvgValue = ui.text("—", 34, ui.p.text, true); tAvgValue.setSingleLine(true);
+        tAvgUnit = ui.text("km/L", 15, ui.p.textDim, true); tAvgUnit.setSingleLine(true); tAvgUnit.setPadding(ui.dp(4), 0, 0, ui.dp(6));
         vr.addView(tAvgValue); vr.addView(tAvgUnit);
         b1.addView(vr);
-        tEco = ui.text("—", 20, ui.p.textDim, true);
+        tEco = ui.text("—", 16, ui.p.textDim, true);
         tEco.setSingleLine(true); tEco.setEllipsize(android.text.TextUtils.TruncateAt.END);
         b1.addView(tEco, ui.matchW());
         LinearLayout r2 = ui.row();
@@ -110,7 +110,7 @@ public final class AaTripColumn {
         tripBlocks.addView(b1, ui.margins(Ui.vweight(1.3f), 0, 6, 0, 0));
         tripBlocks.addView(b2, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         tripBlocks.addView(b3, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
-        tRange = ui.text("", 15, ui.p.textDim, false);   // autonomia: secundária, some quando indisponível
+        tRange = ui.text("", 13, ui.p.textDim, false);   // autonomia: secundária, some quando indisponível
         tRange.setSingleLine(true); tRange.setEllipsize(android.text.TextUtils.TruncateAt.END); tRange.setVisibility(View.GONE);
         tRange.setPadding(ui.dp(4), 0, 0, 0);
         tripBlocks.addView(tRange, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 0, 4, 0, 0));
@@ -119,7 +119,7 @@ public final class AaTripColumn {
         LinearLayout footer = ui.row();
         TextView expand = ui.button("Expandir", false, v -> actions.expand());
         TextView minimize = ui.button("Minimizar", false, v -> actions.minimize());
-        for (TextView b : new TextView[] {expand, minimize}) { b.setTextSize(16); b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6)); }
+        for (TextView b : new TextView[] {expand, minimize}) { b.setTextSize(14); b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6)); }
         footer.addView(expand, Ui.weight(1)); footer.addView(minimize, ui.margins(Ui.weight(1), 6, 0, 0, 0));
         view.addView(footer, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 6, 0, 0));
         applyLabels();
@@ -130,7 +130,7 @@ public final class AaTripColumn {
     private LinearLayout block() {
         LinearLayout b = ui.col();
         b.setBackground(ui.cardBg(ui.p.surface)); b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4));
+        b.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
         return b;
     }
 
@@ -138,8 +138,8 @@ public final class AaTripColumn {
     private TextView cell(LinearLayout row, String label) {
         LinearLayout box = ui.col();
         box.setGravity(Gravity.CENTER_VERTICAL);
-        TextView l = ui.label(label); l.setSingleLine(true); l.setTextSize(16);
-        TextView v = ui.text("—", 30, ui.p.text, true); v.setSingleLine(true); v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView l = ui.label(label); l.setSingleLine(true); l.setTextSize(14);
+        TextView v = ui.text("—", 24, ui.p.text, true); v.setSingleLine(true); v.setEllipsize(android.text.TextUtils.TruncateAt.END);
         box.addView(l); box.addView(v);
         row.addView(box, Ui.weight(1));
         return v;

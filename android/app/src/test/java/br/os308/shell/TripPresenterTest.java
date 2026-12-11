@@ -191,7 +191,7 @@ public class TripPresenterTest {
     @Test public void splitGeometry() {
         int[] w = br.os308.shell.projection.AaModeController.splitWidths(1024);
         assertEquals(1024, w[0] + w[1]);
-        assertEquals(666, w[0]);
+        assertEquals(768, w[0]);
     }
 
     @Test public void debounceDoesNotFlickerInCruise() {

@@ -351,7 +351,7 @@ public final class AutoScreen extends Screen {
         if (visible && want == AaMode.SPLIT) updateTrip(System.currentTimeMillis(), true);
     }
 
-    /** Disposição da camada: tela cheia = só a projeção; dividido = projeção 65% + coluna Minha viagem/Computador original/Motor (lados invertíveis). */
+    /** Disposição da camada: tela cheia = só a projeção; dividido = projeção 75% + coluna Minha viagem/Computador original/Motor (lados invertíveis). */
     private void layoutAaLayer(AaMode m) {
         aaLayer.removeAllViews();
         View tc = tripCol.view();
@@ -387,7 +387,7 @@ public final class AutoScreen extends Screen {
         refresh();
     }
 
-    /** Contêiner = área da projeção (tela cheia: a tela; dividido: 65%). Recorte 1:1 (padrão) ou letterbox escalado (chave aa_split_fit). */
+    /** Contêiner = área da projeção (tela cheia: a tela; dividido: 75%). Recorte 1:1 (padrão) ou letterbox escalado (chave aa_split_fit). */
     private void applyAaViewport() {
         int bw = aaBox.getWidth(), bh = aaBox.getHeight();
         AaViewport vp = aaShown == AaMode.SPLIT && AaModeController.get().scaleFit()
