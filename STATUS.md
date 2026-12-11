@@ -94,6 +94,9 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-11 manhã (3) · Avaliação visual das telas na central (vc39)
+- 16 prints reais (`diagnostics/session_20261211_080509/telas/`), avaliação em `docs/field/ROM09_AVALIACAO_TELAS_20261211.md`: 7 itens altos (Aberturas e origem da autonomia cortados na Início; Mídia diz "sem acesso às notificações" com o listener ativo; Fontes, Gráficos e listas cortados no dock; botões do mapa sobrepostos; Computador sem unidades), 8 de densidade (Carro › Mais e Veículo os piores), 4 de imagem em baixa resolução (ícones NWD em Apps, folha ECO, foto do carro).
+
 ### 2026-12-11 manhã (2) · ECO em campo + vc40 pronta
 - Prints em `diagnostics/session_20261211_080509/home_eco*.png`: com referência de 5 dias, o card ficou "AGUARDANDO VIAGEM —" até 5 min de motor e então mudou para **PIOR −22,7% (estimado)** a 1,7 km/7 min (início de viagem a frio). A regra funciona; o defeito era a linha "faltam X km ou Y min" escondida com o AA ao vivo (`applyAaWeights`), deixando o card mudo.
 - Correção: sem número, o motivo sobe para a linha de origem. **0.13.1-alpha vc40** `backups/apk/40_launcher_c41e22134e2a.apk`; JVM OK; `BASE` → UD-08i. **Não instalada:** carro em movimento (PREPARE derruba AA/áudio) — instalar parado.
