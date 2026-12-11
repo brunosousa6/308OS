@@ -77,6 +77,9 @@ public final class MapScreen extends Screen implements LocationListener {
     private LinearLayout column, placeholder, chooser;
     private TextView phTitle, phBody, warn, fullBtn, permBtn;
     private MetricCard avg, speed, range;
+    private LinearLayout ctrlBox;
+    private View[] ctrlOthers = new View[0];
+    private View ctrlMaps;
     private MapView mapView;
     private TileCache tileCache;
     private TileRendererLayer tiles;
@@ -176,6 +179,9 @@ public final class MapScreen extends Screen implements LocationListener {
                 Gravity.BOTTOM | Gravity.END);
         cl.setMargins(0, 0, ui.dp(10), ui.dp(22));
         stage.addView(ctrl, cl);
+        ctrlBox = ctrl;
+        ctrlOthers = new View[] {zin, zout, ctr, fullBtn};
+        ctrlMaps = maps;
 
         chooser = ui.col();
         chooser.setBackground(ui.cardBg(ui.p.rail));
@@ -191,6 +197,10 @@ public final class MapScreen extends Screen implements LocationListener {
         avg = new MetricCard(ui, BoardModel.Metric.AVG.label, true);
         speed = new MetricCard(ui, BoardModel.Metric.SPEED.label, true);
         range = new MetricCard(ui, BoardModel.Metric.RANGE.label, true);
+        for (MetricCard mc : new MetricCard[] {avg, speed, range}) {   // compacta: sem o espaçador interno; conteúdo centrado no cartão
+            mc.view.setGravity(Gravity.CENTER_VERTICAL);
+            mc.view.getChildAt(2).setVisibility(View.GONE);
+        }
         column.addView(avg.view, ui.margins(Ui.vweight(1), 0, 0, 0, 0));
         column.addView(speed.view, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
         column.addView(range.view, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
@@ -534,6 +544,14 @@ public final class MapScreen extends Screen implements LocationListener {
     private void updatePlaceholder() {
         boolean ok = loadedPath != null;
         placeholder.setVisibility(ok ? View.GONE : View.VISIBLE);
+        // sem mapa: zoom/centralizar/tela cheia não têm o que controlar; "Mapas" só aparece se houver arquivo e a caixa sai de baixo dele
+        for (View v : ctrlOthers) v.setVisibility(ok ? View.VISIBLE : View.GONE);
+        boolean mapsBtn = ok || !regions.isEmpty();
+        ctrlMaps.setVisibility(mapsBtn ? View.VISIBLE : View.GONE);
+        ctrlBox.setVisibility(mapsBtn ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) placeholder.getLayoutParams();
+        int rm = ok || regions.isEmpty() ? 0 : ui.dp(150);
+        if (plp.rightMargin != rm) { plp.rightMargin = rm; placeholder.setLayoutParams(plp); }
         if (ok) return;
         StringBuilder sb = new StringBuilder();
         if (loadError != null) {

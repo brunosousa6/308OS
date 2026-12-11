@@ -43,7 +43,8 @@ public final class AppsScreen extends Screen {
         grid.setColumnCount(5);
         sv.addView(grid);
         android.widget.FrameLayout fl = new android.widget.FrameLayout(ui.ctx());
-        fl.addView(sv, Ui.fill());
+        fl.addView(br.os308.shell.widget.ScrollHint.wrap(ui, sv), Ui.fill());
+        grid.setPadding(0, 0, 0, ui.dp(40));
         state = StateLine.of(ui, StateLine.Variant.LOADING, null, null);
         fl.addView(state, new android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         return fl;
@@ -55,6 +56,7 @@ public final class AppsScreen extends Screen {
         if (loaded) return;
         loaded = true;
         final PackageManager pm = host.getPackageManager();
+        final int px = ui.dp(64);
         new Thread(() -> {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             final List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
@@ -65,7 +67,7 @@ public final class AppsScreen extends Screen {
             final android.graphics.drawable.Drawable[] icons = new android.graphics.drawable.Drawable[list.size()];
             for (int k = 0; k < list.size(); k++) {
                 labels[k] = list.get(k).loadLabel(pm);
-                icons[k] = list.get(k).loadIcon(pm);
+                icons[k] = AppIcons.load(pm, list.get(k), px);
             }
             host.runOnUiThread(() -> {
                 int cell = (grid.getWidth() > 0 ? grid.getWidth() : ui.dp(960)) / 5;
@@ -114,14 +116,16 @@ public final class AppsScreen extends Screen {
         t.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
         ImageView iv = new ImageView(ui.ctx());
         iv.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
+        iv.setBackground(ui.round(br.os308.shell.core.Palette.withAlpha(ui.p.accent, 34), 14));   // mesmo formato de tile dos ícones dos apps
+        iv.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         t.addView(iv, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
         TextView tv = ui.text("Android Auto", 14, ui.p.text, true);
         tv.setGravity(Gravity.CENTER);
         t.addView(tv, ui.margins(ui.matchW(), 0, 8, 0, 0));
         autoSub = ui.label("");
-        autoSub.setTextSize(11);
+        autoSub.setTextSize(13);
         autoSub.setGravity(Gravity.CENTER);
-        autoSub.setMaxLines(3);
+        autoSub.setMaxLines(2);
         t.addView(autoSub, ui.matchW());
         style(t);
         t.setClickable(true);

@@ -26,7 +26,7 @@ final class DailyConsumptionChart extends View {
     private final float density, pad, textPx, titlePx;
     // geometria (preenchida em relayout)
     private final float[] colL = new float[N], colR = new float[N], barTop = new float[N];
-    private float plotL, plotR, plotTop, plotBottom, refY, titleY, lblY1, lblY2, legendY, w, h;
+    private float plotL, plotR, plotTop, plotBottom, refY, titleY, lblY1, lblY2, legendY, legendX, w, h;
     private boolean laidOut;
 
     private DailyConsumptionModel model;
@@ -130,7 +130,8 @@ final class DailyConsumptionChart extends View {
         plotL = pad;
         plotR = w - pad;
         plotTop = titleY + pad + textPx;               // folga para o valor sobre a barra mais alta
-        legendY = h - pad;
+        legendY = h;   // sem linha própria de legenda: ela vai ao lado do título
+        legendX = pad + titleP.measureText(model.title) + 14 * density;
         lblY2 = legendY - textPx - pad;
         lblY1 = lblY2 - textPx - 2;
         plotBottom = lblY1 - textPx - pad;
@@ -177,7 +178,7 @@ final class DailyConsumptionChart extends View {
         }
         if (m.hasRef) c.drawLine(plotL, refY, plotR, refY, refP);
         dimP.setTextAlign(Paint.Align.LEFT);
-        c.drawText(m.legend, pad, legendY, dimP);
+        c.drawText(m.legend, legendX, titleY, dimP);
         dimP.setTextAlign(Paint.Align.CENTER);
     }
 

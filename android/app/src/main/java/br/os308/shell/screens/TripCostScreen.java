@@ -45,10 +45,8 @@ public final class TripCostScreen extends Screen {
     private static final int P_WEEK = 0, P_SUM = 1, P_CHARTS = 2, P_LIST = 3;
     /** Ordem de exibição dos 6 gráficos (índices de {@link #charts}): tendência e custo primeiro, uso por último. */
     private static final int[] CHART_ORDER = {0, 2, 1, 5, 3, 4};
-    private static final String[] CHART_HEAD = {"Tendência e custo por período", "Custo detalhado por viagem", "Uso (complementar)"};
-    private static final int[] CHART_H = {220, 200, 190};
     private static final String[] WK_LABELS = {"Consumo 7 dias", "Distância", "Combustível", "Custo conhecido", "Viagens"};
-    private static final String WK_HINT = "Toque numa barra para ver km cobertos, litros, viagens, cobertura, origem e custo conhecido do dia.";
+    private static final String WK_HINT = "Toque numa barra para ver os detalhes do dia.";
     private static final TripCostModel.SortKey[] SORTS = {TripCostModel.SortKey.DATE, TripCostModel.SortKey.KM, TripCostModel.SortKey.LITERS,
             TripCostModel.SortKey.KM_PER_L, TripCostModel.SortKey.COST};
     private static final String[] SORT_NAMES = {"Data", "km", "Litros", "km/L", "R$"};
@@ -86,6 +84,10 @@ public final class TripCostScreen extends Screen {
     private TextView realBtn, simBtn, exportBtn, status, simStrip, notes, detTitle;
     private final TextView[] cardLabel = new TextView[5], cardValue = new TextView[5], cardSub = new TextView[5];
     private final TripCostChart[] charts = new TripCostChart[6];
+    private final boolean[] chartHas = new boolean[6];
+    private final LinearLayout[] chartRow = new LinearLayout[2];
+    private TextView chartEmpty, chartMore;
+    private int chartPage;
     private LinearLayout listBox, detailBox;
     private View weekPanel, summaryPanel, chartsPanel, listPanel, detailPanel;
     private DailyConsumptionChart dayChart;
@@ -179,7 +181,7 @@ public final class TripCostScreen extends Screen {
         FrameLayout content = new FrameLayout(ui.ctx());
         weekPanel = scroll(buildWeek());
         summaryPanel = scroll(buildSummary());
-        chartsPanel = scroll(buildCharts());
+        chartsPanel = buildCharts();
         listPanel = buildList();
         detailPanel = scroll(buildDetail());
         for (View v : new View[] {weekPanel, summaryPanel, chartsPanel, listPanel, detailPanel}) content.addView(v, Ui.fill());
@@ -217,12 +219,12 @@ public final class TripCostScreen extends Screen {
         dayChart.setOnSelect((i, bar) -> Ui.setTextIfChanged(weekDetail, bar.detail));
         p.addView(dayChart, ui.margins(Ui.vweight(1f), 0, 4, 0, 0));   // ocupa o que sobrar da área útil (mín. 150 dp no próprio gráfico); sem altura fixa
         weekDetail = ui.text(WK_HINT, 15, ui.p.text, false);
-        weekDetail.setMinLines(2);
+        weekDetail.setMinLines(1);
         weekDetail.setMaxLines(2);
         weekDetail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.addView(weekDetail, ui.margins(ui.matchW(), 0, 6, 0, 0));
         p.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(84)), 0, 6, 0, 0));   // 5 KPIs de mesma largura abaixo do gráfico
-        TextView foot = ui.label("Dia sem viagem ou sem km coberto: caixa vazia, não é zero. Sempre os 7 últimos dias, qualquer período.");
+        TextView foot = ui.label("Caixa vazia = sem viagem ou sem km coberto, não zero. Sempre os 7 últimos dias.");
         foot.setSingleLine(true);
         foot.setTextSize(13);
         p.addView(foot, ui.margins(ui.matchW(), 0, 6, 0, 8));   // nota de rodapé: abaixo da área crítica (rola se faltar altura)
@@ -264,40 +266,71 @@ public final class TripCostScreen extends Screen {
             t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
             cardLabel[i] = ui.label("");
             cardLabel[i].setTextSize(14);
-            cardValue[i] = ui.text(TripCostModel.DASH, 26, ui.p.text, true);
+            cardValue[i] = ui.text(TripCostModel.DASH, 34, ui.p.text, true);
             cardValue[i].setMaxLines(1);
             cardSub[i] = ui.label("");
             cardSub[i].setTextSize(13);
-            cardSub[i].setMaxLines(4);
+            cardSub[i].setMaxLines(3);
             t.addView(cardLabel[i]);
             t.addView(cardValue[i]);
             t.addView(cardSub[i]);
             row.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
         }
-        p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)));
+        p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(120)));
         notes = ui.text("", 15, ui.p.text, false);
         notes.setLineSpacing(0, 1.15f);
         p.addView(notes, ui.margins(ui.matchW(), 0, 12, 0, 8));
         return p;
     }
 
+    /** Grade 2x2 que ocupa toda a área útil (sem rolagem): gráficos sem dado ficam de fora; mais de 4 com dado => páginas. */
     private View buildCharts() {
         LinearLayout p = ui.col();
-        for (int r = 0; r < 3; r++) {
-            TextView head = ui.text(CHART_HEAD[r], 15, ui.p.text, true);
-            p.addView(head, ui.margins(ui.matchW(), 0, r == 0 ? 0 : 6, 0, 4));
-            LinearLayout row = ui.row();
-            for (int c = 0; c < 2; c++) {
-                int i = CHART_ORDER[r * 2 + c];
-                charts[i] = new TripCostChart(ui.ctx(), ui);
-                row.addView(charts[i], ui.margins(new LinearLayout.LayoutParams(0, ui.dp(CHART_H[r]), 1f), 0, 0, c == 0 ? 8 : 0, 0));
-            }
-            p.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT), 0, 0, 0, 8));
+        for (int i = 0; i < charts.length; i++) charts[i] = new TripCostChart(ui.ctx(), ui);
+        for (int r = 0; r < 2; r++) {
+            chartRow[r] = ui.row();
+            p.addView(chartRow[r], ui.margins(Ui.vweight(1f), 0, r == 0 ? 0 : 8, 0, 0));
         }
-        TextView foot = ui.label("Lacunas (sem barra/linha) = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Médias móveis = Σkm cobertos ÷ Σlitros. O gráfico principal (7 barras por dia) fica na guia \"7 dias\".");
-        foot.setTextSize(13);
-        p.addView(foot, ui.matchW());
+        chartEmpty = ui.label("Sem dados de gráfico no período.");
+        chartEmpty.setTextSize(15);
+        chartEmpty.setVisibility(View.GONE);
+        p.addView(chartEmpty, ui.margins(ui.matchW(), 4, 4, 0, 0));
+        LinearLayout foot = ui.row();
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        TextView note = ui.label("Sem barra/linha = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Gráficos sem dado ficam ocultos.");
+        note.setTextSize(13);
+        note.setSingleLine(true);
+        note.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        foot.addView(note, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        chartMore = seg("Mais gráficos", v -> { chartPage++; layoutCharts(); });
+        foot.addView(chartMore, new LinearLayout.LayoutParams(ui.dp(190), ui.dp(44)));
+        p.addView(foot, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)), 0, 6, 0, 0));
         return p;
+    }
+
+    /** Reparte os gráficos com dado (na ordem de {@link #CHART_ORDER}) em páginas de 4; chamado só ao carregar/trocar de página. */
+    private void layoutCharts() {
+        int n = 0;
+        int[] vis = new int[CHART_ORDER.length];
+        for (int idx : CHART_ORDER) if (chartHas[idx]) vis[n++] = idx;
+        int pages = Math.max(1, (n + 3) / 4);
+        if (chartPage >= pages) chartPage = 0;
+        chartRow[0].removeAllViews();
+        chartRow[1].removeAllViews();
+        int first = chartPage * 4, cnt = Math.max(0, Math.min(4, n - first));
+        for (int k = 0; k < 4; k++) {
+            LinearLayout row = chartRow[k / 2];
+            View v;
+            if (k < cnt) v = charts[vis[first + k]];
+            else if (k % 2 == 1 && cnt > 0 && k - 1 < cnt) v = new View(ui.ctx());   // casa ímpar: vaga transparente mantém a largura
+            else continue;
+            row.addView(v, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, k % 2 == 0 ? 8 : 0, 0));
+        }
+        chartRow[0].setVisibility(cnt > 0 ? View.VISIBLE : View.GONE);
+        chartRow[1].setVisibility(cnt > 2 ? View.VISIBLE : View.GONE);
+        chartEmpty.setVisibility(cnt == 0 ? View.VISIBLE : View.GONE);
+        chartMore.setVisibility(pages > 1 ? View.VISIBLE : View.GONE);
+        Ui.setTextIfChanged(chartMore, "Mais gráficos ▸ " + (chartPage + 1) + "/" + pages);
     }
 
     private View buildList() {
@@ -315,13 +348,16 @@ public final class TripCostScreen extends Screen {
             sortBtn[i].setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             head.addView(sortBtn[i], new LinearLayout.LayoutParams(0, ui.dp(48), SORT_W[i]));
         }
-        TextView conf = ui.label("Confiança");
-        conf.setTextSize(14);
-        conf.setGravity(Gravity.CENTER_VERTICAL);
+        TextView conf = seg("Confiança", null);   // mesma pílula dos outros cabeçalhos; não ordena (só rótulo)
+        conf.setClickable(false);
+        conf.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         head.addView(conf, new LinearLayout.LayoutParams(0, ui.dp(48), 1.5f));
         p.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
         listBox = ui.col();
-        p.addView(scroll(listBox), Ui.vweight(1));
+        ScrollView ls = new ScrollView(ui.ctx());
+        ls.addView(listBox, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        listBox.setPadding(0, 0, 0, ui.dp(40));   // a última linha passa por cima do degradê e fica inteira ao rolar até o fim
+        p.addView(br.os308.shell.widget.ScrollHint.wrap(ui, ls), Ui.vweight(1));
         return p;
     }
 
@@ -441,12 +477,13 @@ public final class TripCostScreen extends Screen {
             Ui.setTextIfChanged(cardValue[i], cs.get(i).value);
             Ui.setTextIfChanged(cardSub[i], cs.get(i).sub);
         }
-        charts[0].set(TripCostModel.kmPerLChart(l.agg, tz));
-        charts[1].set(TripCostModel.costChart(l.agg, tz));
-        charts[2].set(TripCostModel.costByPeriodChart(l.agg));
-        charts[3].set(TripCostModel.kmPerDayChart(l.agg, now, tz));
-        charts[4].set(TripCostModel.litersByPeriodChart(l.agg));
-        charts[5].set(TripCostModel.costPerKmChart(l.agg, tz));
+        TripCostModel.ChartSpec[] specs = {TripCostModel.kmPerLChart(l.agg, tz), TripCostModel.costChart(l.agg, tz), TripCostModel.costByPeriodChart(l.agg),
+                TripCostModel.kmPerDayChart(l.agg, now, tz), TripCostModel.litersByPeriodChart(l.agg), TripCostModel.costPerKmChart(l.agg, tz)};
+        for (int i = 0; i < 6; i++) {
+            charts[i].set(specs[i]);
+            chartHas[i] = specs[i].hasData();
+        }
+        layoutCharts();
         Ui.setTextIfChanged(notes, notesText(l));
         bindWeek();
         rebuildList();
@@ -466,12 +503,12 @@ public final class TripCostScreen extends Screen {
         if (l.agg.trips == 0) {
             return "Nenhuma viagem no período (" + TripCostModel.windowLabel(win) + "). A viagem começa com o motor ligado e termina com a ignição desligada.";
         }
-        n.append("Período: ").append(TripCostModel.windowLabel(win)).append(" · ").append(l.agg.periodDays).append(l.agg.periodDays == 1 ? " dia" : " dias");
+        n.append("Período: ").append(TripCostModel.windowLabel(win));
+        if (win == TripStats.Window.ALL) n.append(" (").append(l.agg.periodDays).append(l.agg.periodDays == 1 ? " dia)" : " dias)");
         if (l.agg.kmPerDay != null) n.append(" · média ").append(TripCostModel.km(l.agg.kmPerDay)).append(" km/dia");
         n.append(" · tempo total ").append(TripCostModel.duration(l.agg.durationMs)).append(".\n");
-        n.append("km/L e R$/km do período = soma dos km cobertos ÷ soma dos litros (e dos R$ das viagens com custo), nunca média de médias.\n");
-        n.append("Litros e R$ são ESTIMATIVAS do OBD (vazão de ar) salvo \"OEM (medido)\". \"~\" = estimado; \"—\" = sem dado ou sem preço (nunca zero).");
-        if (l.agg.confidence != TripStats.Confidence.MEDIUM) n.append("\nPrecisão não validada: sem calibração por abastecimento (cheio a cheio) a confiança fica baixa.");
+        n.append("km/L = Σkm cobertos ÷ Σlitros · litros e R$ estimados pelo OBD (salvo OEM) · ~ estimado · — sem dado.");
+        if (l.agg.confidence != TripStats.Confidence.MEDIUM) n.append(" Confiança baixa: falta calibração por abastecimento.");
         if (l.rErr != null) n.append("\nLeitura incompleta (").append(l.rErr).append(").");
         if (l.wErr != null) n.append("\nATENÇÃO: a última gravação falhou (").append(l.wErr).append("); a viagem atual pode não estar salva.");
         return n.toString();
