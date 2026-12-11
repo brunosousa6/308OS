@@ -181,7 +181,7 @@ final class VisualTripFixture {
                 0, 0, 0, 0, 0, null, active.speedSrc);
     }
 
-    /** R2: viagem ABERTA sintética com km/litros escolhidos (12 km; litros a 9,5 / 10,4 / 11,1 L/100 km) ou só marcha lenta (0 km). */
+    /** R2: viagem ABERTA sintética com km/litros escolhidos (12 km; litros a 9,5 / 10,1 / 11,1 L/100 km: vs. semana simulada de 10,06 L/100 km = MELHOR / NA REFERÊNCIA (-0,4%) / PIOR) ou só marcha lenta (0 km). */
     private static void resumeR2(SqliteTripRepository db, MyTripRecorder rec, State state) {
         MyTrip active = modern(COMPLETE, EPOCH, false);
         active.closed = false;
@@ -345,7 +345,7 @@ final class VisualTripFixture {
 
     private enum State {
         COMPLETE, PARTIAL, HISTORY, LEGACY, EMPTY, ERROR,
-        R2_FULL(10.0), R2_PLUS(9.5), R2_NORMAL(10.4), R2_ALTO(11.1), R2_IDLE(0);
+        R2_FULL(10.0), R2_PLUS(9.5), R2_NORMAL(10.1), R2_ALTO(11.1), R2_IDLE(0);
 
         final double l100;
         final boolean r2;

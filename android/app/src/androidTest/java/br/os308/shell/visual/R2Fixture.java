@@ -29,7 +29,8 @@ import br.os308.shell.vehicle.TripStats;
  * R2: semana sintética (fixtures do pacote) injetada SÓ na memória das telas, por reflexão, dentro do APK de teste.
  * Motivo: DailyEconomy.build e EcoPolicy descartam viagens simulated=true por desenho; semear linhas simulated=false
  * no banco de laboratório rotularia dado inventado como real. Nada é gravado em banco algum, nada toca o serviço de viagens real.
- * A referência e a série diária NÃO vêm de DailyEconomy.build: são montadas aqui a partir do CSV do pacote.
+ * A referência e a série diária NÃO vêm de DailyEconomy.build: são montadas aqui a partir do CSV do pacote (WeekRef.simulated = true:
+ * o mundo simulado da viagem atual de R2-05/06/07; o estado ECO resulta da regra real).
  */
 final class R2Fixture {
     private R2Fixture() { }
@@ -99,11 +100,12 @@ final class R2Fixture {
         return b;
     }
 
-    /** Referência semanal (WeekRef, construtor do pacote: a fixture reflete como nos demais campos) com os mesmos números do CSV. */
-    static DailyEconomy.WeekRef weekRef(Week w, long now, TimeZone tz) throws Exception {
-        Constructor<DailyEconomy.WeekRef> c = DailyEconomy.WeekRef.class.getDeclaredConstructor(int.class, double.class, double.class, Double.class, long.class, long.class);
-        c.setAccessible(true);
-        return c.newInstance(w.rows.size(), w.km, w.liters, Double.valueOf(w.km / w.liters), dayStart(now, tz, -7), dayStart(now, tz, 0));
+    /**
+     * Referência semanal SIMULADA (mundo simulado: só compara com viagem atual simulada, regra real do EcoWeekly) com os mesmos números do CSV.
+     * Usa a fábrica pública do WeekRef (sem reflexão); a cobertura mínima é a de produção.
+     */
+    static DailyEconomy.WeekRef weekRef(Week w, long now, TimeZone tz) {
+        return DailyEconomy.WeekRef.fromTotals(w.rows.size(), w.km, w.liters, dayStart(now, tz, -7), dayStart(now, tz, 0), true);
     }
 
     /** Série de 7 barras = D-6..D (como DailyEconomy.build); linhas do CSV caem no dia local D+offset; hoje e dia -4 sem barra. */
@@ -165,7 +167,7 @@ final class R2Fixture {
         m.invoke(home, true);
     }
 
-    /** SOMENTE pré-visualização de cor/forma: aplica um modelo ECO FIXO (sem número real) e para o bind vivo (since = null). Thread principal. */
+    /** SOMENTE PREVIEW (R2-20/21/22; não conta no gate funcional) de cor/forma: aplica um modelo ECO FIXO (sem número real) e para o bind vivo (since = null). Thread principal. */
     static void forceEco(br.os308.shell.MainActivity host, String tone) throws Exception {
         Object home = screen(host, "home");
         set(home, "since", null);   // bindSinceStart sai cedo: o painel ECO deixa de ser reescrito pelos snapshots

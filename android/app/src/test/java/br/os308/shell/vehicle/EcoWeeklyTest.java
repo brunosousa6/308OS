@@ -147,6 +147,144 @@ public class EcoWeeklyTest {
         assertEquals(EcoWeekly.State.AGUARDANDO_VIAGEM, d.update(EcoWeekly.evaluate(null, ref, false)).state);
     }
 
+    // ---- E1: mesmo mundo
+
+    private static DailyEconomy buildWorld(List<MyTrip> l, boolean sim) {
+        return DailyEconomy.build(l, NOW, TZ, EcoTestData.ledger(), EcoPolicy.DEFAULT, sim);
+    }
+
+    private static MyTrip sim(MyTrip t) { t.simulated = true; return t; }
+
+    /** 3 dias simulados (D-3..D-1), 10 km / 1 L = 10 km/L. */
+    private static List<MyTrip> simThreeDays() {
+        List<MyTrip> l = new ArrayList<>();
+        for (int o = -3; o <= -1; o++) l.add(sim(EcoTestData.est(day(o), 10, 1.0, 0.5)));
+        return l;
+    }
+
+    @Test public void realTimesSimulatedIsSemHistorico() {
+        DailyEconomy.WeekRef real = build(threeDays()).weekRef;
+        assertFalse(real.simulated);
+        EcoWeekly.Result r = EcoWeekly.evaluate(cur(12, 5, 600_000L), real, true);   // viagem simulada x referência real
+        assertEquals(EcoWeekly.State.SEM_HISTORICO, r.state);
+        assertTrue(r.worldMismatch);
+        assertNull(r.deltaPct);
+        DailyEconomy.WeekRef simRef = buildWorld(simThreeDays(), true).weekRef;
+        assertTrue(simRef.simulated);
+        EcoWeekly.Result r2 = EcoWeekly.evaluate(cur(12, 5, 600_000L), simRef, false);   // viagem real x referência simulada
+        assertEquals(EcoWeekly.State.SEM_HISTORICO, r2.state);
+        assertTrue(r2.worldMismatch);
+        assertEquals("Simulado: sem comparação com o histórico real", EcoPanelPresenter.ofWeekly(r2, null, false).reason);
+    }
+
+    @Test public void simulatedTimesSimulatedFollowsRule() {
+        DailyEconomy.WeekRef ref = buildWorld(simThreeDays(), true).weekRef;   // 10 km/L, simulada
+        assertTrue(ref.valid());
+        assertEquals(EcoWeekly.State.MELHOR, EcoWeekly.evaluate(cur(10.4, 5, 600_000L), ref, true).state);
+        assertEquals(EcoWeekly.State.NA_REFERENCIA, EcoWeekly.evaluate(cur(10.1, 5, 600_000L), ref, true).state);
+        EcoWeekly.Result worse = EcoWeekly.evaluate(cur(9.0, 5, 600_000L), ref, true);
+        assertEquals(EcoWeekly.State.PIOR, worse.state);
+        assertFalse(worse.worldMismatch);
+        assertEquals(-10.0, worse.deltaPct, 1e-9);
+    }
+
+    @Test public void realTimesRealUnchangedAndWorldsDoNotMix() {
+        List<MyTrip> mixed = threeDays();
+        mixed.addAll(simThreeDays());   // 3 reais (10 km/L) + 3 simuladas no mesmo período
+        DailyEconomy.WeekRef real = buildWorld(mixed, false).weekRef;
+        DailyEconomy.WeekRef simulated = buildWorld(mixed, true).weekRef;
+        assertEquals(30.0, real.km, 1e-9);       // só as reais
+        assertEquals(30.0, simulated.km, 1e-9);  // só as simuladas
+        assertEquals(3, real.otherWorldTrips);
+        assertTrue(real.discardSummary().contains("3 viagem(ns) simuladas ignoradas"));
+        assertTrue(simulated.discardSummary().contains("3 viagem(ns) reais ignoradas"));
+        assertEquals(EcoWeekly.State.NA_REFERENCIA, EcoWeekly.evaluate(cur(10.0, 5, 600_000L), real, false).state);
+        // build antigo (5 args) continua só-real
+        assertEquals(30.0, build(mixed).weekRef.km, 1e-9);
+        assertFalse(build(mixed).weekRef.simulated);
+    }
+
+    // ---- E2: descartes
+
+    @Test public void discardedTripsAreCounted() {
+        List<MyTrip> l = threeDays();
+        MyTrip noFuel = EcoTestData.est(day(-2), 10, 1.0, 0.5);
+        noFuel.obdFuelKm = 0;
+        noFuel.obdFuelL = 0;
+        l.add(noFuel);                                         // D-2 extra sem combustível válido
+        l.add(EcoTestData.est(day(0), 5, 0.5, 0.9));           // hoje: fora da janela, não é "descarte"
+        DailyEconomy.WeekRef ref = build(l).weekRef;
+        assertEquals(1, ref.discardedNoFuel);
+        assertEquals(1, ref.discardedTrips());
+        assertEquals(3, ref.validDays);
+        assertTrue(ref.discardSummary(), ref.discardSummary().contains("1 viagem(ns) sem combustível válido"));
+        assertEquals("", build(threeDays()).weekRef.discardSummary());
+    }
+
+    @Test public void shortDayIsDiscardedWithReason() {
+        List<MyTrip> l = threeDays();
+        l.add(EcoTestData.idle(day(-4), 0.3));                 // só marcha lenta: litros sem km, dia sem barra
+        DailyEconomy.WeekRef ref = build(l).weekRef;
+        assertEquals(3, ref.validDays);
+        assertEquals(1, ref.discardedShortDay);
+        assertTrue(ref.discardSummary().contains("km insuficiente"));
+    }
+
+    // ---- E3: textos
+
+    @Test public void presenterTextsForInsufficientReferenceAndTrip() {
+        List<MyTrip> l = new ArrayList<>();
+        l.add(EcoTestData.est(day(-1), 10, 1.0, 0.9));   // 1 dia, 10 km
+        EcoWeekly.Result noHist = EcoWeekly.evaluate(cur(10, 5, 600_000L), build(l).weekRef, false);
+        assertEquals("Faltam 2 dias ou 20 km válidos", EcoPanelPresenter.ofWeekly(noHist, null, false).reason);
+        EcoWeekly.Result none = EcoWeekly.evaluate(cur(10, 5, 600_000L), null, false);
+        assertEquals("Faltam 3 dias ou 30 km válidos", EcoPanelPresenter.ofWeekly(none, null, false).reason);
+        DailyEconomy.WeekRef ref = build(threeDays()).weekRef;
+        EcoPanelPresenter.Model m = EcoPanelPresenter.ofWeekly(EcoWeekly.evaluate(cur(10, 0.8, 120_000L), ref, false), cur(10, 0.8, 120_000L), false);
+        assertEquals("Mais 1,2 km para avaliar", m.reason);
+        assertEquals(EcoPanelPresenter.Shape.WAITING, m.shape);
+        assertEquals(EcoPanelPresenter.NONE, m.number);
+        // sem viagem: estado neutro honesto, sem número nem "mais X km"
+        EcoPanelPresenter.Model empty = EcoPanelPresenter.ofWeekly(EcoWeekly.evaluate(null, ref, false), null, false);
+        assertEquals("Aguardando dados da viagem", empty.reason);
+        assertEquals(EcoPanelPresenter.Tone.NEUTRAL, empty.tone);
+        assertEquals(EcoPanelPresenter.NONE, empty.number);
+    }
+
+    private static TripStats.Current idleCur(Double lph, long engineMs) {
+        return new TripStats.Current(true, 0.0, 0, 0.3, null, null, lph, null, null, false, 6.0, "usuario", 0, engineMs, engineMs,
+                MyTrip.FuelBasis.ESTIMATED, "Estimado", 1.0, 0.0, TripStats.Confidence.MEDIUM, 1_000L, false, true, true);
+    }
+
+    @Test public void parkedWithEngineOnShowsIdleConsumptionNeverPior() {
+        DailyEconomy.WeekRef ref = build(threeDays()).weekRef;
+        EcoWeekly.Result r = EcoWeekly.evaluate(idleCur(1.1, 30 * 60_000L), ref, false);   // 30 min parado: tempo >= 5 min, mas 0 km
+        assertEquals(EcoWeekly.State.AGUARDANDO_VIAGEM, r.state);
+        assertTrue(r.idle);
+        assertNull(r.deltaPct);
+        EcoPanelPresenter.Model m = EcoPanelPresenter.ofWeekly(r, idleCur(1.1, 30 * 60_000L), false);
+        assertEquals("Consumo parado: 1,1 L/h", m.reason);
+        assertEquals(EcoPanelPresenter.Tone.NEUTRAL, m.tone);
+        assertEquals("Parado com motor ligado", EcoPanelPresenter.ofWeekly(EcoWeekly.evaluate(idleCur(null, 600_000L), ref, false), null, false).reason);
+    }
+
+    // ---- E5: histerese em parada longa
+
+    @Test public void longStopKeepsDisplayedStateWithinHysteresis() {
+        DailyEconomy.WeekRef ref = build(threeDays()).weekRef;   // 10 km/L
+        EcoWeekly.Display d = new EcoWeekly.Display();
+        assertEquals(EcoWeekly.State.MELHOR, step(d, 10.5, ref));
+        // parada longa: o km/L médio decai devagar (litros sem km); +3,5% .. +2,5% cru = NA, mas a exibição segura MELHOR (histerese)
+        for (double kmpl = 10.35; kmpl > 10.21; kmpl -= 0.02) assertEquals("kmpl=" + kmpl, EcoWeekly.State.MELHOR, step(d, kmpl, ref));
+        // sem avançar: reavaliações idênticas nunca oscilam
+        for (int i = 0; i < 50; i++) assertEquals(EcoWeekly.State.MELHOR, step(d, 10.25, ref));
+        // ficar PARADO de verdade (viagem aberta sem km) não vira PIOR: o estado sai de numérico para AGUARDANDO, nunca PIOR
+        EcoWeekly.Result idle = d.update(EcoWeekly.evaluate(idleCur(1.0, 40 * 60_000L), ref, false));
+        assertEquals(EcoWeekly.State.AGUARDANDO_VIAGEM, idle.state);
+        // a queda de >= 4% depois sai da faixa para PIOR (limite honesto)
+        assertEquals(EcoWeekly.State.PIOR, step(d, 9.5, ref));
+    }
+
     private static EcoWeekly.State step(EcoWeekly.Display d, double kmpl, DailyEconomy.WeekRef ref) {
         return d.update(EcoWeekly.evaluate(cur(kmpl, 5, 600_000L), ref, false)).state;
     }

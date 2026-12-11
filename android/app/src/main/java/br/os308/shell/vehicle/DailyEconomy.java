@@ -10,7 +10,8 @@ import java.util.TimeZone;
 /**
  * Série de 7 dias locais (D-6..D, hoje PARCIAL) e referência semanal (7 dias completos anteriores a hoje) para barras e ECO (R2).
  * Lógica pura (sem Android/SQLite). Regras: {@code L/100 = 100 x SL / Skm} e {@code km/L = Skm / SL} (nunca média de médias); a
- * contabilidade de litros/km vem de {@link MyTrip#fuelL()}/{@link MyTrip#fuelKm()}; viagem SIMULADA nunca entra; o dia é o dia LOCAL
+ * contabilidade de litros/km vem de {@link MyTrip#fuelL()}/{@link MyTrip#fuelKm()}; por padrão só viagens REAIS entram (a fábrica com
+ * {@code simulatedWorld} monta tudo só com as do mesmo mundo: real nunca mistura com simulado); o dia é o dia LOCAL
  * do INÍCIO da viagem fechada (viagem que cruza 00:00 vai para o dia da partida); limites de dia por {@link Calendar} no fuso (DST),
  * nunca {@code n x 86 400 000}. Marcha lenta: os litros contam no dia; sem km coberto (&lt; {@link EcoPolicy#idleKm}) não há L/100 nem barra.
  */
@@ -82,27 +83,68 @@ public final class DailyEconomy {
         /** null se a cobertura mínima não foi atingida (nenhum número é inventado). */
         public final Double kmPerL;
         public final long fromMs, toMs;
+        /** Mundo da referência: true = montada só com viagens SIMULADAS (nunca comparável com viagem real, e vice-versa). */
+        public final boolean simulated;
+        /** Diagnóstico (D-7..D-1): viagens sem combustível válido que ficaram de fora. */
+        public final int discardedNoFuel;
+        /** Diagnóstico: viagens com combustível, mas em dia sem km suficiente (&lt; {@link EcoPolicy#idleKm}) para valer como dia da referência. */
+        public final int discardedShortDay;
+        /** Diagnóstico: viagens do OUTRO mundo (real x simulado) na janela, que a regra de mesmo mundo deixou de fora. */
+        public final int otherWorldTrips;
 
-        WeekRef(int validDays, double km, double liters, Double kmPerL, long fromMs, long toMs) {
+        WeekRef(int validDays, double km, double liters, Double kmPerL, long fromMs, long toMs, boolean simulated,
+                int discardedNoFuel, int discardedShortDay, int otherWorldTrips) {
             this.validDays = validDays;
             this.km = km;
             this.liters = liters;
             this.kmPerL = kmPerL;
             this.fromMs = fromMs;
             this.toMs = toMs;
+            this.simulated = simulated;
+            this.discardedNoFuel = discardedNoFuel;
+            this.discardedShortDay = discardedShortDay;
+            this.otherWorldTrips = otherWorldTrips;
         }
 
         public boolean valid() { return kmPerL != null; }
 
+        /**
+         * Referência a partir de totais prontos (pré-visualizações e fixtures de teste; produção usa {@link #build}). Aplica a mesma
+         * cobertura mínima ({@link #MIN_DAYS} dias OU {@link #MIN_KM} km); sem descartes registrados.
+         */
+        public static WeekRef fromTotals(int validDays, double km, double liters, long fromMs, long toMs, boolean simulated) {
+            boolean ok = (validDays >= MIN_DAYS || km >= MIN_KM) && km > 0 && liters > 0;
+            return new WeekRef(validDays, km, liters, ok ? Double.valueOf(km / liters) : null, fromMs, toMs, simulated, 0, 0, 0);
+        }
+
+        /** Viagens do mesmo mundo na janela que NÃO entraram na referência. */
+        public int discardedTrips() { return discardedNoFuel + discardedShortDay; }
+
+        /** pt-BR para diagnóstico; "" se nada foi descartado. */
+        public String discardSummary() {
+            StringBuilder sb = new StringBuilder();
+            if (discardedNoFuel > 0) sb.append(discardedNoFuel).append(" viagem(ns) sem combustível válido");
+            if (discardedShortDay > 0) {
+                if (sb.length() > 0) sb.append("; ");
+                sb.append(discardedShortDay).append(" viagem(ns) em dia com km insuficiente");
+            }
+            if (otherWorldTrips > 0) {
+                if (sb.length() > 0) sb.append("; ");
+                sb.append(otherWorldTrips).append(simulated ? " viagem(ns) reais ignoradas (mundo simulado)" : " viagem(ns) simuladas ignoradas");
+            }
+            return sb.toString();
+        }
+
         /** @param prior os 7 dias completos anteriores a hoje (nunca inclui hoje) */
-        static WeekRef of(List<Day> prior, long fromMs, long toMs) {
-            int n = 0;
+        static WeekRef of(List<Day> prior, long fromMs, long toMs, boolean simulated, int discardedNoFuel, int otherWorldTrips) {
+            int n = 0, shortDay = 0;
             double km = 0, l = 0;
             for (Day d : prior) {
                 if (d.tripsWithFuel > 0 && d.hasBar() && d.km > 0 && d.liters > 0) { n++; km += d.km; l += d.liters; }
+                else shortDay += d.tripsWithFuel;
             }
             boolean ok = (n >= MIN_DAYS || km >= MIN_KM) && km > 0 && l > 0;
-            return new WeekRef(n, km, l, ok ? Double.valueOf(km / l) : null, fromMs, toMs);
+            return new WeekRef(n, km, l, ok ? Double.valueOf(km / l) : null, fromMs, toMs, simulated, discardedNoFuel, shortDay, otherWorldTrips);
         }
     }
 
@@ -126,10 +168,24 @@ public final class DailyEconomy {
      * @param ledger {@link CalibrationLedger#entries}; pode ser null
      */
     public static DailyEconomy build(List<MyTrip> closed, long nowMs, TimeZone tz, List<CalibrationLedger.Entry> ledger, EcoPolicy p) {
+        return build(closed, nowMs, tz, ledger, p, false);
+    }
+
+    /**
+     * Igual a {@link #build(List, long, TimeZone, List, EcoPolicy)}, mas escolhendo o MUNDO: {@code simulatedWorld=false} usa só viagens reais
+     * (produção), {@code true} só as simuladas (viagem atual simulada: referência coerente, nunca misturada com o histórico real).
+     * {@link WeekRef#simulated} registra o mundo; {@link EcoWeekly#evaluate} só compara referência e viagem do mesmo mundo.
+     */
+    public static DailyEconomy build(List<MyTrip> closed, long nowMs, TimeZone tz, List<CalibrationLedger.Entry> ledger, EcoPolicy p,
+                                     boolean simulatedWorld) {
         if (p == null) p = EcoPolicy.DEFAULT;
         if (tz == null) tz = TimeZone.getDefault();
         List<MyTrip> real = new ArrayList<>();
-        if (closed != null) for (MyTrip t : closed) if (t != null && t.closed && !t.simulated) real.add(t);
+        List<MyTrip> otherWorld = new ArrayList<>();
+        if (closed != null) for (MyTrip t : closed) {
+            if (t == null || !t.closed) continue;
+            if (t.simulated == simulatedWorld) real.add(t); else otherWorld.add(t);
+        }
 
         // limites: starts[0..7] = início de D-7 .. D, starts[8] = início de amanhã (7 dias de barras = índices 1..7)
         long[] starts = new long[DAYS + 2];
@@ -146,7 +202,8 @@ public final class DailyEconomy {
             day.today = i == DAYS;
             all.add(day);
         }
-        int excluded = 0;
+        int excluded = 0, refNoFuel = 0, otherInWindow = 0;
+        for (MyTrip t : otherWorld) if (t.startMs >= starts[0] && t.startMs < starts[DAYS]) otherInWindow++;
         double[] distKm = new double[DAYS + 1];
         double[] fuelKmSum = new double[DAYS + 1];
         boolean[] est = new boolean[DAYS + 1], meas = new boolean[DAYS + 1];
@@ -158,6 +215,7 @@ public final class DailyEconomy {
             double km = t.fuelKm(), l = t.fuelL();
             if (!t.hasFuel() || !EcoPolicy.finite(km) || !EcoPolicy.finite(l) || km < 0 || !(l > 0)) {
                 if (idx >= 1) excluded++;
+                if (idx < DAYS) refNoFuel++;   // janela da referência: D-7..D-1
                 continue;
             }
             int k = idx;
@@ -192,7 +250,7 @@ public final class DailyEconomy {
         }
         List<Day> days = new ArrayList<>(all.subList(1, DAYS + 1));
         return new DailyEconomy(Collections.unmodifiableList(days), baseline(real, starts, ledger, p), excluded,
-                WeekRef.of(all.subList(0, DAYS), starts[0], starts[DAYS]));
+                WeekRef.of(all.subList(0, DAYS), starts[0], starts[DAYS], simulatedWorld, refNoFuel, otherInWindow));
     }
 
     // ---- referência

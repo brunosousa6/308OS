@@ -281,6 +281,7 @@ public final class HomeScreen extends Screen {
     private final br.os308.shell.vehicle.EcoWeekly.Display ecoDisplay = new br.os308.shell.vehicle.EcoWeekly.Display();
     private volatile br.os308.shell.vehicle.DailyEconomy.WeekRef baseline;
     private long baseVer = Long.MIN_VALUE, baseLedgerVer = Long.MIN_VALUE;
+    private boolean baseWorld;   // mundo (simulado?) da última referência montada
     private int baseDay = -1;
     private boolean baseBusy;
     private static java.util.concurrent.ExecutorService baseBg;
@@ -491,7 +492,7 @@ public final class HomeScreen extends Screen {
     /** ECO: EcoWeekly.evaluate (referência = a da tela de 7 dias) -> apresentador puro -> views (texto só se mudou). */
     private void bindEco(br.os308.shell.vehicle.TripStats.Current tc, boolean simulated, long mono) {
         if (ecoLeaf == null) return;
-        refreshBaseline();
+        refreshBaseline(simulated);
         bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(ecoDisplay.update(br.os308.shell.vehicle.EcoWeekly.evaluate(tc, baseline, simulated)), tc, simulated));
     }
 
@@ -519,9 +520,13 @@ public final class HomeScreen extends Screen {
     }
 
     /** Referência semanal (DailyEconomy.baseline): lida do banco FORA da thread principal; refeita só quando muda a versão do histórico, o livro de calibração ou o dia. */
-    private void refreshBaseline() {
+    private void refreshBaseline(final boolean simulatedWorld) {
         br.os308.shell.vehicle.TripRepository repo = br.os308.shell.vehicle.MyTripService.get().repo();
         if (repo == null || baseBusy) return;
+        // VC42 E1: a referência é do MESMO mundo da viagem atual (real×real, simulado×simulado); trocou o mundo = refaz e zera a histerese.
+        // (baseline injetada pelo teste visual já traz o mundo; sem baseline vale o mundo usado no último build)
+        boolean worldChanged = baseline != null ? baseline.simulated != simulatedWorld : baseVer != Long.MIN_VALUE && baseWorld != simulatedWorld;
+        if (worldChanged) { ecoDisplay.reset(); baseVer = Long.MIN_VALUE; }
         final long ver = repo.version();
         java.util.Calendar cal = java.util.Calendar.getInstance();
         final int day = cal.get(java.util.Calendar.YEAR) * 400 + cal.get(java.util.Calendar.DAY_OF_YEAR);
@@ -540,12 +545,12 @@ public final class HomeScreen extends Screen {
             br.os308.shell.vehicle.DailyEconomy.WeekRef b = null;
             try {
                 b = br.os308.shell.vehicle.DailyEconomy.build(repo.listClosed(), System.currentTimeMillis(), java.util.TimeZone.getDefault(), led,
-                        br.os308.shell.vehicle.EcoPolicy.DEFAULT).weekRef;
+                        br.os308.shell.vehicle.EcoPolicy.DEFAULT, simulatedWorld).weekRef;
             } catch (RuntimeException e) {
                 b = null;   // histórico ilegível: sem referência (SEM_HISTORICO), nunca número inventado
             }
             final br.os308.shell.vehicle.DailyEconomy.WeekRef fb = b;
-            uiHandler.post(() -> { baseline = fb; baseVer = ver; baseDay = day; baseLedgerVer = lv; baseBusy = false; });
+            uiHandler.post(() -> { baseline = fb; baseWorld = simulatedWorld; baseVer = ver; baseDay = day; baseLedgerVer = lv; baseBusy = false; });
         });
     }
 

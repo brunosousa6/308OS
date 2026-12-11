@@ -305,6 +305,12 @@ public final class Visual25Instrumentation extends Instrumentation {
             checkedOnMain(() -> R2Fixture.forceHomeWorst(host));
             SystemClock.sleep(400L);
         }
+        if (c.expectEco != null) {
+            // gate funcional: o estado exibido é o que a REGRA REAL produziu (semana simulada x viagem simulada), nada forçado
+            String shown = ecoState(host);
+            if (!c.expectEco.equals(shown)) throw new IllegalStateException("ECO esperado " + c.expectEco + " pela regra real, exibido '" + shown + "' (" + ecoText(host) + ")");
+            info("ECO verificado pela regra real: " + shown);
+        }
         if (c.tone != null) {
             checkedOnMain(() -> R2Fixture.forceEco(host, c.tone));
             SystemClock.sleep(300L);
@@ -318,7 +324,8 @@ public final class Visual25Instrumentation extends Instrumentation {
         if (views[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + views[0]);
         if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
         capture(target, shot);
-        pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]);
+        pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]
+                + (c.preview ? " [PREVIEW: não conta no gate funcional]" : c.expectEco != null ? " [ECO " + c.expectEco + " pela regra real]" : ""));
     }
 
     /** Espera (até ~6 s) a BootOverlay sair da hierarquia (textos de passo "Iniciando 308 System"/"308 Vehicle API"/"308 Media"/"308 Shell"). */
@@ -381,6 +388,22 @@ public final class Visual25Instrumentation extends Instrumentation {
             for (int i = 0; i < g.getChildCount(); i++) if (scrollToEnd(g.getChildAt(i))) return true;
         }
         return false;
+    }
+
+    /** Texto do estado ECO exibido na Home ("MELHOR", "NA REFERÊNCIA", "PIOR"...); "" se indisponível. */
+    private String ecoState(br.os308.shell.MainActivity host) {
+        final String[] r = {""};
+        try {
+            runOnMainSync(() -> {
+                try {
+                    Object home = R2Fixture.screen(host, "home");
+                    java.lang.reflect.Field a = home.getClass().getDeclaredField("ecoState");
+                    a.setAccessible(true);
+                    r[0] = String.valueOf(((TextView) a.get(home)).getText());
+                } catch (Throwable t) { r[0] = ""; }
+            });
+        } catch (Throwable t) { r[0] = ""; }
+        return r[0];
     }
 
     private String ecoText(br.os308.shell.MainActivity host) {

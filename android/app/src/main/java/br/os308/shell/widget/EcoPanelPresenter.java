@@ -15,7 +15,8 @@ import br.os308.shell.vehicle.TripStats;
  * dado simulado leva o selo SIMULADO. Marcha lenta = "aguardando distância" (L/h e litros ficam na faixa DESDE A PARTIDA). Função pura (JVM).
  */
 public final class EcoPanelPresenter {
-    public enum Shape { FULL, HALF, ALERT, NEUTRAL }
+    /** NEUTRAL = sem referência (folha tracejada); WAITING = aguardando viagem/distância (folha suave, sem número). Os nomes casam com {@link EcoLeafView.Mode}. */
+    public enum Shape { FULL, HALF, ALERT, NEUTRAL, WAITING }
     public enum Tone { GOOD, NORMAL, WARN, NEUTRAL }
 
     public static final String NONE = "—";
@@ -65,13 +66,13 @@ public final class EcoPanelPresenter {
      */
     public static Model ofWeekly(EcoWeekly.Result r, TripStats.Current cur, boolean simulated) {
         String sim = simulated ? "SIMULADO · " : "";
-        if (r == null) return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "aguardando dados da viagem", sim + "sem comparação");
+        if (r == null) return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "Aguardando dados da viagem", sim + "sem comparação");
         String base = "base: 7 dias completos (" + r.refDays + (r.refDays == 1 ? " dia)" : " dias)");
         switch (r.state) {
             case SEM_HISTORICO:
-                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM HISTÓRICO", NONE, r.missing, sim + base);
+                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "SEM HISTÓRICO", NONE, historyText(r), sim + base);
             case AGUARDANDO_VIAGEM:
-                return new Model(Shape.NEUTRAL, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, r.missing, sim + base);
+                return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, waitingText(r), sim + base);
             default:
                 break;
         }
@@ -88,6 +89,24 @@ public final class EcoPanelPresenter {
                         "na sua média semanal (±" + (int) EcoWeekly.BAND_PCT + "%)", origin);
         }
     }
+
+    /** Referência insuficiente: "Faltam X dias ou Y km válidos" (só o que realmente falta); mundos diferentes = texto próprio. */
+    static String historyText(EcoWeekly.Result r) {
+        if (r.worldMismatch) return "Simulado: sem comparação com o histórico real";
+        int d = r.refMissingDays;
+        long km = (long) Math.ceil(r.refMissingKm - 1e-9);
+        if (d <= 0 && km <= 0) return "Sem histórico válido";
+        return "Faltam " + d + (d == 1 ? " dia" : " dias") + " ou " + km + " km válidos";
+    }
+
+    /** Viagem atual insuficiente: "Mais X km para avaliar"; parado com motor ligado: "Consumo parado: X L/h" (nunca PIOR). */
+    static String waitingText(EcoWeekly.Result r) {
+        if (r.idle) return r.idleLph == null ? "Parado com motor ligado" : "Consumo parado: " + dec(r.idleLph) + " L/h";
+        if (r.tripMissingKm > 0) return "Mais " + dec(r.tripMissingKm) + " km para avaliar";
+        return r.missing.isEmpty() ? "Aguardando dados da viagem" : capital(r.missing);
+    }
+
+    private static String capital(String t) { return Character.toUpperCase(t.charAt(0)) + t.substring(1); }
 
     private static Model numeric(Shape shape, Tone tone, String state, EcoScore.Result r, TripStats.Current cur, String sim, boolean low) {
         String origin = sim + "vs. sua média de 7 dias" + (r.referenceL100 == null ? "" : " (" + dec(r.referenceL100) + " L/100 km)");
