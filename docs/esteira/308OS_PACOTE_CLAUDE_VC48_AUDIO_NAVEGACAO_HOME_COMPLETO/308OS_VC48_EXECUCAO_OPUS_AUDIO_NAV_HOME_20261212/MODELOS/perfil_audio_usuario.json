@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "user_supplied_reference": true,
+  "status": "ACOUSTIC_REFERENCE_ONLY_NOT_NATIVE_PRESET",
+  "car": "Peugeot 308 1.6 Active 2015 (informado pelo usuário)",
+  "equipment": {
+    "front_speakers": "Audiophonic Club KC 650 (confirmar etiqueta)",
+    "rear_speakers": "JBL 5 pol. modelo desconhecido",
+    "amplifier": "Taramps TS 400x4 (confirmar versao e crossover)",
+    "subwoofer": false,
+    "headunit": "Android NWD, 32 bandas declaradas mas 31 valores fornecidos"
+  },
+  "native_apply_allowed": false,
+  "notes": [
+    "31 pontos fornecidos: nao inventar 32a banda",
+    "curva nao equivale a NWD tx31 10 bandas",
+    "não aplicar automaticamente",
+    "ganho de amplificador so com medicao e sem clipping"
+  ],
+  "audio_toggles": {
+    "loudness": "OFF",
+    "bass_boost": "OFF",
+    "virtual_bass": "OFF",
+    "surround_3d": "OFF",
+    "balance": "0",
+    "fader": "levemente frente +1",
+    "hpf_amplifier": "~90 Hz somente se versao TS400x4 suportar e usuario validar"
+  },
+  "curve": [
+    {
+      "frequency_hz": 20,
+      "gain_db": -6
+    },
+    {
+      "frequency_hz": 25,
+      "gain_db": -6
+    },
+    {
+      "frequency_hz": 31.5,
+      "gain_db": -4
+    },
+    {
+      "frequency_hz": 40,
+      "gain_db": -3
+    },
+    {
+      "frequency_hz": 50,
+      "gain_db": -1
+    },
+    {
+      "frequency_hz": 63,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 80,
+      "gain_db": 2
+    },
+    {
+      "frequency_hz": 100,
+      "gain_db": 3
+    },
+    {
+      "frequency_hz": 125,
+      "gain_db": 2
+    },
+    {
+      "frequency_hz": 160,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 200,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 250,
+      "gain_db": -1
+    },
+    {
+      "frequency_hz": 315,
+      "gain_db": -2
+    },
+    {
+      "frequency_hz": 400,
+      "gain_db": -2
+    },
+    {
+      "frequency_hz": 500,
+      "gain_db": -1
+    },
+    {
+      "frequency_hz": 630,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 800,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 1000,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 1250,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 1600,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 2000,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 2500,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 3150,
+      "gain_db": -1
+    },
+    {
+      "frequency_hz": 4000,
+      "gain_db": -1
+    },
+    {
+      "frequency_hz": 5000,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 6300,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 8000,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 10000,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 12500,
+      "gain_db": 1
+    },
+    {
+      "frequency_hz": 16000,
+      "gain_db": 0
+    },
+    {
+      "frequency_hz": 20000,
+      "gain_db": 0
+    }
+  ]
+}

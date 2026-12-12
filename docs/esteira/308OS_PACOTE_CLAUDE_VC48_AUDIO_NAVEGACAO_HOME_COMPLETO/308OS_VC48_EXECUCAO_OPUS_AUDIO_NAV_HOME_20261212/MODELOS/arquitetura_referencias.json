@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "main_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+  "android_api": 25,
+  "resolution": "1024x600",
+  "dpi": 160,
+  "gpu": "Mali-400",
+  "rom_installed_from_repo": "0.8 (nao confirmar fisicamente neste pacote)",
+  "app_installed_from_repo": "0.14.5-alpha vc47 (GitHub SESSION_HANDOFF)",
+  "aa_minimized_default": true,
+  "native_audio_auto_restore_exists_at_base": false,
+  "waze_radar_verified": false,
+  "next_apk_candidate": "vc48",
+  "new_rom_required": false,
+  "source_verified_at": "2026-12-12"
+}

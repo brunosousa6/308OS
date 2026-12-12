@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "repo": "brunosousa6/308OS",
+  "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+  "target": "0.14.6-alpha vc48 (sugerido; versao real conferida no checkout)",
+  "main_branch": "feat/vc48-native-audio-boot-mini-navigation",
+  "architect": "Claude Code Opus",
+  "allowed_agents": [
+    "Claude Sonnet",
+    "Claude Haiku"
+  ],
+  "codex_allowed": false,
+  "max_concurrent_agents": 2,
+  "source_priority": "github>documented code>simulated fixture",
+  "tasks": [
+    {
+      "id": "T00",
+      "area": "op",
+      "model": "opus",
+      "thinking_effort": "high",
+      "goal": "Verificar main, congelar contratos, criar worktrees",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [],
+      "depends_on": [],
+      "gates": [
+        "G00"
+      ],
+      "planning_hours_not_promise": 2,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T01",
+      "area": "inventario",
+      "model": "haiku",
+      "thinking_effort": "low",
+      "goal": "Correlacionar defaults NWD e status do Waze com provas",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [],
+      "depends_on": [
+        "T00"
+      ],
+      "gates": [
+        "G00"
+      ],
+      "planning_hours_not_promise": 2,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T02",
+      "area": "audio",
+      "model": "sonnet",
+      "thinking_effort": "high",
+      "goal": "NativeAudioBootPolicy+store+nao substituir backup manual",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/media/NativeAudioStateRepository.java",
+        "android/app/src/main/java/br/os308/shell/media/NwdMediaControl.java"
+      ],
+      "depends_on": [
+        "T00"
+      ],
+      "gates": [
+        "G01",
+        "G02",
+        "G04"
+      ],
+      "planning_hours_not_promise": 8,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T03",
+      "area": "audio",
+      "model": "sonnet",
+      "thinking_effort": "high",
+      "goal": "Coordenador boot/NWD, O-08, exclusividade, silencio em re/chamada",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/media/NativeAudioBootCoordinator.java",
+        "android/app/src/main/java/br/os308/shell/MainActivity.java"
+      ],
+      "depends_on": [
+        "T02"
+      ],
+      "gates": [
+        "G03"
+      ],
+      "planning_hours_not_promise": 8,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T04",
+      "area": "audio_ui",
+      "model": "sonnet",
+      "thinking_effort": "medium",
+      "goal": "Confirmacao auditiva perfil NWD e toggle opt-in OFF",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/screens/EqScreen.java"
+      ],
+      "depends_on": [
+        "T03"
+      ],
+      "gates": [
+        "G02"
+      ],
+      "planning_hours_not_promise": 5,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T05",
+      "area": "nav_engine",
+      "model": "sonnet",
+      "thinking_effort": "high",
+      "goal": "Eventos tipados manobra do motor AA para Shell",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/aaengine/src/main/java/com/andrerinas/openheadunit/aap/AapNavigationHelper.kt",
+        "android/aaengine/src/main/java/br/os308/aaengine/AaEngineService.kt",
+        "android/aaengine/src/main/aidl/br/os308/aaengine/IAaEngineCallback.aidl"
+      ],
+      "depends_on": [
+        "T00"
+      ],
+      "gates": [
+        "G06",
+        "G09"
+      ],
+      "planning_hours_not_promise": 8,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T06",
+      "area": "nav_pure",
+      "model": "sonnet",
+      "thinking_effort": "medium",
+      "goal": "Policy de validade TTL e models imutaveis",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/navigation/NavigationUiPolicy.java",
+        "android/app/src/main/java/br/os308/shell/navigation/NavigationSnapshot.java"
+      ],
+      "depends_on": [
+        "T00"
+      ],
+      "gates": [
+        "G06"
+      ],
+      "planning_hours_not_promise": 4,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T07",
+      "area": "home_nav",
+      "model": "sonnet",
+      "thinking_effort": "high",
+      "goal": "Seta vetorial sobre carro V3 com lifecycle",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/widget/CockpitVehicleStage.java",
+        "android/app/src/main/java/br/os308/shell/screens/CockpitV3Layout.java",
+        "android/app/src/main/java/br/os308/shell/screens/HomeScreen.java"
+      ],
+      "depends_on": [
+        "T05",
+        "T06"
+      ],
+      "gates": [
+        "G07"
+      ],
+      "planning_hours_not_promise": 7,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T08",
+      "area": "waze",
+      "model": "sonnet",
+      "thinking_effort": "medium",
+      "goal": "Fluxo Waze/AA minimizado sem radar falso",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "android/app/src/main/java/br/os308/shell/screens/NavScreen.java",
+        "android/app/src/main/java/br/os308/shell/core/Apps.java"
+      ],
+      "depends_on": [
+        "T05"
+      ],
+      "gates": [
+        "G08"
+      ],
+      "planning_hours_not_promise": 4,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T09",
+      "area": "nwd_re",
+      "model": "sonnet",
+      "thinking_effort": "medium",
+      "goal": "Matriz EQ raiz no reboot e ROM necessaria apenas se comprovado",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "docs/research/AUDIO_NATIVE_PATH.md",
+        "docs/research/NWD_AUDIO_KEYS_CONTRACT.md"
+      ],
+      "depends_on": [
+        "T01"
+      ],
+      "gates": [
+        "G05",
+        "G12"
+      ],
+      "planning_hours_not_promise": 5,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T10",
+      "area": "qa",
+      "model": "haiku",
+      "thinking_effort": "medium",
+      "goal": "AVD, scenarii, scripts, provas e relatorio",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [
+        "scripts/avd_clickable.ps1",
+        "tools/ui_probe_run.py",
+        "RELATORIOS/"
+      ],
+      "depends_on": [
+        "T04",
+        "T07",
+        "T08"
+      ],
+      "gates": [
+        "G09",
+        "G10"
+      ],
+      "planning_hours_not_promise": 6,
+      "status": "PENDENTE"
+    },
+    {
+      "id": "T11",
+      "area": "integracao",
+      "model": "opus",
+      "thinking_effort": "high",
+      "goal": "Revisar merges/CI, candidato APK, rollback e docs",
+      "base_git_sha": "0d70d5f38dad9d194a584a816e8d3113cc31c373",
+      "owned_files": [],
+      "depends_on": [
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "T06",
+        "T07",
+        "T08",
+        "T09",
+        "T10"
+      ],
+      "gates": [
+        "G09",
+        "G11"
+      ],
+      "planning_hours_not_promise": 8,
+      "status": "PENDENTE"
+    }
+  ]
+}

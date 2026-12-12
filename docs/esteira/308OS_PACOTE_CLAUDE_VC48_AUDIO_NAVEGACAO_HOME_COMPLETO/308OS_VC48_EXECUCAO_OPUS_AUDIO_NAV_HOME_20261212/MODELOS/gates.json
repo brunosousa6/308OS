@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "evidence_levels": [
+    "PENDENTE",
+    "PASSOU_SOFTWARE",
+    "PASSOU_AVD",
+    "PASSOU_CAMPO",
+    "FALHOU",
+    "BLOQUEADO_COM_JUSTIFICATIVA"
+  ],
+  "gates": [
+    {
+      "id": "G00",
+      "goal": "baseline_git_conferido",
+      "proof": "git rev-parse + HEAD e CI URL",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G01",
+      "goal": "audio_manual_preservado",
+      "proof": "JUnit manual + prevStore bytes",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G02",
+      "goal": "autotoggle_off_e_confirmacao_usuario",
+      "proof": "testes sem envio quando off/sem confirmação",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G03",
+      "goal": "audio_boot_concorrencia_seguranca",
+      "proof": "testes NWD/re/call/2processos",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G04",
+      "goal": "backup_manual_preservado",
+      "proof": "backup manual exato identico antes/depois",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G05",
+      "goal": "audio_efeito_fisico_pos_boot",
+      "proof": "teste real com usuario e logs A/B",
+      "release_blocking": false,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G06",
+      "goal": "navegacao_tipado_e_ttl",
+      "proof": "testes manobra/stop/reconnect",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G07",
+      "goal": "seta_carro_avd_sem_corte",
+      "proof": "capturas/probe 1024x600",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G08",
+      "goal": "waze_sem_radar_falso",
+      "proof": "nenhum radar grafico sem evento real",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G09",
+      "goal": "regressoes_aa_veh_audio",
+      "proof": "CI e testes AA/OBD/ECO/FM/BT/re",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G10",
+      "goal": "emulador_clicavel",
+      "proof": "janela aberta e interface navegavel",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G11",
+      "goal": "candidato_release",
+      "proof": "APK SHA assinatura + rollback",
+      "release_blocking": true,
+      "state": "PENDENTE"
+    },
+    {
+      "id": "G12",
+      "goal": "rom09_separada_se_precisar",
+      "proof": "relatorio de evidencia HAL/ROM",
+      "release_blocking": false,
+      "state": "PENDENTE"
+    }
+  ]
+}

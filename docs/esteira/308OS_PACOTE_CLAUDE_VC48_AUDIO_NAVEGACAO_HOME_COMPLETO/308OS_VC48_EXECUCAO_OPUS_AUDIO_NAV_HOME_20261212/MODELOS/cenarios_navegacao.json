@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "source": "android_auto_fixture",
+  "radar_feed_verified": false,
+  "cases": [
+    {
+      "id": "aa_off",
+      "aa_live": false,
+      "maneuver": null,
+      "expected_state": "HIDDEN",
+      "expected_ui": "Nenhuma manobra"
+    },
+    {
+      "id": "aa_no_route",
+      "aa_live": true,
+      "maneuver": null,
+      "expected_state": "HIDDEN",
+      "expected_ui": "AA sem rota"
+    },
+    {
+      "id": "aa_left_320",
+      "aa_live": true,
+      "maneuver": "LEFT",
+      "expected_state": "GUIDANCE",
+      "expected_ui": "320 m, seta esquerda"
+    },
+    {
+      "id": "aa_right_150",
+      "aa_live": true,
+      "maneuver": "RIGHT",
+      "expected_state": "GUIDANCE",
+      "expected_ui": "150 m, seta direita"
+    },
+    {
+      "id": "aa_straight",
+      "aa_live": true,
+      "maneuver": "STRAIGHT",
+      "expected_state": "GUIDANCE",
+      "expected_ui": "siga em frente"
+    },
+    {
+      "id": "aa_roundabout",
+      "aa_live": true,
+      "maneuver": "ROUNDABOUT",
+      "expected_state": "GUIDANCE",
+      "expected_ui": "rotatoria"
+    },
+    {
+      "id": "aa_unknown",
+      "aa_live": true,
+      "maneuver": "UNKNOWN",
+      "expected_state": "ACTIVE_WITHOUT_TURN",
+      "expected_ui": "sem seta inventada"
+    },
+    {
+      "id": "aa_expired",
+      "aa_live": true,
+      "maneuver": "LEFT",
+      "expected_state": "HIDDEN",
+      "expected_ui": "tempo >60s, orientacao velha sai"
+    },
+    {
+      "id": "aa_ended",
+      "aa_live": true,
+      "maneuver": "RIGHT",
+      "expected_state": "HIDDEN",
+      "expected_ui": "rota terminou, limpar"
+    },
+    {
+      "id": "aa_reverse",
+      "aa_live": true,
+      "maneuver": "LEFT",
+      "expected_state": "HIDDEN",
+      "expected_ui": "re ativa, oculto"
+    },
+    {
+      "id": "aa_call",
+      "aa_live": true,
+      "maneuver": "LEFT",
+      "expected_state": "HIDDEN",
+      "expected_ui": "chamada ativa, oculto"
+    },
+    {
+      "id": "waze_camera_not_available",
+      "aa_live": true,
+      "maneuver": null,
+      "expected_state": "HIDDEN",
+      "expected_ui": "sem badge de radar"
+    },
+    {
+      "id": "aa_old_generation",
+      "aa_live": true,
+      "maneuver": "RIGHT",
+      "expected_state": "HIDDEN",
+      "expected_ui": "geracao do callback antiga"
+    }
+  ]
+}

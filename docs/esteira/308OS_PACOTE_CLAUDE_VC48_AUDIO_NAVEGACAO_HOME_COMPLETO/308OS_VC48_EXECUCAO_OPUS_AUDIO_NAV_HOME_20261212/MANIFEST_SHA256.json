@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "00_LEIA_PRIMEIRO.md",
+      "size": 5404,
+      "sha256": "06a4b96c11c97420081a521294f778a467ea4e34ec776daaa8bec1d076a1ff3a"
+    },
+    {
+      "path": "01_ESTADO_GIT_PROVAS_E_LACUNAS.md",
+      "size": 5057,
+      "sha256": "b0ba0347de31454a9720bfd74839e29550885f82c4d1fdf053d7c274abb342f2"
+    },
+    {
+      "path": "02_DECISOES_PRODUTO_E_NAO_NEGOCIAVEIS.md",
+      "size": 4065,
+      "sha256": "7659c685f051ddcc9481fad2d5d949da2cb0813c0c45bc24210d3a622879cc59"
+    },
+    {
+      "path": "03_MAPA_CODIGO_E_ARQUIVOS.md",
+      "size": 6762,
+      "sha256": "3a70781d92dc9889db761471abbd2a3326fc5b09c18f64a49cb9b9b30082b10a"
+    },
+    {
+      "path": "04_AUDIO_CAUSA_RAIZ_E_CAPTURA.md",
+      "size": 4995,
+      "sha256": "f8fe42d1d8fec2b4b0ad760cfc1221b412a3da45cb9589059a6eafe65f5f8352"
+    },
+    {
+      "path": "05_AUDIO_RESTORE_BOOT_RECEITA.md",
+      "size": 10705,
+      "sha256": "4bc7789ba9007e7024f560b6416b06faa0eac30851b93d995485e0b4aa961a5f"
+    },
+    {
+      "path": "06_AUDIO_CAMPO_TESTES_E_ROM.md",
+      "size": 4243,
+      "sha256": "82cd6ccec78562f70ea772c6d102463728761a985cd08da03b5c159eed6411b8"
+    },
+    {
+      "path": "07_NAVEGACAO_PROTOCOLO_AA.md",
+      "size": 8264,
+      "sha256": "fe8bb7dc95c98f0f3826b823b562c3bf9ecd972e2162adfd6c97a586a3eaa82f"
+    },
+    {
+      "path": "08_SETA_HOME_MODELOS_ANIMACAO.md",
+      "size": 6615,
+      "sha256": "c4b930ddd048dfbb6d67cc83b3ecf9d3eafead0cdbf51c14af79ce3efd108a9d"
+    },
+    {
+      "path": "09_WAZE_MINIMIZADO_RADAR_LIMITES.md",
+      "size": 6611,
+      "sha256": "e67e9ec9fa73d1063a9ac7515426230254b4c6f8ea89cb04a62584a1f75acbcb"
+    },
+    {
+      "path": "10_TESTES_AVD_CI_RELEASE.md",
+      "size": 9903,
+      "sha256": "879c53cdc80ff7b2f28621dee019e1c7a5ad13bfc13472936833d97be387d94d"
+    },
+    {
+      "path": "11_AGENTES_BRANCHES_ESFORCOS.md",
+      "size": 5738,
+      "sha256": "bc64c5dcd84fd6c11a0a058a93da4eb9665472592978b8bed8fbec7d54993c87"
+    },
+    {
+      "path": "12_GATES_DEPENDENCIAS_CRITERIOS.md",
+      "size": 3903,
+      "sha256": "2292cbe6a8f01f4fac17e0c6320082cc2edc3ee73ea0749600c490b18c9add18"
+    },
+    {
+      "path": "13_INSTRUCAO_OPERACIONAL_CLAUDE.md",
+      "size": 5038,
+      "sha256": "d77a7f261cff0f9207071eaf0e360ad01732dd1334b3d935449454554f0c18f4"
+    },
+    {
+      "path": "14_DIAGNOSTICO_E_PROBLEMAS_COMUNS.md",
+      "size": 4030,
+      "sha256": "6a57638cde42b2128ef9f5dd0a2667cda93086c77f210c736ad175ef1f6363b2"
+    },
+    {
+      "path": "15_PATCH_GUIDE_METODOS_E_DIFF.md",
+      "size": 10418,
+      "sha256": "5f0ecbeddbb9b450d3f9797aef2e682e1c37e229930c5d14276e6187b63d1cd9"
+    },
+    {
+      "path": "AGENTES/AGENTE_A_AUDIO_PERSISTENCIA.md",
+      "size": 3187,
+      "sha256": "5f2d86580db4f0d56e4058a1698e2b5c92ad41dc114114ab380bbf011427313a"
+    },
+    {
+      "path": "AGENTES/AGENTE_B_AA_NAVEGACAO.md",
+      "size": 2650,
+      "sha256": "5b4e7eac119380535b10341e690e00f0af90968c2aea3abb0c455f722f537b75"
+    },
+    {
+      "path": "AGENTES/AGENTE_C_SETA_COCKPIT.md",
+      "size": 2304,
+      "sha256": "0f4ff04a8a7f5b81ed210514ab238526903568d6425eba35b8a75a32546f5ec7"
+    },
+    {
+      "path": "AGENTES/AGENTE_D_WAZE_LIMITE_REAL.md",
+      "size": 2208,
+      "sha256": "07159934d8c03dc8b01272277d6464f24d148b23b386f5409b0c4d2f5e98fd36"
+    },
+    {
+      "path": "AGENTES/AGENTE_E_QA_RELEASE.md",
+      "size": 1579,
+      "sha256": "4a1cf4618add17c0bf8bb439ea18d3e1b7f2fe88ce6d5026ba6a222e6999b83f"
+    },
+    {
+      "path": "AGENTES/AGENTE_F_DIAGNOSTICO_NWD_READ_ONLY.md",
+      "size": 1835,
+      "sha256": "d9d0838e0937f7401c558f5fc7165bda0151fd6a4f6f47df1423e83a7c2155dc"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/README.md",
+      "size": 915,
+      "sha256": "594104a2828074d2d069fc856df59a8703b7746acaebc8d8581cec560c3f25d4"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/br/os308/shell/media/NativeAudioBootPolicy.java",
+      "size": 4740,
+      "sha256": "a4de892157769d507490eb043d1eb1fe76cc0ea2cc36112b154b72f582dd75af"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/br/os308/shell/navigation/NavigationUiPolicy.java",
+      "size": 4094,
+      "sha256": "dd7eb46b4fc662d0f9756ad62e7b0097be7fe71c19f2074a009cc796b33c84a4"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/br/os308/shell/tests/PolicySmokeTest.java",
+      "size": 4337,
+      "sha256": "875602a60b51f97bfe08895eee420370dd69e84a72afc08ccc209b41637929ad"
+    },
+    {
+      "path": "MODELOS/arquitetura_referencias.json",
+      "size": 528,
+      "sha256": "c7fd7fd3957a06f7c81d1cf9ee15bbf97716af6f7ee626ad27b028414d413a23"
+    },
+    {
+      "path": "MODELOS/cenarios_audio.json",
+      "size": 2072,
+      "sha256": "1a631cc57b6d79f76004fc9472aa7389ce021d71ca872d6425e4f6c6fa78595f"
+    },
+    {
+      "path": "MODELOS/cenarios_navegacao.json",
+      "size": 2315,
+      "sha256": "537a7848cbf1397edcf7cb99083ea076884dd2014e25ae25b66eefbd26826678"
+    },
+    {
+      "path": "MODELOS/gates.json",
+      "size": 2576,
+      "sha256": "c4ef149818eb4564a9e8c0989c4ab160cd5e3a58ede756b9fbe21b342ed4a996"
+    },
+    {
+      "path": "MODELOS/matriz_tarefas.json",
+      "size": 7288,
+      "sha256": "c38f46f3989642bd2fe3c34db355222b160e0dd5d2c98b422c5ec2bfaf7bd15c"
+    },
+    {
+      "path": "MODELOS/perfil_audio_usuario.json",
+      "size": 2873,
+      "sha256": "2937fa7cc9fc73b836f8bddc9f6430ec5a1af7df6ac09c65afac8a474329a3a8"
+    },
+    {
+      "path": "REFERENCIAS/REFERENCIAS_E_CITACOES.md",
+      "size": 4198,
+      "sha256": "fbb2b489047897a4de1fbb744039d5e8c42891b535aa8753011cbc0c0ea46b8b"
+    },
+    {
+      "path": "RELATORIOS/RELATORIO_FINAL_MODELO.md",
+      "size": 2339,
+      "sha256": "df512258f2d6b5532524ce01d9ff0401a0095eac199e37749b9bb97afe9c7192"
+    },
+    {
+      "path": "SCRIPTS/coleta_audio_readonly.ps1",
+      "size": 2478,
+      "sha256": "9cedaec018b443c0081420f19539c5ee5331803dcb42ac1501385848b056f4b8"
+    },
+    {
+      "path": "SCRIPTS/validar_pacote.py",
+      "size": 3906,
+      "sha256": "3164060cea489c017b31f5a0a90fa7f6f5d0362ca3806e944161af5dec737c56"
+    }
+  ]
+}

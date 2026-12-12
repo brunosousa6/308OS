@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "simulated": true,
+  "writes_to_hardware": false,
+  "note": "Fixtures de teste, nao sao logs reais",
+  "cases": [
+    {
+      "id": "eq_off_boot",
+      "given": "Auto off; NWD resetou EQ",
+      "max_tx6_groups": 0,
+      "expected": "SKIP/OPTED_OUT"
+    },
+    {
+      "id": "eq_profile_missing",
+      "given": "Nenhum perfil gravado",
+      "max_tx6_groups": 0,
+      "expected": "SKIP/NO_PROFILE"
+    },
+    {
+      "id": "eq_profile_unconfirmed",
+      "given": "Perfil existe sem audição confirmada",
+      "max_tx6_groups": 0,
+      "expected": "SKIP/NO_USER_CONFIRMATION"
+    },
+    {
+      "id": "eq_early",
+      "given": "Startup 4s apos boot",
+      "max_tx6_groups": 0,
+      "expected": "WAIT/TOO_EARLY"
+    },
+    {
+      "id": "eq_unknown_call",
+      "given": "NWD ok, chamada UNKNOWN",
+      "max_tx6_groups": 0,
+      "expected": "WAIT/CALL_STATE_UNKNOWN"
+    },
+    {
+      "id": "eq_reverse_on",
+      "given": "Ré ativa",
+      "max_tx6_groups": 0,
+      "expected": "WAIT/REVERSE_ACTIVE"
+    },
+    {
+      "id": "eq_other_process",
+      "given": "Outro processo dono",
+      "max_tx6_groups": 0,
+      "expected": "SKIP/NOT_PROCESS_OWNER"
+    },
+    {
+      "id": "eq_stable_confirmed",
+      "given": "NWD pronta 3 leituras, perfil+consentimento",
+      "max_tx6_groups": 1,
+      "expected": "READY antes da marca durável, 1 tentativa"
+    },
+    {
+      "id": "eq_reentry",
+      "given": "onCreate duplicado e app recriado mesmo boot",
+      "max_tx6_groups": 1,
+      "expected": "Uma só tentativa global"
+    },
+    {
+      "id": "eq_manual_backup",
+      "given": "Manual previo existente, auto boot",
+      "max_tx6_groups": 1,
+      "expected": "Backup nwd_native_prev nao muda"
+    },
+    {
+      "id": "eq_nwd_race",
+      "given": "NWD reverte Settings apos readback",
+      "max_tx6_groups": 1,
+      "expected": "Nao marcar persistente"
+    },
+    {
+      "id": "eq_firmware_diff",
+      "given": "Build fingerprint mudou",
+      "max_tx6_groups": 0,
+      "expected": "SKIP/FINGERPRINT_CHANGED"
+    }
+  ]
+}
