@@ -97,6 +97,21 @@ public class AaNavigationRichTest {
         assertTrue(p.navigationUi().showArrow());
     }
 
+    @Test public void reEChamadaAvisamAHomeNaHora() {
+        connect();
+        left();
+        int[] pings = {0};
+        p.addInfoListener(() -> pings[0]++);
+        p.onReverse(true);
+        assertEquals(1, pings[0]);
+        p.onReverse(true);
+        assertEquals("repetição não avisa", 1, pings[0]);
+        p.onCall(true);
+        assertEquals(2, pings[0]);
+        p.onCall(false);
+        assertEquals(3, pings[0]);
+    }
+
     @Test public void quedaEReconexaoNaoRessuscitamAManobraAntiga() {
         connect();
         left();

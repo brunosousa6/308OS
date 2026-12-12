@@ -1,5 +1,9 @@
 package br.os308.shell.core;
 
+import br.os308.shell.navigation.NavigationSnapshot;
+import br.os308.shell.navigation.NavigationSnapshot.Maneuver;
+import br.os308.shell.navigation.NavigationSnapshot.Status;
+import br.os308.shell.navigation.NavigationUiPolicy;
 import br.os308.shell.vehicle.DailyEconomy;
 import br.os308.shell.vehicle.DemoTripState;
 import br.os308.shell.vehicle.MyTrip;
@@ -22,11 +26,15 @@ public final class DemoScenarios {
     // ids estáveis (também usados por testes/automação)
     public static final String NO_AA = "no_aa", AA_ART = "aa_art", AA_NOART = "aa_noart", PLAYING = "playing", PAUSED = "paused",
             SPEED0 = "speed0", SPEED187 = "speed187", ECO_BEST = "eco_best", ECO_NORMAL = "eco_normal", ECO_WORST = "eco_worst",
-            TRIP_RUNNING = "trip_running", TRIP_NOPRICE = "trip_noprice", STALE = "stale", SPLIT = "split", LIGHT = "light", CLEAR = "clear";
+            TRIP_RUNNING = "trip_running", TRIP_NOPRICE = "trip_noprice", STALE = "stale", SPLIT = "split", LIGHT = "light", CLEAR = "clear",
+            NAV_NONE = "nav_none", NAV_LEFT = "nav_left", NAV_RIGHT = "nav_right", NAV_STRAIGHT = "nav_straight", NAV_SLIGHT = "nav_slight",
+            NAV_ROUNDABOUT = "nav_roundabout", NAV_FAR = "nav_far", NAV_LONGROAD = "nav_longroad", NAV_UNKNOWN = "nav_unknown",
+            NAV_ENDED = "nav_ended", NAV_EXPIRED = "nav_expired", NAV_REVERSE = "nav_reverse", NAV_CALL = "nav_call", NAV_AADOWN = "nav_aadown";
 
     /** Ids na ordem exibida no menu. */
     public static final String[] ALL = {NO_AA, AA_ART, AA_NOART, PLAYING, PAUSED, SPEED0, SPEED187, ECO_BEST, ECO_NORMAL, ECO_WORST,
-            TRIP_RUNNING, TRIP_NOPRICE, STALE, SPLIT, LIGHT, CLEAR};
+            TRIP_RUNNING, TRIP_NOPRICE, STALE, SPLIT, LIGHT, NAV_NONE, NAV_LEFT, NAV_RIGHT, NAV_STRAIGHT, NAV_SLIGHT, NAV_ROUNDABOUT, NAV_FAR,
+            NAV_LONGROAD, NAV_UNKNOWN, NAV_ENDED, NAV_EXPIRED, NAV_REVERSE, NAV_CALL, NAV_AADOWN, CLEAR};
 
     public static String label(String id) {
         switch (id) {
@@ -45,6 +53,20 @@ public final class DemoScenarios {
             case STALE: return "CAN/OBD vencidos";
             case SPLIT: return "Split AA + Minha viagem";
             case LIGHT: return "Modo leve";
+            case NAV_NONE: return "Nav: sem rota";
+            case NAV_LEFT: return "Nav: esquerda 320 m";
+            case NAV_RIGHT: return "Nav: direita 150 m";
+            case NAV_STRAIGHT: return "Nav: reto";
+            case NAV_SLIGHT: return "Nav: curva suave";
+            case NAV_ROUNDABOUT: return "Nav: rotatória 2ª saída";
+            case NAV_FAR: return "Nav: distância longa";
+            case NAV_LONGROAD: return "Nav: rua com nome longo";
+            case NAV_UNKNOWN: return "Nav: manobra desconhecida";
+            case NAV_ENDED: return "Nav: rota encerrada";
+            case NAV_EXPIRED: return "Nav: orientação vencida";
+            case NAV_REVERSE: return "Nav: ré engatada";
+            case NAV_CALL: return "Nav: chamada ativa";
+            case NAV_AADOWN: return "Nav: AA caiu";
             case CLEAR: return "Limpar demonstração";
             default: return id;
         }
@@ -56,6 +78,9 @@ public final class DemoScenarios {
         public boolean setMedia;
         public AaMediaUi media;
         public boolean setLight, light;
+        /** Orientação SIMULADA já renderizada pela política (pode ser HIDDEN). */
+        public boolean setNav;
+        public NavigationUiPolicy.Model nav;
         public boolean setTrip;
         public MyTrip trip;
         public DailyEconomy.WeekRef week;
@@ -132,6 +157,24 @@ public final class DemoScenarios {
                 p.setLight = true;
                 p.light = true;
                 break;
+            case NAV_NONE: nav(p, NavigationSnapshot.NONE, nowMs, true, false); break;
+            case NAV_LEFT: nav(p, snap(Status.ACTIVE, Maneuver.LEFT, 320, "Vire à esquerda", "Av. República", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_RIGHT: nav(p, snap(Status.ACTIVE, Maneuver.RIGHT, 150, "Vire à direita", "Rua das Flores", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_STRAIGHT: nav(p, snap(Status.ACTIVE, Maneuver.STRAIGHT, 800, "Siga em frente", "Av. Brasil", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_SLIGHT: nav(p, snap(Status.ACTIVE, Maneuver.SLIGHT_RIGHT, 450, "", "Rodovia BR-116", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_ROUNDABOUT: nav(p, snap(Status.ACTIVE, Maneuver.ROUNDABOUT, 200, "", "Av. Central", 2, nowMs, 0), nowMs, true, false); break;
+            case NAV_FAR: nav(p, snap(Status.ACTIVE, Maneuver.STRAIGHT, 12_000, "Siga em frente", "Rodovia dos Bandeirantes", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_LONGROAD:
+                nav(p, snap(Status.ACTIVE, Maneuver.LEFT, 320, "", "Avenida Presidente Juscelino Kubitschek de Oliveira, sentido centro", 0, nowMs, 0), nowMs, true, false);
+                break;
+            case NAV_UNKNOWN: nav(p, snap(Status.ACTIVE, Maneuver.UNKNOWN, 500, "Navegação ativa", "", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_ENDED: nav(p, snap(Status.ENDED, Maneuver.RIGHT, 100, "Chegada", "", 0, nowMs, 0), nowMs, true, false); break;
+            case NAV_EXPIRED: nav(p, snap(Status.ACTIVE, Maneuver.LEFT, 320, "", "Av. República", 0, nowMs, NavigationUiPolicy.MAX_AGE_MS + 5_000L), nowMs, true, false); break;
+            case NAV_REVERSE:
+            case NAV_CALL:
+                nav(p, snap(Status.ACTIVE, Maneuver.LEFT, 320, "", "Av. República", 0, nowMs, 0), nowMs, true, true);   // ré/chamada = suspenso
+                break;
+            case NAV_AADOWN: nav(p, snap(Status.ACTIVE, Maneuver.LEFT, 320, "", "Av. República", 0, nowMs, 0), nowMs, false, false); break;
             case CLEAR:
                 p.clear = true;
                 p.setMedia = true;
@@ -142,6 +185,19 @@ public final class DemoScenarios {
                 return null;
         }
         return p;
+    }
+
+    private static final long NAV_SESSION = 1L;
+
+    /** Snapshot SIMULADO (simulated=true) de [ageMs] atrás. */
+    private static NavigationSnapshot snap(Status st, Maneuver m, int meters, String action, String road, int exit, long nowMs, long ageMs) {
+        return new NavigationSnapshot(NavigationSnapshot.Source.ANDROID_AUTO, st, m, meters, action, road, exit, nowMs - ageMs, NAV_SESSION, true);
+    }
+
+    /** Passa pela MESMA política da Home real: o modelo nunca é montado à mão. */
+    private static void nav(Plan p, NavigationSnapshot s, long nowMs, boolean sessionLive, boolean suspended) {
+        p.setNav = true;
+        p.nav = NavigationUiPolicy.render(s, nowMs, NAV_SESSION, sessionLive, suspended);
     }
 
     /** Viagem curta de 5 km/10 min com combustível medido a {@code kmPerL} contra a referência semanal SIMULADA de 10 km/L. */
@@ -170,6 +226,7 @@ public final class DemoScenarios {
             return;
         }
         if (p.setTrip) DemoTripState.set(p.trip, p.week);
+        if (p.setNav) DemoState.setNav(p.nav);
         AaMediaUi m = p.setMedia ? p.media : DemoState.media();
         boolean light = p.setLight ? p.light : DemoState.lightMotion();
         DemoState.set(p.label, m, light);

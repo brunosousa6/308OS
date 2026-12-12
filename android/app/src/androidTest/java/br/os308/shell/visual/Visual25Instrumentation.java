@@ -89,6 +89,22 @@ public final class Visual25Instrumentation extends Instrumentation {
                     cleanup(target);
                     pass("fixtures removidas e preferências restauradas");
                 }
+            } else if (id != null && NAV_CASES.containsKey(id)) {
+                if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                    throw new IllegalStateException("snapshot pendente; execute case=cleanup");
+                }
+                String shot = arguments.getString("shot");
+                if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
+                try {
+                    Scenario s = new Scenario(id, "home", true, 1f, false, false, false, false);
+                    s.v2 = true;   // Home Cockpit V3
+                    prepareTheme(target, s);
+                    info(VisualTripFixture.prepare(target, "trip-empty"));
+                    runNav(target, id, shot);
+                } finally {
+                    cleanup(target);
+                    pass("fixtures removidas e preferências restauradas");
+                }
             } else if (R2Case.find(id) != null) {
                 R2Case c = R2Case.find(id);
                 String shot = arguments.getString("shot");
@@ -131,6 +147,127 @@ public final class Visual25Instrumentation extends Instrumentation {
         Bundle result = new Bundle();
         result.putString(Instrumentation.REPORT_KEY_STREAMRESULT, "V4VISUAL fails=" + (failCount > 0 ? failCount : (failed ? 1 : 0)) + "\n" + out);
         finish(failed ? 1 : 0, result);
+    }
+
+    /** Casos da seta de navegação (vc48): id do caso -> cenário SIMULADO do DemoScenarios. */
+    private static final java.util.Map<String, String> NAV_CASES = new java.util.HashMap<>();
+    static {
+        NAV_CASES.put("NAV-LEFT", br.os308.shell.core.DemoScenarios.NAV_LEFT);
+        NAV_CASES.put("NAV-ROUNDABOUT", br.os308.shell.core.DemoScenarios.NAV_ROUNDABOUT);
+        NAV_CASES.put("NAV-LONGROAD", br.os308.shell.core.DemoScenarios.NAV_LONGROAD);
+        NAV_CASES.put("NAV-UNKNOWN", br.os308.shell.core.DemoScenarios.NAV_UNKNOWN);
+    }
+
+    private static br.os308.shell.widget.CockpitVehicleStage findStage(View v) {
+        if (v instanceof br.os308.shell.widget.CockpitVehicleStage) return (br.os308.shell.widget.CockpitVehicleStage) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                br.os308.shell.widget.CockpitVehicleStage r = findStage(g.getChildAt(i));
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    private static void collectText(View v, java.util.List<TextView> out) {
+        if (v instanceof TextView) out.add((TextView) v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), out);
+        }
+    }
+
+    private static int[] rect(View v) {
+        int[] l = new int[2];
+        v.getLocationOnScreen(l);
+        return new int[] {l[0], l[1], l[0] + v.getWidth(), l[1] + v.getHeight()};
+    }
+
+    /**
+     * Home V3 com orientação SIMULADA: mede (1) geometria do carro idêntica com e sem seta, (2) faixa dentro do palco, abaixo do cumprimento
+     * e acima do painel de aberturas, (3) faixa acima do topo da imagem do carro (conta com a foto real do BrandPack), (4) textos sem corte
+     * (rua longa DEVE terminar em reticências numa linha), (5) chip SIMULADO. Falha = exceção (vira FAIL no relatório).
+     */
+    private void runNav(Context target, String id, String shot) throws Exception {
+        Intent main = new Intent().setClassName(TARGET, "br.os308.shell.MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("screen", "home").putExtra("sim", "base");
+        Activity first = startActivitySync(main);
+        if (first == null) throw new IllegalStateException("MainActivity não abriu");
+        waitForIdleSync();
+        SystemClock.sleep(650L);
+        waitBootOverlayGone(first);
+        SystemClock.sleep(1500L);
+        final br.os308.shell.widget.CockpitVehicleStage[] st = {null};
+        final int[][] heroBefore = {null};
+        runOnMainSync(() -> {
+            st[0] = findStage(first.getWindow().getDecorView());
+            if (st[0] != null) heroBefore[0] = rect(st[0].hero());
+        });
+        if (st[0] == null) throw new IllegalStateException("palco do carro (Home V3) não encontrado");
+        try {
+            final String scenario = NAV_CASES.get(id);
+            checkedOnMain(() -> br.os308.shell.core.DemoScenarios.applyMemory(
+                    br.os308.shell.core.DemoScenarios.plan(scenario, null, System.currentTimeMillis())));
+            SystemClock.sleep(1200L);   // a Home reavalia pelo ouvinte do DemoState; transição de 280 ms termina
+            waitForIdleSync();
+            final int[][] r = new int[5][];
+            final java.util.List<TextView> texts = new java.util.ArrayList<>();
+            final boolean[] shownNav = {false};
+            final float[] density = {1f};
+            runOnMainSync(() -> {
+                br.os308.shell.widget.CockpitVehicleStage s = st[0];
+                density[0] = first.getResources().getDisplayMetrics().density;
+                shownNav[0] = s.navView().getVisibility() == View.VISIBLE && s.navView().isShown();
+                r[0] = rect(s.navView());
+                r[1] = rect(s.statusView());
+                r[2] = rect(s.greet);
+                r[3] = rect(s.hero());
+                r[4] = rect(s);
+                collectText(s.navView(), texts);
+            });
+            if (!shownNav[0]) throw new IllegalStateException("faixa de orientação não está visível");
+            if (!java.util.Arrays.equals(heroBefore[0], r[3])) {
+                throw new IllegalStateException("geometria do carro mudou com a seta: " + java.util.Arrays.toString(heroBefore[0]) + " -> " + java.util.Arrays.toString(r[3]));
+            }
+            int[] nav = r[0];
+            if (nav[1] < r[2][3]) throw new IllegalStateException("faixa cobre o cumprimento: topo=" + nav[1] + " cumprimento.fim=" + r[2][3]);
+            if (nav[3] > r[1][1]) throw new IllegalStateException("faixa cobre o painel de aberturas: fim=" + nav[3] + " painel.topo=" + r[1][1]);
+            if (nav[0] < r[4][0] || nav[2] > r[4][2]) throw new IllegalStateException("faixa vaza do palco horizontalmente");
+            if (Math.abs((nav[3] - nav[1]) - Math.round(64 * density[0])) > 2) throw new IllegalStateException("faixa não tem ~64 dp: " + (nav[3] - nav[1]) + " px");
+            // topo da imagem do carro: a mesma conta do PhotoCarView/Photo (fator 1,0 = pior caso, carro o mais alto possível)
+            android.graphics.Bitmap bm = br.os308.shell.core.BrandPack.get().threeQuarter();
+            if (bm == null) bm = br.os308.shell.core.BrandPack.get().home();
+            if (bm != null) {
+                float reserve = br.os308.shell.widget.CockpitVehicleStage.HERO_RESERVE_DP * density[0];
+                float w = r[3][2] - r[3][0], h = r[3][3] - r[3][1] - reserve;
+                float k = Math.min(w / bm.getWidth(), h / bm.getHeight());
+                float top = r[3][1] + reserve + (h - bm.getHeight() * k) / 2f;
+                if (nav[3] > top + 1f) throw new IllegalStateException("faixa cobre o carro: faixa.fim=" + nav[3] + " carro.topo>=" + top);
+                info("carro.topo>=" + Math.round(top) + " px, faixa.fim=" + nav[3] + " px (folga " + Math.round(top - nav[3]) + ")");
+            } else info("sem foto do carro no BrandPack: topo do carro não medido");
+            int truncated = 0;
+            for (TextView t : texts) {
+                if (t.getVisibility() != View.VISIBLE || t.getText().length() == 0 || t.getLayout() == null) continue;
+                int last = t.getLayout().getLineCount() - 1;
+                boolean cut = t.getLayout().getEllipsisCount(last) > 0;
+                if (t.getLineCount() > 1) throw new IllegalStateException("texto em mais de uma linha: " + t.getText());
+                if (cut) truncated++;
+                boolean road = "NAV-LONGROAD".equals(id) && t.getText().toString().startsWith("Avenida");
+                if (cut && !road) throw new IllegalStateException("texto cortado: '" + t.getText() + "'");
+                if (road && !cut) throw new IllegalStateException("rua longa não terminou em reticências: '" + t.getText() + "'");
+            }
+            info("textos da faixa: " + texts.size() + ", com reticências: " + truncated);
+            boolean chip = false;
+            for (TextView t : texts) if ("SIMULADO".contentEquals(t.getText()) && t.getVisibility() == View.VISIBLE) chip = true;
+            if (!chip) throw new IllegalStateException("chip SIMULADO ausente");
+            capture(target, shot);
+            pass("captura nav 1024x600, SIMULADO, caso=" + id + ", faixa=" + (nav[2] - nav[0]) + "x" + (nav[3] - nav[1]) + " px");
+        } finally {
+            checkedOnMain(() -> br.os308.shell.core.DemoScenarios.applyMemory(
+                    br.os308.shell.core.DemoScenarios.plan(br.os308.shell.core.DemoScenarios.CLEAR, null, System.currentTimeMillis())));
+        }
     }
 
     private void prepareTheme(Context target, Scenario s) throws Exception {

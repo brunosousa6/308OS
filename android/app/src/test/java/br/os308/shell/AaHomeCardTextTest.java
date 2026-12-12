@@ -30,4 +30,15 @@ public class AaHomeCardTextTest {
         assertEquals("1h05", AaTripColumn.duration(65 * 60000L));
         assertEquals("2h30", AaTripColumn.duration(150 * 60000L));
     }
+
+    @Test public void linhaDoCartaoVemDoModeloTipado() {
+        br.os308.shell.navigation.NavigationSnapshot n = new br.os308.shell.navigation.NavigationSnapshot(
+                br.os308.shell.navigation.NavigationSnapshot.Source.ANDROID_AUTO, br.os308.shell.navigation.NavigationSnapshot.Status.ACTIVE,
+                br.os308.shell.navigation.NavigationSnapshot.Maneuver.LEFT, 320, "", "Av. Exemplo", 0, 1000L, 1L, false);
+        assertEquals("Em 320 m · Vire à esquerda · Av. Exemplo",
+                AaHomeCard.navLine(br.os308.shell.navigation.NavigationUiPolicy.render(n, 2000L, 1L, true, false)));
+        assertEquals("", AaHomeCard.navLine(br.os308.shell.navigation.NavigationUiPolicy.render(n, 2000L, 1L, true, true)));   // ré/chamada
+        assertEquals("", AaHomeCard.navLine(br.os308.shell.navigation.NavigationUiPolicy.Model.HIDDEN));
+        assertEquals("", AaHomeCard.navLine(null));
+    }
 }

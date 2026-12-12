@@ -65,6 +65,9 @@ public final class HomeScreen extends Screen {
     private br.os308.shell.projection.EmbeddedAaProjection watched;   // backend em que o ouvinte abaixo está registrado
     private br.os308.shell.widget.AaHomeCard aaCard;   // 0.6.0: cartão do AA (estado, navegação, mídia, Dividir/Abrir)
     private View navCardView;
+    /** Reavalia a orientação enquanto ela está visível: o Model vence por tempo (60 s) mesmo sem evento novo. Removido em onHide. */
+    private final Runnable navRecheck = this::updateAutoState;
+    private static final long NAV_RECHECK_MS = 5_000L;
     private final Runnable infoTick = () -> { uiHandler.removeCallbacks(autoStateTick); uiHandler.post(autoStateTick); };
     // O estado do motor pode mudar fora da thread principal: sempre reposta no Handler principal (coalescendo)
     private final br.os308.shell.projection.ProjectionBackend.Listener aaListener = (st, d) -> {
@@ -281,6 +284,11 @@ public final class HomeScreen extends Screen {
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         hero = v3.stage.hero();
         aaCard = v3.aaCard;
+        aaCard.setNavLine(false);   // o palco do carro já mostra a orientação
+        v3.stage.setOnNavigationClick(v -> {   // mesmo caminho do dock Navegação: AA dividido se há sessão viva (ré/chamada: o gate do setAaMode)
+            br.os308.shell.projection.EmbeddedAaProjection e = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
+            if (e != null && e.sessionLive()) host.setAaMode(br.os308.shell.projection.AaMode.SPLIT);
+        });
         cards = v3.root;   // entrada em cascata das 3 colunas (modo condução: sem animação)
         bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.ofWeekly(null, null, false));
         return v3.root;
@@ -541,6 +549,20 @@ public final class HomeScreen extends Screen {
         aaCard.refresh(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
         if (v3 == null) applyAaWeights(aaCard.liveShown());   // V3: espaço do AA PERMANENTE (nada muda de tamanho quando o telefone conecta)
+        updateNav(emb);
+    }
+
+    /**
+     * Seta de manobra no palco (V3) e, nos dois layouts, o rearme da reavaliação enquanto há orientação (a linha do cartão Clássico também
+     * vence por tempo). Só atualiza se o Model mudou; no eval a demonstração SIMULADA (fixa, já renderizada) substitui o real.
+     */
+    private void updateNav(br.os308.shell.projection.EmbeddedAaProjection emb) {
+        uiHandler.removeCallbacks(navRecheck);
+        br.os308.shell.navigation.NavigationUiPolicy.Model demoM = BuildConfig.SIM_PANEL ? br.os308.shell.core.DemoState.nav() : null;
+        br.os308.shell.navigation.NavigationUiPolicy.Model m = demoM != null ? demoM
+                : emb != null ? emb.navigationUi() : br.os308.shell.navigation.NavigationUiPolicy.Model.HIDDEN;
+        if (v3 != null) v3.stage.setNavigation(m, !lightMotion());
+        if (demoM == null && m.visible() && !m.stale) uiHandler.postDelayed(navRecheck, NAV_RECHECK_MS);
     }
 
     private void applyLogo() {
@@ -590,6 +612,7 @@ public final class HomeScreen extends Screen {
         UsbPresence.get(host).detach(usbListener);
         shown = false;
         uiHandler.removeCallbacks(autoStateTick);
+        uiHandler.removeCallbacks(navRecheck);
         if (watched != null) { watched.removeListener(aaListener); watched.removeInfoListener(infoTick); watched = null; }
     }
 

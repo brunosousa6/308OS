@@ -47,6 +47,8 @@ import br.os308.shell.projection.EmbeddedAaProjection;
  * o cartão fora da janela, com a faixa pausada ou com {@link Motion#light()}. Sem alocação em onDraw.
  */
 public final class AaHomeCard {
+    private boolean navLineOn = true;
+
     public interface Actions { void openAuto(); void split(); void open(); }
 
     private static final int FADE_MS = 250;
@@ -230,6 +232,19 @@ public final class AaHomeCard {
         return sb.toString();
     }
 
+    /** Liga/desliga a linha de navegação do cartão (V3: desligada, o palco do carro já mostra a orientação). */
+    public void setNavLine(boolean on) { navLineOn = on; }
+
+    /** "Em 320 m · Vire à esquerda · Rua" a partir do modelo da política (função pura; vazio quando oculto). */
+    public static String navLine(br.os308.shell.navigation.NavigationUiPolicy.Model m) {
+        if (m == null || !m.visible()) return "";
+        StringBuilder sb = new StringBuilder();
+        if (!m.distanceText.isEmpty()) sb.append(m.distanceText);
+        if (!m.title.isEmpty()) sb.append(sb.length() > 0 ? " · " : "").append(m.title);
+        if (!m.road.isEmpty()) sb.append(sb.length() > 0 ? " · " : "").append(m.road);
+        return sb.toString();
+    }
+
     /** Linha de mídia "Título · Artista" (função pura); sem título, aviso honesto. */
     public static String mediaLine(String title, String artist) {
         if (title == null || title.isEmpty()) return "Nenhuma mídia no telefone";
@@ -248,7 +263,8 @@ public final class AaHomeCard {
         boolean showNotice = liveShown && demo == null && !reason.isEmpty();
         Ui.setTextIfChanged(noticeLine, reason);
         setVisible(noticeLine, showNotice);
-        String n = liveShown && demo == null && emb != null ? navText(emb.navAction(), emb.navDistance(), emb.navRoad()) : "";
+        // linha vinda da orientação tipada (mesma política do palco); no V3 fica escondida porque o palco já mostra
+        String n = navLineOn && liveShown && demo == null && emb != null ? navLine(emb.navigationUi()) : "";
         if (!n.equals(lastNav)) { lastNav = n; nav.setText(n); setVisible(navRow, !n.isEmpty()); }
     }
 
