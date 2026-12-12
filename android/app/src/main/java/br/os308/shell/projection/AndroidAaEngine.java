@@ -165,6 +165,13 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(g, t -> t.onEngineMedia(title, artist, dur, pos, st)); }
             /** v6: miniatura da capa (só o caminho; o :aa grava em cacheDir/aa_art). Amarrada à chave da faixa no EmbeddedAaProjection. */
             @Override public void onAlbumArt(String trackKey, String path) { post(g, t -> t.onEngineAlbumArt(trackKey, path)); }
+            /** v7: manobra tipada. O log leva só manobra/estado na mudança (nunca rua nem destino). */
+            private int navLogged = -1;
+            @Override public void onNavigationRich(String a, int d, String r, int m, int status, int exit) {
+                int key = status * 100 + m;
+                if (key != navLogged) { navLogged = key; android.util.Log.i("308os.nav", "status=" + status + " maneuver=" + m + " distance=" + d); }
+                post(g, t -> t.onEngineNavigationRich(a, d, r, m, status, exit));
+            }
         };
     }
 

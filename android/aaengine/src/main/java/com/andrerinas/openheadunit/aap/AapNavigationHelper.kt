@@ -38,7 +38,9 @@ class AapNavigationHelper(
         )
         var nextTurnDistance: TimedMessage<NavigationStatus.NextTurnDistanceEvent>? = null,
         var navigationState: TimedMessage<NavigationStatus.NavigationState>? = null,
-        var currentPosition: TimedMessage<NavigationStatus.NavigationCurrentPosition>? = null
+        var currentPosition: TimedMessage<NavigationStatus.NavigationCurrentPosition>? = null,
+        /** 308 OS: quando a manobra atual começou (ver [NavManeuverClock]); distância mais velha é da manobra anterior. */
+        val maneuverSinceMs: Long = 0L
     )
 
     private data class FullNavigationMessage(
@@ -111,7 +113,33 @@ class AapNavigationHelper(
                 overlayNavigation
             )
         }
+        dispatchRich(snapshot, prepared)
         // Original: broadcast NavigationUpdateIntent a apps de terceiros (NavigationShareControl). Removido; ver AaSessionListener.
+    }
+
+    /** 308 OS (v7): manobra tipada para o Shell, do MESMO snapshot já decodificado. Não depende de showNavigationNotifications. */
+    @Suppress("DEPRECATION")
+    private fun dispatchRich(snapshot: NavigationSnapshot, prepared: FullNavigationMessage) {
+        val icon = toOverlayIcon(
+            maneuverType = prepared.nextManeuver?.let { NavigationStatus.NavigationManeuver.NavigationType.forNumber(it) },
+            nextEventType = prepared.nextEventType,
+            turnSide = prepared.turnSide
+        )
+        val known = prepared.nextEventType != LegacyNextEvent.UNKNOWN.number
+        val status = NavRichEvent.status(snapshot.clusterStatus?.payload?.status, known || prepared.road.isNotBlank())
+        val stepHasMeters = snapshot.currentPosition?.payload
+            ?.let { it.hasStepDistance() && it.stepDistance.hasDistance() && it.stepDistance.distance.hasMeters() } == true
+        val distanceAt = (if (stepHasMeters) snapshot.currentPosition?.updatedAtElapsedRealtimeMs
+            else snapshot.nextTurnDistance?.updatedAtElapsedRealtimeMs) ?: 0L
+        val distance = prepared.distanceMeters?.takeIf { it >= 0 && distanceAt >= snapshot.maneuverSinceMs } ?: -1
+        val action = when {
+            !known -> ""
+            icon == NightOverlayState.NavigationIcon.MERGE -> context.getString(R.string.nav_action_merge)
+            else -> prepared.actionText
+        }
+        val code = NavRichEvent.maneuverCode(icon)
+        val exit = if (code == br.os308.aaengine.EngineState.NAV_ROUNDABOUT) prepared.turnNumber?.coerceAtLeast(0) ?: 0 else 0
+        br.os308.aaengine.AaHost.dispatch { onNavigationRich(action, distance, prepared.road, code, status, exit) }
     }
 
     fun showNotificationForSnapshot(snapshot: NavigationSnapshot, distanceMeters: Int?) {

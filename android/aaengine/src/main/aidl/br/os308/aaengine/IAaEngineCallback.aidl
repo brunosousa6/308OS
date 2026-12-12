@@ -25,4 +25,10 @@ oneway interface IAaEngineCallback {
      * Não passa pelo limitador de onMedia (que é por título/estado). Método ao FIM da interface (códigos dos métodos antigos intactos).
      */
     void onAlbumArt(String trackKey, String path);
+    /**
+     * v7 (vc48): navegação TIPADA, no máximo ~1 Hz. maneuverCode = EngineState.NAV_* (UNKNOWN quando o telefone não informa a manobra:
+     * o Shell nunca deduz direção do texto); navStatus = EngineState.NAV_STATUS_*; distanceMeters = -1 desconhecida; roundaboutExit = 0
+     * desconhecida. Não leva dado de radar/câmera: o protocolo não tem esse evento. Método ao FIM da interface.
+     */
+    void onNavigationRich(String actionText, int distanceMeters, String road, int maneuverCode, int navStatus, int roundaboutExit);
 }

@@ -109,6 +109,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun onNavigationUpdate(actionText: String, distanceMeters: Int, road: String) =
             broadcast { it.onNavigation(actionText, distanceMeters, road) }
         override fun onNavigationEnded() = broadcast { it.onNavigationEnded() }
+        override fun onNavigationRich(actionText: String, distanceMeters: Int, road: String, maneuverCode: Int, navStatus: Int, roundaboutExit: Int) =
+            broadcast { it.onNavigationRich(actionText, distanceMeters, road, maneuverCode, navStatus, roundaboutExit) }
         // killOnDisconnect: o OHU matava o processo; aqui a decisão é do Shell (que religa sob demanda). Nada a fazer.
         override fun onKillOnDisconnectRequested(userExit: Boolean) { if (userExit) desired = false }
     }

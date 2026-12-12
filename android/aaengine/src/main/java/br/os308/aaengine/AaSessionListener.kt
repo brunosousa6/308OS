@@ -27,6 +27,9 @@ interface AaSessionListener {
     /** Navegação do telefone (curva a curva) mudou: ação (texto), distância em metros (-1 = desconhecida) e via. */
     fun onNavigationUpdate(actionText: String, distanceMeters: Int, road: String) {}
 
+    /** Navegação tipada ([EngineState].NAV_* e NAV_STATUS_*); não depende da preferência de notificações do motor. */
+    fun onNavigationRich(actionText: String, distanceMeters: Int, road: String, maneuverCode: Int, navStatus: Int, roundaboutExit: Int) {}
+
     /** O telefone pediu foco de vídeo (ex.: navegação): o Shell deve trazer a tela do Android Auto à frente. */
     fun onProjectionRequested() {}
 

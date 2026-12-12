@@ -114,6 +114,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private int sentCall = -1;
     private volatile String navAction = "", navRoad = "";
     private volatile int navDistance = -1;
+    /** Orientação tipada (v7) e a sessão do AA a que pertence: nenhum evento de uma sessão aparece na seguinte. */
+    private volatile br.os308.shell.navigation.NavigationSnapshot navSnapshot = br.os308.shell.navigation.NavigationSnapshot.NONE;
+    private volatile long navSession;
     /** Estratégia sem Surface a enviar ao :aa (0 = legado: o handshake espera a Surface). Definida pelo modo de apresentação. */
     private volatile int surfaceless;
     private boolean sessionWasConnected;   // a sessão atual chegou a CONNECTED (guardado por this)
@@ -325,7 +328,11 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     public synchronized void onEngineState(int st, String reason) {
-        if (st != ST_RUNNING) art.clear();   // sessão caiu/reiniciou: nenhuma capa sobrevive (o card relê no próximo refresh)
+        if (st != ST_RUNNING) {   // sessão caiu/reiniciou: nenhuma capa nem manobra sobrevive (o card relê no próximo refresh)
+            art.clear();
+            navSession++;
+            clearNav();
+        }
         try {
             applyEngineState(st, reason);
         } finally {
@@ -418,7 +425,32 @@ public final class EmbeddedAaProjection extends BaseProjection {
         notifyInfo();
     }
 
-    public void onEngineNavigationEnded() { navAction = ""; navRoad = ""; navDistance = -1; notifyInfo(); }
+    public void onEngineNavigationEnded() { clearNav(); notifyInfo(); }
+
+    /** Manobra tipada (callback v7): fonte única da navegação na Home. O onNavigation legado só sai com as notificações do motor ligadas (padrão: não). */
+    public void onEngineNavigationRich(String action, int distanceMeters, String road, int maneuverCode, int navStatus, int roundaboutExit) {
+        if (!engine.bound()) return;   // callback tardio de um :aa que já morreu
+        br.os308.shell.navigation.NavigationSnapshot.Status st = br.os308.shell.navigation.NavigationSnapshot.statusOfCode(navStatus);
+        if (st == br.os308.shell.navigation.NavigationSnapshot.Status.ENDED) {
+            clearNav();
+            notifyInfo();
+            return;
+        }
+        navSnapshot = new br.os308.shell.navigation.NavigationSnapshot(br.os308.shell.navigation.NavigationSnapshot.Source.ANDROID_AUTO, st,
+                br.os308.shell.navigation.NavigationSnapshot.Maneuver.ofCode(maneuverCode), distanceMeters, action, road, roundaboutExit,
+                timing.now(), navSession, false);
+        notifyInfo();
+    }
+
+    private void clearNav() {
+        navAction = ""; navRoad = ""; navDistance = -1;
+        navSnapshot = br.os308.shell.navigation.NavigationSnapshot.NONE;
+    }
+
+    /** O que a Home mostra da navegação AGORA (sessão viva, sem ré/chamada, evento recente). Nunca null. */
+    public br.os308.shell.navigation.NavigationUiPolicy.Model navigationUi() {
+        return br.os308.shell.navigation.NavigationUiPolicy.render(navSnapshot, timing.now(), navSession, sessionLive(), isSuspended());
+    }
 
     /** Agora tocando no telefone (callback v5). Sem capa; posição ~1 Hz. durationSec/positionSec = -1 quando desconhecidos. */
     public void onEngineMedia(String title, String artist, int durationSec, int positionSec, int state) {
@@ -467,7 +499,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private void clearInfo() {
         mediaTitle = ""; mediaArtist = ""; mediaDuration = -1; mediaPosition = -1; mediaState = 0;
         art.clear();
-        navAction = ""; navRoad = ""; navDistance = -1;
+        navSession++;
+        clearNav();
     }
 
     /** O :aa morreu (Binder morto/serviço desconectado): volta à Home sem crash; o Binder é religado em connect(). */

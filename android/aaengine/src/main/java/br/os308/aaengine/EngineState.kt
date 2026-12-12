@@ -6,7 +6,27 @@ package br.os308.aaengine
  */
 object EngineState {
     /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). */
-    const val PROTOCOL_VERSION = 6
+    const val PROTOCOL_VERSION = 7
+
+    /** v7 (vc48): + callback onNavigationRich (manobra tipada). Códigos próprios e estáveis: nunca o ordinal do protobuf. */
+    const val NAV_UNKNOWN = 0
+    const val NAV_STRAIGHT = 1
+    const val NAV_LEFT = 2
+    const val NAV_RIGHT = 3
+    const val NAV_SLIGHT_LEFT = 4
+    const val NAV_SLIGHT_RIGHT = 5
+    const val NAV_SHARP_LEFT = 6
+    const val NAV_SHARP_RIGHT = 7
+    const val NAV_UTURN_LEFT = 8
+    const val NAV_UTURN_RIGHT = 9
+    const val NAV_EXIT_LEFT = 10
+    const val NAV_EXIT_RIGHT = 11
+    const val NAV_ROUNDABOUT = 12
+
+    const val NAV_STATUS_ENDED = 0
+    const val NAV_STATUS_ACTIVE = 1      // há dados de manobra, sem confirmação de rota pelo telefone
+    const val NAV_STATUS_CONFIRMED = 2   // o telefone informou rota ativa
+    const val NAV_STATUS_REROUTING = 3
 
     /** v6 (Cockpit V3): + callback onAlbumArt(trackKey, path) com a miniatura da capa em cacheDir/aa_art (nunca bytes pelo Binder). */
 

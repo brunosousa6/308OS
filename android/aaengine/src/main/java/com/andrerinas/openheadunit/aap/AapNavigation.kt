@@ -22,6 +22,7 @@ internal class AapNavigation(
         onNavigationUpdate = onNavigationUpdate
     )
     private val snapshot = AapNavigationHelper.NavigationSnapshot()
+    private val maneuverClock = NavManeuverClock()   // só na thread do leitor
     // Written on the reader, read by the serial presentation executor at retirement. A pending
     // update counts too: close cancels its debounce, but external displays still need a clear.
     @Volatile private var hasNavigationBroadcast = false
@@ -57,7 +58,9 @@ internal class AapNavigation(
             NavigationStatus.MsgType.NEXTTURNDETAILS_VALUE -> {
                 try {
                     val detail = message.parse(NavigationStatus.NextTurnDetail.newBuilder()).buildPartial()
-                    snapshot.nextTurnDetail = AapNavigationHelper.TimedMessage(detail, helper.nowElapsedRealtimeMs())
+                    val detailAt = helper.nowElapsedRealtimeMs()
+                    snapshot.nextTurnDetail = AapNavigationHelper.TimedMessage(detail, detailAt)
+                    maneuverClock.onManeuver(NavManeuverClock.keyOf(detail), detailAt)
                     AppLog.d(
                         "Nav: NextTurnDetail " +
                             "road='${detail.road}' " +
@@ -102,7 +105,9 @@ internal class AapNavigation(
             NavigationStatus.MsgType.INSTRUMENT_CLUSTER_NAVIGATION_STATE_VALUE -> {
                 try {
                     val state = message.parse(NavigationStatus.NavigationState.newBuilder()).build()
-                    snapshot.navigationState = AapNavigationHelper.TimedMessage(state, helper.nowElapsedRealtimeMs())
+                    val stateAt = helper.nowElapsedRealtimeMs()
+                    snapshot.navigationState = AapNavigationHelper.TimedMessage(state, stateAt)
+                    maneuverClock.onManeuver(NavManeuverClock.keyOf(state), stateAt)
                     val firstStep = state.stepsList.firstOrNull()
                     val firstManeuver = firstStep?.takeIf { it.hasManeuver() }?.maneuver
                     AppLog.d(
@@ -162,6 +167,7 @@ internal class AapNavigation(
         snapshot.nextTurnDistance = null
         snapshot.navigationState = null
         snapshot.currentPosition = null
+        maneuverClock.reset()
     }
 
     private fun clearAccumulatedDataPreservingStatus(
@@ -187,7 +193,7 @@ internal class AapNavigation(
     private fun scheduleDebouncedBroadcast(navEventType: Int) {
         // TimedMessage contains immutable protobufs; copy the mutable container on the reader.
         // Main must never inspect the snapshot while the next packet is changing it.
-        val copy = snapshot.copy()
+        val copy = snapshot.copy(maneuverSinceMs = maneuverClock.sinceMs)
         hasNavigationBroadcast = true
         presentation.submit(PresentationQueue.Slot.NAV_BROADCAST, BROADCAST_DEBOUNCE_MS) {
             helper.sendFullNavigationBroadcast(copy, navEventType)
