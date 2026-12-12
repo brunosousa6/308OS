@@ -54,7 +54,7 @@ Data: 2026-12-12. Nada foi instalado na central. Níveis de prova: `PASSOU_SOFTW
 | G08 | PASSOU_SOFTWARE | alerta sonoro com AA minimizado pendente de campo |
 | G09 | PASSOU_SOFTWARE | smoke em hardware pendente |
 | G10 | PASSOU_AVD | janela aberta na porta 5554 |
-| G11 | ver CI em `STATUS.md` | APKs, assinatura e rollback conferidos |
+| G11 | PASSOU | CI 49034833866 verde; APKs, assinatura e rollback conferidos |
 | G12 | NÃO NECESSÁRIO | proposta separada: `audio_param_memory` |
 
 ## Instalação e retorno

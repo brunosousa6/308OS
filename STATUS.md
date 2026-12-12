@@ -100,7 +100,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Emulador:** achou três defeitos, corrigidos: faixa ilegível, botão espremido na Navegação e tentativa gasta antes de a NWD partir.
 - Agentes: 2 Sonnet (áudio, esforço alto por risco de envio à NWD; interface, médio). Opus: arquitetura, causa raiz, revisão e integração.
 - APK `backups/apk/48_launcher_274016dcc319.apk`. Relatório: `docs/esteira/308OS_PACOTE_CLAUDE_VC48_AUDIO_NAVEGACAO_HOME_COMPLETO/308OS_VC48_EXECUCAO_OPUS_AUDIO_NAV_HOME_20261212/RELATORIOS/RELATORIO_FINAL_VC48.md`.
-- CI: CI_PENDENTE
+- CI verde no commit `87925e7` (android, python, powershell): https://github.com/brunosousa6/308OS/actions/runs/49034833866
 - Próximo: autorização para instalar; teste do som com reinício; rota real no Waze; aprovar a junção em `main`.
 
 ### 2026-12-11 18:21 · vc46 → vc47 0.14.5-alpha instaladas (AA dividido 75%, coluna menor, topo para o AA)
