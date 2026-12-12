@@ -30,7 +30,7 @@ Detalhes que importam:
 |---|---|
 | A-H1 (a NWD volta ao preset padrão) | **confirmada em código e configuração**; falta o registro em campo |
 | A-H4 (preset sobrepõe os tons) | confirmada em código; explica por que os tons parecem intactos |
-| A-H5 (corrida no boot) | tratada: 15 s mínimos e três leituras iguais antes de enviar |
+| A-H5 (corrida no boot) | tratada: 15 s mínimos, serviço de som da NWD de pé e três leituras iguais. `mcu_state=1` sozinho não serve: ele fica gravado do boot anterior (visto no emulador) |
 | A-H2 (`Settings` certo, hardware diferente) | em aberto, sobretudo para o grave pesado |
 | A-H3, A-H6, A-H7 | sem evidência a favor |
 

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-11 noite · **app 0.14.0-alpha vc42 pronto (NÃO instalado)** — plano da auditoria vc41 executado (autonomia retida, ECO pela regra, Som NWD primário, book com sonda real) · central segue na vc41/ROM 0.8
+**Última atualização:** 2026-12-12 · **app 0.14.6-alpha vc48 pronto (NÃO instalado)** — som do usuário restaurado ao ligar (opt-in) e seta de navegação acima do carro · central segue na vc47/ROM 0.8
 
 ---
 
@@ -15,7 +15,7 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: 0.13.2-alpha vc41 (sobre a ROM 0.8). **0.14.0-alpha vc42 pronto** (auditoria vc41: autonomia retida, ECO pela regra, Som NWD primário) — não instalado |
+| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: 0.14.5-alpha vc47 (sobre a ROM 0.8). **0.14.6-alpha vc48 pronto** (som ao ligar opt-in, navegação tipada do AA), não instalado |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
@@ -29,14 +29,14 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | OK (frozen-paths com BASE vc42) · Windows · 2026-12-11 noite |
-| Testes PowerShell (scripts) | 254/254 ✅ · 2026-12-11 noite |
-| Testes Android JVM | 1991 ✅ eval · lint completo verde · androidTest R2 40/40 no AVD API 25 (sonda 40/40) · 2026-12-11 noite |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 922 OK, 4 ignorados (frozen-paths com BASE vc48) · Windows · 2026-12-12 |
+| Testes PowerShell (scripts) | 269/269 ✅ · 2026-12-12 |
+| Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
-| Disco C: | **42 GB livres (92%)** · medido 2026-12-10 · piso de trabalho pesado: 15 GB |
+| Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
 
 ## Decisões pendentes do usuário (para o plano)
 
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-12 · 0.14.6-alpha vc48 pronta, NÃO instalada (som ao ligar e seta de navegação)
+- **Som:** causa do reset confirmada em código e na configuração coletada da central (falta `audio_param_memory`). O app restaura o perfil confirmado pelo usuário: desligado por padrão, uma tentativa por inicialização, só com o serviço da NWD de pé. Efeito sonoro **não verificado em campo**.
+- **Navegação:** seta, distância e rua do Android Auto acima do carro. Sem indicador de radar (o protocolo não traz o evento).
+- **Emulador:** achou três defeitos, corrigidos: faixa ilegível, botão espremido na Navegação e tentativa gasta antes de a NWD partir.
+- Agentes: 2 Sonnet (áudio, esforço alto por risco de envio à NWD; interface, médio). Opus: arquitetura, causa raiz, revisão e integração.
+- APK `backups/apk/48_launcher_274016dcc319.apk`. Relatório: `docs/esteira/308OS_PACOTE_CLAUDE_VC48_AUDIO_NAVEGACAO_HOME_COMPLETO/308OS_VC48_EXECUCAO_OPUS_AUDIO_NAV_HOME_20261212/RELATORIOS/RELATORIO_FINAL_VC48.md`.
+- CI: CI_PENDENTE
+- Próximo: autorização para instalar; teste do som com reinício; rota real no Waze; aprovar a junção em `main`.
 
 ### 2026-12-11 18:21 · vc46 → vc47 0.14.5-alpha instaladas (AA dividido 75%, coluna menor, topo para o AA)
 - vc46: dividido 65% → 75% (coluna 256 px a 1024) e fontes da coluna menores. Em campo a coluna (lado esquerdo) e a barra do topo ficaram pretas: a `AaSurfaceView` em recorte 1:1 (1280×720) é maior que o contêiner e o buraco que ela abre na janela cobria os vizinhos desenhados antes dela (com a coluna à direita aparecia).
