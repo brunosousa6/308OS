@@ -55,6 +55,8 @@ public final class NavScreen extends Screen {
         autoBtn.setAlpha(hur ? 1f : 0.5f);
         apps.addView(autoBtn, ui.margins(ui.matchW(), 0, 0, 0, 1));
         autoSub = ui.label("");
+        autoSub.setSingleLine(true);   // só cabe uma linha aqui
+        autoSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         apps.addView(autoSub, ui.matchW());
         root.addView(apps, ui.margins(Ui.weight(1), 0, 0, 12, 0));
 
@@ -71,7 +73,7 @@ public final class NavScreen extends Screen {
     }
 
     private void updateAuto() {
-        if (autoSub != null) autoSub.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+        if (autoSub != null) autoSub.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()).replace("\n", " · "));
         if (autoBtn != null) {
             br.os308.shell.projection.EmbeddedAaProjection e = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
             autoLive = e != null && e.sessionLive();

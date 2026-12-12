@@ -604,6 +604,7 @@ public final class Visual25Instrumentation extends Instrumentation {
         if (fixture[0] != null) checkedOnMain(() -> fixture[0].apply(first));
         waitForIdleSync();
         SystemClock.sleep(650L);
+        waitBootOverlayGone(first);   // sem isto a captura saía com a abertura do app por cima
         if ("UI-06".equals(s.id)) clickVisible(first, "Viagem atual", null);
         if ("UI-05".equals(s.id) || "UI-12".equals(s.id) || "UI-17".equals(s.id)) clickVisible(first, "Histórico", null);
         if ("UI-13".equals(s.id)) {
