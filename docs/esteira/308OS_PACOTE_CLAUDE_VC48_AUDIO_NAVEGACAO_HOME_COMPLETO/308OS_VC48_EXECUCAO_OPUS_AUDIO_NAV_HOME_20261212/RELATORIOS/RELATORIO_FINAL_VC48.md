@@ -3,10 +3,10 @@
 Data: 2026-12-12. Nada foi instalado na central. Níveis de prova: `PASSOU_SOFTWARE` (testes), `PASSOU_AVD` (emulador, dados SIMULADOS), `PASSOU_CAMPO` (central real). **Nenhum item desta versão tem `PASSOU_CAMPO`.**
 
 ## Baseline
-- HEAD inicial: `0d70d5f` (vc47), CI 48878420671 verde. Código final: `0efd799`.
+- HEAD inicial: `0d70d5f` (vc47), CI 48878420671 verde. Código final: `fix(vc48): single-line Android Auto status`, último commit de código da branch. APKs de um build limpo.
 - Branch: `feat/vc48-native-audio-boot-mini-navigation`. `main` não foi alterada.
-- Launcher: `backups/apk/48_launcher_274016dcc319.apk`, SHA-256 `274016dcc319afec61fe6424824be792d42e576d4210bd7c6b1396efe7f76f27`
-- Eval: `backups/apk/48_eval_cb0663f79adb.apk`, SHA-256 `cb0663f79adb9fc7d0c02bbe628ab0d885cc80a39a6f788cec520836bf921489`
+- Launcher: `backups/apk/48_launcher_6c6c9bb3d621.apk`, SHA-256 `6c6c9bb3d621f42db8286415a8322f727926e871122f745c7ffbd897f22d6c4c`
+- Eval: `backups/apk/48_eval_a640a53cfd58.apk`, SHA-256 `a640a53cfd58b5f6a3631d1811252f79c443c4ae9d29b599e8ff807fe89e1b8f`
 - Rollback: `backups/apk/47_launcher_6be302185217.apk`
 - CI: ver `STATUS.md`, entrada da vc48.
 
@@ -30,14 +30,15 @@ Data: 2026-12-12. Nada foi instalado na central. Níveis de prova: `PASSOU_SOFTW
 
 ## Defeitos achados no emulador e corrigidos
 1. Faixa de orientação branca com texto branco. Há teste de contraste em todos os temas.
-2. Nota do Waze espremia o último botão e cortava a linha de estado do Android Auto.
+2. Nota do Waze espremia o último botão e cortava a linha de estado do Android Auto. O subtítulo de duas linhas (celular no USB) agora ocupa uma só; esse estado não foi visto no emulador.
 3. `mcu_state=1` sobrevive ao reinício. A janela aplicava com o serviço da NWD parado e gastava a única tentativa. Agora as leituras só contam com o serviço de pé.
 
 ## Testes
-- App JVM: 2185 eval e 2185 launcher, 0 falhas. `aaengine` 105 e `audiodsp` 30, 0 falhas (rodados antes do último ajuste, que não tocou nesses módulos).
+- App JVM: 2185 eval no código final; 2185 launcher um commit antes. 0 falhas. `aaengine` 105 e `audiodsp` 30, 0 falhas (rodados antes do último ajuste, que não tocou nesses módulos).
 - Lint: eval e launcher no commit final; `aaengine` antes do último ajuste. Sem erros.
 - Python: 922, 4 ignorados. PowerShell: 269.
-- AVD: 32 telas padrão sem falha, rodadas antes dos ajustes da tela Navegação e do serviço da NWD; essas duas partes foram conferidas de novo à parte.
+- AVD: 32 telas padrão sem falha no código final. As capturas das rodadas anteriores saíam com a abertura do app por cima; a sonda foi corrigida. "Sem falha" não quer dizer sem cortes: ver abaixo.
+- Cortes em telas que a vc48 não alterou: "Conectando" e cartão de mapa na Home Clássica, e "Sem preço" na coluna da divisão (UI-03, 04, 10, 11, 15, 21). Sem captura da vc47 para comparar.
 - AA real, divisão 75/25 com vídeo, OBD, CAN, viagens, ré e chamadas: cobertos só por testes JVM, não exercitados com hardware.
 
 ## Gates
