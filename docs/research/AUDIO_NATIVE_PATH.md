@@ -65,4 +65,4 @@ Notas: (1) RCA e Taramps são hardware externo/de bancada: nenhuma evidência of
 | FM/BT/AA/local mantêm funcionamento após aplicar; sem EQ duplo; sobrevive a reinício | **não verificado** (campo) |
 | Valor de `eq_force_32_segment`; `dsp_max_eq`; AudioFlinger com FM e A2DP tocando | **não coletados** — itens para a próxima visita (leituras apenas) |
 
-Reaplicação automática no boot: **não implementada** (spec §5.6 item 10 exige validação completa e autorização explícita).
+Reaplicação automática no boot: implementada na vc48 (`NativeAudioBootCoordinator`), **desligada por padrão**. Exige perfil ouvido e confirmado pelo usuário, uma tentativa por inicialização. Sem prova em campo: ver `docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md`.

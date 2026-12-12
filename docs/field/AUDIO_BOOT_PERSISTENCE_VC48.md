@@ -36,7 +36,7 @@ Detalhes que importam:
 
 ## Limite conhecido da vc48
 
-A restauração compara `Settings` com o perfil e só envia o que difere. Isso resolve H1 e H4. Não resolve H2: se a leitura já coincide, nada é enviado, nem pelo botão "Aplicar meu som". Para testar H2 no grave pesado, mude o valor em um ponto na tela da NWD, volte ao valor original e compare o som.
+A restauração compara `Settings` com o perfil e só envia o que difere. A exceção são os três tons: se o perfil é personalizado e a central está em outro preset, eles são reenviados mesmo com `Settings` igual, o que cobre o reset descrito acima. Isso resolve H1 e H4. Não resolve H2: se a leitura já coincide, nada é enviado, nem pelo botão "Aplicar meu som". Para testar H2 no grave pesado, mude o valor em um ponto na tela da NWD, volte ao valor original e compare o som.
 
 ## Alternativa na origem (proposta, não executada)
 
@@ -47,7 +47,7 @@ Acrescentar `audio_param_memory=1` ao `UartConfig.ini` faria a própria NWD guar
 1. Confirmar um único processo `br.os308.shell` (O-08).
 2. Ajustar o som na NWD e rodar `coleta_audio_readonly.ps1 -Live` (só leitura): estado E1.
 3. No 308 OS: Capturar o som atual, ouvir, "Ouvi e confirmei este perfil". Deixar a restauração **desligada**.
-4. Reiniciar a central e coletar em +5, +15, +30, +60 e +90 s: E2 e E3. Esperado pela análise: `mcu_eq=1`, `mcu_fader=7`, `mcu_balance=7`, `mcu_state_equal=0`.
+4. Reiniciar a central e coletar em +5, +15, +30, +60 e +90 s: E2 e E3. Esperado pela análise (com a restauração desligada): `mcu_eq=1`, `mcu_fader=7`, `mcu_balance=7`, `mcu_state_equal=0`.
 5. Tocar "Aplicar meu som" e dizer se o som voltou.
 6. Ligar a restauração e reiniciar: E4, mais E5 um minuto depois. Conferir `logcat -s 308os.audio.boot`: uma tentativa só.
 7. Desligar a restauração, reiniciar e conferir que nada foi enviado.
