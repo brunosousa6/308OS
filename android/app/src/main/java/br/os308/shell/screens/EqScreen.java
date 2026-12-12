@@ -30,6 +30,7 @@ import br.os308.shell.core.Motion;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.NativeAudioBootCoordinator;
 import br.os308.shell.media.NativeAudioStateRepository;
 import br.os308.shell.media.NwdEqBaseline;
 import br.os308.shell.media.NwdMediaControl;
@@ -122,6 +123,14 @@ public final class EqScreen extends Screen implements StudioHost {
     private TextView mineHead, mineNote, mineBands, mineMsg;
     private final TextView[] mineRow = new TextView[NativeAudioStateRepository.Control.values().length];
     private TextView mineCapture, mineApply, mineRestore, mineConfirm;
+    // vc48: restauração ao ligar (opt-in)
+    private TextView mineAttest, mineHeard, mineRevalidate, mineAuto, mineRevoke, mineBootLine;
+    private volatile AutoView autoView;
+    private static final String AUTO_HELP = "A central pode redefinir ajustes no boot; o 308OS espera a NWD estabilizar e só reaplica o perfil confirmado.";
+    private static final String NOTE_OFF = AudioPolicy.KEEP_CURRENT + ": nada é aplicado sozinho (nem ao ligar). Publicado pela NWD não prova que o som mudou: "
+            + "o efeito só conta quando você ouvir e confirmar.";
+    private static final String NOTE_ON = "Restauração ao ligar LIGADA por você: ao ligar, só o perfil que você confirmou é reaplicado, depois de a central estabilizar "
+            + "(sem ré nem chamada, uma vez por inicialização). Publicado pela NWD não prova que o som mudou.";
     private boolean mineBusy, applyArmed;
     private final Runnable disarmApply = new Runnable() {
         @Override public void run() { applyArmed = false; paintMineButtons(null); }
@@ -271,8 +280,7 @@ public final class EqScreen extends Screen implements StudioHost {
         c.addView(ui.text(NativeAudioStateRepository.PROFILE_NAME, 19, ui.p.text, true), ui.matchW());
         mineHead = ui.text("Lendo o som da central…", 13, ui.p.textDim, false);
         c.addView(mineHead, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        mineNote = ui.text(AudioPolicy.KEEP_CURRENT + ": nada é aplicado sozinho (nem ao ligar). Publicado pela NWD não prova que o som mudou: "
-                + "o efeito só conta quando você ouvir e confirmar.", 12, ui.p.warn, false);
+        mineNote = ui.text(NOTE_OFF, 12, ui.p.warn, false);
         c.addView(mineNote, ui.margins(ui.matchW(), 0, 3, 0, 6));
         NativeAudioStateRepository.Control[] ctl = NativeAudioStateRepository.Control.values();
         for (int i = 0; i < ctl.length; i++) {
@@ -297,9 +305,26 @@ public final class EqScreen extends Screen implements StudioHost {
         r2.addView(mineRestore, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 8, 0));
         r2.addView(mineConfirm, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 0, 0));
         c.addView(r2, ui.matchW());
-        for (TextView b : new TextView[] {mineCapture, mineApply, mineRestore, mineConfirm}) {
+        // vc48: restaurar o som ao ligar (opt-in). Nada aqui envia à central: confirmar e revalidar só leem.
+        mineAttest = ui.text("", 12, ui.p.textDim, false);
+        c.addView(mineAttest, ui.margins(ui.matchW(), 0, 12, 0, 4));
+        mineHeard = ui.button("Ouvi e confirmei este perfil", false, v -> onMineHeard());
+        c.addView(mineHeard, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 0, 0, 0));
+        mineAuto = ui.button("Restaurar meu som ao ligar: DESLIGADO", false, v -> onMineAutoToggle());
+        c.addView(mineAuto, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 8, 0, 0));
+        LinearLayout r4 = ui.row();
+        mineRevalidate = ui.button("Revalidar agora", false, v -> onMineRevalidate());
+        mineRevoke = ui.button("Revogar confirmação", false, v -> onMineRevoke());
+        r4.addView(mineRevalidate, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 8, 0));
+        r4.addView(mineRevoke, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 0, 0));
+        c.addView(r4, ui.matchW());
+        mineBootLine = ui.text("Última inicialização: —", 13, ui.p.text, false);
+        c.addView(mineBootLine, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        c.addView(ui.text(AUTO_HELP, 12, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        for (TextView b : new TextView[] {mineCapture, mineApply, mineRestore, mineConfirm, mineHeard, mineRevalidate, mineAuto, mineRevoke}) {
             b.setTextSize(15);
             b.setSingleLine(true);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
             b.setPadding(ui.dp(4), 0, ui.dp(4), 0);
         }
         return c;
@@ -342,6 +367,135 @@ public final class EqScreen extends Screen implements StudioHost {
         NativeAudioStateRepository.Report rep = st.last;
         Ui.setTextIfChanged(mineMsg, rep == null ? prof : rep.headline + "\n" + prof);
         paintMineButtons(st);
+        paintAuto(st);
+    }
+
+    /** Leitura de fundo do bloco "ao ligar" (atestado, opção e último resultado); só leitura. */
+    private static final class AutoView {
+        boolean enabled;
+        NativeAudioStateRepository.Attestation att;
+        NativeAudioBootCoordinator.Status status;
+    }
+
+    private NativeAudioBootCoordinator bootCoordinator() { return NativeAudioBootCoordinator.get(host); }
+
+    private AutoView readAuto(NativeAudioStateRepository r) {
+        AutoView v = new AutoView();
+        NativeAudioBootCoordinator c = bootCoordinator();
+        v.enabled = c.enabled();
+        v.att = r.attestation();
+        v.status = c.lastStatus();
+        return v;
+    }
+
+    private void paintAuto(NativeAudioStateRepository.State st) {
+        AutoView v = autoView;
+        if (mineAuto == null || v == null) return;
+        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+        Ui.setTextIfChanged(mineAttest, v.att == null
+                ? "Perfil ainda não confirmado por você. Ajuste o som, ouça e toque em \"Ouvi e confirmei este perfil\" (não envia nada)."
+                : "Perfil confirmado por você em " + df.format(new java.util.Date(v.att.atMs)) + (NativeAudioStateRepository.ORIGIN_APPLIED_308OS.equals(v.att.origin)
+                        ? " (aplicado pelo 308OS e ouvido)." : " (ajustado no app NWD e ouvido)."));
+        Ui.setTextIfChanged(mineNote, v.enabled ? NOTE_ON : NOTE_OFF);
+        Ui.setTextIfChanged(mineAuto, "Restaurar meu som ao ligar: " + (v.enabled ? "LIGADO" : "DESLIGADO"));
+        ui.setPrimary(mineAuto, v.enabled);
+        mineAuto.setAlpha(v.enabled || v.att != null ? 1f : 0.45f);      // desligar sempre funciona; ligar só com atestado
+        boolean idle = !mineBusy;
+        mineHeard.setAlpha(idle && st != null && st.hasMine ? 1f : 0.45f);
+        mineRevalidate.setAlpha(idle ? 1f : 0.45f);
+        mineRevoke.setAlpha(idle && v.att != null ? 1f : 0.45f);
+        NativeAudioBootCoordinator.Status s = v.status;
+        Ui.setTextIfChanged(mineBootLine, "Última inicialização: " + NativeAudioBootCoordinator.describe(s)
+                + (s != null && s.wallMs > 0 ? " · " + df.format(new java.util.Date(s.wallMs)) : ""));
+    }
+
+    /** Roda {@code work} em fundo (pode gravar/ler), relê tudo e mostra {@code msg} na main. */
+    private void autoAction(final java.util.concurrent.Callable<String> work) {
+        if (mineBusy) return;
+        mineBusy = true;
+        applyArmed = false;
+        paintMineButtons(null);
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                String m;
+                try {
+                    m = work.call();
+                } catch (Exception e) {
+                    m = "Falhou: " + e.getClass().getSimpleName();
+                }
+                final String msg = m;
+                NativeAudioStateRepository.State s0 = null;
+                AutoView a0 = null;
+                try {
+                    NativeAudioStateRepository r = repo();
+                    s0 = r.state();
+                    a0 = readAuto(r);
+                } catch (RuntimeException ignored) { /* a tela mantém o último estado; o botão nunca fica preso */ }
+                final NativeAudioStateRepository.State st = s0;
+                final AutoView av = a0;
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        mineBusy = false;
+                        if (av != null) autoView = av;
+                        if (st != null) paintMine(st); else paintMineButtons(null);
+                        mineMsg.setText(msg);
+                    }
+                });
+            }
+        });
+    }
+
+    private void onMineHeard() {
+        final NativeAudioStateRepository.State st = mineState;
+        if (mineBusy || st == null) return;
+        if (!st.hasMine) { mineMsg.setText("Capture primeiro o som atual (que você ajustou e ouviu)."); return; }
+        mineMsg.setText("Conferindo o perfil com a central (só leitura)…");
+        autoAction(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                String why = bootCoordinator().confirmHeard();
+                return why == null ? "Confirmado: este perfil (conferido de novo na central; nada foi enviado) vale para a restauração ao ligar. Agora você pode ligar a opção."
+                        : "Não confirmado: " + why;
+            }
+        });
+    }
+
+    private void onMineAutoToggle() {
+        if (mineBusy) return;
+        final NativeAudioBootCoordinator c = bootCoordinator();
+        final AutoView v = autoView;
+        final boolean on = v != null ? v.enabled : c.enabled();   // lido direto: desligar não depende da leitura de fundo nem do hardware
+        final boolean want = !on;
+        if (want && (v == null || v.att == null)) { mineMsg.setText("Para ligar, confirme antes: toque em \"Ouvi e confirmei este perfil\"."); return; }
+        autoAction(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                String why = c.setEnabled(want);
+                if (why != null) return "Não alterado: " + why;
+                return want ? "Restauração ao ligar LIGADA. Nesta inicialização nada é reaplicado; vale a partir do próximo ligar."
+                        : "Restauração ao ligar DESLIGADA.";
+            }
+        });
+    }
+
+    private void onMineRevalidate() {
+        if (mineBusy) return;
+        final NativeAudioBootCoordinator c = bootCoordinator();
+        mineMsg.setText("Revalidando (só leitura)…");
+        autoAction(new java.util.concurrent.Callable<String>() {
+            @Override public String call() { return "Revalidação: " + c.revalidate(); }
+        });
+    }
+
+    private void onMineRevoke() {
+        final AutoView v = autoView;
+        if (mineBusy || v == null || v.att == null) return;
+        final NativeAudioBootCoordinator c = bootCoordinator();
+        autoAction(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                c.setEnabled(false);          // sem confirmação não há restauração
+                repo().revokeAttestation();
+                return "Confirmação revogada e restauração ao ligar DESLIGADA.";
+            }
+        });
     }
 
     private void paintMineButtons(NativeAudioStateRepository.State st) {
@@ -362,7 +516,8 @@ public final class EqScreen extends Screen implements StudioHost {
         bg.execute(new Runnable() {
             @Override public void run() {
                 final NativeAudioStateRepository.State st = r.state();
-                main.post(new Runnable() { @Override public void run() { if (shown) paintMine(st); } });
+                final AutoView av = readAuto(r);
+                main.post(new Runnable() { @Override public void run() { if (shown) { autoView = av; paintMine(st); } } });
             }
         });
     }
@@ -375,8 +530,10 @@ public final class EqScreen extends Screen implements StudioHost {
             @Override public void run() {
                 final String why = r.capture();
                 final NativeAudioStateRepository.State st = r.state();
+                final AutoView av = readAuto(r);
                 main.post(new Runnable() {
                     @Override public void run() {
+                        autoView = av;
                         paintMine(st);
                         mineMsg.setText(why == null ? "Som atual capturado como \"" + NativeAudioStateRepository.PROFILE_NAME
                                 + "\". Nada foi enviado à central." : "Não capturado: " + why);
@@ -422,8 +579,9 @@ public final class EqScreen extends Screen implements StudioHost {
             @Override public void run() {
                 if (restore) r.restorePrevious(); else r.apply();
                 final NativeAudioStateRepository.State st = r.state();
+                final AutoView av = readAuto(r);
                 main.post(new Runnable() {
-                    @Override public void run() { mineBusy = false; paintMine(st); }
+                    @Override public void run() { mineBusy = false; autoView = av; paintMine(st); }
                 });
             }
         });
@@ -440,8 +598,10 @@ public final class EqScreen extends Screen implements StudioHost {
             @Override public void run() {
                 final boolean ok = r.confirmEffect();
                 final NativeAudioStateRepository.State s2 = r.state();
+                final AutoView av = readAuto(r);
                 main.post(new Runnable() {
                     @Override public void run() {
+                        autoView = av;
                         paintMine(s2);
                         mineMsg.setText(ok ? "Efeito confirmado por você nos controles publicados de volta." : "Nenhum controle publicado de volta para confirmar.");
                     }

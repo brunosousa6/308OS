@@ -104,7 +104,25 @@ public final class NwdMediaControl {
     /** Consulta (sem capturar, gravar nem enviar) se o ajuste {@code type} tem referência gravada suficiente agora. */
     public NwdEqReference.Gate eqGate(int type) { return reference.gateOf(type); }
 
-    public void eqSet(int type, int value) { submit(NwdMediaGuard.Command.eqSetAudioParam(type, value)); }
+    /**
+     * Garante a referência "como estava" a partir de um ato do USUÁRIO ("Ouvi e confirmei este perfil"). Só captura se ainda não há uma:
+     * sem referência o 308OS nunca enviou ajuste, logo o som lido agora ainda é o original. Nunca chamada pelo boot automático.
+     */
+    public boolean secureEqReference() { return reference.secureBeforeAdjust(readBaseline(), System.currentTimeMillis()); }
+
+    public void eqSet(int type, int value) {
+        markManualEq();
+        submit(NwdMediaGuard.Command.eqSetAudioParam(type, value));
+    }
+
+    /** vc48: qualquer envio de EQ do USUÁRIO interrompe/impede a restauração automática desta inicialização (os do boot não passam aqui). */
+    private void markManualEq() {
+        try {
+            NativeAudioBootCoordinator.noteManualEq(app);
+        } catch (RuntimeException e) {
+            android.util.Log.w("308os.audio.boot", "marca manual falhou: " + e.getClass().getSimpleName());
+        }
+    }
 
     /**
      * Reaplica a referência salva antes do primeiro ajuste (ordem em {@link NwdEqBaseline#restorePlan}). SÓ por ação explícita do
@@ -113,6 +131,7 @@ public final class NwdMediaControl {
      * (Settings) e marca refletido / não confirmado, sem afirmar efeito sonoro.
      */
     public void eqRestore() {
+        markManualEq();
         final NwdEqBaseline b = reference.get();
         if (b == null) {
             deliver(NwdMediaOutcome.refused("nada a restaurar (nenhum ajuste feito com referência salva)", SystemClock.elapsedRealtime()), 'E');
@@ -289,6 +308,14 @@ public final class NwdMediaControl {
 
     /** Thread de fundo. Snapshot fresco -> guarda -> envio. Nunca lança. */
     private NwdMediaOutcome runOne(NwdMediaGuard.Command c, boolean captureBaseline, String sig, String expect) {
+        return runOne(c, captureBaseline, false, sig, expect);
+    }
+
+    /**
+     * {@code noCapture} (só o boot automático): o portão consulta a referência JÁ gravada ({@code gateOf}) e NUNCA captura nem grava
+     * uma nova, senão o 1º envio automático gravaria os padrões pós-reset da central como "como estava".
+     */
+    private NwdMediaOutcome runOne(NwdMediaGuard.Command c, boolean captureBaseline, boolean noCapture, String sig, String expect) {
         busySince = SystemClock.elapsedRealtime();
         long now = busySince;
         try {
@@ -298,7 +325,8 @@ public final class NwdMediaControl {
                 // antes do 1º ajuste e antes de sair qualquer comando: o "como estava" é gravado (síncrono) e NUNCA sobrescrito
                 // garantia de recuperação: referência existente mas NÃO gravada (store.save falhou, mesmo repetindo) => nenhum ajuste sai
                 // V3-05: referência gravada que cubra o efeito DESTE comando; vazio/parcial/falha de gravação => zero envio
-                NwdEqReference.Gate g = reference.gateBeforeAdjust(c.tx == 6 ? c.arg(0) : -1, readBaseline(), System.currentTimeMillis());
+                NwdEqReference.Gate g = noCapture ? reference.gateOf(c.tx == 6 ? c.arg(0) : -1)
+                        : reference.gateBeforeAdjust(c.tx == 6 ? c.arg(0) : -1, readBaseline(), System.currentTimeMillis());
                 lastEqGate = g;
                 if (!g.allowed) {
                     return NwdMediaOutcome.refused("ajuste não enviado: " + g.reason, now);
@@ -415,6 +443,17 @@ public final class NwdMediaControl {
      * Não entrega o resultado aos ouvintes da tela (o repositório monta o relatório por controle).
      */
     public NwdMediaOutcome eqSendAndWait(final NwdMediaGuard.Command c) {
+        if (c != null && c.kind == NwdMediaGuard.Kind.BINDER && NwdMediaGuard.DESC_SETTING.equals(c.target) && c.tx == 6) markManualEq();
+        return eqSend(c, false);
+    }
+
+    /**
+     * Caminho do boot AUTOMÁTICO: mesma fila, guarda e link, mas SEM marcar intervenção manual e SEM capturar a referência "como
+     * estava" (só vale a já gravada). NUNCA chamar na main nem dentro do executor deste controle (o envio espera aquela fila).
+     */
+    public NwdMediaOutcome eqSendAndWaitBoot(final NwdMediaGuard.Command c) { return eqSend(c, true); }
+
+    private NwdMediaOutcome eqSend(final NwdMediaGuard.Command c, final boolean boot) {
         long now = SystemClock.elapsedRealtime();
         if (c == null || c.kind != NwdMediaGuard.Kind.BINDER || !NwdMediaGuard.DESC_SETTING.equals(c.target) || c.tx != 6) {
             return NwdMediaOutcome.refused("só ajuste de áudio tx 6 por este caminho", now);
@@ -423,7 +462,7 @@ public final class NwdMediaControl {
         java.util.concurrent.Future<NwdMediaOutcome> f = exec.submit(new java.util.concurrent.Callable<NwdMediaOutcome>() {
             @Override public NwdMediaOutcome call() {
                 try {
-                    return runOne(c, true, null, null);
+                    return runOne(c, true, boot, null, null);
                 } finally {
                     pending.decrementAndGet();
                 }
@@ -444,20 +483,24 @@ public final class NwdMediaControl {
     /** Estado/perfil do áudio nativo (§5 do Cockpit V3), embrulhando a leitura e o envio já existentes. */
     public synchronized NativeAudioStateRepository nativeAudio() {
         if (nativeAudio == null) {
-            nativeAudio = new NativeAudioStateRepository(new NativeAudioStateRepository.Reader() {
+            NativeAudioStateRepository.Reader rd = new NativeAudioStateRepository.Reader() {
                 @Override public NwdEqBaseline baseline() { return readBaseline(); }
 
                 @Override public NwdMediaGuard.Snapshot snapshot() { return readSnapshot(); }
 
                 @Override public Integer setting(String key) { return num(key); }
-            }, new NativeAudioStateRepository.Sender() {
+            };
+            nativeAudio = new NativeAudioStateRepository(rd, new NativeAudioStateRepository.Sender() {
                 @Override public NativeAudioStateRepository.SendResult send(NwdMediaGuard.Command c) {
-                    NwdMediaOutcome o = eqSendAndWait(c);
-                    boolean ok = o.state == NwdMediaOutcome.State.SENT;
-                    return new NativeAudioStateRepository.SendResult(ok, o.state == NwdMediaOutcome.State.FAILED, ok ? o.label : o.detail);
+                    return toSendResult(eqSendAndWait(c));
+                }
+            }, new NativeAudioStateRepository.Sender() {      // boot automático: outro caminho (não marca manual, não captura referência)
+                @Override public NativeAudioStateRepository.SendResult send(NwdMediaGuard.Command c) {
+                    return toSendResult(eqSendAndWaitBoot(c));
                 }
             }, new NwdEqBaselineStore.Prefs(app, "nwd_native_mine"), new NwdEqBaselineStore.Prefs(app, "nwd_native_prev"),
-                    new NwdEqBaselineStore.Prefs(app, "nwd_native_effect"), android.os.Build.FINGERPRINT,
+                    new NwdEqBaselineStore.Prefs(app, "nwd_native_effect"), new NwdEqBaselineStore.Prefs(app, "nwd_native_attest"),
+                    new NwdEqBaselineStore.Prefs(app, "nwd_native_boot_before"), android.os.Build.FINGERPRINT,
                     new NativeAudioStateRepository.Clock() {
                         @Override public long now() { return System.currentTimeMillis(); }
 
@@ -467,6 +510,12 @@ public final class NwdMediaControl {
                     });
         }
         return nativeAudio;
+    }
+
+    private static NativeAudioStateRepository.SendResult toSendResult(NwdMediaOutcome o) {
+        boolean ok = o.state == NwdMediaOutcome.State.SENT;
+        boolean busy = !ok && o.detail != null && o.detail.startsWith("ocupado");   // claim(): outro comando em curso
+        return new NativeAudioStateRepository.SendResult(ok, o.state == NwdMediaOutcome.State.FAILED, busy, ok ? o.label : o.detail);
     }
 
     /** Valores atuais do EQ em Settings.System (para a UI mostrar e para o estado "como estava"). */

@@ -74,11 +74,16 @@ public final class NativeAudioStateRepository {
     /** Resultado de UM comando enviado pelo guarda + link. */
     public static final class SendResult {
         public final boolean accepted, fatal;
+        /** Recusa "ocupado" do {@code claim()}: outro comando em curso = o usuário está mexendo (AUTO_BOOT aborta, sem retentativa). */
+        public final boolean busy;
         public final String detail;
 
-        public SendResult(boolean accepted, boolean fatal, String detail) {
+        public SendResult(boolean accepted, boolean fatal, String detail) { this(accepted, fatal, false, detail); }
+
+        public SendResult(boolean accepted, boolean fatal, boolean busy, String detail) {
             this.accepted = accepted;
             this.fatal = fatal;
+            this.busy = busy;
             this.detail = detail == null ? "" : detail;
         }
     }
@@ -214,22 +219,46 @@ public final class NativeAudioStateRepository {
     }
 
     private final Reader reader;
-    private final Sender sender;
-    private final NwdEqBaselineStore mineStore, prevStore, effectStore;
+    private final Sender sender, bootSender;
+    private final NwdEqBaselineStore mineStore, prevStore, effectStore, attestStore, bootBeforeStore;
     private final String build;
     private final Clock clock;
     private final AtomicBoolean busy = new AtomicBoolean();
     private volatile Report last;
+    private volatile BootResult lastBoot;
 
+    /** Sem caminho de boot: o atestado e a cópia pré-boot ficam só em memória e {@link #applyAfterBoot} recusa (fail-closed). */
     public NativeAudioStateRepository(Reader reader, Sender sender, NwdEqBaselineStore mineStore, NwdEqBaselineStore prevStore,
                                       NwdEqBaselineStore effectStore, String build, Clock clock) {
+        this(reader, sender, null, mineStore, prevStore, effectStore, new MemoryStore(), new MemoryStore(), build, clock);
+    }
+
+    /**
+     * @param bootSender envio do caminho AUTOMÁTICO (em produção {@code NwdMediaControl#eqSendAndWaitBoot}: não marca intervenção manual
+     *                   e não captura a referência "como estava"); null = o boot não envia
+     * @param attestStore atestado do usuário (arquivo próprio {@code nwd_native_attest})
+     * @param bootBeforeStore cópia do som antes de um envio automático ({@code nwd_native_boot_before}); nunca o {@code prevStore}
+     */
+    public NativeAudioStateRepository(Reader reader, Sender sender, Sender bootSender, NwdEqBaselineStore mineStore,
+                                      NwdEqBaselineStore prevStore, NwdEqBaselineStore effectStore, NwdEqBaselineStore attestStore,
+                                      NwdEqBaselineStore bootBeforeStore, String build, Clock clock) {
         this.reader = reader;
         this.sender = sender;
+        this.bootSender = bootSender;
         this.mineStore = mineStore;
         this.prevStore = prevStore;
         this.effectStore = effectStore;
+        this.attestStore = attestStore;
+        this.bootBeforeStore = bootBeforeStore;
         this.build = build == null ? "" : build;
         this.clock = clock;
+    }
+
+    private static final class MemoryStore implements NwdEqBaselineStore {
+        private String rec;
+        @Override public synchronized String load() { return rec; }
+        @Override public synchronized boolean save(String r) { rec = r; return true; }
+        @Override public synchronized void clear() { rec = null; }
     }
 
     // ---- leitura
@@ -445,20 +474,8 @@ public final class NativeAudioStateRepository {
                 op.detail = r.detail;
                 if (r.fatal) fatal = true;
             }
-            clock.sleep(READBACK_MS);                                     // 7. ler de volta
-            NwdEqBaseline got = reader.baseline();
-            boolean empty = got == null || got.isEmpty();
-            int applied = 0, refused = 0, unconfirmed = 0;
-            for (Op o : ops.values()) if (o.accepted != null && !o.accepted) refused++;
-            for (Control c : order) {
-                Op op = ops.get(c);
-                if (op.accepted == null || !op.accepted) continue;
-                Integer pv = empty ? null : valueOf(got, c);
-                op.publishedValue = pv;
-                op.published = empty ? null : Boolean.valueOf(pv != null && pv.equals(op.requested));
-                if (Boolean.TRUE.equals(op.published)) applied++;
-                else unconfirmed++;
-            }
+            int[] rb = readBack(order, ops);                              // 7. ler de volta
+            int applied = rb[0], unconfirmed = rb[1], refused = rb[2];
             String head = (restore ? "Restauração: " : "Aplicação: ") + applied + " publicado(s), " + unconfirmed
                     + " não confirmado(s), " + refused + " recusado(s) — efeito sonoro NÃO verificado";
             Report rep = new Report(restore, clock.now(), head, true, ops);
@@ -467,6 +484,25 @@ public final class NativeAudioStateRepository {
         } finally {
             busy.set(false);
         }
+    }
+
+    /** Espera {@link #READBACK_MS}, relê a central e preenche publicado/valor em cada op aceita. @return {publicados, não confirmados, recusados}. */
+    private int[] readBack(List<Control> order, EnumMap<Control, Op> ops) {
+        clock.sleep(READBACK_MS);
+        NwdEqBaseline got = reader.baseline();
+        boolean empty = got == null || got.isEmpty();
+        int applied = 0, refused = 0, unconfirmed = 0;
+        for (Op o : ops.values()) if (o.accepted != null && !o.accepted) refused++;
+        for (Control c : order) {
+            Op op = ops.get(c);
+            if (op.accepted == null || !op.accepted) continue;
+            Integer pv = empty ? null : valueOf(got, c);
+            op.publishedValue = pv;
+            op.published = empty ? null : Boolean.valueOf(pv != null && pv.equals(op.requested));
+            if (Boolean.TRUE.equals(op.published)) applied++;
+            else unconfirmed++;
+        }
+        return new int[] {applied, unconfirmed, refused};
     }
 
     /**
@@ -531,7 +567,9 @@ public final class NativeAudioStateRepository {
                 n++;
             }
         }
-        return n > 0 && effectStore.save(sb.toString());
+        boolean ok = n > 0 && effectStore.save(sb.toString());
+        if (ok && !r.restore) attestIfWholeProfilePublished();   // perfil inteiro publicado + o usuário ouviu = atestado
+        return ok;
     }
 
     /** Esquece a confirmação de efeito. */
@@ -549,5 +587,276 @@ public final class NativeAudioStateRepository {
     /** Valores das bandas gravados no "Meu som" (null por banda ausente) — só leitura, para exibição. */
     public Integer[] profileBands() {
         return bandsOf(mineStore.load());
+    }
+
+    // ---- vc48: restauração opt-in ao ligar (origem AUTO_BOOT) e atestado do usuário
+
+    /** Por que uma aplicação de boot parou (NONE = executou o plano inteiro). */
+    public enum BootStop { NONE, NO_GATE, NO_PROFILE, UNSUPPORTED, NO_CHANGE, NO_REFERENCE, BACKUP_FAILED, MANUAL, INTERRUPTED, REFUSED, FAILED }
+
+    public enum ProfileStatus { NONE, OTHER_BUILD, OK }
+
+    /** Travas do boot, injetadas pelo coordenador. */
+    public interface BootGate {
+        /** null = a referência "como estava" JÁ gravada cobre o tipo (consulta, sem capturar nada); senão o motivo. */
+        String referenceBlock(int type);
+
+        /** Conferência imediatamente ANTES de cada tx 6 (inclusive o primeiro). NONE/null = pode enviar. */
+        BootStop beforeSend();
+    }
+
+    /** Resultado de uma aplicação de boot. {@code report} guarda o que foi pedido/aceito/publicado (null se nada foi planejado). */
+    public static final class BootResult {
+        public final BootStop stop;
+        public final String detail;
+        public final Report report;
+        public final int planned, sent, published;
+
+        BootResult(BootStop stop, String detail, Report report, int planned, int sent, int published) {
+            this.stop = stop;
+            this.detail = detail == null ? "" : detail;
+            this.report = report;
+            this.planned = planned;
+            this.sent = sent;
+            this.published = published;
+        }
+    }
+
+    /** Fail-closed: sem trava injetada o boot não envia. */
+    public BootResult applyAfterBoot() { return applyAfterBoot(null); }
+
+    /** Último resultado de boot desta execução (não é {@link #lastReport()}: o botão "Confirmei no som" nunca vê um envio automático). */
+    public BootResult lastBoot() { return lastBoot; }
+
+    private BootResult bootResult(BootStop stop, String detail, Report report, int planned, int sent, int published) {
+        BootResult r = new BootResult(stop, detail, report, planned, sent, published);
+        lastBoot = r;
+        return r;
+    }
+
+    private static final class Prep {
+        BootStop stop = BootStop.NONE;
+        String detail = "";
+        NwdEqBaseline.Saved target;
+        NwdEqBaseline cur;
+        List<Control> order;
+        EnumMap<Control, Op> ops = new EnumMap<>(Control.class);
+    }
+
+    /** Leitura + plano + referência, SEM escrever nada. Boot é tudo-ou-nada quanto ao suporte: controle do perfil sem suporte = nada enviado. */
+    private Prep bootPrep(BootGate gate) {
+        Prep p = new Prep();
+        if (gate == null) { p.stop = BootStop.NO_GATE; p.detail = "sem trava de boot (nada enviado)"; return p; }
+        p.target = loadSaved(mineStore);
+        if (p.target == null) { p.stop = BootStop.NO_PROFILE; p.detail = "sem perfil capturado desta compilação"; return p; }
+        NwdMediaGuard.Snapshot s = reader.snapshot();
+        p.cur = reader.baseline();
+        String arm = NwdMediaGuard.eqBlockReason(s);
+        if (arm != null) { p.stop = BootStop.UNSUPPORTED; p.detail = arm; return p; }
+        if (p.cur == null || p.cur.isEmpty()) { p.stop = BootStop.UNSUPPORTED; p.detail = "a NWD não publica o ajuste atual (leitura vazia)"; return p; }
+        p.order = buildPlan(p.target.baseline, p.cur, s, p.ops);
+        int unsup = 0;
+        for (Op o : p.ops.values()) if (o.accepted != null && !o.accepted) unsup++;
+        if (unsup > 0) { p.stop = BootStop.UNSUPPORTED; p.detail = unsup + " controle(s) do perfil sem suporte agora; nada enviado"; return p; }
+        if (p.order.isEmpty()) { p.stop = BootStop.NO_CHANGE; p.detail = "o som atual já é o perfil"; return p; }
+        for (Control c : p.order) {
+            String why = gate.referenceBlock(c.type);
+            if (why != null) { p.stop = BootStop.NO_REFERENCE; p.detail = why; return p; }
+        }
+        return p;
+    }
+
+    /** Só leitura: null = uma aplicação de boot agora PROSSEGUIRIA (plano não vazio, suporte e referência ok); senão o motivo. */
+    public String bootDryRun(BootGate gate) {
+        Prep p = bootPrep(gate);
+        return p.stop == BootStop.NONE ? null : p.detail;
+    }
+
+    /**
+     * Aplica o perfil do usuário depois de o coordenador provar que é seguro (origem AUTO_BOOT). Diferenças em relação a
+     * {@link #apply()}: NUNCA grava {@code nwd_native_prev} (cópia manual do usuário), nunca altera {@code mine}, nunca limpa nem
+     * grava o efeito/atestado e não preenche {@link #lastReport()}. Guarda a cópia do som atual em {@code nwd_native_boot_before}
+     * (save + releitura; falhou = zero envios). Antes de CADA tx 6 chama {@code gate.beforeSend()}; qualquer recusa, "ocupado" ou
+     * falha aborta os restantes (sem retentativa). Envia só pelo {@code bootSender}.
+     */
+    public BootResult applyAfterBoot(BootGate gate) {
+        if (!busy.compareAndSet(false, true)) return bootResult(BootStop.MANUAL, "ocupado: o usuário está aplicando agora", null, 0, 0, 0);
+        try {
+            if (bootSender == null) return bootResult(BootStop.NO_GATE, "sem remetente de boot (nada enviado)", null, 0, 0, 0);
+            Prep p = bootPrep(gate);
+            if (p.stop != BootStop.NONE) {
+                Report rep = p.ops.isEmpty() ? null : new Report(false, clock.now(), "Boot: " + p.detail, false, p.ops);
+                return bootResult(p.stop, p.detail, rep, p.order == null ? 0 : p.order.size(), 0, 0);
+            }
+            List<Control> order = p.order;
+            if (!bootBeforeStore.save(record(p.cur, clock.now())) || loadSaved(bootBeforeStore) == null) {
+                return bootResult(BootStop.BACKUP_FAILED, "não foi possível guardar o som anterior ao boot; nada enviado", null, order.size(), 0, 0);
+            }
+            BootStop stop = BootStop.NONE;
+            String detail = "";
+            int sentN = 0;
+            for (int i = 0; i < order.size(); i++) {
+                Control c = order.get(i);
+                Op op = p.ops.get(c);
+                if (stop != BootStop.NONE) { op.notSent = true; op.detail = "não enviado (" + detail + ")"; continue; }
+                if (sentN > 0) clock.sleep(GAP_MS);
+                BootStop g = gate.beforeSend();                           // ré/chamada/NWD/intervenção: logo antes de CADA tx 6
+                if (g != null && g != BootStop.NONE) {
+                    stop = g;
+                    detail = "interrompido antes de enviar " + c.label;
+                    op.notSent = true;
+                    op.detail = "não enviado (" + detail + ")";
+                    continue;
+                }
+                SendResult r = bootSender.send(NwdMediaGuard.Command.eqSetAudioParam(c.type, op.requested.intValue()));
+                sentN++;
+                op.accepted = r.accepted;
+                op.detail = r.detail;
+                if (!r.accepted) {
+                    stop = r.busy ? BootStop.MANUAL : r.fatal ? BootStop.FAILED : BootStop.REFUSED;
+                    detail = r.detail;
+                }
+            }
+            int applied = 0, unconfirmed = 0, refused = 0;
+            if (sentN > 0) {
+                int[] rb = readBack(order, p.ops);
+                applied = rb[0]; unconfirmed = rb[1]; refused = rb[2];
+            }
+            String head = "Boot: " + applied + " publicado(s), " + unconfirmed + " não confirmado(s), " + refused
+                    + " recusado(s) — efeito sonoro NÃO verificado";
+            return bootResult(stop, detail, new Report(false, clock.now(), head, sentN > 0, p.ops), order.size(), sentN, applied);
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    // ---- atestado do usuário (nwd_native_attest)
+
+    /** Origem do atestado: o usuário ajustou no app NWD, ouviu e confirmou (nada enviado pelo 308OS). */
+    public static final String ORIGIN_HEARD_NATIVE = "USER_HEARD_NATIVE";
+    /** Origem: o 308OS aplicou o perfil inteiro e o usuário confirmou depois de ouvir. */
+    public static final String ORIGIN_APPLIED_308OS = "USER_APPLIED_308OS";
+
+    /** Atestado válido: hash dos valores do perfil, compilação e quando/como o usuário confirmou. */
+    public static final class Attestation {
+        public final long atMs;
+        public final String origin, hash;
+
+        Attestation(long atMs, String origin, String hash) {
+            this.atMs = atMs;
+            this.origin = origin;
+            this.hash = hash;
+        }
+    }
+
+    private static String cleanBuild(String b) { return b == null ? "" : b.replace(';', '_').replace('=', '_'); }
+
+    private static boolean sameValues(NwdEqBaseline a, NwdEqBaseline b) {
+        return java.util.Objects.equals(a.eq, b.eq) && java.util.Objects.equals(a.treble, b.treble) && java.util.Objects.equals(a.tenor, b.tenor)
+                && java.util.Objects.equals(a.bass, b.bass) && java.util.Objects.equals(a.heavy, b.heavy)
+                && java.util.Objects.equals(a.fader, b.fader) && java.util.Objects.equals(a.balance, b.balance)
+                && java.util.Objects.equals(a.loudness, b.loudness);
+    }
+
+    /**
+     * SHA-256 (hex) dos valores normalizados do perfil (as 8 chaves dos controles, em ordem fixa, "null" se ausente) mais a
+     * compilação. SEM horário e SEM bandas DSP: recapturar os mesmos valores mantém o hash; outro valor o invalida. "" se indisponível.
+     */
+    static String profileHash(NwdEqBaseline b, String build) {
+        if (b == null) return "";
+        StringBuilder sb = new StringBuilder("308os-audio-profile-v1|").append(cleanBuild(build));
+        Integer[] v = {b.eq, b.treble, b.tenor, b.bass, b.heavy, b.fader, b.balance, b.loudness};
+        for (int i = 0; i < v.length; i++) sb.append('|').append(NwdEqBaseline.VALUE_KEYS[i]).append('=').append(v[i] == null ? "null" : String.valueOf(v[i].intValue()));
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(java.nio.charset.Charset.forName("UTF-8")));
+            StringBuilder hex = new StringBuilder();
+            for (byte x : d) hex.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "";
+        }
+    }
+
+    private Attestation parseAttest() {
+        String rec = attestStore.load();
+        if (rec == null) return null;
+        String bd = null, hash = null, origin = "";
+        long at = 0;
+        boolean ver = false;
+        for (String part : rec.split(";")) {
+            int i = part.indexOf('=');
+            if (i <= 0) continue;
+            String k = part.substring(0, i), val = part.substring(i + 1);
+            try {
+                switch (k) {
+                    case "v": ver = Integer.parseInt(val) == 1; break;
+                    case "build": bd = val; break;
+                    case "hash": hash = val; break;
+                    case "at": at = Long.parseLong(val); break;
+                    case "origin": origin = val; break;
+                    default: break;
+                }
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        if (!ver || hash == null || hash.isEmpty() || !cleanBuild(build).equals(bd)) return null;
+        return new Attestation(at, origin, hash);
+    }
+
+    /** O atestado de hoje, ou null se não há, é de outra compilação ou já não bate com o perfil capturado (recaptura diferente invalida). */
+    public Attestation attestation() {
+        Attestation a = parseAttest();
+        if (a == null) return null;
+        NwdEqBaseline.Saved mine = loadSaved(mineStore);
+        if (mine == null) return null;
+        String h = profileHash(mine.baseline, build);
+        return !h.isEmpty() && h.equals(a.hash) ? a : null;
+    }
+
+    public boolean attestValid() { return attestation() != null; }
+
+    /** Revogação explícita. */
+    public void revokeAttestation() { attestStore.clear(); }
+
+    private boolean saveAttest(NwdEqBaseline profile, String origin) {
+        String h = profileHash(profile, build);
+        if (h.isEmpty()) return false;
+        String rec = "v=1;build=" + cleanBuild(build) + ";hash=" + h + ";at=" + clock.now() + ";origin=" + origin;
+        return attestStore.save(rec) && attestation() != null;
+    }
+
+    /**
+     * "Ouvi e confirmei este perfil": o usuário configurou o som no app da NWD, capturou e confirma que o que ouve é o perfil.
+     * Relê a central (SOMENTE leitura) e recusa se os valores diferem do perfil capturado. Não envia nada.
+     * @return null se gravou o atestado; senão o motivo.
+     */
+    public String confirmCapturedProfile() {
+        NwdEqBaseline.Saved mine = loadSaved(mineStore);
+        if (mine == null) {
+            return mineStore.load() == null ? "sem perfil capturado" : "o perfil capturado é de outra compilação da central; capture de novo";
+        }
+        NwdEqBaseline cur = reader.baseline();
+        if (cur == null || cur.isEmpty()) return "a NWD não publica o ajuste atual (leitura vazia); nada confirmado";
+        if (!sameValues(mine.baseline, cur)) return "a central mudou desde a captura; capture de novo o som que você ouviu";
+        return saveAttest(mine.baseline, ORIGIN_HEARD_NATIVE) ? null : "não foi possível gravar a confirmação";
+    }
+
+    private void attestIfWholeProfilePublished() {
+        NwdEqBaseline.Saved mine = loadSaved(mineStore);
+        NwdEqBaseline cur = reader.baseline();
+        if (mine != null && cur != null && !cur.isEmpty() && sameValues(mine.baseline, cur)) saveAttest(mine.baseline, ORIGIN_APPLIED_308OS);
+    }
+
+    /** Estado do perfil capturado: ausente, de outra compilação ou utilizável. */
+    public ProfileStatus profileStatus() {
+        if (mineStore.load() == null) return ProfileStatus.NONE;
+        return loadSaved(mineStore) == null ? ProfileStatus.OTHER_BUILD : ProfileStatus.OK;
+    }
+
+    /** Valores do perfil capturado (null = sem perfil utilizável). */
+    public NwdEqBaseline profileBaseline() {
+        NwdEqBaseline.Saved s = loadSaved(mineStore);
+        return s == null ? null : s.baseline;
     }
 }
