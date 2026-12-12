@@ -135,6 +135,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.BoardFeed.get().persistTo(prefs);
         br.os308.shell.vehicle.BoardFeed.get().attachMyTrips(getApplicationContext());   // Minha viagem grava desde o boot, sem abrir a tela
         br.os308.shell.vehicle.ObdOwnership.get().attachContext(getApplicationContext());   // O-08: detecção best-effort de processo legado
+        br.os308.shell.media.NativeAudioBootCoordinator.get(getApplicationContext()).onLauncherReady();   // som ao ligar (opt-in; desligado não faz nada)
         br.os308.shell.core.RomFeatures romFeatures = br.os308.shell.core.RomInfo.get(this).features;   // flags da imagem (/system/etc); ausentes => padrões internos
         br.os308.shell.vehicle.SystemObserver.get().install(romFeatures);
         if (romFeatures.enabled(br.os308.shell.core.RomFeatures.Feature.RAISE_MODE)) br.os308.shell.vehicle.RaiseObservation.install();   // ponte em MODO OBSERVAÇÃO: só diagnóstico (nada de cockpit/Trip), antes da leitura NWD
