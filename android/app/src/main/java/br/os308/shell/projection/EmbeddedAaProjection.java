@@ -169,7 +169,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (engineAlive && engine.bound()) engine.setSurfaceless(surfaceless);
     }
 
-    /** Mídia/navegação mudou (main). Ouvintes leves: o cartão da Home e a tela Auto só repintam texto. */
+    /** Mídia, navegação ou suspensão mudou. Pode vir com o lock deste objeto e fora da main: o ouvinte só agenda a repintura. */
     public void addInfoListener(Runnable r) { infoListeners.addIfAbsent(r); }
     public void removeInfoListener(Runnable r) { infoListeners.remove(r); }
     private void notifyInfo() { for (Runnable r : infoListeners) r.run(); }
@@ -529,6 +529,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (reverse == active) return;
         reverse = active;
         if (engine.bound()) engine.suspendForReverse(active);
+        notifyInfo();   // a Home esconde/devolve a orientação na hora, não na próxima reavaliação
     }
 
     /** Compatibilidade: chamada ativa/inativa conhecida. Equivale a {@link #onCallState} com ACTIVE/IDLE. */
@@ -582,6 +583,7 @@ public final class EmbeddedAaProjection extends BaseProjection {
         if (sentCall == v) return;
         sentCall = v;
         engine.suspendForCall(callSuspended);
+        notifyInfo();
     }
 
     /** A suspensão por chamada desejada pelo Shell (teste/diagnóstico). */

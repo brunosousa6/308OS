@@ -13,6 +13,8 @@ public final class DemoState {
 
     private static volatile br.os308.shell.widget.AaMediaUi media;
     private static volatile boolean lightMotion;
+    /** Orientação SIMULADA já passada por NavigationUiPolicy.render (pode ser HIDDEN); null = usar a real. */
+    private static volatile br.os308.shell.navigation.NavigationUiPolicy.Model nav;
     private static volatile String scenario = "";
     private static final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
 
@@ -20,6 +22,13 @@ public final class DemoState {
 
     public static br.os308.shell.widget.AaMediaUi media() { return media; }
     public static boolean lightMotion() { return lightMotion; }
+    public static br.os308.shell.navigation.NavigationUiPolicy.Model nav() { return nav; }
+
+    /** Só aceita modelo simulado (simulated=true) ou oculto; qualquer outro é ignorado. Não notifica: quem chama notifica via {@link #set}. */
+    public static void setNav(br.os308.shell.navigation.NavigationUiPolicy.Model m) {
+        nav = m != null && (m.simulated || !m.visible()) ? m : null;
+    }
+
     /** Nome do cenário ativo ("" = nenhum), para o selo SIMULADO e para os testes. */
     public static String scenario() { return scenario; }
     public static boolean active() { return !scenario.isEmpty(); }
@@ -32,7 +41,7 @@ public final class DemoState {
         for (Listener l : listeners) l.onDemoChanged();
     }
 
-    public static void clear() { set("", null, false); }
+    public static void clear() { nav = null; set("", null, false); }
 
     public static void addListener(Listener l) { if (l != null) listeners.addIfAbsent(l); }
     public static void removeListener(Listener l) { listeners.remove(l); }
