@@ -126,6 +126,12 @@ final class NwdMediaBinderLink {
         }
     }
 
+    /** O serviço de ajustes da NWD está de pé? Só liga com flags 0 (não o inicia) e não faz transação. Thread de fundo: pode esperar até 2 s. */
+    boolean settingServiceRunning() {
+        IBinder b = obtain(setting);
+        return b != null && b.isBinderAlive();
+    }
+
     /** Envia o comando APROVADO. Thread de fundo. */
     Result call(NwdMediaGuard.Verdict v) {
         if (v == null || !v.allowed || v.command.kind != NwdMediaGuard.Kind.BINDER || v.layout == null) {

@@ -73,7 +73,7 @@ public final class CockpitVehicleStage extends LinearLayout {
 
         navStrip = ui.row();
         navStrip.setGravity(Gravity.CENTER_VERTICAL);
-        navStrip.setBackground(ui.cardBg(Palette.withAlpha(p.surface, 0xE6)));
+        navStrip.setBackground(ui.cardBg(navFill(p)));
         navStrip.setPadding(ui.dp(8), ui.dp(4), ui.dp(10), ui.dp(4));
         navStrip.setClickable(true);   // INVISIBLE não recebe toque: sem orientação nada é capturado
         navArrow = new NavigationArrowView(ui.ctx(), p);
@@ -149,6 +149,12 @@ public final class CockpitVehicleStage extends LinearLayout {
     }
 
     public CarHero hero() { return hero; }
+
+    /**
+     * Fundo da faixa: a cor do cartão JÁ composta sobre o fundo, opaca. {@code surface} é translúcida (branco a 8% no cockpit escuro):
+     * trocar só o alfa dela dava uma faixa branca com texto branco.
+     */
+    public static int navFill(Palette p) { return Palette.over(p.surface, Palette.opaque(p.bg)); }
 
     /** Toque na orientação (a Home abre o AA dividido pelo caminho do dock Navegação). */
     public void setOnNavigationClick(View.OnClickListener l) { navStrip.setOnClickListener(l); }

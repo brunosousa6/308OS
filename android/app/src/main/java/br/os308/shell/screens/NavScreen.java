@@ -36,13 +36,13 @@ public final class NavScreen extends Screen {
                 else android.widget.Toast.makeText(host, a[0] + " não está instalado nesta central", android.widget.Toast.LENGTH_SHORT).show();
             });
             b.setAlpha(inst ? 1f : 0.5f);
-            apps.addView(b, ui.margins(ui.matchW(), 0, 0, 0, a[1].equals(Apps.WAZE) ? 2 : 10));
+            apps.addView(b, ui.margins(ui.matchW(), 0, 0, 0, a[1].equals(Apps.WAZE) ? 0 : 3));
             if (a[1].equals(Apps.WAZE)) {
                 // honesto: não inicia nem controla o Waze do telefone; os avisos dele chegam pelo áudio do Android Auto
                 TextView note = ui.label("Avisos do Waze do telefone saem pelo áudio do Android Auto.");
                 note.setSingleLine(true);
                 note.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                apps.addView(note, ui.margins(ui.matchW(), 0, 0, 0, 10));
+                apps.addView(note, ui.margins(ui.matchW(), 0, 0, 0, 2));   // espaços menores: a tela não rola e a linha de estado do AA precisa caber
             }
         }
         // Android Auto: abre o Headunit Reloaded em tela cheia (o Shell só abre; não lê o estado do HUR)
@@ -53,7 +53,7 @@ public final class NavScreen extends Screen {
             else Apps.launch(host, Apps.HUR);
         });
         autoBtn.setAlpha(hur ? 1f : 0.5f);
-        apps.addView(autoBtn, ui.margins(ui.matchW(), 0, 0, 0, 4));
+        apps.addView(autoBtn, ui.margins(ui.matchW(), 0, 0, 0, 1));
         autoSub = ui.label("");
         apps.addView(autoSub, ui.matchW());
         root.addView(apps, ui.margins(Ui.weight(1), 0, 0, 12, 0));

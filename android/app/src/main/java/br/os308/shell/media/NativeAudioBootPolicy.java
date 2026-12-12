@@ -19,7 +19,7 @@ public final class NativeAudioBootPolicy {
     public enum Reason {
         OPTED_OUT, NO_PROFILE, NO_USER_CONFIRMATION, PROFILE_FINGERPRINT_CHANGED,
         BOOT_ID_UNKNOWN, ALREADY_ATTEMPTED, MANUAL_OVERRIDE, NOT_PROCESS_OWNER,
-        TOO_EARLY, NWD_STATE_UNKNOWN, NWD_NOT_READY, ARM_CONTROL_UNKNOWN, ARM_UNSUPPORTED,
+        TOO_EARLY, NWD_SERVICE_DOWN, NWD_STATE_UNKNOWN, NWD_NOT_READY, ARM_CONTROL_UNKNOWN, ARM_UNSUPPORTED,
         REVERSE_STATE_UNKNOWN, REVERSE_ACTIVE, CALL_STATE_UNKNOWN, CALL_ACTIVE,
         SNAPSHOT_INVALID, NOT_STABLE, READY
     }
@@ -44,13 +44,15 @@ public final class NativeAudioBootPolicy {
         public final Integer mcuState, armCtrlIc;
         /** null = desconhecido (nunca vale como "não"). */
         public final Boolean reverseActive, callActive;
+        /** Serviço de ajustes da NWD conectado AGORA. Settings (mcu_state=1) fica gravado do boot anterior e não prova que ele já partiu. */
+        public final boolean serviceRunning;
         public final boolean snapshotValid;
         public final int consecutiveStableSamples;
 
         public Input(boolean enabled, boolean profilePresent, boolean fingerprintMatches, boolean attestValid,
                      boolean bootIdKnown, boolean alreadyAttempted, boolean manualOverride, boolean processOwner,
                      long elapsedSinceBootMs, Integer mcuState, Integer armCtrlIc, Boolean reverseActive,
-                     Boolean callActive, boolean snapshotValid, int consecutiveStableSamples) {
+                     Boolean callActive, boolean serviceRunning, boolean snapshotValid, int consecutiveStableSamples) {
             this.enabled = enabled;
             this.profilePresent = profilePresent;
             this.fingerprintMatches = fingerprintMatches;
@@ -64,6 +66,7 @@ public final class NativeAudioBootPolicy {
             this.armCtrlIc = armCtrlIc;
             this.reverseActive = reverseActive;
             this.callActive = callActive;
+            this.serviceRunning = serviceRunning;
             this.snapshotValid = snapshotValid;
             this.consecutiveStableSamples = consecutiveStableSamples;
         }
@@ -84,6 +87,7 @@ public final class NativeAudioBootPolicy {
         if (x.manualOverride) return d(Verdict.SKIP, Reason.MANUAL_OVERRIDE);
         if (!x.processOwner) return d(Verdict.SKIP, Reason.NOT_PROCESS_OWNER);
         if (x.elapsedSinceBootMs < MIN_UPTIME_MS) return d(Verdict.WAIT, Reason.TOO_EARLY);
+        if (!x.serviceRunning) return d(Verdict.WAIT, Reason.NWD_SERVICE_DOWN);
         if (x.mcuState == null) return d(Verdict.WAIT, Reason.NWD_STATE_UNKNOWN);
         if (x.mcuState.intValue() != 1) return d(Verdict.WAIT, Reason.NWD_NOT_READY);
         if (x.armCtrlIc == null) return d(Verdict.WAIT, Reason.ARM_CONTROL_UNKNOWN);

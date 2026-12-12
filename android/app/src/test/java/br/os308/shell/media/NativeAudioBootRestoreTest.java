@@ -192,6 +192,13 @@ public class NativeAudioBootRestoreTest {
         }
         NwdEqReference realRef;                           // != null: usa a referência de produção em vez do mapa
         int secured;
+        long serviceUpAtMs;                               // uptime em que o serviço da NWD fica de pé
+        Runnable onServiceUp;
+        @Override public boolean serviceRunning() {
+            if (elapsed < serviceUpAtMs) return false;
+            if (onServiceUp != null) { Runnable r = onServiceUp; onServiceUp = null; r.run(); }
+            return true;
+        }
         @Override public boolean secureReference() {
             secured++;
             return realRef == null || realRef.secureBeforeAdjust(central.baseline(), clk.now());
@@ -287,6 +294,31 @@ public class NativeAudioBootRestoreTest {
         assertEquals(Integer.valueOf(0), nwd.settings.get("mcu_eq"));
         assertEquals("o boot não regrava a referência", saved, refStore.rec);
         assertEquals(1, env.secured);
+    }
+
+    /** Achado no emulador: mcu_state=1 do boot anterior fazia a janela "aplicar" com o serviço parado e gastar a tentativa. */
+    @Test public void servicoDaNwdParteDepois_esperaEAplicaDepoisDoReset() {
+        optIn();
+        reboot(6);
+        nwd.set(PROFILE);                                     // Settings antigos: parecem prontos e já iguais ao perfil
+        env.serviceUpAtMs = 40_000;
+        env.onServiceUp = () -> nwd.set(new int[]{1, 10, 6, 12, 14, 7, 7, 0});
+        long[] firstSend = {0};
+        nwd.onFirstSend = () -> firstSend[0] = env.elapsed;
+        NativeAudioBootCoordinator c = runBoot();
+        assertEquals(NativeAudioBootCoordinator.Result.APPLIED_PUBLISHED, c.lastStatus().result);
+        assertTrue("só depois de três leituras com o serviço de pé: " + firstSend[0], firstSend[0] >= 44_000);
+        assertEquals(4, nwd.sent.size());
+    }
+
+    @Test public void servicoDaNwdNuncaParte_nadaEnviado() {
+        optIn();
+        reboot(6);
+        env.serviceUpAtMs = Long.MAX_VALUE;
+        NativeAudioBootCoordinator c = runBoot();
+        assertEquals(NativeAudioBootCoordinator.Result.WAIT_NWD, c.lastStatus().result);
+        assertEquals("NWD_SERVICE_DOWN", c.lastStatus().reason);
+        assertEquals(0, nwd.sent.size());
     }
 
     @Test public void confirmarSemGravarReferencia_avisa() {
@@ -434,12 +466,12 @@ public class NativeAudioBootRestoreTest {
 
     private static NativeAudioBootPolicy.Input ready(int stable) {
         return new NativeAudioBootPolicy.Input(true, true, true, true, true, false, false, true, 20_000, 1, 1, Boolean.FALSE,
-                Boolean.FALSE, true, stable);
+                Boolean.FALSE, true, true, stable);
     }
 
     @Test public void policy_uptimeUnder15s_isTooEarly() {
         NativeAudioBootPolicy.Input x = new NativeAudioBootPolicy.Input(true, true, true, true, true, false, false, true, 14_999, 1, 1,
-                Boolean.FALSE, Boolean.FALSE, true, 9);
+                Boolean.FALSE, Boolean.FALSE, true, true, 9);
         assertEquals(NativeAudioBootPolicy.Reason.TOO_EARLY, NativeAudioBootPolicy.evaluate(x).reason);
     }
 

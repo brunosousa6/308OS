@@ -453,6 +453,9 @@ public final class NwdMediaControl {
      */
     public NwdMediaOutcome eqSendAndWaitBoot(final NwdMediaGuard.Command c) { return eqSend(c, true); }
 
+    /** Serviço de ajustes da NWD conectado agora (nenhuma transação; não o inicia). NUNCA chamar na main. */
+    public boolean settingServiceRunning() { return link.settingServiceRunning(); }
+
     private NwdMediaOutcome eqSend(final NwdMediaGuard.Command c, final boolean boot) {
         long now = SystemClock.elapsedRealtime();
         if (c == null || c.kind != NwdMediaGuard.Kind.BINDER || !NwdMediaGuard.DESC_SETTING.equals(c.target) || c.tx != 6) {

@@ -68,6 +68,9 @@ public final class NativeAudioBootCoordinator {
 
         NativeAudioStateRepository.Reader reader();
 
+        /** Serviço de ajustes da NWD de pé agora (não o inicia, não transaciona). Bloqueante curto. */
+        boolean serviceRunning();
+
         /** null = a referência "como estava" já gravada cobre o tipo (consulta que NÃO captura); senão o motivo. */
         String referenceBlock(int type);
 
@@ -194,6 +197,7 @@ public final class NativeAudioBootCoordinator {
         NwdMediaGuard.Snapshot s = rd.snapshot();
         NwdEqBaseline cur = rd.baseline();
         boolean valid = cur != null && !cur.isEmpty() && s.mcuState != null && s.armCtrlIc != null;
+        boolean up = env.serviceRunning();
         CallGate call = env.newCallGate();
         Boolean idle;
         try {
@@ -206,7 +210,7 @@ public final class NativeAudioBootCoordinator {
         NativeAudioBootPolicy.Input in = new NativeAudioBootPolicy.Input(true, ps != NativeAudioStateRepository.ProfileStatus.NONE,
                 ps == NativeAudioStateRepository.ProfileStatus.OK, repo.attestValid(), true, false, false, true,
                 Math.max(env.elapsedMs(), NativeAudioBootPolicy.MIN_UPTIME_MS), s.mcuState, s.armCtrlIc, reverse(s),
-                idle == null ? null : Boolean.valueOf(!idle.booleanValue()), valid, NativeAudioBootPolicy.STABLE_SAMPLES);
+                idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, NativeAudioBootPolicy.STABLE_SAMPLES);
         NativeAudioBootPolicy.Decision d = NativeAudioBootPolicy.evaluate(in);
         if (!d.maySend()) return "Agora não reaplicaria: " + reasonText(d.reason) + ".";
         String why = repo.bootDryRun(new NativeAudioStateRepository.BootGate() {
@@ -267,10 +271,11 @@ public final class NativeAudioBootCoordinator {
             if (!enabled()) { finish(Result.DISABLED, "OPTED_OUT", 0, 0, false); return; }
             long now = env.elapsedMs();
             if (now - start > NativeAudioBootPolicy.WINDOW_MS) { finishWait(lastReason, lastToken); return; }
+            boolean up = env.serviceRunning();       // antes da leitura: as amostras só contam com o serviço já de pé (ele zera o som ao partir)
             NwdMediaGuard.Snapshot s = rd.snapshot();
             NwdEqBaseline cur = rd.baseline();
             boolean valid = cur != null && !cur.isEmpty() && s.mcuState != null && s.armCtrlIc != null;
-            String sig = valid ? signature(s, cur) : null;
+            String sig = up && valid ? signature(s, cur) : null;
             if (sig == null) { stable = 0; prevSig = null; }
             else if (!sig.equals(prevSig)) { stable = 1; prevSig = sig; lastSampleAt = now; }
             else if (now - lastSampleAt >= NativeAudioBootPolicy.SAMPLE_GAP_MS) { stable++; lastSampleAt = now; }
@@ -281,7 +286,7 @@ public final class NativeAudioBootCoordinator {
             NativeAudioBootPolicy.Input in = new NativeAudioBootPolicy.Input(true, ps != NativeAudioStateRepository.ProfileStatus.NONE,
                     ps == NativeAudioStateRepository.ProfileStatus.OK, repo.attestValid(), token != null,
                     token != null && token.equals(prefs.attemptedToken()), manualSeq.get() > 0 || (token != null && token.equals(prefs.manualToken())),
-                    true, now, s.mcuState, s.armCtrlIc, reverse(s), idle == null ? null : Boolean.valueOf(!idle.booleanValue()), valid, stable);
+                    true, now, s.mcuState, s.armCtrlIc, reverse(s), idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, stable);
             NativeAudioBootPolicy.Decision d = NativeAudioBootPolicy.evaluate(in);
             if (d.verdict == NativeAudioBootPolicy.Verdict.SKIP) { finish(Result.SKIPPED, d.reason.name(), 0, 0, true); return; }
             if (d.verdict == NativeAudioBootPolicy.Verdict.READY) { apply(repo, rd, call, token, valuesSig(cur), s.currentSource); return; }
@@ -370,7 +375,8 @@ public final class NativeAudioBootCoordinator {
                 return;
             }
             default:   // REFUSED / FAILED num envio
-                finish(sent > 0 ? Result.PARTIAL : Result.FAILED, r.stop.name() + ": " + r.detail, sent, pub, true);
+                finish(sent > 1 || pub > 0 ? Result.PARTIAL : Result.FAILED,   // só a tentativa recusada: nada chegou à NWD
+                        r.stop.name() + ": " + r.detail, sent, pub, true);
         }
     }
 
@@ -407,6 +413,7 @@ public final class NativeAudioBootCoordinator {
             case MANUAL_OVERRIDE: return "você ajustou o som manualmente";
             case NOT_PROCESS_OWNER: return "outro processo do app é o responsável";
             case TOO_EARLY: return "a central acabou de ligar";
+            case NWD_SERVICE_DOWN: return "o serviço de som da NWD ainda não partiu";
             case NWD_STATE_UNKNOWN: return "estado da central desconhecido";
             case NWD_NOT_READY: return "a central ainda não está pronta (ACC/standby)";
             case ARM_CONTROL_UNKNOWN: return "controle do EQ (arm_ctrl_ic) desconhecido";
@@ -578,6 +585,8 @@ public final class NativeAudioBootCoordinator {
             NwdEqReference.Gate g = control().eqGate(type);   // consulta: não captura a referência com os padrões pós-reset
             return g.allowed ? null : g.reason;
         }
+
+        @Override public boolean serviceRunning() { return control().settingServiceRunning(); }
 
         @Override public boolean secureReference() { return control().secureEqReference(); }
 
