@@ -1,6 +1,6 @@
 # SESSION_HANDOFF
 ## 2026-12-12 · vc48 pronta, NÃO instalada (LER PRIMEIRO)
-- Branch `feat/vc48-native-audio-boot-mini-navigation`; `main` segue na vc47 até o usuário aprovar. APK `backups/apk/48_launcher_6c6c9bb3d621.apk` (0.14.6-alpha).
+- Branch `feat/vc48-native-audio-boot-mini-navigation`, juntada em `main` em 2026-12-12 com aprovação do usuário. APK `backups/apk/48_launcher_6c6c9bb3d621.apk` (0.14.6-alpha).
 - Em campo: conferir processo único (O-08), seguir `docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md` (som) e `docs/research/NAV_WAZE_LIMITES_VC48.md` (seta, `logcat -s 308os.nav`).
 - Emulador: `avd_clickable.ps1 -Port 5554` (a porta padrão 5676 não é vista pelo adb). Pouca RAM no PC: gradle com `--no-daemon --max-workers=2`, em partes.
 
