@@ -55,11 +55,13 @@ Acrescentar `audio_param_memory=1` ao `UartConfig.ini` faria a própria NWD guar
 
 | Etapa | preset | graves | médios | agudos | grave pesado | fader | balanço | loudness | som (usuário) |
 |---|---|---|---|---|---|---|---|---|---|
-| E1 antes | | | | | | | | | |
-| E2 NWD iniciando | | | | | | | | | |
+| E1 antes (2026-12-13) | 0 | 11 | 7 | 10 | 14 | 7 | 7 | 1 | |
+| E2 `init audio` (logcat) | 1 | 7 | 7 | 7 | 14 | 7 | 7 | 0 | |
 | E3 NWD pronta | | | | | | | | | |
 | E4 após restaurar | | | | | | | | | |
-| E5 um minuto depois | | | | | | | | | |
+| E5 ~5 min depois (`Settings`) | 0 | 11 | 7 | 10 (hardware: 7) | 14 | 7 | 7 | 1 | aguarda o usuário |
+
+Resultado de 2026-12-13: H1 confirmada em campo. Houve também a corrida A-H5: o agudo foi enviado 0,45 s antes do `init audio` e sobrescrito no hardware, com `Settings` correto. Corrigir na vc49.
 
 ## Decisão sobre a ROM
 

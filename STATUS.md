@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-13 · **app 0.14.6-alpha vc48 INSTALADO na central** (sobre a ROM 0.8) · som ao ligar e seta de navegação ainda sem teste em campo
+**Última atualização:** 2026-12-13 · **app 0.14.6-alpha vc48 INSTALADO na central** (sobre a ROM 0.8) · som ao ligar: restauração parcial em campo (agudo se perde, corrigir na vc49); seta de navegação sem teste
 
 ---
 
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-13 10:46 · Teste do som ao ligar (vc48): restauração PARCIAL, agudo se perde
+- Um reinício normal (autorizado pelo usuário, `adb reboot` direto, velocidade OBD 0), com perfil confirmado e restauração ligada pelo usuário. BOOT_COUNT 222 → 223.
+- **Reset da NWD confirmado em campo:** `init audio` às 10:46:51.527 → preset 1, tons 7/7/7, loudness 0.
+- **Restaurado:** `APPLIED_PUBLISHED`; `Settings` finais iguais ao E1 (preset 0, graves 11, médios 7, agudos 10, loudness 1).
+- **Defeito:** o app enviou agudos = 10 às 10:46:51.079, 0,45 s ANTES do `init audio`, que mandou 7 ao hardware. Último agudo enviado ao hardware = 7, com `Settings` mostrando 10. Médios, graves e loudness saíram depois do init e valeram.
+- Causa: "serviço da NWD de pé" + 3 leituras iguais não garante que o `init audio` rodou; as leituras estáveis eram os valores do boot anterior. A releitura de 10 s só vê `Settings`, por isso não acusou.
+- Correção proposta (vc49): esperar a assinatura do reset (preset 1 e loudness 0) ou uma folga depois de o serviço subir, e reenviar os três tons no fim.
+- Um processo só, OBD e AA voltaram, 0 crash. Efeito sonoro: aguarda o usuário.
 
 ### 2026-12-13 10:38 · 0.14.6-alpha vc48 INSTALADA na central (47 → 48)
 - Carro parado (OBD 0 km/h, motor ligado). PREPARE_UPDATE completo (`trip_backup=ok`, 42 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0; `14_deploy_apk.ps1` exit 0. APK `48_launcher_6c6c9bb3d621.apk` (`6c6c9bb3…`).

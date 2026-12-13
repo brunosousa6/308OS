@@ -1,6 +1,7 @@
 # SESSION_HANDOFF
 ## 2026-12-13 10:38 · vc48 INSTALADA (LER PRIMEIRO)
 - 0.14.6-alpha em /data (vc47 → 48), processo único, OBD e AA ok. Backup e logs em `diagnostics/session_20261213_vc48/`.
+- **Som testado 10:46: restauração parcial.** O app envia o agudo antes do `init audio` da NWD e ele se perde no hardware (`Settings` mostra 10, último envio 7). Corrigir na vc49 (`NativeAudioBootPolicy`); detalhes no Diário.
 - Próximo em campo: som com reinício (`docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md`, restauração começa desligada) e seta com rota real (`logcat -s 308os.nav`). Corrigir o corte da 2ª linha do cartão Aberturas na Home.
 
 ## 2026-12-12 · vc48 pronta (instalada em 2026-12-13)
