@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-12 · **app 0.14.6-alpha vc48 pronto (NÃO instalado)** — som do usuário restaurado ao ligar (opt-in) e seta de navegação acima do carro · central segue na vc47/ROM 0.8
+**Última atualização:** 2026-12-13 · **app 0.14.6-alpha vc48 INSTALADO na central** (sobre a ROM 0.8) · som ao ligar e seta de navegação ainda sem teste em campo
 
 ---
 
@@ -15,7 +15,7 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: 0.14.5-alpha vc47 (sobre a ROM 0.8). **0.14.6-alpha vc48 pronto** (som ao ligar opt-in, navegação tipada do AA), não instalado |
+| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: **0.14.6-alpha vc48** (sobre a ROM 0.8), instalado em 2026-12-13; som ao ligar (opt-in) e navegação tipada do AA aguardam teste em campo |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-13 10:38 · 0.14.6-alpha vc48 INSTALADA na central (47 → 48)
+- Carro parado (OBD 0 km/h, motor ligado). PREPARE_UPDATE completo (`trip_backup=ok`, 42 viagens, `trip_coherent=true`); banco + manifesto puxados; `prepare_check gate` exit 0; `14_deploy_apk.ps1` exit 0. APK `48_launcher_6c6c9bb3d621.apk` (`6c6c9bb3…`).
+- Depois: um único processo `br.os308.shell` (sem O-08), HOME = `.MainActivity`, OBD `OWNER` e lendo, Android Auto reconectou sozinho em ~3 s, `reinício planejado: true`, 0 crash/ANR no logcat.
+- Defeito visual visto: no cartão Aberturas da Home, a 2ª linha de "Portas: indisponível · toque para detalhes" sai cortada.
+- **Não testado:** restauração do som ao ligar (`docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md`) e seta de navegação com rota real (`logcat -s 308os.nav`).
+- Retorno: `backups/apk/47_launcher_6be302185217.apk` com `14_deploy_apk.ps1 -Rollback`. Evidências `diagnostics/session_20261213_vc48/` (fora do Git).
 
 ### 2026-12-12 · 0.14.6-alpha vc48 pronta, NÃO instalada (som ao ligar e seta de navegação)
 - **Som:** causa do reset confirmada em código e na configuração coletada da central (falta `audio_param_memory`). O app restaura o perfil confirmado pelo usuário: desligado por padrão, uma tentativa por inicialização, só com o serviço da NWD de pé. Efeito sonoro **não verificado em campo**.

@@ -1,5 +1,9 @@
 # SESSION_HANDOFF
-## 2026-12-12 · vc48 pronta, NÃO instalada (LER PRIMEIRO)
+## 2026-12-13 10:38 · vc48 INSTALADA (LER PRIMEIRO)
+- 0.14.6-alpha em /data (vc47 → 48), processo único, OBD e AA ok. Backup e logs em `diagnostics/session_20261213_vc48/`.
+- Próximo em campo: som com reinício (`docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md`, restauração começa desligada) e seta com rota real (`logcat -s 308os.nav`). Corrigir o corte da 2ª linha do cartão Aberturas na Home.
+
+## 2026-12-12 · vc48 pronta (instalada em 2026-12-13)
 - Branch `feat/vc48-native-audio-boot-mini-navigation`, juntada em `main` em 2026-12-12 com aprovação do usuário. APK `backups/apk/48_launcher_6c6c9bb3d621.apk` (0.14.6-alpha).
 - Em campo: conferir processo único (O-08), seguir `docs/field/AUDIO_BOOT_PERSISTENCE_VC48.md` (som) e `docs/research/NAV_WAZE_LIMITES_VC48.md` (seta, `logcat -s 308os.nav`).
 - Emulador: `avd_clickable.ps1 -Port 5554` (a porta padrão 5676 não é vista pelo adb). Pouca RAM no PC: gradle com `--no-daemon --max-workers=2`, em partes.
