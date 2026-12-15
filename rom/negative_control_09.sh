@@ -2,7 +2,8 @@
 # Controle negativo da ROM 0.9 (WSL). Três partes; todas têm de abortar/reprovar:
 #  A) PLANO (sem imagem): python3 rom/recipe_guard_09.py negative = hash de base errado, arquivo fora da allowlist em system/bin, ELF x86/ARM64,
 #     remover com.nwd.audioset via receita, alvo boot/recovery/env/carconfig, native sem manifesto / BT_PATCH_PROVEN=0, lab em build e em staging.
-#  B) SCRIPT: rom/build_09.sh recusa receita lab e receita com base errada (exit 4) sem criar pasta.
+#  B) SCRIPT: rom/build_09.sh recusa receita lab e receita com base errada (exit 4) sem criar pasta; e a receita nativeexp versionada, se existir,
+#     sem --nativeexp-approved (exit 4, nada criado).
 #  C) IMAGEM: troca 1 byte de UM arquivo NWD dentro da imagem DESCARTÁVEL (*-dryrun), sem mudar tamanho, data ou inode, e exige que
 #     check_images.sh reprove (exit 6, APROVAVEL=NAO). Só aceita build 308os-7.1-0.9-dryrun; nunca toca na candidata nem no original.
 # Uso: bash rom/negative_control_09.sh <receita da imagem dryrun>     (PLAN_ONLY=1 roda só A e B, sem imagem; NÃO conta como controle completo)
@@ -26,6 +27,13 @@ for R in lab base_errada; do
 done
 [ ! -e firmware/builds/308os-7.1-0.9-lab ] && [ ! -e firmware/builds/308os-7.1-0.9-negbase ] || { echo "FALHA: pasta criada por receita recusada" >&2; exit 1; }
 echo "build_09.sh recusou lab e base errada (exit 4), sem criar pasta"
+if [ -f rom/308os-7.1-0.9-nativeexp.json ]; then
+  B0="$(ls firmware/builds 2>/dev/null | sort || true)"
+  RC=0; bash rom/build_09.sh rom/308os-7.1-0.9-nativeexp.json >/dev/null 2>&1 || RC=$?
+  [ "$RC" = 4 ] || { echo "FALHA: build_09.sh NÃO recusou a receita nativeexp sem --nativeexp-approved (exit $RC, esperado 4)" >&2; exit 1; }
+  [ "$B0" = "$(ls firmware/builds 2>/dev/null | sort || true)" ] || { echo "FALHA: pasta criada por receita nativeexp recusada" >&2; exit 1; }
+  echo "build_09.sh recusou a receita nativeexp sem --nativeexp-approved (exit 4), sem criar pasta"
+fi
 [ "${PLAN_ONLY:-0}" != 1 ] || { echo "PLAN_ONLY=1: partes A e B OK; controle de IMAGEM (C) NÃO executado" ; exit 0; }
 mapfile -t V < <(python3 -c '
 import json, sys

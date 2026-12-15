@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import inject_plan as ip  # noqa: E402
+import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 
 TARGET = ip.RSB_ALLOWLIST[0]
@@ -181,6 +182,30 @@ def cases():
             with open(p, "w", encoding="utf-8") as fh:
                 json.dump(man, fh)
             add(nome, lambda p=p: mr.load_evidence(p))
+        # variante nativeexp (EXPERIMENTO; ARM_EMULATED): aprovação inválida/ausente e uso sem seleção explícita (dado sintético; constantes reais)
+        for nome, kw in (("BT_PATCH_PROVEN=1 falsificado", {"BT_PATCH_PROVEN": 1}), ("BT_PATCH_PROVEN=true", {"BT_PATCH_PROVEN": True}),
+                         ("hardware_field_proven=true", {"hardware_field_proven": True}), ("evidence_class de campo", {"evidence_class": "FIELD_PROVEN"}),
+                         ("outro sha novo", {"new_sha256": "ab" * 32}), ("outra base", {"original_sha256": "cd" * 32}),
+                         ("outro offset da janela", {"patch_window_offset_hex": "0x10500..0x1051d"}),
+                         ("candidato sob firmware/lab", {"candidate_file": "firmware/lab/rom09/gocsdk_xr829.dualpass"}),
+                         ("install_experimental=false", {"install_experimental": False})):
+            add("nativeexp: " + nome, lambda kw=kw: _need(NX.approval_problems(_nx_man(**kw))))
+        add("nativeexp: JSON da aprovação inexistente", lambda: _need(NX.read_approval(os.path.join(t, "nao-existe.json"))[2]))
+        add("nativeexp sem --approval-manifest", lambda: mr.recipe("backups/apk/inexistente.apk", "308os-7.1-0.9-nativeexp", "nativeexp", None, None))
+        add("--approval-manifest em variante compat", lambda: mr.recipe("backups/apk/inexistente.apk", "308os-7.1-0.9-compat", "compat", None, "rom/x.json"))
+        nxr = copy.deepcopy(base)
+        nxr.update(name="308os-7.1-0.9-nativeexp")
+        nxr["image"]["build_dir"] = "firmware/builds/308os-7.1-0.9-nativeexp"
+        nxr["operations"][3]["value"] = G.LABELS["nativeexp"]
+        add("nativeexp em build sem seleção explícita (guarda)", lambda: _need(G.guard(nxr, "build")))
+        add("nativeexp em staging sem seleção explícita (guarda)", lambda: _need(G.guard(nxr, "stage")))
+        add("contexto nativeexp com receita compat", lambda: _need(G.guard(base, "build_nativeexp", approval="rom/rom09_nativeexp_approval.json")))
+        nxc = copy.deepcopy(base)
+        nxc["operations"].append({"op": "replace_system_binary", "path": TARGET, "variant": "nativeexp", "experimental": True})
+        add("op nativeexp dentro de receita compat", lambda: _need(G.guard(nxc, "build")))
+        f = fx()
+        add("plano nativeexp sem --nativeexp-approved (variável de ambiente não habilita)",
+            lambda: f.plan(f.recipe(op={"op": "replace_system_binary", "variant": "nativeexp"}), enable=True))
         # variante lab em build e em staging
         lab = copy.deepcopy(base)
         lab.update({"name": "308os-7.1-0.9-lab", "lab_only": True, "install": False})
@@ -205,6 +230,21 @@ def cases():
     return out
 
 
+
+
+def _nx_man(**kw):
+    m = {"schema": NX.SCHEMA, "release_variant": "nativeexp", "approval_id": "NATIVEEXP-NEG-01", "EXPERIMENTAL_APPROVED": 1,
+         "approved_by_owner": "2026-12-15: sintético", "evidence_class": "ARM_EMULATED", "hardware_field_proven": False,
+         "field_validated": False, "install_experimental": True, "nwd_version": NX.NWD_VERSION, "target": NX.TARGET,
+         "candidate_file": NX.CANDIDATE_REL, "original_sha256": NX.BASE_SHA, "new_sha256": NX.NEW_SHA, "expected_patch_sha256": NX.NEW_SHA,
+         "size_before": 1010096, "size_after": 1010096, "patch_window_offset_hex": NX.window_hex(), "patch_window_length": 30,
+         "diff": [{"offset": NX.WINDOW_OFF, "length": 30, "before_hex": NX.ORIG30.hex(), "after_hex": NX.PATCH30.hex(),
+                   "bytes_differing": NX.bytes_differing()}], "original_image_sha256": NX.IMAGE_ORIG_SHA,
+         "rollback_image_sha256": NX.IMAGE_ORIG_SHA, "evidence": ["x"], "test_results": {"x": 1}}
+    m.update(kw)
+    return m
+
+
 def _load_stage():
     import importlib.util
     sp = importlib.util.spec_from_file_location("stage_09", os.path.join(HERE, "ota", "stage_09.py"))
@@ -219,7 +259,7 @@ def positive_control():
     with tempfile.TemporaryDirectory() as t:
         f = Fx(t)
         r = f.plan(f.recipe())
-        return bool(r.get("replace_binary")) and r["replace_binary"]["applied_by_inject_sh"] is False
+        return bool(r.get("replace_binary")) and r["replace_binary"]["applied_by_inject_sh"] is False and not NX.approval_problems(_nx_man())
 
 
 def _w(fx, rec):

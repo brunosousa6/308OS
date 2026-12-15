@@ -20,6 +20,8 @@
 #   * e2fsck (rom/fsck_gate.sh): original só com o aviso tolerado; candidata só com problemas já presentes no original;
 #   * allowlist (com receita): só podem diferir os caminhos derivados da receita (add_app, set_prop => /build.prop, add_file,
 #     remove_app disable => origem removida + /.308os-removed/...). Pais mudando só de tamanho são tolerados; xattr diferente NUNCA;
+#     variante nativeexp (rótulo ro.308os.rom=7.1-0.9-nativeexp + op validada por rom/nativeexp_approval.py): admite SOMENTE a troca de
+#     /bin/gocsdk_xr829 (mesmo tamanho/modo/uid/gid/xattr; sha = candidato aprovado; só os 30 bytes da janela diferem do original);
 #   * build.prop: o conjunto de chaves alteradas tem de ser exatamente o dos set_prop da receita (e com os valores da receita).
 #   Sem receita: allowlist/conteúdo NAO_AVALIADOS (APROVAVEL=NAO), mas o gate e2fsck continua valendo.
 # Códigos de saída: 0 ok · 2 uso/ferramenta ausente · 3 original reprovado no e2fsck · 4 candidata reprovada no e2fsck
@@ -93,6 +95,7 @@ fi
 export CONTENT_WORK CONTENT_ERR CONTENT_SKIP ORIG_SHA256
 
 PY_RC=0
+export SCRIPT_DIR
 python3 - "$ORIG" "$CAND" "$OUT" "$RECIPE" <<'PY' || PY_RC=$?
 import difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 orig, cand, out, recipe_path = sys.argv[1:5]
@@ -359,9 +362,20 @@ if recipe_path:
         return "/" + (s[len("system/"):] if s.startswith("system/") else s)
     added_ok, removed_ok, mod_ok, want_props = set(), set(), set(), {}
     want_hash, moved_new = {}, {}          # caminho -> sha256 da receita ; caminho novo (/.308os-removed/...) -> caminho original
+    nx_path, nx_mod = None, None           # variante nativeexp: caminho da única troca de binário admitida
     for o in d.get("operations", []):
         k = o.get("op")
-        if k == "add_app":
+        if k == "replace_system_binary":
+            # só a variante nativeexp: rótulo + op validada pelo validador único (constantes do código, manifesto, bytes); qualquer outra = violação
+            sys.path.insert(0, os.environ["SCRIPT_DIR"])
+            import nativeexp_approval as NX
+            lab_nx = next((x.get("value") for x in d.get("operations", []) if x.get("op") == "set_prop" and x.get("key") == "ro.308os.rom"), None)
+            pr = NX.op_problems(o, os.path.dirname(os.environ["SCRIPT_DIR"]), None, check_files=False) if lab_nx == NX.LABEL else ["fora da variante nativeexp"]
+            if pr or nx_path:
+                violations.append("replace_system_binary não admitida: " + "; ".join(pr or ["mais de uma troca"]))
+            else:
+                nx_path = ip(o["path"]); mod_ok.add(nx_path); want_hash[nx_path] = NX.NEW_SHA
+        elif k == "add_app":
             base = "/priv-app" if o.get("priv") else "/app"
             added_ok |= {f"{base}/{o['name']}", f"{base}/{o['name']}/{o['name']}.apk"}
             want_hash[f"{base}/{o['name']}/{o['name']}.apk"] = str(o.get("sha256", "")).lower()
@@ -385,12 +399,20 @@ if recipe_path:
     for p in removed:
         if p not in removed_ok: violations.append(f"REMOVIDA fora da allowlist: {p} {to[p][:4]}")
     for p in changed:
+        if p == nx_path:
+            violations.append(f"ALTERADA (nativeexp exige mesmo modo/uid/gid/tamanho): {p} {to[p][:4]} -> {tc[p][:4]}"); continue
         if to[p][:3] == tc[p][:3] and (p in size_ok or p in mod_ok): continue
         violations.append(f"ALTERADA fora da allowlist: {p} {to[p][:4]} -> {tc[p][:4]}")
     for p in inode_any:
         if p not in mod_ok: violations.append(f"INODE NOVO fora da allowlist: {p} {to[p][4]} -> {tc[p][4]}")
     for p in xdiff:
         violations.append(f"XATTR diferente: {p}: {xo[p]} -> {xc[p]}")
+    if nx_path:
+        if nx_path not in to or nx_path not in tc:
+            violations.append(f"nativeexp: {nx_path} ausente em uma das imagens")
+        else:
+            for pb in NX.binary_problems(dump_bytes(orig, nx_path), dump_bytes(cand, nx_path)):
+                violations.append(f"nativeexp {nx_path}: {pb}")
     if not bo or not bc:
         violations.append("build.prop ilegível em uma das imagens")
     elif set(props_changed) != set(want_props):

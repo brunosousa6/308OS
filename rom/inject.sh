@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # ROM 308 OS 7.1 (ADR-010, injeção mínima), parametrizada por receita JSON. Roda em Linux/WSL com e2fsprogs.
-# Uso: rom/inject.sh <receita.json> <system.img original> <saida.img> [raiz_do_projeto] [apk]
+# Uso: rom/inject.sh [--nativeexp-approved <manifesto>] <receita.json> <system.img original> <saida.img> [raiz_do_projeto] [apk]
+#   --nativeexp-approved (variante nativeexp, EXPERIMENTO autorizado; ARM_EMULATED; NÃO é prova): única forma de aplicar a op replace_system_binary.
+#     Sem a opção, qualquer plano com essa op é recusado (exit 3), seja qual for o ambiente. Com ela, o binário é
+#     trocado SÓ na CÓPIA da imagem (debugfs -w), depois de conferir sha/bytes/metadados do original DENTRO da imagem; relido e conferido ao final.
 #   apk (opcional): caminho do APK que substitui o "src" da receita; o SHA-256 da receita continua obrigatório (outro APK exige outra receita).
 #   raiz_do_projeto: base para resolver "src" relativo da receita (padrão: pasta acima de rom/).
 # O que a receita fornece (nada hardcoded aqui): APK (src + sha256), destino app|priv-app (campo "priv"),
@@ -12,7 +15,8 @@
 #   * restaura o xattr security.selinux nos inodes novos (rm+write de build.prop o perdia; novos arquivos nasciam sem rótulo);
 #   * modo do diretório calculado com o bit de tipo correto (040000|permissões);
 #   * destino app|priv-app vem da receita; modelo de metadados é um irmão do mesmo diretório;
-#   * recusa se o pacote já existir em /app ou /priv-app.
+#   * recusa se o pacote já existir em /app ou /priv-app;
+#   * nativeexp: troca do binário aprovado (rm + write + mode/uid/gid + security.selinux do original; xattr extra, hardlink ou metadado diferente = recusa).
 # Proteção do destino (P0, aplicada antes de qualquer leitura/escrita, inclusive em DRY_RUN):
 #   * a saída é canonicalizada (realpath -m) e PRECISA ficar sob <raiz>/firmware/builds/ (raiz = 4º argumento);
 #   * recusa: saída/.part symlink, saída = mesmo arquivo do original, caminhos sob backups/, /dev, /proc, /sys,
@@ -30,7 +34,16 @@
 set -euo pipefail
 
 refuse() { echo "recusado: $*" >&2; exit 2; }
-[ $# -ge 3 ] || { echo "uso: $0 <receita.json> <system.img original> <saida.img> [raiz] [apk]" >&2; exit 2; }
+# seleção explícita da variante nativeexp: SÓ por argumento (nenhuma variável de ambiente a habilita)
+NX_MANIFEST=""; NX_ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --nativeexp-approved) [ $# -ge 2 ] || { echo "uso: --nativeexp-approved <manifesto>" >&2; exit 2; }; NX_MANIFEST="$2"; shift 2;;
+    *) NX_ARGS+=("$1"); shift;;
+  esac
+done
+set -- ${NX_ARGS[@]+"${NX_ARGS[@]}"}
+[ $# -ge 3 ] || { echo "uso: $0 [--nativeexp-approved <manifesto>] <receita.json> <system.img original> <saida.img> [raiz] [apk]" >&2; exit 2; }
 RECIPE="$1"; ORIG="$2"; OUT="$3"
 ROOT="${4:-$(cd "$(dirname "$0")/.." && pwd)}"
 APK_ARG="${5:-}"
@@ -91,9 +104,10 @@ WORK="$(mktemp -d)"
 
 # --- lê e valida a receita (rom/inject_plan.py: add_app + set_prop + remove_app(disable) + add_file; ADR-017) ---
 # Ops opcionais (campo "optional"+"id") só entram com INJECT_OPTIONAL=<id>[,<id>] (ex.: privacy:hosts,privapp:whitelist).
-python3 "$SCRIPT_DIR/inject_plan.py" "$RECIPE" "$ROOT" "$WORK"
-# replace_system_binary (R09-09) só é validada pelo plano; a escrita no inject.sh exige ADR e ainda NÃO existe: recusa fechada.
-[ ! -s "$WORK/replace_binary.tsv" ] || { echo "recusado: replace_system_binary validada, mas a aplicação no inject.sh não está habilitada (exige ADR)" >&2; exit 3; }
+if [ -n "$NX_MANIFEST" ]; then python3 "$SCRIPT_DIR/inject_plan.py" "$RECIPE" "$ROOT" "$WORK" --nativeexp-approved "$NX_MANIFEST"
+else python3 "$SCRIPT_DIR/inject_plan.py" "$RECIPE" "$ROOT" "$WORK"; fi
+# replace_system_binary (R09-09): o plano só a valida. A escrita só existe para a variante nativeexp selecionada com --nativeexp-approved; sem isso: recusa fechada.
+[ ! -s "$WORK/replace_binary.tsv" ] || [ -n "$NX_MANIFEST" ] || { echo "recusado: replace_system_binary validada, mas a aplicação exige --nativeexp-approved (variante nativeexp; exige ADR)" >&2; exit 3; }
 # shellcheck disable=SC1091
 . "$WORK/recipe.env"
 [ -z "$APK_ARG" ] || APK_SRC="$APK_ARG"
@@ -204,6 +218,34 @@ if [ -s "$WORK/files.tsv" ]; then
   done < "$WORK/files.tsv"
 fi
 
+NX_ACTIVE=0
+if [ -n "$NX_MANIFEST" ]; then
+  echo "[2c] nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; não é prova de campo): conferindo o binário dentro do original"
+  [ "$(wc -l < "$WORK/replace_binary.tsv")" = 1 ] || { echo "nativeexp: o plano deve ter exatamente uma troca de binário" >&2; exit 3; }
+  IFS=$'\t' read -r NX_REL NX_FILE NX_MODE NX_UID NX_GID NX_KIND NX_NEW_SHA NX_SRC_SHA NX_AID NX_ASHA < "$WORK/replace_binary.tsv"
+  [ "$NX_KIND" = nativeexp ] || { echo "nativeexp: a troca planejada não é da variante nativeexp" >&2; exit 3; }
+  safe_name "$NX_REL" && [ "${NX_REL#bin/}" != "$NX_REL" ] || { echo "nativeexp: caminho inválido: $NX_REL" >&2; exit 3; }
+  NX_P="/$NX_REL"
+  [ -f "$NX_FILE" ] && [ ! -L "$NX_FILE" ] || { echo "nativeexp: binário novo inexistente ou symlink: $NX_FILE" >&2; exit 3; }
+  cp -- "$NX_FILE" "$WORK/nx_new.bin"
+  [ "$(sha_of "$WORK/nx_new.bin")" = "$NX_NEW_SHA" ] || { echo "nativeexp: SHA-256 do binário novo não confere com o plano" >&2; exit 3; }
+  debugfs -R "dump $NX_P $WORK/nx_orig.bin" "$ORIG" 2>/dev/null || true
+  [ -s "$WORK/nx_orig.bin" ] || { echo "nativeexp: $NX_P ausente no original" >&2; exit 3; }
+  [ "$(sha_of "$WORK/nx_orig.bin")" = "$NX_SRC_SHA" ] || { echo "nativeexp: SHA-256 de $NX_P DENTRO do original difere da base conhecida" >&2; exit 3; }
+  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_new.bin" || { echo "nativeexp: bytes do original/novo reprovados (janela de 30 B)" >&2; exit 3; }
+  NX_META="$(meta "$ORIG" "$NX_P")" || { echo "nativeexp: sem metadado de $NX_P no original" >&2; exit 3; }
+  [ "$NX_META" = "$NX_MODE $NX_UID $NX_GID" ] || { echo "nativeexp: metadado de $NX_P no original ('$NX_META') difere do plano ('$NX_MODE $NX_UID $NX_GID')" >&2; exit 3; }
+  NX_CTX="$(selinux "$ORIG" "$NX_P")"; [ -n "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P ausente no original" >&2; exit 3; }
+  [ "$(debugfs -R "ea_list $NX_P" "$ORIG" 2>/dev/null | grep -c ' = ' || true)" = 1 ] || { echo "nativeexp: $NX_P tem xattr além de security.selinux; abortando" >&2; exit 3; }
+  debugfs -R "stat $NX_P" "$ORIG" 2>/dev/null | grep -Eq 'Links: 1( |$)' || { echo "nativeexp: $NX_P com hardlink ou sem Links: 1" >&2; exit 3; }
+  printf '%s\0' "$NX_CTX" > "$WORK/ctx.nx"
+  NX_MODE_FULL="0$(printf '%o' $((0100000 | 8#$NX_MODE)))"
+  printf 'rm %s\nwrite %s %s\nset_inode_field %s mode %s\nset_inode_field %s uid %s\nset_inode_field %s gid %s\nea_set -f %s %s security.selinux\n' \
+    "$NX_P" "$WORK/nx_new.bin" "$NX_P" "$NX_P" "$NX_MODE_FULL" "$NX_P" "$NX_UID" "$NX_P" "$NX_GID" "$WORK/ctx.nx" "$NX_P" >> "$WORK/cmds.extra"
+  NX_ACTIVE=1
+  echo "nativeexp $NX_P: original $NX_SRC_SHA -> novo $NX_NEW_SHA (aprovação $NX_AID); mode/uid/gid/xattr do original preservados"
+fi
+
 echo "[3] novo build.prop (somente as chaves da receita)"
 cp "$WORK/build.prop" "$WORK/build.prop.new"
 EXPECT_DIFF=0
@@ -296,6 +338,18 @@ if [ -s "$WORK/files.tsv" ]; then
     cmp -s "$WORK/check.f" "$WORK/file.$NF" || { echo "conteúdo de /$FP difere da origem" >&2; exit 4; }
   done < "$WORK/files.tsv"
 fi
+if [ "$NX_ACTIVE" = 1 ]; then
+  debugfs -R "dump $NX_P $WORK/nx_check.bin" "$OUT.part" 2>/dev/null || true
+  [ -s "$WORK/nx_check.bin" ] || { echo "nativeexp: $NX_P ausente na candidata" >&2; exit 4; }
+  [ "$(sha_of "$WORK/nx_check.bin")" = "$NX_NEW_SHA" ] || { echo "nativeexp: SHA-256 de $NX_P RELIDO da candidata difere do aprovado" >&2; exit 4; }
+  cmp -s "$WORK/nx_check.bin" "$WORK/nx_new.bin" || { echo "nativeexp: binário gravado difere do novo" >&2; exit 4; }
+  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_check.bin" || { echo "nativeexp: diferença fora da janela na candidata" >&2; exit 4; }
+  expect_meta "$OUT.part" "$NX_P" "$NX_META"
+  [ "$(selinux "$OUT.part" "$NX_P")" = "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P mudou" >&2; exit 4; }
+  [ "$(debugfs -R "ea_list $NX_P" "$OUT.part" 2>/dev/null | grep -c ' = ' || true)" = 1 ] || { echo "nativeexp: xattr de $NX_P mudou" >&2; exit 4; }
+  debugfs -R "stat $NX_P" "$OUT.part" 2>/dev/null | grep -Eq 'Type: regular' || { echo "nativeexp: $NX_P não é arquivo regular" >&2; exit 4; }
+  echo "nativeexp: $NX_P relido da imagem candidata: sha $NX_NEW_SHA, metadados e rótulo iguais aos do original"
+fi
 for p in /bin/sh /bin/toolbox /bin/didisrv "$MODEL_DIR" "$MODEL_APK" /framework/framework-res.apk /lib/hw/gps.zkwAT6558R.so; do
   a="$(debugfs -R "stat $p" "$ORIG" 2>/dev/null | grep -E 'Mode|User|Size' || true)"
   b="$(debugfs -R "stat $p" "$OUT.part" 2>/dev/null | grep -E 'Mode|User|Size' || true)"
@@ -311,6 +365,7 @@ M_RECIPE="$RECIPE_C" M_RECIPE_SHA="$RECIPE_SHA" M_ORIG_SHA="$ORIG_SHA" M_CAND_SH
 M_OPTIONAL="${INJECT_OPTIONAL:-}" M_DEBUGFS_V="$DEBUGFS_V" M_E2FSCK_V="$E2FSCK_V" M_WORK="$WORK" \
 M_ORIG_VERDICT="$ORIG_VERDICT" M_ORIG_CODE="$ORIG_FSCK_CODE" M_CAND_VERDICT="$CAND_VERDICT" M_CAND_CODE="$CAND_FSCK_CODE" \
 M_DEST_APK="$DEST_APK" M_APK_PKG="$APK_PKG" M_APK_SRC="$APK_SRC" M_APK_SHA="$APK_SHA" M_OUT="$OUT" \
+M_NX_ACTIVE="$NX_ACTIVE" M_NX_PATH="${NX_P:-}" M_NX_SRC="${NX_SRC_SHA:-}" M_NX_NEW="${NX_NEW_SHA:-}" M_NX_AID="${NX_AID:-}" M_NX_ASHA="${NX_ASHA:-}" \
 python3 - <<'PY'
 import datetime, json, os
 E = os.environ
@@ -328,6 +383,11 @@ ops = [{"op": "add_app", "dest": E["M_DEST_APK"], "package": E["M_APK_PKG"]}]
 ops += [{"op": "set_prop", "key": k, "value": v} for k, v in tsv("props.tsv")]
 ops += [{"op": "remove_app", "mode": "disable", "package": pkg, "from": "/" + p, "moved_to": "/.308os-removed/" + p} for p, pkg in tsv("removes.tsv")]
 ops += [{"op": "add_file", "path": "/" + p, "mode": m, "src_basename": os.path.basename(s)} for p, s, m, u, g in tsv("files.tsv")]
+if E.get("M_NX_ACTIVE") == "1":
+    # EXPERIMENTO autorizado (variante nativeexp): NÃO é prova de campo; o sha novo foi RELIDO de dentro da imagem candidata (etapa [5])
+    ops.append({"op": "replace_system_binary", "variant": "nativeexp", "path": E["M_NX_PATH"], "src_sha256": E["M_NX_SRC"],
+                "new_sha256": E["M_NX_NEW"], "read_back_sha256_from_image": E["M_NX_NEW"], "approval_id": E["M_NX_AID"],
+                "approval_manifest_sha256": E["M_NX_ASHA"], "evidence_class": "ARM_EMULATED", "hardware_field_proven": False})
 man = {
     "schema": "308os-inject-manifest/1",
     "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

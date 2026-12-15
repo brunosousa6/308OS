@@ -4,6 +4,8 @@
 Uso: python rom/make_recipe_09.py --apk backups/apk/50_launcher_<hash>.apk                      # variante compat (padrão)
      python rom/make_recipe_09.py --apk <apk> --variant native --evidence-manifest <manifesto.json>   # só com BT_PATCH_PROVEN=1 válido
      python rom/make_recipe_09.py --apk <apk> --variant lab                                        # ensaio: lab_only, install=false, nunca constrói
+     python rom/make_recipe_09.py --apk <apk> --variant nativeexp --approval-manifest rom/rom09_nativeexp_approval.json
+                                                                                                   # EXPERIMENTO autorizado (ARM_EMULATED; não é prova)
 Saídas padrão: rom/308os-7.1-0.9-{compat,native,lab}.json. --build-name diferente serve para rodadas descartáveis (308os-7.1-0.9-dryrun);
 o rótulo ro.308os.rom não muda.
 
@@ -26,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "rom"))
 import apk_measure  # noqa: E402
 import inject_plan  # noqa: E402
+import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 
 TARGET = "system/bin/gocsdk_xr829"
@@ -121,13 +124,36 @@ def _binary_op(new_file, new_sha, manifest_rel, manifest_sha, lab):
     return op
 
 
-def recipe(apk_rel, build_name, variant="compat", evidence_manifest=None):
+def _nativeexp_op(approval_manifest):
+    """Op replace_system_binary da variante nativeexp: SÓ com o manifesto de aprovação experimental válido (rom/nativeexp_approval.py: constantes do
+    código + bytes reais do original e do candidato em firmware/modified/rom09-nativeexp/). Não é prova de campo (ARM_EMULATED)."""
+    mp = os.path.abspath(approval_manifest if os.path.isabs(approval_manifest) else os.path.join(ROOT, approval_manifest))
+    man, msha, bad = NX.read_approval(mp)
+    if bad:
+        raise SystemExit("variante nativeexp recusada: " + "; ".join(bad))
+    op = {"op": "replace_system_binary", "path": TARGET, "variant": NX.VARIANT, "experimental": True,
+          "src_sha256": inject_plan.KNOWN_BASES[TARGET], "orig_tree": G.ORIG_TREE, "new_file": NX.CANDIDATE_REL, "new_sha256": NX.NEW_SHA,
+          "max_bytes": MAX_BYTES, "meta": dict(RSB_META), "orig_meta": dict(RSB_META), "selinux_label": RSB_LABEL, "orig_selinux_label": RSB_LABEL,
+          "approval_manifest": _rel(mp), "approval_manifest_sha256": msha, "approval_id": man["approval_id"],
+          "evidence_class": NX.EVIDENCE_CLASS, "hardware_field_proven": False,
+          "note": "EXPERIMENTO autorizado pelo proprietário, NÃO prova de campo; aplicada só por rom/inject.sh --nativeexp-approved na CÓPIA da imagem"}
+    bad = NX.op_problems(op, ROOT, None, check_files=True)
+    if bad:
+        raise SystemExit("variante nativeexp recusada: " + "; ".join(bad))
+    return op
+
+
+def recipe(apk_rel, build_name, variant="compat", evidence_manifest=None, approval_manifest=None):
     if variant not in G.LABELS:
         raise SystemExit(f"variante desconhecida: {variant}")
     if evidence_manifest and variant != "native":
         raise SystemExit("--evidence-manifest só vale com --variant native")
+    if approval_manifest and variant != "nativeexp":
+        raise SystemExit("--approval-manifest só vale com --variant nativeexp")
     if variant == "native" and not evidence_manifest:
         raise SystemExit("variante native recusada: exige --evidence-manifest com BT_PATCH_PROVEN=1 (sem manifesto, sem native)")
+    if variant == "nativeexp" and not approval_manifest:
+        raise SystemExit("variante nativeexp recusada: exige --approval-manifest (aprovação experimental; não é prova)")
     apk = os.path.join(ROOT, apk_rel)
     check_apk_file(apk)
     m = apk_measure.measure(apk, ROOT)
@@ -157,11 +183,15 @@ def recipe(apk_rel, build_name, variant="compat", evidence_manifest=None):
     if variant == "native":
         man, man_rel, man_sha = load_evidence(evidence_manifest)
         ops.append(_binary_op(_rel(man["new_file"]), str(man["new_sha256"]).lower(), man_rel, man_sha, lab=False))
+    elif variant == "nativeexp":
+        ops.append(_nativeexp_op(approval_manifest))
     elif variant == "lab":
         top = {"lab_only": True, "install": False}
         ops.append(_binary_op(G.LAB_GOCSDK, G.LAB_GOCSDK_SHA, "", "", lab=True))
     desc = {"compat": "BINÁRIOS NWD ORIGINAIS; UX/áudio/BT manager novos no APK; NÃO declara Bluetooth corrigido",
             "native": "compat + gocsdk_xr829 do daemon NWD substituído SOMENTE com BT_PATCH_PROVEN=1 e ADR (inject.sh recusa sem ADR)",
+            "nativeexp": "compat + gocsdk_xr829 com o patch de 30 bytes (passe duplo) como EXPERIMENTO autorizado em 2026-12-15 (ARM_EMULATED, "
+                         "hardware_field_proven=false; NÃO é prova de campo); só constrói com --nativeexp-approved",
             "lab": "ENSAIO OFFLINE com artefato de laboratório não provado; NUNCA instalar, construir ou estagiar"}[variant]
     r = {
         "name": build_name,
@@ -184,7 +214,7 @@ def recipe(apk_rel, build_name, variant="compat", evidence_manifest=None):
         "operations": ops,
     }
     r.update(top)
-    bad = G.guard(r, "generate")
+    bad = G.guard(r, "generate", root=ROOT, approval=approval_manifest)
     if variant == "lab":     # a receita lab EXISTE (registro do ensaio) mas a guarda de build/staging a recusa por desenho
         if not G._is_lab(r):
             raise SystemExit("receita lab sem marcação lab_only/install=false: abortado")
@@ -200,11 +230,12 @@ def main(argv=None):
     ap.add_argument("--apk", required=True)
     ap.add_argument("--variant", choices=sorted(G.LABELS), default="compat")
     ap.add_argument("--evidence-manifest")
+    ap.add_argument("--approval-manifest", help="só com --variant nativeexp: rom/rom09_nativeexp_approval.json (aprovação experimental)")
     ap.add_argument("--out")
     ap.add_argument("--build-name")
     a = ap.parse_args(argv)
     build_name = a.build_name or f"308os-{G.LABELS[a.variant]}"
-    r = recipe(a.apk, build_name, a.variant, a.evidence_manifest)
+    r = recipe(a.apk, build_name, a.variant, a.evidence_manifest, a.approval_manifest)
     out_rel = a.out or OUT.format(variant=a.variant)
     out = os.path.join(ROOT, out_rel)
     with open(out, "w", encoding="utf-8", newline="\n") as f:

@@ -6,6 +6,10 @@ Espelho do stage_08.py. Recusa variante lab (lab_only/install=false/nome *lab*) 
   python rom/ota/stage_09.py build  --build-dir firmware/builds/308os-7.1-0.9-compat --out firmware/builds/usb_ROM_09
   python rom/ota/stage_09.py verify --dir <pasta ROM_09>          # relê tudo e compara com SHA256SUMS.txt
   python rom/ota/stage_09.py copy   --dir <pasta ROM_09 no PC> --dest F:\\308OS_STAGING\\ROM_09
+  python rom/ota/stage_09.py build  --build-dir firmware/builds/308os-7.1-0.9-nativeexp --out <pasta> --nativeexp-approved rom/rom09_nativeexp_approval.json
+      # variante nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; NÃO é prova de campo) -> pasta 308OS_STAGING/ROM_09_NATIVEEXP, USB .../ROM_09_NATIVEEXP;
+      # exige provenance com gocsdk_original/new e o gocsdk relido por debugfs de DENTRO da imagem == candidato aprovado; pacote 3 restaura o ORIGINAL (ed8562d8…).
+      # O fluxo compat não muda; sem --nativeexp-approved uma receita nativeexp é recusada.
 
 build recusa imagem sem APROVAVEL=SIM, sem <build-dir>/recipe.json aprovada pela guarda 0.9 e sem <build-dir>/provenance.json
 (sha da receita e da imagem conferindo, variante compat, gocsdk_xr829 lido por debugfs DENTRO da imagem == original NWD; sem debugfs no ambiente = recusa). copy nunca sobrescreve nem formata: arquivo já existente com hash diferente = erro.
@@ -30,6 +34,7 @@ import recipe_guard_09  # noqa: E402
 
 read_gocsdk_sha = recipe_guard_09.read_image_file_sha256      # debugfs (somente leitura); testes trocam por patch. Sem debugfs = SystemExit
 USB = "/usbhost/308OS_STAGING/ROM_09"
+USB_NATIVEEXP = "/usbhost/308OS_STAGING/ROM_09_NATIVEEXP"        # embutido no 308os/config dos zips: pasta distinta da compat
 ORIG = "backups/session_20261127_175531/system.img"
 ORIG_SHA = "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
 ROM04_SHA = "4d3c356ab3dcbfcb18c6bdefc9b18063b1222d8e6dd4e3c8416cf5c3896fdffc"
@@ -60,23 +65,27 @@ def need_openssl():
         raise SystemExit("openssl não encontrado")
 
 
-def approved_recipe(build_dir):
+def approved_recipe(build_dir, nativeexp_manifest=None):
     """Devolve a receita (dict) copiada por rom/build_09.sh em <build_dir>/recipe.json, SÓ se a guarda 0.9 para staging a aceita.
-    Sem a cópia, ou com variante lab / replace_system_binary / install=false, levanta SystemExit (nada é montado)."""
+    Sem a cópia, ou com variante lab / replace_system_binary / install=false, levanta SystemExit (nada é montado).
+    nativeexp_manifest (--nativeexp-approved): único caminho em que uma receita nativeexp (EXPERIMENTO autorizado) é aceita."""
     p = os.path.join(build_dir, "recipe.json")
     if not os.path.isfile(p):
         raise SystemExit(f"{p} ausente: o build_dir precisa vir de rom/build_09.sh (receita copiada); pacote recusado")
     with open(p, encoding="utf-8") as fh:
         d = json.load(fh)
-    bad = recipe_guard_09.guard(d, "stage")
+    if nativeexp_manifest is None:
+        bad = recipe_guard_09.guard(d, "stage")
+    else:
+        bad = recipe_guard_09.guard(d, "stage_nativeexp", root=ROOT, approval=nativeexp_manifest)
     if bad:
         raise SystemExit("receita recusada para staging: " + "; ".join(bad))
     return d
 
 
-def approved_image(build_dir):
+def approved_image(build_dir, nativeexp_manifest=None):
     """Devolve (caminho, sha) só se a receita passa na guarda, a imagem passou por rom/build_09.sh e o hash RELIDO agora confere."""
-    recipe = approved_recipe(build_dir)
+    recipe = approved_recipe(build_dir, nativeexp_manifest)
     s = open(os.path.join(build_dir, "checks", "SUMMARY.txt"), encoding="utf-8").read()
     if "\nAPROVAVEL=SIM" not in "\n" + s or "allowlist=OK" not in s or "content=OK" not in s:
         raise SystemExit("imagem sem APROVAVEL=SIM/allowlist=OK/content=OK: pacote recusado")
@@ -96,9 +105,14 @@ def approved_image(build_dir):
     if got in (ORIG_SHA, ROM04_SHA, ROM05_SHA, ROM06_SHA, ROM07_SHA, ROM08_SHA):
         raise SystemExit("a imagem é igual à original, à 0.4, à 0.5, à 0.6, à 0.7 ou à 0.8: não é uma ROM 0.9")
     # P1-2: receita amarrada à imagem. provenance.json (gravado por build_09.sh) + binário relido de DENTRO da imagem; sem debugfs = recusa
-    bad = recipe_guard_09.verify_provenance(build_dir, recipe, p, got, ROOT, reader=lambda i: read_gocsdk_sha(i))
-    if bad:
-        raise SystemExit("imagem sem amarração à receita compat aprovada: " + "; ".join(bad))
+    if nativeexp_manifest is None:
+        bad = recipe_guard_09.verify_provenance(build_dir, recipe, p, got, ROOT, reader=lambda i: read_gocsdk_sha(i))
+        if bad:
+            raise SystemExit("imagem sem amarração à receita compat aprovada: " + "; ".join(bad))
+    else:   # nativeexp: provenance própria (sha original e novo do gocsdk) e binário relido da imagem == candidato aprovado
+        bad = recipe_guard_09.verify_provenance_nativeexp(build_dir, recipe, p, got, ROOT, reader=lambda i: read_gocsdk_sha(i))
+        if bad:
+            raise SystemExit("imagem sem amarração à receita nativeexp aprovada: " + "; ".join(bad))
     return p, got
 
 
@@ -165,18 +179,31 @@ def read_sums(d):
     return [tuple(reversed(ln.split("  ", 1))) for ln in open(os.path.join(d, SUMS), encoding="utf-8").read().splitlines() if ln]
 
 
+def check_restore_package(path, orig_sha):
+    """nativeexp: o pacote 3 PRECISA restaurar o ORIGINAL (config lido do zip já gravado: modo write, sha = system.img original NWD)."""
+    with zipfile.ZipFile(path) as z:
+        cfg = dict(ln.split("=", 1) for ln in z.read("308os/config").decode().splitlines())
+    if cfg.get("MODE") != "write" or cfg.get("SHA256") != orig_sha or not cfg.get("IMG", "").endswith("/ORIGINAL/system_original.img"):
+        raise SystemExit(f"{os.path.basename(path)} não restaura o ORIGINAL ({orig_sha[:8]}…): {cfg}")
+
+
 def build(a):
     need_openssl()
-    recipe = approved_recipe(os.path.join(ROOT, a.build_dir))
-    img, img_sha = approved_image(os.path.join(ROOT, a.build_dir))
+    nx = getattr(a, "nativeexp_approved", None)
+    recipe = approved_recipe(os.path.join(ROOT, a.build_dir), nx)
+    img, img_sha = approved_image(os.path.join(ROOT, a.build_dir), nx)
     orig = os.path.join(ROOT, ORIG)
     if sha(orig) != ORIG_SHA:
         raise SystemExit("system.img original não confere com ed8562d8…: ABORTADO")
-    out = os.path.join(ROOT, a.out, "308OS_STAGING", "ROM_09")
+    name = os.path.basename(img)
+    if nx is None:
+        out = os.path.join(ROOT, a.out, "308OS_STAGING", "ROM_09")
+        usb_new, usb_orig = f"{USB}/CANDIDATE/{name}", f"{USB}/ORIGINAL/system_original.img"
+    else:   # nativeexp: pasta e caminho do pendrive DISTINTOS (nunca sobrescreve a pasta compat)
+        out = os.path.join(ROOT, a.out, "308OS_STAGING", "ROM_09_NATIVEEXP")
+        usb_new, usb_orig = f"{USB_NATIVEEXP}/CANDIDATE/{name}", f"{USB_NATIVEEXP}/ORIGINAL/system_original.img"
     if os.path.exists(out):
         raise SystemExit(f"{out} já existe: use outra pasta")
-    name = os.path.basename(img)
-    usb_new, usb_orig = f"{USB}/CANDIDATE/{name}", f"{USB}/ORIGINAL/system_original.img"
     copy_checked(img, os.path.join(out, "CANDIDATE", name), img_sha)
     copy_checked(orig, os.path.join(out, "ORIGINAL", "system_original.img"), ORIG_SHA)
     cert, key = os.path.join(ROOT, KEYS, "testkey.x509.pem"), os.path.join(ROOT, KEYS, "testkey.pem")
@@ -185,9 +212,17 @@ def build(a):
     rom_label = next(o["value"] for o in recipe["operations"] if o.get("op") == "set_prop" and o.get("key") == "ro.308os.rom")
     man = {"rom": rom_label, "estado": "CANDIDATA_OFFLINE — NÃO INSTALAR sem decisão do proprietário", "imagem": name,
            "imagem_sha256": img_sha, "original_sha256": ORIG_SHA, "tamanho": SIZE, "pacotes": []}
+    z1, z2 = ("1_TESTE_nao_grava_0.9.zip", "2_INSTALAR_rom_0.9.zip") if nx is None else \
+        ("1_TESTE_nao_grava_0.9_nativeexp.zip", "2_INSTALAR_rom_0.9_nativeexp.zip")
+    if nx is not None:
+        op = next(o for o in recipe["operations"] if o.get("op") == "replace_system_binary")
+        man.update({"estado": "CANDIDATA_EXPERIMENTAL_OFFLINE — EXPERIMENTO autorizado pelo proprietário; NÃO é prova de campo; NÃO instalar sem decisão",
+                    "variante": "nativeexp", "evidence_class": op["evidence_class"], "hardware_field_proven": False,
+                    "gocsdk_original_sha256": op["src_sha256"], "gocsdk_novo_sha256": op["new_sha256"], "aprovacao": op["approval_id"],
+                    "aprovacao_manifesto_sha256": op["approval_manifest_sha256"], "retorno": "3_RESTAURAR_original.zip regrava system.img ORIGINAL (ed8562d8…)"})
     for zname, mode, path, h, prop in (
-            ("1_TESTE_nao_grava_0.9.zip", "verify", usb_new, img_sha, "build_prop_cand.txt"),
-            ("2_INSTALAR_rom_0.9.zip", "write", usb_new, img_sha, "build_prop_cand.txt"),
+            (z1, "verify", usb_new, img_sha, "build_prop_cand.txt"),
+            (z2, "write", usb_new, img_sha, "build_prop_cand.txt"),
             ("3_RESTAURAR_original.zip", "write", usb_orig, ORIG_SHA, "build_prop_orig.txt")):
         sys.argv = ["build_ota.py", "--name", zname, "--mode", mode, "--img-usb", path, "--sha256", h, "--size", str(SIZE),
                     "--build-prop", os.path.join(checks, prop), "--key", key, "--cert", cert, "--res-keys", res, "--out-dir", out]
@@ -195,6 +230,8 @@ def build(a):
         bad = check_package(os.path.join(out, zname), mode, path, h, cert, res)
         if bad:
             raise SystemExit(f"{zname} REPROVADO: {bad}")
+        if nx is not None and zname == "3_RESTAURAR_original.zip":
+            check_restore_package(os.path.join(out, zname), ORIG_SHA)
         man["pacotes"].append({"nome": zname, "modo": mode, "imagem": path, "sha256": sha(os.path.join(out, zname)), "mutacao_detectada": True})
     with open(os.path.join(out, "MANIFEST_RELEASE.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(man, f, ensure_ascii=False, indent=2)
@@ -210,9 +247,28 @@ def verify(a):
     return 1 if bad else 0
 
 
+def check_dest_for_variant(src_dir, dest):
+    """nativeexp: os zips levam /usbhost/308OS_STAGING/ROM_09_NATIVEEXP no 308os/config; copiar para outra pasta deixaria os 3 pacotes (inclusive o de
+    restauracao) apontando para um caminho inexistente no pendrive. Sem MANIFEST_RELEASE.json de nativeexp nada muda (fluxo compat intacto)."""
+    mp = os.path.join(src_dir, "MANIFEST_RELEASE.json")
+    if not os.path.isfile(mp):
+        return
+    try:
+        with open(mp, encoding="utf-8") as fh:
+            variante = json.load(fh).get("variante")
+    except (OSError, ValueError):
+        return
+    if variante != "nativeexp":
+        return
+    d = os.path.normpath(os.path.abspath(dest))
+    if os.path.basename(d) != "ROM_09_NATIVEEXP" or os.path.basename(os.path.dirname(d)) != "308OS_STAGING":
+        raise SystemExit(f"nativeexp: --dest deve terminar em 308OS_STAGING\\ROM_09_NATIVEEXP (os pacotes apontam para {USB_NATIVEEXP}); recebido: {dest}")
+
+
 def copy(a):
     if verify(argparse.Namespace(dir=a.dir)):
         return 1
+    check_dest_for_variant(a.dir, a.dest)
     rows = read_sums(a.dir)
     drive = os.path.splitdrive(os.path.abspath(a.dest))[0] + os.sep
     if not os.path.isdir(drive):
@@ -231,6 +287,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     s = ap.add_subparsers(dest="cmd", required=True)
     b = s.add_parser("build"); b.add_argument("--build-dir", required=True); b.add_argument("--out", required=True); b.add_argument("--doc", action="append")
+    b.add_argument("--nativeexp-approved", metavar="MANIFESTO", help="variante nativeexp (EXPERIMENTO; ARM_EMULATED): rom/rom09_nativeexp_approval.json")
     v = s.add_parser("verify"); v.add_argument("--dir", required=True)
     c = s.add_parser("copy"); c.add_argument("--dir", required=True); c.add_argument("--dest", required=True)
     a = ap.parse_args(argv)

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Leitor/validador da receita para rom/inject.sh (ADR-017). OFFLINE; não toca imagem nem dispositivo.
 
-Uso: inject_plan.py <receita.json> <raiz_do_projeto> <diretório_de_trabalho>
+Uso: inject_plan.py <receita.json> <raiz_do_projeto> <diretório_de_trabalho> [--nativeexp-approved <manifesto_aprovacao.json>]
+Variante nativeexp (EXPERIMENTO autorizado, ARM_EMULATED, NÃO prova): a op replace_system_binary com variant=nativeexp só é aceita com
+--nativeexp-approved <manifesto> (seleção explícita; NENHUMA variável de ambiente a habilita). Valida via rom/nativeexp_approval.py.
 Env: INJECT_OPTIONAL = ids de ops opcionais a incluir, separados por vírgula (ex.: privacy:hosts,privapp:whitelist).
 Env: INJECT_ENABLE_REPLACE_BINARY=1 liga a validação da op replace_system_binary (DESLIGADA por padrão; ver bloco "replace_system_binary").
      Mesmo ligada, a op só é VALIDADA aqui e gravada em replace_binary.tsv + replace_binary_report.json; rom/inject.sh NÃO a aplica
@@ -16,6 +18,9 @@ import posixpath
 import re
 import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nativeexp_approval as NX  # noqa: E402
 
 SUPPORTED = {"add_app", "set_prop", "remove_app", "add_file"}
 BAD_PROPS = ("ro.product.", "ro.build.fingerprint", "ro.hardware", "ro.board.")
@@ -164,8 +169,69 @@ def _must_file(p, what):
         raise SystemExit(f"{RSB_OP}: {what} inexistente ou symlink: {p}")
 
 
-def validate_replace_binary(o, ops, root, enabled):
+def validate_nativeexp(o, ops, root, manifest):
+    """Op replace_system_binary da variante nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; NÃO é prova). Exige seleção explícita
+    (--nativeexp-approved <manifesto>), aprovação válida (rom/nativeexp_approval.py: constantes do código + bytes reais), ELF compatível e
+    metadados do original. Só valida e emite plano/relatório; a escrita (na CÓPIA da imagem) é do inject.sh."""
+    if manifest is None:
+        raise SystemExit(f"{RSB_OP} nativeexp DESLIGADA: exige --nativeexp-approved <manifesto> (variável de ambiente nunca a habilita)")
+    if sum(1 for x in ops if x.get("op") == RSB_OP) != 1:
+        raise SystemExit(f"{RSB_OP}: no máximo 1 ocorrência por plano")
+    bad = NX.op_problems(o, root, manifest, check_files=True)
+    if bad:
+        raise SystemExit(f"{RSB_OP} nativeexp recusada: " + "; ".join(bad))
+    path = NX.TARGET
+    for x in ops:                                                    # alvos proibidos no mesmo plano
+        for f in TARGET_FIELDS:
+            v = x.get(f)
+            if isinstance(v, str) and x is not o and forbidden_target(v):
+                raise SystemExit(f"{RSB_OP}: plano contém alvo proibido ({f}={v!r}); boot/recovery/env/carconfig/init*.rc/framework.jar/dev/MCU nunca")
+    for k in ("max_bytes", "orig_tree", "orig_selinux_label", "selinux_label"):
+        if o.get(k) in (None, ""):
+            raise SystemExit(f"{RSB_OP}: campo obrigatório ausente: {k}")
+    mb = o["max_bytes"]
+    if isinstance(mb, bool) or not isinstance(mb, int) or not 0 < mb <= RSB_HARD_MAX_BYTES:
+        raise SystemExit(f"{RSB_OP}: max_bytes deve ser inteiro em 1..{RSB_HARD_MAX_BYTES}")
+    m, om = o.get("meta") or {}, o.get("orig_meta") or {}
+    for nm, mm in (("meta", m), ("orig_meta", om)):
+        if str(mm.get("mode", "")) != RSB_MODE:
+            raise SystemExit(f"{RSB_OP}: {nm}.mode deve ser {RSB_MODE}")
+        for k in ("uid", "gid"):
+            if isinstance(mm.get(k), bool) or not isinstance(mm.get(k), int) or not 0 <= mm[k] <= 65535:
+                raise SystemExit(f"{RSB_OP}: {nm}.{k} inteiro 0..65535 obrigatório")
+    if (m["uid"], m["gid"]) != (om["uid"], om["gid"]) or str(o["selinux_label"]) != str(o["orig_selinux_label"]):
+        raise SystemExit(f"{RSB_OP}: uid/gid/rótulo SELinux novos diferem do original")
+    orig_tree = _resolve(str(o["orig_tree"]), root)
+    of = next((c for c in (os.path.join(orig_tree, path), os.path.join(orig_tree, path[len("system/"):])) if os.path.isfile(c)), None)
+    nf = _resolve(NX.CANDIDATE_REL, root)
+    with open(of, "rb") as fh:
+        odata = fh.read()
+    with open(nf, "rb") as fh:
+        ndata = fh.read()
+    if not 0 < len(ndata) <= mb:
+        raise SystemExit(f"{RSB_OP}: candidato com {len(ndata)} B excede max_bytes={mb}")
+    try:
+        oe, ne = parse_elf32_arm(odata), parse_elf32_arm(ndata)
+    except ElfError as ex:
+        raise SystemExit(f"{RSB_OP}: ELF inválido/recusado: {ex}")
+    if oe["interp"] != ne["interp"] or oe["needed"] != ne["needed"]:
+        raise SystemExit(f"{RSB_OP}: interpretador/DT_NEEDED do candidato diferem do original")
+    report = {"op": RSB_OP, "variant": NX.VARIANT, "path": path, "src_sha256": NX.BASE_SHA, "new_sha256": NX.NEW_SHA, "size_before": len(odata),
+              "size_after": len(ndata), "size_diff": 0, "patch_window": NX.window_hex(), "bytes_differing": NX.bytes_differing_actual(odata, ndata),
+              "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "selinux_label": str(o["selinux_label"]), "elf": ne,
+              "approval_id": o["approval_id"], "approval_manifest": o["approval_manifest"], "approval_manifest_sha256": o["approval_manifest_sha256"],
+              "evidence_class": NX.EVIDENCE_CLASS, "hardware_field_proven": False, "applied_by_inject_sh": False}
+    return {"path": path[len("system/"):], "new_file": nf, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "kind": "nativeexp",
+            "new_sha": NX.NEW_SHA, "src_sha": NX.BASE_SHA, "approval_id": o["approval_id"], "approval_sha": str(o["approval_manifest_sha256"]).lower(),
+            "report": report}
+
+
+def validate_replace_binary(o, ops, root, enabled, nativeexp_manifest=None):
     """Valida a op e devolve o registro do plano + relatório. Qualquer falha => SystemExit (exit != 0)."""
+    if o.get("variant") == NX.VARIANT:
+        return validate_nativeexp(o, ops, root, nativeexp_manifest)
+    if nativeexp_manifest is not None:
+        raise SystemExit(f"{RSB_OP}: --nativeexp-approved só vale para a op da variante nativeexp (a op native não é habilitada por ele)")
     if not enabled:
         raise SystemExit(f"{RSB_OP} está DESLIGADA por padrão (ligar só com INJECT_ENABLE_REPLACE_BINARY=1 / enable_replace_binary=True e ADR)")
     if sum(1 for x in ops if x.get("op") == RSB_OP) != 1:
@@ -254,10 +320,11 @@ def validate_replace_binary(o, ops, root, enabled):
               "size_diff": len(ndata) - len(odata), "bytes_differing": diff, "max_bytes": mb, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"],
               "selinux_label": str(o["selinux_label"]), "elf": ne, "evidence_manifest": o["evidence_manifest"], "evidence_manifest_sha256": msha,
               "evidence_count": len(ev), "applied_by_inject_sh": False}
-    return {"path": path[len("system/"):], "new_file": nf, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "report": report}
+    return {"path": path[len("system/"):], "new_file": nf, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "kind": "native",
+            "new_sha": new_sha, "src_sha": src_sha, "approval_id": "-", "approval_sha": "-", "report": report}
 
 
-def plan(recipe_path, root, work, optional=(), enable_replace_binary=False):
+def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nativeexp_manifest=None):
     with open(recipe_path, encoding="utf-8") as fh:
         d = json.load(fh)
     ops = d["operations"]
@@ -290,7 +357,9 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False):
         raise SystemExit("uid/gid do APK devem ser 0 nesta receita")
     props, removes, files, skipped = [], [], [], []
     seen_keys = set()
-    rsb = [validate_replace_binary(o, ops, root, enable_replace_binary) for o in ops if o.get("op") == RSB_OP]
+    rsb = [validate_replace_binary(o, ops, root, enable_replace_binary, nativeexp_manifest) for o in ops if o.get("op") == RSB_OP]
+    if nativeexp_manifest is not None and not rsb:
+        raise SystemExit("--nativeexp-approved informado mas a receita não tem a op replace_system_binary nativeexp")
     for o in ops:
         k = o.get("op")
         if k == RSB_OP:
@@ -365,7 +434,7 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False):
             f.write(f"{p}\t{s}\t{mode}\t{u}\t{g}\n")
     with open(os.path.join(work, "replace_binary.tsv"), "w") as f:      # vazio por padrão; inject.sh recusa se não estiver vazio (sem ADR)
         for r in rsb:
-            f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\n")
+            f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\t{r['kind']}\t{r['new_sha']}\t{r['src_sha']}\t{r['approval_id']}\t{r['approval_sha']}\n")
     if rsb:
         with open(os.path.join(work, "replace_binary_report.json"), "w", encoding="utf-8") as f:
             json.dump(rsb[0]["report"], f, indent=2, sort_keys=True)
@@ -374,9 +443,13 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    argv = sys.argv[1:]
+    nx = None
+    if len(argv) == 5 and argv[3] == "--nativeexp-approved":      # seleção explícita; variável de ambiente nunca habilita a op nativeexp
+        nx, argv = argv[4], argv[:3]
+    if len(argv) != 3:
         sys.exit(__doc__)
     opt = tuple(x for x in os.environ.get("INJECT_OPTIONAL", "").split(",") if x)
-    r = plan(sys.argv[1], sys.argv[2], sys.argv[3], opt, os.environ.get("INJECT_ENABLE_REPLACE_BINARY") == "1")
+    r = plan(argv[0], argv[1], argv[2], opt, os.environ.get("INJECT_ENABLE_REPLACE_BINARY") == "1", nx)
     print(f"plano: {len(r['props'])} set_prop, {len(r['removes'])} remove_app(disable), {len(r['files'])} add_file; "
           f"opcionais ignorados: {r['skipped_optional'] or 'nenhum'}")

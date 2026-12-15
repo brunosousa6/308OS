@@ -4,6 +4,7 @@
 Usada por rom/make_recipe_09.py (constantes), rom/build_09.sh (`check <receita> build`) e rom/ota/stage_09.py (`guard(d, "stage")`).
 
   python3 rom/recipe_guard_09.py check <receita.json> build|stage     # exit 0 = aceita; exit 4 = recusada (motivos em stderr)
+  python3 rom/recipe_guard_09.py check <receita.json> build_nativeexp|stage_nativeexp <manifesto_aprovacao.json>   # só nativeexp, seleção explícita
   python3 rom/recipe_guard_09.py provenance <receita.json> <imagem.img> <saida.json>   # build_09.sh: amarra receita<->imagem (debugfs, só leitura)
   python3 rom/recipe_guard_09.py negative                            # controle negativo de PLANO (sem imagem); exit 0 só se TODOS abortarem
 
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORIG_SHA = "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
 SIGNER = "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681"   # o mesmo instalado na central (vc33..vc50)
 MIN_VC = 50
@@ -34,7 +36,9 @@ BUILD_PREFIX = "firmware/builds/308os-7.1-0.9-"
 BUILD_NAME_RE = re.compile(r"^308os-7\.1-0\.9-[A-Za-z0-9._-]+$")                 # um único componente sob firmware/builds/
 OUTPUT_RE = re.compile(r"^[A-Za-z0-9._+-]+$")                                    # nome de arquivo puro (sem / \ espaço)
 GOCSDK_IN_IMAGE = "/bin/gocsdk_xr829"                                            # raiz da system.img = system/ (inject.sh: dump /build.prop)
-LABELS = {"compat": "7.1-0.9-compat", "native": "7.1-0.9-native", "lab": "7.1-0.9-lab"}
+LABELS = {"compat": "7.1-0.9-compat", "native": "7.1-0.9-native", "lab": "7.1-0.9-lab", "nativeexp": "7.1-0.9-nativeexp"}
+NATIVEEXP_CTX = ("build_nativeexp", "stage_nativeexp")        # contextos que SÓ existem com seleção explícita (--nativeexp-approved <manifesto>)
+NATIVEEXP_NAME_PREFIX = "308os-7.1-0.9-nativeexp"
 BASE_GOCSDK_SHA = "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17"      # original NWD S212101 (confirmado)
 LAB_GOCSDK = "firmware/lab/rom09/gocsdk_xr829.dualpass"
 LAB_GOCSDK_PREFIX = "firmware/lab/"
@@ -44,6 +48,16 @@ NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
 ALLOWED_OPS = ("add_app", "add_file", "set_prop", "replace_system_binary")
 ALLOWED_PROPS = ("persist.nwd.launcher.default", "ro.308os.rom")
 STAGE_ONLY_COMPAT = "stage: só a variante compat pode ir ao USB (native exige ADR + prova de campo; lab nunca)"
+
+
+def _nx():
+    """Validador unico da aprovacao experimental (rom/nativeexp_approval.py, so stdlib). Import preguicoso: o fluxo compat nao depende dele;
+    ausente = ImportError = recusa (falha fechada) em qualquer caminho nativeexp."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import nativeexp_approval
+    return nativeexp_approval
 
 
 def _is_lab(d):
@@ -85,10 +99,22 @@ def lab_artifact_problems(o):
     return bad
 
 
-def guard(d, ctx):
-    """Lista de motivos de recusa (vazia = aceita). ctx = 'build' | 'stage' | 'generate' (só make_recipe_09.py: deixa a receita lab EXISTIR como registro do ensaio; build/stage a recusam)."""
+def guard(d, ctx, root=None, approval=None):
+    """Lista de motivos de recusa (vazia = aceita). ctx = 'build' | 'stage' | 'generate' (só make_recipe_09.py: deixa a receita lab EXISTIR como registro do ensaio; build/stage a recusam).
+    ctx 'build_nativeexp' | 'stage_nativeexp' (e 'generate' com variante nativeexp): a receita nativeexp só passa com a seleção explícita
+    `approval` (caminho do manifesto de aprovação experimental = --nativeexp-approved) idêntico ao declarado na op e validado por rom/nativeexp_approval.py.
+    A decisão nativeexp depende do RÓTULO ro.308os.rom, nunca de substring do nome."""
     bad = []
     gen = ctx == "generate"
+    root = root or ROOT_DIR
+    nx = recipe_label(d) == LABELS["nativeexp"]
+    nx_ctx = ctx in NATIVEEXP_CTX
+    if nx_ctx and not nx:
+        bad.append("contexto nativeexp (--nativeexp-approved) só vale para receita com ro.308os.rom=" + LABELS["nativeexp"])
+    if nx and ctx in ("build", "stage"):
+        bad.append("variante nativeexp exige seleção explícita (--nativeexp-approved <manifesto>); sem ela nunca constrói nem entra em staging")
+    nx_ok = nx and (nx_ctx or gen)
+    NX = _nx() if nx else None
     if _is_lab(d) and not gen:
         bad.append("variante lab (lab_only/install=false/nome lab): nunca constrói nem entra em staging")
     img = d.get("image") or {}
@@ -106,12 +132,30 @@ def guard(d, ctx):
         if o.get("op") == "remove_app" and o.get("package") in NEVER_REMOVE:
             bad.append(f"remove_app de protegido: {o.get('package')}")
     rsb = [o for o in ops if o.get("op") == "replace_system_binary"]
-    if rsb:
+    if nx:
+        # variante nativeexp: UMA op nativeexp (caminho + manifesto validado + rótulo); a exceção ao veto do hash de lab é só esta.
+        name, bdir = str(d.get("name", "")), str(img.get("build_dir", "")).rsplit("/", 1)[-1]
+        if not name.startswith(NATIVEEXP_NAME_PREFIX) or not bdir.startswith(NATIVEEXP_NAME_PREFIX):
+            bad.append(f"nativeexp: name e build_dir devem começar com {NATIVEEXP_NAME_PREFIX}")
+        if len(rsb) != 1:
+            bad.append("nativeexp: exatamente uma op replace_system_binary")
+        if nx_ok:
+            if approval is None:
+                bad.append("nativeexp: manifesto de aprovação (--nativeexp-approved) não informado")
+            for o in rsb:
+                bad += ["nativeexp: " + m for m in NX.op_problems(o, root, approval)]
+        for o in rsb:
+            if o.get("lab_only") or o.get("install") is False:
+                bad.append("nativeexp: op marcada lab")
+    elif rsb:
         native = "native" in str(d.get("name", "")) or (gen and _is_lab(d))
         if not (gen and _is_lab(d)):                      # lab nunca vira native por troca de rótulo (P2-6)
             for o in rsb:
                 bad += lab_artifact_problems(o)
-        if ctx == "stage":
+        for o in rsb:
+            if o.get("variant") == "nativeexp":
+                bad.append("op nativeexp só existe em receita com ro.308os.rom=" + LABELS["nativeexp"])
+        if ctx in ("stage", "stage_nativeexp"):
             bad.append("receita com replace_system_binary não vai a staging (sem ADR); " + STAGE_ONLY_COMPAT)
         elif not native or len(rsb) != 1:
             bad.append("replace_system_binary só na variante native e no máximo uma vez")
@@ -137,7 +181,7 @@ def guard(d, ctx):
         if o.get("op") == "set_prop":
             if o.get("key") not in ALLOWED_PROPS:
                 bad.append(f"set_prop fora da allowlist: {o.get('key')}")
-            elif o.get("key") == "ro.308os.rom" and o.get("value") not in (LABELS["compat"], LABELS["native"]) + ((LABELS["lab"],) if gen else ()):
+            elif o.get("key") == "ro.308os.rom" and o.get("value") not in (LABELS["compat"], LABELS["native"], LABELS["nativeexp"]) + ((LABELS["lab"],) if gen else ()):
                 bad.append(f"rótulo ro.308os.rom não permitido: {o.get('value')!r}")
     if ctx == "stage" and not bad and [o for o in ops if o.get("op") == "set_prop" and o.get("value") == LABELS["native"]]:
         bad.append(STAGE_ONLY_COMPAT)
@@ -200,7 +244,7 @@ def recipe_label(d):
     return next((o.get("value") for o in d.get("operations") or [] if o.get("op") == "set_prop" and o.get("key") == "ro.308os.rom"), None)
 
 
-def make_provenance(recipe_path, img, reader=None):
+def make_provenance(recipe_path, img, reader=None, root=None):
     """Registro que build_09.sh grava em <build_dir>/provenance.json: sha da receita, variante, sha da imagem, gocsdk lido de DENTRO da imagem."""
     with open(recipe_path, "rb") as fh:
         raw = fh.read()
@@ -209,9 +253,24 @@ def make_provenance(recipe_path, img, reader=None):
     gsha = (reader or read_image_file_sha256)(img)
     if variant == LABELS["compat"] and gsha != BASE_GOCSDK_SHA:
         raise SystemExit(f"compat com gocsdk_xr829 diferente do original NWD dentro da imagem: {gsha} != {BASE_GOCSDK_SHA}")
-    return {"schema": 1, "recipe_sha256": hashlib.sha256(raw).hexdigest(), "variant": variant, "build_dir": (d.get("image") or {}).get("build_dir"),
-            "image": os.path.basename(str(img)), "image_sha256": sha256_file(img), "gocsdk_path": GOCSDK_IN_IMAGE, "gocsdk_sha256": gsha,
-            "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    pv = {"schema": 1, "recipe_sha256": hashlib.sha256(raw).hexdigest(), "variant": variant, "build_dir": (d.get("image") or {}).get("build_dir"),
+          "image": os.path.basename(str(img)), "image_sha256": sha256_file(img), "gocsdk_path": GOCSDK_IN_IMAGE, "gocsdk_sha256": gsha,
+          "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if variant == LABELS["nativeexp"]:
+        NX = _nx()
+        # amarra: sha do gocsdk ORIGINAL e NOVO, aprovação experimental, classe de evidência. O binário relido da imagem tem de ser o candidato aprovado.
+        ops = [o for o in d.get("operations") or [] if o.get("op") == "replace_system_binary"]
+        if len(ops) != 1:
+            raise SystemExit("nativeexp sem exatamente uma op replace_system_binary: provenance recusada")
+        bad = NX.op_problems(ops[0], root or ROOT_DIR, None, check_files=False)
+        if bad:
+            raise SystemExit("nativeexp: aprovação inválida para a provenance: " + "; ".join(bad))
+        if gsha != NX.NEW_SHA:
+            raise SystemExit(f"nativeexp: gocsdk_xr829 dentro da imagem ({gsha}) difere do candidato aprovado ({NX.NEW_SHA})")
+        pv.update({"gocsdk_original_sha256": NX.BASE_SHA, "gocsdk_new_sha256": NX.NEW_SHA, "approval_id": ops[0]["approval_id"],
+                   "approval_manifest": ops[0]["approval_manifest"], "approval_manifest_sha256": ops[0]["approval_manifest_sha256"],
+                   "evidence_class": NX.EVIDENCE_CLASS, "hardware_field_proven": False, "rollback_image_sha256": NX.IMAGE_ORIG_SHA})
+    return pv
 
 
 def verify_provenance(build_dir, recipe, img, img_sha, root, reader=None):
@@ -252,6 +311,61 @@ def verify_provenance(build_dir, recipe, img, img_sha, root, reader=None):
     return bad
 
 
+def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=None):
+    """Como verify_provenance, mas para a variante nativeexp (separada: a de compat segue estrita). Exige provenance com sha ORIGINAL e NOVO do
+    gocsdk e que o binário relido (debugfs) de DENTRO da imagem seja o candidato aprovado. Lista de motivos (vazia = ok)."""
+    NX = _nx()
+    p = os.path.join(build_dir, PROVENANCE)
+    if not os.path.isfile(p):
+        return [f"{PROVENANCE} ausente: o build_dir precisa vir de rom/build_09.sh --nativeexp-approved"]
+    try:
+        with open(p, encoding="utf-8") as fh:
+            pv = json.load(fh)
+        with open(os.path.join(build_dir, "recipe.json"), "rb") as fh:
+            rawrec = fh.read()
+    except (OSError, ValueError) as ex:
+        return [f"{PROVENANCE}/recipe.json ilegível: {ex}"]
+    if not isinstance(pv, dict) or pv.get("schema") != 1:
+        return [f"{PROVENANCE} com schema desconhecido"]
+    bad = []
+    label = recipe_label(recipe)
+    if pv.get("recipe_sha256") != hashlib.sha256(rawrec).hexdigest():
+        bad.append("provenance.recipe_sha256 não confere com recipe.json")
+    if pv.get("variant") != LABELS["nativeexp"] or label != LABELS["nativeexp"]:
+        bad.append(f"variante não é nativeexp (provenance={pv.get('variant')!r}, receita={label!r})")
+    if pv.get("image_sha256") != img_sha or pv.get("image") != os.path.basename(img):
+        bad.append("provenance.image/image_sha256 não conferem com a imagem")
+    rimg = recipe.get("image") or {}
+    rel = os.path.relpath(os.path.abspath(build_dir), os.path.abspath(root)).replace("\\", "/")
+    if rel != rimg.get("build_dir") or pv.get("build_dir") != rimg.get("build_dir"):
+        bad.append(f"build_dir real ({rel}) difere de recipe.image.build_dir ({rimg.get('build_dir')})")
+    if os.path.basename(img) != rimg.get("output"):
+        bad.append(f"imagem {os.path.basename(img)} difere de recipe.image.output ({rimg.get('output')})")
+    ops = [o for o in recipe.get("operations") or [] if o.get("op") == "replace_system_binary"]
+    if len(ops) != 1:
+        bad.append("receita nativeexp sem exatamente uma op replace_system_binary")
+    else:
+        bad += ["aprovação: " + m for m in NX.op_problems(ops[0], root, None, check_files=True)]
+        for k, v in (("approval_id", ops[0].get("approval_id")), ("approval_manifest", ops[0].get("approval_manifest")),
+                     ("approval_manifest_sha256", ops[0].get("approval_manifest_sha256"))):
+            if pv.get(k) != v:
+                bad.append(f"provenance.{k} diverge da op da receita")
+    for k, v in (("gocsdk_original_sha256", NX.BASE_SHA), ("gocsdk_new_sha256", NX.NEW_SHA), ("evidence_class", NX.EVIDENCE_CLASS),
+                 ("rollback_image_sha256", NX.IMAGE_ORIG_SHA)):
+        if pv.get(k) != v:
+            bad.append(f"provenance.{k} diverge do aprovado")
+    if pv.get("hardware_field_proven") is not False:
+        bad.append("provenance.hardware_field_proven deve ser false")
+    if bad:
+        return bad
+    got = (reader or read_image_file_sha256)(img)
+    if got != NX.NEW_SHA:
+        bad.append(f"gocsdk_xr829 dentro da imagem ({got}) difere do candidato aprovado ({NX.NEW_SHA})")
+    if pv.get("gocsdk_sha256") != got:
+        bad.append("provenance.gocsdk_sha256 não confere com o binário relido da imagem")
+    return bad
+
+
 def main(argv):
     if len(argv) == 4 and argv[0] == "provenance":
         out = argv[3]
@@ -268,6 +382,15 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import negative_cases_09
         return negative_cases_09.main()
+    if len(argv) == 4 and argv[0] == "check" and argv[2] in NATIVEEXP_CTX:     # seleção explícita: check <receita> build_nativeexp <manifesto>
+        with open(argv[1], encoding="utf-8") as fh:
+            d = json.load(fh)
+        bad = guard(d, argv[2], approval=argv[3])
+        for b in bad:
+            print("RECUSADO: " + b, file=sys.stderr)
+        if not bad:
+            print(f"guarda 0.9 ({argv[2]}): receita nativeexp aceita (EXPERIMENTO; ARM_EMULATED; não é prova de campo)")
+        return 4 if bad else 0
     if len(argv) == 3 and argv[0] == "check" and argv[2] in ("build", "stage"):
         with open(argv[1], encoding="utf-8") as fh:
             d = json.load(fh)

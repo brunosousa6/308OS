@@ -1,0 +1,64 @@
+{
+  "schema": "308os-bt-nativeexp/1",
+  "release_variant": "nativeexp",
+  "approval_id": "NATIVEEXP-GOC-20261215-01",
+  "EXPERIMENTAL_APPROVED": 1,
+  "approved_by_owner": "2026-12-15: instalacao experimental autorizada pelo proprietario (autorizacao de EXPERIMENTO, nao prova de eficacia)",
+  "evidence_class": "ARM_EMULATED",
+  "hardware_field_proven": false,
+  "field_validated": false,
+  "install_experimental": true,
+  "proof_status": "NAO_PROVADO_EM_HARDWARE: emulacao ARM da funcao sub_104f0 isolada; sem daemon, sem threads, sem central, sem campo",
+  "model": "K2001N / firmware NWD S212101 - VALIDAR COM CENTRAL",
+  "nwd_version": "K2001N_LTDZ_S212101.20230220.092923",
+  "target": "system/bin/gocsdk_xr829",
+  "candidate_file": "firmware/modified/rom09-nativeexp/gocsdk_xr829",
+  "original_sha256": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17",
+  "new_sha256": "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db",
+  "expected_patch_sha256": "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db",
+  "size_before": 1010096,
+  "size_after": 1010096,
+  "patch_window_offset_hex": "0x104f6..0x10513",
+  "patch_window_length": 30,
+  "diff": [
+    {
+      "offset": 66806,
+      "length": 30,
+      "before_hex": "1a78012a0ad093f82440012c07d093f84830012b08bf022423d100e00024",
+      "after_hex": "00241a7812b11a7a824208d024330134032cf6d16c3bff2823d0ff20f0e7",
+      "bytes_differing": 29,
+      "note": "VA == offset de arquivo (1o PT_LOAD); 29 dos 30 bytes diferem (1 coincide); nada fora da janela; tamanho identico"
+    }
+  ],
+  "original_image_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "rollback_image_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "evidence": [
+    "docs/rom09/BT_ROOT_CAUSE.md secoes 9.5 e 10",
+    "tools/re/gocsdk/emulate_104f0.py",
+    "tools/re/gocsdk/build_nativeexp_candidate.py",
+    "tests/test_rom09_bt_emulation.py",
+    "tests/test_rom09_bt_spp_model.py",
+    "tests/test_rom09_bt_nativeexp_stress.py"
+  ],
+  "test_results": {
+    "emulation_C1_C7": {
+      "suite": "tests/test_rom09_bt_emulation.py",
+      "cases": 10,
+      "all_ok": true
+    },
+    "model_suite": "tests/test_rom09_bt_spp_model.py (33 testes, OK)",
+    "stress_a_h": "tests/test_rom09_bt_nativeexp_stress.py (10 testes, OK; inclui 216 tabelas x 10 chaves contra modelo de referencia)",
+    "reverse_patch_to_original": true,
+    "idempotent_reapply": true,
+    "elf_interp_and_needed_equal": true,
+    "relocs_in_window": [],
+    "limits": "funcao isolada; sem corrida entre threads (sub_fb48/sub_69efc nao emulados); sem dm-verity/assinatura/linker/boot; sem celular/OBD reais"
+  },
+  "fields_computed_at_build": [
+    "sha256_of_recipe",
+    "sha256_of_system_image",
+    "sha256_of_binary_read_back_from_system_image",
+    "hashes_of_test_install_rollback_packages"
+  ],
+  "not_an_install_approval_by_itself": "Autoriza EXPERIMENTO; a ferramenta valida os bytes e os hashes contra o codigo. Falha no carro => voltar a ROM 0.8 / pacote 3 (original)."
+}
