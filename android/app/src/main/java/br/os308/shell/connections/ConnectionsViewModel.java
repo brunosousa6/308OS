@@ -299,7 +299,7 @@ public final class ConnectionsViewModel {
             default: label = "Sem leitura"; tone = Tone.NEUTRAL;
         }
         List<Button> b = new ArrayList<>();
-        b.add(new Button(Id.AA_OPEN, "Abrir Android Auto", true, null, null));
+        b.add(new Button(Id.AA_OPEN, "Abrir", true, null, null));
         return new Card(ConnectionRole.AA, "Android Auto (USB)", label, tone, "", x.aaSimulated, b);
     }
 

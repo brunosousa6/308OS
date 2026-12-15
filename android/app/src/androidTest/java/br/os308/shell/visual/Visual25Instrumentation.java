@@ -614,6 +614,8 @@ public final class Visual25Instrumentation extends Instrumentation {
             // The Android Toast confirms the negative guard, then expires before recording the settings screen.
             SystemClock.sleep(1900L);
         }
+        if (s.id.startsWith("G10-AUDIO-PROT")) { clickVisible(first, "Proteção e recuperação", null); SystemClock.sleep(500L); }
+        if (s.id.startsWith("G10-AUDIO-STUDIO")) { clickVisible(first, "DSP digital", null); SystemClock.sleep(500L); clickVisible(first, "Estúdio 10 bandas", null); SystemClock.sleep(500L); }
         if ("FE-QS".equals(s.id)) clickQuickSettings(first);
         if ("FE-RADIO-EDIT".equals(s.id)) longClickVisible(first, br.os308.shell.media.RadioMath.fmText(9810));
         waitForIdleSync();
@@ -785,6 +787,15 @@ public final class Visual25Instrumentation extends Instrumentation {
         }
         static Scenario find(String id) {
             if (id == null) return null;
+            if (id.startsWith("G10-")) {   // ROM 0.9 G10: telas novas (Conexões, 308 Audio e páginas), noite × dia
+                switch (id) {
+                    case "G10-CONN": return new Scenario(id, "bluetooth", true, 1f, false, false, false, false);
+                    case "G10-CONN-DAY": return new Scenario(id, "bluetooth", false, 1f, false, false, false, false);
+                    case "G10-AUDIO": case "G10-AUDIO-PROT": case "G10-AUDIO-STUDIO": return new Scenario(id, "eq", true, 1f, false, false, false, false);
+                    case "G10-AUDIO-DAY": case "G10-AUDIO-PROT-DAY": case "G10-AUDIO-STUDIO-DAY": return new Scenario(id, "eq", false, 1f, false, false, false, false);
+                    default: return null;
+                }
+            }
             if (id.startsWith("FE-")) {   // FE-00: telas sem caso UI-xx (fixtures/selo SIMULADO inalterados)
                 switch (id) {
                     case "FE-HOME": return new Scenario(id, "home", true, 1f, false, false, false, false);
