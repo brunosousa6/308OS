@@ -1,4 +1,9 @@
 # SESSION_HANDOFF
+## 2026-12-15 08:01 · vc50 INSTALADA (LER PRIMEIRO)
+- 0.14.8-alpha vc50 em /data (49 → 50). Som ao ligar corrigido na vc49 e confirmado com reboot. Ver topo do Diário.
+- **OBD travado desde 07:39:57** (SPP preso na `nwdbt`/ELM); app falha por tempo esgotado. Tentar: pausar áudio BT + reiniciar app; senão religar o adaptador OBD.
+- Conferir em campo: cartão da Home seguindo a fonte; botão "Android Auto" no dock (corte do rótulo).
+
 ## 2026-12-13 10:38 · vc48 INSTALADA (LER PRIMEIRO)
 - 0.14.6-alpha em /data (vc47 → 48), processo único, OBD e AA ok. Backup e logs em `diagnostics/session_20261213_vc48/`.
 - **Som testado 10:46: restauração parcial.** O app envia o agudo antes do `init audio` da NWD e ele se perde no hardware (`Settings` mostra 10, último envio 7). Corrigir na vc49 (`NativeAudioBootPolicy`); detalhes no Diário.

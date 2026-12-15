@@ -94,6 +94,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-15 08:01 · vc49 confirmada em campo (som ok após reboot) · vc50 0.14.8-alpha INSTALADA · OBD travado
+- **vc49 (instalada 2026-12-14 18:10, sem registro até hoje):** código commitado em `bd4c88e`. Reboot com o carro andando (autorizado pelo usuário, 07:34): NWD fez `init audio` com reset (preset 1, 7/7/7) às 07:35:44.097; o app aplicou 0,4 s depois (agudo 10, médio 7, grave 11, loudness 1, heavy bass 14). `Settings` finais = perfil. **Corrigido o agudo perdido da vc48.** Efeito sonoro não verificado de ouvido.
+- Ao acordar do sono (07:29, sem reboot) a própria NWD reenvia o perfil salvo; o reset só ocorre no boot completo.
+- **vc50 (`186a82f`, `backups/apk/50_launcher_7e24cd0460d6.apk`, md5 instalado = PC):** cartão AA da Home vira controle da fonte em uso (rádio/BT/player) quando a fonte não é o AA; dock V2/V3 "Navegação" → "Android Auto" (sempre abre o AA: sessão viva = tela cheia, sem sessão = tela Auto). PREPARE + backup `mytrips-20261215-075736.db` + gate 0 + deploy (rc=1 por queda do Wi-Fi no fim, mas instalou: vc 50, 1 processo, HOME ok, AA voltou). Agente: 1 Sonnet (android-developer); testes JVM verdes na sessão principal. **Não verificado em campo:** cartão por fonte, corte do rótulo "Android Auto" a 1024×600.
+- **OBD caiu 07:39:57** (`nwdbt: lost sppdata [1] ATST19`, SPP desconectado; 07:40:28 `nwdbt` reabre SPP com o endereço do adaptador). Desde então o app dá `transport_error` (tempo esgotado ao conectar → BLOCKED), inclusive após force-stop e no processo novo da vc50. OBD_RELEASE/RESUME não resolve. Hipótese (provável, não confirmada): vaga SPP presa na `nwdbt` com áudio BT tocando (`playing(1)`), ou ELM travado. Próximo: pausar áudio BT e reiniciar o app; senão, desligar/religar o adaptador OBD com o carro parado.
+- Evidências `diagnostics/session_20261215_073122/` (fora do Git).
+
+
 ### 2026-12-13 10:46 · Teste do som ao ligar (vc48): restauração PARCIAL, agudo se perde
 - Um reinício normal (autorizado pelo usuário, `adb reboot` direto, velocidade OBD 0), com perfil confirmado e restauração ligada pelo usuário. BOOT_COUNT 222 → 223.
 - **Reset da NWD confirmado em campo:** `init audio` às 10:46:51.527 → preset 1, tons 7/7/7, loudness 0.
