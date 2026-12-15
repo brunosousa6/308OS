@@ -3,6 +3,9 @@
 
 Uso: inject_plan.py <receita.json> <raiz_do_projeto> <diretório_de_trabalho>
 Env: INJECT_OPTIONAL = ids de ops opcionais a incluir, separados por vírgula (ex.: privacy:hosts,privapp:whitelist).
+Env: INJECT_ENABLE_REPLACE_BINARY=1 liga a validação da op replace_system_binary (DESLIGADA por padrão; ver bloco "replace_system_binary").
+     Mesmo ligada, a op só é VALIDADA aqui e gravada em replace_binary.tsv + replace_binary_report.json; rom/inject.sh NÃO a aplica
+     (recusa com exit 3 se replace_binary.tsv não estiver vazio) até existir ADR que autorize a escrita.
 Gera em <trabalho>: recipe.env, props.tsv, removes.tsv (caminho_na_imagem<TAB>pacote), files.tsv (destino<TAB>origem<TAB>modo<TAB>uid<TAB>gid).
 Caminhos da receita são relativos a /system; na imagem ext4 (raiz = /system) perdem o prefixo 'system/'.
 """
@@ -10,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import sys
 
 SUPPORTED = {"add_app", "set_prop", "remove_app", "add_file"}
@@ -49,7 +53,204 @@ def _img_path(rel, field):
     return q
 
 
-def plan(recipe_path, root, work, optional=()):
+# ---------------------------------------------------------------------------------------------------------------------------
+# replace_system_binary (ROM 0.9, R09-09). DESLIGADA por padrão: sem enable_replace_binary=True (env INJECT_ENABLE_REPLACE_BINARY=1)
+# a receita que a contém é recusada (falha fechada, nunca ignorada). Só valida e emite plano/relatório; não escreve imagem.
+# ---------------------------------------------------------------------------------------------------------------------------
+RSB_OP = "replace_system_binary"
+RSB_ALLOWLIST = ("system/bin/gocsdk_xr829",)                 # caminho EXATO, uma única entrada
+# SHA-256 do original conhecido (firmware K2001N_LTDZ_S212101.20230220.092923); o src_sha256 da op precisa ser este E igual à árvore.
+KNOWN_BASES = {"system/bin/gocsdk_xr829": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17"}
+RSB_MODE = "0755"
+RSB_HARD_MAX_BYTES = 16 << 20                                # teto absoluto, independente do max_bytes da receita
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+# campos que apontam alvo/caminho; alvo proibido no mesmo plano (boot/recovery/env/carconfig/init*.rc/framework.jar/dev/MCU)
+TARGET_FIELDS = ("op", "to", "path", "apk_path", "target", "partition", "dest")
+FORBIDDEN_TOKENS = {"boot", "recovery", "env", "carconfig", "mcu", "dev"}
+
+
+class ElfError(Exception):
+    pass
+
+
+def forbidden_target(value):
+    """True se o texto aponta para boot/recovery/env/carconfig/init*.rc/framework.jar/dev/MCU."""
+    t = str(value).replace("\\", "/").lower()
+    if any(re.fullmatch(r"init[^/]*\.rc", part) for part in t.split("/")) or "framework.jar" in t:
+        return True
+    return any(tok in FORBIDDEN_TOKENS for tok in re.split(r"[^a-z0-9]+", t))
+
+
+def parse_elf32_arm(data):
+    """Parser ELF mínimo (stdlib). Exige ELF32 little-endian ARM (EM_ARM=40). Devolve {'interp': str|None, 'needed': [str], ...}.
+    Levanta ElfError se magic/classe/endianness/máquina não forem os esperados ou se a estrutura estiver truncada/inconsistente."""
+    if len(data) < 52 or data[:4] != b"\x7fELF":
+        raise ElfError("magic ELF ausente")
+    if data[4] != 1:
+        raise ElfError(f"EI_CLASS={data[4]} (esperado 1 = ELF32)")
+    if data[5] != 1:
+        raise ElfError(f"EI_DATA={data[5]} (esperado 1 = little-endian)")
+    e_type, e_machine = struct.unpack_from("<HH", data, 16)
+    if e_machine != 40:
+        raise ElfError(f"e_machine={e_machine} (esperado 40 = ARM)")
+    if e_type not in (2, 3):
+        raise ElfError(f"e_type={e_type} (esperado 2 EXEC ou 3 DYN)")
+    try:
+        e_phoff = struct.unpack_from("<I", data, 28)[0]
+        e_phentsize, e_phnum = struct.unpack_from("<HH", data, 42)
+        if e_phnum == 0 or e_phentsize != 32:
+            raise ElfError(f"program headers inesperados (phentsize={e_phentsize}, phnum={e_phnum})")
+        loads, interp, dyn = [], None, None
+        for i in range(e_phnum):
+            p_type, p_off, p_vaddr, _pa, p_filesz, _ms, _fl, _al = struct.unpack_from("<8I", data, e_phoff + i * 32)
+            if p_type == 1:
+                loads.append((p_vaddr, p_off, p_filesz))
+            elif p_type == 3:
+                interp = (p_off, p_filesz)
+            elif p_type == 2:
+                dyn = (p_off, p_filesz)
+
+        def v2o(va):
+            for v, o, sz in loads:
+                if v <= va < v + sz:
+                    return o + (va - v)
+            raise ElfError(f"vaddr 0x{va:x} fora dos PT_LOAD")
+
+        def cstr(off):
+            if off >= len(data):
+                raise ElfError("string fora do arquivo")
+            end = data.find(b"\0", off)
+            if end < 0:
+                raise ElfError("string sem terminador")
+            return data[off:end].decode("ascii")
+        interp_s = None
+        if interp:
+            if interp[0] + interp[1] > len(data):
+                raise ElfError("PT_INTERP fora do arquivo")
+            interp_s = cstr(interp[0])
+        needed = []
+        if dyn:
+            if dyn[0] + dyn[1] > len(data):
+                raise ElfError("PT_DYNAMIC fora do arquivo")
+            strtab, offs = None, []
+            for j in range(dyn[1] // 8):
+                tag, val = struct.unpack_from("<iI", data, dyn[0] + j * 8)
+                if tag == 0:
+                    break
+                if tag == 5:
+                    strtab = val
+                elif tag == 1:
+                    offs.append(val)
+            if offs:
+                if strtab is None:
+                    raise ElfError("DT_NEEDED sem DT_STRTAB")
+                base = v2o(strtab)
+                needed = [cstr(base + o) for o in offs]
+    except (struct.error, UnicodeDecodeError) as ex:
+        raise ElfError(f"ELF truncado/inconsistente: {ex}") from ex
+    return {"class": 32, "endian": "little", "machine": 40, "type": e_type, "interp": interp_s, "needed": sorted(needed)}
+
+
+def _resolve(p, root):
+    return p if os.path.isabs(p) else os.path.join(root, p)
+
+
+def _must_file(p, what):
+    if os.path.islink(p) or not os.path.isfile(p):
+        raise SystemExit(f"{RSB_OP}: {what} inexistente ou symlink: {p}")
+
+
+def validate_replace_binary(o, ops, root, enabled):
+    """Valida a op e devolve o registro do plano + relatório. Qualquer falha => SystemExit (exit != 0)."""
+    if not enabled:
+        raise SystemExit(f"{RSB_OP} está DESLIGADA por padrão (ligar só com INJECT_ENABLE_REPLACE_BINARY=1 / enable_replace_binary=True e ADR)")
+    if sum(1 for x in ops if x.get("op") == RSB_OP) != 1:
+        raise SystemExit(f"{RSB_OP}: no máximo 1 ocorrência por plano")
+    path = str(o.get("path", "")).replace("\\", "/")
+    if path not in RSB_ALLOWLIST:
+        raise SystemExit(f"{RSB_OP} recusado: caminho fora da allowlist {RSB_ALLOWLIST}: {o.get('path')!r}")
+    for x in ops:                                                    # alvos proibidos no mesmo plano
+        for f in TARGET_FIELDS:
+            v = x.get(f)
+            if isinstance(v, str) and x is not o and forbidden_target(v):
+                raise SystemExit(f"{RSB_OP}: plano contém alvo proibido ({f}={v!r}); boot/recovery/env/carconfig/init*.rc/framework.jar/dev/MCU nunca")
+    for k in ("src_sha256", "new_file", "new_sha256", "max_bytes", "orig_tree", "evidence_manifest", "evidence_manifest_sha256",
+              "orig_selinux_label", "selinux_label"):
+        if o.get(k) in (None, ""):
+            raise SystemExit(f"{RSB_OP}: campo obrigatório ausente: {k}")
+    src_sha, new_sha = str(o["src_sha256"]).lower(), str(o["new_sha256"]).lower()
+    if not SHA_RE.match(src_sha) or not SHA_RE.match(new_sha):
+        raise SystemExit(f"{RSB_OP}: src_sha256/new_sha256 devem ser SHA-256 hex de 64 caracteres")
+    if src_sha != KNOWN_BASES.get(path):
+        raise SystemExit(f"{RSB_OP}: src_sha256 diverge da base conhecida ({KNOWN_BASES.get(path)})")
+    mb = o["max_bytes"]
+    if isinstance(mb, bool) or not isinstance(mb, int) or not 0 < mb <= RSB_HARD_MAX_BYTES:
+        raise SystemExit(f"{RSB_OP}: max_bytes deve ser inteiro em 1..{RSB_HARD_MAX_BYTES}")
+    m, om = o.get("meta") or {}, o.get("orig_meta") or {}
+    for nm, mm in (("meta", m), ("orig_meta", om)):
+        if str(mm.get("mode", "")) != RSB_MODE:
+            raise SystemExit(f"{RSB_OP}: {nm}.mode deve ser {RSB_MODE}")
+        for k in ("uid", "gid"):
+            if isinstance(mm.get(k), bool) or not isinstance(mm.get(k), int) or not 0 <= mm[k] <= 65535:
+                raise SystemExit(f"{RSB_OP}: {nm}.{k} inteiro 0..65535 obrigatório")
+    if (m["uid"], m["gid"]) != (om["uid"], om["gid"]):
+        raise SystemExit(f"{RSB_OP}: uid/gid novos ({m['uid']}/{m['gid']}) diferem do original ({om['uid']}/{om['gid']})")
+    if str(o["selinux_label"]) != str(o["orig_selinux_label"]):
+        raise SystemExit(f"{RSB_OP}: rótulo SELinux novo difere do original")
+    orig = _resolve(str(o["orig_tree"]), root)
+    cand = [os.path.join(orig, path), os.path.join(orig, path[len("system/"):])]
+    of = next((c for c in cand if os.path.isfile(c)), None)
+    if of is None:
+        raise SystemExit(f"{RSB_OP}: original não encontrado na árvore de origem ({orig})")
+    _must_file(of, "original")
+    nf = _resolve(str(o["new_file"]), root)
+    _must_file(nf, "new_file")
+    with open(of, "rb") as fh:
+        odata = fh.read()
+    with open(nf, "rb") as fh:
+        ndata = fh.read()
+    if hashlib.sha256(odata).hexdigest() != src_sha:
+        raise SystemExit(f"{RSB_OP}: src_sha256 não confere com o arquivo da árvore de origem")
+    if hashlib.sha256(ndata).hexdigest() != new_sha:
+        raise SystemExit(f"{RSB_OP}: new_sha256 não confere com new_file")
+    if not 0 < len(ndata) <= mb:
+        raise SystemExit(f"{RSB_OP}: new_file com {len(ndata)} B excede max_bytes={mb}")
+    try:
+        oe, ne = parse_elf32_arm(odata), parse_elf32_arm(ndata)
+    except ElfError as ex:
+        raise SystemExit(f"{RSB_OP}: ELF inválido/recusado: {ex}")
+    if oe["interp"] != ne["interp"]:
+        raise SystemExit(f"{RSB_OP}: interpretador difere (orig={oe['interp']!r}, novo={ne['interp']!r})")
+    if oe["needed"] != ne["needed"]:
+        raise SystemExit(f"{RSB_OP}: DT_NEEDED difere (orig={oe['needed']}, novo={ne['needed']})")
+    mp = _resolve(str(o["evidence_manifest"]), root)
+    _must_file(mp, "evidence_manifest")
+    with open(mp, "rb") as fh:
+        mraw = fh.read()
+    msha = hashlib.sha256(mraw).hexdigest()
+    if msha != str(o["evidence_manifest_sha256"]).lower():
+        raise SystemExit(f"{RSB_OP}: SHA-256 do evidence_manifest diverge do declarado no plano")
+    try:
+        man = json.loads(mraw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as ex:
+        raise SystemExit(f"{RSB_OP}: evidence_manifest não é JSON válido: {ex}")
+    if not isinstance(man, dict) or isinstance(man.get("BT_PATCH_PROVEN"), bool) or man.get("BT_PATCH_PROVEN") != 1:
+        raise SystemExit(f"{RSB_OP}: evidence_manifest sem BT_PATCH_PROVEN: 1 (flag no plano não basta)")
+    ev = man.get("evidence")
+    if not isinstance(ev, list) or not ev or not all(isinstance(e, (str, dict)) and e for e in ev):
+        raise SystemExit(f"{RSB_OP}: evidence_manifest sem lista 'evidence' não vazia")
+    if str(man.get("new_sha256", "")).lower() != new_sha:
+        raise SystemExit(f"{RSB_OP}: evidence_manifest.new_sha256 não referencia o binário novo")
+    n = min(len(odata), len(ndata))
+    diff = sum(1 for a, b in zip(odata[:n], ndata[:n]) if a != b) + abs(len(odata) - len(ndata))
+    report = {"op": RSB_OP, "path": path, "src_sha256": src_sha, "new_sha256": new_sha, "size_before": len(odata), "size_after": len(ndata),
+              "size_diff": len(ndata) - len(odata), "bytes_differing": diff, "max_bytes": mb, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"],
+              "selinux_label": str(o["selinux_label"]), "elf": ne, "evidence_manifest": o["evidence_manifest"], "evidence_manifest_sha256": msha,
+              "evidence_count": len(ev), "applied_by_inject_sh": False}
+    return {"path": path[len("system/"):], "new_file": nf, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "report": report}
+
+
+def plan(recipe_path, root, work, optional=(), enable_replace_binary=False):
     with open(recipe_path, encoding="utf-8") as fh:
         d = json.load(fh)
     ops = d["operations"]
@@ -82,8 +283,11 @@ def plan(recipe_path, root, work, optional=()):
         raise SystemExit("uid/gid do APK devem ser 0 nesta receita")
     props, removes, files, skipped = [], [], [], []
     seen_keys = set()
+    rsb = [validate_replace_binary(o, ops, root, enable_replace_binary) for o in ops if o.get("op") == RSB_OP]
     for o in ops:
         k = o.get("op")
+        if k == RSB_OP:
+            continue                                   # já validada acima (falha fechada se desligada)
         if k not in SUPPORTED:
             raise SystemExit(f"operação não suportada por inject.sh: {k}")
         if k == "set_prop":
@@ -152,13 +356,20 @@ def plan(recipe_path, root, work, optional=()):
     with open(os.path.join(work, "files.tsv"), "w") as f:
         for p, s, mode, u, g in files:
             f.write(f"{p}\t{s}\t{mode}\t{u}\t{g}\n")
-    return {"props": props, "removes": removes, "files": files, "skipped_optional": skipped, "priv": bool(a.get("priv"))}
+    with open(os.path.join(work, "replace_binary.tsv"), "w") as f:      # vazio por padrão; inject.sh recusa se não estiver vazio (sem ADR)
+        for r in rsb:
+            f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\n")
+    if rsb:
+        with open(os.path.join(work, "replace_binary_report.json"), "w", encoding="utf-8") as f:
+            json.dump(rsb[0]["report"], f, indent=2, sort_keys=True)
+    return {"props": props, "removes": removes, "files": files, "skipped_optional": skipped, "priv": bool(a.get("priv")),
+            "replace_binary": rsb[0]["report"] if rsb else None}
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     opt = tuple(x for x in os.environ.get("INJECT_OPTIONAL", "").split(",") if x)
-    r = plan(sys.argv[1], sys.argv[2], sys.argv[3], opt)
+    r = plan(sys.argv[1], sys.argv[2], sys.argv[3], opt, os.environ.get("INJECT_ENABLE_REPLACE_BINARY") == "1")
     print(f"plano: {len(r['props'])} set_prop, {len(r['removes'])} remove_app(disable), {len(r['files'])} add_file; "
           f"opcionais ignorados: {r['skipped_optional'] or 'nenhum'}")
