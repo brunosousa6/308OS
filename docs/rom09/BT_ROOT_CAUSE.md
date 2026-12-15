@@ -127,3 +127,20 @@ Não deixar o celular abrir SPP quando o OBD está ligado; reiniciar a central; 
 
 ## 7. Reprodução do modelo
 `cd C:\308OS && python -m unittest tests.test_rom09_bt_spp_model` (18 testes; o arquivo é SIMULADO e só lê o binário nos testes `BinaryAnchorTests`, que são pulados se o firmware não estiver no repo).
+
+## 8. Verificação independente (sessão principal, 2026-12-15)
+
+Re-desmontado com capstone 5.0.7 direto do binário `3586625b…9b17`, sem os scripts do agente:
+
+| Afirmação | Faixa relida | Resultado |
+|---|---|---|
+| (a) `sub_104f0` fecha o 1º slot com `flag==1`; `spp_num` (r0) só vai ao log | 0x104f0..0x1056e | **confere**: testes em `[r3]`, `[r3,#0x24]`, `[r3,#0x48]`; `r0` só em `str r0,[sp]` (0x1051c) antes do log; `close` em 0x1053c e limpeza do slot em 0x1054e..0x10554 |
+| (b) busca por bdaddr em `inst+0x20` e retorno sem revincular | 0x6a4f8..0x6a52e | **confere**: `bl 0xa1258` (comparação) → log → `movs r0,#0` → saída, sem teste de estado nessa faixa |
+| (c) `ATST19` = buffer inicial; replay só se `G_MODE==0` | 0x6abf4..0x6ac28, 0xf6f00, 0xf6257 | **confere**: `ldrb r5,[r8]; cbnz` → grava `spp_num` no buffer e arma timer (`bl 0x3d154`); buffer `ff 00 07 00 "ATST19\r"`; `G_MODE` inicial `02`. Nenhum teste de `obdaddr` na faixa |
+| Laço `sleep` com slot pendente | 0xfe1e..0xfe32 | **confere o laço** (`spp==0xff && flag==1` → `blx 0xbb74` → volta). Ser infinito depende de nenhuma outra thread mudar o slot: **PROVAVEL** |
+| Patch 6.1 (30 bytes) | desmontagem dos bytes propostos | cabe em 0x104f6..0x10513; ramos só para 0x10514 (slot achado) e 0x10558 (nenhum); a cauda recarrega r1–r3 (0x10514..0x10518); `r0` preservado |
+
+Limitação do patch 6.1 que bloqueia R09-10: é **passe único**. Um slot pendente (`spp==0xff`) anterior ganha de um slot
+com `spp==spp_num` exato, e a queda do SPP do celular ainda fecha o socket pendente do OBD. Ainda falta varrer
+desvios externos para dentro de 0x104f6..0x10513. Conclusão: mecanismo **CONFIRMADO_EM_FONTE** (estático), modelo
+**SIMULADO**, campo **não reproduzido**, patch **não validado** → `BT_PENDENTE`.
