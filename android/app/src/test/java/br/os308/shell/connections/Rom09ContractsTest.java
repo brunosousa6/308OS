@@ -109,6 +109,8 @@ public class Rom09ContractsTest {
         assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.FM, Control.LOUDNESS));
         assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.ANDROID_AUTO_MEDIA, Control.BASS_BOOST));
         assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.LOCAL_PLAYER, Control.LIMITER));
+        assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.ANDROID_AUTO_MEDIA, Control.HPF_LPF_IF_PATH_SUPPORTED));
+        assertEquals(Status.UNAVAILABLE, c.get(Route.FM, Control.HPF_LPF_IF_PATH_SUPPORTED));
         for (Route r : Route.values()) for (Control k : Control.values())
             assertFalse(r + "/" + k, c.get(r, k).ordinal() > Status.AVAILABLE_UNVERIFIED.ordinal());
     }

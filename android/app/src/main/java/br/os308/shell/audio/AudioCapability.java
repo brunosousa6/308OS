@@ -10,6 +10,8 @@ import java.util.Map;
  * <p>Fatos usados: a central tem PT2313 (bass/treble/loudness/fader/balance, sem EQ de 32 bandas) controlado pelo
  * {@code com.nwd.setting.service} (SettingFeature tx 6, {@code arm_ctrl_ic=1}, {@code arm_ctrl_dsp=0}); o DSP do app só está no
  * caminho do player local e da mídia do Android Auto (SourceStatus); FM e Bluetooth passam pela rota da NWD.
+ * O ajuste nativo é UM só, global (sem perfil por fonte: docs/rom09/AUDIO_SOURCE_CAPABILITIES.md); as linhas por rota dizem
+ * onde ele é audível, não que exista um valor por fonte.
  */
 public final class AudioCapability {
     /** Rota de áudio (contrato: FM, BT_A2DP, ANDROID_AUTO_MEDIA, LOCAL_PLAYER, PHONE_SCO). */
@@ -54,7 +56,7 @@ public final class AudioCapability {
         }
         for (Route r : new Route[]{Route.ANDROID_AUTO_MEDIA, Route.LOCAL_PLAYER}) {
             for (Control c : Control.values()) {
-                if (!c.nativeControl && c != Control.HPF_LPF_IF_PATH_SUPPORTED) a.m.get(r).put(c, Status.AVAILABLE_UNVERIFIED);
+                if (!c.nativeControl) a.m.get(r).put(c, Status.AVAILABLE_UNVERIFIED); // HPF existe no DspConfig (20..400 Hz)
             }
         }
         return a;
