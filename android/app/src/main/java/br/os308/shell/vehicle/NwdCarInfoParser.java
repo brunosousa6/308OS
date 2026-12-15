@@ -211,13 +211,27 @@ public final class NwdCarInfoParser {
     /** O campo i é inicializado com -1 pelo construtor (sentinela inequívoca)? */
     public static boolean hasMinusOneSentinel(int i) { return CTOR_INIT[i]; }
 
-    /** Lê um CarInfo completo (já após a marca "não-nulo" do tipo composto). */
-    public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs) {
+    /**
+     * CanAllInOne v.26.10.30A_3.0[2400] (instalado pelo usuário na central em 2026-12-15, jadx sdk/data/CarInfo.writeToParcel):
+     * MESMA sequência com UM campo a mais, {@code B:mEngineOil}, entre {@code mCurrentMachineOil} e {@code mMileageUnit}
+     * (143 campos). O valor é lido e descartado; {@code raw} segue indexado por {@link #FIELDS}.
+     */
+    static final String ENGINE_OIL_BEFORE = "mMileageUnit";
+
+    /** Lê um CarInfo no layout v26.01 (142 campos). */
+    public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs) { return parse(r, receivedAtMs, false); }
+
+    /**
+     * Lê um CarInfo completo (já após a marca "não-nulo" do tipo composto).
+     * @param withEngineOil layout v26.10 (143 campos, com {@code mEngineOil}); a sobra exata de bytes decide qual layout vale.
+     */
+    public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs, boolean withEngineOil) {
         NwdCarInfo c = new NwdCarInfo();
         c.receivedAtMs = receivedAtMs;
         Object[] raw = new Object[FIELDS.length];
         for (int i = 0; i < FIELDS.length; i++) {
             String name = FIELDS[i].substring(2);
+            if (withEngineOil && name.equals(ENGINE_OIL_BEFORE)) r.readByte();   // mEngineOil (v26.10): descartado
             switch (FIELDS[i].charAt(0)) {
                 case 'I': {
                     int v = r.readInt();
@@ -277,7 +291,7 @@ public final class NwdCarInfoParser {
                 default: throw new NwdParseException("tipo de campo desconhecido: " + FIELDS[i]);
             }
         }
-        if (r.remaining() != 0) throw new NwdParseException("layout incompatível: sobraram " + r.remaining() + " bytes após " + FIELDS.length + " campos");
+        if (r.remaining() != 0) throw new NwdParseException("layout incompatível: sobraram " + r.remaining() + " bytes após " + (FIELDS.length + (withEngineOil ? 1 : 0)) + " campos");
         c.raw = raw;
         return c;
     }

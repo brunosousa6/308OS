@@ -53,6 +53,39 @@ public class NwdCarMergerTest {
         return s;
     }
 
+    /** Layout CanAllInOne v26.10.30A: mesmo Parcel com B:mEngineOil antes de mMileageUnit (143 campos). */
+    static Seq parcelV2610(Map<String, Object> v, byte engineOil) {
+        Seq s = new Seq();
+        for (int i = 0; i < NwdCarInfoParser.fieldCount(); i++) {
+            String spec = NwdCarInfoParser.fieldSpec(i);
+            char t = spec.charAt(0);
+            String name = spec.substring(2);
+            if (name.equals("mMileageUnit")) s.add('B', Byte.valueOf(engineOil));
+            Object val = v.get(name);
+            if (val == null) {
+                boolean m1 = NwdCarInfoParser.hasMinusOneSentinel(i);
+                val = t == 'I' ? (Object) Integer.valueOf(m1 ? -1 : 0)
+                        : t == 'F' ? (Object) Float.valueOf(m1 ? -1f : 0f)
+                        : t == 'B' ? (Object) Byte.valueOf((byte) (m1 ? -1 : 0)) : null;
+            }
+            s.add(t, val);
+        }
+        return s;
+    }
+
+    @Test public void layoutV2610ComEngineOilSoFechaNoParserNovo() {
+        Map<String, Object> v = map("mTRIPAMile", 14.0f, "mDrivingMile", 127650, "mstrOuttemp", "24", "mMileageUnit", (byte) 1);
+        NwdCarInfo c = NwdCarInfoParser.parse(parcelV2610(v, (byte) 7), 1L, true);
+        assertEquals(14.0f, c.tripAMile, 0f);
+        assertEquals(127650, c.drivingMile);
+        assertEquals((byte) 1, c.raw[NwdCarInfoParser.indexOf("mMileageUnit")]);
+        try { NwdCarInfoParser.parse(parcelV2610(v, (byte) 7), 1L, false); fail("v26.10 no layout antigo deveria falhar"); }
+        catch (NwdParseException e) { /* esperado */ }
+        try { NwdCarInfoParser.parse(parcel(v), 1L, true); fail("v26.01 no layout novo deveria falhar"); }
+        catch (NwdParseException e) { /* esperado */ }
+        assertEquals(14.0f, NwdCarInfoParser.parse(parcel(v), 1L, false).tripAMile, 0f);
+    }
+
     static Map<String, Object> map(Object... kv) {
         Map<String, Object> m = new HashMap<>();
         for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);

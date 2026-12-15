@@ -384,7 +384,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
                     if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo nulo");
                 } else {
                     try {
-                        NwdCarInfo c = NwdCarInfoParser.parse(new ParcelReader(data), mono);   // validade: relógio monotônico
+                        NwdCarInfo c = parseEitherLayout(data, mono);   // validade: relógio monotônico
                         c.receivedWallMs = now;
                         if (CanLatencyProbe.on || Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "carinfo " + c.summary());   // CAN-01: mesmo flag
                         sink.onCarInfo(c);
@@ -434,6 +434,20 @@ public final class NwdCanBinderLink implements NwdCanLink {
             receiver.receive(uid, frame, System.currentTimeMillis());
             if ((flags & IBinder.FLAG_ONEWAY) == 0) reply.writeNoException();
             return true;
+        }
+    }
+
+    /**
+     * Tenta o layout v26.10 (com mEngineOil) e, se não fechar exatamente, o v26.01. Um campo de diferença = 4 bytes, então
+     * no máximo um dos dois termina sem sobra. Erro do segundo é o que sobe (mensagem do layout antigo, como antes).
+     */
+    private static NwdCarInfo parseEitherLayout(Parcel data, long mono) {
+        int start = data.dataPosition();
+        try {
+            return NwdCarInfoParser.parse(new ParcelReader(data), mono, true);
+        } catch (RuntimeException first) {
+            data.setDataPosition(start);
+            return NwdCarInfoParser.parse(new ParcelReader(data), mono, false);
         }
     }
 
