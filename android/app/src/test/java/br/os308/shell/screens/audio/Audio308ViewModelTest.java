@@ -86,7 +86,7 @@ public class Audio308ViewModelTest {
         assertTrue(m.bypass);
         PresetPlan p = Audio308ViewModel.planPreset(Audio308Presets.EQUILIBRADO, m, 14, cur(0, 3, 3, 0), null, DspConfig.defaults(), null);
         assertFalse(p.message, p.message.contains("DSP digital aplicado"));
-        assertTrue(p.message, p.message.contains("sem efeito agora (bypass)"));
+        assertTrue(p.message, p.message.contains("configurado, sem efeito (bypass)"));
         Inputs ok = in(player());
         assertFalse(Audio308ViewModel.build(ok).bypass);
         PresetPlan q = Audio308ViewModel.planPreset(Audio308Presets.EQUILIBRADO, Audio308ViewModel.build(ok), 14, cur(0, 3, 3, 0), null, DspConfig.defaults(), null);
@@ -177,7 +177,7 @@ public class Audio308ViewModelTest {
         assertEquals(Seal.REFLECTED, Audio308ViewModel.build(i).control(Id.TREBLE).seal);
         i.proof.put(Id.TREBLE, Status.EFFECT_CONFIRMED_BY_USER);
         assertEquals(Seal.CONFIRMED, Audio308ViewModel.build(i).control(Id.TREBLE).seal);
-        assertEquals("você marcou como ouvido", Seal.CONFIRMED.text);
+        assertEquals("marcado pelo usuário (não é prova física)", Seal.CONFIRMED.text);
         assertEquals("valor refletido", Seal.REFLECTED.text);
         assertEquals("efeito sem teste", Seal.UNTESTED.text);
         assertEquals("não suportado", Seal.UNSUPPORTED.text);

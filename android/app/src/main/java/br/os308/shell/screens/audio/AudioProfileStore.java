@@ -188,7 +188,49 @@ public final class AudioProfileStore {
     // ---- armazenamento: "f=1;ver=N;h=<hash12>|<payload>"
 
     private int nextVersion(String key) {
-        try { return Integer.parseInt(st.get(key)) + 1; } catch (RuntimeException e) { return 1; }
+        int base = 0;
+        try { base = Integer.parseInt(st.get(key)); } catch (RuntimeException e) { base = 0; }
+        // AU02: um registro gravado cujo contador não chegou a ser atualizado (morte do processo) não pode ser reaproveitado
+        Record<?> cur = key.equals(K_NATIVE_VER) ? loadNative() : key.equals(K_DSP_VER) ? loadDsp() : null;
+        if (cur != null && cur.version > base) base = cur.version;
+        return base + 1;
+    }
+
+    /** Versão que a PRÓXIMA gravação nativa receberá (para o diário AU02). */
+    public int nextNativeVersion() { return nextVersion(K_NATIVE_VER); }
+
+    /** Versão que a PRÓXIMA gravação do DSP receberá. */
+    public int nextDspVersion() { return nextVersion(K_DSP_VER); }
+
+    /**
+     * Desfaz a gravação nativa de versão {@code ver} (AU02): se a atual é essa, volta a anterior (ou apaga se não havia) e acerta o
+     * contador. Idempotente: se a atual já não é essa versão, não faz nada.
+     */
+    public boolean rollbackNative(int ver) { return rollback(K_NATIVE, K_NATIVE_PREV, K_NATIVE_VER, ver); }
+
+    public boolean rollbackDsp(int ver) { return rollback(K_DSP, K_DSP_PREV, K_DSP_VER, ver); }
+
+    private boolean rollback(String cur, String prev, String verKey, int ver) {
+        String[] c = unwrap(st.get(cur));
+        if (c == null || Integer.parseInt(c[0]) != ver) return false;
+        String[] p = unwrap(st.get(prev));
+        if (p == null) {
+            st.remove(cur);
+            st.remove(verKey);
+            return true;
+        }
+        if (!st.put(cur, st.get(prev))) return false;
+        st.put(verKey, p[0]);
+        st.remove(prev);
+        return true;
+    }
+
+    /** Mesmos valores nos campos que o 308 Audio guarda no perfil nativo (ignora hora). */
+    public static boolean sameNative(NwdEqBaseline a, NwdEqBaseline b) {
+        if (a == null || b == null) return a == b;
+        return java.util.Objects.equals(a.eq, b.eq) && java.util.Objects.equals(a.treble, b.treble) && java.util.Objects.equals(a.bass, b.bass)
+                && java.util.Objects.equals(a.fader, b.fader) && java.util.Objects.equals(a.balance, b.balance)
+                && java.util.Objects.equals(a.loudness, b.loudness);
     }
 
     private boolean write(String cur, String prev, String payload, int ver) {

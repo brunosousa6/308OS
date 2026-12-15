@@ -422,16 +422,42 @@ public final class NativeAudioStateRepository {
      * e falha de gravação. Limpa a confirmação de efeito (outro instantâneo).
      * @return null se gravou; senão o motivo.
      */
-    public String capture() {
-        NwdEqBaseline cur = reader.baseline();
+    public String capture() { return capture(reader.baseline()); }
+
+    /**
+     * Como {@link #capture()}, mas grava EXATAMENTE a leitura {@code cur} que o chamador já validou (AU02: sem segunda leitura, logo
+     * sem corrida entre o que a tela salvou e o que o boot restaura) e confere, relendo o arquivo, que os valores gravados são os de
+     * {@code cur}. @return null se gravou e releu igual; senão o motivo.
+     */
+    public String capture(NwdEqBaseline cur) {
         if (cur == null || cur.isEmpty()) return "a NWD não publica o ajuste atual (leitura vazia); nada capturado";
         String sig = signatureBlock(cur);                                // guarda sobre a MESMA leitura que será gravada (sem corrida)
         if (sig != null) return sig;
         if (!mineStore.save(record(cur, clock.now()))) return "não foi possível gravar o perfil";
-        if (loadSaved(mineStore) == null) return "o perfil gravado não pôde ser relido";
+        NwdEqBaseline.Saved back = loadSaved(mineStore);
+        if (back == null) return "o perfil gravado não pôde ser relido";
+        if (!sameValues(back.baseline, cur)) return "o perfil relido difere do gravado";
         effectStore.clear();
         return null;
     }
+
+    /** Registro cru do "Meu som" (null = nenhum); para o diário de gravação AU02 poder devolver o perfil anterior. */
+    public String profileRecord() { return mineStore.load(); }
+
+    /** Devolve o registro cru anterior ({@code null} = sem perfil). Só para reverter uma gravação não concluída; não toca atestado. */
+    public boolean restoreProfileRecord(String raw) {
+        if (raw == null) { mineStore.clear(); return mineStore.load() == null; }
+        return mineStore.save(raw) && raw.equals(mineStore.load());
+    }
+
+    /** Hash (SHA-256 hex) dos valores do "Meu som" gravado; "" se não há perfil utilizável. */
+    public String profileHash() {
+        NwdEqBaseline.Saved m = loadSaved(mineStore);
+        return m == null ? "" : profileHash(m.baseline, build);
+    }
+
+    /** Hash canônico de um perfil (mesma função do atestado). */
+    public String hashOf(NwdEqBaseline b) { return profileHash(b, build); }
 
     // ---- aplicação
 

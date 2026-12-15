@@ -456,6 +456,65 @@ public final class NwdMediaControl {
     /** Serviço de ajustes da NWD conectado agora (nenhuma transação; não o inicia). NUNCA chamar na main. */
     public boolean settingServiceRunning() { return link.settingServiceRunning(); }
 
+    // ---- leitura do ajuste ATIVO (SettingFeature.getAudioParam, tx 7; SOMENTE leitura)
+
+    /**
+     * Enquanto {@code false}, a leitura tx 7 NUNCA chega ao Binder, mesmo que o guarda a libere: {@link NwdMediaBinderLink#call} ainda
+     * não lê o int de resposta do SettingFeature (devolveria 0 como se fosse valor). Virar para {@code true} só junto do patch de
+     * guarda + link do ADR da leitura tx 7 (ver relatório AU03). Falha fechada.
+     */
+    private static final boolean LINK_READS_SETTING_INT = false;
+
+    public interface ActiveReadListener { void onActive(NativeAudioActiveRead.Result r); }
+
+    /** Lê o ajuste ativo (tx 7) em fundo e responde na main. Sem canal liberado: resultado "ativo não confirmado" (nunca escreve Settings). */
+    public void readActiveAudio(final ActiveReadListener l) {
+        exec.execute(new Runnable() {
+            @Override public void run() {
+                NativeAudioActiveRead.Result r;
+                try {
+                    r = readActiveAudioBlocking();
+                } catch (RuntimeException e) {
+                    r = NativeAudioActiveRead.Result.unconfirmed(e.getClass().getSimpleName());
+                }
+                final NativeAudioActiveRead.Result fr = r;
+                main.post(new Runnable() {
+                    @Override public void run() { l.onActive(fr); }
+                });
+            }
+        });
+    }
+
+    /** Uma rodada tx 7 pela allowlist {@link NativeAudioActiveRead#ALLOWED}. NUNCA chamar na main. */
+    public NativeAudioActiveRead.Result readActiveAudioBlocking() {
+        return NativeAudioActiveRead.readAll(new NativeAudioActiveRead.Port() {
+            @Override public NativeAudioActiveRead.Reading read(int type) { return getAudioParam(type); }
+
+            @Override public long now() { return SystemClock.elapsedRealtime(); }
+        });
+    }
+
+    /** Uma leitura tipada (allowlist 0/1/2/5/12/13/17), pelo MESMO guarda e link. NUNCA chamar na main. */
+    public NativeAudioActiveRead.Reading getAudioParam(int type) {
+        if (!NativeAudioActiveRead.allowed(type)) {
+            return NativeAudioActiveRead.Reading.fail(type, NativeAudioActiveRead.Status.NOT_ALLOWED, "tipo " + type + " fora da lista de leitura");
+        }
+        try {
+            NwdMediaGuard.Verdict v = guard.check(NwdMediaGuard.Command.binder(NwdMediaGuard.DESC_SETTING, 7, type), readSnapshot(), SystemClock.elapsedRealtime());
+            if (!v.allowed) {
+                return NativeAudioActiveRead.Reading.fail(type, NativeAudioActiveRead.Status.GUARD_REFUSED, v.code == NwdMediaGuard.Code.NOT_ALLOWED ? "tx 7 fechada (ADR)" : v.reason);
+            }
+            if (!LINK_READS_SETTING_INT) {
+                return NativeAudioActiveRead.Reading.fail(type, NativeAudioActiveRead.Status.UNAVAILABLE, "tx 7 sem leitura (ADR)");
+            }
+            NwdMediaBinderLink.Result r = link.call(v);
+            if (!r.ok) return NativeAudioActiveRead.Reading.fail(type, NativeAudioActiveRead.Status.UNAVAILABLE, r.error);
+            return NativeAudioActiveRead.Reading.ok(type, r.number);
+        } catch (RuntimeException e) {
+            return NativeAudioActiveRead.Reading.fail(type, NativeAudioActiveRead.Status.ERROR, e.getClass().getSimpleName());
+        }
+    }
+
     private NwdMediaOutcome eqSend(final NwdMediaGuard.Command c, final boolean boot) {
         long now = SystemClock.elapsedRealtime();
         if (c == null || c.kind != NwdMediaGuard.Kind.BINDER || !NwdMediaGuard.DESC_SETTING.equals(c.target) || c.tx != 6) {

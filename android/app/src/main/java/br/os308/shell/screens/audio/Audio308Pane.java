@@ -25,6 +25,7 @@ import br.os308.shell.audio.DspSettings;
 import br.os308.shell.core.Ui;
 import br.os308.shell.media.CallStateHub;
 import br.os308.shell.media.MediaHub;
+import br.os308.shell.media.NativeAudioActiveRead;
 import br.os308.shell.media.NativeAudioStateRepository;
 import br.os308.shell.media.NwdEqBaseline;
 import br.os308.shell.media.NwdMediaControl;
@@ -91,8 +92,19 @@ public final class Audio308Pane {
     private int toneMax = -1, bfMax = -1;
     private String lastModelKey = "";
     private int profileVersion;
+    /** Snapshot COMPLETO (preset, tons, grave pesado, fader, balanço, loudness) tirado na PRIMEIRA mudança da sessão; só o Desfazer concluído o apaga. */
     private NwdEqBaseline undoNative;
     private DspConfig undoDsp;
+    /** A sessão mandou preset 0 cru: a memória dos tons mudou sem o Settings mostrar (o Desfazer reescreve os tons). */
+    private boolean tonesTainted;
+    private boolean undoing;
+    private final AudioProfileStore.Storage storage;
+    private SaveProfileCoordinator coord;
+    /** Última leitura ativa (tx 7); null = nunca consultada. */
+    private NativeAudioActiveRead.Result activeRead;
+    private NwdEqBaseline recordedNative;
+    private NativeAudioActiveRead.Result noteActive;
+    private NwdEqBaseline noteRecorded;
 
     // ---- views
     private LinearLayout root, nativeBox, dspBox;
@@ -129,11 +141,12 @@ public final class Audio308Pane {
         this.nav = nav;
         this.dsp = DspSettings.get(host);
         final SharedPreferences sp = host.getSharedPreferences("308os_audio_profiles", android.content.Context.MODE_PRIVATE);
-        this.store = new AudioProfileStore(new AudioProfileStore.Storage() {
+        this.storage = new AudioProfileStore.Storage() {
             @Override public String get(String k) { return sp.getString(k, null); }
             @Override public boolean put(String k, String v) { return sp.edit().putString(k, v).commit(); }
-            @Override public void remove(String k) { sp.edit().remove(k).apply(); }
-        }, Build.FINGERPRINT);
+            @Override public void remove(String k) { sp.edit().remove(k).commit(); }
+        };
+        this.store = new AudioProfileStore(storage, Build.FINGERPRINT);
         inputs.caps = AudioCapability.defaults();
     }
 
@@ -243,7 +256,7 @@ public final class Audio308Pane {
         faderRow = new LinearLayout(ui.ctx());
         faderRow.setOrientation(LinearLayout.HORIZONTAL);
         nativeBox.addView(faderRow, ui.margins(Ui.vweight(1), 0, 4, 0, 0));
-        noteText = ui.text(Audio308ViewModel.NATIVE_IS_GLOBAL + " Médios: não ofertado (sem prova de hardware).", 13, ui.p.textDim, false);
+        noteText = ui.text(Audio308Texts.NATIVE_NOTE, 13, ui.p.textDim, false);
         noteText.setMaxLines(3);
         noteText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nativeBox.addView(noteText, ui.margins(ui.matchW(), 0, 2, 0, 0));
@@ -336,11 +349,25 @@ public final class Audio308Pane {
         control = MediaHub.get(host).control();
         dsp.addListener(dspListener);
         CallStateHub.shared().addListener(callListener);
+        coord = control == null ? null : new SaveProfileCoordinator(store, storage, SaveProfileCoordinator.bootOf(control.nativeAudio()));
         readState();                       // só o cache (sem I/O); vencido = bloqueado até a leitura de fundo chegar
         rebuildNative();
         paint();
         refreshAsync(true);
-        reloadEffectProof();
+        reloadEffectProof();               // também resolve uma gravação interrompida (AU02) antes de mostrar o perfil
+        refreshActive();
+    }
+
+    /** Leitura ativa (tx 7, SOMENTE leitura) em fundo; sem canal liberado o resultado é "ativo não confirmado" com o motivo. */
+    private void refreshActive() {
+        final NwdMediaControl c = control;
+        if (c == null) return;
+        c.readActiveAudio(new NwdMediaControl.ActiveReadListener() {
+            @Override public void onActive(NativeAudioActiveRead.Result r) {
+                activeRead = r;
+                if (shown) paint();
+            }
+        });
     }
 
     public void onHide() {
@@ -456,9 +483,11 @@ public final class Audio308Pane {
         bg.execute(new Runnable() {
             @Override public void run() {
                 final Map<String, Integer> c = store.confirmedValues();
-                AudioProfileStore.Record<NwdEqBaseline> r = store.loadNative();
+                final SaveProfileCoordinator co = coord;
+                AudioProfileStore.Record<NwdEqBaseline> r = co == null ? store.loadNative() : co.shownNative();   // shownNative() recupera antes
                 final int ver = r == null ? 0 : r.version;
-                main.post(new Runnable() { @Override public void run() { effect = c; profileVersion = ver; if (shown) paint(); } });
+                final NwdEqBaseline rec = r == null ? null : r.value;
+                main.post(new Runnable() { @Override public void run() { effect = c; profileVersion = ver; recordedNative = rec; if (shown) paint(); } });
             }
         });
     }
@@ -543,7 +572,12 @@ public final class Audio308Pane {
         bbValue.setAlpha(bb.enabled ? 1f : 0.5f);
         float pa = blocked && !bb.enabled ? 0.5f : 1f;       // preset sem nativo nem DSP liberados não faz nada agora
         for (int i = 0; i < presetBtn.length; i++) presetBtn[i].setAlpha(i == 0 && profileVersion == 0 ? 0.5f : pa);
-        undoBtn.setAlpha(undoNative != null || undoDsp != null ? 1f : 0.5f);
+        undoBtn.setAlpha((undoNative != null || undoDsp != null) && !undoing ? 1f : 0.5f);
+        if (noteActive != activeRead || noteRecorded != recordedNative) {      // só recompõe o texto quando a leitura mudou (nada por quadro)
+            noteActive = activeRead;
+            noteRecorded = recordedNative;
+            Ui.setTextIfChanged(noteText, Audio308Texts.NATIVE_NOTE + " " + NativeAudioActiveRead.summary(activeRead, recordedNative));
+        }
         restoreBtn.setAlpha(profileVersion > 0 && pa == 1f ? 1f : 0.5f);
     }
 
@@ -683,6 +717,7 @@ public final class Audio308Pane {
 
     /** Enfileira um ajuste nativo se o gate liberar; senão volta o controle ao valor lido e diz o motivo. */
     private boolean trySend(Id id, int type, int value) {
+        if (undoing) { say("Desfazer em andamento: aguarde terminar para ajustar."); syncControls(); return false; }
         Audio308ViewModel.Model m = freshModel();
         ControlView cv = m.control(id);
         if (!cv.enabled) {
@@ -691,9 +726,22 @@ public final class Audio308Pane {
             paint();
             return false;
         }
+        captureUndo();
         queue.put(type, value);
         if (!sending) { sending = true; main.post(sendNext); }
         return true;
+    }
+
+    /**
+     * Snapshot COMPLETO para o Desfazer, tirado UMA vez na primeira mudança da sessão (preset, tons, grave pesado, fader, balanço,
+     * loudness; nunca sobrescrito até um Desfazer concluído). Só com leitura fresca; sem ela a mudança segue sem snapshot novo.
+     */
+    private void captureUndo() {
+        if (undoNative == null && rAt >= 0 && SystemClock.elapsedRealtime() - rAt <= STATE_TTL_MS) undoNative = AudioUndoPlanner.copy(cur);
+    }
+
+    private void captureUndoDsp() {
+        if (undoDsp == null) undoDsp = dsp.config();
     }
 
     /** Envio bruto para as ferramentas de recuperação (preset da central); mesmo gate e mesmo caminho. */
@@ -703,8 +751,11 @@ public final class Audio308Pane {
         if (!allowed) { say("Tipo " + type + " não é enviado pelo 308 Audio: nada enviado."); return false; }
         Id id = Audio308ViewModel.idOfType(type);
         if (id != null) return trySend(id, type, value);
+        if (undoing) { say("Desfazer em andamento: aguarde terminar para ajustar."); return false; }
         Audio308ViewModel.Model m = freshModel();
         if (m.nativeBlock != null) { say("Não enviado: ajuste " + m.nativeBlock + "."); return false; }
+        captureUndo();
+        if (type == 5 && value == 0) tonesTainted = true;     // 5=0 recarrega os tons padrão na memória sem o Settings mostrar
         queue.put(type, value);
         if (!sending) { sending = true; main.post(sendNext); }
         return true;
@@ -761,13 +812,14 @@ public final class Audio308Pane {
     // ================= presets / perfil =================
 
     private void applyPreset(final String name) {
+        if (undoing) { say("Desfazer em andamento: aguarde terminar para aplicar um preset."); return; }
         final Audio308ViewModel.Model m = freshModel();
-        final AudioProfileStore.Record<NwdEqBaseline> nat = store.loadNative();
+        final AudioProfileStore.Record<NwdEqBaseline> nat = store.loadNative();   // só leitura: a recuperação (AU02) roda apenas no executor de fundo
         final AudioProfileStore.Record<DspConfig> dr = store.loadDsp();
         Audio308ViewModel.PresetPlan p = Audio308ViewModel.planPreset(name, m, toneMax, cur, nat == null ? null : nat.value, dsp.config(), dr == null ? null : dr.value);
         if (p.nothingToDo) { say(name + ": " + p.message); paint(); return; }
-        undoNative = AudioProfileStore.nativeOf(cur);
-        undoDsp = dsp.config();
+        captureUndo();                       // snapshot da sessão: não é sobrescrito por um segundo preset
+        captureUndoDsp();
         for (int[] s : p.nativeSends) {
             Id id = Audio308ViewModel.idOfType(s[0]);
             if (id != null) trySend(id, s[0], s[1]);
@@ -785,57 +837,147 @@ public final class Audio308Pane {
         paint();
     }
 
+    /**
+     * Desfazer (AU01): leva a central de volta ao snapshot COMPLETO da primeira mudança da sessão, em bg, UM envio por vez na ordem de
+     * {@link AudioUndoPlanner} (tons, grave pesado, fader, balanço, loudness e o preset por último), reavaliando chamada/ré antes de
+     * cada envio, e confere a leitura de volta. Falha em qualquer parte = resultado PARCIAL/FALHOU com o detalhe, nunca sucesso total.
+     */
     private void undo() {
+        if (undoing) { say("Desfazer já em andamento."); return; }
         if (undoNative == null && undoDsp == null) { say("Nada para desfazer nesta sessão."); return; }
-        Audio308ViewModel.Model m = freshModel();
-        StringBuilder msg = new StringBuilder("Desfazer: ");
-        if (undoNative != null) {
-            if (m.nativeBlock != null) msg.append("nativo não alterado (ajuste ").append(m.nativeBlock).append("). ");
-            else {
-                if (undoNative.bass != null) trySend(Id.BASS, 2, undoNative.bass.intValue());
-                if (undoNative.treble != null) trySend(Id.TREBLE, 0, undoNative.treble.intValue());
-                if (undoNative.fader != null) trySend(Id.FADER, 12, undoNative.fader.intValue());
-                if (undoNative.balance != null) trySend(Id.BALANCE, 13, undoNative.balance.intValue());
-                msg.append("nativo reenviado. ");
-                undoNative = null;
+        if (sending || !queue.isEmpty()) { say("Aguarde o ajuste em curso terminar e toque em Desfazer de novo."); return; }
+        final NwdMediaControl ctl = control;
+        if (ctl == null) { say(BootSignatureGuard.UNREAD_MESSAGE); return; }
+        final NwdEqBaseline snapN = undoNative;
+        final DspConfig snapD = undoDsp;
+        final boolean tainted = tonesTainted;
+        undoing = true;
+        queue.clear();
+        say("Desfazendo: restaurando o som do início da sessão...");
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                final AudioUndoRunner.Result r = AudioUndoRunner.run(new AudioUndoRunner.Port() {
+                    @Override public String gate() { return undoGate(ctl); }
+
+                    @Override public NativeAudioStateRepository.SendResult send(int type, int value) {
+                        NwdMediaOutcome o = ctl.eqSendAndWait(NwdMediaGuard.Command.eqSetAudioParam(type, value));
+                        boolean ok = o.state == NwdMediaOutcome.State.SENT;
+                        return new NativeAudioStateRepository.SendResult(ok, o.state == NwdMediaOutcome.State.FAILED, ok ? o.label : o.detail);
+                    }
+
+                    @Override public NwdEqBaseline read() {
+                        try { return ctl.readBaseline(); } catch (RuntimeException e) { return null; }
+                    }
+
+                    @Override public void sleep(long ms) {
+                        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    }
+
+                    @Override public NativeAudioActiveRead.Result active() {
+                        try { return ctl.readActiveAudioBlocking(); } catch (RuntimeException e) { return NativeAudioActiveRead.Result.unconfirmed(e.getClass().getSimpleName()); }
+                    }
+
+                    @Override public String restoreDsp() { return snapD == null ? null : undoRestoreDsp(snapD); }
+                }, snapN, snapD != null, tainted);
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        undoing = false;
+                        if (r.level == AudioUndoRunner.Level.COMPLETE || r.level == AudioUndoRunner.Level.NOTHING) {
+                            undoNative = null;
+                            undoDsp = null;
+                            tonesTainted = false;
+                        }
+                        activeRead = null;
+                        if (!shown) return;
+                        say(r.message);
+                        refreshAsync(true);
+                        refreshActive();
+                        paint();
+                    }
+                });
             }
-        }
-        if (undoDsp != null) {
-            if (m.control(Id.BASS_BOOST).enabled) { dsp.save(undoDsp); undoDsp = null; msg.append("DSP restaurado."); }
-            else msg.append("DSP não alterado (").append(m.control(Id.BASS_BOOST).reason).append(").");
-        }
-        say(msg.toString());
-        paint();
+        });
     }
 
-    /** Salva o ajuste atual como "Meu Som" (nativo e DSP separados). A leitura é NOVA e feita em fundo; recusa a assinatura do reset e leitura ausente. */
+    /** Bloqueio (chamada/ré/central) avaliado na main com leitura NOVA, antes de cada envio do Desfazer; sem resposta = bloqueado. */
+    private String undoGate(final NwdMediaControl ctl) {
+        final NwdMediaGuard.Snapshot s;
+        final NwdEqBaseline b;
+        try {
+            s = ctl.readSnapshot();
+            b = ctl.readBaseline();
+        } catch (RuntimeException e) {
+            return "bloqueado: estado da central não lido";
+        }
+        return onMain(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                rSnap = s;
+                rCur = b;
+                rAt = SystemClock.elapsedRealtime();
+                return freshModel().nativeBlock;
+            }
+        }, "bloqueado: a tela não respondeu");
+    }
+
+    /** Restaura o DSP local na main (DspSettings.save) e confere pelo JSON; null = ok. */
+    private String undoRestoreDsp(final DspConfig snap) {
+        return onMain(new java.util.concurrent.Callable<String>() {
+            @Override public String call() {
+                ControlView bb = freshModel().control(Id.BASS_BOOST);
+                if (!bb.enabled) return bb.reason == null ? "DSP fora do caminho agora" : bb.reason;
+                dsp.save(snap);
+                return dsp.config().toJson().equals(snap.toJson()) ? null : "a configuração do DSP lida não confere com a restaurada";
+            }
+        }, "a tela não respondeu");
+    }
+
+    /** Executa na main e espera (no máximo 2 s); a thread de fundo nunca toca a UI diretamente. */
+    private String onMain(java.util.concurrent.Callable<String> c, String timeoutMsg) {
+        java.util.concurrent.FutureTask<String> f = new java.util.concurrent.FutureTask<>(c);
+        main.post(f);
+        try {
+            return f.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return timeoutMsg;
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return timeoutMsg;
+        }
+    }
+
+    /**
+     * Salva o ajuste atual como "Meu Som" (AU02): uma operação única e versionada ({@link SaveProfileCoordinator}) que grava o perfil
+     * mostrado e o perfil do boot com diário recuperável. A leitura é NOVA e feita em fundo; recusa a assinatura do reset, leitura
+     * ausente e central em preset (graves/agudos lidos seriam só memória).
+     */
     private void saveProfile() {
         if (saving) return;
         final NwdMediaControl ctl = control;
-        if (ctl == null) { say(BootSignatureGuard.UNREAD_MESSAGE); return; }
+        final SaveProfileCoordinator co = coord;
+        if (ctl == null || co == null) { say(BootSignatureGuard.UNREAD_MESSAGE); return; }
         saving = true;
         final DspConfig d = dsp.config();
-        final NativeAudioStateRepository repo = ctl.nativeAudio();
         bg.execute(new Runnable() {
             @Override public void run() {
-                final NwdEqBaseline now = AudioProfileStore.nativeOf(ctl.readBaseline());
+                final NwdEqBaseline live = ctl.readBaseline();
+                final NwdEqBaseline now = AudioProfileStore.nativeOf(live);
                 final String guard = BootSignatureGuard.rejectReason(now);
                 final String presetMsg = guard == null && now.eq != null && now.eq.intValue() != 0
                         ? "Não salvo: a central está no preset " + now.eq + " (graves/agudos lidos são só memória). Mexa em Graves/Agudos ou toque em um preset do 308 Audio e salve de novo."
                         : null;
-                final AudioProfileStore.Result n = guard == null && presetMsg == null ? store.saveNative(now, System.currentTimeMillis()) : null;
-                final AudioProfileStore.Result s = n != null && n.ok ? store.saveDsp(d, System.currentTimeMillis()) : null;
-                final String why = n != null && n.ok ? repo.capture() : "não gravado";
+                final SaveProfileCoordinator.Outcome o = guard == null && presetMsg == null ? co.save(live, d, System.currentTimeMillis()) : null;
+                final String consistency = o != null && o.ok ? co.consistency() : "";
                 main.post(new Runnable() {
                     @Override public void run() {
                         saving = false;
                         if (!shown) return;
                         if (guard != null) { say(guard); return; }
                         if (presetMsg != null) { say(presetMsg); return; }
-                        if (!n.ok) { say(n.message); return; }
-                        profileVersion = n.version;
-                        say("Meu Som salvo: nativo v" + n.version + (s != null && s.ok ? ", DSP v" + s.version : "")
-                                + (why == null ? ". Para restaurar ao ligar, confirme em \"" + Audio308Texts.PROTECTION + "\"." : ". Restauração ao ligar não atualizada: " + why + "."));
+                        if (!o.ok) { say(o.message); return; }
+                        profileVersion = o.version;
+                        recordedNative = now;
+                        say(o.message + " " + consistency + (inputs.dspBypass ? " " + Audio308Texts.DSP_BYPASS_NOTE : "") + ".");
+                        refreshActive();
                         paint();
                     }
                 });
@@ -864,7 +1006,7 @@ public final class Audio308Pane {
                 main.post(new Runnable() {
                     @Override public void run() {
                         effect = all;
-                        say(ok ? "Você marcou como ouvido: " + pick.size() + " controle(s) (autoatesto, um toque para todos; vale enquanto o valor não mudar)." : "Não foi possível gravar a marcação.");
+                        say(ok ? Audio308Texts.HEARD_LABEL + ": " + pick.size() + " controle(s) com um só toque (autoatesto, não prova cada controle; vale enquanto o valor não mudar)." : "Não foi possível gravar a marcação.");
                         paint();
                     }
                 });
@@ -875,6 +1017,7 @@ public final class Audio308Pane {
     // ================= DSP digital (DspSettings.save; gate AUDIO_DSP_CHANGE) =================
 
     private boolean dspAllowed(Id id) {
+        if (undoing) { say("Desfazer em andamento: aguarde terminar para mexer no DSP."); return false; }
         Audio308ViewModel.Model m = freshModel();
         ControlView cv = m.control(id);
         if (!cv.enabled) { say(cv.label + ": " + (cv.reason == null ? Audio308ViewModel.UNAVAILABLE_HERE : cv.reason) + "."); paint(); return false; }
@@ -889,23 +1032,28 @@ public final class Audio308Pane {
         if (db > 0) b.setLimiter(true, DspConfig.CEILING_DEFAULT_DB).setAutoPreamp(true);   // sem clipping ao realçar graves
         String extra = "";
         if (db > 0 && c.hpfHz() <= 0) { b.setHighPass(Audio308Presets.HPF_HZ, 2); extra = " HPF 90 Hz ligado junto: sem subwoofer, não elevar 20-50 Hz."; }
+        captureUndoDsp();
         dsp.save(b.build());
         readState();
-        say("Bass Boost digital +" + Audio308ViewModel.fmt(db) + " dB (shelf do DSP; vale só no player e na mídia do Android Auto)." + extra);
+        say("Bass Boost digital +" + Audio308ViewModel.fmt(db) + " dB (shelf do DSP; vale só no player e na mídia do Android Auto)."
+                + (inputs.dspBypass || freshModel().bypass ? " " + Audio308Texts.DSP_BYPASS_NOTE : "") + extra);
         paint();
     }
 
     private void toggleHpf() {
         if (!dspAllowed(Id.HPF)) return;
         DspConfig c = dsp.config();
+        captureUndoDsp();
         dsp.save(c.toBuilder().setHighPass(c.hpfHz() > 0 ? 0 : Audio308Presets.HPF_HZ, 2).build());
         readState();
-        say("HPF " + (inputs.hpfHz > 0 ? "ligado" : "desligado") + " (DSP digital; não é a chave física do amplificador).");
+        say("HPF " + (inputs.hpfHz > 0 ? "ligado" : "desligado") + " (DSP digital; não é a chave física do amplificador)."
+                + (inputs.dspBypass || freshModel().bypass ? " " + Audio308Texts.DSP_BYPASS_NOTE : ""));
         paint();
     }
 
     private void toggleBypass() {
         if (!dspAllowed(Id.BASS_BOOST)) return;
+        captureUndoDsp();
         dsp.save(AbModel.toggle(dsp.config()));
         readState();
         say(AbModel.buttonText(inputs.dspBypass) + ".");

@@ -29,7 +29,7 @@ public final class Audio308ViewModel {
 
     /** Selo por controle (rodapé). */
     public enum Seal {
-        CONFIRMED("você marcou como ouvido"), REFLECTED("valor refletido"), UNTESTED("efeito sem teste"), UNSUPPORTED("não suportado");
+        CONFIRMED(Audio308Texts.HEARD_LABEL), REFLECTED("valor refletido"), UNTESTED("efeito sem teste"), UNSUPPORTED("não suportado");
         public final String text;
         Seal(String t) { text = t; }
     }
@@ -274,9 +274,9 @@ public final class Audio308ViewModel {
         String state;
         boolean byp = bypassOf(in);
         if (id == Id.BASS_BOOST) {
-            state = byp ? "DSP em bypass (A): sem efeito" : in.bassBoostDb > 0 ? "ativo +" + fmt(in.bassBoostDb) + " dB" : "disponível, desligado";
+            state = byp ? "DSP configurado, sem efeito (bypass)" : in.bassBoostDb > 0 ? "ativo +" + fmt(in.bassBoostDb) + " dB" : "disponível, desligado";
         } else {
-            state = byp ? "DSP em bypass (A): sem efeito" : in.hpfHz > 0 ? "ativo" : "disponível, desligado";
+            state = byp ? "DSP configurado, sem efeito (bypass)" : in.hpfHz > 0 ? "ativo" : "disponível, desligado";
         }
         return new ControlView(id, label, true, seal(st), null, state);
     }
@@ -377,7 +377,7 @@ public final class Audio308ViewModel {
         }
         if (dsp != null) {
             ControlView bb = m.control(Id.BASS_BOOST);
-            if (bb.enabled && m.bypass) { p.dsp = dsp; msg.append("DSP digital salvo, sem efeito agora (bypass). "); }
+            if (bb.enabled && m.bypass) { p.dsp = dsp; msg.append("DSP digital ").append("configurado, sem efeito (bypass). "); }
             else if (bb.enabled) { p.dsp = dsp; msg.append("DSP digital aplicado (player/Android Auto). "); }
             else msg.append("Parte digital não aplicada (").append(bb.reason == null ? "" : bb.reason).append("). ");
         }
