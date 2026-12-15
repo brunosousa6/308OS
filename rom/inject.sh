@@ -238,10 +238,12 @@ if [ -n "$NX_MANIFEST" ]; then
   NX_CTX="$(selinux "$ORIG" "$NX_P")"; [ -n "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P ausente no original" >&2; exit 3; }
   [ "$(debugfs -R "ea_list $NX_P" "$ORIG" 2>/dev/null | grep -c ' = ' || true)" = 1 ] || { echo "nativeexp: $NX_P tem xattr além de security.selinux; abortando" >&2; exit 3; }
   debugfs -R "stat $NX_P" "$ORIG" 2>/dev/null | grep -Eq 'Links: 1( |$)' || { echo "nativeexp: $NX_P com hardlink ou sem Links: 1" >&2; exit 3; }
+  NX_FLAGS="$(debugfs -R "stat $NX_P" "$ORIG" 2>/dev/null | sed -n 's/.*Flags: \(0x[0-9a-fA-F]*\).*/\1/p' | head -1)"
+  [ -n "$NX_FLAGS" ] || { echo "nativeexp: flags do inode de $NX_P ilegíveis no original" >&2; exit 3; }
   printf '%s\0' "$NX_CTX" > "$WORK/ctx.nx"
   NX_MODE_FULL="0$(printf '%o' $((0100000 | 8#$NX_MODE)))"
-  printf 'rm %s\nwrite %s %s\nset_inode_field %s mode %s\nset_inode_field %s uid %s\nset_inode_field %s gid %s\nea_set -f %s %s security.selinux\n' \
-    "$NX_P" "$WORK/nx_new.bin" "$NX_P" "$NX_P" "$NX_MODE_FULL" "$NX_P" "$NX_UID" "$NX_P" "$NX_GID" "$WORK/ctx.nx" "$NX_P" >> "$WORK/cmds.extra"
+  printf 'rm %s\nwrite %s %s\nset_inode_field %s mode %s\nset_inode_field %s uid %s\nset_inode_field %s gid %s\nset_inode_field %s flags %s\nea_set -f %s %s security.selinux\n' \
+    "$NX_P" "$WORK/nx_new.bin" "$NX_P" "$NX_P" "$NX_MODE_FULL" "$NX_P" "$NX_UID" "$NX_P" "$NX_GID" "$NX_P" "$NX_FLAGS" "$WORK/ctx.nx" "$NX_P" >> "$WORK/cmds.extra"
   NX_ACTIVE=1
   echo "nativeexp $NX_P: original $NX_SRC_SHA -> novo $NX_NEW_SHA (aprovação $NX_AID); mode/uid/gid/xattr do original preservados"
 fi
@@ -348,6 +350,7 @@ if [ "$NX_ACTIVE" = 1 ]; then
   [ "$(selinux "$OUT.part" "$NX_P")" = "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P mudou" >&2; exit 4; }
   [ "$(debugfs -R "ea_list $NX_P" "$OUT.part" 2>/dev/null | grep -c ' = ' || true)" = 1 ] || { echo "nativeexp: xattr de $NX_P mudou" >&2; exit 4; }
   debugfs -R "stat $NX_P" "$OUT.part" 2>/dev/null | grep -Eq 'Type: regular' || { echo "nativeexp: $NX_P não é arquivo regular" >&2; exit 4; }
+  [ "$(debugfs -R "stat $NX_P" "$OUT.part" 2>/dev/null | sed -n 's/.*Flags: \(0x[0-9a-fA-F]*\).*/\1/p' | head -1)" = "$NX_FLAGS" ] || { echo "nativeexp: flags do inode de $NX_P difere do original ($NX_FLAGS)" >&2; exit 4; }
   echo "nativeexp: $NX_P relido da imagem candidata: sha $NX_NEW_SHA, metadados e rótulo iguais aos do original"
 fi
 for p in /bin/sh /bin/toolbox /bin/didisrv "$MODEL_DIR" "$MODEL_APK" /framework/framework-res.apk /lib/hw/gps.zkwAT6558R.so; do
