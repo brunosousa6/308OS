@@ -11,7 +11,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
 # movida em 2026-12-15 (ROM 0.9 NATIVEEXP): NwdMediaGuard tx 7 somente leitura (ADR-020) + bump 0.16.0-alpha vc52 (d3d6169) (UD-08m).
 # movida em 2026-12-15 (vc53): BoardFeed/BoardModel alimentam a calibração da Trip A (T08a) + fix volante AA/A2DP (3458efa) (UD-08n).
-BASE = "3458efa"
+# movida em 2026-12-15 (vc54): NwdCarInfoParser/NwdCanBinderLink aceitam o CarInfo do CanAllInOne v26.10.30A (d190daa) (UD-08o).
+BASE = "d190daa"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
