@@ -655,6 +655,13 @@ public final class NativeAudioStateRepository {
         if (arm != null) { p.stop = BootStop.UNSUPPORTED; p.detail = arm; return p; }
         if (p.cur == null || p.cur.isEmpty()) { p.stop = BootStop.UNSUPPORTED; p.detail = "a NWD não publica o ajuste atual (leitura vazia)"; return p; }
         p.order = buildPlan(p.target.baseline, p.cur, s, p.ops);
+        // o grave pesado fica em Settings, mas a NWD não o reenvia ao hardware no boot (initVolume só manda 5, 17, 12 e 13)
+        Op heavy = p.ops.get(Control.HEAVY);
+        if (heavy != null && heavy.noChange && !p.order.isEmpty()) {
+            heavy.noChange = false;
+            heavy.detail = "";
+            p.order.add(Control.HEAVY);
+        }
         int unsup = 0;
         for (Op o : p.ops.values()) if (o.accepted != null && !o.accepted) unsup++;
         if (unsup > 0) { p.stop = BootStop.UNSUPPORTED; p.detail = unsup + " controle(s) do perfil sem suporte agora; nada enviado"; return p; }

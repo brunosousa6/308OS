@@ -21,7 +21,7 @@ public final class NativeAudioBootPolicy {
         BOOT_ID_UNKNOWN, ALREADY_ATTEMPTED, MANUAL_OVERRIDE, NOT_PROCESS_OWNER,
         TOO_EARLY, NWD_SERVICE_DOWN, NWD_STATE_UNKNOWN, NWD_NOT_READY, ARM_CONTROL_UNKNOWN, ARM_UNSUPPORTED,
         REVERSE_STATE_UNKNOWN, REVERSE_ACTIVE, CALL_STATE_UNKNOWN, CALL_ACTIVE,
-        SNAPSHOT_INVALID, NOT_STABLE, READY
+        SNAPSHOT_INVALID, NWD_RESET_NOT_SEEN, NOT_STABLE, READY
     }
 
     public static final class Decision {
@@ -48,11 +48,14 @@ public final class NativeAudioBootPolicy {
         public final boolean serviceRunning;
         public final boolean snapshotValid;
         public final int consecutiveStableSamples;
+        /** O {@code init audio} da NWD já rodou nesta inicialização ({@link #resetSeen}). Antes dele, o que for enviado se perde no hardware. */
+        public final boolean resetSeen;
 
         public Input(boolean enabled, boolean profilePresent, boolean fingerprintMatches, boolean attestValid,
                      boolean bootIdKnown, boolean alreadyAttempted, boolean manualOverride, boolean processOwner,
                      long elapsedSinceBootMs, Integer mcuState, Integer armCtrlIc, Boolean reverseActive,
-                     Boolean callActive, boolean serviceRunning, boolean snapshotValid, int consecutiveStableSamples) {
+                     Boolean callActive, boolean serviceRunning, boolean snapshotValid, int consecutiveStableSamples,
+                     boolean resetSeen) {
             this.enabled = enabled;
             this.profilePresent = profilePresent;
             this.fingerprintMatches = fingerprintMatches;
@@ -69,10 +72,20 @@ public final class NativeAudioBootPolicy {
             this.serviceRunning = serviceRunning;
             this.snapshotValid = snapshotValid;
             this.consecutiveStableSamples = consecutiveStableSamples;
+            this.resetSeen = resetSeen;
         }
     }
 
     private NativeAudioBootPolicy() { }
+
+    /**
+     * Assinatura do reset da NWD em {@code Settings}: preset 1 e loudness 0 (McuAudioManager.initVolume). Os tons não servem: ficam
+     * gravados. Valores do boot anterior também ficam parados e parecem estáveis; foi assim que a vc48 enviou o agudo 0,45 s antes do
+     * {@code init audio} e o perdeu (campo, 2026-12-13).
+     */
+    public static boolean resetSeen(NwdEqBaseline cur) {
+        return cur != null && cur.eq != null && cur.eq.intValue() == 1 && cur.loudness != null && cur.loudness.intValue() == 0;
+    }
 
     private static Decision d(Verdict v, Reason r) { return new Decision(v, r); }
 
@@ -97,6 +110,7 @@ public final class NativeAudioBootPolicy {
         if (x.callActive == null) return d(Verdict.WAIT, Reason.CALL_STATE_UNKNOWN);
         if (x.callActive.booleanValue()) return d(Verdict.WAIT, Reason.CALL_ACTIVE);
         if (!x.snapshotValid) return d(Verdict.WAIT, Reason.SNAPSHOT_INVALID);
+        if (!x.resetSeen) return d(Verdict.WAIT, Reason.NWD_RESET_NOT_SEEN);
         if (x.consecutiveStableSamples < STABLE_SAMPLES) return d(Verdict.WAIT, Reason.NOT_STABLE);
         return d(Verdict.READY, Reason.READY);
     }

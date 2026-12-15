@@ -141,6 +141,40 @@ public final class ThemeSpec {
         return t;
     }
 
+    /** Cores do cockpit, na ordem da tela; a primeira é a original. */
+    public static final String[] COCKPIT_COLORS = {"Azul", "Âmbar", "Turquesa", "Gelo"};
+    private static final String[] TINT_KEYS = {"bg_top", "bg_bottom", "text", "text_dim", "accent", "accent_text", "warn", "glow", "bar"};
+    private static final String[][] TINTS = {
+            {"#0E1A2E", "#080F1D", "#EAF0FA", "#9FB2CE", "#5CA2FF", "#07101E", "#FFB020", "#3D8BFF", "#F00E1829"},
+            // no âmbar o alerta vai para laranja-avermelhado: com o #FFB020 original ele seria igual ao destaque
+            {"#1E1810", "#0D0A06", "#FAF3E8", "#C9B89C", "#FFB020", "#1A1002", "#FF7F45", "#FF9A1F", "#F0181209"},
+            {"#0C2024", "#061114", "#E8F7F8", "#9AC0C4", "#35D0D6", "#04191B", "#FFB020", "#1FB5BC", "#F00B1B1E"},
+            {"#191D23", "#0B0D11", "#F2F5F9", "#AAB4C2", "#CBD8EA", "#10151C", "#FFB020", "#9FB4D0", "#F0151920"}};
+
+    /**
+     * Troca só as cores do cockpit neste tema: layout, forma, abas, textos e {@code v2_rev} ficam como estão. Dia = noite, como no preset
+     * (o cockpit é sempre escuro). Nome desconhecido = nada muda.
+     */
+    public void tintCockpit(String color) {
+        int i = Arrays.asList(COCKPIT_COLORS).indexOf(color);
+        if (i < 0) return;
+        for (int k = 0; k < TINT_KEYS.length; k++) {
+            night.put(TINT_KEYS[k], parseColor(TINTS[i][k]));
+            day.put(TINT_KEYS[k], parseColor(TINTS[i][k]));
+        }
+    }
+
+    /** Cor do cockpit em uso, pelo destaque; null = cor própria do usuário. */
+    public String cockpitColor() {
+        for (int i = 0; i < TINTS.length; i++) if (parseColor(TINTS[i][4]).equals(night.get("accent"))) return COCKPIT_COLORS[i];
+        return null;
+    }
+
+    /** Amostra (destaque) de uma cor do cockpit. */
+    public static int cockpitSwatch(String color) {
+        return parseColor(TINTS[Math.max(0, Arrays.asList(COCKPIT_COLORS).indexOf(color))][4]);
+    }
+
     /**
      * Política de padrão de INSTALAÇÃO (spec 03: V2 é o padrão sem escolha explícita). Função pura, ainda NÃO ligada ao {@code ThemeStore}
      * (fora do escopo do agente D; o Opus revisa a migração): sem JSON salvo = Cockpit V2; qualquer JSON salvo (inclusive antigo, sem o

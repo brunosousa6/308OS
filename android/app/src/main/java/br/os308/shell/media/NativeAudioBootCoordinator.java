@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>Fluxo: {@link #onLauncherReady()} (main) só lê a opção; ligada, agenda UMA janela (máx. 90 s) no executor serial próprio.
  * A janela pega a trava de processo, observa a NWD (3 leituras iguais espaçadas, ré e chamada CONFIRMADAS, mcu_state e arm_ctrl_ic
- * == 1) e decide pela {@link NativeAudioBootPolicy}. Pronto: grava a marca durável "tentado" (commit) ANTES do 1º tx 6 e chama
+ * == 1, reset do som pela NWD já visto) e decide pela {@link NativeAudioBootPolicy}. Pronto: grava a marca durável "tentado" (commit) ANTES do 1º tx 6 e chama
  * {@link NativeAudioStateRepository#applyAfterBoot}, que reconfere tudo antes de CADA envio. Depois espera {@link #SETTLE_MS} e relê:
  * se a central desfez os valores, o status é "revertido pela central" (sem reenvio). Uma tentativa por inicialização, sem retry.
  *
@@ -210,7 +210,7 @@ public final class NativeAudioBootCoordinator {
         NativeAudioBootPolicy.Input in = new NativeAudioBootPolicy.Input(true, ps != NativeAudioStateRepository.ProfileStatus.NONE,
                 ps == NativeAudioStateRepository.ProfileStatus.OK, repo.attestValid(), true, false, false, true,
                 Math.max(env.elapsedMs(), NativeAudioBootPolicy.MIN_UPTIME_MS), s.mcuState, s.armCtrlIc, reverse(s),
-                idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, NativeAudioBootPolicy.STABLE_SAMPLES);
+                idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, NativeAudioBootPolicy.STABLE_SAMPLES, true);
         NativeAudioBootPolicy.Decision d = NativeAudioBootPolicy.evaluate(in);
         if (!d.maySend()) return "Agora não reaplicaria: " + reasonText(d.reason) + ".";
         String why = repo.bootDryRun(new NativeAudioStateRepository.BootGate() {
@@ -286,7 +286,8 @@ public final class NativeAudioBootCoordinator {
             NativeAudioBootPolicy.Input in = new NativeAudioBootPolicy.Input(true, ps != NativeAudioStateRepository.ProfileStatus.NONE,
                     ps == NativeAudioStateRepository.ProfileStatus.OK, repo.attestValid(), token != null,
                     token != null && token.equals(prefs.attemptedToken()), manualSeq.get() > 0 || (token != null && token.equals(prefs.manualToken())),
-                    true, now, s.mcuState, s.armCtrlIc, reverse(s), idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, stable);
+                    true, now, s.mcuState, s.armCtrlIc, reverse(s), idle == null ? null : Boolean.valueOf(!idle.booleanValue()), up, valid, stable,
+                    valid && NativeAudioBootPolicy.resetSeen(cur));
             NativeAudioBootPolicy.Decision d = NativeAudioBootPolicy.evaluate(in);
             if (d.verdict == NativeAudioBootPolicy.Verdict.SKIP) { finish(Result.SKIPPED, d.reason.name(), 0, 0, true); return; }
             if (d.verdict == NativeAudioBootPolicy.Verdict.READY) { apply(repo, rd, call, token, valuesSig(cur), s.currentSource); return; }
@@ -423,6 +424,7 @@ public final class NativeAudioBootCoordinator {
             case CALL_STATE_UNKNOWN: return "estado da chamada desconhecido";
             case CALL_ACTIVE: return "chamada em andamento";
             case SNAPSHOT_INVALID: return "leitura da central incompleta";
+            case NWD_RESET_NOT_SEEN: return "a central não redefiniu o som nesta inicialização";
             case NOT_STABLE: return "a central ainda está mudando os valores";
             default: return r.name();
         }

@@ -125,6 +125,8 @@ public final class ThemeEditorScreen extends Screen {
         hexLabels.clear();
         preview();
 
+        if (host.theme().isCockpitV2()) cockpitColors();
+
         LinearLayout pre = section("Presets");
         LinearLayout pr = ui.row();
         for (String name : ThemeSpec.PRESETS) {
@@ -198,6 +200,31 @@ public final class ThemeEditorScreen extends Screen {
         BrandPack bp = BrandPack.get();
         lg.addView(ui.label("Pacote de marca local: " + (bp.hasPhotos() ? "fotos encontradas" : "sem fotos (desenho neutro)") + " · " + (bp.logo() != null ? "logo ok" : "sem logo")
                 + " · " + (bp.bytes() / 1024) + " KB em bitmaps\nPasta: " + brandDir()), ui.margins(ui.matchW(), 6, 6, 0, 0));
+    }
+
+    /** Cor do cockpit: um toque aplica na hora e mantém o layout, as abas e os textos (os presets voltariam ao Clássico). */
+    private void cockpitColors() {
+        LinearLayout c = section("Cor do cockpit");
+        LinearLayout r = ui.row();
+        String cur = host.theme().cockpitColor();
+        for (String name : ThemeSpec.COCKPIT_COLORS) {
+            TextView b = ui.button(name, false, v -> {
+                if (name.equals(host.theme().cockpitColor())) return;
+                ThemeSpec t = host.theme().copy();   // edições pendentes do editor não são aplicadas
+                t.tintCockpit(name);
+                ThemeStore.save(host.prefs(), t);
+                host.applyTheme();
+            });
+            int sw = ThemeSpec.cockpitSwatch(name);
+            boolean on = name.equals(cur);
+            b.setMinHeight(ui.dp(64));
+            ui.scaleText(b, 16);
+            b.setTextColor(on ? ThemeSpec.contrast(sw, 0xFF000000) >= ThemeSpec.contrast(sw, 0xFFFFFFFF) ? 0xFF10151C : 0xFFFFFFFF : sw);
+            b.setBackground(ui.cardBg(on ? sw : Palette.withAlpha(sw, 0x24)));
+            b.setContentDescription("Cor do cockpit: " + name + (on ? ", em uso" : ""));
+            r.addView(b, ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        }
+        c.addView(r, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 8, 0, 0));
     }
 
     private String brandDir() {

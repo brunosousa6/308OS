@@ -34,7 +34,7 @@ public final class MediaCommandRouter {
 
     private final EnumMap<MediaCommand.Target, Sink> sinks = new EnumMap<>(MediaCommand.Target.class);
     private volatile Policy policy;
-    private volatile java.util.function.BooleanSupplier aaPlaying;
+    private volatile java.util.function.BooleanSupplier aaPlaying, aaPaused;
     private volatile String lastRoute = "";
     private final AtomicInteger delivered = new AtomicInteger(), dropped = new AtomicInteger();
 
@@ -57,8 +57,16 @@ public final class MediaCommandRouter {
 
     public void clearAaPlayingProbe(java.util.function.BooleanSupplier p) { if (aaPlaying == p) aaPlaying = null; }
 
-    public boolean isAaPlaying() {
-        java.util.function.BooleanSupplier p = aaPlaying;
+    /** Sessão AA viva com mídia parada (o volante pode retomar); null = não há AA. */
+    public void setAaPausedProbe(java.util.function.BooleanSupplier p) { aaPaused = p; }
+
+    public void clearAaPausedProbe(java.util.function.BooleanSupplier p) { if (aaPaused == p) aaPaused = null; }
+
+    public boolean isAaPlaying() { return ask(aaPlaying); }
+
+    public boolean isAaPaused() { return ask(aaPaused); }
+
+    private static boolean ask(java.util.function.BooleanSupplier p) {
         try { return p != null && p.getAsBoolean(); } catch (RuntimeException e) { return false; }
     }
 

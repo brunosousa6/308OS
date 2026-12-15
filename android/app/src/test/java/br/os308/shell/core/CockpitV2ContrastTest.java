@@ -41,17 +41,23 @@ public class CockpitV2ContrastTest {
     }
 
     @Test public void v2NoiteEDiaPassam() {
-        ThemeSpec t = ThemeSpec.cockpitV2();
-        List<String> f = check(Palette.of(t, true));
-        f.addAll(check(Palette.of(t, false)));
-        assertTrue(f.toString(), f.isEmpty());
+        for (String color : ThemeSpec.COCKPIT_COLORS) {
+            ThemeSpec t = ThemeSpec.cockpitV2();
+            t.tintCockpit(color);
+            List<String> f = check(Palette.of(t, true));
+            f.addAll(check(Palette.of(t, false)));
+            assertTrue(color + " " + f, f.isEmpty());
+        }
     }
 
     /** R2: painel ECO. Texto de estado (ok/accent/warn/textDim) >= 4,5:1 e glifo da folha (gráfico, não texto) >= 3:1 sobre as superfícies do pior caso. */
     @Test public void tonsDoEcoLegiveisDiaENoite() {
         List<String> f = new ArrayList<>();
-        for (boolean night : new boolean[] {true, false}) {
-            Palette p = Palette.of(ThemeSpec.cockpitV2(), night);
+        for (String color : ThemeSpec.COCKPIT_COLORS) {
+            ThemeSpec t = ThemeSpec.cockpitV2();
+            t.tintCockpit(color);
+            boolean night = true;   // dia = noite no cockpit (conferido em corDoCockpit...)
+            Palette p = Palette.of(t, night);
             for (int bg : NoteContrastC10Test.surfaces(p)) {
                 int[] tones = {p.ok, p.accent, p.warn, p.textDim};
                 for (int fg : tones) {
@@ -66,6 +72,28 @@ public class CockpitV2ContrastTest {
             }
         }
         assertTrue(f.toString(), f.isEmpty());
+    }
+
+    /** Trocar a cor mantém o cockpit e as escolhas do usuário, sobrevive a salvar/ler e não deixa alerta igual ao destaque. */
+    @Test public void corDoCockpitTrocaSoAsCores() {
+        ThemeSpec azul = ThemeSpec.cockpitV2();
+        azul.tintCockpit("Azul");
+        assertEquals("Azul é o cockpit original", ThemeSpec.cockpitV2().toJson(), azul.toJson());
+        for (String color : ThemeSpec.COCKPIT_COLORS) {
+            ThemeSpec t = ThemeSpec.cockpitV2();
+            t.texts.put("home_title", "Meu carro");
+            t.tintCockpit(color);
+            ThemeSpec back = ThemeSpec.forStored(t.toJson());
+            assertTrue(color, back.isCockpitV2());
+            assertEquals(color, back.cockpitColor());
+            assertEquals(t.night, back.night);
+            assertEquals(back.night, back.day);
+            assertEquals("Meu carro", back.texts.get("home_title"));
+            assertFalse(color, back.night.get("warn").equals(back.night.get("accent")));
+        }
+        ThemeSpec x = ThemeSpec.cockpitV2();
+        x.tintCockpit("inexistente");
+        assertEquals(ThemeSpec.cockpitV2().toJson(), x.toJson());
     }
 
     @Test public void paletaCockpitEscuroSegueASpec() {

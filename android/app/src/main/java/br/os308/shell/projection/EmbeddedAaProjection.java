@@ -656,16 +656,23 @@ public final class EmbeddedAaProjection extends BaseProjection {
         @Override public boolean getAsBoolean() { return state() == State.CONNECTED && !isSuspended() && mediaState == 1; }
     };
 
+    /** AA com mídia carregada e parada (MEDIA_PAUSED = 2): play/pausa do volante retoma. */
+    private final java.util.function.BooleanSupplier aaPausedProbe = new java.util.function.BooleanSupplier() {
+        @Override public boolean getAsBoolean() { return state() == State.CONNECTED && !isSuspended() && mediaState == 2; }
+    };
+
     private void registerRouter() {
         MediaCommandRouter r = MediaCommandRouter.shared();
         r.setSink(MediaCommand.Target.AA, aaSink);
         r.setAaPlayingProbe(aaPlayingProbe);
+        r.setAaPausedProbe(aaPausedProbe);
     }
 
     private void unregisterRouter() {
         MediaCommandRouter r = MediaCommandRouter.shared();
         r.clearSink(MediaCommand.Target.AA, aaSink);
         r.clearAaPlayingProbe(aaPlayingProbe);
+        r.clearAaPausedProbe(aaPausedProbe);
     }
 
     public void setNightMode(String mode) { if (engine.bound()) engine.setNightMode(mode); }

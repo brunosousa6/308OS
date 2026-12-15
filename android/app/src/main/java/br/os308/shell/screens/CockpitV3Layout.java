@@ -131,7 +131,7 @@ final class CockpitV3Layout {
         eco.addView(eh, ui.matchW());
         LinearLayout er = ui.row();
         ecoLeaf = new EcoLeafView(ui.ctx(), p.textDim, Palette.over(p.surface, p.bgBottom));
-        er.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)));   // QUADRADA: a folha desenha em quadrado
+        er.addView(ecoLeaf, new LinearLayout.LayoutParams(ui.dp(96), ui.dp(96)));   // QUADRADA: a folha desenha em quadrado
         ecoHeadline = ui.text("Aguardando viagem", 23, p.textDim, true);
         ecoHeadline.setMaxLines(3);
         ecoHeadline.setEllipsize(android.text.TextUtils.TruncateAt.END);

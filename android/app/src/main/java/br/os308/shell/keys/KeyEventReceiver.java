@@ -36,7 +36,7 @@ public final class KeyEventReceiver extends BroadcastReceiver {
 
     private KeyEventReceiver(SourceLabel source) {
         this.source = source;
-        this.adapter = new KeyEventAdapter(log, SteeringKeyMap.disabled(), new KeyEventAdapter.Forward() {
+        this.adapter = new KeyEventAdapter(log, SteeringKeyMap.production(), new KeyEventAdapter.Forward() {
             @Override public MediaCommandRouter.Result send(br.os308.shell.media.MediaCommand c) {
                 return MediaCommandRouter.shared().dispatch(c);
             }

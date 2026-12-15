@@ -29,6 +29,21 @@ public class SteeringV6ProofsTest {
         assertNull(m.lookup(5, 1));
     }
 
+    /** vc49: só os pares vistos em campo (5, 6 e 7 com tipo 2 = volante). Volume, painel e o resto seguem só registrados. */
+    @Test public void producaoSoAceitaOsTresParesDeCampo() {
+        KeyEventAdapter a = new KeyEventAdapter(new KeyEventLog(), SteeringKeyMap.production(), fwd);
+        long t = 1000;
+        for (int code = -128; code < 128; code++)
+            for (int type = 0; type < 4; type++) a.onEvent(t += 1000, ACT, Byte.valueOf((byte) code), Byte.valueOf((byte) type), "", "AA");
+        assertEquals(3, sent.size());
+        assertEquals(MediaCommand.Action.NEXT, sent.get(0).action);
+        assertEquals(MediaCommand.Action.PREVIOUS, sent.get(1).action);
+        assertEquals(MediaCommand.Action.PLAY_PAUSE, sent.get(2).action);
+        a.onEvent(t += 1000, ACT, (byte) 5, (byte) 2, "", "AA");
+        a.onEvent(t + 30, ACT, (byte) 5, (byte) 2, "", "AA");   // eco da mesma pressão: uma faixa só
+        assertEquals(4, sent.size());
+    }
+
     @Test public void codigoDesconhecidoETipoDiferenteSoAceitamOParValidado() {
         SteeringKeyMap m = new SteeringKeyMap().validated(5, 1, MediaCommand.Action.NEXT, null, false);
         KeyEventAdapter a = new KeyEventAdapter(new KeyEventLog(), m, fwd);

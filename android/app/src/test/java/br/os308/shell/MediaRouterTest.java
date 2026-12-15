@@ -81,14 +81,25 @@ public class MediaRouterTest {
         assertEquals(1, bt.got.size());
     }
 
-    @Test public void steeringGoesToPlayingBluetoothOverPausedSession() {
-        MediaCommandRouter r = router(false, Call.NONE, false, true, false, A2dp.PLAYING);
-        Probe bt = new Probe(), sess = new Probe();
-        r.setSink(Target.BLUETOOTH, bt);
-        r.setSink(Target.SESSION, sess);
-        r.dispatch(MediaCommand.steering(Action.NEXT));
-        assertEquals(1, bt.got.size());
-        assertEquals(0, sess.got.size());
+    /** Bluetooth e rádio: a NWD já executa a tecla; encaminhar de novo pularia duas faixas. Vale mesmo com o AA também "tocando". */
+    @Test public void steeringNeverRepeatsWhatNwdAlreadyDoes() {
+        for (boolean aa : new boolean[] {false, true}) {
+            MediaCommandRouter bt = router(aa, Call.NONE, false, true, false, A2dp.PLAYING);
+            MediaCommandRouter fm = router(aa, Call.NONE, false, false, true, A2dp.CONNECTED);
+            Probe p = new Probe();
+            for (MediaCommandRouter r : new MediaCommandRouter[] {bt, fm}) {
+                for (Target t : new Target[] {Target.AA, Target.BLUETOOTH, Target.RADIO, Target.SESSION}) r.setSink(t, p);
+                assertEquals(Result.IGNORED, r.dispatch(MediaCommand.steering(Action.NEXT)));
+            }
+            assertEquals(0, p.got.size());
+        }
+    }
+
+    @Test public void steeringPausedAa_onlyPlayPauseResumes() {
+        assertEquals(Target.AA, MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.NONE, false, false, A2dp.CONNECTED, false, true));
+        assertNull(MediaSourcePolicy.resolveSteering(Action.NEXT, Call.NONE, false, false, A2dp.CONNECTED, false, true));
+        assertNull(MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.NONE, false, false, A2dp.PLAYING, false, true));
+        assertNull(MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.ACTIVE, false, false, A2dp.CONNECTED, true, false));
     }
 
     @Test public void steeringDuringCall_doesNothing_cardOpensPhone() {
@@ -102,7 +113,8 @@ public class MediaRouterTest {
 
     @Test public void genericFollowsPlayingAa_butNotWhenNwdIsOnRadio() {
         assertEquals(Target.AA, MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, false, A2dp.CONNECTED, true));
-        assertEquals(Target.RADIO, MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, true, A2dp.CONNECTED, true));
+        assertNull(MediaSourcePolicy.resolve(Origin.STEERING, Call.NONE, false, false, true, A2dp.CONNECTED, true));
+        assertEquals(Target.RADIO, MediaSourcePolicy.resolve(Origin.CARD_GENERIC, Call.NONE, false, false, true, A2dp.CONNECTED, true));
         assertEquals(Target.SESSION, MediaSourcePolicy.resolve(Origin.CARD_GENERIC, Call.NONE, true, true, false, A2dp.DISCONNECTED, true));
     }
 

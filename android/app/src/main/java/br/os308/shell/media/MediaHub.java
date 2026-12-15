@@ -440,6 +440,10 @@ public final class MediaHub {
     private final MediaCommandRouter.Policy activePolicy = new MediaCommandRouter.Policy() {
         @Override public MediaCommand.Target resolve(MediaCommand c) {
             MediaController mc = controller;
+            if (c.origin == MediaCommand.Origin.STEERING) {
+                return MediaSourcePolicy.resolveSteering(c.action, nwd.call(), mc != null && isPlaying(), nwd.radioSource(), nwd.a2dp(),
+                        router.isAaPlaying(), router.isAaPaused());
+            }
             return MediaSourcePolicy.resolve(c.origin, nwd.call(), mc != null && isPlaying(), mc != null, nwd.radioSource(),
                     nwd.a2dp(), router.isAaPlaying());
         }

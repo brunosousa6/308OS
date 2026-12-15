@@ -30,7 +30,7 @@ import org.junit.Test;
  */
 public class NativeAudioBootRestoreTest {
     private static final int[] PROFILE = {0, 10, 6, 12, 14, 7, 7, 1};    // eq, treble, tenor, bass, heavy, fader, balance, loudness
-    private static final int[] DEFAULTS = {0, 7, 7, 7, 0, 7, 7, 0};       // o que a NWD publica depois de reiniciar
+    private static final int[] DEFAULTS = {1, 7, 7, 7, 0, 7, 7, 0};       // reset da NWD: preset 1 e loudness 0
 
     // ---- fakes
 
@@ -285,7 +285,7 @@ public class NativeAudioBootRestoreTest {
         nwd.set(new int[]{1, 10, 6, 12, 14, 7, 7, 0});
         NativeAudioBootCoordinator c = runBoot();
         assertEquals(NativeAudioBootCoordinator.Result.APPLIED_PUBLISHED, c.lastStatus().result);
-        int[][] want = {{0, 10}, {1, 6}, {2, 12}, {17, 1}};   // tons gravados mas inativos: reenviados mesmo com Settings igual
+        int[][] want = {{0, 10}, {1, 6}, {2, 12}, {17, 1}, {7, 14}};   // tons e grave pesado gravados mas inativos: reenviados mesmo com Settings igual
         assertEquals(want.length, nwd.sent.size());
         for (int i = 0; i < want.length; i++) {
             assertEquals(want[i][0], nwd.sent.get(i).arg(0));
@@ -308,7 +308,31 @@ public class NativeAudioBootRestoreTest {
         NativeAudioBootCoordinator c = runBoot();
         assertEquals(NativeAudioBootCoordinator.Result.APPLIED_PUBLISHED, c.lastStatus().result);
         assertTrue("só depois de três leituras com o serviço de pé: " + firstSend[0], firstSend[0] >= 44_000);
-        assertEquals(4, nwd.sent.size());
+        assertEquals(5, nwd.sent.size());
+    }
+
+    /** Campo 2026-12-13: serviço de pé, Settings do boot anterior estáveis, e o init audio só depois. A vc48 enviou antes dele. */
+    @Test public void valoresDoBootAnteriorEstaveis_esperaOInitAudioDaNwd() {
+        optIn();
+        reboot(6);
+        nwd.set(new int[]{0, 7, 6, 12, 14, 7, 7, 1});         // estável, diferente do perfil, mas ainda sem reset
+        env.onSleep = ms -> { if (env.elapsed >= 40_000 && env.elapsed < 42_000) nwd.set(new int[]{1, 10, 6, 12, 14, 7, 7, 0}); };
+        long[] firstSend = {0};
+        nwd.onFirstSend = () -> firstSend[0] = env.elapsed;
+        NativeAudioBootCoordinator c = runBoot();
+        assertEquals(Result.APPLIED_PUBLISHED, result(c));
+        assertTrue("primeiro envio em " + firstSend[0], firstSend[0] >= 44_000);
+        assertTrue(matches(nwd.baseline(), PROFILE));
+    }
+
+    @Test public void resetNuncaVisto_nadaEnviado() {
+        optIn();
+        reboot(6);
+        nwd.set(new int[]{0, 7, 6, 12, 14, 7, 7, 1});
+        NativeAudioBootCoordinator c = runBoot();
+        assertEquals(Result.WAIT_NWD, result(c));
+        assertEquals("NWD_RESET_NOT_SEEN", c.lastStatus().reason);
+        assertEquals(0, nwd.sent.size());
     }
 
     @Test public void servicoDaNwdNuncaParte_nadaEnviado() {
@@ -466,12 +490,12 @@ public class NativeAudioBootRestoreTest {
 
     private static NativeAudioBootPolicy.Input ready(int stable) {
         return new NativeAudioBootPolicy.Input(true, true, true, true, true, false, false, true, 20_000, 1, 1, Boolean.FALSE,
-                Boolean.FALSE, true, true, stable);
+                Boolean.FALSE, true, true, stable, true);
     }
 
     @Test public void policy_uptimeUnder15s_isTooEarly() {
         NativeAudioBootPolicy.Input x = new NativeAudioBootPolicy.Input(true, true, true, true, true, false, false, true, 14_999, 1, 1,
-                Boolean.FALSE, Boolean.FALSE, true, true, 9);
+                Boolean.FALSE, Boolean.FALSE, true, true, 9, true);
         assertEquals(NativeAudioBootPolicy.Reason.TOO_EARLY, NativeAudioBootPolicy.evaluate(x).reason);
     }
 
@@ -553,7 +577,7 @@ public class NativeAudioBootRestoreTest {
         nwd.set(PROFILE);
         NativeAudioBootCoordinator c = coord();
         c.runWindow();
-        assertEquals(Result.ALREADY_APPLIED, result(c));
+        assertEquals("sem o reset visto, 'igual' pode ser só o valor do boot anterior", Result.WAIT_NWD, result(c));
         assertEquals(0, nwd.sent.size());
         assertEquals(0, before.saves);
     }
