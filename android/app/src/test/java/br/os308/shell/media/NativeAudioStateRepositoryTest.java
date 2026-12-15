@@ -171,6 +171,29 @@ public class NativeAudioStateRepositoryTest {
         assertFalse(repo.hasProfile());
     }
 
+    @Test public void capture_guardsTheBootSignatureOnTheSameReadItWrites_failClosed() {
+        // assinatura do reset da NWD (preset 1 + loudness 0): não grava, devolve o motivo e nada fica no store do boot
+        nwd.set(1, 7, 7, 7, 14, 7, 7, 0);
+        String why = repo.capture();
+        assertEquals(NativeAudioStateRepository.RESET_SIGNATURE_MESSAGE, why);
+        assertNull(mine.rec);
+        assertFalse(repo.hasProfile());
+        // preset ou loudness ausentes: leitura nova exigida
+        nwd.set(0, 7, 7, 7, 14, 7, 7, 1);
+        nwd.settings.remove("mcu_state_equal");
+        assertEquals(NativeAudioStateRepository.UNREAD_SIGNATURE_MESSAGE, repo.capture());
+        nwd.set(0, 7, 7, 7, 14, 7, 7, 1);
+        nwd.settings.remove("mcu_eq");
+        assertEquals(NativeAudioStateRepository.UNREAD_SIGNATURE_MESSAGE, repo.capture());
+        assertNull(mine.rec);
+        // estado válido (personalizado) e preset 1 com loudness ligado gravam
+        nwd.set(0, 7, 7, 7, 14, 7, 7, 0);
+        assertNull(repo.capture());
+        nwd.set(1, 7, 7, 7, 14, 7, 7, 1);
+        assertNull(repo.capture());
+        assertEquals(0, nwd.sent.size());
+    }
+
     @Test public void profileFromAnotherBuild_isIgnored() {
         assertNull(repo.capture());
         NativeAudioStateRepository other = new NativeAudioStateRepository(nwd, nwd, mine, prev, effect, "FW2", clock);

@@ -401,6 +401,22 @@ public final class NativeAudioStateRepository {
 
     // ---- captura
 
+    public static final String RESET_SIGNATURE_MESSAGE = "preset 1 da central com loudness desligado é igual ao reset que a NWD faz ao ligar "
+            + "e confundiria a restauração. Use Graves/Agudos (ajuste personalizado) ou ligue o loudness (com confirmação) e salve de novo.";
+    public static final String UNREAD_SIGNATURE_MESSAGE = "preset ou loudness da central não foi lido agora; a proteção do boot exige leitura nova "
+            + "(não dá para saber se é a assinatura do reset). Tente de novo.";
+
+    /**
+     * Guarda do que o boot restaura (fail-closed): leitura ausente, preset ou loudness não lido, ou a assinatura do reset da NWD
+     * (preset 1 + loudness 0, {@link NativeAudioBootPolicy#resetSeen}) bloqueiam a gravação.
+     * @return null se pode gravar; senão o motivo.
+     */
+    public static String signatureBlock(NwdEqBaseline cur) {
+        if (cur == null || cur.eq == null || cur.loudness == null) return UNREAD_SIGNATURE_MESSAGE;
+        if (NativeAudioBootPolicy.resetSeen(cur)) return RESET_SIGNATURE_MESSAGE;
+        return null;
+    }
+
     /**
      * Captura o ajuste real da central como "Meu som — Peugeot 308" (substitui o anterior; ação explícita). Recusa leitura vazia
      * e falha de gravação. Limpa a confirmação de efeito (outro instantâneo).
@@ -409,6 +425,8 @@ public final class NativeAudioStateRepository {
     public String capture() {
         NwdEqBaseline cur = reader.baseline();
         if (cur == null || cur.isEmpty()) return "a NWD não publica o ajuste atual (leitura vazia); nada capturado";
+        String sig = signatureBlock(cur);                                // guarda sobre a MESMA leitura que será gravada (sem corrida)
+        if (sig != null) return sig;
         if (!mineStore.save(record(cur, clock.now()))) return "não foi possível gravar o perfil";
         if (loadSaved(mineStore) == null) return "o perfil gravado não pôde ser relido";
         effectStore.clear();

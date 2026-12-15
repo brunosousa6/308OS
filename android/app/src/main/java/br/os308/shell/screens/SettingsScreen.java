@@ -82,7 +82,6 @@ public final class SettingsScreen extends Screen {
         soundCategory.addView(ui.title("Som"));
         soundCategory.addView(ui.label("Veja qual fonte está em uso e se o processamento do 308 OS foi confirmado."), ui.margins(ui.matchW(), 0, 6, 0, 8));
         soundCategory.addView(ui.button("Abrir resumo de som", true, v -> host.show("eq")), ui.margins(ui.matchW(), 0, 0, 0, 8));
-        soundCategory.addView(ui.button("Abrir som da central", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.matchW());
         root.addView(soundCategory, ui.margins(ui.matchW(), 0, 0, 0, 8));
         soundCategory.setVisibility(View.GONE);
         LinearLayout columns = settingsColumns = ui.row();
@@ -250,7 +249,6 @@ public final class SettingsScreen extends Screen {
         right.addView(ui.button("Perfis (quem dirige)", true, v -> host.show("profiles")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Definir 308 OS como tela inicial", true, v -> Apps.start(host, new Intent(Settings.ACTION_HOME_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Configurações do Android", false, v -> Apps.start(host, new Intent(Settings.ACTION_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(ui.button("Áudio do sistema (NWD)", false, v -> Apps.launch(host, Apps.NWD_AUDIO)), ui.margins(ui.matchW(), 0, 8, 0, 0));
         // NATIVE-01: configurações originais, entradas separadas e rotuladas (docs/research/NATIVE01_PAINEL_ORIGINAL.md)
         right.addView(ui.title("Configurações originais do carro"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         for (br.os308.shell.core.NativeSettings.Entry e : br.os308.shell.core.NativeSettings.ALL) {

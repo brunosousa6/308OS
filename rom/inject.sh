@@ -92,6 +92,8 @@ WORK="$(mktemp -d)"
 # --- lê e valida a receita (rom/inject_plan.py: add_app + set_prop + remove_app(disable) + add_file; ADR-017) ---
 # Ops opcionais (campo "optional"+"id") só entram com INJECT_OPTIONAL=<id>[,<id>] (ex.: privacy:hosts,privapp:whitelist).
 python3 "$SCRIPT_DIR/inject_plan.py" "$RECIPE" "$ROOT" "$WORK"
+# replace_system_binary (R09-09) só é validada pelo plano; a escrita no inject.sh exige ADR e ainda NÃO existe: recusa fechada.
+[ ! -s "$WORK/replace_binary.tsv" ] || { echo "recusado: replace_system_binary validada, mas a aplicação no inject.sh não está habilitada (exige ADR)" >&2; exit 3; }
 # shellcheck disable=SC1091
 . "$WORK/recipe.env"
 [ -z "$APK_ARG" ] || APK_SRC="$APK_ARG"

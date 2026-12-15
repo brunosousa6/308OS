@@ -1,0 +1,102 @@
+{
+  "package": "308OS_ROM09_NATIVE_INTEGRATION_20261215",
+  "date": "2026-12-15",
+  "state": "plan_only_no_firmware_written",
+  "files": [
+    {
+      "path": "00_LEIA_PRIMEIRO.md",
+      "bytes": 2976,
+      "sha256": "b09a5499dfb906f5fdc55336f6d97bb40d84512a2b1b32d08c237747cd3d313e"
+    },
+    {
+      "path": "01_AUDITORIA_GITHUB.md",
+      "bytes": 4085,
+      "sha256": "5f0e6799dd914f1b38d18fff4d07a21ca92f0768dd45376daae937da4bde5f5e"
+    },
+    {
+      "path": "02_ARQUITETURA_E_NWD.md",
+      "bytes": 3690,
+      "sha256": "271429f9b20e73840657e89fd2cc71da5ea36c15c545d50d142b88e7c17d0f63"
+    },
+    {
+      "path": "03_BLUETOOTH_CORRECAO.md",
+      "bytes": 4479,
+      "sha256": "e4e35a0843aef217128b297e2b74299d8fac8abba847ef2f4b5a6cc605f0e62c"
+    },
+    {
+      "path": "04_308_AUDIO.md",
+      "bytes": 5838,
+      "sha256": "4c5e434aa6fc3780e6ea634bafa4708fa73ddcce5132b73bc228e28074e2761b"
+    },
+    {
+      "path": "05_TELA_CONEXOES.md",
+      "bytes": 4182,
+      "sha256": "e742a0ec86a071aaf1cce706d9fa2164a10c150bee52e3484f075d5ae8b8d726"
+    },
+    {
+      "path": "06_ROM09_BUILDER.md",
+      "bytes": 4064,
+      "sha256": "9188dc53cb7e9a80deba9ff83462afde2de597f4157f4915c97bc7b43ac20a70"
+    },
+    {
+      "path": "07_TESTES_GATES.md",
+      "bytes": 4282,
+      "sha256": "dbc4e0e67e17ff6af43adcf944485b62d7b04d1fd29258680c5eb1dd06ffcc32"
+    },
+    {
+      "path": "08_EXECUCAO_CLAUDE.md",
+      "bytes": 4188,
+      "sha256": "a0840ca19f11255fe0ef68d5bce771f3cc76ed5e950d031d930275f2c2677dc0"
+    },
+    {
+      "path": "09_PROMPT_MESTRE_CLAUDE.md",
+      "bytes": 1572,
+      "sha256": "70223d39c7fb5e186d61d2e46867e628dea050dbe816172199fd60b02f792cd7"
+    },
+    {
+      "path": "10_REFERENCIAS_E_DECISOES.md",
+      "bytes": 3607,
+      "sha256": "cf5c8ed8fc5526d80e2752ca59b05aa78a2c83f7dd74d24ed7fa1192eb489af0"
+    },
+    {
+      "path": "AGENTES/A_BT_FIRMWARE.md",
+      "bytes": 677,
+      "sha256": "7c9811343385964232ef1703eb9510761825f4a7a97f9152697a3a8bbd1eb3d3"
+    },
+    {
+      "path": "AGENTES/B_308_AUDIO.md",
+      "bytes": 655,
+      "sha256": "d882e67ac311dffc6eb036e9a9da04eceb48aecc1b83b39a2a101cbd741f0f6f"
+    },
+    {
+      "path": "AGENTES/C_CONEXOES.md",
+      "bytes": 548,
+      "sha256": "339b9c35ef4eccb35c5ecb4f6a3589ea1e8f2c804fba9a88d8a097024745438b"
+    },
+    {
+      "path": "AGENTES/D_ROM_BUILDER.md",
+      "bytes": 584,
+      "sha256": "3205d9d394d006697e20616f354f9762e2a7c1e9f9a41d49a738d4c81b09a2bf"
+    },
+    {
+      "path": "AGENTES/E_REGRESSAO.md",
+      "bytes": 532,
+      "sha256": "3e18c9262744b93132aac4b1c87f87b6c7c43179d630dbc959d64e69b90634c3"
+    },
+    {
+      "path": "MODELOS/CONTRATOS.json",
+      "bytes": 1386,
+      "sha256": "77569e3124ed145f91480ea7de18c974645de595bddb70b3f25092f1cc6e6b3a"
+    },
+    {
+      "path": "MODELOS/TAREFAS.csv",
+      "bytes": 1909,
+      "sha256": "17bb80661d54613e592b2ec574e33f2f4f1a26250653f0866732ca2f32b601a5"
+    },
+    {
+      "path": "PLANO_RESUMIDO.md",
+      "bytes": 2434,
+      "sha256": "4be7be7b270c0d6b2b1058f9e8307c91e254e1c66f026accb675a7176b65fa69"
+    }
+  ]
+}
