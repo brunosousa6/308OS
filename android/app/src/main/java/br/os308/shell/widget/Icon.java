@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable;
 
 /** Ícones geométricos próprios do 308 OS, desenhados em código (sem assets, escalam em qualquer dpi). */
 public final class Icon extends Drawable {
-    public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN, GAUGE }
+    public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN, GAUGE, PROJECTION }
 
     private final Kind kind;
     private final Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,6 +57,11 @@ public final class Icon extends Drawable {
             case AUTO:
                 r.set(7, 2.5f, 17, 21.5f); c.drawRoundRect(r, 2, 2, s); c.drawLine(10.5f, 18.5f, 13.5f, 18.5f, s);
                 p.moveTo(9.5f, 12); p.lineTo(12, 7.5f); p.lineTo(14.5f, 12); c.drawPath(p, s); break;
+            case PROJECTION:   // carro + celular (projeção do telefone no carro); genérico, sem marca
+                p.moveTo(2.5f, 19); p.lineTo(2.5f, 16); p.lineTo(5, 15); p.lineTo(7.5f, 11.5f); p.lineTo(13, 11.5f); p.lineTo(15.5f, 15);
+                p.lineTo(17, 16); p.lineTo(17, 19); p.close(); c.drawPath(p, s);
+                c.drawCircle(6.5f, 19.5f, 1.7f, f); c.drawCircle(13, 19.5f, 1.7f, f);
+                r.set(15.5f, 2.5f, 21.5f, 12.5f); c.drawRoundRect(r, 1.5f, 1.5f, s); c.drawLine(17.7f, 10.3f, 19.3f, 10.3f, s); break;
             case SETTINGS:
                 c.drawCircle(12, 12, 3.2f, s);
                 for (int i = 0; i < 8; i++) {

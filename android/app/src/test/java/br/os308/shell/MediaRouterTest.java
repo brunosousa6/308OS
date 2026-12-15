@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import br.os308.shell.media.CallStateHub;
+import br.os308.shell.media.HomeMediaCardMode;
+import br.os308.shell.media.HomeMediaCardMode.Mode;
 import br.os308.shell.media.MediaCommand;
 import br.os308.shell.media.MediaCommand.Action;
 import br.os308.shell.media.MediaCommand.Origin;
@@ -42,6 +44,38 @@ public class MediaRouterTest {
         assertEquals(Result.DELIVERED, r.dispatch(MediaCommand.aaCard(Action.PLAY_PAUSE)));
         assertEquals(1, aa.got.size());
         assertEquals(0, fm.got.size());
+    }
+
+    /** Cartão da Home em modo fonte: destino explícito da fonte mostrada, mesmo com o AA tocando/registrado (nunca vai ao AA). */
+    @Test public void sourceCardCommandsGoOnlyToTheDisplayedSource() {
+        Mode[] modes = {Mode.RADIO, Mode.BLUETOOTH, Mode.SESSION};
+        Target[] targets = {Target.RADIO, Target.BLUETOOTH, Target.SESSION};
+        for (int i = 0; i < modes.length; i++) {
+            MediaCommandRouter r = router(true, Call.NONE, false, false, false, A2dp.UNKNOWN);
+            Probe aa = new Probe();
+            Probe[] src = {new Probe(), new Probe(), new Probe()};
+            r.setSink(Target.AA, aa);
+            for (int k = 0; k < targets.length; k++) r.setSink(targets[k], src[k]);
+            for (Action a : new Action[] {Action.PREVIOUS, Action.PLAY_PAUSE, Action.NEXT}) {
+                assertEquals(Result.DELIVERED, r.dispatch(HomeMediaCardMode.command(modes[i], a)));
+            }
+            assertEquals(modes[i] + " recebe os 3", 3, src[i].got.size());
+            for (int k = 0; k < src.length; k++) if (k != i) assertEquals(0, src[k].got.size());
+            assertEquals("AA não recebe", 0, aa.got.size());
+        }
+    }
+
+    @Test public void sourceCardCommandIsNotRedirected_whenSourceSinkIsGone() {
+        MediaCommandRouter r = router(true, Call.NONE, false, false, false, A2dp.PLAYING);
+        Probe aa = new Probe();
+        r.setSink(Target.AA, aa);
+        assertEquals(Result.NO_SINK, r.dispatch(HomeMediaCardMode.command(Mode.BLUETOOTH, Action.NEXT)));
+        assertEquals(0, aa.got.size());
+    }
+
+    @Test public void sourceCardHasNoCommandForAaMode() {
+        assertNull(HomeMediaCardMode.command(Mode.AA, Action.NEXT));
+        assertNull(HomeMediaCardMode.command(null, Action.NEXT));
     }
 
     @Test public void explicitAaTargetNeverFallsBack_whenAaDisconnectsOrRefuses() {

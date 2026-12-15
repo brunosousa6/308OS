@@ -278,7 +278,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     }
 
     private static String tabLabel(String id, boolean v2) {
-        if (v2 && "nav".equals(id)) return "Navegação";   // Cockpit V2: Início | Carro | Navegação | Mídia | Apps
+        if (v2 && "nav".equals(id)) return "Android Auto";   // Cockpit V2: Início | Carro | Android Auto | Mídia | Apps (o mapa segue por atalhos)
         switch (id) {
             case "home": return "Início";
             case "trip": return "Carro";
@@ -293,7 +293,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
     }
 
-    private static Icon.Kind tabIcon(String id) {
+    private static Icon.Kind tabIcon(String id, boolean v2) {
+        if (v2 && "nav".equals(id)) return Icon.Kind.PROJECTION;   // dock V2/V3: o destino "nav" é o Android Auto
         switch (id) {
             case "home": return Icon.Kind.HOME;
             case "trip": return Icon.Kind.CAR;
@@ -325,7 +326,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         float textPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 18 * pal.fontScale, getResources().getDisplayMetrics());
         for (String key : theme.dockTabs()) {   // Clássico: abas do tema; Cockpit V2: cinco destinos fixos
             // uma View por aba (ícone + rótulo desenhados juntos); V2 atenua as inativas, o Clássico mantém tudo em p.text
-            br.os308.shell.widget.DockTab b = new br.os308.shell.widget.DockTab(this, tabIcon(key), tabLabel(key, v2), pal.text, v2 ? pal.textDim : pal.text,
+            br.os308.shell.widget.DockTab b = new br.os308.shell.widget.DockTab(this, tabIcon(key, v2), tabLabel(key, v2), pal.text, v2 ? pal.textDim : pal.text,
                     textPx, ui.dp(28), ui.dp(10));
             b.setOnClickListener(v -> onDockTab(key));
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
@@ -391,6 +392,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     /** Aba que representa a tela `key` (telas fora da barra herdam a aba "pai"; null = nenhuma). */
     private String tabFor(String key) {
+        if (theme.isCockpitV2() && "nav".equals(key)) return null;   // V2/V3: a aba "nav" é o Android Auto; o mapa não acende nenhuma aba
         if (tabItems.containsKey(key)) return key;
         if ("history".equals(key)) return tabItems.containsKey("trip") ? "trip" : null;
         if ("tripcost".equals(key)) return tabItems.containsKey("history") ? "history" : tabItems.containsKey("trip") ? "trip" : null;
@@ -403,9 +405,19 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 
-    /** Dock: Carro abre no Painel; Navegação com sessão do Android Auto viva abre o AA dividido (pedido do usuário 2026-12-11). */
+    /**
+     * Dock: Carro abre no Painel. No Cockpit V2/V3 o destino "nav" é o Android Auto e SEMPRE abre o AA (pedido do usuário): sessão viva
+     * = projeção em tela cheia (guarda de ré no setAaMode); sem sessão = tela Auto aguardando o celular, nunca o mapa. No Clássico, "nav" segue sendo o mapa (com sessão viva, AA dividido).
+     */
     private void onDockTab(String key) {
-        if ("nav".equals(key)) {
+        if ("nav".equals(key) && theme.isCockpitV2()) {
+            EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
+            if (br.os308.shell.projection.AaDockClick.decide(emb != null && emb.sessionLive())
+                    == br.os308.shell.projection.AaDockClick.Action.OPEN_PROJECTION_FULL) setAaMode(br.os308.shell.projection.AaMode.FULL);
+            else show("auto");
+            return;
+        }
+        if ("nav".equals(key)) {   // Clássico: Mapa; com sessão viva abre o AA dividido (pedido de 2026-12-11)
             EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
             if (emb != null && emb.sessionLive()) { setAaMode(br.os308.shell.projection.AaMode.SPLIT); return; }
         }

@@ -248,6 +248,11 @@ public final class HomeScreen extends Screen {
     private final br.os308.shell.vehicle.TripNowSource tripNow = br.os308.shell.vehicle.TripNowSource.withSharedExecutor();
     private long tripNowAtMono;   // throttle de 1 s da viagem/ECO (o teste visual o congela com Long.MAX_VALUE)
     private boolean ecoDemoWas;
+    // Cartão do AA como controle da fonte em execução (V3): o hub publica a fonte; a decisão é br.os308.shell.media.HomeMediaCardMode
+    private br.os308.shell.media.MediaHub.NowPlaying lastNp;
+    private br.os308.shell.media.HomeMediaCardMode.Mode srcMode = br.os308.shell.media.HomeMediaCardMode.Mode.AA;
+    private String srcTitle = "", srcSub = "", pkgCached, pkgLabel = "";
+    private final br.os308.shell.media.MediaHub.Listener mediaListener = np -> { lastNp = np; updateSource(); };
     private final Runnable demoApply = () -> {
         if (!shown || aaCard == null) return;
         aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);   // faixa SIMULADA do menu de demonstração; null = estado real
@@ -541,8 +546,50 @@ public final class HomeScreen extends Screen {
         strip.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
     }
 
+    /**
+     * Decide e aplica o modo do cartão (AA ou fonte em execução). Só no V3 (o Clássico já tem o cartão de mídia ao lado).
+     * Fonte desconhecida/sem dados = AA. Barato: o cartão só repinta se algo mudou; sem alocação além do cache do rótulo do app.
+     */
+    private void updateSource() {
+        if (v3 == null || aaCard == null) return;
+        br.os308.shell.media.MediaHub.NowPlaying np = lastNp;
+        br.os308.shell.media.HomeMediaCardMode.Mode m = np == null ? br.os308.shell.media.HomeMediaCardMode.Mode.AA
+                : br.os308.shell.media.HomeMediaCardMode.fromPick(np.pick, np.playing, np.btControls,
+                        br.os308.shell.media.MediaCommandRouter.shared().isAaPlaying(), srcMode);
+        if (m == br.os308.shell.media.HomeMediaCardMode.Mode.AA) {
+            srcMode = m;
+            aaCard.setSource(m, null, null, null, false);
+            return;
+        }
+        boolean live = np.pick != br.os308.shell.media.NwdMediaDecode.Pick.NONE;   // pausado sem metadados: mantém o último título
+        if (live || m != srcMode) {
+            srcTitle = np.title == null ? "" : np.title;
+            srcSub = np.artist == null ? "" : np.artist;
+            if (!live) { srcTitle = ""; srcSub = ""; }
+        }
+        srcMode = m;
+        String label = "";
+        if (m == br.os308.shell.media.HomeMediaCardMode.Mode.SESSION) label = appLabel(np.sessionPackage != null ? np.sessionPackage : np.app);
+        boolean playing = live ? np.playing : false;
+        aaCard.setSource(m, label, srcTitle, srcSub, playing);
+    }
+
+    private String appLabel(String pkg) {
+        if (pkg == null) return "";
+        if (pkg.equals(pkgCached)) return pkgLabel;
+        pkgCached = pkg;
+        try {
+            android.content.pm.PackageManager pm = host.getPackageManager();
+            pkgLabel = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            pkgLabel = "";
+        }
+        return pkgLabel;
+    }
+
     private void updateAutoState() {
         if (aaCard == null || !shown) return;
+        updateSource();   // antes do refresh: o estado do AA que chega agora já é desenhado no modo certo
         br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
         aaCard.bind(emb);
         aaCard.setNotice(host.aaBlockNote());   // AA-01: motivo visível do bloqueio por ré/suspensão
@@ -586,6 +633,7 @@ public final class HomeScreen extends Screen {
             aaCard.setForeground(true);
             if (BuildConfig.SIM_PANEL) br.os308.shell.core.DemoState.addListener(demoListener);
             aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);
+            br.os308.shell.media.MediaHub.get(host).addListener(mediaListener);   // entrega o estado atual já (main thread)
         }
         UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
@@ -607,6 +655,9 @@ public final class HomeScreen extends Screen {
             aaCard.setForeground(false);
             br.os308.shell.core.DemoState.removeListener(demoListener);
             uiHandler.removeCallbacks(demoApply);
+            br.os308.shell.media.MediaHub.get(host).removeListener(mediaListener);
+            lastNp = null;
+            srcMode = br.os308.shell.media.HomeMediaCardMode.Mode.AA;   // volta ao AA fora do primeiro plano (sem estado velho na próxima entrada)
             v3.stage.settle();
         }
         UsbPresence.get(host).detach(usbListener);

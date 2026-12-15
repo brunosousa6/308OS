@@ -32,6 +32,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import br.os308.shell.core.Motion;
+import br.os308.shell.media.HomeMediaCardMode;
+import br.os308.shell.media.MediaCommand;
+import br.os308.shell.media.MediaCommandRouter;
 import br.os308.shell.core.Ui;
 import br.os308.shell.projection.AaArtState;
 import br.os308.shell.projection.EmbeddedAaProjection;
@@ -63,7 +66,9 @@ public final class AaHomeCard {
     private final Bar bar;
     private final ImageView playBtn, prevBtn, nextBtn, splitBtn, expandBtn;
     private final TextView connectBtn;
-    private final Icon iconPlay, iconPause;
+    private final Icon iconPlay, iconPause, iconAuto, iconMusic, iconBt;
+    private final ImageView headIc;
+    private final TextView headName;
     private final File artDir;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AaProgressClock clock = new AaProgressClock();
@@ -77,6 +82,12 @@ public final class AaHomeCard {
     private int shownSec = Integer.MIN_VALUE, shownTotal = Integer.MIN_VALUE;
     private String coverKey = "", coverPath;   // capa pedida/exibida (par chave+caminho)
     private int loadSeq;
+    // Modo fonte (pedido 2026-12-15): com outra fonte de som em execução o cartão controla essa fonte; AA = comportamento de sempre.
+    private HomeMediaCardMode.Mode srcMode = HomeMediaCardMode.Mode.AA;
+    private String srcName = "", srcTitle = "", srcSub = "";
+    private boolean srcPlaying, sourceShown, forceAa;
+    private AaMediaUi pendingAa = AaMediaUi.DISCONNECTED;   // último estado do AA (voltamos a ele ao sair do modo fonte)
+    private String pendingSub = "";
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -98,10 +109,16 @@ public final class AaHomeCard {
 
         // cabeçalho: ícone + nome + (SIMULADO) + estado
         LinearLayout head = ui.row();
-        ImageView ic = new ImageView(ui.ctx());
-        ic.setImageDrawable(new Icon(Icon.Kind.AUTO, ui.p.accent));
-        head.addView(ic, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
-        head.addView(ui.text("Android Auto", 16, ui.p.text, true), ui.margins(ui.wrap(), 10, 0, 0, 0));
+        headIc = new ImageView(ui.ctx());
+        iconAuto = new Icon(Icon.Kind.AUTO, ui.p.accent);
+        iconMusic = new Icon(Icon.Kind.MUSIC, ui.p.accent);
+        iconBt = new Icon(Icon.Kind.BT, ui.p.accent);
+        headIc.setImageDrawable(iconAuto);
+        head.addView(headIc, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
+        headName = ui.text("Android Auto", 16, ui.p.text, true);
+        headName.setSingleLine(true);
+        headName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(headName, ui.margins(ui.wrap(), 10, 0, 0, 0));
         simChip = ui.chip("SIMULADO", ui.p.accentText, ui.p.warn);
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
@@ -185,7 +202,7 @@ public final class AaHomeCard {
         view.addView(noticeLine, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         view.setClickable(true);
-        view.setOnClickListener(v -> { if (!liveShown) actions.openAuto(); });
+        view.setOnClickListener(v -> { if (!liveShown && !sourceShown) actions.openAuto(); });
         view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { updateTick(); }
             @Override public void onViewDetachedFromWindow(View v) { stopMotion(); }
@@ -260,28 +277,35 @@ public final class AaHomeCard {
         AaMediaUi m = demo != null ? demo : emb != null ? emb.mediaUi() : AaMediaUi.DISCONNECTED;
         show(m, subtitle);
         String reason = noticeLine(notice());
-        boolean showNotice = liveShown && demo == null && !reason.isEmpty();
+        boolean showNotice = liveShown && demo == null && !sourceShown && !reason.isEmpty();
         Ui.setTextIfChanged(noticeLine, reason);
         setVisible(noticeLine, showNotice);
         // linha vinda da orientação tipada (mesma política do palco); no V3 fica escondida porque o palco já mostra
-        String n = navLineOn && liveShown && demo == null && emb != null ? navLine(emb.navigationUi()) : "";
+        String n = navLineOn && liveShown && demo == null && !sourceShown && emb != null ? navLine(emb.navigationUi()) : "";
         if (!n.equals(lastNav)) { lastNav = n; nav.setText(n); setVisible(navRow, !n.isEmpty()); }
     }
 
     /** Desenha [m]. Público para a Home V3/testes visuais; o estado real chega por {@link #refresh(String)}. */
     public void show(AaMediaUi m, String subtitle) {
+        pendingAa = m;
+        pendingSub = subtitle;
+        liveShown = m.state != AaMediaUi.State.DISCONNECTED && m.state != AaMediaUi.State.CONNECTING;
+        if (effectiveMode() != HomeMediaCardMode.Mode.AA) { renderSource(); return; }   // outra fonte em execução: o cartão a controla
+        if (sourceShown) leaveSource();
         long now = SystemClock.uptimeMillis();
         AaMediaUi.State s = m.state;
         boolean idle = s == AaMediaUi.State.DISCONNECTED || s == AaMediaUi.State.CONNECTING;
         boolean first = last == null;
-        boolean stateChanged = first || last.state != s;
+        boolean forced = forceAa;
+        forceAa = false;
+        boolean stateChanged = first || forced || last.state != s;
         liveShown = !idle;
         if (stateChanged) {
             idleNow = idle;
             applyGroups();
             connectBtn.setText(s == AaMediaUi.State.CONNECTING ? "Ver conexão" : "Conectar");
             cover.setPlaceholderIcon(m.hasTrack() || s == AaMediaUi.State.NO_MEDIA ? Icon.Kind.MUSIC : Icon.Kind.AUTO);
-            if (!first) fadeIn(content);
+            if (!first && !forced) fadeIn(content);
         }
         // textos (só trocam se mudaram: Mali-400)
         String head = idle ? "" : demo != null ? "demonstração" : stateLine(br.os308.shell.projection.AaModeController.get().mode(), notice());
@@ -299,15 +323,90 @@ public final class AaHomeCard {
         showCover(m);
         // play/pause: troca o ícone com uma pequena transição; botões de mídia sem efeito sem backend real
         boolean playing = s == AaMediaUi.State.PLAYING;
-        if (playing != shownPlaying || first) {
+        if (playing != shownPlaying || first || forced) {
             shownPlaying = playing;
             playBtn.setImageDrawable(playing ? iconPause : iconPlay);
-            if (!first) popIn(playBtn);
+            if (!first && !forced) popIn(playBtn);
         }
         clock.sync(m.hasTrack() ? m.artKey : "", m.hasTrack() ? m.positionSec : -1, m.hasTrack() ? m.durationSec : -1, playing, now);
         last = m;
         applyProgress(now);
         updateTick();
+    }
+
+    // ---- modo fonte ----------------------------------------------------------------------------------------------------------
+
+    private HomeMediaCardMode.Mode effectiveMode() { return demo != null ? HomeMediaCardMode.Mode.AA : srcMode; }
+
+    /**
+     * Fonte de som em execução (rádio NWD, Bluetooth, player): o cartão mostra nome/título e controla essa fonte. {@code mode = AA}
+     * (ou null) volta ao cartão do Android Auto. Ignorado enquanto há demonstração SIMULADA. Main thread; só repinta se algo mudou.
+     */
+    public void setSource(HomeMediaCardMode.Mode mode, String name, String title, String sub, boolean playing) {
+        HomeMediaCardMode.Mode m = mode == null ? HomeMediaCardMode.Mode.AA : mode;
+        if (m == HomeMediaCardMode.Mode.AA) { name = ""; title = ""; sub = ""; playing = false; }
+        if (name == null) name = "";
+        if (title == null) title = "";
+        if (sub == null) sub = "";
+        if (m == srcMode && playing == srcPlaying && name.equals(srcName) && title.equals(srcTitle) && sub.equals(srcSub)) return;
+        srcMode = m;
+        srcName = name;
+        srcTitle = title;
+        srcSub = sub;
+        srcPlaying = playing;
+        show(pendingAa, pendingSub);
+    }
+
+    /** Modo atual do cartão (AA ou a fonte controlada). */
+    public HomeMediaCardMode.Mode sourceMode() { return effectiveMode(); }
+
+    private void renderSource() {
+        HomeMediaCardMode.Mode m = effectiveMode();
+        boolean entering = !sourceShown;
+        sourceShown = true;
+        if (entering) {
+            coverKey = "";
+            coverPath = null;
+            loadSeq++;
+            cover.setBitmap(null, false);
+            cover.setPlaceholderIcon(Icon.Kind.MUSIC);
+            fadeIn(content);
+        }
+        headIc.setImageDrawable(m == HomeMediaCardMode.Mode.BLUETOOTH ? iconBt : iconMusic);
+        Ui.setTextIfChanged(headName, HomeMediaCardMode.sourceName(m, srcName));
+        Ui.setTextIfChanged(stateTv, m == HomeMediaCardMode.Mode.RADIO ? "ouvindo" : srcPlaying ? "tocando" : "pausado");
+        setVisible(simChip, false);
+        String title = srcTitle.isEmpty() ? HomeMediaCardMode.sourceName(m, srcName) : srcTitle;
+        Ui.setTextIfChanged(titleTv, title);
+        Ui.setTextIfChanged(subTv, srcSub);
+        setVisible(subTv, !srcSub.isEmpty());
+        setVisible(progressRow, false);
+        setVisible(noticeLine, false);
+        setVisible(navRow, false);
+        lastNav = "";
+        boolean aaLive = liveShown;   // com sessão do AA viva em segundo plano os atalhos Dividir/Abrir continuam à mão
+        setVisible(splitBtn, aaLive);
+        setVisible(expandBtn, aaLive);
+        boolean showPause = srcPlaying && HomeMediaCardMode.playIsDirect(m);
+        if (showPause != shownPlaying || entering) {
+            shownPlaying = showPause;
+            playBtn.setImageDrawable(showPause ? iconPause : iconPlay);
+        }
+        playBtn.setContentDescription(HomeMediaCardMode.playDescription(m));
+        applyGroups();
+        updateTick();
+    }
+
+    private void leaveSource() {
+        sourceShown = false;
+        forceAa = true;
+        headIc.setImageDrawable(iconAuto);
+        Ui.setTextIfChanged(headName, "Android Auto");
+        playBtn.setContentDescription("Tocar ou pausar");
+        setVisible(splitBtn, true);
+        setVisible(expandBtn, true);
+        cover.setPlaceholderIcon(Icon.Kind.AUTO);
+        last = null;   // repinta o AA do zero (estado, textos, capa, ícone de play); `first` suprime animações
     }
 
     // ---- progresso -----------------------------------------------------------------------------------------------------------
@@ -327,7 +426,7 @@ public final class AaHomeCard {
 
     /** Liga/desliga o tique de 200 ms: só PLAYING, em primeiro plano, janela anexada e sem modo leve. Nada agenda fora disso. */
     private void updateTick() {
-        boolean want = animating() && last != null && last.state == AaMediaUi.State.PLAYING;
+        boolean want = animating() && !sourceShown && last != null && last.state == AaMediaUi.State.PLAYING;
         if (want && !ticking) { ticking = true; main.postDelayed(tick, TICK_MS); }
         else if (!want && ticking) { ticking = false; main.removeCallbacks(tick); }
     }
@@ -444,10 +543,11 @@ public final class AaHomeCard {
 
     /** Grupos e linhas por estado e altura: sem sessão e sem folga (< 150 dp) o botão sai (o cartão inteiro abre a tela Auto). */
     private void applyGroups() {
-        setVisible(playerGroup, !idleNow);
-        setVisible(idleGroup, idleNow && bucket < 2);
+        boolean idle = idleNow && !sourceShown;   // modo fonte: sempre com controles
+        setVisible(playerGroup, !idle);
+        setVisible(idleGroup, idle && bucket < 2);
         titleTv.setMaxLines(bucket == 0 ? 2 : 1);
-        subTv.setMaxLines(!idleNow ? 1 : bucket == 0 ? 3 : bucket == 1 ? 2 : 1);
+        subTv.setMaxLines(!idle ? 1 : bucket == 0 ? 3 : bucket == 1 ? 2 : 1);
     }
 
     private final class Root extends LinearLayout {
@@ -469,9 +569,22 @@ public final class AaHomeCard {
         b.setContentDescription(desc);
         b.setClickable(true);
         b.setFocusable(true);
-        b.setOnClickListener(v -> { if (emb != null && demo == null) emb.sendMediaKey(key); });
+        b.setOnClickListener(v -> onMediaKey(key));
         Ui.press(b);
         return b;
+    }
+
+    /** Botão de mídia: modo fonte = comando explícito à fonte mostrada (roteador); senão o caminho do AA de sempre. */
+    private void onMediaKey(int key) {
+        if (demo != null) return;
+        if (sourceShown) {
+            MediaCommand.Action a = key == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? MediaCommand.Action.PREVIOUS
+                    : key == KeyEvent.KEYCODE_MEDIA_NEXT ? MediaCommand.Action.NEXT : MediaCommand.Action.PLAY_PAUSE;
+            MediaCommand c = HomeMediaCardMode.command(srcMode, a);
+            if (c != null) MediaCommandRouter.shared().dispatch(c);
+            return;
+        }
+        if (emb != null) emb.sendMediaKey(key);
     }
 
     private ImageView glyphButton(Drawable d, String desc, View.OnClickListener l) {
