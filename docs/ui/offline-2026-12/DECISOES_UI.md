@@ -27,6 +27,7 @@
 | UD-08j | `BASE` movida para `1e687b0` (2026-12-11) | Versão 0.13.2-alpha vc41 (`version.properties`): correções da avaliação de campo e Home V2 cockpit escuro. Nenhum outro caminho congelado mudou desde `e674c92`. |
 | UD-08k | `BASE` movida para `6530044` (2026-12-15, ROM 0.9 R09-00) | Bumps 0.14.7-alpha vc49 (`bd4c88e`) e 0.14.8-alpha vc50 (`186a82f`) em `version.properties`, ambos instalados na central. Nenhum outro caminho congelado mudou desde `5a4af52`. Na mesma correção do CI, `test_v6_static_security` passou a aceitar `SteeringKeyMap.production()` (pares de campo 5/6/7 tipo 2, vc49) e a fixar o corpo exato desse mapa. |
 | UD-08l | `BASE` movida para `2abcb04` (2026-12-15) | Versão 0.15.0-alpha vc51 (`version.properties`), APK candidato da ROM 0.9 compat. Nenhum outro caminho congelado mudou desde `6530044`. |
+| UD-08m | `BASE` movida para `d3d6169` (2026-12-15) | `media/NwdMediaGuard.java` aceita a leitura SettingFeature tx 7 (ADR-020, allowlist própria, mesmos bloqueios de ré/chamada) e versão 0.16.0-alpha vc52. Demais caminhos congelados inalterados desde `2abcb04`. |
 
 ## O que NÃO mudou
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.

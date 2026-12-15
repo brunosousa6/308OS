@@ -9,8 +9,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # ATENÇÃO: BASE fixa só vale durante a onda de frontend offline (2026-12). O próximo bump de versão ou a próxima
 # correção de veículo (V7) alteram estes caminhos de propósito: nesse momento, mova BASE para o HEAD que fechar a onda
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
-# movida em 2026-12-15 (ROM 0.9): bump 0.15.0-alpha vc51 (2abcb04); só android/version.properties mudou desde 6530044.
-BASE = "2abcb04"
+# movida em 2026-12-15 (ROM 0.9 NATIVEEXP): NwdMediaGuard tx 7 somente leitura (ADR-020) + bump 0.16.0-alpha vc52 (d3d6169) (UD-08m).
+BASE = "d3d6169"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
