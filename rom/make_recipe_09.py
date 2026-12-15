@@ -87,6 +87,8 @@ def load_evidence(path):
         raise SystemExit("variante native recusada: manifesto sem new_sha256 (SHA-256 hex de 64 caracteres)")
     if not man.get("new_file"):
         raise SystemExit("variante native recusada: manifesto sem new_file (caminho relativo do binário novo)")
+    for m in G.lab_artifact_problems(man):
+        raise SystemExit("variante native recusada: " + m)
     return man, _rel(mp), hashlib.sha256(raw).hexdigest()
 
 

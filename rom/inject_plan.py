@@ -12,6 +12,7 @@ Caminhos da receita são relativos a /system; na imagem ext4 (raiz = /system) pe
 import hashlib
 import json
 import os
+import posixpath
 import re
 import struct
 import sys
@@ -62,6 +63,9 @@ RSB_ALLOWLIST = ("system/bin/gocsdk_xr829",)                 # caminho EXATO, um
 # SHA-256 do original conhecido (firmware K2001N_LTDZ_S212101.20230220.092923); o src_sha256 da op precisa ser este E igual à árvore.
 KNOWN_BASES = {"system/bin/gocsdk_xr829": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17"}
 RSB_MODE = "0755"
+# artefato de laboratório (não provado): nunca é aceito como binário novo, por hash nem por caminho (lab não vira native por troca de rótulo). Espelha recipe_guard_09.
+LAB_NEW_SHA256 = "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db"
+LAB_NEW_PREFIX = "firmware/lab/"
 RSB_HARD_MAX_BYTES = 16 << 20                                # teto absoluto, independente do max_bytes da receita
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 # campos que apontam alvo/caminho; alvo proibido no mesmo plano (boot/recovery/env/carconfig/init*.rc/framework.jar/dev/MCU)
@@ -169,6 +173,9 @@ def validate_replace_binary(o, ops, root, enabled):
     path = str(o.get("path", "")).replace("\\", "/")
     if path not in RSB_ALLOWLIST:
         raise SystemExit(f"{RSB_OP} recusado: caminho fora da allowlist {RSB_ALLOWLIST}: {o.get('path')!r}")
+    lab_nf = posixpath.normpath(str(o.get("new_file", "")).replace("\\", "/")).lower().lstrip("/")
+    if str(o.get("new_sha256", "")).strip().lower() == LAB_NEW_SHA256 or lab_nf.startswith(LAB_NEW_PREFIX) or "/" + LAB_NEW_PREFIX in "/" + lab_nf:
+        raise SystemExit(f"{RSB_OP} recusado: new_file/new_sha256 é o artefato de laboratório (firmware/lab/ ou sha {LAB_NEW_SHA256[:8]}…); lab nunca vira native")
     for x in ops:                                                    # alvos proibidos no mesmo plano
         for f in TARGET_FIELDS:
             v = x.get(f)

@@ -7,7 +7,8 @@ Espelho do stage_08.py. Recusa variante lab (lab_only/install=false/nome *lab*) 
   python rom/ota/stage_09.py verify --dir <pasta ROM_09>          # relê tudo e compara com SHA256SUMS.txt
   python rom/ota/stage_09.py copy   --dir <pasta ROM_09 no PC> --dest F:\\308OS_STAGING\\ROM_09
 
-build recusa imagem sem APROVAVEL=SIM e sem <build-dir>/recipe.json aprovada pela guarda 0.9. copy nunca sobrescreve nem formata: arquivo já existente com hash diferente = erro.
+build recusa imagem sem APROVAVEL=SIM, sem <build-dir>/recipe.json aprovada pela guarda 0.9 e sem <build-dir>/provenance.json
+(sha da receita e da imagem conferindo, variante compat, gocsdk_xr829 lido por debugfs DENTRO da imagem == original NWD; sem debugfs no ambiente = recusa). copy nunca sobrescreve nem formata: arquivo já existente com hash diferente = erro.
 Depois de copy: ejetar, reconectar o pendrive e rodar verify nele (a leitura logo após a cópia pode vir do cache do Windows).
 """
 import argparse
@@ -27,6 +28,7 @@ import build_ota  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "rom"))
 import recipe_guard_09  # noqa: E402
 
+read_gocsdk_sha = recipe_guard_09.read_image_file_sha256      # debugfs (somente leitura); testes trocam por patch. Sem debugfs = SystemExit
 USB = "/usbhost/308OS_STAGING/ROM_09"
 ORIG = "backups/session_20261127_175531/system.img"
 ORIG_SHA = "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
@@ -74,7 +76,7 @@ def approved_recipe(build_dir):
 
 def approved_image(build_dir):
     """Devolve (caminho, sha) só se a receita passa na guarda, a imagem passou por rom/build_09.sh e o hash RELIDO agora confere."""
-    approved_recipe(build_dir)
+    recipe = approved_recipe(build_dir)
     s = open(os.path.join(build_dir, "checks", "SUMMARY.txt"), encoding="utf-8").read()
     if "\nAPROVAVEL=SIM" not in "\n" + s or "allowlist=OK" not in s or "content=OK" not in s:
         raise SystemExit("imagem sem APROVAVEL=SIM/allowlist=OK/content=OK: pacote recusado")
@@ -93,6 +95,10 @@ def approved_image(build_dir):
         raise SystemExit(f"hash/tamanho da imagem não confere: {got} != {want}")
     if got in (ORIG_SHA, ROM04_SHA, ROM05_SHA, ROM06_SHA, ROM07_SHA, ROM08_SHA):
         raise SystemExit("a imagem é igual à original, à 0.4, à 0.5, à 0.6, à 0.7 ou à 0.8: não é uma ROM 0.9")
+    # P1-2: receita amarrada à imagem. provenance.json (gravado por build_09.sh) + binário relido de DENTRO da imagem; sem debugfs = recusa
+    bad = recipe_guard_09.verify_provenance(build_dir, recipe, p, got, ROOT, reader=lambda i: read_gocsdk_sha(i))
+    if bad:
+        raise SystemExit("imagem sem amarração à receita compat aprovada: " + "; ".join(bad))
     return p, got
 
 

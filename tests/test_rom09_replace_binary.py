@@ -122,6 +122,14 @@ class TestReplaceBinaryRecusas(Base):
     def test_new_sha256_errado(self):
         self.refuses(lambda o: o.update(new_sha256="cd" * 32), "new_sha256")
 
+    def test_artefato_de_lab_nunca_vira_native(self):
+        """P2-6: new_file sob firmware/lab/ (qualquer grafia/normalização) ou new_sha256 do artefato de lab = recusa, antes de ler arquivo."""
+        for nf in ("firmware/lab/rom09/gocsdk_xr829.dualpass", "./firmware/lab/x.bin", "ev/../firmware/lab/x.bin", "FIRMWARE\\Lab\\x.bin",
+                   "/abs/firmware/lab/x.bin", str(self.d / "firmware" / "lab" / "x.bin")):
+            self.refuses(lambda o, n=nf: o.update(new_file=n), "laboratório")
+        self.refuses(lambda o: o.update(new_sha256=ip.LAB_NEW_SHA256), "laboratório")
+        self.refuses(lambda o: o.update(new_sha256=ip.LAB_NEW_SHA256.upper()), "laboratório")
+
     def test_elf_x86_e_arm64_e_big_endian_e_32bit_errado(self):
         for name, blob, frag in (("x86", make_elf(machine=3), "e_machine=3"), ("arm64", make_elf(machine=183, ei_class=2), "EI_CLASS=2"),
                                  ("bigendian", make_elf(ei_data=2), "EI_DATA=2"), ("sem magic", b"\x00" * 200, "magic")):

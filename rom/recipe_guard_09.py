@@ -4,6 +4,7 @@
 Usada por rom/make_recipe_09.py (constantes), rom/build_09.sh (`check <receita> build`) e rom/ota/stage_09.py (`guard(d, "stage")`).
 
   python3 rom/recipe_guard_09.py check <receita.json> build|stage     # exit 0 = aceita; exit 4 = recusada (motivos em stderr)
+  python3 rom/recipe_guard_09.py provenance <receita.json> <imagem.img> <saida.json>   # build_09.sh: amarra receita<->imagem (debugfs, só leitura)
   python3 rom/recipe_guard_09.py negative                            # controle negativo de PLANO (sem imagem); exit 0 só se TODOS abortarem
 
 Regras (docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/.../06_ROM09_BUILDER.md): base = system.img ORIGINAL da NWD; ops só add_app,
@@ -11,10 +12,16 @@ add_file (system/etc/), set_prop; NENHUM remove_app (com.nwd.audioset/setting.se
 vc >= 50 com o assinante já instalado; variante lab NUNCA constrói nem entra em staging; replace_system_binary só aparece na variante
 native e, mesmo assim, o inject.sh a recusa (exit 3) até existir ADR que autorize escrita (INJECT_ENABLE_REPLACE_BINARY nunca é ligado aqui).
 """
+import hashlib
 import json
 import os
+import posixpath
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 
 ORIG_SHA = "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
 SIGNER = "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681"   # o mesmo instalado na central (vc33..vc50)
@@ -23,9 +30,13 @@ SHELL_PKG = "br.os308.shell"
 ORIG_MANIFEST = "backups/session_20261127_175531/manifest.json"
 ORIG_TREE = "firmware/extracted/S212101"
 BUILD_PREFIX = "firmware/builds/308os-7.1-0.9-"
+BUILD_NAME_RE = re.compile(r"^308os-7\.1-0\.9-[A-Za-z0-9._-]+$")                 # um único componente sob firmware/builds/
+OUTPUT_RE = re.compile(r"^[A-Za-z0-9._+-]+$")                                    # nome de arquivo puro (sem / \ espaço)
+GOCSDK_IN_IMAGE = "/bin/gocsdk_xr829"                                            # raiz da system.img = system/ (inject.sh: dump /build.prop)
 LABELS = {"compat": "7.1-0.9-compat", "native": "7.1-0.9-native", "lab": "7.1-0.9-lab"}
 BASE_GOCSDK_SHA = "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17"      # original NWD S212101 (confirmado)
 LAB_GOCSDK = "firmware/lab/rom09/gocsdk_xr829.dualpass"
+LAB_GOCSDK_PREFIX = "firmware/lab/"
 LAB_GOCSDK_SHA = "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db"       # artefato de laboratório (não provado)
 FLAGS_DST = "system/etc/308os_rom_features.json"
 NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
@@ -46,6 +57,33 @@ def _is_lab(d):
     return any(o.get("lab_only") or o.get("install") is False for o in ops)
 
 
+def _path_problems(img):
+    """build_dir exatamente firmware/builds/308os-7.1-0.9-<nome> (um componente, sem '..', sem caminho absoluto/drive/barra invertida);
+    output = nome de arquivo puro. Recusa antes de qualquer mkdir/cp do build_09.sh (P2-5)."""
+    bad = []
+    bd, out = img.get("build_dir"), img.get("output")
+    if not isinstance(bd, str) or "\\" in bd or ":" in bd or ".." in bd.split("/") or ".." in bd or bd.startswith("/"):
+        bad.append(f"build_dir inválido (absoluto, '..', drive ou barra invertida): {bd!r}")
+    else:
+        parts = bd.split("/")
+        if len(parts) != 3 or "/".join(parts[:2]) != "firmware/builds" or not BUILD_NAME_RE.match(parts[2]):
+            bad.append(f"build_dir fora de {BUILD_PREFIX}<nome> (exatamente firmware/builds/<nome>): {bd!r}")
+    if not isinstance(out, str) or not OUTPUT_RE.match(out) or ".." in out or out.startswith("."):
+        bad.append(f"image.output deve ser só um nome de arquivo (sem '/', '\\', '..'): {out!r}")
+    return bad
+
+
+def lab_artifact_problems(o):
+    """Motivos para recusar uma op replace_system_binary que aponta o artefato de laboratório (por hash OU por caminho)."""
+    bad = []
+    if str(o.get("new_sha256", "")).strip().lower() == LAB_GOCSDK_SHA:
+        bad.append("replace_system_binary: new_sha256 é o artefato de laboratório (lab nunca vira native)")
+    nf = posixpath.normpath(str(o.get("new_file", "")).replace("\\", "/")).lower().lstrip("/")
+    if nf.startswith(LAB_GOCSDK_PREFIX) or ("/" + LAB_GOCSDK_PREFIX) in ("/" + nf):
+        bad.append(f"replace_system_binary: new_file sob {LAB_GOCSDK_PREFIX} (artefato de laboratório): {o.get('new_file')!r}")
+    return bad
+
+
 def guard(d, ctx):
     """Lista de motivos de recusa (vazia = aceita). ctx = 'build' | 'stage' | 'generate' (só make_recipe_09.py: deixa a receita lab EXISTIR como registro do ensaio; build/stage a recusam)."""
     bad = []
@@ -53,8 +91,7 @@ def guard(d, ctx):
     if _is_lab(d) and not gen:
         bad.append("variante lab (lab_only/install=false/nome lab): nunca constrói nem entra em staging")
     img = d.get("image") or {}
-    if not str(img.get("build_dir", "")).startswith(BUILD_PREFIX):
-        bad.append(f"build_dir fora de {BUILD_PREFIX}*: {img.get('build_dir')!r}")
+    bad += _path_problems(img)
     if img.get("orig_sha256") != ORIG_SHA:
         bad.append(f"base errada: image.orig_sha256 deve ser o original NWD {ORIG_SHA[:8]}…")
     if img.get("orig_manifest") != ORIG_MANIFEST:
@@ -70,6 +107,9 @@ def guard(d, ctx):
     rsb = [o for o in ops if o.get("op") == "replace_system_binary"]
     if rsb:
         native = "native" in str(d.get("name", "")) or (gen and _is_lab(d))
+        if not (gen and _is_lab(d)):                      # lab nunca vira native por troca de rótulo (P2-6)
+            for o in rsb:
+                bad += lab_artifact_problems(o)
         if ctx == "stage":
             bad.append("receita com replace_system_binary não vai a staging (sem ADR); " + STAGE_ONLY_COMPAT)
         elif not native or len(rsb) != 1:
@@ -103,7 +143,116 @@ def guard(d, ctx):
     return bad
 
 
+# --- amarração receita -> imagem (P1-2) -----------------------------------------------------------------------------------
+PROVENANCE = "provenance.json"
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _wsl_path(p):
+    p = os.path.abspath(p).replace("\\", "/")
+    if len(p) > 2 and p[1] == ":":
+        return "/mnt/" + p[0].lower() + p[2:]
+    return p
+
+
+def read_image_file_sha256(img, path=GOCSDK_IN_IMAGE):
+    """SHA-256 do arquivo `path` DENTRO da imagem ext4, lido (somente leitura) com `debugfs -R "dump"` para um temporário.
+    debugfs ausente (nem no PATH nem via WSL), arquivo ausente/vazio ou erro => SystemExit (falha fechada). Sem env/flag para pular."""
+    with tempfile.TemporaryDirectory() as td:
+        dst = os.path.join(td, "f.bin")
+        if shutil.which("debugfs"):
+            cmd = ["debugfs", "-R", f"dump {path} {dst}", str(img)]
+        elif shutil.which("wsl"):
+            cmd = ["wsl", "-e", "sh", "-c", f'debugfs -R "dump {path} /tmp/.308os_prov.$$" "$0" >&2 && sha256sum /tmp/.308os_prov.$$ | cut -d" " -f1; rm -f /tmp/.308os_prov.$$',
+                   _wsl_path(img)]
+        else:
+            raise SystemExit("debugfs indisponível neste ambiente (nem no PATH nem via WSL): não consigo ler o binário dentro da imagem; recusado (falha fechada)")
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=300)
+        if cmd[0] == "wsl":
+            out = r.stdout.strip().lower()
+            if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{64}", out):
+                raise SystemExit(f"debugfs (WSL) não leu {path} em {img}: rc={r.returncode} {r.stderr.strip()[-200:]}")
+            return out
+        if r.returncode != 0 or not os.path.isfile(dst) or os.path.getsize(dst) == 0:
+            raise SystemExit(f"debugfs não leu {path} em {img}: rc={r.returncode} {r.stderr.strip()[-200:]}")
+        return sha256_file(dst)
+
+
+def recipe_label(d):
+    return next((o.get("value") for o in d.get("operations") or [] if o.get("op") == "set_prop" and o.get("key") == "ro.308os.rom"), None)
+
+
+def make_provenance(recipe_path, img, reader=None):
+    """Registro que build_09.sh grava em <build_dir>/provenance.json: sha da receita, variante, sha da imagem, gocsdk lido de DENTRO da imagem."""
+    with open(recipe_path, "rb") as fh:
+        raw = fh.read()
+    d = json.loads(raw.decode("utf-8"))
+    variant = recipe_label(d)
+    gsha = (reader or read_image_file_sha256)(img)
+    if variant == LABELS["compat"] and gsha != BASE_GOCSDK_SHA:
+        raise SystemExit(f"compat com gocsdk_xr829 diferente do original NWD dentro da imagem: {gsha} != {BASE_GOCSDK_SHA}")
+    return {"schema": 1, "recipe_sha256": hashlib.sha256(raw).hexdigest(), "variant": variant, "build_dir": (d.get("image") or {}).get("build_dir"),
+            "image": os.path.basename(str(img)), "image_sha256": sha256_file(img), "gocsdk_path": GOCSDK_IN_IMAGE, "gocsdk_sha256": gsha,
+            "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def verify_provenance(build_dir, recipe, img, img_sha, root, reader=None):
+    """Confere provenance.json de <build_dir> contra receita, imagem e o gocsdk relido da imagem. Lista de motivos (vazia = ok); SystemExit se o leitor falhar."""
+    p = os.path.join(build_dir, PROVENANCE)
+    if not os.path.isfile(p):
+        return [f"{PROVENANCE} ausente: o build_dir precisa vir de rom/build_09.sh"]
+    try:
+        with open(p, encoding="utf-8") as fh:
+            pv = json.load(fh)
+        with open(os.path.join(build_dir, "recipe.json"), "rb") as fh:
+            rawrec = fh.read()
+    except (OSError, ValueError) as ex:
+        return [f"{PROVENANCE}/recipe.json ilegível: {ex}"]
+    bad = []
+    if not isinstance(pv, dict) or pv.get("schema") != 1:
+        return [f"{PROVENANCE} com schema desconhecido"]
+    if pv.get("recipe_sha256") != hashlib.sha256(rawrec).hexdigest():
+        bad.append("provenance.recipe_sha256 não confere com recipe.json")
+    label = recipe_label(recipe)
+    if pv.get("variant") != LABELS["compat"] or label != LABELS["compat"]:
+        bad.append(f"variante não é compat (provenance={pv.get('variant')!r}, receita={label!r})")
+    if pv.get("image_sha256") != img_sha or pv.get("image") != os.path.basename(img):
+        bad.append("provenance.image/image_sha256 não conferem com a imagem")
+    rimg = recipe.get("image") or {}
+    rel = os.path.relpath(os.path.abspath(build_dir), os.path.abspath(root)).replace("\\", "/")
+    if rel != rimg.get("build_dir") or pv.get("build_dir") != rimg.get("build_dir"):
+        bad.append(f"build_dir real ({rel}) difere de recipe.image.build_dir ({rimg.get('build_dir')})")
+    if os.path.basename(img) != rimg.get("output"):
+        bad.append(f"imagem {os.path.basename(img)} difere de recipe.image.output ({rimg.get('output')})")
+    if bad:
+        return bad
+    got = (reader or read_image_file_sha256)(img)
+    if got != BASE_GOCSDK_SHA:
+        bad.append(f"gocsdk_xr829 dentro da imagem ({got}) difere do original NWD ({BASE_GOCSDK_SHA})")
+    if pv.get("gocsdk_sha256") != got:
+        bad.append("provenance.gocsdk_sha256 não confere com o binário relido da imagem")
+    return bad
+
+
 def main(argv):
+    if len(argv) == 4 and argv[0] == "provenance":
+        out = argv[3]
+        if os.path.exists(out):
+            print(f"{out} já existe: não sobrescrevo", file=sys.stderr)
+            return 3
+        pv = make_provenance(argv[1], argv[2])
+        with open(out, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(pv, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        print(f"provenance gravada: {out} (gocsdk={pv['gocsdk_sha256'][:12]} imagem={pv['image_sha256'][:12]})")
+        return 0
     if argv == ["negative"]:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import negative_cases_09
