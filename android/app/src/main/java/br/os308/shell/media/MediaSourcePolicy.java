@@ -32,7 +32,8 @@ public final class MediaSourcePolicy {
 
     /**
      * Teclas do volante: só o Android Auto, ou null. A NWD executa sozinha as mesmas teclas no Bluetooth, no rádio e nas sessões locais;
-     * repetir o comando ali pularia duas faixas. Com o AA pausado só play/pausa passa (para retomar).
+     * repetir o comando ali pularia duas faixas. Com A2DP conectado (mesmo sem tocar) próxima/anterior também já vão ao
+     * celular pela NWD. Com o AA pausado só play/pausa passa (para retomar).
      *
      * @param aaPaused sessão AA de pé, não suspensa, com mídia carregada e parada
      */
@@ -40,6 +41,10 @@ public final class MediaSourcePolicy {
                                                       boolean radioSource, NwdMediaDecode.A2dp a2dp, boolean aaPlaying, boolean aaPaused) {
         if (call != null && call != NwdMediaDecode.Call.NONE) return null;
         if (sessionPlaying || radioSource || a2dp == NwdMediaDecode.A2dp.PLAYING) return null;
+        // Campo 2026-12-15: com A2DP só CONECTADO a NWD também manda a2dp_Next/a2dp_Last ao celular (AVRCP); reenviar ao AA
+        // pulava duas faixas. Play/pausa nesse estado ainda sem evidência: segue indo ao AA.
+        if (a2dp == NwdMediaDecode.A2dp.CONNECTED
+                && (action == MediaCommand.Action.NEXT || action == MediaCommand.Action.PREVIOUS)) return null;
         if (aaPlaying) return MediaCommand.Target.AA;
         return aaPaused && action == MediaCommand.Action.PLAY_PAUSE ? MediaCommand.Target.AA : null;
     }

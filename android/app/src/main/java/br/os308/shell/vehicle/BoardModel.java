@@ -401,6 +401,9 @@ public final class BoardModel {
         // calibração: só o ar estimado por MAP (depende da VE), normalizado para a VE base; simulado nunca entra
         Double lhBase = fn != null && fn.sdBased ? fn.lhRaw / veFactor : null;
         meter.feed(monoMs, speedLive, lhBase, cutoff, simFlag || (fn != null && fn.src.simulated));
+        if (tripCalibration != null && raiseStore != null) {
+            tripCalibration.observe(monoMs, meter, raiseStore.latest(NwdTripFrame.TRIP_A));
+        }
 
         // 3) estimativas onde a regra permite, só para o que ficou sem leitura direta
         r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
@@ -518,6 +521,13 @@ public final class BoardModel {
     public double effectiveVe() { return VehicleProfile.get().num("speed_density.ve_base") * veFactor; }
 
     private final FuelMeter meter = new FuelMeter();
+    private TripCalibrationSampler tripCalibration;
+
+    void setTripCalibration(TripCalibrationSampler sampler) { tripCalibration = sampler; }
+
+    public TripCalibrationMath.Result tripCalibration() {
+        return tripCalibration == null ? null : tripCalibration.aggregate();
+    }
 
     /** Contador cumulativo da estimativa (base da calibração por abastecimentos). */
     public FuelMeter fuelMeter() { return meter; }

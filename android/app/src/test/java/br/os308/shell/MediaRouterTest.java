@@ -132,6 +132,11 @@ public class MediaRouterTest {
     @Test public void steeringPausedAa_onlyPlayPauseResumes() {
         assertEquals(Target.AA, MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.NONE, false, false, A2dp.CONNECTED, false, true));
         assertNull(MediaSourcePolicy.resolveSteering(Action.NEXT, Call.NONE, false, false, A2dp.CONNECTED, false, true));
+        // campo 2026-12-15: AA tocando + A2DP conectado -> a NWD já manda a2dp_Next/a2dp_Last; o 308 OS não reenvia
+        assertNull(MediaSourcePolicy.resolveSteering(Action.NEXT, Call.NONE, false, false, A2dp.CONNECTED, true, false));
+        assertNull(MediaSourcePolicy.resolveSteering(Action.PREVIOUS, Call.NONE, false, false, A2dp.CONNECTED, true, false));
+        assertEquals(Target.AA, MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.NONE, false, false, A2dp.CONNECTED, true, false));
+        assertEquals(Target.AA, MediaSourcePolicy.resolveSteering(Action.NEXT, Call.NONE, false, false, A2dp.DISCONNECTED, true, false));
         assertNull(MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.NONE, false, false, A2dp.PLAYING, false, true));
         assertNull(MediaSourcePolicy.resolveSteering(Action.PLAY_PAUSE, Call.ACTIVE, false, false, A2dp.CONNECTED, true, false));
     }

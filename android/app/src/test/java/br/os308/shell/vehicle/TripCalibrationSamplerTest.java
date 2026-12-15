@@ -127,6 +127,47 @@ public class TripCalibrationSamplerTest {
         assertNull(fresh.end("a", END, 2, 20, invalid));
     }
 
+    @Test
+    public void boardModelColetaJanelasComTripAEFuelMeter() {
+        BoardModel model = new BoardModel();
+        NwdTripStore store = new NwdTripStore(() -> 0);
+        model.setRaiseStore(store);
+        model.setTripCalibration(sampler);
+        model.setDisplacementL(1.587);
+        model.setFuelEthanolPct(30.0);
+        VehicleSnapshot obd = new VehicleSnapshot();
+        obd.source = "obd2_elm327";
+        obd.speedKmh = 90f;
+        obd.rpm = 2500f;
+        obd.mapKpa = 55f;
+        obd.intakeTempC = 30f;
+
+        obd.timestampMs = 1000;
+        model.update(1000, 1000, obd);
+        assertEquals(0, model.tripCalibration().n);
+        store.put(tripA(2000, 0, 0).frame, 2000);
+        obd.timestampMs = 2000;
+        model.update(2000, 2000, obd);
+        double startFuel = model.fuelMeter().fuelBaseL();
+        for (int tick = 1; tick <= 1200; tick++) {
+            long now = 2000 + tick * 1000L;
+            obd.timestampMs = now;
+            if (tick % 400 == 0) {
+                int km = tick / 40;
+                double liters = model.fuelMeter().fuelBaseL() - startFuel;
+                int rawL100 = (int) Math.round(liters * 1000 / km);
+                store.put(tripA(now, km, rawL100).frame, now);
+            }
+            model.update(now, now, obd);
+            if (tick < 1200) assertTrue(Double.isNaN(model.tripCalibration().factor));
+        }
+        TripCalibrationMath.Result result = model.tripCalibration();
+        assertEquals(3, result.n);
+        assertEquals(TripCalibrationMath.Status.CANDIDATO, result.status);
+        assertEquals(1, result.factor, 0.03);
+        assertNull(ledger.value);
+    }
+
     private void collect(int index, double fuelBaseL) {
         long begin = index * END + BEGIN, end = (index + 1) * END;
         String id = Integer.toString(index);

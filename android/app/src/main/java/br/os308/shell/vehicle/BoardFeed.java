@@ -117,6 +117,7 @@ public final class BoardFeed {
         if (first) {
             model.localTrip().restore(p.getString(KEY_TRIP, null));
             model.fuelMeter().restore(p.getString(KEY_METER, null));
+            model.setTripCalibration(new TripCalibrationSampler(p));
             NwdTripStore.get().restore(p.getString(KEY_NWD, null), System.currentTimeMillis());   // último valor do carro, com a idade
             fuelLog = new FuelLog(p);
             history = new TripHistory(p);
@@ -167,6 +168,7 @@ public final class BoardFeed {
     public void reloadFrom(br.os308.shell.core.Prefs p) {
         model.fuelMeter().reset();
         model.fuelMeter().restore(p.getString(KEY_METER, null));
+        if (store != null) model.setTripCalibration(new TripCalibrationSampler(p));
         if (fuelLog != null) fuelLog.reload();
         if (history != null) history.reload();
         if (maintenance != null) maintenance.reload();

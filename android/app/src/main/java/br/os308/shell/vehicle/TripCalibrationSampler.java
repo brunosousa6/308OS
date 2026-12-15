@@ -20,6 +20,32 @@ public final class TripCalibrationSampler {
         this.ledger = Objects.requireNonNull(ledger);
     }
 
+    /** Usa quadros novos da Trip A como limites de janelas consecutivas. */
+    synchronized void observe(long monoMs, FuelMeter meter, NwdTripStore.Stamped tripA) {
+        if (!liveTripA(tripA, monoMs) || (tripA.frame.third > 0 && rawL100(tripA.frame) == 0)) return;
+        double liters = meter.fuelBaseL(), km = meter.km();
+        if (startTripA != null) {
+            if (tripA.atMs <= lastMonoMs) return;
+            double deltaKm = tripA.frame.third - startTripA.frame.third;
+            boolean sameSession = tripA.sessionId == startTripA.sessionId;
+            if (sameSession && deltaKm >= 0 && liters >= startFuelBaseL && km >= startKm) {
+                if (deltaKm < TripRaiseDelta.MIN_KM) return;
+                if (startTripA.frame.third > 0) {
+                    double startL100 = startTripA.frame.oil, endL100 = tripA.frame.oil;
+                    double deltaLiters = (tripA.frame.third * endL100 - startTripA.frame.third * startL100) / 100;
+                    double error = TripRaiseDelta.errorL(startTripA.frame.third, tripA.frame.third,
+                            Math.max(startL100, endL100));
+                    if (error > Math.max(0.1, 0.2 * deltaLiters)) return;
+                }
+                end(activeTripId, monoMs, liters, km, tripA);
+            } else {
+                activeTripId = null;
+                startTripA = null;
+            }
+        }
+        begin(Long.toString(tripA.atMs), monoMs, liters, km, tripA);
+    }
+
     /**
      * Abre uma janela com os acumulados de {@link FuelMeter} e o relógio de {@link NwdTripStore}.
      * Para uma janela zerada, use a leitura real de 0 km junto dos acumulados do início.

@@ -10,6 +10,7 @@ import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.CalibrationLedger;
 import br.os308.shell.vehicle.NwdTripFrame;
 import br.os308.shell.vehicle.NwdTripStore;
+import br.os308.shell.vehicle.TripCalibrationMath;
 
 /** Painel passivo de calibração baseado na referência OEM Trip A. */
 public final class CalibrationPanel {
@@ -28,9 +29,11 @@ public final class CalibrationPanel {
         root.addView(ui.label("Litros OEM: " + currentOemLiters()));
         root.addView(ui.label("Litros SpeedDensity base: — (janela equivalente indisponível)"));
         root.addView(ui.label("Fator atual: " + format(BoardFeed.veFactor(host.prefs()))));
-        root.addView(ui.label("Fator candidato: —"));
+        TripCalibrationMath.Result calibration = BoardFeed.get().model().tripCalibration();
+        boolean candidate = calibration != null && calibration.status == TripCalibrationMath.Status.CANDIDATO;
+        root.addView(ui.label("Fator candidato: " + (candidate ? format(calibration.factor) : "—")));
         int version = CalibrationLedger.version(host.prefs());
-        root.addView(ui.label("Viagens válidas: 0"));
+        root.addView(ui.label("Viagens válidas: " + (calibration == null ? 0 : calibration.n)));
         root.addView(ui.label(version == 0 ? "Estado: ainda não calibrado" : "Estado: aplicado v" + version));
 
         TextView autoZero = ui.button("Autozerar Trip A\n" + AUTO_RESET_DISABLED, false, null);
