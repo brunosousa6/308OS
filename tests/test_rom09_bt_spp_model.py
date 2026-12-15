@@ -15,6 +15,7 @@ O que e modelado so com instrucoes lidas (CONFIRMADO_EM_FONTE):
 Suposicoes marcadas PROVAVEL no codigo: estado `CONNECTED=2` da instancia SPP e liberacao da instancia
 no SPP_DISCONNECT_IND (as instrucoes que escrevem isso nao foram seguidas ate o fim).
 
+R09-02 continuacao (BT_ROOT_CAUSE.md secao 9): modelo do close limpo do app (GOC nao percebe) e do patch de passe duplo.
 Nao e prova de comportamento em campo; e um modelo para fixar o raciocinio e servir de teste de regressao
 de qualquer patch futuro (a correcao proposta aqui tambem e SO MODELO; nao existe binario patcheado).
 """
@@ -62,8 +63,12 @@ class Stalled(Exception):
 
 
 class Nwd(object):
-    def __init__(self, fixed=False):
-        self.fixed = fixed
+    """variant: None = sub_104f0 original; 'A' = patch passe unico (BT_ROOT_CAUSE.md 6.1);
+    'two_pass' = patch de passe duplo (BT_ROOT_CAUSE.md 9.5). `fixed=True` e atalho de 'A'."""
+    def __init__(self, fixed=False, variant=None):
+        self.variant = variant or ('A' if fixed else None)
+        self.fixed = self.variant is not None
+        self.peer_closed = set()            # fds cujo cliente local fechou (so o app sabe; a GOC nao)
         self.log = []
         self.closed_fds = []
         self.sent = []                      # (spp, data) enviados ao SPP via sub_6a138
@@ -182,7 +187,9 @@ class Nwd(object):
         s.fd, s.spp, s.flag = NO_FD, NO_SPP, 0                  # 0x1054e..0x10554
 
     def socket_on_spp_disconnected(self, spp):
-        if self.fixed:
+        if self.variant == 'two_pass':
+            return self._sock_disc_two_pass(spp)
+        if self.variant == 'A':
             return self._sock_disc_fixed(spp)
         self.log.append('spp disconnected %d So close socket' % spp)   # 0x10520: spp so entra no log
         for i in range(NSLOT):                                  # 0x104f6..0x10510: 1o slot com flag == 1
@@ -203,6 +210,29 @@ class Nwd(object):
         self.log.append('error: uninited spp disconnected %d' % spp)
         return None
 
+    # --- PASSE DUPLO (BT_ROOT_CAUSE.md 9.5; SO MODELO, espelha os 30 bytes propostos para 0x104f6..0x10513):
+    #   r4=0; laco: ldrb flag; cbz -> proximo (flag != 0, nao == 1); ldrb spp; cmp spp,r0; beq achou
+    #   fim do laco: se r0 == 0xff -> 0x10558 (nao achou); senao r0 = 0xff e repete (passe 2 = pendente).
+    #   r0 e SOBRESCRITO com 0xff no passe 2: so os logs (0x1051c / 0x10560) mostram 255.
+    def _sock_disc_two_pass(self, spp):
+        key = spp
+        while True:
+            for i in range(NSLOT):
+                s = self.slot[i]
+                if s.flag != 0 and s.spp == key:
+                    self.log.append('spp disconnected %d So close socket' % key)
+                    self._close_slot(i)
+                    return i
+            if key == NO_SPP:
+                self.log.append('error: uninited spp disconnected %d' % key)
+                return None
+            key = NO_SPP
+
+    # --- o app fecha o seu lado do socket local. A GOC NAO percebe: sub_fb48 0xfe1a `subs r6,r0,#0; ble 0xfe3e`
+    #     (read()==0/erro so avanca para o proximo slot); sub_6a628 so e chamada se fcntl(fd,F_GETFL) falhar (0xfbc8..0xfc02).
+    def app_close_clean(self, idx):
+        self.peer_closed.add(self.slot[idx].fd)     # nada mais muda na tabela, nas instancias SPP nem em G_MODE
+
     # --- sub_69efc (SPP_DISCONNECT_IND, e tambem falha de conexao via 0x6ac6c)
     def spp_disconnect_ind(self, spp):
         r = self.socket_on_spp_disconnected(spp)                # 0x69f60 (antes: sub_3f578, ignorado)
@@ -214,9 +244,9 @@ class Nwd(object):
         return r
 
 
-def obd_connected(fixed=False):
+def obd_connected(fixed=False, variant=None):
     """Estado de campo: app abriu socket (slot 0), OBD ligado na instancia SPP 0 e vinculado."""
-    n = Nwd(fixed)
+    n = Nwd(fixed, variant)
     idx = n.accept()
     assert idx == 0
     n.client_addr(idx, OBD)                  # handshake -> mode=0, connect_6a498 -> inst0 CONNECTING
@@ -374,6 +404,172 @@ class FixedModelTests(unittest.TestCase):
         n.spp_connect_ind(1, PHONE)
         n.spp_disconnect_ind(1)
         self.assertEqual(n.slot[0].fd, -1)                 # documentado como risco residual
+
+
+class AppCleanCloseMitigationTests(unittest.TestCase):
+    """Cenario Q3 (03_BLUETOOTH_CORRECAO.md opcao 1): o app fecha o socket do OBD quando o celular conecta HFP/A2DP,
+    ~17 s depois o celular abre SPP 1 e cai, e so entao o app reconecta o OBD. SIMULADO."""
+
+    def test_clean_close_is_not_noticed_by_goc(self):
+        n = obd_connected()
+        fd = n.slot[0].fd
+        n.app_close_clean(0)
+        self.assertEqual((n.slot[0].flag, n.slot[0].fd, n.slot[0].spp), (1, fd, 0))
+        self.assertEqual((n.inst[0].state, n.inst[0].bd), (CONNECTED, OBD))
+        self.assertEqual(n.mode, 0)                           # G_MODE nao volta a 2: nenhum escritor no EOF
+        self.assertNotIn(fd, n.closed_fds)
+
+    def test_phone_spp_still_triggers_atst19_after_clean_close(self):
+        """Q2: sem socket (EOF), G_MODE continua 0 e o SPP do celular ainda arma o replay ATST19."""
+        n = obd_connected()
+        n.replay_timer()
+        n.log[:] = []
+        n.sent[:] = []
+        n.app_close_clean(0)
+        n.spp_connect_ind(1, PHONE)
+        self.assertTrue(n.timer)
+        n.replay_timer()
+        self.assertIn('lost sppdata [1] ATST19', n.log)
+        self.assertEqual(n.sent, [(1, b'ATST19\r')])
+
+    def test_clean_close_then_phone_drop_then_reconnect_still_stalls_original(self):
+        """Ordem do cenario: fecha limpo -> celular SPP1 -> queda -> reconecta. sub_104f0 acha o slot VELHO (flag==1),
+        limpa-o; a reconexao nao tem slot para transferir e cai em 'already connected : 0' + laco sleep(1)."""
+        n = obd_connected()
+        n.app_close_clean(0)
+        n.spp_connect_ind(1, PHONE)
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[0].fd, n.slot[0].flag, n.slot[0].spp), (-1, 0, 0xff))   # (i) fechou o slot velho, nao "erro"
+        self.assertNotIn('error: uninited spp disconnected 1', n.log)
+        self.assertEqual(n.inst[0].state, CONNECTED)           # inst[0] continua ligada ao adaptador
+        n.log[:] = []
+        idx = n.accept()
+        n.client_addr(idx, OBD)
+        self.assertIn('already connected : 0', n.log)           # (ii)
+        with self.assertRaises(Stalled):
+            n.app_write(idx, b'ATZ\r')
+
+    def test_reconnect_before_phone_drop_transfers_slot_but_new_socket_dies_on_drop(self):
+        """(iii) o unico revinculo e a TRANSFERENCIA de sub_fb48 0xfd4e..0xfdbc (slot velho vivo, mesmo bdaddr):
+        herda spp=0, fecha o fd velho e NAO chama sub_6a498. Mas a queda do celular fecha o slot novo (1o flag==1)."""
+        n = obd_connected()
+        old_fd = n.slot[0].fd
+        n.app_close_clean(0)
+        idx = n.accept()
+        self.assertEqual(idx, 1)                               # slot 0 ainda tem fd != -1
+        n.log[:] = []
+        n.client_addr(idx, OBD)
+        self.assertNotIn('already connected : 0', n.log)
+        self.assertIn(old_fd, n.closed_fds)
+        self.assertEqual((n.slot[1].flag, n.slot[1].spp, n.slot[0].flag), (1, 0, 0))
+        self.assertTrue(n.app_write(1, b'ATZ\r'))              # funciona ate o celular cair
+        n.spp_connect_ind(1, PHONE)
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[1].fd, n.slot[1].flag), (-1, 0))   # bug original reaparece
+        idx = n.accept()
+        n.client_addr(idx, OBD)
+        self.assertEqual(n.log.count('already connected : 0'), 1)
+
+    def test_connect_spp_never_rebinds_only_logs(self):
+        """sub_6a498 0x6a502..0x6a52c: bdaddr ja em inst[i] -> log + sub_3f4a8(notifica), retorna 0; nao toca a tabela."""
+        n = obd_connected()
+        before = [(s.flag, s.fd, s.spp) for s in n.slot]
+        self.assertEqual(n.connect_6a498(OBD), 0)
+        self.assertEqual(before, [(s.flag, s.fd, s.spp) for s in n.slot])
+
+    def test_two_pass_makes_the_mitigation_unnecessary_and_keeps_old_slot(self):
+        """Com o patch de passe duplo a queda do celular nao toca o slot (velho ou novo): a transferencia continua possivel."""
+        n = obd_connected(variant='two_pass')
+        n.app_close_clean(0)
+        n.spp_connect_ind(1, PHONE)
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[0].flag, n.slot[0].spp), (1, 0))
+        idx = n.accept()
+        n.client_addr(idx, OBD)
+        self.assertNotIn('already connected : 0', n.log)
+        self.assertEqual(n.slot[idx].spp, 0)
+
+
+class TwoPassPatchTests(unittest.TestCase):
+    """Variante de passe duplo (BT_ROOT_CAUSE.md 9.5), SO MODELO."""
+
+    @staticmethod
+    def _pending_before_bound(variant):
+        n = Nwd(variant=variant)
+        n.slot[0].flag, n.slot[0].fd, n.slot[0].spp, n.slot[0].bd = 1, 10, NO_SPP, 'PEND'   # slot pendente (so socket)
+        n.slot[1].flag, n.slot[1].fd, n.slot[1].spp, n.slot[1].bd = 1, 11, 1, OBD           # exato: spp 1
+        n.inst[1].state, n.inst[1].bd = CONNECTED, OBD
+        return n
+
+    def test_single_pass_closes_pending_slot_instead_of_exact_slot(self):
+        n = self._pending_before_bound('A')
+        n.spp_disconnect_ind(1)                              # cai a instancia 1 (a do slot 1)
+        self.assertEqual((n.slot[0].fd, n.slot[1].fd), (-1, 11))   # ERRADO: fechou o pendente e deixou o do spp 1 vivo
+
+    def test_two_pass_closes_exact_slot_first(self):
+        n = self._pending_before_bound('two_pass')
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[0].fd, n.slot[1].fd), (10, -1))   # fechou o exato; o pendente sobrevive
+
+    def test_original_also_closes_first_active_slot(self):
+        n = self._pending_before_bound(None)
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[0].fd, n.slot[1].fd), (-1, 11))
+
+    def test_two_pass_phone_drop_keeps_bound_obd(self):
+        n = obd_connected(variant='two_pass')
+        n.spp_connect_ind(1, PHONE)
+        n.spp_disconnect_ind(1)
+        self.assertEqual((n.slot[0].fd, n.slot[0].spp, n.slot[0].flag), (10, 0, 1))
+        self.assertIn('error: uninited spp disconnected 255', n.log)   # r0 foi sobrescrito: log mostra 255
+        self.assertTrue(n.app_write(0, b'ATZ\r'))
+
+    def test_two_pass_failed_connect_still_closes_pending(self):
+        n = Nwd(variant='two_pass')
+        i = n.accept()
+        n.client_addr(i, OBD)
+        n.inst[0].state = CONNECTING
+        n.spp_disconnect_ind(0)
+        self.assertEqual(n.slot[0].fd, -1)
+        self.assertIn('spp disconnected 255 So close socket', n.log)    # achou no passe 2 (r0 = 0xff)
+
+    def test_two_pass_own_drop_closes_own_slot_with_exact_log(self):
+        n = obd_connected(variant='two_pass')
+        n.spp_disconnect_ind(0)
+        self.assertEqual(n.slot[0].fd, -1)
+        self.assertIn('spp disconnected 0 So close socket', n.log)
+
+    def test_two_pass_unmapped_handle_closes_pending_only(self):
+        n = obd_connected(variant='two_pass')
+        n.socket_on_spp_disconnected(0xff)
+        self.assertEqual(n.slot[0].fd, 10)                    # vinculado nao e tocado
+        n2 = Nwd(variant='two_pass')
+        i = n2.accept()
+        n2.client_addr(i, OBD)
+        n2.socket_on_spp_disconnected(0xff)
+        self.assertEqual(n2.slot[0].fd, -1)                   # pendente cai (limite residual)
+
+    def test_two_pass_known_limitation_pending_slot_closed_by_unrelated_drop(self):
+        n = Nwd(variant='two_pass')
+        i = n.accept()
+        n.client_addr(i, OBD)                                 # pendente, sem exato
+        n.spp_connect_ind(1, PHONE)
+        n.spp_disconnect_ind(1)
+        self.assertEqual(n.slot[0].fd, -1)
+
+    def test_two_pass_patch_bytes_are_30_and_decode(self):
+        patch = bytes.fromhex('00241a7812b11a7a824208d024330134032cf6d16c3bff2823d0ff20f0e7')
+        self.assertEqual(len(patch), 30)                      # 0x104f6..0x10513: cabe in-place, sem caverna
+        try:
+            from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
+        except ImportError:
+            self.skipTest('capstone ausente')
+        got = [(i.mnemonic, i.op_str) for i in Cs(CS_ARCH_ARM, CS_MODE_THUMB).disasm(patch, 0x104f6)]
+        self.assertEqual(got, [
+            ('movs', 'r4, #0'), ('ldrb', 'r2, [r3]'), ('cbz', 'r2, #0x10502'), ('ldrb', 'r2, [r3, #8]'),
+            ('cmp', 'r2, r0'), ('beq', '#0x10514'), ('adds', 'r3, #0x24'), ('adds', 'r4, #1'), ('cmp', 'r4, #3'),
+            ('bne', '#0x104f8'), ('subs', 'r3, #0x6c'), ('cmp', 'r0, #0xff'), ('beq', '#0x10558'),
+            ('movs', 'r0, #0xff'), ('b', '#0x104f6')])
 
 
 @unittest.skipUnless(os.path.exists(BIN), 'binario de firmware nao esta no repo (fora do Git)')

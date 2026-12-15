@@ -126,7 +126,7 @@ Contraexemplos/limites encontrados: (i) `sub_104f0` também é chamada em **falh
 Não deixar o celular abrir SPP quando o OBD está ligado; reiniciar a central; OBD Wi‑Fi. Escrever na pilha BT da NWD (AT#VH etc.) exige ADR (ADR-004: Vehicle API é somente leitura).
 
 ## 7. Reprodução do modelo
-`cd C:\308OS && python -m unittest tests.test_rom09_bt_spp_model` (18 testes; o arquivo é SIMULADO e só lê o binário nos testes `BinaryAnchorTests`, que são pulados se o firmware não estiver no repo).
+`cd C:\308OS && python -m unittest tests.test_rom09_bt_spp_model` (33 testes na continuação R09-02, 1 pulado sem `capstone`; o arquivo é SIMULADO e só lê o binário nos testes `BinaryAnchorTests`, que são pulados se o firmware não estiver no repo).
 
 ## 8. Verificação independente (sessão principal, 2026-12-15)
 
@@ -144,3 +144,91 @@ Limitação do patch 6.1 que bloqueia R09-10: é **passe único**. Um slot pende
 com `spp==spp_num` exato, e a queda do SPP do celular ainda fecha o socket pendente do OBD. Ainda falta varrer
 desvios externos para dentro de 0x104f6..0x10513. Conclusão: mecanismo **CONFIRMADO_EM_FONTE** (estático), modelo
 **SIMULADO**, campo **não reproduzido**, patch **não validado** → `BT_PENDENTE`.
+
+## 9. Mitigação no app e passe duplo (R09-02, continuação; 2026-12-15)
+
+Fonte: `gocsdk_xr829` sha `3586625b…9b17`, desmontagem capstone 5.0.7 (`tools/re/gocsdk/disasm.py func`), análise estática; nada executado na central. Rótulos como no topo. Scripts de apoio desta seção estavam em diretório temporário (varredura Q4 e checagem de bytes Q5); o resultado está reproduzido abaixo.
+
+### 9.1 Q1 – close limpo do socket local do app: a GOC NÃO percebe
+- `sub_fb48` (thread única, `select` sobre os 3 fds, 0xfc52): no slot com `flag!=0` lê com `read(fd, buf, 0x3f4)` (0xfe16) e faz `subs r6,r0,#0; ble 0xfe3e` (**0xfe1a/0xfe1c**). `read()==0` (EOF do close limpo) ou `<0` apenas avança para o próximo slot: **sem `close`, sem zerar `flag`/`fd`/`spp`, sem `sub_6a628`**. **CONFIRMADO_EM_FONTE**.
+- Idem na fase de handshake (`flag==0`): `read` em 0xfcea e `ble 0xfe3e` em 0xfd02 (leitura ≤ 11 bytes só avança). O slot aceito fica com `fd` válido e `flag==0` (vaza; `sub_fad0` só reaproveita `fd==-1`, 0xfad4..0xfaf0). **CONFIRMADO_EM_FONTE**.
+- O único caminho que chama `sub_6a628(spp)` na thread é o de **`fcntl(fd, 3)` falhar** (0xfbc8/0xfbce → 0xfbe8..0xfc06). `3` = `F_GETFL`; só falha com fd inválido (EBADF). Um peer que fechou deixa o fd do lado da GOC válido → **não dispara** (semântica da libc: **PROVAVEL**). O fluxo em si é **CONFIRMADO_EM_FONTE**.
+- Escrita BT→socket (`sub_104c0` → tail-call 0xca050, `write` PROVAVEL) num peer fechado gera SIGPIPE; o handler `sub_fb28` (0xfb28..0xfb38) só loga `"%s error: socket broken"` e não toca a tabela (**CONFIRMADO_EM_FONTE**). Corroboração de campo (log, não prova do cenário): `diagnostics/session_20261204_field040/logcat_full_2.txt:39379` `handle_pipe error: socket broken` (6 ocorrências no arquivo; 2 em `session_20261201_181554/logcat_live.txt`).
+- Resultado: slot 0 permanece `flag=1, fd=<válido, meio-fechado>, spp=0, bd=OBD`; `inst[0]` segue `CONNECTED`; `G_MODE` inalterado (0). Efeito colateral **PROVAVEL**: o fd com EOF fica sempre legível, então a thread gira `select`/`read==0`/`usleep(1000)` (~1 kHz) até alguém limpar o slot.
+- Logo: o app **não consegue** pedir "solte a instância SPP" fechando o socket. Para desconectar o RFCOMM seria preciso outro canal (ex.: socket `goc_control`, `sub_106a4`/`sub_fff8`; formato **NAO_VERIFICADO**, e exigiria ADR).
+
+### 9.2 Q2 – quem escreve `G_MODE` (byte VA 0xf6257, GOT 0xf54a4)
+Varredura de todos os `ldr` do literal `0xfffff768` (`gotuse.py`) e seguintes `strb`:
+
+| Escritor | Endereço | Valor / condição | Rótulo |
+|---|---|---|---|
+| `sub_fb48` handshake (pendente) | 0xfdf4 | `0` ao criar slot pendente (depois `sub_6a498`) | CONFIRMADO_EM_FONTE |
+| `sub_fb48` transferência | 0xfdc4 | `0` só se o slot antigo tinha `spp==0xff` (0xfdba `bne` pula se vinculado) | CONFIRMADO_EM_FONTE |
+| `sub_69efc` | 0x69f74 | `2` se `[0xf6f00]==spp` caído (0x69f6a) | CONFIRMADO_EM_FONTE |
+| `sub_6aa44` SPP_DISCONNECT_IND | 0x6ad60 | `2` se `G_MODE==1` (0x6ad58 `cmp #1`; ramo `==2` não escreve G_MODE) | CONFIRMADO_EM_FONTE |
+| `sub_418a8` NWDBT_CONNECT_SPP_ADDRESS | 0x41b3e | `1` se `[0x10b868]==0x10`, senão `2` | CONFIRMADO_EM_FONTE (significado de `[0x10b868]`: NAO_VERIFICADO) |
+| `sub_50f4c` | 0x510a4 | `fp` (=1, `mov.w fp,#1` em 0x5103e, sem outra escrita até 0x510a4) se `[0xf6258]==2` e `[0x10b868]==0x10` e `G_MODE!=1`; depois `sub_6a2c4` | CONFIRMADO_EM_FONTE (caminho "zj 5.0": lógica NAO_VERIFICADO) |
+
+Só leitura: 0x40678, 0x51762, 0x52cb2, 0x6cd98, 0x6ab3e/0x6abf4. Valor inicial `2`.
+- Handshake do socket do app = `0`: **CONFIRMADO_EM_FONTE** (0xfdc4/0xfdf4).
+- Com o OBD solto pelo app (EOF): nenhum escritor reage ao EOF, então `G_MODE` continua `0` e um `SPP_CONNECT_IND` do celular **ainda** faz `[0xf6f00]=spp`, `sub_10598` ("no socket") e o timer do replay `ATST19` (0x6abf4..0x6ac28). **CONFIRMADO_EM_FONTE**. Só deixa de acontecer se antes um `sub_69efc` com `[0xf6f00]==spp` caído tiver posto `G_MODE=2` (ex.: a própria queda anterior do celular), ou via 0x6ad60/0x41b3e.
+
+### 9.3 Q3 – mitigação no app (03_BLUETOOTH_CORRECAO.md opção 1): **INVIAVEL pelo código**
+Linha do tempo com close limpo: (t0) app fecha → tabela intacta (9.1); (t0+17 s) celular SPP 1: `G_MODE==0` → "spp connected with no socket" (`sub_10598` não acha bdaddr do celular, slot 0 tem bdaddr do OBD) + `ATST19` para a instância 1; (+0,7 s) queda → `sub_69efc` → `sub_104f0(1)`.
+- (i) **Não evita.** O slot 0 antigo ainda tem `flag==1`; `sub_104f0` (0x104f6..0x10512) o escolhe como "primeiro slot ativo", fecha o fd (já meio-fechado) e **limpa** `flag/fd/spp`. Não cai em "uninited" (0x10558). **CONFIRMADO_EM_FONTE** (teste `test_clean_close_then_phone_drop_then_reconnect_still_stalls_original`).
+- (ii) **A reconexão depois da queda cai em "already connected : 0".** Como o slot antigo foi limpo, o novo handshake não tem o que transferir (loop 0xfd4e..0xfdd4 não acha slot com `flag!=0` e mesmo bdaddr) → cria slot pendente (0xfde8), `G_MODE=0`, `sub_6a498` acha `inst[0].bd==bdaddr` (0x6a502..0x6a508, sem olhar estado) → log 0x6a51a, chama `sub_3f4a8(g_spp_CurIndex)` (notificação; 0x6a520..0x6a526; conteúdo **NAO_VERIFICADO**, não toca a tabela) e retorna 0 (0x6a52a) → primeiro dado do app entra no laço `sleep(1)` (0xfe1e..0xfe32). Estado só sai com reboot (como no incidente). **CONFIRMADO_EM_FONTE** instruções; `inst[0].state==2`: PROVAVEL.
+- (iii) **`connect_spp` nunca revincula** (`sub_6a498`/`sub_6a2c4`: bdaddr já em `inst[n]` → só log). O revínculo que existe é a **transferência em `sub_fb48` 0xfd4e..0xfdbc**: se, no handshake, houver outro slot com `flag!=0` e o mesmo bdaddr, o slot novo herda `spp` (0xfd7c/0xfd7e), fecha o fd antigo (0xfd8a) e limpa o antigo; só chama `sub_6a498` se o `spp` herdado for `0xff` (0xfdba). **CONFIRMADO_EM_FONTE.** Isso exige o slot antigo **ainda vivo**, ou seja, o app teria que reconectar **antes** da queda do celular; nesse caso o slot novo é o "primeiro com `flag==1`" e **a queda do celular o fecha** (bug original, teste `test_reconnect_before_phone_drop_transfers_slot_but_new_socket_dies_on_drop`). Não há ordem em que a mitigação funcione sem patch.
+- Ressalva: variante com "slot isca" antes do slot do OBD (para a queda fechar a isca) não foi avaliada: o handshake da isca chamaria `sub_6a498` com outro bdaddr e poderia ocupar `inst[0]` (0x6a534..0x6a54a); **NAO_VERIFICADO e não recomendada**.
+- Com o patch de passe duplo (9.5) a mitigação deixa de ser necessária: a queda do celular não toca o slot do OBD (teste `test_two_pass_makes_the_mitigation_unnecessary_and_keeps_old_slot`).
+
+### 9.4 Q4 – desvios para 0x104f6..0x10513 vindos de fora de `sub_104f0`: **nenhum**
+Método (script temporário, em memória; binário só lido):
+1. Disassembly Thumb linear de todas as funções do `.ARM.exidx` (296 883 instruções; `sub_104f0` = 0x104f0..0x10598, vizinhas 0x104c0/0x10598): `b`, `b.w`, `bcc`, `bl`, `blx`, `cbz`, `cbnz` com alvo em [0x104f4, 0x10514) → **só** `0x104fa beq 0x10512` (interno, é o código original que o patch substitui).
+2. `tbb`/`tbh` (147): tabelas lidas com limite do `cmp` anterior (64 entradas se sem limite) → nenhuma cai na janela.
+3. Varredura bruta a cada 2 bytes do `.text` (T1/T2/T3/T4 de `b`/`bl`/`blx`, `cbz`/`cbnz`), independente do exidx → nenhum fora de 0x104f0..0x10598.
+4. Palavras de 32 bits alinhadas e desalinhadas (+2) em todos os `PT_LOAD` com valor absoluto (com/sem bit Thumb) em [0x104f4,0x10514): nenhuma; valor relativo a si (`A+w`) → nenhum; `.rel.dyn` (4401) e `.rel.plt` (174): nenhum `r_offset` em 0x104f0..0x10598.
+5. Literais PC-relativos resolvidos (`xrefrange.py 104f4 10514`) e `adr`/`add rX,pc,#imm` (484): nenhum; ARM-mode `b/bl/blx` alinhado em `.text`/`.plt`: nenhum.
+6. Único chamador de `sub_104f0`: `bl` em 0x69f60 (`sub_69efc`).
+Limite: saltos indiretos por registro (`bx rX`, `blx rX`, `mov pc,rX`, `pop {pc}`) com alvo calculado em tempo de execução não são resolúveis estaticamente; mas nenhum literal/ponteiro/relocação aponta para dentro da janela. **CONFIRMADO_EM_FONTE** para o escopo estático; execução **NAO_VERIFICADO**.
+
+### 9.5 Q5 – variante de passe duplo (SÓ DOCUMENTO; nenhum binário gerado): **cabe in-place (30 bytes), sem caverna**
+Semântica: passe 1 = primeiro slot com `flag!=0` e `spp==spp_num`; se nenhum, passe 2 = primeiro slot com `flag!=0` e `spp==0xff` (pendente); se nenhum → 0x10558 (log "uninited"). Troca de `flag==1` por `flag!=0` (`cbz`) é equivalente: o campo só recebe 0/1 (0xfd72, 0xfde8, limpezas). `r0` (chave) é sobrescrito com `0xff` no passe 2; `r1`-`r5` são livres (r4/r5 salvos no prólogo; r1–r3 recarregados em 0x10514/0x10558). `r0` só é usado nos logs (0x1051c, 0x10560) e é reatribuído em 0x10522/0x10564; o log mostrará `255` quando achar no passe 2 ou não achar (cosmético).
+
+Região 0x104f6..0x10513 (VA = offset). Original: `1a78012a0ad093f82440012c07d093f84830012b08bf022423d100e00024`. Proposto:
+```
+00 24  1a 78  12 b1  1a 7a  82 42  08 d0  24 33  01 34  03 2c  f6 d1  6c 3b  ff 28  23 d0  ff 20  f0 e7
+```
+Desmontagem (capstone 5.0.7, em memória):
+```
+104f6 movs r4,#0      ; índice
+104f8 ldrb r2,[r3]    ; flag
+104fa cbz  r2,0x10502 ; livre -> próximo
+104fc ldrb r2,[r3,#8] ; spp
+104fe cmp  r2,r0
+10500 beq  0x10514    ; achou (r4 = índice; cauda recarrega r1-r3)
+10502 adds r3,#0x24
+10504 adds r4,#1
+10506 cmp  r4,#3
+10508 bne  0x104f8
+1050a subs r3,#0x6c   ; volta a base
+1050c cmp  r0,#0xff   ; já era o passe 2?
+1050e beq  0x10558    ; nenhum -> "uninited"
+10510 movs r0,#0xff   ; passe 2: chave = pendente
+10512 b    0x104f6
+```
+Verificação: ramos só para 0x10514 e 0x10558 (alcance `beq` T1 ±256 B); sem relocs na janela (9.4); `.ARM.exidx` inalterado; frame `push {r0,r1,r2,r4,r5,lr}`/`pop {r4,r5,pc}` intacto. **Não executado/emulado**: modelo Python (`variant='two_pass'`) e decodificação capstone apenas (SIMULADO).
+- Por que passe duplo: o passe único (6.1) aceita `spp==0xff` já no primeiro slot varrido; com slot 0 pendente e slot 1 vinculado ao `spp` que caiu, ele fecha o pendente e deixa o exato vivo (`test_single_pass_closes_pending_slot_instead_of_exact_slot`); o passe duplo fecha o exato (`test_two_pass_closes_exact_slot_first`).
+- Mantém: queda do próprio OBD fecha o seu slot; falha de conexão (`spp_num` sem vínculo, slot pendente) ainda fecha o pendente (passe 2); `spp_num==0xff` fecha só pendente.
+- Limite residual (igual à variante A): slot pendente sem exato é fechado por queda alheia (`test_two_pass_known_limitation_pending_slot_closed_by_unrelated_drop`). A instância 0 continua sem ser desconectada quando o OBD some de verdade.
+- Caverna: **desnecessária**; não foi procurada. Se uma versão futura exigir mais bytes, ainda não há caverna identificada.
+- Critérios negativos adicionais: (N6) com slot pendente + slot exato em ordem inversa, o fd do exato não fecha; (N7) log com `255` quebra algum parser do app (improvável; NAO_VERIFICADO); (N8) `bl`/`blx` interno de qualquer chamador depender de `r0` preservado (único chamador 0x69f60 não usa `r0` depois).
+
+### 9.6 Veredito da seção
+- Mitigação no app (fechar o socket do OBD ao ver HFP/A2DP): **INVIAVEL pelo código** — a GOC não percebe o close (0xfe1a), o slot antigo continua `flag==1` e é limpo pela queda do celular; a reconexão cai em "already connected : 0" (ou, se reconectar antes, o socket novo é fechado pela queda).
+- Patch passe duplo: viável no tamanho, **não validado** em bancada; segue `BT_PENDENTE` (secção 8) e exige ADR + ROM09 (sem teste de assinatura/dm-verity: NAO_VERIFICADO).
+- Testes: `cd C:\308OS && python -m unittest tests.test_rom09_bt_spp_model` → 33 testes, OK (1 pulado sem `capstone`; com o venv do projeto de RE, 33 OK).
+
+### 9.x Verificação independente da seção 9 (sessão principal)
+- `0xfe0a..0xfe1a`: `read(fd, buf, 0x3f4)` → `subs r6,r0,#0`; `ble` leva a `0xfe3e` (`sb+=1; r4+=0x24`, próximo slot) **sem `close` nem limpeza**: confere Q1 (o EOF do app não solta o slot).
+- Bytes do passe duplo (30) decodificados: passe 1 `flag!=0 && spp==spp_num` → 0x10514; `subs r3,#0x6c` volta à base; se `r0` já era 0xff → 0x10558; senão `r0=0xff` e repete (passe 2 = pendente). `r0` só é usado depois no log (`str r0,[sp]` 0x1051c): mostrar 255 é cosmético. Confere Q5.
+- Veredito mantido: mitigação no app **INVIÁVEL** pelo código; patch de passe duplo **viável no tamanho, não validado** → `BT_PENDENTE`.
