@@ -5,6 +5,7 @@ firmware/original/*
 firmware/downloaded/*
 firmware/extracted/*
 firmware/modified/*
+firmware/lab/*
 firmware/builds/*
 !firmware/*/.gitkeep
 diagnostics/*

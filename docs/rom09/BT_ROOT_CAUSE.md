@@ -232,3 +232,47 @@ Verificação: ramos só para 0x10514 e 0x10558 (alcance `beq` T1 ±256 B); sem 
 - `0xfe0a..0xfe1a`: `read(fd, buf, 0x3f4)` → `subs r6,r0,#0`; `ble` leva a `0xfe3e` (`sb+=1; r4+=0x24`, próximo slot) **sem `close` nem limpeza**: confere Q1 (o EOF do app não solta o slot).
 - Bytes do passe duplo (30) decodificados: passe 1 `flag!=0 && spp==spp_num` → 0x10514; `subs r3,#0x6c` volta à base; se `r0` já era 0xff → 0x10558; senão `r0=0xff` e repete (passe 2 = pendente). `r0` só é usado depois no log (`str r0,[sp]` 0x1051c): mostrar 255 é cosmético. Confere Q5.
 - Veredito mantido: mitigação no app **INVIÁVEL** pelo código; patch de passe duplo **viável no tamanho, não validado** → `BT_PENDENTE`.
+
+## 10. Emulação do código real (R09-10, laboratório offline; 2026-12-15)
+
+**Rótulo: SIMULADO.** Emulação de UMA função isolada (`sub_104f0`) ≠ daemon `gocsdk_xr829` rodando ≠ central ≠ campo. Nada foi executado na central; o binário original só foi lido.
+
+### 10.1 Método
+- Ferramenta: `tools/re/gocsdk/emulate_104f0.py <gocsdk_xr829> [--write-lab SAÍDA]` (Unicorn 2.1.4, ARM Thumb; pyelftools só para checar relocações). Testes: `tests/test_rom09_bt_emulation.py` (10 testes; pulam sem firmware/`unicorn`/`pyelftools`; rodar com `python -I tests/test_rom09_bt_emulation.py` no venv de RE).
+- Carrega os 2 `PT_LOAD` do ELF (VA 0x0 = offset 0, `filesz 0xef1b0`; VA 0xf0920 ← offset 0xef920, `filesz 0x6ab8`, `memsz 0x1af89`, que cobre a `.bss` da tabela em 0xfbb14). Base de carga 0 ⇒ `R_ARM_RELATIVE` é no-op; além disso não há relocação em 0x104f0..0x10598 (9.4), e a função usa literais PC-relativos (`add rX,pc`), então nenhum literal precisou ser ajustado.
+- Execução: `pc=0x104f0|1` até um endereço sentinela em LR; `r0=spp_num`; `r4..r11` com canários e `sp` conhecido. Os dois `blx` externos são interceptados por hook de código: PLT `0xba00` (log; registra formato e o `spp_num` empilhado em `[sp]`) e PLT `0xbbc8` (`close`; registra o fd em `r0`). Nenhuma outra chamada externa existe na função (desmontagem 0x104f0..0x10572).
+- Tabela em 0xfbb14: 3 × 0x24 (+0 flag, +4 fd int32, +8 spp, +0x14 byte); slots livres = `{0,-1,0xff}`; demais bytes preenchidos com marcador para detectar escrita indevida. Hook de escrita: só tabela e pilha são permitidas.
+- Patch aplicado só em memória, a partir dos 30 bytes de 9.5; a ferramenta confere o sha256 do original e os 30 bytes "antes" (`1a78012a…0024`) antes de aplicar.
+
+### 10.2 Hashes e offset
+| Item | Valor |
+|---|---|
+| Original `firmware/extracted/S212101/system/bin/gocsdk_xr829` | `3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17` |
+| Laboratório `firmware/lab/rom09/gocsdk_xr829.dualpass` (fora do Git: `.gitignore` `firmware/lab/*`) | `13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db` (`.sha256` ao lado) |
+| Janela do patch | VA `0x104f6..0x10513` = offset de arquivo **0x104f6** (1º `PT_LOAD`: VA = offset), 30 bytes |
+| Diff real | mesmo tamanho (1 010 096 B); **29 dos 30 bytes diferem** (um byte coincide por acaso: 0x104f6..0x10513); nada fora da janela |
+| Estrutura | pyelftools parseia; `.interp` `/system/bin/linker` e `DT_NEEDED` (libtinyalsa, liblog, libstdc++, libm, libc, libdl) idênticos ao original |
+
+O ELF de laboratório é artefato de bancada: NÃO é ROM09, não foi instalado, não há `BT_PATCH_PROVEN`.
+
+### 10.3 Resultados (fds fechados por `close`; todos os casos: r4–r11/sp restaurados, retorno ao sentinela, zero escrita fora de tabela/pilha, em ambos)
+| Caso | Tabela inicial `{flag,fd,spp}` | `spp_num` | Original | Patch (passe duplo) |
+|---|---|---|---|---|
+| C1 incidente 15/12 | s0 `{1,10,0}` | 1 | fecha **10** (bug reproduzido) | nenhum close; slot 0 intacto; log "uninited" (0x10558) |
+| C2 queda legítima do OBD | s0 `{1,10,0}` | 0 | fecha 10, limpa s0 | fecha 10, limpa s0 |
+| C3 dois sockets | s0 `{1,10,0}`, s1 `{1,11,1}` | 1 | fecha **10** (errado) | fecha **11**; s0 intacto |
+| C4 pendente vs exato | s0 `{1,10,0xff}`, s1 `{1,11,1}` | 1 | fecha 10 (o pendente) | fecha **11** (passe 1 vence); s0 pendente intacto |
+| C5a só pendente | s0 `{1,10,0xff}` | 1 | fecha 10 | fecha 10 (limitação conhecida, passe 2) |
+| C5b só pendente | s0 `{1,10,0xff}` | 0xff | fecha 10 | **fecha 10** (ver nota) |
+| C6 tabela vazia | todos livres | 1 | nenhum | nenhum (ambos logam "uninited") |
+| C7a falha de conexão | s0 `{1,10,0xff}` | 2 | fecha 10 | fecha 10 (passe 2; socket pendente do app ainda é liberado) |
+| C7b N3 | s0 `{1,10,0}` | 0xff | fecha 10 | nenhum (vinculado preservado) |
+| C7c | s2 `{1,12,2}` | 2 | fecha 12 | fecha 12 |
+
+Nota C5b: o enunciado esperava "nenhum" para `spp_num=0xff` com só pendente; o código real fecha o pendente (o passe 1 compara `spp==r0==0xff`, que casa o pendente). Isso é o comportamento descrito em 9.5 ("`spp_num==0xff` fecha só pendente") e é o mesmo do original; o que o patch garante (C7b) é não fechar slot **vinculado** com 0xff.
+Efeito cosmético confirmado: o log do patch mostra `255` quando o slot é achado no passe 2 ou quando nada é achado (C1 loga `uninited ... 255` em vez de 1), pois `r0` é reaproveitado como chave do passe 2.
+
+### 10.4 O que isto prova e o que falta
+- Prova (SIMULADO, código real): a semântica do passe duplo nos bytes propostos, sem violar ABI (callee-saved/sp) e sem escrever fora da tabela; o original reproduz o bug do incidente no mesmo código.
+- NÃO prova: o daemon rodando (threads: `sub_fb48` e o caminho BT/`sub_69efc` podem tocar a tabela concorrentemente; a função foi emulada sem corrida); o contexto do chamador único 0x69f60 (`r0`, estado de `G_MODE`/`[0xf6f00]`); `close()`/log reais; que o `linker`/boot aceitem o ELF; dm-verity/assinatura da partição; comportamento do OBD/celular; recuperação sem ADB em caso de falha (N5). Chamadores indiretos por registro continuam não resolvíveis estaticamente (9.4).
+- Falta: teste de bancada/central (com ADR e ROM09 pelo fluxo do usuário), emulação do chamador `sub_69efc`/threads se possível, e critérios N1–N8 em campo. Status do BT permanece `BT_PENDENTE`.
