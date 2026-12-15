@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-13 · **app 0.14.6-alpha vc48 INSTALADO na central** (sobre a ROM 0.8) · som ao ligar: restauração parcial em campo (agudo se perde, corrigir na vc49); seta de navegação sem teste
+**Última atualização:** 2026-12-15 · **ROM 0.9 (plano) em execução OFFLINE** na branch `feat/rom09-native-integration-bt-audio` · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 922 OK, 4 ignorados (frozen-paths com BASE vc48) · Windows · 2026-12-12 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 969 OK, 4 ignorados (BASE frozen-paths `6530044`) · Windows · 2026-12-15 (branch ROM 0.9) |
 | Testes PowerShell (scripts) | 269/269 ✅ · 2026-12-12 |
 | Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-15 tarde · ROM 0.9 (plano `docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/`) — Etapas 0–2 offline
+- **CI Python consertado** (deriva de teste, sem mascarar): BASE frozen-paths → `6530044` (UD-08k); teste do volante aceita só `SteeringKeyMap.production()` com os pares 5/6/7. CI da branch verde (run 49536168034). Baseline: `docs/rom09/AUDIT_BASELINE.md`; inventário NWD com hashes: `docs/rom09/NWD_RUNTIME_DEPENDENCIES.md`.
+- **Bluetooth (R09-02/03):** `gocsdk_xr829` fecha o **primeiro** socket com flag=1 quando qualquer SPP cai (o `spp_num` só vai ao log) e não limpa a instância → `already connected : 0`. `ATST19` é replay de buffer após qualquer `SPP_CONNECT_IND` com `G_MODE==0`. **CONFIRMADO_EM_FONTE (estático, relido na sessão principal)**; modelo SIMULADO; **não reproduzido na central; nenhum binário alterado** (`docs/rom09/BT_ROOT_CAUSE.md`). Patch candidato de 30 bytes é passe único (falha com slot pendente): R09-10 bloqueado.
+- **Contratos e Conexões:** `connections/` (estados por papel, `SafeActionGate` sem recuperação BT em produção) e `ConnectionDashboardPresenter` (SPP_STUCK provável); 28 testes JVM. Tela ainda não ligada.
+- **Áudio (R09-04):** ajuste nativo é global (sem perfil por fonte); DSP só no player e na mídia do AA; `EqScreen` chama `mcu_heavy_bass` de "Bass Boost" (corrigir na 308 Audio). `docs/rom09/AUDIO_SOURCE_CAPABILITIES.md`.
+- **ROM builder (R09-09):** `replace_system_binary` só valida (allowlist `gocsdk_xr829`, hash, ELF ARM32, manifesto de evidência); `inject.sh` recusa aplicar até ADR.
+- Nada foi instalado nem conectado à central. Gates de campo (G06/G07/G09/G11/G12/G13) pendentes.
 
 ### 2026-12-15 08:01 · vc49 confirmada em campo (som ok após reboot) · vc50 0.14.8-alpha INSTALADA · OBD travado
 - **vc49 (instalada 2026-12-14 18:10, sem registro até hoje):** código commitado em `bd4c88e`. Reboot com o carro andando (autorizado pelo usuário, 07:34): NWD fez `init audio` com reset (preset 1, 7/7/7) às 07:35:44.097; o app aplicou 0,4 s depois (agudo 10, médio 7, grave 11, loudness 1, heavy bass 14). `Settings` finais = perfil. **Corrigido o agudo perdido da vc48.** Efeito sonoro não verificado de ouvido.

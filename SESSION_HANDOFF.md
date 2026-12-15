@@ -1,4 +1,10 @@
 # SESSION_HANDOFF
+## 2026-12-15 tarde · ROM 0.9 offline (LER PRIMEIRO)
+- Branch `feat/rom09-native-integration-bt-audio` (não mesclada). Plano: `docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/`; tarefas em `MODELOS/TAREFAS.csv`.
+- Feito: R09-00/01 (CI, baseline, inventário), R09-02/03 parcial (causa BT confirmada estaticamente, `BT_PENDENTE`), R09-04 (mapa de áudio), R09-05 (presenter), R09-09 (op de builder só validação).
+- Em curso: R09-06 (tela Conexões) e RE da mitigação no app (fechar o OBD limpo antes do SPP do celular).
+- Próximo: R09-07/08 (308 Audio), regressão, receitas 0.9 `compat`. Nada vai à central sem autorização; `native` só com patch provado em campo.
+
 ## 2026-12-15 08:01 · vc50 INSTALADA (LER PRIMEIRO)
 - 0.14.8-alpha vc50 em /data (49 → 50). Som ao ligar corrigido na vc49 e confirmado com reboot. Ver topo do Diário.
 - **OBD travado desde 07:39:57** (SPP preso na `nwdbt`/ELM); app falha por tempo esgotado. Tentar: pausar áudio BT + reiniciar app; senão religar o adaptador OBD.
