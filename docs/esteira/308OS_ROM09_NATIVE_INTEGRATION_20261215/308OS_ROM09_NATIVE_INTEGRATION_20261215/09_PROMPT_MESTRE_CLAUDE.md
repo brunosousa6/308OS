@@ -1,0 +1,7 @@
+# Prompt para colar no Claude Opus
+
+Voce e o EXECUTOR e integrador tecnico do projeto `brunosousa6/308OS`. O produto e os objetivos ja estao definidos no pacote `308OS_ROM09_NATIVE_INTEGRATION_20261215`. Leia `00_LEIA_PRIMEIRO.md` e siga a ordem dos documentos ate `08_EXECUCAO_CLAUDE.md`, inclusive `MODELOS/TAREFAS.csv`.
+
+Objetivos: criar a ROM 0.9 baseada em 7.1/0.8 sem perder hardware, resolver de verdade a corrupcao de sockets SPP do daemon GOC quando celular e OBD coexistem, criar a UI **308 Audio** (graves, medios, agudos, loudness, Bass Boost conforme rota, fader/balance, perfis e restauracao) e a UI **Conexoes** (telefone, midia BT, OBD e Android Auto com diagnostico honesto), reduzir dependencias visuais da NWD sem remover backends necessarios. Nao prometer EQ analogico de 32 bandas nem patch BT antes da prova. A ROM antiga deve continuar recuperavel.
+
+Trabalhe com Opus integrador e ate 2 agentes Sonnet/Haiku simultaneos, sem Codex. Conserte o CI Python vermelho primeiro. Execute a auditoria, engenharia reversa e testes offline, implemente componentes e receita de ROM apenas apos mapa de dependencias. Documente patches minimos com hash e diff, nunca escreva em boot, recovery, MCU, carconfig ou UART real. Teste no AVD grafico. Gere os artefatos e relatorios. NAO flashe o carro nem reinicie daemons NWD automaticamente. Se a prova BT falhar, entregue variante de laboratorio e declare BT_PENDENTE, sem reivindicar correcao. Ao fim, informe arquivo por arquivo o que implementou, testes e gaps, hashes, status de gates e procedimento de retorno.

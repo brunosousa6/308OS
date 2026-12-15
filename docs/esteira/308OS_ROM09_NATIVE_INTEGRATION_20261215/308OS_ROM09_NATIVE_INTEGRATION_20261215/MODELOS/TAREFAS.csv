@@ -1,0 +1,19 @@
+ID;Prioridade;Dono;Dependencia;Atividade;Gate;Artefato;Concluido
+R09-00;P0;Opus;nenhuma;Fixar baseline HEAD e corrigir CI Python;G00;docs/rom09/AUDIT_BASELINE.md;NAO
+R09-01;P0;Haiku;R09-00;Inventariar NWD APKs e binarios protegidos;G01;docs/rom09/NWD_RUNTIME_DEPENDENCIES.md;NAO
+R09-02;P0;Sonnet A;R09-00;Desmontar GOC SPP socket e sondagem ATST19;G02;docs/rom09/BT_ROOT_CAUSE.md;NAO
+R09-03;P0;Sonnet A;R09-02;Reproduzir cruzamento SPP 0/1 em harness;G02;testes BT dual SPP;NAO
+R09-04;P0;Sonnet B;R09-01;Mapear audiopipeline e controles por fonte;G05;docs/rom09/AUDIO_SOURCE_CAPABILITIES.md;NAO
+R09-05;P1;Sonnet C;R09-01;Criar ConnectionDashboardPresenter;G04;ConnectionDashboardPresenter;NAO
+R09-06;P1;Sonnet C;R09-05;Construir tela Conexoes 1024x600;G04;BluetoothScreen atualizada;NAO
+R09-07;P1;Sonnet B;R09-04;Criar tela 308 Audio e migrar atalhos;G05;EqScreen e componentes;NAO
+R09-08;P1;Sonnet B;R09-07;Loudness nativo e BassBoost digital seguro por fonte;G05;controladores e testes;NAO
+R09-09;P0;Sonnet D;R09-02;Extensao do ROM builder com allowlist binaria;G08;rom/inject_plan.py + tests;NAO
+R09-10;P0;Sonnet A;R09-03;Patch GOC offline se provado sem alterar semantica externa;G03;ELF testado e SHA;NAO
+R09-11;P0;Sonnet D;R09-09;Gerar receita ROM09 compat e native condicional;G08;rom09 receitas e manifests;NAO
+R09-12;P0;Sonnet E;R09-06,R09-08;Regressao AA FM re HFP OBD e visual;G07;matriz de testes;NAO
+R09-13;P0;Opus;R09-11,R09-12;Auditoria independente de diff e versao APK;G08;ROM09_CHECKSUMS.md;NAO
+R09-14;P0;Opus;R09-13;Verificar recovery sem Android e plano de retorno;G09;GATE_RECOVERY.md;NAO
+R09-15;P0;Opus;R09-10,R09-14;Revisar evidencia e preparar campo sem flash;G11;FIELD_BT_RUNBOOK.md;NAO
+R09-16;P0;Opus;R09-15;Aprovar apenas apos 20 reconexoes e ensaio de audio;G11;RESULTADOS_CAMPO.md;NAO
+R09-17;P1;Haiku;R09-16;Montar relatorio final e pasta de rollback;G13;RELEASE_CANDIDATE.md;NAO

@@ -184,12 +184,22 @@ class V6StaticSecurityTest(unittest.TestCase):
         calls = [(source, call, args) for source in self.sources for call, args in source.calls(r"\bnew\s+KeyEventAdapter|(?<!new )\bKeyEventAdapter(?=\s*\()")
                  if source.path.name != "KeyEventAdapter.java"]
         self.assertTrue(any(source is receiver for source, _, _ in calls), "KeyEventReceiver deixou de fornecer o mapa ao adaptador")
+        # vc49 (bd4c88e): produção usa SteeringKeyMap.production(), só com os três pares vistos em campo
+        # (docs/research/NWD_AUDIO_KEYS_CONTRACT.md, seção 4). Qualquer outro mapa no adaptador continua proibido.
         for source, call, args in calls:
-            self.assertTrue(len(args) >= 2 and compact(args[1]) == "SteeringKeyMap.disabled()",
-                            f"{source.location(call.start())}: o adaptador do volante deve receber SteeringKeyMap.disabled()")
+            self.assertTrue(len(args) >= 2 and compact(args[1]) in ("SteeringKeyMap.disabled()", "SteeringKeyMap.production()"),
+                            f"{source.location(call.start())}: o adaptador do volante deve receber SteeringKeyMap.production() ou disabled()")
         key_map = self.source("SteeringKeyMap.java")
         start, end = key_map.body(r"\bSteeringKeyMap\s+disabled\s*\(\s*\)")
         self.assertEqual(compact(key_map.code[start + 1:end]), "returnnewSteeringKeyMap();", "SteeringKeyMap.disabled() deve construir o mapa vazio")
+        start, end = key_map.body(r"\bSteeringKeyMap\s+production\s*\(\s*\)")
+        self.assertEqual(compact(key_map.code[start + 1:end]), compact('''
+            return new SteeringKeyMap()
+                .validated(5, TYPE_STEERING, MediaCommand.Action.NEXT, null, true)
+                .validated(6, TYPE_STEERING, MediaCommand.Action.PREVIOUS, null, true)
+                .validated(7, TYPE_STEERING, MediaCommand.Action.PLAY_PAUSE, null, true);'''),
+            "SteeringKeyMap.production() só pode ter os pares de campo 5/6/7 tipo 2 (volume e mudo ficam nativos)")
+        self.assertRegex(compact(key_map.code), r"TYPE_STEERING=2;", "TYPE_STEERING deve continuar 2 (KEYTYPE_STEERING da NWD)")
 
     def test_obd_sem_clear_dtc_nem_protocolo_fixo_por_padrao(self):
         guard = self.source("ObdGuard.java")

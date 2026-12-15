@@ -9,7 +9,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 # ATENÇÃO: BASE fixa só vale durante a onda de frontend offline (2026-12). O próximo bump de versão ou a próxima
 # correção de veículo (V7) alteram estes caminhos de propósito: nesse momento, mova BASE para o HEAD que fechar a onda
 # de frontend ou aposente este teste (registrado em docs/ui/offline-2026-12/DECISOES_UI.md, UD-08).
-BASE = "5a4af52"  # movida em 2026-12-12 (9): 0.14.6-alpha vc48 (navegação tipada AIDL v7 no aaengine)
+# movida em 2026-12-15 (ROM 0.9, R09-00): 0.14.8-alpha vc50 no campo. Entre 5a4af52 e 6530044 o único caminho congelado
+# alterado foi android/version.properties (bumps vc49 bd4c88e e vc50 186a82f, ambos instalados na central).
+BASE = "6530044"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]

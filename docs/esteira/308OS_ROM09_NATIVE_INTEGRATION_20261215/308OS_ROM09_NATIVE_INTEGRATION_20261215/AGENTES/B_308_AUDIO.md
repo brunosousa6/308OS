@@ -1,0 +1,3 @@
+# Agente B — 308 Audio (Sonnet / esforco alto)
+
+Analisar `EqScreen.java`, `NativeAudioStateRepository.java`, `NativeAudioBootCoordinator.java`, `NwdMediaGuard.java`, `NwdMediaControl.java`, `android/audiodsp`, `com.nwd.audioset` decompilado (offline). Implementar nova UI primária em 1024x600 com todos os controles nativos comprovados, loudness, presets, fader/balance, e BassBoost digital por fonte com preamp/limiter. O hardware PT2313 nao e EQ de 32 bandas. `mcu_heavy_bass` nao pode ser vendido como controle analogico independente sem prova. Nao remover app NWD nem criar segundo restaurador no boot. Tests/JVM e AVD, commits limitados ao audio.

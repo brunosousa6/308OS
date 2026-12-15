@@ -1,0 +1,21 @@
+{
+  "rom": "308os-7.1-0.9-native-integration",
+  "baseline_head_consulted": "653004474736ae97c668f351eab4c8500905a89c",
+  "baseline_android": "7.1.1",
+  "installed_rom": "0.8",
+  "installed_apk_version_code": 50,
+  "status": "PLAN_ONLY_NO_FLASH_AUTHORIZATION",
+  "bluetooth": {
+    "roles": ["PHONE_HFP", "MEDIA_A2DP", "OBD_SPP", "ANDROID_AUTO_USB"],
+    "link_layers": ["ACL", "HFP", "A2DP", "SPP_RFCOMM", "SPP_INSTANCE", "LOCAL_SOCKET", "OBD_DATA", "USB_PROJECTION"],
+    "states": ["UNKNOWN", "OFFLINE", "PAIRED", "CONNECTING", "CONNECTED", "ACTIVE", "STALE", "BLOCKED", "SPP_STUCK", "FAILED"],
+    "constraints": ["NO_UNPROVEN_SPP_INDEX_DISCONNECT", "NO_DAEMON_RESTART_DURING_CALL_OR_DRIVING", "NO_DUAL_STACK_ON_TTYS1"]
+  },
+  "audio": {
+    "sources": ["FM", "BT_A2DP", "ANDROID_AUTO_MEDIA", "LOCAL_PLAYER", "PHONE_SCO"],
+    "native_controls": ["BASS", "MID_VENDOR_UNVERIFIED", "TREBLE", "LOUDNESS", "BALANCE", "FADER", "PRESET", "HEAVY_BASS_UNVERIFIED"],
+    "digital_controls": ["EQ", "PARAMETRIC_EQ", "BASS_BOOST", "PREAMP", "LIMITER", "HPF_LPF_IF_PATH_SUPPORTED"],
+    "statuses": ["UNAVAILABLE", "AVAILABLE_UNVERIFIED", "REQUESTED", "PUBLISHED", "EFFECT_CONFIRMED_BY_USER"]
+  },
+  "release_gates": ["CI_GREEN", "BT_ROOT_CAUSE", "BT_PATCH_VALIDATED", "NWD_BACKENDS_PRESERVED", "RECOVERY_PROVEN", "NO_CRITICAL_REGRESSIONS", "FIELD_20_RECONNECTS", "FIELD_AUDIO_CONFIRMATION"]
+}
