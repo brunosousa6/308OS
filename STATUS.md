@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 969 OK, 4 ignorados (BASE frozen-paths `6530044`) · Windows · 2026-12-15 (branch ROM 0.9) |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1036 OK, 7 ignorados (BASE frozen-paths `2abcb04`) · Windows · 2026-12-15 (ROM 0.9 compat) |
 | Testes PowerShell (scripts) | 269/269 ✅ · 2026-12-12 |
 | Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-15 noite · ROM 0.9 compat no pendrive F: (não instalada) · limpeza de disco
+
+- **APK 0.15.0-alpha vc51** (`backups/apk/51_launcher_d3aecec18c77.apk`, fora do Git; mesma assinatura da 0.8; libs ARMv7). Frozen-paths BASE → `2abcb04` (UD-08l). JVM completo verde; Python 1036 OK.
+- **ROM 0.9 compat** (`rom/308os-7.1-0.9-compat.json`): base original `ed8562d8…`, binários NWD originais (gocsdk `3586625b…` lido dentro da imagem). Imagem `e24e7d4de87984de37575b1f9b5beb4b0ffdfd45f88f573f1445f6b3e3fd784f`, APROVAVEL=SIM, e2fsck limpo. Controle negativo completo: 39 casos abortaram + mutação de 1 byte reprovada (exit 6). **Bluetooth continua BT_PENDENTE** (compat não corrige a queda do OBD).
+- **Pendrive F:\308OS_STAGING\ROM_09**: 1_TESTE `a11a7090…`, 2_INSTALAR `b39edf59…`, 3_RESTAURAR `39e51392…`; verify OK (6 arquivos). Repetir o verify depois de reconectar o pendrive. **Instalar só com autorização explícita.**
+- **Limpeza:** C: 17 → 41 GB livres; imagens superadas apagadas com hash registrado em `docs/rom09/CLEANUP_20261215.md`; 5 sessões de diagnóstico no Drive (`308OS_arquivo`).
 
 ### 2026-12-15 tarde · ROM 0.9 (plano `docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/`) — Etapas 0–2 offline
 - **CI Python consertado** (deriva de teste, sem mascarar): BASE frozen-paths → `6530044` (UD-08k); teste do volante aceita só `SteeringKeyMap.production()` com os pares 5/6/7. CI da branch verde (run 49536168034). Baseline: `docs/rom09/AUDIT_BASELINE.md`; inventário NWD com hashes: `docs/rom09/NWD_RUNTIME_DEPENDENCIES.md`.
