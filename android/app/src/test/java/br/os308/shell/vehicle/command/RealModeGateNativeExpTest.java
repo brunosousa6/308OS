@@ -4,15 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.content.SharedPreferences;
-
 import br.os308.shell.core.RomFeatures;
 
 import org.junit.Test;
 
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.function.BooleanSupplier;
 
 public class RealModeGateNativeExpTest {
     private static final String NATIVEEXP = "7.1-0.9-nativeexp";
@@ -20,12 +18,7 @@ public class RealModeGateNativeExpTest {
 
     private final VehicleCommandExecutorTest.Facts facts = new VehicleCommandExecutorTest.Facts();
     private Boolean savedConsent;
-    private final SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(
-            SharedPreferences.class.getClassLoader(), new Class<?>[] {SharedPreferences.class}, (proxy, method, args) -> {
-                if (!"getBoolean".equals(method.getName())) throw new AssertionError(method.getName());
-                assertEquals("real_consent", args[0]);
-                return savedConsent == null ? args[1] : savedConsent;
-            });
+    private final BooleanSupplier consent = () -> savedConsent != null && savedConsent;
 
     private static RomFeatures rom(String label, String features) {
         String json = "{\"schema\":1,\"rom\":\"" + label + "\",\"features\":{" + features + "}}";
@@ -33,7 +26,7 @@ public class RealModeGateNativeExpTest {
     }
 
     private RealModeGate.LocalPermission permission(String label, String features, String propRom) {
-        return RealModeGate.nativeExpTripQueryPermission(rom(label, features), propRom, prefs, facts);
+        return RealModeGate.nativeExpTripQueryPermission(rom(label, features), propRom, consent, facts);
     }
 
     private static boolean open(RealModeGate.LocalPermission permission) {
