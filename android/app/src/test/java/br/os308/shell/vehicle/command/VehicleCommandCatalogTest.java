@@ -49,7 +49,7 @@ public class VehicleCommandCatalogTest {
     }
 
     @Test public void catalogoFechadoEComPayloadsExatos() {
-        assertEquals(6, cat.all().size());
+        assertEquals("6 originais + TRIP_A_RESET indisponivel (RESET_CAN_PENDENTE)", 7, cat.all().size());
         assertEquals("FD048F3300", cat.capability(CommandId.RAISE_TRIP_INSTANT_QUERY).contract().payloadExatoHex);
         assertEquals("FD048F3400", cat.capability(CommandId.RAISE_TRIP_A_QUERY).contract().payloadExatoHex);
         assertEquals("FD048F3500", cat.capability(CommandId.RAISE_TRIP_B_QUERY).contract().payloadExatoHex);

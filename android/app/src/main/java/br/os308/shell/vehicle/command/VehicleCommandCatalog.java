@@ -66,6 +66,12 @@ public final class VehicleCommandCatalog {
         l.add(idea(CommandId.BSI_COMFORT_SETTINGS_IDEA, "Ajustes de conforto da BSI", "BSI", CommandContract.Target.BSI,
                 "telecodificação/EEPROM fica fora do cockpit: exige projeto específico, backup e autorização separada"));
         Map<CommandId, CommandCapability> m = new EnumMap<>(CommandId.class);
+        l.add(new CommandContract(CommandId.TRIP_A_RESET, "Reset da Trip A", "RESET_TRIP_A",
+                CommandContract.Target.RAISE, NAO_VERIFICADO, NAO_VERIFICADO, NAO_VERIFICADO,
+                null, NAO_VERIFICADO, raisePreconditions(), "RESET_CAN_PENDENTE",
+                0, "Trip A <= 1 km e Trip B inalterada", "Uma tentativa por trip_id", 0,
+                "Registro por trip_id", "Zerar Trip A", NAO_VERIFICADO,
+                "Reset indevido da Trip B", CommandMaturity.IDEA));
         for (CommandContract c : l) m.put(c.id, new CommandCapability(c));
         return new VehicleCommandCatalog(m);
     }
