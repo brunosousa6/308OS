@@ -541,7 +541,12 @@ class TestAprovacaoVersionada(unittest.TestCase):
         b = json.loads((ROOT / "rom/overlay09/nativeexp/308os_rom_features.json").read_text(encoding="utf-8"))
         self.assertEqual(b.pop("rom"), "7.1-0.9-nativeexp")
         a.pop("rom")
+        # única diferença de flags: piloto real das consultas de trip (C-01); nenhuma TX/escrita liberada
+        self.assertEqual(b["features"].pop("raise_trip_query_real"), "on")
+        self.assertEqual(b["features"].pop("raise_trip_query"), "pilot")
+        a["features"].pop("raise_trip_query")
         self.assertEqual(a, b)
+        self.assertEqual(json.loads((ROOT / "rom/overlay09/nativeexp/308os_rom_features.json").read_text(encoding="utf-8"))["features"]["raise_tx"], "off")
 
 
 if __name__ == "__main__":

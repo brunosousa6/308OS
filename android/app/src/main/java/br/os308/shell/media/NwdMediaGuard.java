@@ -325,6 +325,7 @@ public final class NwdMediaGuard {
     private static int sane(Integer v) { return v == null || v.intValue() < 1 || v.intValue() > 100 ? -1 : v.intValue(); }
 
     private Verdict checkEq(Command c, Snapshot s, long now) {
+        if (c.tx == 7) return checkAudioRead(c, s);
         if (c.tx != 6 && c.tx != 31) return Verdict.no(Code.NOT_ALLOWED, "chamada de áudio fora da lista (tx " + c.tx + ")", c);
         if (c.argCount() != 2) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
         int a = c.arg(0), v = c.arg(1);
@@ -344,6 +345,25 @@ public final class NwdMediaGuard {
         if (now - lastEq < EQ_MIN_INTERVAL_MS) return Verdict.no(Code.TOO_FAST, "aguarde (ajustes muito rápidos)", c);
         lastEq = now;
         return Verdict.ok(c, c.tx == 6 ? "II" : "BB", 'E', c.tx == 6 ? "ajuste de áudio " + a : "banda " + a);
+    }
+
+    /** ADR-020: getAudioParam, com lista própria e sem consumir o intervalo dos ajustes. */
+    private Verdict checkAudioRead(Command c, Snapshot s) {
+        if (c.argCount() != 1 || c.str != null) return Verdict.no(Code.BAD_ARGS, "argumentos inválidos", c);
+        int type = c.arg(0);
+        switch (type) {
+            case 0: case 1: case 2: case 5: case 12: case 13: case 17:
+                break;
+            default:
+                return Verdict.no(Code.NOT_ALLOWED, "tipo de áudio " + type + " fora da lista de leitura", c);
+        }
+        if (s.mcuState == null || s.backcarState == null || s.keyBtState == null) {
+            return Verdict.no(Code.STATE_UNKNOWN, "estado da central indisponível (Settings)", c);
+        }
+        if (!eq(s.mcuState, 1)) return Verdict.no(Code.MCU_OFF, "central em espera", c);
+        if (eq(s.backcarState, 1)) return Verdict.no(Code.REVERSING, "marcha à ré engatada", c);
+        if (inCall(s)) return Verdict.no(Code.IN_CALL, "em chamada", c);
+        return Verdict.ok(c, "I", ' ', "leitura de áudio " + type);
     }
 
     // ---- Rádio

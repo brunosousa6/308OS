@@ -26,6 +26,7 @@ public final class RomFeatures {
     public static final String PATH = "/system/etc/308os_rom_features.json";
     public static final int SCHEMA = 1;
     public static final int MAX_BYTES = 16 * 1024;
+    public static final String NATIVEEXP_ROM = "7.1-0.9-nativeexp";
 
     public enum Feature {
         /** Linha do tempo por camadas do OBD (GOC, RFCOMM, ELM, ECU, PIDs). Só observa estado já calculado. */
@@ -38,10 +39,12 @@ public final class RomFeatures {
         NWD_STATE("nwd_state", "observe", "off"),
         /** ROM 0.6: consulta manual TripInfo da Raise (0x8F 33/34/35, emenda ADR-018). "off" por padrão; "pilot" só libera
          *  a permissão local junto com o consentimento do usuário; o build ainda precisa de RealModeGate.BUILD_ALLOWS_REAL. */
-        RAISE_TRIP_QUERY(true, "raise_trip_query", "off", "pilot");
+        RAISE_TRIP_QUERY(true, "raise_trip_query", "off", "pilot"),
+        /** Exceção de modo real para as três consultas Raise na imagem nativeexp. */
+        RAISE_TRIP_QUERY_REAL(true, "raise_trip_query_real", "off", "on");
 
         public final String key;
-        /** Chave nascida na ROM 0.6: o arquivo congelado da 0.5 não a tem e ela fica no padrão. */
+        /** Chave introduzida a partir da ROM 0.6, ausente no arquivo congelado da 0.5. */
         public final boolean since06;
         private final String[] allowed;
 
@@ -131,14 +134,16 @@ public final class RomFeatures {
         if (!(fs instanceof Map)) return invalid("bloco features ausente");
         Map<Feature, String> v = defaults();
         List<String> notes = new ArrayList<>();
-        for (Map.Entry<?, ?> e : ((Map<?, ?>) fs).entrySet()) apply(String.valueOf(e.getKey()), e.getValue(), v, notes);
+        for (Map.Entry<?, ?> e : ((Map<?, ?>) fs).entrySet()) apply((String) r, String.valueOf(e.getKey()), e.getValue(), v, notes);
         return new RomFeatures(Origin.ROM_FILE, (String) r, v, notes);
     }
 
-    private static void apply(String key, Object val, Map<Feature, String> v, List<String> notes) {
+    private static void apply(String rom, String key, Object val, Map<Feature, String> v, List<String> notes) {
         for (Feature f : Feature.values()) {
             if (!f.key.equals(key)) continue;
-            if (val instanceof String && f.accepts((String) val)) v.put(f, (String) val);
+            if (f == Feature.RAISE_TRIP_QUERY_REAL && "on".equals(val) && !NATIVEEXP_ROM.equals(rom)) {
+                notes.add(key + ": disponível apenas na ROM " + NATIVEEXP_ROM);
+            } else if (val instanceof String && f.accepts((String) val)) v.put(f, (String) val);
             else {
                 v.put(f, "off");   // valor que não entendemos: o recurso fica desligado, não no padrão
                 notes.add(key + ": valor desconhecido, desligado");

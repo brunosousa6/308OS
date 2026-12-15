@@ -458,12 +458,8 @@ public final class NwdMediaControl {
 
     // ---- leitura do ajuste ATIVO (SettingFeature.getAudioParam, tx 7; SOMENTE leitura)
 
-    /**
-     * Enquanto {@code false}, a leitura tx 7 NUNCA chega ao Binder, mesmo que o guarda a libere: {@link NwdMediaBinderLink#call} ainda
-     * não lê o int de resposta do SettingFeature (devolveria 0 como se fosse valor). Virar para {@code true} só junto do patch de
-     * guarda + link do ADR da leitura tx 7 (ver relatório AU03). Falha fechada.
-     */
-    private static final boolean LINK_READS_SETTING_INT = false;
+    /** ADR-020: habilita a leitura int da tx 7 pelo guarda e pelo link Binder. */
+    private static final boolean LINK_READS_SETTING_INT = true;
 
     public interface ActiveReadListener { void onActive(NativeAudioActiveRead.Result r); }
 

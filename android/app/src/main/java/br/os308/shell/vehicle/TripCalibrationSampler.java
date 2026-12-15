@@ -1,0 +1,113 @@
+package br.os308.shell.vehicle;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+import br.os308.shell.core.KeyValueStore;
+
+/** Coleta amostras de viagens consecutivas para calibrar a VE pelo Trip A. */
+public final class TripCalibrationSampler {
+    private final KeyValueStore.Writable ledger;
+    private final Map<String, TripCalibrationMath.Sample> samples = new LinkedHashMap<>();
+    private String activeTripId;
+    private long lastMonoMs = -1;
+    private double startFuelBaseL, startKm;
+    private NwdTripStore.Stamped startTripA;
+
+    public TripCalibrationSampler(KeyValueStore.Writable ledger) {
+        this.ledger = Objects.requireNonNull(ledger);
+    }
+
+    /**
+     * Abre uma janela com os acumulados de {@link FuelMeter} e o relógio de {@link NwdTripStore}.
+     * Para uma janela zerada, use a leitura real de 0 km junto dos acumulados do início.
+     * Sem quadro no início, a janela fica sem referência OEM até ser encerrada.
+     */
+    public synchronized boolean begin(String tripId, long monoMs, double fuelBaseL, double km,
+                                      NwdTripStore.Stamped tripA) {
+        if (tripId == null || tripId.isEmpty() || activeTripId != null || samples.containsKey(tripId)
+                || monoMs < 0 || monoMs < lastMonoMs || !validCounter(fuelBaseL) || !validCounter(km)
+                || (tripA != null && !liveTripA(tripA, monoMs))) return false;
+
+        activeTripId = tripId;
+        lastMonoMs = monoMs;
+        startFuelBaseL = fuelBaseL;
+        startKm = km;
+        startTripA = tripA;
+        return true;
+    }
+
+    /**
+     * Encerra a janela do ID informado. Retorna null se faltar uma janela ou uma referência utilizável.
+     * Quando a referência pode ser avaliada, retorna a amostra com o resultado de TripCalibrationMath.
+     */
+    public synchronized TripCalibrationMath.Sample end(String tripId, long monoMs, double fuelBaseL,
+                                                       double km, NwdTripStore.Stamped tripA) {
+        if (activeTripId == null || !activeTripId.equals(tripId)) return null;
+        activeTripId = null;
+        NwdTripStore.Stamped start = startTripA;
+        startTripA = null;
+        if (monoMs <= lastMonoMs) return null;
+        long startMonoMs = lastMonoMs;
+        lastMonoMs = monoMs;
+        if (!validCounter(fuelBaseL) || fuelBaseL < startFuelBaseL || !validCounter(km) || km < startKm
+                || start == null || !liveTripA(tripA, monoMs) || tripA.atMs <= startMonoMs
+                || (start.sessionId != 0 && tripA.sessionId != 0 && start.sessionId != tripA.sessionId)) return null;
+
+        double baseLiters = fuelBaseL - startFuelBaseL;
+        double coveredKm = km - startKm;
+        int oemKm = tripA.frame.third.intValue();
+        int rawL100 = rawL100(tripA.frame);
+        if (start.frame.third > 0) {
+            if (start.frame.oil == null || rawL100 == 0) return null;
+            TripRaiseDelta delta = new TripRaiseDelta();
+            delta.observe(start.frame.third, rawL100(start.frame) / 10.0, 0, 0, 0, 0);
+            delta.observe(oemKm, rawL100 / 10.0, coveredKm, baseLiters, coveredKm, 0);
+            TripRaiseDelta.Result window = delta.result();
+            if (!window.any()) return null;
+            oemKm = (int) window.km;
+            // TripCalibrationMath recebe consumo em décimos de L/100 km, inclusive para o delta.
+            rawL100 = (int) Math.round(window.liters * 1000 / window.km);
+        } else if (coveredKm > oemKm + 1.0) {
+            // Distância coberta maior que a referência zerada admite apenas o arredondamento do painel.
+            return null;
+        }
+
+        double coverage = oemKm == 0 ? 0 : Math.min(1.0, coveredKm / oemKm);
+        TripCalibrationMath.Sample sample = TripCalibrationMath.evaluate(oemKm, rawL100, baseLiters,
+                coveredKm, coverage, TripCalibrationMath.Source.REAL);
+        if (sample.accepted()) samples.put(tripId, sample);
+        return sample;
+    }
+
+    /** Gera o relatório das amostras aceitas. */
+    public synchronized TripCalibrationMath.Result aggregate() {
+        return aggregate(false, 0);
+    }
+
+    /** Com apply explícito, registra um candidato como nova versão. atMs é a hora civil do registro. */
+    public synchronized TripCalibrationMath.Result aggregate(boolean apply, long atMs) {
+        TripCalibrationMath.Result result = TripCalibrationMath.aggregate(new ArrayList<>(samples.values()));
+        if (apply && result.status == TripCalibrationMath.Status.CANDIDATO) {
+            CalibrationLedger.append(ledger, atMs, result.factor, result.n);
+        }
+        return result;
+    }
+
+    private static boolean validCounter(double value) {
+        return Double.isFinite(value) && value >= 0;
+    }
+
+    private static boolean liveTripA(NwdTripStore.Stamped s, long monoMs) {
+        if (s == null || s.restored || s.simulated || s.atMs > monoMs || s.atMs < monoMs - NwdTripStore.TTL_MS) {
+            return false;
+        }
+        return s.frame.type == NwdTripFrame.TRIP_A && s.frame.fd && s.frame.third != null;
+    }
+
+    private static int rawL100(NwdTripFrame frame) {
+        return frame.oil == null ? 0 : Math.round(frame.oil * 10f);
+    }
+}

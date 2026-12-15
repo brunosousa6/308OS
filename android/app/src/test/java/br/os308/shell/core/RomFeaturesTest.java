@@ -93,7 +93,7 @@ public class RomFeaturesTest {
         assertNull(f.mismatch("7.1-0.5-integrado"));
         String s = new String(raw, StandardCharsets.UTF_8);
         for (RomFeatures.Feature x : RomFeatures.Feature.values()) {
-            if (x.since06) continue;   // chave nascida na ROM 0.6: o arquivo da 0.5 está congelado e não a conhece (vale o padrão "off")
+            if (x.since06) continue;
             assertTrue(x.key, s.contains("\"" + x.key + "\""));
         }
         for (RomFeatures.Locked x : RomFeatures.Locked.values()) assertTrue(x.key, s.contains("\"" + x.key + "\": \"off\""));
@@ -114,9 +114,26 @@ public class RomFeaturesTest {
         assertTrue(f.notes.toString(), f.notes.isEmpty());
         assertNull(f.mismatch("7.1-0.6-integrado"));
         String s = new String(raw, StandardCharsets.UTF_8);
-        for (RomFeatures.Feature x : RomFeatures.Feature.values()) assertTrue(x.key, s.contains("\"" + x.key + "\""));
+        for (RomFeatures.Feature x : RomFeatures.Feature.values()) {
+            if (x == RomFeatures.Feature.RAISE_TRIP_QUERY_REAL) continue;
+            assertTrue(x.key, s.contains("\"" + x.key + "\""));
+        }
         for (RomFeatures.Locked x : RomFeatures.Locked.values()) assertTrue(x.key, s.contains("\"" + x.key + "\": \"off\""));
         assertFalse(f.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY));
+        assertFalse(f.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
+    }
+
+    @Test public void overlayNativeExpAtualMantemConsultaRealDesligada() throws Exception {
+        File file = null;
+        for (String base : new String[]{"../../", "../", ""}) {
+            File candidate = new File(base + "rom/overlay09/nativeexp/308os_rom_features.json");
+            if (candidate.isFile()) { file = candidate; break; }
+        }
+        assertNotNull("overlay nativeexp não encontrado", file);
+        RomFeatures f = RomFeatures.parse(Files.readAllBytes(file.toPath()));
+        assertEquals(RomFeatures.Origin.ROM_FILE, f.origin);
+        assertEquals(RomFeatures.NATIVEEXP_ROM, f.rom);
+        assertEquals("off", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
     }
 
     @Test public void consultaRaiseSoAceitaOffOuPiloto() {

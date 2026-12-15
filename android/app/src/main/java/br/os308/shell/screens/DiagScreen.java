@@ -51,6 +51,7 @@ public final class DiagScreen extends Screen {
         root.addView(car, ui.margins(Ui.weight(0.7f), 0, 0, 12, 0));
 
         LinearLayout info = ui.card();
+        info.addView(CalibrationPanel.create(host, ui));
         info.addView(ui.title("Sinais (valor · qualidade · origem)"));
         signals = ui.label("");
         info.addView(signals, ui.margins(ui.matchW(), 0, 4, 0, 12));

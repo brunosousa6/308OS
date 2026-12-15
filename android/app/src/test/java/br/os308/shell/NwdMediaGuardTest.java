@@ -13,6 +13,10 @@ import br.os308.shell.media.NwdMediaGuard.Verdict;
 
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.function.IntSupplier;
+
 /** ADR-008: lista de permissões por descritor + tx + argumentos, precondições e testes NEGATIVOS. */
 public class NwdMediaGuardTest {
     private static final long T0 = 1_000_000L;
@@ -192,10 +196,93 @@ public class NwdMediaGuardTest {
         NwdMediaGuard g = new NwdMediaGuard();
         long t = T0;
         // 8 setGainParam, 10 setMute, 11 setSystemFeature, 28 requestOSFactoryReset, 33 amplificador, 39 shortMute,
-        // 22/24 registCallback, 7/32 getters (a UI lê Settings), 20/21 vídeo, 1/2 watchdog
-        for (int tx : new int[] {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40}) {
+        // 22/24 registCallback, 32 getter, 20/21 vídeo, 1/2 watchdog
+        for (int tx : new int[] {1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40}) {
             refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, tx, 0, 1), bt(), t += 1000), Code.NOT_ALLOWED);
         }
+    }
+
+    @Test public void tx7SoAceitaUmIntDaListaDeLeitura() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = bt();
+        for (int type : new int[] {0, 1, 2, 5, 12, 13, 17}) {
+            Command read = Command.binder(NwdMediaGuard.DESC_SETTING, 7, type);
+            Verdict v = g.check(read, s, T0);
+            assertTrue("tipo " + type, v.allowed);
+            assertEquals("I", v.layout);
+            assertEquals(read, v.command);
+        }
+        for (int type : new int[] {-1, 3, 7, 14, 16, 18, Integer.MAX_VALUE}) {
+            refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 7, type), s, T0), Code.NOT_ALLOWED);
+        }
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 7, 0, 1), s, T0), Code.BAD_ARGS);
+        refused(g.check(Command.binder(NwdMediaGuard.DESC_SETTING, 7), s, T0), Code.BAD_ARGS);
+        refused(g.check(Command.binderStr(NwdMediaGuard.DESC_SETTING, 7, "0"), s, T0), Code.BAD_ARGS);
+    }
+
+    @Test public void tx7RecusaReChamadaECentralEmEspera() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Command read = Command.binder(NwdMediaGuard.DESC_SETTING, 7, 0);
+        Snapshot s = bt();
+        s.backcarState = 1;
+        refused(g.check(read, s, T0), Code.REVERSING);
+        s.backcarState = 0;
+        for (int state : new int[] {3, 4, 5}) {
+            s.keyBtState = state;
+            refused(g.check(read, s, T0), Code.IN_CALL);
+        }
+        s.keyBtState = 0;
+        s.mcuState = 0;
+        refused(g.check(read, s, T0), Code.MCU_OFF);
+    }
+
+    @Test public void tx7RecusaCadaEstadoObrigatorioNaoLido() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Command read = Command.binder(NwdMediaGuard.DESC_SETTING, 7, 0);
+        Snapshot s = bt();
+        s.mcuState = null;
+        refused(g.check(read, s, T0), Code.STATE_UNKNOWN);
+        s.mcuState = 1;
+        s.backcarState = null;
+        refused(g.check(read, s, T0), Code.STATE_UNKNOWN);
+        s.backcarState = 0;
+        s.keyBtState = null;
+        refused(g.check(read, s, T0), Code.STATE_UNKNOWN);
+    }
+
+    @Test public void tx7NaoAlteraIntervaloDasEscritasEq() {
+        NwdMediaGuard g = new NwdMediaGuard();
+        Snapshot s = bt();
+        Command read = Command.binder(NwdMediaGuard.DESC_SETTING, 7, 0);
+        Command write = Command.eqSetAudioParam(0, 1);
+        assertTrue(g.check(read, s, T0).allowed);
+        assertTrue(g.check(write, s, T0).allowed);
+        assertTrue(g.check(read, s, T0 + 50).allowed);
+        refused(g.check(write, s, T0 + 99), Code.TOO_FAST);
+        assertTrue(g.check(write, s, T0 + NwdMediaGuard.EQ_MIN_INTERVAL_MS).allowed);
+    }
+
+    @Test public void linkTx7RetornaErroParaRespostaCurtaSemLerInt() throws Exception {
+        // O Parcel do runtime Android não está disponível nos testes JVM.
+        Class<?> link = Class.forName("br.os308.shell.media.NwdMediaBinderLink");
+        Method decode = link.getDeclaredMethod("readSettingInt", int.class, IntSupplier.class);
+        decode.setAccessible(true);
+        Class<?> result = decode.getReturnType();
+        Field ok = result.getDeclaredField("ok");
+        Field error = result.getDeclaredField("error");
+        Field number = result.getDeclaredField("number");
+        ok.setAccessible(true);
+        error.setAccessible(true);
+        number.setAccessible(true);
+        IntSupplier mustNotRead = () -> { throw new AssertionError("resposta curta foi lida"); };
+        for (int bytes = 0; bytes < 4; bytes++) {
+            Object reply = decode.invoke(null, bytes, mustNotRead);
+            assertFalse(ok.getBoolean(reply));
+            assertTrue(((String) error.get(reply)).contains("resposta curta"));
+        }
+        Object reply = decode.invoke(null, 4, (IntSupplier) () -> -3);
+        assertTrue(ok.getBoolean(reply));
+        assertEquals(-3, number.getInt(reply));
     }
 
     @Test public void eqExigeArmCtrlIcIgualA1() {

@@ -12,6 +12,7 @@
     "nwd_volume_set": "off",
     "steering_remap": "off",
     "raise_tx": "off",
-    "raise_trip_query": "off"
+    "raise_trip_query": "pilot",
+    "raise_trip_query_real": "on"
   }
 }

@@ -9,6 +9,8 @@ import android.os.Parcel;
 import android.os.RemoteException;
 import android.util.Log;
 
+import java.util.function.IntSupplier;
+
 /**
  * Cliente Binder CRU (sem AIDL) dos serviços da NWD usados pelo ADR-008: BTFeature, SettingFeature e RadioFeature.
  * ÚNICO ponto de transact de mídia: só aceita um {@link NwdMediaGuard.Verdict} APROVADO e escreve o Parcel a partir do
@@ -39,7 +41,7 @@ final class NwdMediaBinderLink {
         final String error;
         /** BT tx 38: {MAC, nome} do aparelho conectado (null = nenhum). */
         final String[] device;
-        /** BT tx 52: estado da chamada (int cru da NWD). */
+        /** BT tx 52: estado da chamada. Setting tx 7: parâmetro de áudio. */
         final int number;
 
         private Result(boolean ok, boolean value, String error, String[] device, int number) {
@@ -158,6 +160,9 @@ final class NwdMediaBinderLink {
             }
             b.transact(cmd.tx, data, reply, 0);
             reply.readException();
+            if (NwdMediaGuard.DESC_SETTING.equals(cmd.target) && cmd.tx == 7) {
+                return readSettingInt(reply.dataAvail(), reply::readInt);
+            }
             boolean bt = NwdMediaGuard.DESC_BT.equals(cmd.target);
             if (bt && cmd.tx == 38) {        // BTDevice: int presente, MAC, nome, (classe, serviço, pareado, índice, senha OBD)
                 String[] dev = null;
@@ -174,6 +179,11 @@ final class NwdMediaBinderLink {
             reply.recycle();
             data.recycle();
         }
+    }
+
+    private static Result readSettingInt(int availableBytes, IntSupplier readInt) {
+        if (availableBytes < Integer.BYTES) return Result.fail("resposta curta do getAudioParam (tx 7): int ausente");
+        return new Result(true, false, null, null, readInt.getAsInt());
     }
 
     /**

@@ -137,8 +137,14 @@ class TestCompat(Tmp):
             self.assertNotIn(b"\r", raw)
             d = json.loads(raw)
             self.assertEqual(d["rom"], label)
-            self.assertEqual(d["features"], f8["features"])
-            self.assertEqual(d["features"]["raise_trip_query"], "off")
+            feats = dict(d["features"])
+            if v == "nativeexp":
+                # pacote NATIVEEXP C-01: consultas 0x33/34/35 em piloto real só nesta variante (consentimento local segue OFF)
+                self.assertEqual(feats.pop("raise_trip_query_real"), "on")
+                self.assertEqual(feats.pop("raise_trip_query"), "pilot")
+                feats["raise_trip_query"] = "off"
+            self.assertEqual(feats, f8["features"])
+            self.assertEqual(feats["raise_trip_query"], "off")
 
     def test_protegidos_nao_sao_removidos_e_o_checklist_passa(self):
         from toolkit import rombuilder, romprofiles
