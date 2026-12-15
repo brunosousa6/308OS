@@ -1,0 +1,493 @@
+{
+  "baseline_date": "2026-12-15",
+  "baseline_git_sha": "dc2b3e36f48e4afa0b97939746c1b5f7712897bc",
+  "field_status": "NOT_RUN",
+  "files": [
+    {
+      "path": "00_AUDITORIA_GITHUB_20261215.md",
+      "bytes": 5001,
+      "sha256": "3177e00d5a898ff84b9c98827942cf9b2d5ad27a7174a55d9d4d9db423d48f32"
+    },
+    {
+      "path": "00_COMECE_AQUI.md",
+      "bytes": 2653,
+      "sha256": "33dd1b83bfb15028d2ac2017682e7cde22065be7e5ef48e0273fa06244bfcf1d"
+    },
+    {
+      "path": "01_PROMPT_MESTRE_CLAUDE.md",
+      "bytes": 6933,
+      "sha256": "ada15c0547fd65bf6b15a7aa2b4e6ba0a56da7c7b482e675701f865a21d2273d"
+    },
+    {
+      "path": "02_CONTRATO_DE_RELEASE.md",
+      "bytes": 3500,
+      "sha256": "a1509807d26d44bb0a56d188570b07888b1a2e20307243e2ff3895dec76aef35"
+    },
+    {
+      "path": "03_BASELINE_COMPROVADO.md",
+      "bytes": 2315,
+      "sha256": "e9ee49cba05fe279205da1aebb6e4e9dcb641eba72813900d7749b1ef0d34d14"
+    },
+    {
+      "path": "04_MAPA_DE_EXECUCAO.md",
+      "bytes": 2173,
+      "sha256": "dc68591abf8cf59938b4604a9c8c68c6b90e771beaf70c974e0de598ca6ea728"
+    },
+    {
+      "path": "05_ARQUITETURA_FINAL.md",
+      "bytes": 2971,
+      "sha256": "3cea6fef850b35bebe722aadfd4d0c0eff108b3f7834cbdb393ca77b760994c2"
+    },
+    {
+      "path": "06_AMBIENTE_E_REPRODUTIBILIDADE.md",
+      "bytes": 2325,
+      "sha256": "742e47b22719710b747389d906c27453f62a7966b2939aaec41e2af9fddeb802"
+    },
+    {
+      "path": "06_BACKLOG_EXECUTAVEL.csv",
+      "bytes": 46510,
+      "sha256": "cb8b878deb72ae252fd28e4bb2fa54edad7eae621341ce8f5aa12bee48550aba"
+    },
+    {
+      "path": "06_BACKLOG_MASTER.csv",
+      "bytes": 67690,
+      "sha256": "a2798fb14267173f91c4e81b9b627de8c4c837b94615c45560d50954f709df31"
+    },
+    {
+      "path": "07_CLAUDE_CODEX_EXECUCAO.md",
+      "bytes": 4045,
+      "sha256": "b0d3b2a335cb991bcb454fff89fff25ab5c25dbce8546ef9384b33f449ba38cd"
+    },
+    {
+      "path": "07_ORQUESTRACAO_AGENTES.md",
+      "bytes": 2631,
+      "sha256": "fe470d55ef51cc7bb242aae1f725a5efe06cd6450667c4de13aa15b9daa53192"
+    },
+    {
+      "path": "08_GUIA_DE_EDICAO_DIRETA.md",
+      "bytes": 7863,
+      "sha256": "3e7d3cae19cd7cc2a94b229290cfd70228e1da3f427a9bcfa409df4e3616969a"
+    },
+    {
+      "path": "09_REFERENCIAS_E_LIMITES.md",
+      "bytes": 2944,
+      "sha256": "4e0e9847bbb1a853fc92cbdd4d9d0d6a16be29b8783f55a7e251f6c98bd90287"
+    },
+    {
+      "path": "AGENTES/A_FIRMWARE.md",
+      "bytes": 2758,
+      "sha256": "7020a9021e4747ce5e44678d1f1c7ab8bfbf85906036ad0f4b2ee7472a5cc784"
+    },
+    {
+      "path": "AGENTES/B_WHEEL.md",
+      "bytes": 3003,
+      "sha256": "0d25e2811037893ec33e503e1b5a56ce0674cf1beff82bc0a7b07737e85fa8d8"
+    },
+    {
+      "path": "AGENTES/C_AUDIO.md",
+      "bytes": 2523,
+      "sha256": "c06e3a944880198dece632bf170a48a4735481346938103203300ea79e6a444e"
+    },
+    {
+      "path": "AGENTES/D_TRIP_CAN.md",
+      "bytes": 2553,
+      "sha256": "b45f4980c324f25a2b1ec2a6c35fcea35ad810aad31975392277232542ef52d0"
+    },
+    {
+      "path": "AGENTES/E_BLACKBOX.md",
+      "bytes": 2268,
+      "sha256": "d55b21cff3de0c9581611f48ca9f149a7b78f6d709c2fd80bf18d56d317438c1"
+    },
+    {
+      "path": "AGENTES/F_UX.md",
+      "bytes": 1906,
+      "sha256": "041e178be95bd42ce629d3c30481a2a3258525c0e254d9c0e2b1f64cb9c75b1d"
+    },
+    {
+      "path": "AGENTES/G_QA.md",
+      "bytes": 2067,
+      "sha256": "9b04477209ba7d2c97d4d8066861b0b1af80522801dd1c140549221bdbadebe9"
+    },
+    {
+      "path": "CODEX_TAREFAS/MATRIZ_CODEX.csv",
+      "bytes": 2337,
+      "sha256": "e161e0a94c2b120c4ce5b2e0b10fb80bdd54b73cb893928a042840e8ae493eb3"
+    },
+    {
+      "path": "CODEX_TAREFAS/MODELOS_REFERENCIAS.md",
+      "bytes": 1124,
+      "sha256": "870158141a40ecc535641d998cfb8f91a8e2d266b536c76e105f65d070d67f75"
+    },
+    {
+      "path": "CODEX_TAREFAS/README.md",
+      "bytes": 3102,
+      "sha256": "f9ee53135370bd153c0399a0e1c4cdeb88b3ec9d2fb106c8fe16d27835755629"
+    },
+    {
+      "path": "CODEX_TAREFAS/T01_HEAD_PRECHECK.md",
+      "bytes": 1513,
+      "sha256": "05bb516187b8980b18ba1db50dbd355fc7055227ff4bb664e8301de8c7b0bc6d"
+    },
+    {
+      "path": "CODEX_TAREFAS/T02_ROM100_DELTA.md",
+      "bytes": 1846,
+      "sha256": "0cb90bca4295b881458f92ed4de8e409bf31dfc677460d7db059893f8e156804"
+    },
+    {
+      "path": "CODEX_TAREFAS/T03_WHEEL_CORE.md",
+      "bytes": 1715,
+      "sha256": "bd695237555fba43cc8e0c8a53ffca84d2ed0d5d4acf01f61a26cf9a91d68b5b"
+    },
+    {
+      "path": "CODEX_TAREFAS/T04_WHEEL_AA_BRIDGE.md",
+      "bytes": 1596,
+      "sha256": "4ec3418057cf1d35b74f1907a2c88bd277c196bf516ffadc173937de8515fdbf"
+    },
+    {
+      "path": "CODEX_TAREFAS/T05_BLACKBOX_CORE.md",
+      "bytes": 1669,
+      "sha256": "555de50d5df6e83dc34294082e9f957d1f33a367b208b0276a59b821a02cd0c3"
+    },
+    {
+      "path": "CODEX_TAREFAS/T06_BLACKBOX_HOOKS.md",
+      "bytes": 1634,
+      "sha256": "dae433ca770b42b75ff73ee2cb8fc43c5d8d79d1145dcd9f1758e75c46f71f58"
+    },
+    {
+      "path": "CODEX_TAREFAS/T07_SMART_AUDIO.md",
+      "bytes": 1780,
+      "sha256": "f4bd26d78f6297b938385cbad7eba69a6eb0f47265a21131639a80e7d300e2b1"
+    },
+    {
+      "path": "CODEX_TAREFAS/T08_TRIP_INTEGRACAO.md",
+      "bytes": 1672,
+      "sha256": "aa297bca076b3b6f6e49f56f59e6cff2023316bc77bff677bcb970f8fef20267"
+    },
+    {
+      "path": "CODEX_TAREFAS/T09_UX_DELTA.md",
+      "bytes": 1681,
+      "sha256": "169b31ed0a868684e719fe37f2ab9d88d8ad6b67fc3dcfb24759c87ac82e86d0"
+    },
+    {
+      "path": "CODEX_TAREFAS/T10_QA_GAPS.md",
+      "bytes": 1562,
+      "sha256": "0dc3ed2fb601dfdc9419542e71b1ed3b5bb2f94b044295bd9db5729f059ba6c7"
+    },
+    {
+      "path": "CODEX_TAREFAS/T11_BUILD_STAGE_OFFLINE.md",
+      "bytes": 1658,
+      "sha256": "fb1352106a57ae3e89eb7054336ab5fe9ba3bce861b8d53fa84b1741464b9a69"
+    },
+    {
+      "path": "CODEX_TAREFAS/T12_CAMPO_GATES.md",
+      "bytes": 1660,
+      "sha256": "ab1817382287b25de20d1bdbcb3a19de08c3a8d06624fc83a77cde30b7296825"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/README.md",
+      "bytes": 1948,
+      "sha256": "59e184a467a841759bea7d268e5c740191eb7b9e840a975b846fba6a505dfc6c"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/BlackBoxRing308.java",
+      "bytes": 2494,
+      "sha256": "21aebfea3dc229934b503b4d7d76988d1f4d069052bacaa3cbb48c0af15e38a0"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/BlackBoxRing308SelfTest.java",
+      "bytes": 1188,
+      "sha256": "08a5e33dda76fbdeb8a8e92970786588a7e8d13d709981a9b5166e03634d125d"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/OemFuelWindow308.java",
+      "bytes": 2380,
+      "sha256": "bee8ef0485f8d3958cb2bf2eb8e694aec0af83325fab95aa99837ad66003c03f"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/OemFuelWindow308SelfTest.java",
+      "bytes": 1271,
+      "sha256": "338358737ea2c74c047b6bb46879d9d5cbf2b997aaa1faa889de68a6b0219284"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/SmartVolumePolicy308.java",
+      "bytes": 1698,
+      "sha256": "0e8078dc938130f9735e7f18e1266dc9ac68c35cbadb815b8e5d1e8c73c81755"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/SmartVolumePolicy308SelfTest.java",
+      "bytes": 1494,
+      "sha256": "aba77444143a12065dd24c96c64e65ea1ea7d52c55cc29a7c2aaaa8b5e4399ad"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/WheelRoutePolicy308.java",
+      "bytes": 4853,
+      "sha256": "21b22fd0bdc53bc6b69d028b3d9b64f6c1957f94eb6298a7f7fe28962f89f6b7"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/java/WheelRoutePolicy308SelfTest.java",
+      "bytes": 3348,
+      "sha256": "b5bdb8259bf047bf8f3c0ee4680f6da23816d36c57e1de621121e91370626ebd"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/scripts/apply_gocsdk_dualpass.py",
+      "bytes": 4267,
+      "sha256": "2b58a8e7f8176048dc2c79f36c13ab016037e8934c821d049d978b0ebade332b"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/scripts/check_staged_goc.py",
+      "bytes": 2732,
+      "sha256": "1e60224c73dd997e536f4bdedc3f96fe5188d20cfee7bb5cb207849e9b69cfd0"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/scripts/hash_release_artifacts.py",
+      "bytes": 3115,
+      "sha256": "9aa76ccd3c550dddde9828b61795c2d4f6c13058571968e146c467710bd64ffc"
+    },
+    {
+      "path": "CODIGO_REFERENCIA/scripts/verify_reference.py",
+      "bytes": 2084,
+      "sha256": "bf110d8b7a04e7a4d6b52b609c6c34980a7b9446b12b289f7d566f129def9692"
+    },
+    {
+      "path": "CONTRATOS/blackbox_event.schema.json",
+      "bytes": 914,
+      "sha256": "ffe2d49b12194b904064bc5dcc2cee0f68fa1f8c802cf9083daf30965e20d436"
+    },
+    {
+      "path": "CONTRATOS/bt_patch_manifest.template.json",
+      "bytes": 631,
+      "sha256": "5253dda03e25a566161ba3c62956a6b1b71a0efbae8eb1f0c766185017a11b0a"
+    },
+    {
+      "path": "CONTRATOS/can_trip_a_reset_candidate.template.json",
+      "bytes": 519,
+      "sha256": "87d95da284ebb69fc593a67bfb0996e952b683180b53388b1297d7a9194ba061"
+    },
+    {
+      "path": "CONTRATOS/capabilities_308os_100.json",
+      "bytes": 856,
+      "sha256": "a4f8a7dcffcc21b21bf9f0ff0c2ef354e958b913cc29b04b700eed48b60590d9"
+    },
+    {
+      "path": "CONTRATOS/field_result.template.json",
+      "bytes": 294,
+      "sha256": "204fbdfaa3c0d95dd56204abc98f771667b2e361106c7d2dec437f40a813b802"
+    },
+    {
+      "path": "CONTRATOS/rom_release_manifest.template.json",
+      "bytes": 1118,
+      "sha256": "4ce103242090549de231237b023011002692402187d49cecf18fff5499ae3ac1"
+    },
+    {
+      "path": "CONTRATOS/wheel_event.schema.json",
+      "bytes": 1469,
+      "sha256": "8e13596bbb07c96b6d38e4f045e40268e04cdf2224c147a5317027ab7b51296d"
+    },
+    {
+      "path": "DOMINIOS/10_ROM_100_FIRMWARE.md",
+      "bytes": 4114,
+      "sha256": "0d32b0ca30a7794ca4b635935ee6356e4f09ac50c86a9458e4dac86d853649ac"
+    },
+    {
+      "path": "DOMINIOS/11_BLUETOOTH_GOC_PATCH.md",
+      "bytes": 3191,
+      "sha256": "403b1c390884fca31001d64d32dca0d5f9830bd991871571c7246ecc647fd8cb"
+    },
+    {
+      "path": "DOMINIOS/12_CONEXOES_BT_OBD_AA.md",
+      "bytes": 2274,
+      "sha256": "b47a5483440e13694f34e529c8de17dc68f01691a6cc9252d2d411ad53b6e6cf"
+    },
+    {
+      "path": "DOMINIOS/13_WHEEL_CONTROL_V2.md",
+      "bytes": 4125,
+      "sha256": "41b1ab18ecaa564b9559d52a287a15c03a3703078323b30143a63ebdab278db2"
+    },
+    {
+      "path": "DOMINIOS/14_WHEEL_APRENDER_DIAGNOSTICO.md",
+      "bytes": 2188,
+      "sha256": "84ab2192327e030bdebf030ccd2fe0621d57efe2031dc9b69cc66a6294a1e0ef"
+    },
+    {
+      "path": "DOMINIOS/15_BLACKBOX_DIAGNOSTICOS.md",
+      "bytes": 3314,
+      "sha256": "55f996bc1dc4af4a1dcf2a1747f49c09b599fc4dd9d696345c0a0e219fbc983a"
+    },
+    {
+      "path": "DOMINIOS/16_AUDIO_308_FINAL.md",
+      "bytes": 3179,
+      "sha256": "0277c2cfc57e84640312e67164aa9073eb8faaf08fbd00c727614dd0ec2202d5"
+    },
+    {
+      "path": "DOMINIOS/17_SMART_AUDIO_VOLUME.md",
+      "bytes": 2535,
+      "sha256": "aed85e6e87959ce887369fe16f36fa2fbc3010910340af82578ed9a659ebc312"
+    },
+    {
+      "path": "DOMINIOS/18_TRIP_A_CALIBRACAO.md",
+      "bytes": 2753,
+      "sha256": "882e66122a0a5d20245f3b57278457e7c1f129c2b2b06d7f86a3a7d09ce26f05"
+    },
+    {
+      "path": "DOMINIOS/19_CAN_RESET_TRIP_A.md",
+      "bytes": 2700,
+      "sha256": "b90b97c1d8f6b8c408c82fb9be32c5608c03dc3828bf9fa743cd20f7e3e599e8"
+    },
+    {
+      "path": "DOMINIOS/20_RELOGIO_VISOR_SUPERIOR.md",
+      "bytes": 2083,
+      "sha256": "cf8793ec9ec7e4384d20fa0b5e6e851aef414f42cbb50051a14aef26322ebdf6"
+    },
+    {
+      "path": "DOMINIOS/21_SAUDE_ELETRICA.md",
+      "bytes": 2017,
+      "sha256": "3597c523126f025ef44f3b6ec280de90977f25a3f37b6b747719dceeb2163433"
+    },
+    {
+      "path": "DOMINIOS/22_RAIO_X_DA_VIAGEM.md",
+      "bytes": 2459,
+      "sha256": "d9493040fc7809a2a684d18040a583168a11a4a286ee6efef994d25c453a8f8a"
+    },
+    {
+      "path": "DOMINIOS/23_COCPIT_AA_WAZE.md",
+      "bytes": 2469,
+      "sha256": "2d8f7e2a6f458bca7b160a9f906679920fdd90c187edcdcf58ac35a452041889"
+    },
+    {
+      "path": "DOMINIOS/24_RADIO_MEDIA_ATALHOS.md",
+      "bytes": 1797,
+      "sha256": "23f66ca07f94155e654392b1e71733a11c31d807b12896eaf7baf9f4bf554303"
+    },
+    {
+      "path": "DOMINIOS/25_FALLBACK_NWD_E_BOOT.md",
+      "bytes": 1923,
+      "sha256": "9495800d0cc4a822f867423e729baf4920cd87d80594ade7ed21d5f150729a65"
+    },
+    {
+      "path": "DOMINIOS/26_ERGONOMIA_MODO_CONDUCAO.md",
+      "bytes": 1801,
+      "sha256": "aa2a7b177547930e3935f1564f3bdd8c28e8ce75ef01010125b8cf948d70291f"
+    },
+    {
+      "path": "DOMINIOS/27_TESTES_PERSISTENCIA_E_DADOS.md",
+      "bytes": 2016,
+      "sha256": "50fd7b7f01e0fa44ae4a58d6308d849d34f79d5f6d9e00eb886bb635eb84be13"
+    },
+    {
+      "path": "EXEMPLOS/casos_volante.jsonl",
+      "bytes": 1000,
+      "sha256": "082428eef47af63ca46e91c252799164d5922d044c061049a191f902659c5720"
+    },
+    {
+      "path": "EXEMPLOS/incidente_blackbox.jsonl",
+      "bytes": 935,
+      "sha256": "e0938741911c1e54537b225e1f20adcd8cca2cbe34ce090ba69c042df966d29e"
+    },
+    {
+      "path": "INDICE_COMPLETO.md",
+      "bytes": 2653,
+      "sha256": "d5dcfff193732322a6adbc22446ed4335b96d6479bcbe6e2376afc0f1de690d2"
+    },
+    {
+      "path": "PROMPT_CURTO_PARA_COLAR_NO_CLAUDE.txt",
+      "bytes": 1506,
+      "sha256": "b49b83c84a338ce617352f9ed6424ed62e68b576f1331564ed6e5a60e246acc2"
+    },
+    {
+      "path": "RELEASE/01_VERSIONAMENTO.md",
+      "bytes": 1184,
+      "sha256": "e92de2e360c204ae1005012d766229aa7d5970a9fde8dcfc2a6b85d0d3995f18"
+    },
+    {
+      "path": "RELEASE/02_GATES_DE_ACEITE.md",
+      "bytes": 1757,
+      "sha256": "a304352a3ecd35f2425587519965a3d61dcde8bde9ddb821d37cf4970aa1edf8"
+    },
+    {
+      "path": "RELEASE/03_PIPELINE_USB_INSTALACAO.md",
+      "bytes": 1670,
+      "sha256": "aba9a6b4098ee827b3e71280dcaf83293eb7169f214c10e0edad626ff88f979f"
+    },
+    {
+      "path": "RELEASE/04_ROLLBACK_E_RESCUE.md",
+      "bytes": 1336,
+      "sha256": "ce379feed58f0ee13b9ab8b82e1a3b1ac3279043ba2c7d981f6528bbfa409519"
+    },
+    {
+      "path": "RELEASE/05_SISTEMA_DE_EVIDENCIAS.md",
+      "bytes": 925,
+      "sha256": "0143e6c21160a84a34fa98b9596b8803d515305f332b29f42101917dc7175054"
+    },
+    {
+      "path": "RELEASE/06_HOMOLOGACAO_CAMPO.md",
+      "bytes": 1601,
+      "sha256": "e8946bf66399c8e41ed31d28d72722c96fc5b5211622d61e87de436ce78e3a61"
+    },
+    {
+      "path": "RELEASE/07_DEFINITION_OF_DONE.md",
+      "bytes": 1312,
+      "sha256": "1df046d8080e2ffb498ae7a9fdfcfc8309249ce0c993cb0acc7aebeacc746c3a"
+    },
+    {
+      "path": "TESTES/01_TESTES_AUTOMATIZADOS.md",
+      "bytes": 1465,
+      "sha256": "00ed7752218c9c28b76bc0b3ab5d4427df41c61bb754aec122320bda001d5160"
+    },
+    {
+      "path": "TESTES/02_TESTES_NEGATIVOS.md",
+      "bytes": 2588,
+      "sha256": "c3eb22ecb288f166713cfc4c1aab832603fd3ba9431d2c1287b2d8dda7351c5c"
+    },
+    {
+      "path": "TESTES/MATRIZ_CAMPO.csv",
+      "bytes": 8769,
+      "sha256": "d11dd821bbd216bd1dcb3039120fb32bb9ba66fe4873b3a366092fd445840b09"
+    },
+    {
+      "path": "UX/01_WHEEL_CONTROL.md",
+      "bytes": 2130,
+      "sha256": "bf8506dbf8bacf6b5ef7d449131bbb04aa81a2db9419dc75fce1363dde66eaf8"
+    },
+    {
+      "path": "UX/02_BLACKBOX.md",
+      "bytes": 1851,
+      "sha256": "b4a76400cc9d66f02bedaec269ed1f4b0f19942526a07739e43c194a48363dfb"
+    },
+    {
+      "path": "UX/03_AUDIO_CONEXOES.md",
+      "bytes": 1492,
+      "sha256": "668d6779f430326da95215a713c861b52a12e4a6c819c20a16386055dfb2fed6"
+    },
+    {
+      "path": "UX/04_RAIO_X_CARRO.md",
+      "bytes": 1531,
+      "sha256": "2023396a714a9ca289919bae1a14e4e7f45b0d6b7aca0c55d914813e68f21cca"
+    },
+    {
+      "path": "VALIDAR_PACOTE.py",
+      "bytes": 8634,
+      "sha256": "eaa2dd54de09b3d817f3b0302a589bec70432d48298f668507318887825ef3eb"
+    }
+  ],
+  "firmware_status": "NOT_BUILT",
+  "kind": "IMPLEMENTATION_PACK_NOT_A_ROM",
+  "name": "308OS_ROM_1_0_0_MASTER_CLAUDE",
+  "schema": 1,
+  "previous_git_sha": "d27f55a9a6c869beb0a2c0d920f57d363f23fb20",
+  "package_revision": "REV02-GITSYNC-CODEX",
+  "original_requirement_count": 148,
+  "executable_task_count": 101,
+  "status_counts": {
+    "RECONCILIAR_HEAD": 1,
+    "REAPROVEITAR": 29,
+    "VALIDAR_LOCAL": 9,
+    "INTEGRAR_DELTA": 46,
+    "EXECUTAR_NOVO": 45,
+    "CAMPO_PENDENTE": 13,
+    "PROTOCOLO_PENDENTE": 5
+  },
+  "codex_authorized": true,
+  "codex_executed": false,
+  "rom_flashed": false,
+  "notes": "Read-only Git audit; does not prove local build/firmware/USB/vehicle state."
+}

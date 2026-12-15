@@ -1,0 +1,14 @@
+{
+  "build_git_sha": "REPLACE",
+  "evidence_path": "",
+  "expected": "REPLACE",
+  "hardware_fingerprint": "REPLACE",
+  "mode": "NOT_RUN",
+  "observed": "",
+  "operator": "",
+  "result": "NOT_RUN",
+  "rom_sha256": "REPLACE",
+  "schema": 1,
+  "started_at_utc": "",
+  "test_id": "FIELD-EXAMPLE"
+}

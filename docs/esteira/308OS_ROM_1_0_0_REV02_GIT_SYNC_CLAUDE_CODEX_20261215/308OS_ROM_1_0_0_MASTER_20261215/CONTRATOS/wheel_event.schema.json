@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "downTimeMs": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "eventId": {
+      "type": "string"
+    },
+    "keyCode": {
+      "type": "integer"
+    },
+    "keyType": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "monoMs": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "phase": {
+      "enum": [
+        "UNKNOWN",
+        "DOWN",
+        "UP",
+        "LONG"
+      ]
+    },
+    "physicalPressId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "provenance": {
+      "enum": [
+        "FIELD",
+        "SYNTHETIC",
+        "REPLAY",
+        "UNKNOWN"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "AA",
+        "FM",
+        "BT_NATIVE",
+        "LOCAL",
+        "CALL",
+        "UNKNOWN"
+      ]
+    },
+    "routeDecision": {
+      "enum": [
+        "AA",
+        "NWD",
+        "LOCAL",
+        "NONE",
+        "UNDECIDED"
+      ]
+    },
+    "schema": {
+      "const": 1
+    },
+    "source": {
+      "enum": [
+        "NWD_BROADCAST",
+        "ANDROID_KEYEVENT",
+        "MCU_FRAME",
+        "SIMULATED"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "eventId",
+    "monoMs",
+    "source",
+    "keyCode",
+    "keyType",
+    "provenance",
+    "role"
+  ],
+  "title": "308OS Wheel Event",
+  "type": "object"
+}

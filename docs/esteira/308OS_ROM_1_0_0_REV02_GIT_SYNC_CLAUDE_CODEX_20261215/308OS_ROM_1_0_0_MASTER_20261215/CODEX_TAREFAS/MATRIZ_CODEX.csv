@@ -1,0 +1,13 @@
+﻿tarefa,modelo_sugerido,esforco,owner,dependencias,ids_master
+T01_HEAD_PRECHECK.md,gpt-6-luna,low,PRECHECK / docs/releases/1.0.0/BASELINE.md somente,Sem dependencia,"BASE-01, BASE-02, BASE-03, QA-11"
+T02_ROM100_DELTA.md,gpt-6.2-sol,medium,"somente rom/ wrappers 1.0, overlay100/, tests/test_rom100* (NOVOS)",T01 + verificacao local da base e approval existentes,"FW-05..06, FW-13..18, FW-20..21"
+T03_WHEEL_CORE.md,gpt-6.2-sol,medium,somente android/app/src/main/java/br/os308/shell/keys/ e respectivos testes diretos,T01; separar contrato de evento com Claude antes de AIDL,"WH-02..05, WH-08, WH-16, WH-20..22"
+T04_WHEEL_AA_BRIDGE.md,gpt-6.2-sol,medium,android/aaengine/ e AIDL correspondente; projection/ (via lock Claude),T03 compilado + contrato datado do evento,"WH-09..15, QA-02"
+T05_BLACKBOX_CORE.md,gpt-6-luna,low,somente novo android/app/src/main/java/br/os308/shell/diagnostics/ e testes correspondentes,T01; sem callbacks do app no primeiro passe,"BOX-01..05, BOX-11..14"
+T06_BLACKBOX_HOOKS.md,gpt-6.2-sol,low,somente connections/ e adaptadores read-only previamente alocados por Claude,T05 integrado; Claude reserva slot exclusivo para cada produtor,"BOX-07..10, BOX-16, BT-06"
+T07_SMART_AUDIO.md,gpt-6.2-sol,low,somente android/app/src/main/java/br/os308/shell/audio/; media/ somente apos lock Claude,T01; reusar Audio Undo e TX7 existentes,"AU-03..05, AU-08, AU-11..14, AU-16"
+T08_TRIP_INTEGRACAO.md,gpt-6.2-sol,medium,"somente vehicle/ (fora de command TX), CalibrationPanel e testes da area",T01; sem T06 concorrente em vehicle/,"CAN-05, CAN-08..10, CAN-19"
+T09_UX_DELTA.md,gpt-6.2-sol,low,"novas telas WheelControlScreen, BlackBoxScreen, TripXrayScreen e ElectricHealthScreen; navegacao UI por lock","T03, T05, T08 integrados; aguardar schemas","UX-01, UX-02, UX-06..12, CAN-18/20"
+T10_QA_GAPS.md,gpt-6-luna,low,somente testes e fixtures; sem codigo de producao,T02 a T09 integrados para suites alvo,QA-01..10
+T11_BUILD_STAGE_OFFLINE.md,gpt-6-luna,low,apenas relatorios/docs/releases/1.0.0/ e execucao read-only das suites existentes,T02 + QA; hardware original local em posse do usuario,"QA-11..13, FW-01/04, BASE-04/08"
+T12_CAMPO_GATES.md,CLAUDE_COM_USUARIO,N/A,somente roteiro fisico e docs de evidencia; NAO Codex offline no carro,T11 RC verificavel e central disponivel,"BT-08..10, BOX-17, QA-14..20"

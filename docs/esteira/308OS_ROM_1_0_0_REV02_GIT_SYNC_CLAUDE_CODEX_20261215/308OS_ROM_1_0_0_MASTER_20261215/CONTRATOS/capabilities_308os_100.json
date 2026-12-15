@@ -1,0 +1,41 @@
+{
+  "audio": {
+    "bassBoostDsp": "AA_PCM_AND_LOCAL",
+    "eq31Native": "NOT_CONFIRMED",
+    "heavyBassHw": "NWD_TX6_TYPE7",
+    "loudnessHw": "NWD_TX6_TYPE17",
+    "tx7Readback": "RESEARCH"
+  },
+  "bt": {
+    "gocDualpassPatch": {
+      "code": "PLANNED",
+      "field": "PENDING"
+    },
+    "obdSpp": "NWD_GOC",
+    "phoneHfp": "OEM_NWD"
+  },
+  "can": {
+    "clockA6InKeepProfile": "NOT_CONFIRMED",
+    "instantFrame": 51,
+    "tripAFrame": 52,
+    "tripAResetTx": "UNKNOWN",
+    "tripBFrame": 53,
+    "voltageSource": "NOT_CONFIRMED"
+  },
+  "schema": 1,
+  "ui": {
+    "blackbox": "PLANNED",
+    "cockpitV3": "EXISTS",
+    "tripXray": "PLANNED",
+    "wheelControl": "PLANNED"
+  },
+  "wheel": {
+    "keyCodes": {
+      "5": "NEXT",
+      "6": "PREVIOUS",
+      "7": "PLAY_PAUSE"
+    },
+    "longPressPhysical": "NOT_CONFIRMED",
+    "nwdKeyType": 2
+  }
+}

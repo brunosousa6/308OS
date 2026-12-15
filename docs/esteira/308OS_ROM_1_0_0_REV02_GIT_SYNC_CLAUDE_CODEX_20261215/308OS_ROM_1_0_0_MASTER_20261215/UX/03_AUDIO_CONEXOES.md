@@ -1,0 +1,7 @@
+> **AVISO DE REVISAO GIT, 15/12/2026:** esta especificacao preserva o objetivo funcional, mas NAO e uma ordem para refazer codigo existente. Use a auditoria `00_AUDITORIA_GITHUB_20261215.md` e o estado por ID em `06_BACKLOG_MASTER.csv`; a fila real e `06_BACKLOG_EXECUTAVEL.csv`. Patch GOC, ROM09 nativeexp, 308 Audio Undo/TX7, TripCalibrationMath/Sampler, TripAResetCoordinator e tela Conexoes ja existem no Git SHA `dc2b3e36`. Codex e autorizado como executor com Claude integrador; ver `07_CLAUDE_CODEX_EXECUCAO.md`. Nao implementar TX reset Trip A sem frame real comprovado.
+
+# 308 Audio e Conexoes — coesao visual
+
+308 Audio ja usa tres colunas: esquerda 30% posicao e loudness; centro 42% graves/agudos/DSP, direita 28% perfil; manter e aprimorar. Acrescentar estados `Som ativo | publicado | solicitacao pendente` e Undo que mostra exatamente o que sera restaurado. Smart Audio: selector OFF/LOW/HIGH + curva, 'compensacao atual +N passos' e selo de fonte. Conexao AA nao reativa o OEM EQ automaticamente durante chamada.
+
+Conexoes: header de dispositivos/roles, card `CELULAR` com HFP/A2DP e ultimos eventos; card `OBD` com endereco mascarado, socket / ultimo PID; AA por USB como role separada; diagnostico SPP com link Blackbox e acao de recuperacao contextual. Em conexao negativa, a interface nao pinta tudo de vermelho quando apenas o OBD esta sem resposta. Botoes 'Conectar' e 'Parear' soh se o backend suporta; fallback abre ferramenta NWD com aviso do controle transferido.

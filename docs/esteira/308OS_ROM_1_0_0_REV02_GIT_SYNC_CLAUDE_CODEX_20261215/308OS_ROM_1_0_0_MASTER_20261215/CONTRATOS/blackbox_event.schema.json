@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "type": "object"
+    },
+    "droppedEventsBefore": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "eventId": {
+      "type": "string"
+    },
+    "monoMs": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "quality": {
+      "enum": [
+        "LIVE",
+        "STALE",
+        "UNAVAILABLE",
+        "SIMULATED"
+      ]
+    },
+    "schema": {
+      "const": 1
+    },
+    "sessionId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "wallMs": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "eventId",
+    "monoMs",
+    "wallMs",
+    "type",
+    "source",
+    "quality"
+  ],
+  "title": "308OS blackbox event",
+  "type": "object"
+}

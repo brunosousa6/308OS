@@ -1,0 +1,37 @@
+{
+  "app": {
+    "apk_sha256": "REPLACE_AT_BUILD",
+    "signer_sha256": "REPLACE_AT_BUILD",
+    "versionCode": 0,
+    "versionName": "1.0.0"
+  },
+  "artifacts": {
+    "install_zip_sha256": "TO_FILL",
+    "restore_zip_sha256": "TO_FILL",
+    "system_image_sha256": "TO_FILL",
+    "verify_zip_sha256": "TO_FILL"
+  },
+  "gates": {
+    "AUDIO_FIELD": "NOT_RUN",
+    "BT_FIELD": "NOT_RUN",
+    "CI": "NOT_RUN",
+    "REVERSE_CAMERA": "NOT_RUN",
+    "ROLLBACK_USB": "NOT_RUN",
+    "WHEEL_FIELD": "NOT_RUN"
+  },
+  "git_sha": "REPLACE_AT_BUILD",
+  "patch": {
+    "gocsdk_candidate_sha256": "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db",
+    "gocsdk_original_sha256": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17",
+    "gocsdk_readback_sha256": "TO_FILL_AFTER_BUILD"
+  },
+  "platform": {
+    "android_base": "7.1.1",
+    "board_fingerprint": "VERIFY_ON_DEVICE",
+    "rom_label": "7.1-1.0.0-native",
+    "source_system_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49"
+  },
+  "rom_product_version": "1.0.0",
+  "schema": 1,
+  "status": "TEMPLATE_NOT_RELEASED"
+}

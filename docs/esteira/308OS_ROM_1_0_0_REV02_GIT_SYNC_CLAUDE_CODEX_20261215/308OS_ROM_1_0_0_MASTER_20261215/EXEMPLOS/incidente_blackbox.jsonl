@@ -1,0 +1,6 @@
+{"schema":1,"kind":"header","provenance":"SYNTHETIC","incident_id":"EXAMPLE_NOT_REAL","note":"demonstration only; not physical evidence"}
+{"schema":1,"kind":"sample","mono_ms":120000,"wall_ms":0,"signal":"obd_pid_freshness_ms","value":120,"source":"OBD_ELM","quality":"LIVE","provenance":"SYNTHETIC"}
+{"schema":1,"kind":"sample","mono_ms":121000,"wall_ms":0,"signal":"bt_link","value":"SPP_CONNECTED","source":"GOC","quality":"REPORTED","provenance":"SYNTHETIC"}
+{"schema":1,"kind":"event","mono_ms":121200,"wall_ms":0,"event":"PHONE_SPP_DISCONNECTED","source":"GOC","provenance":"SYNTHETIC"}
+{"schema":1,"kind":"sample","mono_ms":126000,"wall_ms":0,"signal":"obd_pid_freshness_ms","value":5120,"source":"OBD_ELM","quality":"STALE","provenance":"SYNTHETIC"}
+{"schema":1,"kind":"incident","mono_ms":126000,"wall_ms":0,"reason":"SPP_STALE_SUSPECTED","prebuffer_sec":300,"postbuffer_sec":60,"export_ready":false,"provenance":"SYNTHETIC"}

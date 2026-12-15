@@ -1,0 +1,18 @@
+{
+  "ack_rule": "TRIP_A_KM_NEAR_ZERO_AND_TRIP_B_UNCHANGED",
+  "car_profile": "carversion_peugeot_308_2012_12_15_keep",
+  "checksum_policy": "UNKNOWN",
+  "command_hex": "",
+  "frame_direction": "UNKNOWN",
+  "rx_evidence": "TO_CAPTURE",
+  "safe_when": "PARKED_LIVE_SPEED_AND_REVERSE_INACTIVE",
+  "schema": 1,
+  "single_shot": true,
+  "status": "UNVERIFIED_DISABLE_TX",
+  "transport": "UNKNOWN",
+  "tripA_after": null,
+  "tripA_before": null,
+  "tripB_after": null,
+  "tripB_before": null,
+  "tx_evidence": "TO_CAPTURE"
+}

@@ -1,0 +1,6 @@
+{"kind":"scenario","schema":1,"id":"WHEEL_EXAMPLE_DOUBLE","provenance":"SYNTHETIC","purpose":"two real fast clicks same route must survive","expected_actions":2}
+{"kind":"event","gesture":"click_001","origin":"NWD_BROADCAST","code":5,"type":2,"mono_ms":100000,"physical_id":null,"source":"AA","provenance":"SYNTHETIC"}
+{"kind":"event","gesture":"click_002","origin":"NWD_BROADCAST","code":5,"type":2,"mono_ms":100180,"physical_id":null,"source":"AA","provenance":"SYNTHETIC"}
+{"kind":"scenario","schema":1,"id":"WHEEL_EXAMPLE_CROSS_SOURCE","provenance":"SYNTHETIC","purpose":"same click delivered by NWD and Android keyevent should become one","expected_actions":1}
+{"kind":"event","gesture":"click_003","origin":"NWD_BROADCAST","code":6,"type":2,"mono_ms":120000,"physical_id":null,"source":"AA","provenance":"SYNTHETIC"}
+{"kind":"event","gesture":"click_003","origin":"ANDROID_KEYEVENT","code":88,"type":null,"mono_ms":120035,"physical_id":"downTime_120000","source":"AA","provenance":"SYNTHETIC"}
