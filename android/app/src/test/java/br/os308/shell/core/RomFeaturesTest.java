@@ -123,7 +123,8 @@ public class RomFeaturesTest {
         assertFalse(f.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
     }
 
-    @Test public void overlayNativeExpAtualMantemConsultaRealDesligada() throws Exception {
+    /** Overlay nativeexp libera a consulta real de trip (C-01); o consentimento local (padrão OFF) continua exigido pelo RealModeGate. */
+    @Test public void overlayNativeExpLiberaConsultaRealDeTrip() throws Exception {
         File file = null;
         for (String base : new String[]{"../../", "../", ""}) {
             File candidate = new File(base + "rom/overlay09/nativeexp/308os_rom_features.json");
@@ -133,7 +134,8 @@ public class RomFeaturesTest {
         RomFeatures f = RomFeatures.parse(Files.readAllBytes(file.toPath()));
         assertEquals(RomFeatures.Origin.ROM_FILE, f.origin);
         assertEquals(RomFeatures.NATIVEEXP_ROM, f.rom);
-        assertEquals("off", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
+        assertEquals("on", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
+        assertEquals("pilot", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY));
     }
 
     @Test public void consultaRaiseSoAceitaOffOuPiloto() {
