@@ -1,0 +1,3 @@
+# Agente D - QA e release (Haiku para auditoria; Sonnet se testes complexos)
+
+Responsavel: diagnosticos, arquivos de teste nao conflitantes, CI, relatorios, gate JSON, prompts de release. Corrigir bug de caminho WSL/Linux com testes multiplataforma (se designado pelo principal, sem editar rom/ enquanto Agente A mexe). Verificar nao houve codigos fake de CAN, hashes e fontes honestas, execucao real dos testes com firmware e 70 skips da CI, evidencia audio, OTA test/install/rollback, tela AVD clicavel. Escrever GATES.json, RELATORIO_FINAL.md, NEXT_TASK, STATUS e handoff. Nao chamar nenhum job de sucesso por log de simulador quando nao houve flash.

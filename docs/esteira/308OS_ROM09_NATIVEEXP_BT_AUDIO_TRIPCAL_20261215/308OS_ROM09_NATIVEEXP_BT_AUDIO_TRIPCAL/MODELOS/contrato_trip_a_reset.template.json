@@ -1,0 +1,16 @@
+{
+  "schema": "308os-trip-a-reset/1",
+  "id": "TRIP_A_RESET",
+  "purpose": "Reset SOMENTE Trip A do computador original; Trip B intacta",
+  "command_maturity": "IDEA_PENDING_CAPTURE",
+  "target": "NWD/RAISE/PSA - A CONFIRMAR NA CAPTURA REAL",
+  "exact_payload_hex": null,
+  "can_id": null,
+  "checksum_rule": null,
+  "source_frame_capture": null,
+  "original_0x34_query_is_not_reset": "FD048F34C7",
+  "required_evidence": ["pre_state_trip_a_trip_b", "manual_reset_event_capture", "exact_tx_route", "post_state_trip_a_zero_trip_b_unchanged"],
+  "preconditions": ["ACC_ON_FRESH", "SPEED_ZERO_FRESH", "NOT_IN_REVERSE", "NO_CALL", "REAL_CAR", "ONE_ATTEMPT_PER_TRIP_ID", "TRIP_A_SELECTED", "USER_ENABLED"],
+  "postcondition": "Trip A near zero with NEW 0x34 frame and Trip B not reset",
+  "status": "PENDENTE - NAO EXECUTAVEL ATE EVIDENCIA REAL"
+}

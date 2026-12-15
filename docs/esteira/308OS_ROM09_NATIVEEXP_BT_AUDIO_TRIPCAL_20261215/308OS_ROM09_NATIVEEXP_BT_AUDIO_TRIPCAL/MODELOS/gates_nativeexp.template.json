@@ -1,0 +1,18 @@
+{
+  "schema": "308os-release-gates/1",
+  "release": "7.1-0.9-nativeexp",
+  "baseline_git_sha": "d27f55a9a6c869beb0a2c0d920f57d363f23fb20",
+  "candidate_git_sha": null,
+  "gates": {
+    "G0_CI_ALL_GREEN": "PENDENTE",
+    "G1_GOC_PATCH_EMULATED_AND_DIFF_30_BYTES": "PENDENTE",
+    "G2_IMAGE_GOC_HASH_READBACK": "PENDENTE",
+    "G2_OTA_VERIFY_INSTALL_RESTORE_SIGNED_AND_HASHED": "PENDENTE",
+    "G3_AUDIO_UNDO_PROFILE_BOOT_TESTS": "PENDENTE",
+    "G4_OEM_CALIBRATION_JVM_TESTS": "PENDENTE",
+    "G5_TRIP_A_RESET_REAL_EVIDENCE": "PENDENTE",
+    "G6_REAL_CAR_BT_OBD_AUDIO_AA_TESTS": "PENDENTE",
+    "G7_RELEASE_REPORT_AND_ROLLBACK": "PENDENTE"
+  },
+  "rule": "G5 pendente nao bloqueia BT/AUDIO/ROM: fallback de delta. Nao marcar campo como OK sem logs reais."
+}

@@ -1,3 +1,9 @@
+## 2026-12-15 noite — ROM 0.9 NATIVE-EXP pronta no pendrive (não instalada)
+
+- Pacote em `F:\308OS_STAGING\ROM_09_NATIVEEXP` (imagem `656fffa54a8d…`, gocsdk `13d84141…`, APK vc52). Pendente: `python rom/ota/stage_09.py verify --dir F:\308OS_STAGING\ROM_09_NATIVEEXP` após reinserir o pendrive.
+- Próximo: campo com "central ligada" — `docs/esteira/308OS_ROM09_NATIVEEXP_BT_AUDIO_TRIPCAL_20261215/.../08_CAMPO_RELEASE.md` F-01..F-10 (backup, 1_TESTE, 2_INSTALAR, hash do gocsdk no carro, 20 ciclos BT/OBD, 5 boots áudio, tx 7, captura do reset da haste). Rollback: `3_RESTAURAR_original` ou ROM 0.8.
+- Status: BT_PENDENTE · RESET_CAN_PENDENTE · tx 7 sem resposta de campo.
+
 # SESSION_HANDOFF
 ## 2026-12-15 tarde · ROM 0.9 offline (LER PRIMEIRO)
 - Branch `feat/rom09-native-integration-bt-audio` (não mesclada). Plano: `docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/`; tarefas em `MODELOS/TAREFAS.csv`.

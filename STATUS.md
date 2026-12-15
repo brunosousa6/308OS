@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1036 OK, 7 ignorados (BASE frozen-paths `2abcb04`) · Windows · 2026-12-15 (ROM 0.9 compat) |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1070 OK, 8 ignorados (BASE frozen-paths `d3d6169`) · Windows · 2026-12-15 (ROM 0.9 nativeexp) |
 | Testes PowerShell (scripts) | 269/269 ✅ · 2026-12-12 |
 | Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-15 noite (2) · ROM 0.9 NATIVE-EXP no pendrive F: (não instalada) · 308 Audio · calibração Trip A
+
+- **ROM `7.1-0.9-nativeexp`** (ADR-021, EXPERIMENTO autorizado, ARM_EMULATED, não é prova): imagem `656fffa54a8d…`, base original `ed8562d8…`, APK 0.16.0-alpha vc52 (`backups/apk/52_launcher_4066a7f3f3ac.apk`). `/bin/gocsdk_xr829` relido DE DENTRO da imagem = `13d84141…` (29 bytes diferentes, só 0x104f6..0x10513; mode/uid/gid/SELinux/flags iguais ao original). e2fsck limpo, allowlist OK; controle negativo completo (56 casos + mutação de 1 byte reprovada).
+- **USB `F:\308OS_STAGING\ROM_09_NATIVEEXP`**: 1_TESTE `db9ad6d0…`, 2_INSTALAR `0feb4a78…`, 3_RESTAURAR_original `31567bad…`. Rodar `verify` depois de ejetar/reinserir. **BT continua BT_PENDENTE até o roteiro de campo** (20 ciclos BT/OBD, chamada, AA, FM).
+- **308 Audio**: Desfazer restaura tudo (preset por último, leitura de volta por chave; parcial é declarado); "Meu Som" gravado em transação (diário → perfil → captura do boot → commit); leitura ativa tx 7 somente leitura (ADR-020; resposta real pendente de campo).
+- **Trip A / calibração**: consultas 0x33/34/35 em piloto real só na nativeexp com consentimento local (padrão OFF); amostrador + fator L_OEM/L_BASE (≥3 trechos, faixa 0,75–1,25) e painel "Calibração do consumo" no Diagnóstico. **RESET_CAN_PENDENTE** (`docs/rom09/TRIP_A_RESET_CAN.md`): nenhum payload de reset; fallback por delta.
+- Execução econômica: tarefas pequenas no Codex (`gpt-6-luna`/`gpt-6.2-sol`, esforço low/medium), revisadas e testadas aqui. JVM completo + lint verdes; Python 1070 OK.
 
 ### 2026-12-15 noite · ROM 0.9 compat no pendrive F: (não instalada) · limpeza de disco
 

@@ -1,0 +1,27 @@
+﻿ID;FRENTE;TAREFA;PRIORIDADE;AGENTE;MODELO;ESFORCO;DEPENDE;ACEITE;ESTADO
+G00;base;"Conferir repo e branches; congelar SHA local e manifestos";P0;Principal;Opus;alto;-;Sem perder worktree e com docs lidos;SIM
+G01;ci;Corrigir path WSL Linux no recipe_guard_09 e teste;P0;QA/Principal;Haiku/Sonnet;medio;G00;Python CI verde e caminho Windows portavel;SIM
+BT01;bt;Reexecutar emulacao real do original e patch de 30B;P0;A;Sonnet;alto;G00;Todos casos ARM executados sem skip local;SIM
+BT02;bt;"Gerar candidato em firmware/modified; diff/hashes/manifesto";P0;A;Sonnet;alto;BT01;Sha e diff so 0x104f6..10513;SIM
+BT03;bt;Testar stress emulacao falha e reconexao de SPP;P1;A;Sonnet;alto;BT02;Sem fechar fd do OBD no evento do telefone;SIM (stress sequencial; sem corrida real)
+ROM01;rom;Adicionar variante 7.1-0.9-nativeexp e manifest experimental;P0;A;Sonnet;alto;BT02;Sem autoatestar BT_PATCH_PROVEN;SIM
+ROM02;rom;Implementar replace_system_binary real em imagem COPIA;P0;A;Sonnet;alto;ROM01;gocsdk patched dentro de system.img;SIM
+ROM03;rom;Estender e2fsck/content/provenance/stage para nativeexp;P0;A;Sonnet;alto;ROM02;allowlist estrita e negativa provada;SIM
+ROM04;rom;Gerar APK vc>51 e imagem com OTA/test/rollback/USB;P0;Principal/A;Opus/Sonnet;alto;"ROM03;AU04;C04";Imagens zips e hashes reais sem pendrive falso;SIM (USB F: verificar apos reinserir)
+AU01;audio;Desfazer completo preset EQ loudness e DSP;P0;B;Sonnet;alto;G00;Antes/depois igual e falhas parciais honestas;SIM
+AU02;audio;Unificar store UI e NativeAudioBootCoordinator transacional;P0;B;Sonnet;alto;AU01;Falha parcial nao troca perfil de boot;SIM
+AU03;audio;Implementar readback nativo tx7 SOMENTE LEITURA;P1;B;Sonnet;alto;AU02;Diferenciar ativo vs gravado ou fallback claro;SIM offline (tx7 real pendente campo)
+AU04;audio;Testes de 5 boots/bypass/undo e AVD 1024x600;P0;B/QA;Sonnet;medio;"AU01;AU02";Tests green e tela sem corte;PARCIAL (JVM ok; AVD/5 boots em campo)
+C01;calibracao;Ligar query 0x33/34/35 modo real tipado (piloto);P1;C;Sonnet;alto;G00;"Sem payload livre; maturidade e identidade verificadas";SIM (piloto, consentimento OFF)
+C02;calibracao;Gerar amostras OEM/SpeedDensity na MESMA janela;P0;C;Sonnet;alto;C01;Equacoes e cobertura corretas;SIM
+C03;calibracao;Agregar candidatos e escrever CalibrationLedger versao;P0;C;Sonnet;alto;C02;3 viagens >=10km recomendadas para aplicar;SIM (aplica so com apply=true)
+C04;calibracao;Criar UI diagnostico/calibracao e casos negativos;P1;C;Sonnet;medio;C03;Fontes e qualidade visiveis;SIM
+R01;reset-can;Captura real antes durante depois da haste >2s Trip A;P1;C;Sonnet;alto;C01;Evidencia original e contexto da caixa;PENDENTE campo
+R02;reset-can;Identificar payload/rota e construir contrato de comando;P1;C;Sonnet;alto;R01;Nenhum CAN ID ou checksum inventado;PENDENTE (sem payload)
+R03;reset-can;Autozerar uma vez/viagem parado, preservar Trip B;P1;C;Sonnet;alto;R02;Readback 0x34 novo e Trip B inalterada;BLOQUEADO ate R02
+R04;reset-can;Fallback manual/delta se R02 sem evidencia;P0;C;Sonnet;medio;C02;ROM pode ser lancada com RESET_CAN_PENDENTE;SIM (RESET_CAN_PENDENTE + delta)
+T01;qa;CI Android Python PowerShell, 70 skips auditados;P0;D;Haiku;medio;"G01;AU04;C04;ROM03";CI green e testes locais de firmware reais;PARCIAL (local verde; CI a despachar)
+T02;qa;Campo: flash nativeexp e confirmar hash gocsdk/boot;P0;Principal;Opus;alto;"ROM04;T01";Hash do carro e log campo presentes;PENDENTE campo
+T03;qa;Campo 20 ciclos BT/OBD, 5 boots Audio, AA/radio/re;P0;Principal;Opus;alto;T02;Resultados reais e rollback pronto;PENDENTE campo
+T04;qa;Campo reset TripA e primeiras janelas consumo;P1;Principal/C;Opus/Sonnet;medio;"T02;C04";Captura e qualidade com origem marcada;PENDENTE campo
+T05;qa;Relatorio final SHA, gates, status e handoff;P0;D/Principal;Haiku/Opus;medio;T03;Documentos e artefatos rastreaveis;PARCIAL

@@ -1,0 +1,3 @@
+# Agente A - Firmware BT e ROM nativeexp (Sonnet, alto)
+
+Responsavel: tools/re/gocsdk, rom/, testes rom09, artefatos de imagem privados. Saida: diff, testes, hashes, caminho de imagem candidata, manifestos. Executar 02_PATCH_BLUETOOTH + 03_ROM_NATIVEEXP_BUILD. Nao alterar projeto audio nem trip. Primeiro produzir ELF patch reproduzivel com diff 30B, depois pipeline que o injeta na copia de system.img, por fim OTA. Proibir bypass global da allowlist, arquivos fora da base, hash falsificado ou prova de campo inventada. Fazer controle negativo com byte mutado. Informar quando pacote real puder ser gravado, nao afirmar sem imagem verificada.

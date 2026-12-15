@@ -1,0 +1,30 @@
+{
+  "schema": "308os-bt-nativeexp/1",
+  "release_variant": "nativeexp",
+  "EXPERIMENTAL_APPROVED": 1,
+  "BT_PATCH_PROVEN": 0,
+  "approved_by_owner": "2026-12-15: instalacao experimental autorizada",
+  "evidence_class": "ARM_EMULATION_ONLY",
+  "field_validated": false,
+  "model": "K2001N / firmware NWD S212101 - VALIDAR COM CENTRAL",
+  "target": "system/bin/gocsdk_xr829",
+  "original_sha256": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17",
+  "expected_patch_sha256": "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db",
+  "patch_window_offset_hex": "0x104f6..0x10513",
+  "patch_window_length": 30,
+  "original_image_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "evidence": [
+    "docs/rom09/BT_ROOT_CAUSE.md secao 10",
+    "tools/re/gocsdk/emulate_104f0.py",
+    "tests/test_rom09_bt_emulation.py",
+    "tests/test_rom09_bt_spp_model.py"
+  ],
+  "fields_computed_at_build": [
+    "sha256_of_actual_candidate_binary",
+    "sha256_of_recipe",
+    "sha256_of_system_image",
+    "sha256_of_binary_read_back_from_system_image",
+    "hashes_of_test_install_rollback_packages"
+  ],
+  "not_an_install_approval_by_itself": "Manifesto de modelo; a ferramenta deve validar os bytes e o registro de autorizacao de experimento."
+}
