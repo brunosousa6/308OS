@@ -333,15 +333,23 @@ public final class HomeScreen extends Screen {
                 ecoDisplay.update(br.os308.shell.vehicle.EcoWeekly.evaluate(tc, demoRef != null ? demoRef : baseline, simulated)), tc, simulated));
     }
 
+    /**
+     * Semáforo da folha ECO (pedido do usuário, 2026-12-15): melhor que a média = verde ({@code ok}), na média = amarelo
+     * ({@code warn}), pior = vermelho ({@code bad}); sem referência/aguardando/confiança baixa = neutro (nunca verde).
+     */
+    static int ecoColor(br.os308.shell.widget.EcoPanelPresenter.Tone tone, br.os308.shell.core.Palette p) {
+        if (tone == null) return p.textDim;
+        switch (tone) {
+            case GOOD: return p.ok;
+            case NORMAL: return p.warn;
+            case WARN: return p.bad;
+            default: return p.textDim;
+        }
+    }
+
     /** Aplica um modelo ECO: folha (forma = estado, a cor nunca é o único canal), texto grande (headline) e 1 linha de origem. */
     private void bindEcoModel(br.os308.shell.widget.EcoPanelPresenter.Model m) {
-        int color;
-        switch (m.tone) {
-            case GOOD: color = ui.p.ok; break;
-            case NORMAL: color = ui.p.accent; break;
-            case WARN: color = ui.p.warn; break;
-            default: color = ui.p.textDim; break;   // neutro: sem referência, aguardando ou confiança baixa (nunca verde)
-        }
+        int color = ecoColor(m.tone, ui.p);
         ecoLeaf.set(EcoLeafView.Mode.valueOf(m.shape.name()), color, m.valueKey);
         ecoStateName = m.state;
         Ui.setTextIfChanged(ecoHeadline, m.headline);
