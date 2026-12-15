@@ -14,6 +14,7 @@ native e, mesmo assim, o inject.sh a recusa (exit 3) até existir ADR que autori
 """
 import hashlib
 import json
+import ntpath
 import os
 import posixpath
 import re
@@ -155,10 +156,20 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+_WIN_DRIVE_RE = re.compile(r"^([A-Za-z]):[\\/]")
+
+
 def _wsl_path(p):
-    p = os.path.abspath(p).replace("\\", "/")
-    if len(p) > 2 and p[1] == ":":
-        return "/mnt/" + p[0].lower() + p[2:]
+    """Caminho para o WSL. Caminho Windows com letra de unidade (C:\\x ou C:/x) é reconhecido ANTES de os.path.abspath:
+    no Linux, abspath trataria 'C:\\x' como relativo e o prefixaria com o diretório corrente (/home/.../C:/x)."""
+    s = str(p)
+    m = _WIN_DRIVE_RE.match(s)
+    if m:
+        return "/mnt/" + m.group(1).lower() + "/" + ntpath.normpath(s[3:]).replace("\\", "/")
+    p = os.path.abspath(s).replace("\\", "/")
+    m = _WIN_DRIVE_RE.match(p)
+    if m:
+        return "/mnt/" + m.group(1).lower() + p[2:]
     return p
 
 

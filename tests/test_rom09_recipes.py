@@ -4,6 +4,7 @@ Tudo sintético em tempdir (APK = zip falso, ELF falso, medição simulada). Nad
 import copy
 import hashlib
 import json
+import posixpath
 import os
 import shutil
 import subprocess
@@ -489,6 +490,14 @@ class TestProvenanceELeitorDebugfs(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 G.read_image_file_sha256("C:\\x\\img.img")
         self.assertEqual(G._wsl_path("C:\\x\\img.img"), "/mnt/c/x/img.img")
+
+    def test_wsl_path_portavel_no_linux(self):
+        # CI Linux: os.path é posixpath; abspath("C:\\x") viraria /home/runner/.../C:\\x. A letra de unidade vem antes.
+        with mock.patch.object(G.os, "path", posixpath):
+            self.assertEqual(G._wsl_path("C:\\x\\img.img"), "/mnt/c/x/img.img")
+            self.assertEqual(G._wsl_path("D:/a/b/../img.img"), "/mnt/d/a/img.img")
+            self.assertEqual(G._wsl_path("/mnt/c/x/img.img"), "/mnt/c/x/img.img")
+        self.assertEqual(G._wsl_path("C:/308OS/firmware/x.img"), "/mnt/c/308OS/firmware/x.img")
 
     def test_cli_provenance_grava_e_nao_sobrescreve(self):
         with tempfile.TemporaryDirectory() as t:
