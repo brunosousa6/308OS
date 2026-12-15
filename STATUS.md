@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-15 19:30 — ROM 0.9 nativeexp no carro; vc53/vc54; pacote 1.0.0 iniciado
+- Instalada e relida a ROM 0.9 nativeexp; APK vc54 instalado. Fix volante (duas faixas com AA+A2DP) e CarInfo do CanAllInOne v26.10.30A (campo mEngineOil).
+- Pacote ROM 1.0.0: T01 baseline, BlackBox ring+export, replay do volante, calibração Trip A ligada à trip real. Testes JVM completos + build + lint verdes.
+- Pendente: significado de "Trip A 3, 6 e 14"; testes pós-instalação no carro parado; demais cartões do pacote.
+
 ### 2026-12-15 noite (2) · ROM 0.9 NATIVE-EXP no pendrive F: (não instalada) · 308 Audio · calibração Trip A
 
 - **ROM `7.1-0.9-nativeexp`** (ADR-021, EXPERIMENTO autorizado, ARM_EMULATED, não é prova): imagem `656fffa54a8d…`, base original `ed8562d8…`, APK 0.16.0-alpha vc52 (`backups/apk/52_launcher_4066a7f3f3ac.apk`). `/bin/gocsdk_xr829` relido DE DENTRO da imagem = `13d84141…` (29 bytes diferentes, só 0x104f6..0x10513; mode/uid/gid/SELinux/flags iguais ao original). e2fsck limpo, allowlist OK; controle negativo completo (56 casos + mutação de 1 byte reprovada).

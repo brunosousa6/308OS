@@ -36,3 +36,11 @@ versão do carro `carversion_peugeot_308_2012_12_15_all` → `..._all_m` ("Mid")
 - Repetir o ciclo com o celular usando SPP (apps que abrem SPP) para exercitar o patch; 20 ciclos.
 - Investigar offline o caminho `HfServiceConnectReq` → `ExitProcess` (estado HF 1 ao reconectar) como candidato a novo patch (só com ADR).
 - Revalidar 0x34/0x35 com o `CanAllInOne` v26.10.30A.
+
+## 19:00–19:30 — rodando com o carro
+
+- 19:07 volante: cada NEXT/PREV gerava `a2dp_Next`/`a2dp_Last` (NWD, A2DP CONECTADO) **e** `AA=87/88` (Shell) → 2 faixas. Corrigido no vc53.
+- 19:14 vc53 instalado: OBD caiu ~35 s (reinício do app; 1ª tentativa sem `>` no ATSP0) e voltou.
+- CanAllInOne v26.10.30A: `carinfo rejeitado: string com tamanho inválido: 3407922` em todos os pacotes; jadx mostra `B:mEngineOil` a mais. vc54 (19:26) aceita: 0 rejeições.
+- Quadros 0x34 seguem no logcat `CAN` (ex.: `FD0934 0096 0011 0005` = 15,0 L/100, 17 km/h, 5 km). Usuário relatou Trip A "3, 6 e 14": a conferir.
+- Logcat bruto: `diagnostics/session_20261215_nativeexp_campo/` (captura parada às 19:31).

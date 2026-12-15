@@ -5,6 +5,14 @@
 - Status: BT_PENDENTE · RESET_CAN_PENDENTE · tx 7 sem resposta de campo.
 
 # SESSION_HANDOFF
+## 2026-12-15 19:30 · ROM 0.9 NATIVE-EXP INSTALADA + APK vc54 (LER PRIMEIRO)
+- Central: `ro.308os.rom=7.1-0.9-nativeexp` (gocsdk 6bb9240c = candidato), APK **vc54 0.16.2-alpha** (`backups/apk/54_launcher_21556f99….apk`, via `adb install -r` sobre o da ROM). Hotspot 10.170.112.34:5555.
+- Campo: `docs/field/CAMPO_20261215_ROM09_NATIVEEXP.md`. BT: 1 ciclo; HFP→`nwdbt_main exit,restarting` é causa ANTIGA de queda do OBD (pré-patch); BT_PENDENTE.
+- Usuário trocou o app CAN (CanAllInOne v26.10.30A, `..._all_m`): CarInfo ganhou `B:mEngineOil` (143 campos) → vc54 aceita os 2 layouts. Quadros FD 0x34/0x35 no logcat seguem iguais.
+- vc53: volante AA + A2DP conectado pulava 2 faixas (NWD manda a2dp_Next + Shell mandava AA=87) → Shell não reenvia NEXT/PREV com A2DP conectado. Confirmar no carro.
+- Pacote ROM 1.0.0 REV02: T01, T05a/b, T03a, T08a feitos (Codex luna/sol low, testados aqui). T03a: 2 toques <350 ms = 1 ação (pendente captura com carro parado).
+- Pendente: usuário disse Trip A "3, 6 e 14" vs decodificado 5 km/15,0 L/100/17 km/h — perguntar o que é cada número; testes pós-instalação (chamada, FM, ré, áudio 5 boots, reset Trip A); próximos cartões T07, T02, T04, T06, T09, T10, T11.
+
 ## 2026-12-15 tarde · ROM 0.9 offline (LER PRIMEIRO)
 - Branch `feat/rom09-native-integration-bt-audio` (não mesclada). Plano: `docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/`; tarefas em `MODELOS/TAREFAS.csv`.
 - Feito: R09-00/01 (CI, baseline, inventário), R09-02/03 parcial (causa BT confirmada estaticamente, `BT_PENDENTE`), R09-04 (mapa de áudio), R09-05 (presenter), R09-09 (op de builder só validação).
