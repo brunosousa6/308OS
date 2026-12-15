@@ -1,6 +1,7 @@
 package br.os308.shell.screens.audio;
 
 import br.os308.shell.media.NativeAudioBootPolicy;
+import br.os308.shell.media.NativeAudioStateRepository;
 import br.os308.shell.media.NwdEqBaseline;
 
 /**
@@ -11,8 +12,8 @@ import br.os308.shell.media.NwdEqBaseline;
  * não divergirem; a única extensão é conservadora: preset 1 com loudness desconhecido também é recusado.
  */
 public final class BootSignatureGuard {
-    public static final String MESSAGE = "Não salvo: preset 1 da central com loudness desligado é igual ao reset que a NWD faz ao ligar "
-            + "e confundiria a restauração. Use Graves/Agudos (ajuste personalizado) ou ligue o loudness (com confirmação) e salve de novo.";
+    public static final String MESSAGE = "Não salvo: " + NativeAudioStateRepository.RESET_SIGNATURE_MESSAGE;
+    public static final String UNREAD_MESSAGE = "Não salvo: " + NativeAudioStateRepository.UNREAD_SIGNATURE_MESSAGE;
 
     private BootSignatureGuard() { }
 
@@ -23,8 +24,14 @@ public final class BootSignatureGuard {
         return b.eq != null && b.eq.intValue() == 1 && b.loudness == null;
     }
 
-    /** null = pode gravar; senão a mensagem para a UI. */
-    public static String rejectReason(NwdEqBaseline b) { return matchesResetSignature(b) ? MESSAGE : null; }
+    /**
+     * null = pode gravar; senão a mensagem para a UI. Fail-closed: baseline nulo, preset ou loudness não lidos BLOQUEIAM
+     * (a mesma regra que {@link NativeAudioStateRepository#capture()} aplica à leitura que grava).
+     */
+    public static String rejectReason(NwdEqBaseline b) {
+        if (b == null || b.eq == null || b.loudness == null) return UNREAD_MESSAGE;
+        return matchesResetSignature(b) ? MESSAGE : null;
+    }
 
     /** Variante para valores soltos (preset e loudness lidos do Settings). */
     public static String rejectReason(Integer eq, Integer loudness) {

@@ -27,8 +27,14 @@ public final class ConnectionDashboardPresenter {
     public static final long PHONE_WINDOW_MS = 5_000L;
     /** Timeouts de conexão do OBD, depois da queda, que confirmam a heurística. */
     public static final int STUCK_TIMEOUTS = 2;
+    /** Validade do estado de chamada: sem atualização por mais que isto, volta a desconhecido (o gate falha fechado). */
+    public static final long CALL_TTL_MS = 10_000L;
+    /** Depois disto o latch SPP_STUCK deixa de bloquear o botão: vira FAILED e o usuário pode tentar UMA conexão manual (sem laço automático). */
+    public static final long STUCK_RETRY_MS = 600_000L;
 
     public static final String D_SPP_STUCK = "spp_preso_provavel";
+    /** Latch SPP_STUCK com mais de {@link #STUCK_RETRY_MS}: uma tentativa manual está liberada. */
+    public static final String D_SPP_STUCK_RETRY = "spp_preso_provavel_retomar";
     public static final String D_SPP_NO_DATA = "spp_ok_sem_dados";
     public static final String D_DATA_STALE = "dados_vencidos";
     public static final String D_CALL_BLOCKED = "bloqueado_em_chamada";
@@ -94,6 +100,7 @@ public final class ConnectionDashboardPresenter {
     private String phoneId, mediaId, obdId, aaId = "usb-aa";
     private PhoneLink phoneLink;          // null = nunca observado
     private Boolean callActive;           // null = nunca observado
+    private long callAtMono = -1;         // quando callActive foi atualizado (TTL)
     private MediaLink mediaLink;
     private Boolean mediaPlaying;
     private ObdSignal obdSignal;
@@ -108,6 +115,8 @@ public final class ConnectionDashboardPresenter {
     private boolean phoneNearDrop;
     private int timeoutsSinceTrigger;
     private boolean stuckLatched;
+    private long lastEvalMono;
+    private long stuckAtMono = -1;        // início da janela do latch (renovada por uma tentativa manual)
 
     // --- cache de mudança de estado ---
     private final EnumMap<ConnectionRole, ConnectionState> cachedState = new EnumMap<>(ConnectionRole.class);
@@ -135,7 +144,22 @@ public final class ConnectionDashboardPresenter {
         refreshAll(nowMono);
     }
 
-    public synchronized void onCallActive(boolean active, long nowMono) { callActive = active; refreshAll(nowMono); }
+    public synchronized void onCallActive(boolean active, long nowMono) { callActive = active; callAtMono = nowMono; refreshAll(nowMono); }
+
+    /** Estado da chamada vigente em {@code now}: null (desconhecido) se nunca observado ou vencido (TTL). */
+    private Boolean callAt(long now) {
+        if (callActive == null || callAtMono < 0 || now - callAtMono > CALL_TTL_MS) return null;
+        return callActive;
+    }
+
+    /**
+     * O usuário tocou em Conectar/Retomar com o OBD no estado "preso (provável)" já liberado para nova tentativa (10 min): renova a janela
+     * do latch. Sem isto não há laço: cada tentativa exige outro toque e outra espera de {@link #STUCK_RETRY_MS}. Conectar de verdade limpa o latch.
+     */
+    public synchronized void onObdManualRetry(long nowMono) {
+        if (stuckLatched && nowMono - stuckAtMono >= STUCK_RETRY_MS) stuckAtMono = nowMono;
+        refreshAll(nowMono);
+    }
 
     public synchronized void onMediaLink(String addr, MediaLink link, long nowMono) {
         if (link == null) return;
@@ -184,6 +208,7 @@ public final class ConnectionDashboardPresenter {
     public synchronized void onObdConnectTimeout(long nowMono) {
         if (obdDropMono >= 0 && !stuckLatched) {
             timeoutsSinceTrigger++;
+            lastEvalMono = nowMono;
             evaluateStuck();
         }
         refreshAll(nowMono);
@@ -212,7 +237,7 @@ public final class ConnectionDashboardPresenter {
         devs.put(ConnectionRole.MEDIA, mediaDevice(nowMono));
         devs.put(ConnectionRole.OBD, obdDevice(nowMono));
         devs.put(ConnectionRole.AA, aaDevice(nowMono));
-        SafeActionGate.Context ctx = new SafeActionGate.Context(driving, callActive, reverse, userConfirmed,
+        SafeActionGate.Context ctx = new SafeActionGate.Context(driving, callAt(nowMono), reverse, userConfirmed,
                 devs.get(ConnectionRole.OBD).state);
         EnumMap<Action, SafeActionGate.Decision> dec = new EnumMap<>(Action.class);
         for (Action a : BUTTONS) dec.put(a, gate.check(a, ctx));
@@ -240,22 +265,26 @@ public final class ConnectionDashboardPresenter {
         phoneNearDrop = false;
         timeoutsSinceTrigger = 0;
         stuckLatched = false;
+        stuckAtMono = -1;
     }
 
     private void evaluateStuck() {
-        if (obdDropMono >= 0 && phoneNearDrop && timeoutsSinceTrigger >= STUCK_TIMEOUTS) stuckLatched = true;
+        if (obdDropMono >= 0 && phoneNearDrop && timeoutsSinceTrigger >= STUCK_TIMEOUTS) {
+            if (!stuckLatched) stuckAtMono = lastEvalMono;
+            stuckLatched = true;
+        }
     }
 
     // ===================== derivação =====================
 
     private boolean btOff() { return Boolean.FALSE.equals(btOn); }
 
-    private ConnectionState phoneState() {
+    private ConnectionState phoneState(long now) {
         if (permissionMissing) return ConnectionState.UNKNOWN;
         if (btOff()) return ConnectionState.OFFLINE;
         if (phoneLink == null) return ConnectionState.UNKNOWN;
         switch (phoneLink) {
-            case CONNECTED: return Boolean.TRUE.equals(callActive) ? ConnectionState.ACTIVE : ConnectionState.CONNECTED;
+            case CONNECTED: return Boolean.TRUE.equals(callAt(now)) ? ConnectionState.ACTIVE : ConnectionState.CONNECTED;
             case CONNECTING: return ConnectionState.CONNECTING;
             case PAIRED: return ConnectionState.PAIRED;
             default: return ConnectionState.OFFLINE;
@@ -274,7 +303,7 @@ public final class ConnectionDashboardPresenter {
     }
 
     private ConnectionState obdState(long now) {
-        if (stuckLatched) return ConnectionState.SPP_STUCK;
+        if (stuckLatched) return now - stuckAtMono >= STUCK_RETRY_MS ? ConnectionState.FAILED : ConnectionState.SPP_STUCK;
         if (btOff()) return ConnectionState.OFFLINE;
         if (obdSignal == null) return ConnectionState.UNKNOWN;
         switch (obdSignal) {
@@ -292,6 +321,7 @@ public final class ConnectionDashboardPresenter {
     private String obdDetail(ConnectionState st) {
         switch (st) {
             case SPP_STUCK: return D_SPP_STUCK;
+            case FAILED: return stuckLatched ? D_SPP_STUCK_RETRY : null;
             case STALE: return D_DATA_STALE;
             case CONNECTED: return D_SPP_NO_DATA;
             case BLOCKED:
@@ -314,7 +344,7 @@ public final class ConnectionDashboardPresenter {
 
     private ConnectionState compute(ConnectionRole r, long now) {
         switch (r) {
-            case PHONE: return phoneState();
+            case PHONE: return phoneState(now);
             case MEDIA: return mediaState();
             case OBD: return obdState(now);
             default: return aaState();
@@ -369,7 +399,7 @@ public final class ConnectionDashboardPresenter {
     private ConnectionDevice obdDevice(long now) {
         ConnectionState st = cachedState.get(ConnectionRole.OBD);
         EnumMap<LinkLayer, ConnectionState> l = new EnumMap<>(LinkLayer.class);
-        if (st == ConnectionState.SPP_STUCK) {
+        if (st == ConnectionState.SPP_STUCK || (st == ConnectionState.FAILED && stuckLatched)) {
             // Padrão do bug de 15/12: a central acha a instância SPP conectada, mas não há socket local (PROVÁVEL).
             l.put(LinkLayer.SPP_INSTANCE, ConnectionState.CONNECTED);
             l.put(LinkLayer.LOCAL_SOCKET, ConnectionState.FAILED);

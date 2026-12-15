@@ -1,6 +1,5 @@
 package br.os308.shell.screens.audio;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -9,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.junit.Test;
 
-/** O fluxo principal do 308 Audio não tem botões do app de áudio da NWD; eles ficam só em "Ferramentas de recuperação". */
+/** Nenhuma tela do 308 OS abre o app de som da NWD (ADR-019). */
 public class Audio308HomeFlowTest {
     private static File src(String rel) {
         File f = new File("src/main/java/br/os308/shell/" + rel);
@@ -22,30 +21,37 @@ public class Audio308HomeFlowTest {
         return new String(Files.readAllBytes(src(rel).toPath()), StandardCharsets.UTF_8);
     }
 
-    @Test public void primaryActionsDoNotOpenTheNwdApp() {
-        for (String a : Audio308Texts.PRIMARY_ACTIONS) assertFalse(a, Audio308Texts.opensNwd(a));
-        for (String a : Audio308Texts.RECOVERY_TOOLS) assertTrue(a, Audio308Texts.opensNwd(a));
-        assertEquals("Som da central (NWD)", Audio308Texts.NWD_SOUND_BUTTON);
-        assertEquals("Abrir áudio NWD", Audio308Texts.NWD_OPEN_BUTTON);
+    @Test public void primaryActionsDoNotMentionNwdApp() {
+        for (String a : Audio308Texts.PRIMARY_ACTIONS) assertFalse(a, a.toLowerCase(java.util.Locale.ROOT).contains("nwd"));
+        for (java.lang.reflect.Field f : Audio308Texts.class.getDeclaredFields()) {
+            assertFalse("constante de botão do app NWD ressurgiu: " + f.getName(), f.getName().startsWith("NWD_"));
+        }
     }
 
-    @Test public void nwdLaunchesLiveOnlyInsideTheRecoveryToolsBuilder() throws Exception {
-        String eq = read("screens/EqScreen.java");
-        int begin = eq.indexOf("// ---- recovery-tools-begin"), end = eq.indexOf("// ---- recovery-tools-end");
-        assertTrue(begin > 0 && end > begin);
-        int from = 0, hits = 0;
-        while ((from = eq.indexOf("Apps.NWD_AUDIO", from)) >= 0) {
-            assertTrue("Apps.NWD_AUDIO fora de Ferramentas de recuperação em EqScreen @" + from, from > begin && from < end);
-            hits++;
-            from++;
+    /** ADR-019: nenhuma tela chama Apps.launch(..., Apps.NWD_AUDIO); a constante só existe em core/Apps.java. */
+    @Test public void noScreenLaunchesTheNwdSoundApp() throws Exception {
+        File root = new File("src/main/java/br/os308/shell");
+        if (!root.isDirectory()) root = new File("app/src/main/java/br/os308/shell");
+        assertTrue("diretório de fontes não encontrado: " + root.getAbsolutePath(), root.isDirectory());
+        java.util.List<File> all = new java.util.ArrayList<>();
+        collect(root, all);
+        assertTrue(all.size() > 50);
+        for (File f : all) {
+            String name = f.getName();
+            String body = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            if (name.equals("Apps.java")) continue;
+            assertFalse("Apps.NWD_AUDIO usado em " + f, body.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\n]*", "").contains("NWD_AUDIO"));
+            assertFalse("literal com.nwd.audioset em código de " + f, body.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\n]*", "").contains("\"com.nwd.audioset"));
         }
-        assertEquals(1, hits);                                  // um único ponto de abertura (launchNwdAudio), usado pelos dois botões de recuperação
-        assertFalse(read("screens/audio/Audio308Pane.java").contains("NWD_AUDIO"));
-        assertFalse(eq.contains("\"Som da central (NWD)\""));   // o texto vem de Audio308Texts, usado só no bloco de recuperação
-        int t = eq.indexOf("Audio308Texts.NWD_SOUND_BUTTON");
-        assertTrue(t > begin && t < end);
-        int o = eq.indexOf("Audio308Texts.NWD_OPEN_BUTTON");
-        assertTrue(o > begin && o < end);
+        String settings = read("screens/SettingsScreen.java");
+        assertFalse(settings.contains("Abrir som da central"));
+        assertFalse(settings.contains("Áudio do sistema (NWD)"));
+    }
+
+    private static void collect(File d, java.util.List<File> out) {
+        File[] fs = d.listFiles();
+        if (fs == null) return;
+        for (File f : fs) { if (f.isDirectory()) collect(f, out); else if (f.getName().endsWith(".java")) out.add(f); }
     }
 
     @Test public void oldHeavyBassSliderAndScenesAreGoneFromTheScreen() throws Exception {

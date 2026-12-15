@@ -39,7 +39,6 @@ import br.os308.shell.player.PlayerTelemetry;
 import br.os308.shell.screens.audio.AaStats;
 import br.os308.shell.screens.audio.Audio308Pane;
 import br.os308.shell.screens.audio.Audio308Texts;
-import br.os308.shell.screens.audio.BootSignatureGuard;
 import br.os308.shell.screens.audio.AbModel;
 import br.os308.shell.screens.audio.CurveCalc;
 import br.os308.shell.screens.audio.GraphicPane;
@@ -256,26 +255,16 @@ public final class EqScreen extends Screen implements StudioHost {
     }
 
     // ---- recovery-tools-begin
-    /** Ferramentas de recuperação (diagnóstico avançado): ÚNICO lugar com botões para o app de áudio da NWD, que continua instalado como reserva. */
+    /** Ferramentas de recuperação (diagnóstico avançado). Nenhum botão abre o app de som da NWD (ADR-019): o som é ajustado só no 308 Audio. */
     private LinearLayout buildRecoveryTools() {
         LinearLayout c = ui.card();
         c.addView(ui.text(Audio308Texts.RECOVERY_TITLE, 19, ui.p.text, true), ui.matchW());
         c.addView(ui.text(Audio308Texts.RECOVERY_NOTE, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
-        TextView sound = ui.button(Audio308Texts.NWD_SOUND_BUTTON, false, v -> launchNwdAudio());
-        TextView open = ui.button(Audio308Texts.NWD_OPEN_BUTTON, false, v -> launchNwdAudio());
-        for (TextView b : new TextView[] {sound, open}) { b.setMinHeight(ui.dp(48)); b.setTextSize(15); }
-        c.addView(sound, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)));
-        c.addView(open, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
         if (Apps.installed(host, Apps.VIPER)) c.addView(ui.button("ViPER4Android", false, v -> Apps.launch(host, Apps.VIPER)), ui.margins(ui.matchW(), 0, 6, 0, 0));
         toolsMsg = ui.text("", 13, ui.p.warn, false);
         c.addView(toolsMsg, ui.margins(ui.matchW(), 0, 4, 0, 0));
         addRecoveryControls(c);
         return c;
-    }
-
-    private void launchNwdAudio() {
-        if (!Apps.launch(host, Apps.NWD_AUDIO)) toolsMsg.setText(Audio308Texts.NWD_MISSING);
-        else toolsMsg.setText("");
     }
     // ---- recovery-tools-end
 
@@ -303,7 +292,9 @@ public final class EqScreen extends Screen implements StudioHost {
     private int centralPreset = -1;
 
     private void stepCentralPreset(int delta) {
-        int base = centralPreset < 0 ? 0 : centralPreset;
+        // o preset atual precisa ter sido LIDO: partir de um valor presumido enviaria o preset 1 (assinatura do reset) sem querer
+        if (centralPreset < 0) { toolsMsg.setText("Preset atual da central ainda não lido: nada enviado. Aguarde a leitura (ou toque em Revalidar)."); return; }
+        int base = centralPreset;
         int next = (base + delta + 6) % 6;
         if (pane != null && pane.sendRaw(5, next)) {
             centralPreset = next;
@@ -396,7 +387,7 @@ public final class EqScreen extends Screen implements StudioHost {
         b.append(" · solicitado ").append(op == null || op.requested == null ? "—" : String.valueOf(op.requested));
         b.append(" · aceito ").append(op == null ? "—" : yn(op.accepted));
         b.append(" · publicado ").append(op == null ? "—" : op.published == null ? "—" : op.published ? "sim" : "não" + (op.publishedValue == null ? "" : " (" + op.publishedValue + ")"));
-        b.append(" · efeito ").append(s.effectConfirmed ? "confirmado por você" : "não confirmado");
+        b.append(" · efeito ").append(s.effectConfirmed ? "você marcou como ouvido" : "não marcado");
         if (op != null && op.result() != NativeAudioStateRepository.Result.NONE && !op.detail.isEmpty()) b.append("  [").append(op.detail).append(']');
         else if (!s.supportNote.isEmpty()) b.append("  [").append(s.supportNote).append(']');
         return b.toString();
@@ -417,7 +408,7 @@ public final class EqScreen extends Screen implements StudioHost {
         for (NativeAudioStateRepository.BandStatus b : st.bands) bd.append(' ').append(b.hz).append(' ').append(b.value == null ? "—" : String.valueOf(b.value)).append(" ·");
         Ui.setTextIfChanged(mineBands, bd.toString() + "\n" + st.bandsNote);
         java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
-        String prof = !st.hasMine ? "Nenhum som capturado ainda. Ajuste a central como gosta (app NWD) e toque em Capturar."
+        String prof = !st.hasMine ? "Nenhum som capturado ainda. Ajuste a central como gosta (no 308 Audio) e toque em Capturar."
                 : "Meu som capturado em " + df.format(new java.util.Date(st.mineAt)) + (st.mineMatchesCurrent ? " (igual ao que está na central)." : " (difere do que está na central).")
                 + (st.hasPrev ? " Som anterior guardado em " + df.format(new java.util.Date(st.prevAt)) + "." : "");
         NativeAudioStateRepository.Report rep = st.last;
@@ -590,17 +581,8 @@ public final class EqScreen extends Screen implements StudioHost {
         final NativeAudioStateRepository r = repo();
         bg.execute(new Runnable() {
             @Override public void run() {
-                // leitura NOVA imediatamente antes de capturar; assinatura do reset da NWD (preset 1 + loudness 0) não vira perfil
-                String block;
-                try {
-                    NativeAudioStateRepository.State fresh = r.state();
-                    NativeAudioStateRepository.ControlStatus pr = fresh.control(NativeAudioStateRepository.Control.PRESET),
-                            ld = fresh.control(NativeAudioStateRepository.Control.LOUDNESS);
-                    block = BootSignatureGuard.rejectReason(pr == null ? null : pr.current, ld == null ? null : ld.current);
-                } catch (RuntimeException e) {
-                    block = "leitura do preset/loudness falhou (a proteção do boot exige leitura nova).";
-                }
-                final String why = block != null ? block : r.capture();
+                // a guarda do boot (assinatura do reset da NWD, leitura ausente = bloqueio) mora dentro de capture(), sobre a leitura que ela grava
+                final String why = r.capture();
                 final NativeAudioStateRepository.State st = r.state();
                 final AutoView av = readAuto(r);
                 main.post(new Runnable() {
@@ -675,7 +657,7 @@ public final class EqScreen extends Screen implements StudioHost {
                     @Override public void run() {
                         autoView = av;
                         paintMine(s2);
-                        mineMsg.setText(ok ? "Efeito confirmado por você nos controles publicados de volta." : "Nenhum controle publicado de volta para confirmar.");
+                        mineMsg.setText(ok ? "Você marcou como ouvido os controles publicados de volta (autoatesto, não é medição)." : "Nenhum controle publicado de volta para confirmar.");
                     }
                 });
             }

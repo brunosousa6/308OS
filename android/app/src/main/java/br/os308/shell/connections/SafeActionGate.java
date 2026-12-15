@@ -79,7 +79,7 @@ public final class SafeActionGate {
         switch (a) {
             case OBD_RECONNECT:
                 if (c.obdState == ConnectionState.SPP_STUCK) return deny("obd_spp_preso_sem_laco");
-                if (Boolean.TRUE.equals(c.callActive)) return deny("chamada_ativa");
+                if (!Boolean.FALSE.equals(c.callActive)) return deny(c.callActive == null ? "chamada_desconhecida" : "chamada_ativa");
                 return allow(false);
             case BT_SPP_INSTANCE_RELEASE:
             case BT_STACK_RESTART:
@@ -90,8 +90,10 @@ public final class SafeActionGate {
                 if (!c.userConfirmed) return new Decision(false, "confirmar", true);
                 return allow(true);
             case PHONE_DISCONNECT:
+                // chamada desconhecida (null) conta como possível chamada: exige confirmação, como se estivesse ativa
+                if (c.callActive == null && !c.userConfirmed) return new Decision(false, "confirmar_chamada_desconhecida", true);
                 if (Boolean.TRUE.equals(c.callActive) && !c.userConfirmed) return new Decision(false, "confirmar_interrompe_chamada", true);
-                return allow(Boolean.TRUE.equals(c.callActive));
+                return allow(!Boolean.FALSE.equals(c.callActive));
             case AUDIO_NATIVE_WRITE:
             case AUDIO_DSP_CHANGE:
                 if (!Boolean.FALSE.equals(c.callActive)) return deny(c.callActive == null ? "chamada_desconhecida" : "chamada_ativa");

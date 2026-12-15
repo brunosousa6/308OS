@@ -81,7 +81,7 @@ public final class ConnectionsViewModel {
         }
 
         private static String pickSecondary(String detail, List<Button> bs) {
-            if (OBD_STUCK_TEXT.equals(detail)) return detail;
+            if (OBD_STUCK_TEXT.equals(detail) || OBD_STUCK_RETRY_TEXT.equals(detail)) return detail;
             for (Button b : bs) if (!b.enabled && !b.quiet && b.reason != null && !b.reason.isEmpty()) return b.label + ": " + b.reason;
             return detail == null ? "" : detail;
         }
@@ -106,8 +106,9 @@ public final class ConnectionsViewModel {
     private static final java.util.Set<String> QUIET = new java.util.HashSet<>(java.util.Arrays.asList(
             "OBD já conectado", "Conexão em andamento", "Em chamada", "Nenhum telefone conectado", "A2DP desconectado", "Já pausado"));
 
-    public static final String OBD_STUCK_PAUSE_REASON = "OBD preso: reinicie a central com o carro parado";
+    public static final String OBD_STUCK_PAUSE_REASON = "OBD preso na central (provável): reinicie a central com o carro parado";
     public static final String SIMULATED_BANNER = "SIMULADO";
+    public static final String OBD_STUCK_RETRY_TEXT = "OBD preso na central (provável): passaram 10 min, toque em Conectar para tentar uma vez";
     public static final String OBD_STUCK_TEXT = "OBD preso na central (provável) — reinicie a central com o carro parado";
     public static final String RECOVER_LABEL = "Recuperar Bluetooth";
 
@@ -195,9 +196,10 @@ public final class ConnectionsViewModel {
         if (dec.needsConfirmation && (dec.allowed || "confirmar_interrompe_chamada".equals(dec.reasonKey))) {
             return new Button(Id.PHONE_DISCONNECT, "Desconectar", true, null, "Isso interrompe a chamada em andamento. Desconectar o telefone?");
         }
-        if (!dec.allowed) return new Button(Id.PHONE_DISCONNECT, "Desconectar", false, reason(dec.reasonKey), null);
-        // O gate libera sem confirmar quando a chamada é desconhecida: aqui falha fechado (confirma).
-        if (!x.callKnown && !inCall) {
+        boolean unknownCall = dec.needsConfirmation && "confirmar_chamada_desconhecida".equals(dec.reasonKey);
+        if (!dec.allowed && !unknownCall) return new Button(Id.PHONE_DISCONNECT, "Desconectar", false, reason(dec.reasonKey), null);
+        // Chamada desconhecida (gate ou extras): falha fechado, pede confirmação.
+        if (unknownCall || (!x.callKnown && !inCall)) {
             return new Button(Id.PHONE_DISCONNECT, "Desconectar", true, null,
                     "Não foi possível confirmar se há chamada em andamento. Desconectar o telefone mesmo assim?");
         }
@@ -240,6 +242,10 @@ public final class ConnectionsViewModel {
                 case STALE: label = "Dados vencidos"; tone = Tone.WARN; detail = "Último PID há mais de 10 s"; break;
                 case CONNECTING: label = "Conectando SPP…"; tone = Tone.WARN; break;
                 case SPP_STUCK: label = "SPP preso (provável)"; tone = Tone.BAD; detail = OBD_STUCK_TEXT; break;
+                case FAILED:
+                    if (ConnectionDashboardPresenter.D_SPP_STUCK_RETRY.equals(key)) { label = "SPP preso (provável): nova tentativa liberada"; tone = Tone.WARN; detail = OBD_STUCK_RETRY_TEXT; }
+                    else { label = "Falhou"; tone = Tone.BAD; }
+                    break;
                 case BLOCKED:
                     tone = Tone.WARN;
                     if (ConnectionDashboardPresenter.D_CALL_BLOCKED.equals(key)) { label = "Pausado: chamada ativa"; detail = "Volta sozinho ao fim da chamada"; }
@@ -371,7 +377,7 @@ public final class ConnectionsViewModel {
         if (key == null) return "Indisponível";
         switch (key) {
             case "ok": return "";
-            case "obd_spp_preso_sem_laco": return "OBD preso: sem reconexão automática. Reinicie a central com o carro parado";
+            case "obd_spp_preso_sem_laco": return "OBD preso na central (provável): sem reconexão automática. Reinicie a central com o carro parado";
             case "chamada_ativa": return "Em chamada";
             case "chamada_desconhecida": return "Estado da chamada desconhecido";
             case "conducao_desconhecida": return "Condução desconhecida";

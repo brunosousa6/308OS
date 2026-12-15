@@ -49,6 +49,48 @@ public class ConnectionDashboardPresenterTest {
         return p;
     }
 
+    @Test public void callStateExpiresToUnknownAndGateFailsClosed() {
+        ConnectionDashboardPresenter p = new ConnectionDashboardPresenter();
+        p.onBluetoothEnabled(true, 0);
+        p.onPhoneLink(PHONE, PhoneLink.CONNECTED, 1_000);
+        p.onCallActive(false, 2_000);
+        Snapshot fresh = snap(p, 2_000 + ConnectionDashboardPresenter.CALL_TTL_MS);
+        assertTrue(fresh.decision(Action.OBD_RECONNECT).allowed);
+        assertFalse(fresh.decision(Action.PHONE_DISCONNECT).needsConfirmation);
+        Snapshot old = snap(p, 2_001 + ConnectionDashboardPresenter.CALL_TTL_MS);          // sem atualização: desconhecido
+        assertEquals("chamada_desconhecida", old.decision(Action.OBD_RECONNECT).reasonKey);
+        assertTrue(old.decision(Action.PHONE_DISCONNECT).needsConfirmation);
+        // chamada ativa vencida também vira desconhecida (não segue "em chamada" para sempre)
+        p.onCallActive(true, 50_000);
+        assertEquals(ConnectionState.ACTIVE, st(snap(p, 50_001), ConnectionRole.PHONE));
+        assertEquals(ConnectionState.CONNECTED, st(snap(p, 50_001 + ConnectionDashboardPresenter.CALL_TTL_MS), ConnectionRole.PHONE));
+        p.onCallActive(false, 100_000);
+        assertTrue(snap(p, 100_001).decision(Action.OBD_RECONNECT).allowed);
+    }
+
+    @Test public void sppStuckLatchGetsOneManualRetryAfterTenMinutesWithoutLoop() {
+        ConnectionDashboardPresenter p = stuckSequence();
+        p.onCallActive(false, 140_001);
+        long t = 140_000 + ConnectionDashboardPresenter.STUCK_RETRY_MS;
+        p.onCallActive(false, t - 1);
+        Snapshot before = snap(p, t - 1);
+        assertEquals(ConnectionState.SPP_STUCK, st(before, ConnectionRole.OBD));
+        assertFalse(before.decision(Action.OBD_RECONNECT).allowed);
+        p.onCallActive(false, t);
+        Snapshot after = snap(p, t);
+        assertEquals(ConnectionState.FAILED, st(after, ConnectionRole.OBD));
+        assertEquals("spp_preso_provavel_retomar", after.device(ConnectionRole.OBD).detailKey);
+        assertTrue(after.decision(Action.OBD_RECONNECT).allowed);
+        // o toque manual renova a janela: volta a "preso" e exige outra espera (sem laço)
+        p.onObdManualRetry(t + 1_000);
+        p.onCallActive(false, t + 1_001);
+        assertEquals(ConnectionState.SPP_STUCK, st(snap(p, t + 1_001), ConnectionRole.OBD));
+        // conectar de verdade limpa o latch
+        p.onObdSignal(ObdSignal.CONNECTED, t + 2_000);
+        p.onCallActive(false, t + 2_001);
+        assertEquals(ConnectionState.CONNECTED, st(snap(p, t + 2_001), ConnectionRole.OBD));
+    }
+
     @Test public void unknownAtStart() {
         Snapshot s = snap(new ConnectionDashboardPresenter(), 0);
         for (ConnectionRole r : ConnectionRole.values()) {
@@ -106,6 +148,7 @@ public class ConnectionDashboardPresenterTest {
         p.onObdSignal(ObdSignal.DISCONNECTED, 50_000);
         p.onObdConnectTimeout(60_000);
         p.onObdConnectTimeout(70_000);
+        p.onCallActive(false, 70_500);   // estado de chamada recente: sem ele a reconexão é negada (fail-closed)
         Snapshot s = snap(p, 71_000);
         assertEquals(ConnectionState.CONNECTED, st(s, ConnectionRole.PHONE));
         assertEquals(ConnectionState.OFFLINE, st(s, ConnectionRole.OBD));
@@ -190,6 +233,7 @@ public class ConnectionDashboardPresenterTest {
         p.onObdSignal(ObdSignal.DISCONNECTED, 150_000);
         assertEquals(ConnectionState.SPP_STUCK, st(snap(p, 151_000), ConnectionRole.OBD));
         p.onObdSignal(ObdSignal.CONNECTED, 200_000);
+        p.onCallActive(false, 200_500);  // estado de chamada recente: sem ele a reconexão é negada (fail-closed)
         Snapshot s = snap(p, 201_000);
         assertEquals(ConnectionState.CONNECTED, st(s, ConnectionRole.OBD));
         assertTrue(s.decision(Action.OBD_RECONNECT).allowed);

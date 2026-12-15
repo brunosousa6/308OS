@@ -111,7 +111,11 @@ public final class AudioProfileStore {
     }
 
     /** Volta ao perfil nativo anterior (troca atual e anterior). false se não há anterior válido. */
-    public boolean revertNative() { return swap(K_NATIVE, K_NATIVE_PREV) && loadNative() != null; }
+    public boolean revertNative() {
+        // valida o anterior ANTES de trocar: se for inválido (hash ruim ou assinatura do reset), cur/prev ficam intactos
+        if (loadPreviousNative() == null) return false;
+        return swap(K_NATIVE, K_NATIVE_PREV);
+    }
 
     // ---- DSP
 

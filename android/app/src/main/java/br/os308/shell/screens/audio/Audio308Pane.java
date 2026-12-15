@@ -74,6 +74,18 @@ public final class Audio308Pane {
     private NwdEqBaseline cur = new NwdEqBaseline();
     private Audio308ViewModel.Model model;
     private volatile CallState hubCall = CallState.UNKNOWN;
+    private volatile long hubCallAt = -1;                       // elapsedRealtime da última atualização do hub (TTL do estado de chamada)
+    /** Última leitura do Settings (feita em fundo; a UI thread nunca lê Settings). */
+    private NwdMediaGuard.Snapshot rSnap;
+    private NwdEqBaseline rCur;
+    private long rAt = -1;
+    private static final long STATE_TTL_MS = 2500;
+    private Integer heavyTarget;
+    private long heavyTargetAt;
+    private int heavyMax = -1;
+    private static final long HEAVY_TARGET_MS = 3000;
+    /** Tipos de tx 6 que o 308 Audio envia (sendRaw recusa o resto): tons, preset da central, grave pesado, balanço/fader, loudness. */
+    private static final int[] RAW_ALLOWED = {0, 2, 5, 7, 12, 13, 17};
     private boolean shown, sending, loudArmed, saving;
     private int tick;
     private int toneMax = -1, bfMax = -1;
@@ -87,7 +99,7 @@ public final class Audio308Pane {
     private FrameLayout centerFrame;
     private LinearLayout stageHolder, faderRow;
     private TextView sourceText, blockChip, restoreBtn, tabNative, tabDsp, statusText, footChain, footSeals;
-    private TextView loudBtn, heavyText, centerBtn, bbValue, bbState, hpfBtn, abBtn, noteText;
+    private TextView loudBtn, heavyText, heavyMinus, heavyPlus, centerBtn, bbValue, bbState, hpfBtn, abBtn, noteText;
     private final TextView[] presetBtn = new TextView[Audio308Presets.NAMES.length];
     private TextView saveBtn, confirmBtn, undoBtn;
     private final FaderView[] faders = new FaderView[2];       // 0 = graves, 1 = agudos
@@ -103,6 +115,7 @@ public final class Audio308Pane {
     private final CallStateHub.Listener callListener = new CallStateHub.Listener() {
         @Override public void onCallState(CallStateHub.Snapshot s) {
             hubCall = s != null && s.known && s.fresh() ? s.state : CallState.UNKNOWN;
+            hubCallAt = SystemClock.elapsedRealtime();
         }
     };
 
@@ -198,10 +211,16 @@ public final class Audio308Pane {
         c.addView(stageHolder, ui.margins(Ui.vweight(1), 0, 4, 0, 4));
         loudBtn = btn("Loudness", false, v -> onLoudness());
         c.addView(loudBtn, btnLp(0, 0, 0, 4));
+        LinearLayout hv = ui.row();
+        heavyMinus = btn("−", false, v -> heavyStep(-1));
+        heavyPlus = btn("+", false, v -> heavyStep(+1));
         heavyText = ui.text("", 13, ui.p.textDim, false);
         heavyText.setMaxLines(3);
         heavyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        c.addView(heavyText, ui.margins(ui.matchW(), 0, 0, 0, 2));
+        hv.addView(heavyMinus, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(Audio308Metrics.BUTTON_DP)));
+        hv.addView(heavyText, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 4, 0, 4, 0));
+        hv.addView(heavyPlus, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(Audio308Metrics.BUTTON_DP)));
+        c.addView(hv, ui.margins(ui.matchW(), 0, 0, 0, 2));
         TextView vol = ui.text(Audio308Texts.VOLUME_NOTE, 13, ui.p.textDim, false);
         vol.setMaxLines(2);
         c.addView(vol, ui.matchW());
@@ -317,9 +336,10 @@ public final class Audio308Pane {
         control = MediaHub.get(host).control();
         dsp.addListener(dspListener);
         CallStateHub.shared().addListener(callListener);
-        readState();
+        readState();                       // só o cache (sem I/O); vencido = bloqueado até a leitura de fundo chegar
         rebuildNative();
         paint();
+        refreshAsync(true);
         reloadEffectProof();
     }
 
@@ -330,6 +350,8 @@ public final class Audio308Pane {
         main.removeCallbacks(sendNext);
         queue.clear();
         sending = false;
+        saving = false;
+        heavyTarget = null;
         dsp.removeListener(dspListener);
         CallStateHub.shared().removeListener(callListener);
     }
@@ -338,7 +360,8 @@ public final class Audio308Pane {
     public void onSources(SourceStatus[] all) {
         if (!shown || root == null) return;
         inputs.sources = all == null ? new SourceStatus[0] : all;
-        if ((tick++ % SNAP_EVERY) == 0 && !sending) readState();
+        readState();                                           // reavalia o TTL do cache (sem I/O)
+        if ((tick++ % SNAP_EVERY) == 0 && !sending) refreshAsync(false);
         if (root.getVisibility() == View.VISIBLE) paint();
     }
 
@@ -350,9 +373,8 @@ public final class Audio308Pane {
             queue.clear();
             sending = false;
             say("Recusado/falhou: " + o.message(SystemClock.elapsedRealtime()));
-            readState();
-            syncControls();
-            paint();
+            heavyTarget = null;
+            refreshAsync(true);
             return;
         }
         if (id != null) {
@@ -360,7 +382,7 @@ public final class Audio308Pane {
             if (r == NwdMediaOutcome.Reflection.REFLECTED || r == NwdMediaOutcome.Reflection.SETTINGS_ONLY) session.put(id, AudioCapability.Status.PUBLISHED);
             else session.put(id, AudioCapability.Status.REQUESTED);
         }
-        if (!sending) { readState(); syncControls(); }
+        if (!sending) refreshAsync(true);
         paint();
     }
 
@@ -368,19 +390,66 @@ public final class Audio308Pane {
 
     // ================= leitura de estado =================
 
+    /**
+     * Aplica ao modelo a última leitura do Settings (feita em fundo por {@link #refreshAsync}); NÃO faz I/O. Leitura vencida
+     * (mais de {@link #STATE_TTL_MS}) = chamada/ré desconhecidas = tudo bloqueado (falha fechada).
+     */
     private void readState() {
-        if (control == null) return;
-        snap = control.readSnapshot();
-        cur = control.readBaseline();
-        inputs.nativeBlock = NwdMediaGuard.eqBlockReason(snap);
-        inputs.callActive = Audio308ViewModel.callState(snap.keyBtState, hubCall);
-        inputs.reverseActive = Audio308ViewModel.reverseOf(snap.backcarState);
+        NwdMediaGuard.Snapshot sn = rSnap;
+        NwdEqBaseline cb = rCur;
+        long now = SystemClock.elapsedRealtime();
+        boolean fresh = sn != null && cb != null && rAt >= 0 && now - rAt <= STATE_TTL_MS;
+        if (fresh) {
+            snap = sn;
+            cur = cb;
+            inputs.nativeBlock = NwdMediaGuard.eqBlockReason(snap);
+            long hubAge = hubCallAt < 0 ? -1 : now - hubCallAt;
+            inputs.callActive = Audio308ViewModel.callState(snap.keyBtState, hubCall, hubAge);
+            inputs.reverseActive = Audio308ViewModel.reverseOf(snap.backcarState);
+        } else {
+            inputs.nativeBlock = "bloqueado: estado da central não lido agora";
+            inputs.callActive = null;
+            inputs.reverseActive = null;
+        }
         DspConfig d = dsp.config();
         inputs.dspBypass = d.bypass();
         inputs.bassBoostDb = d.bassBoostDb();
         inputs.hpfHz = d.hpfHz();
-        int tm = NwdMediaGuard.eqMax(2, snap), bm = NwdMediaGuard.eqMax(13, snap);
-        if (tm != toneMax || bm != bfMax) { toneMax = tm; bfMax = bm; if (root != null && shown) rebuildNative(); }
+        if (fresh) {
+            int tm = NwdMediaGuard.eqMax(2, snap), bm = NwdMediaGuard.eqMax(13, snap);
+            heavyMax = NwdMediaGuard.eqMax(7, snap);
+            if (tm != toneMax || bm != bfMax) { toneMax = tm; bfMax = bm; if (root != null && shown) rebuildNative(); }
+        }
+        if (heavyTarget != null && (now - heavyTargetAt > HEAVY_TARGET_MS || (cur.heavy != null && cur.heavy.equals(heavyTarget)))) heavyTarget = null;
+    }
+
+    /** Lê Settings.System FORA da thread de UI e aplica o resultado na main (sincroniza os controles e repinta). */
+    private void refreshAsync(final boolean syncUi) {
+        final NwdMediaControl c = control;
+        if (c == null) return;
+        bg.execute(new Runnable() {
+            @Override public void run() {
+                final NwdMediaGuard.Snapshot s;
+                final NwdEqBaseline b;
+                try {
+                    s = c.readSnapshot();
+                    b = c.readBaseline();
+                } catch (RuntimeException e) {
+                    return;                                    // sem leitura nova: o cache vence e bloqueia
+                }
+                main.post(new Runnable() {
+                    @Override public void run() {
+                        rSnap = s;
+                        rCur = b;
+                        rAt = SystemClock.elapsedRealtime();
+                        if (!shown) return;
+                        readState();
+                        if (syncUi && !sending) syncControls();
+                        paint();
+                    }
+                });
+            }
+        });
     }
 
     private void reloadEffectProof() {
@@ -389,7 +458,7 @@ public final class Audio308Pane {
                 final Map<String, Integer> c = store.confirmedValues();
                 AudioProfileStore.Record<NwdEqBaseline> r = store.loadNative();
                 final int ver = r == null ? 0 : r.version;
-                main.post(new Runnable() { @Override public void run() { effect = c; profileVersion = ver; paint(); } });
+                main.post(new Runnable() { @Override public void run() { effect = c; profileVersion = ver; if (shown) paint(); } });
             }
         });
     }
@@ -410,6 +479,7 @@ public final class Audio308Pane {
             case FADER: return cur.fader;
             case BALANCE: return cur.balance;
             case LOUDNESS: return cur.loudness;
+            case HEAVY_BASS: return cur.heavy;
             default: return null;
         }
     }
@@ -455,7 +525,12 @@ public final class Audio308Pane {
         prim(loudBtn, on || loudArmed);
         loudBtn.setAlpha(ld.enabled ? 1f : 0.5f);
         ControlView hv = m.control(Id.HEAVY_BASS);
-        Ui.setTextIfChanged(heavyText, hv.label + ": " + (hv.enabled ? "habilitado (sem teste)" : Audio308Texts.HEAVY_NOTE));
+        Integer hvNow = heavyTarget != null ? heavyTarget : cur.heavy;
+        Ui.setTextIfChanged(heavyText, hv.label + ": " + (hvNow == null ? "—" : hvNow + (heavyMax > 0 ? "/" + heavyMax : "")) + "\n"
+                + hv.seal.text + (hv.enabled || hv.reason == null ? "" : " · " + hv.reason));
+        float ha = hv.enabled && hvNow != null && heavyMax > 0 ? 1f : 0.5f;
+        heavyMinus.setAlpha(ha);
+        heavyPlus.setAlpha(ha);
 
         ControlView bb = m.control(Id.BASS_BOOST), hp = m.control(Id.HPF);
         Ui.setTextIfChanged(bbState, bb.enabled ? bb.state : Audio308ViewModel.UNAVAILABLE_HERE.equals(bb.state) ? bb.state + " (" + (bb.reason == null ? "" : bb.reason) + ")" : bb.reason);
@@ -567,24 +642,42 @@ public final class Audio308Pane {
 
     // ================= envio (só eqSet; gate antes de enfileirar e antes de cada envio) =================
 
+    /** Cada envio relê o estado em fundo e só então confere o gate e chama eqSet (na main); nada é enviado com estado vencido. */
     private final Runnable sendNext = new Runnable() {
         @Override public void run() {
-            int[] c = queue.poll();
+            if (!shown) { queue.clear(); sending = false; return; }
+            final int[] c = queue.poll();
             sending = c != null;
             if (c == null) return;
-            Audio308ViewModel.Model m = freshModel();
-            if (m.nativeBlock != null) {
-                queue.clear();
-                sending = false;
-                say("Envio cancelado: ajuste " + m.nativeBlock + ".");
-                syncControls();
-                paint();
-                return;
-            }
-            Id id = Audio308ViewModel.idOfType(c[0]);
-            if (id != null) { session.put(id, AudioCapability.Status.REQUESTED); sentValue.put(id, Integer.valueOf(c[1])); }
-            control.eqSet(c[0], c[1]);
-            main.postDelayed(this, SEND_GAP_MS);
+            final NwdMediaControl ctl = control;
+            bg.execute(new Runnable() {
+                @Override public void run() {
+                    NwdMediaGuard.Snapshot s0 = null;
+                    NwdEqBaseline b0 = null;
+                    try { s0 = ctl.readSnapshot(); b0 = ctl.readBaseline(); } catch (RuntimeException ignored) { /* estado não lido: bloqueia abaixo */ }
+                    final NwdMediaGuard.Snapshot s = s0;
+                    final NwdEqBaseline b = b0;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (!shown) { queue.clear(); sending = false; return; }
+                            if (s != null && b != null) { rSnap = s; rCur = b; rAt = SystemClock.elapsedRealtime(); }
+                            Audio308ViewModel.Model m = freshModel();
+                            if (m.nativeBlock != null) {
+                                queue.clear();
+                                sending = false;
+                                say("Envio cancelado: ajuste " + m.nativeBlock + ".");
+                                syncControls();
+                                paint();
+                                return;
+                            }
+                            Id id = Audio308ViewModel.idOfType(c[0]);
+                            if (id != null) { session.put(id, AudioCapability.Status.REQUESTED); sentValue.put(id, Integer.valueOf(c[1])); }
+                            control.eqSet(c[0], c[1]);
+                            main.postDelayed(Audio308Pane.this.sendNext, SEND_GAP_MS);
+                        }
+                    });
+                }
+            });
         }
     };
 
@@ -605,6 +698,9 @@ public final class Audio308Pane {
 
     /** Envio bruto para as ferramentas de recuperação (preset da central); mesmo gate e mesmo caminho. */
     public boolean sendRaw(int type, int value) {
+        boolean allowed = false;
+        for (int t : RAW_ALLOWED) if (t == type) allowed = true;
+        if (!allowed) { say("Tipo " + type + " não é enviado pelo 308 Audio: nada enviado."); return false; }
         Id id = Audio308ViewModel.idOfType(type);
         if (id != null) return trySend(id, type, value);
         Audio308ViewModel.Model m = freshModel();
@@ -612,6 +708,23 @@ public final class Audio308Pane {
         queue.put(type, value);
         if (!sending) { sending = true; main.post(sendNext); }
         return true;
+    }
+
+    /** Grave pesado (tipo 7, experimental): passo de 1 na faixa lida (0..mcu_max_treble_tenor_bass_volume); mesmo gate e eqSet. */
+    private void heavyStep(int dir) {
+        Audio308ViewModel.Model m = freshModel();
+        ControlView hv = m.control(Id.HEAVY_BASS);
+        if (!hv.enabled) { say("Não enviado (" + hv.label + "): " + (hv.reason == null ? "indisponível" : hv.reason) + "."); paint(); return; }
+        Integer base = heavyTarget != null ? heavyTarget : cur.heavy;
+        if (base == null || heavyMax < 1) { say("Grave pesado: valor atual ou faixa não lidos; nada enviado."); return; }
+        int v = Math.max(0, Math.min(heavyMax, base.intValue() + dir));
+        if (v == base.intValue()) return;
+        if (trySend(Id.HEAVY_BASS, 7, v)) {
+            heavyTarget = Integer.valueOf(v);
+            heavyTargetAt = SystemClock.elapsedRealtime();
+            say(hv.label + ": " + v + " solicitado (" + hv.seal.text + "). O valor só vale como refletido depois da leitura de volta.");
+        }
+        paint();
     }
 
     private void centerStage() {
@@ -695,28 +808,30 @@ public final class Audio308Pane {
         paint();
     }
 
-    /** Salva o ajuste atual como "Meu Som" (nativo e DSP separados). Recusa a assinatura do reset do boot. */
+    /** Salva o ajuste atual como "Meu Som" (nativo e DSP separados). A leitura é NOVA e feita em fundo; recusa a assinatura do reset e leitura ausente. */
     private void saveProfile() {
         if (saving) return;
-        readState();
-        final NwdEqBaseline now = AudioProfileStore.nativeOf(cur);
-        final DspConfig d = dsp.config();
-        String guard = BootSignatureGuard.rejectReason(now);
-        if (guard != null) { say(guard); return; }
-        if (now.eq != null && now.eq.intValue() != 0) {
-            say("Não salvo: a central está no preset " + now.eq + " (graves/agudos lidos são só memória). Mexa em Graves/Agudos ou toque em um preset do 308 Audio e salve de novo.");
-            return;
-        }
+        final NwdMediaControl ctl = control;
+        if (ctl == null) { say(BootSignatureGuard.UNREAD_MESSAGE); return; }
         saving = true;
-        final NativeAudioStateRepository repo = MediaHub.get(host).control().nativeAudio();
+        final DspConfig d = dsp.config();
+        final NativeAudioStateRepository repo = ctl.nativeAudio();
         bg.execute(new Runnable() {
             @Override public void run() {
-                final AudioProfileStore.Result n = store.saveNative(now, System.currentTimeMillis());
-                final AudioProfileStore.Result s = n.ok ? store.saveDsp(d, System.currentTimeMillis()) : null;
-                final String why = n.ok ? repo.capture() : "não gravado";
+                final NwdEqBaseline now = AudioProfileStore.nativeOf(ctl.readBaseline());
+                final String guard = BootSignatureGuard.rejectReason(now);
+                final String presetMsg = guard == null && now.eq != null && now.eq.intValue() != 0
+                        ? "Não salvo: a central está no preset " + now.eq + " (graves/agudos lidos são só memória). Mexa em Graves/Agudos ou toque em um preset do 308 Audio e salve de novo."
+                        : null;
+                final AudioProfileStore.Result n = guard == null && presetMsg == null ? store.saveNative(now, System.currentTimeMillis()) : null;
+                final AudioProfileStore.Result s = n != null && n.ok ? store.saveDsp(d, System.currentTimeMillis()) : null;
+                final String why = n != null && n.ok ? repo.capture() : "não gravado";
                 main.post(new Runnable() {
                     @Override public void run() {
                         saving = false;
+                        if (!shown) return;
+                        if (guard != null) { say(guard); return; }
+                        if (presetMsg != null) { say(presetMsg); return; }
                         if (!n.ok) { say(n.message); return; }
                         profileVersion = n.version;
                         say("Meu Som salvo: nativo v" + n.version + (s != null && s.ok ? ", DSP v" + s.version : "")
@@ -728,7 +843,10 @@ public final class Audio308Pane {
         });
     }
 
-    /** "Confirmei no som": o usuário OUVIU; marca os controles cujo valor foi publicado de volta (vale enquanto o valor não mudar). */
+    /**
+     * "Confirmei no som": AUTOATESTO do usuário (um toque marca todos os controles com valor publicado de volta, ouvidos ou não); o selo
+     * diz "você marcou como ouvido", não "efeito confirmado". Vale enquanto o valor não mudar.
+     */
     private void confirmHeard() {
         readState();
         final Map<String, Integer> pick = new LinkedHashMap<>();
@@ -746,7 +864,7 @@ public final class Audio308Pane {
                 main.post(new Runnable() {
                     @Override public void run() {
                         effect = all;
-                        say(ok ? "Efeito confirmado por você em " + pick.size() + " controle(s); vale enquanto o valor não mudar." : "Não foi possível gravar a confirmação.");
+                        say(ok ? "Você marcou como ouvido: " + pick.size() + " controle(s) (autoatesto, um toque para todos; vale enquanto o valor não mudar)." : "Não foi possível gravar a marcação.");
                         paint();
                     }
                 });

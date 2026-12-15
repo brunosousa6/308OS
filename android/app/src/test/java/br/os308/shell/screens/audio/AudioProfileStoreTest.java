@@ -59,6 +59,26 @@ public class AudioProfileStoreTest {
         assertEquals(Integer.valueOf(5), s.loadPreviousNative().value.bass);
     }
 
+    @Test public void revertValidatesThePreviousBeforeSwapping() {
+        Mem mem = new Mem();
+        AudioProfileStore s = new AudioProfileStore(mem, "b");
+        assertTrue(s.saveNative(nat(0, 9, 6, 0), 1).ok);
+        assertTrue(s.saveNative(nat(0, 5, 5, 0), 2).ok);
+        String cur = mem.m.get(AudioProfileStore.K_NATIVE);
+        // anterior adulterado (hash não confere): nada muda
+        mem.m.put(AudioProfileStore.K_NATIVE_PREV, "f=1;ver=1;h=000000000000|lixo");
+        assertFalse(s.revertNative());
+        assertEquals(cur, mem.m.get(AudioProfileStore.K_NATIVE));
+        // anterior com hash válido, mas com a assinatura do reset (preset 1 + loudness 0): recusado, atual intacto
+        String payload = nat(1, 7, 7, 0).serialize("b", 1);
+        String prev = "f=" + AudioProfileStore.FORMAT + ";ver=9;h=" + AudioProfileStore.hash(payload) + "|" + payload;
+        mem.m.put(AudioProfileStore.K_NATIVE_PREV, prev);
+        assertFalse(s.revertNative());
+        assertEquals(cur, mem.m.get(AudioProfileStore.K_NATIVE));
+        assertEquals(prev, mem.m.get(AudioProfileStore.K_NATIVE_PREV));
+        assertEquals(Integer.valueOf(5), s.loadNative().value.bass);
+    }
+
     @Test public void refusesTheBootResetSignatureAndStoresNothing() {
         Mem mem = new Mem();
         AudioProfileStore s = new AudioProfileStore(mem, "b");

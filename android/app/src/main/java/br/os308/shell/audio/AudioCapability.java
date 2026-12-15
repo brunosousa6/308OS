@@ -50,7 +50,9 @@ public final class AudioCapability {
             if (r == Route.PHONE_SCO) continue;            // voz da chamada: nada é alterado
             for (Control c : Control.values()) {
                 if (!c.nativeControl) continue;
-                if (c == Control.MID_VENDOR_UNVERIFIED || c == Control.HEAVY_BASS_UNVERIFIED) continue; // experimento, não oferta
+                // Médios (tipo 1): experimento, não oferta. Grave pesado (tipo 7): oferecido como EXPERIMENTAL por decisão do usuário
+                // (2026-12-15); fica em AVAILABLE_UNVERIFIED ("efeito sem teste") até haver medição; nunca em PHONE_SCO.
+                if (c == Control.MID_VENDOR_UNVERIFIED) continue;
                 a.m.get(r).put(c, Status.AVAILABLE_UNVERIFIED);
             }
         }
@@ -69,7 +71,7 @@ public final class AudioCapability {
 
     /**
      * Avança a prova de um controle. Nunca rebaixa por engano nem promove o que é UNAVAILABLE (prova de rota nova exige
-     * {@link #enable}). Retorna o estado resultante.
+     * {@link #enable} com evidência registrada). Retorna o estado resultante.
      */
     public Status advance(Route r, Control c, Status to) {
         Status cur = get(r, c);
@@ -78,9 +80,22 @@ public final class AudioCapability {
         return get(r, c);
     }
 
-    /** Liga um controle numa rota após prova de caminho registrada (ex.: Grave pesado medido). Nunca na chamada. */
-    public boolean enable(Route r, Control c) {
-        if (r == Route.PHONE_SCO) return false;
+    /**
+     * Registro de evidências que autorizam {@link #enable}: cada id só entra aqui junto de uma ADR e de uma medição/ensaio em campo
+     * (ex.: efeito de um controle medido numa rota). Vazio de propósito: hoje nenhuma rota além das de {@link #defaults()} tem prova,
+     * então {@code enable} nunca liga nada. Não há setter nem chamador livre: acrescentar um id é uma mudança de código revisada.
+     */
+    private static final java.util.Set<String> EVIDENCE_REGISTRY = java.util.Collections.emptySet();
+
+    /** O id está no registro de evidências? (para testes e para a UI explicar o porquê). */
+    public static boolean isRegisteredEvidence(String evidenceId) { return evidenceId != null && EVIDENCE_REGISTRY.contains(evidenceId); }
+
+    /**
+     * Liga um controle numa rota SÓ com um id do registro de evidências ({@link #isRegisteredEvidence}); nunca na chamada.
+     * Sem id registrado devolve false e não altera nada.
+     */
+    public boolean enable(Route r, Control c, String evidenceId) {
+        if (r == Route.PHONE_SCO || !isRegisteredEvidence(evidenceId)) return false;
         if (get(r, c) == Status.UNAVAILABLE) m.get(r).put(c, Status.AVAILABLE_UNVERIFIED);
         return true;
     }

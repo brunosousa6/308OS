@@ -28,8 +28,15 @@ public class BootSignatureGuardTest {
         assertNull(BootSignatureGuard.rejectReason(b(0, 0)));
         assertNull(BootSignatureGuard.rejectReason(b(1, 1)));
         assertNull(BootSignatureGuard.rejectReason(b(2, 0)));
-        assertNull(BootSignatureGuard.rejectReason(b(null, 0)));
-        assertNull(BootSignatureGuard.rejectReason((NwdEqBaseline) null));
+    }
+
+    @Test public void failsClosedOnMissingReads() {
+        // P1-1: leitura ausente/nula BLOQUEIA (antes passava)
+        assertEquals(BootSignatureGuard.UNREAD_MESSAGE, BootSignatureGuard.rejectReason(b(null, 0)));
+        assertEquals(BootSignatureGuard.UNREAD_MESSAGE, BootSignatureGuard.rejectReason(b(0, null)));
+        assertEquals(BootSignatureGuard.UNREAD_MESSAGE, BootSignatureGuard.rejectReason((NwdEqBaseline) null));
+        assertNotNull(BootSignatureGuard.rejectReason((Integer) null, (Integer) null));
+        assertNull(BootSignatureGuard.rejectReason(Integer.valueOf(0), Integer.valueOf(1)));
     }
 
     @Test public void unknownLoudnessWithPresetOneIsRejectedConservatively() {

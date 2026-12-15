@@ -80,6 +80,19 @@ public class Audio308ViewModelTest {
         assertTrue(bb.state.contains("bypass"));
     }
 
+    @Test public void bypassPresetMessageDoesNotClaimAppliedEffect() {
+        Inputs i = in(SourceStatus.player(true, false, "", true, true));   // fonte em nível BYPASS
+        Model m = Audio308ViewModel.build(i);
+        assertTrue(m.bypass);
+        PresetPlan p = Audio308ViewModel.planPreset(Audio308Presets.EQUILIBRADO, m, 14, cur(0, 3, 3, 0), null, DspConfig.defaults(), null);
+        assertFalse(p.message, p.message.contains("DSP digital aplicado"));
+        assertTrue(p.message, p.message.contains("sem efeito agora (bypass)"));
+        Inputs ok = in(player());
+        assertFalse(Audio308ViewModel.build(ok).bypass);
+        PresetPlan q = Audio308ViewModel.planPreset(Audio308Presets.EQUILIBRADO, Audio308ViewModel.build(ok), 14, cur(0, 3, 3, 0), null, DspConfig.defaults(), null);
+        assertTrue(q.message, q.message.contains("DSP digital aplicado"));
+    }
+
     @Test public void callOrReverseBlockEverythingAndUnknownFailsClosed() {
         for (int k = 0; k < 4; k++) {
             Inputs i = in(player());
@@ -125,25 +138,34 @@ public class Audio308ViewModelTest {
         assertTrue(m.control(Id.BASS_BOOST).enabled);     // o DSP digital não depende do ARM da central
     }
 
-    @Test public void heavyBassIsRelabeledAndDisabledByDefault() {
-        assertEquals("Grave pesado (NWD, experimental, efeito não medido)", Audio308ViewModel.HEAVY_BASS_LABEL);
+    @Test public void heavyBassIsLabeledExperimentalAdjustableAndUntested() {
+        assertEquals("Grave pesado (NWD, experimental)", Audio308ViewModel.HEAVY_BASS_LABEL);
         assertFalse(Audio308ViewModel.HEAVY_BASS_LABEL.contains("Bass Boost"));
         assertFalse(Audio308ViewModel.BASS_BOOST_LABEL.contains("Grave pesado"));
-        Model m = Audio308ViewModel.build(in(player()));
-        ControlView h = m.control(Id.HEAVY_BASS);
-        assertEquals(Audio308ViewModel.HEAVY_BASS_LABEL, h.label);
-        assertFalse(h.enabled);
-        assertEquals(Seal.UNSUPPORTED, h.seal);
         assertTrue(Audio308ViewModel.isNative(Id.HEAVY_BASS));
         assertFalse(Audio308ViewModel.isNative(Id.BASS_BOOST));
-        // só habilitado depois de a capacidade ser habilitada por medição (AudioCapability.enable)
-        Inputs i = in(player());
-        for (Route r : new Route[] {Route.FM, Route.BT_A2DP, Route.ANDROID_AUTO_MEDIA, Route.LOCAL_PLAYER}) {
-            i.caps.enable(r, AudioCapability.Control.HEAVY_BASS_UNVERIFIED);
+        assertEquals(Id.HEAVY_BASS, Audio308ViewModel.idOfType(7));
+        assertEquals("mcu_heavy_bass", Audio308ViewModel.settingKey(Id.HEAVY_BASS));
+        for (SourceStatus s : new SourceStatus[] {player(), SourceStatus.radio(true), SourceStatus.bluetooth(true), null}) {
+            ControlView h = Audio308ViewModel.build(in(s)).control(Id.HEAVY_BASS);
+            assertEquals(Audio308ViewModel.HEAVY_BASS_LABEL, h.label);
+            assertTrue(h.enabled);
+            assertEquals(Seal.UNTESTED, h.seal);
         }
-        ControlView e = Audio308ViewModel.build(i).control(Id.HEAVY_BASS);
-        assertTrue(e.enabled);
-        assertEquals(Seal.UNTESTED, e.seal);
+        // mesmo gate dos outros: chamada, ré e leitura desconhecida bloqueiam; ARM bloqueado também
+        Inputs call = in(player());
+        call.callActive = Boolean.TRUE;
+        assertFalse(Audio308ViewModel.build(call).control(Id.HEAVY_BASS).enabled);
+        Inputs rev = in(player());
+        rev.reverseActive = null;
+        assertFalse(Audio308ViewModel.build(rev).control(Id.HEAVY_BASS).enabled);
+        Inputs arm = in(player());
+        arm.nativeBlock = "arm_ctrl_ic != 1";
+        assertFalse(Audio308ViewModel.build(arm).control(Id.HEAVY_BASS).enabled);
+        // sem oferta na matriz (ex.: removido) = desabilitado e com nota honesta
+        Inputs none = in(player());
+        none.caps = AudioCapability.defaults();
+        assertTrue(none.caps.offered(Route.FM, AudioCapability.Control.HEAVY_BASS_UNVERIFIED));
     }
 
     @Test public void sealsFollowTheProofLevel() {
@@ -155,23 +177,25 @@ public class Audio308ViewModelTest {
         assertEquals(Seal.REFLECTED, Audio308ViewModel.build(i).control(Id.TREBLE).seal);
         i.proof.put(Id.TREBLE, Status.EFFECT_CONFIRMED_BY_USER);
         assertEquals(Seal.CONFIRMED, Audio308ViewModel.build(i).control(Id.TREBLE).seal);
-        assertEquals("controle confirmado", Seal.CONFIRMED.text);
+        assertEquals("você marcou como ouvido", Seal.CONFIRMED.text);
         assertEquals("valor refletido", Seal.REFLECTED.text);
         assertEquals("efeito sem teste", Seal.UNTESTED.text);
         assertEquals("não suportado", Seal.UNSUPPORTED.text);
-        // prova nunca desbloqueia o que a matriz não oferece
-        i.proof.put(Id.HEAVY_BASS, Status.EFFECT_CONFIRMED_BY_USER);
-        assertEquals(Seal.UNSUPPORTED, Audio308ViewModel.build(i).control(Id.HEAVY_BASS).seal);
+        // prova nunca desbloqueia o que a matriz não oferece (Bass Boost em FM)
+        Inputs fm = in(SourceStatus.radio(true));
+        fm.proof.put(Id.BASS_BOOST, Status.EFFECT_CONFIRMED_BY_USER);
+        assertEquals(Seal.UNSUPPORTED, Audio308ViewModel.build(fm).control(Id.BASS_BOOST).seal);
     }
 
     @Test public void footerShowsChainAndGroupedSeals() {
         Model p = Audio308ViewModel.build(in(player()));
         assertTrue(p.footerChain, p.footerChain.startsWith("Player local → DSP 308 → PT2313 (provável) → RCA/Taramps"));
         assertTrue(p.footerSeals, p.footerSeals.contains("efeito sem teste: Graves, Agudos"));
-        assertTrue(p.footerSeals.contains("não suportado: Grave pesado"));
+        assertTrue(p.footerSeals, p.footerSeals.contains("Grave pesado"));
+        assertFalse(p.footerSeals.contains("não suportado: Grave pesado"));
         Model f = Audio308ViewModel.build(in(SourceStatus.radio(true)));
         assertTrue(f.footerChain, f.footerChain.startsWith("Rádio FM → sem DSP → PT2313 (provável)"));
-        assertTrue(f.footerSeals.contains("não suportado: Grave pesado, Bass Boost, HPF"));
+        assertTrue(f.footerSeals.contains("não suportado: Bass Boost, HPF"));
     }
 
     // ---- presets

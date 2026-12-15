@@ -83,6 +83,19 @@ public class Rom09ContractsTest {
         assertTrue(g.check(Action.AUDIO_NATIVE_WRITE, new SafeActionGate.Context(true, false, false, false, null)).allowed);
     }
 
+    @Test public void unknownCallStateFailsClosedForPhoneAndObd() {
+        SafeActionGate g = SafeActionGate.production();
+        SafeActionGate.Decision d = g.check(Action.PHONE_DISCONNECT, new SafeActionGate.Context(true, null, false, false, null));
+        assertFalse(d.allowed);
+        assertTrue(d.needsConfirmation);
+        SafeActionGate.Decision ok = g.check(Action.PHONE_DISCONNECT, new SafeActionGate.Context(true, null, false, true, null));
+        assertTrue(ok.allowed);
+        SafeActionGate.Decision obd = g.check(Action.OBD_RECONNECT, new SafeActionGate.Context(true, null, false, false, ConnectionState.FAILED));
+        assertFalse(obd.allowed);
+        assertEquals("chamada_desconhecida", obd.reasonKey);
+        assertEquals("chamada_desconhecida", g.check(Action.OBD_RECONNECT, new SafeActionGate.Context(true, null, false, true, null)).reasonKey);
+    }
+
     @Test public void phoneDisconnectDuringCallNeedsConfirmation() {
         SafeActionGate g = SafeActionGate.production();
         SafeActionGate.Decision d = g.check(Action.PHONE_DISCONNECT, new SafeActionGate.Context(true, true, false, false, null));
@@ -104,7 +117,11 @@ public class Rom09ContractsTest {
         for (Control k : Control.values()) assertEquals(Status.UNAVAILABLE, c.get(Route.PHONE_SCO, k));
         assertEquals(Status.UNAVAILABLE, c.get(Route.FM, Control.BASS_BOOST));
         assertEquals(Status.UNAVAILABLE, c.get(Route.BT_A2DP, Control.EQ));
-        assertEquals(Status.UNAVAILABLE, c.get(Route.FM, Control.HEAVY_BASS_UNVERIFIED));
+        // Grave pesado: oferecido como experimental nas rotas nativas (decisão 2026-12-15), nunca provado e nunca na chamada
+        for (Route r : new Route[] {Route.FM, Route.BT_A2DP, Route.ANDROID_AUTO_MEDIA, Route.LOCAL_PLAYER}) {
+            assertEquals(r.name(), Status.AVAILABLE_UNVERIFIED, c.get(r, Control.HEAVY_BASS_UNVERIFIED));
+        }
+        assertEquals(Status.UNAVAILABLE, c.get(Route.PHONE_SCO, Control.HEAVY_BASS_UNVERIFIED));
         assertEquals(Status.UNAVAILABLE, c.get(Route.FM, Control.MID_VENDOR_UNVERIFIED));
         assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.FM, Control.LOUDNESS));
         assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.ANDROID_AUTO_MEDIA, Control.BASS_BOOST));
@@ -120,9 +137,18 @@ public class Rom09ContractsTest {
         assertEquals(Status.UNAVAILABLE, c.advance(Route.FM, Control.BASS_BOOST, Status.PUBLISHED));
         assertEquals(Status.PUBLISHED, c.advance(Route.FM, Control.LOUDNESS, Status.PUBLISHED));
         assertEquals(Status.PUBLISHED, c.advance(Route.FM, Control.LOUDNESS, Status.REQUESTED));
-        assertFalse(c.enable(Route.PHONE_SCO, Control.BASS));
-        assertTrue(c.enable(Route.FM, Control.HEAVY_BASS_UNVERIFIED));
-        assertEquals(Status.AVAILABLE_UNVERIFIED, c.get(Route.FM, Control.HEAVY_BASS_UNVERIFIED));
+        assertFalse(c.enable(Route.PHONE_SCO, Control.BASS, "qualquer"));
+    }
+
+    @Test public void enableNeedsRegisteredEvidenceAndNothingIsRegisteredYet() {
+        AudioCapability c = AudioCapability.defaults();
+        assertFalse(AudioCapability.isRegisteredEvidence(null));
+        assertFalse(AudioCapability.isRegisteredEvidence("medido-no-carro"));
+        assertFalse(c.enable(Route.FM, Control.BASS_BOOST, null));
+        assertFalse(c.enable(Route.FM, Control.BASS_BOOST, "medido-no-carro"));
+        assertFalse(c.enable(Route.BT_A2DP, Control.MID_VENDOR_UNVERIFIED, "ADR-019"));
+        assertEquals(Status.UNAVAILABLE, c.get(Route.FM, Control.BASS_BOOST));
+        assertEquals(Status.UNAVAILABLE, c.get(Route.BT_A2DP, Control.MID_VENDOR_UNVERIFIED));
     }
 
     @Test public void routeStateKeepsDspOffNwdRoutesAndBlocksInCall() {

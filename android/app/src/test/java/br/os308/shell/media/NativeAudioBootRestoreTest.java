@@ -942,13 +942,12 @@ public class NativeAudioBootRestoreTest {
 
     @Test public void A22_onlyProfileControls_onlyTx6Types_neverVolumeMuteSourceOrTx31() {
         nwd.set(PROFILE);
-        nwd.settings.remove("mcu_heavy_bass");                // o perfil NÃO tem grave pesado nem loudness
-        nwd.settings.remove("mcu_state_equal");
+        nwd.settings.remove("mcu_heavy_bass");                // o perfil NÃO tem grave pesado (loudness lido é obrigatório: guarda fail-closed do boot)
         assertNull(repo.capture());
         assertNull(repo.confirmCapturedProfile());
         assertNull(coord().setEnabled(true));
         reboot(6);
-        nwd.settings.put("mcu_heavy_bass", 0);                // a central volta a publicar, mas o perfil não os inclui
+        nwd.settings.put("mcu_heavy_bass", 0);                // a central volta a publicar, mas o perfil não o inclui
         nwd.settings.put("mcu_state_equal", 0);
         NativeAudioBootCoordinator c = coord();
         c.runWindow();
@@ -957,10 +956,10 @@ public class NativeAudioBootRestoreTest {
         for (NwdMediaGuard.Command cmd : nwd.sent) {
             assertEquals(6, cmd.tx);
             assertTrue(allowed.contains(cmd.arg(0)));
-            assertTrue(cmd.arg(0) != 7 && cmd.arg(0) != 17);  // fora do perfil
+            assertTrue(cmd.arg(0) != 7);                      // grave pesado fora do perfil: nunca enviado
         }
         assertEquals(Integer.valueOf(0), nwd.settings.get("mcu_heavy_bass"));
-        assertEquals(Integer.valueOf(0), nwd.settings.get("mcu_state_equal"));
+        assertEquals(Integer.valueOf(1), nwd.settings.get("mcu_state_equal"));   // o loudness do perfil (1) volta; o reset (0) é desfeito
     }
 
     // ================= A23: perfil configurado no app NWD

@@ -25,12 +25,24 @@ public class ConnectionsViewModelTest {
     private static final String OBD = "AA:BB:CC:DD:8D:C5";
 
     private static ConnectionsViewModel vm(ConnectionDashboardPresenter p, long now, Extras x) {
+        // "chamada conhecida" na tela = o hub acabou de informar sem chamada; o gate só libera com esse estado recente
+        if (x != null && x.callKnown && !IN_CALL.contains(x)) p.onCallActive(false, now);
         return ConnectionsViewModel.of(p.snapshot(now, false, false), x);
     }
 
     private static Extras callKnown() {
         Extras x = new Extras();
         x.callKnown = true;
+        return x;
+    }
+
+    /** Extras de testes que já informaram chamada ativa ao presenter: o helper não a sobrescreve. */
+    private static final java.util.Set<Extras> IN_CALL =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Extras, Boolean>());
+
+    private static Extras inCall() {
+        Extras x = callKnown();
+        IN_CALL.add(x);
         return x;
     }
 
@@ -134,7 +146,7 @@ public class ConnectionsViewModelTest {
         p.onPhoneLink(PHONE, PhoneLink.CONNECTED, 100);
         p.onObdSignal(ObdSignal.CALL_ACTIVE, 150);
         p.onCallActive(true, 200);
-        ConnectionsViewModel v = vm(p, 300, callKnown());
+        ConnectionsViewModel v = vm(p, 300, inCall());
         assertEquals("Em chamada", v.phone.stateLabel);
         assertEquals("Pausado: chamada ativa", v.obd.stateLabel);
         Button d = v.phone.button(Id.PHONE_DISCONNECT);
@@ -271,7 +283,7 @@ public class ConnectionsViewModelTest {
         p.onPhoneLink(PHONE, PhoneLink.CONNECTED, 100);
         p.onObdSignal(ObdSignal.CALL_ACTIVE, 150);
         p.onCallActive(true, 200);
-        ConnectionsViewModel v = vm(p, 300, callKnown());
+        ConnectionsViewModel v = vm(p, 300, inCall());
         assertEquals("Volta sozinho ao fim da chamada", v.obd.secondary);
     }
 }

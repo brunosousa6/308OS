@@ -42,11 +42,20 @@ public class Audio308FitTest {
         assertNull(Audio308ViewModel.reverseOf(null));
     }
 
+    @Test public void hubCallStateExpiresAfterTtl() {
+        long ttl = Audio308ViewModel.CALL_TTL_MS;
+        assertEquals(Boolean.FALSE, Audio308ViewModel.callState(null, CallState.IDLE, ttl));
+        assertNull(Audio308ViewModel.callState(null, CallState.IDLE, ttl + 1));
+        assertNull(Audio308ViewModel.callState(null, CallState.IDLE, -1));
+        assertNull(Audio308ViewModel.callState(null, CallState.ACTIVE, ttl + 1));   // vencido: desconhecido, nunca "livre"
+        assertEquals(Boolean.TRUE, Audio308ViewModel.callState(5, CallState.IDLE, ttl + 1));   // leitura crua do Settings continua valendo
+    }
+
     @Test public void onlyManagedTypesMapToControls() {
         assertEquals(Audio308ViewModel.Id.BASS, Audio308ViewModel.idOfType(2));
         assertEquals(Audio308ViewModel.Id.TREBLE, Audio308ViewModel.idOfType(0));
         assertEquals(Audio308ViewModel.Id.LOUDNESS, Audio308ViewModel.idOfType(17));
-        assertNull(Audio308ViewModel.idOfType(7));      // grave pesado nunca é mapeado a um controle enviável
+        assertEquals(Audio308ViewModel.Id.HEAVY_BASS, Audio308ViewModel.idOfType(7));   // grave pesado: experimental, pelo mesmo gate/eqSet
         assertNull(Audio308ViewModel.idOfType(1));
         assertNull(Audio308ViewModel.idOfType(5));
     }

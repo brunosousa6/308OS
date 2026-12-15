@@ -19,8 +19,8 @@ import java.util.List;
  *
  * <p>Regras: (1) o ajuste nativo (tx 6) é UM só, global; a fonte só diz onde ele é audível, nunca há valor por fonte; (2) o Bass
  * Boost é o shelf de graves do DSP digital e só está ativo em player local / mídia do Android Auto com o DSP provadamente no
- * caminho, nas outras fontes é "indisponível nesta fonte"; (3) o tipo 7 da NWD NÃO é Bass Boost: é "Grave pesado (NWD, experimental,
- * efeito não medido)", desabilitado até a capacidade ser habilitada por medição; (4) toda mudança passa pelo {@link SafeActionGate}
+ * caminho, nas outras fontes é "indisponível nesta fonte"; (3) o tipo 7 da NWD NÃO é Bass Boost: é "Grave pesado (NWD, experimental)",
+ * ajustável (decisão do usuário, 2026-12-15) mas sempre com o selo "efeito sem teste" até alguém medir; vai por eqSet como os demais; (4) toda mudança passa pelo {@link SafeActionGate}
  * (sem chamada nem ré; estado desconhecido = bloqueado); (5) o selo de cada controle vem do {@link AudioCapability.Status}.
  * Quem envia continua sendo só {@code NwdMediaControl.eqSet} e {@code DspSettings.save}; este modelo não envia nada.
  */
@@ -29,12 +29,12 @@ public final class Audio308ViewModel {
 
     /** Selo por controle (rodapé). */
     public enum Seal {
-        CONFIRMED("controle confirmado"), REFLECTED("valor refletido"), UNTESTED("efeito sem teste"), UNSUPPORTED("não suportado");
+        CONFIRMED("você marcou como ouvido"), REFLECTED("valor refletido"), UNTESTED("efeito sem teste"), UNSUPPORTED("não suportado");
         public final String text;
         Seal(String t) { text = t; }
     }
 
-    public static final String HEAVY_BASS_LABEL = "Grave pesado (NWD, experimental, efeito não medido)";
+    public static final String HEAVY_BASS_LABEL = "Grave pesado (NWD, experimental)";
     public static final String BASS_BOOST_LABEL = "Bass Boost (DSP digital)";
     public static final String HPF_LABEL = "HPF 90 Hz (DSP digital)";
     public static final String UNAVAILABLE_HERE = "indisponível nesta fonte";
@@ -79,6 +79,8 @@ public final class Audio308ViewModel {
     public static final class Model {
         public final AudioRouteState route;
         public final String sourceLabel, footerChain, footerSeals;
+        /** O DSP está em bypass (A/B em A ou fonte em nível BYPASS): configurações do DSP são salvas, mas sem efeito agora. */
+        public boolean bypass;
         /** null = ajuste nativo permitido agora; senão o motivo do bloqueio (chamada, ré, central). */
         public final String nativeBlock;
         private final ControlView[] views;
@@ -110,10 +112,16 @@ public final class Audio308ViewModel {
 
     private Audio308ViewModel() { }
 
+    /** Validade do estado de chamada vindo do hub: sem atualização por mais que isto, vira desconhecido (falha fechada). */
+    public static final long CALL_TTL_MS = 10_000;
+
     /** Estado da chamada para o gate: {@code raw} = key_bt_state do Settings, {@code hub} = estado fresco do CallStateHub (ou UNKNOWN). Qualquer um acusando chamada vence; sem leitura = null. */
-    public static Boolean callState(Integer raw, br.os308.shell.vehicle.CallState hub) {
+    public static Boolean callState(Integer raw, br.os308.shell.vehicle.CallState hub) { return callState(raw, hub, 0L); }
+
+    /** Igual ao anterior, mas o estado do hub só vale se tem até {@link #CALL_TTL_MS} (idade desconhecida/negativa = vencido). */
+    public static Boolean callState(Integer raw, br.os308.shell.vehicle.CallState hub, long hubAgeMs) {
         br.os308.shell.vehicle.CallState a = br.os308.shell.vehicle.CallState.fromRaw(raw);
-        br.os308.shell.vehicle.CallState b = hub == null ? br.os308.shell.vehicle.CallState.UNKNOWN : hub;
+        br.os308.shell.vehicle.CallState b = hub == null || hubAgeMs < 0 || hubAgeMs > CALL_TTL_MS ? br.os308.shell.vehicle.CallState.UNKNOWN : hub;
         if (a.isCall() || b.isCall()) return Boolean.TRUE;
         if (a == br.os308.shell.vehicle.CallState.IDLE || b == br.os308.shell.vehicle.CallState.IDLE) return Boolean.FALSE;
         return null;
@@ -127,6 +135,7 @@ public final class Audio308ViewModel {
         switch (type) {
             case 0: return Id.TREBLE;
             case 2: return Id.BASS;
+            case 7: return Id.HEAVY_BASS;
             case 12: return Id.FADER;
             case 13: return Id.BALANCE;
             case 17: return Id.LOUDNESS;
@@ -139,6 +148,7 @@ public final class Audio308ViewModel {
         switch (id) {
             case TREBLE: return NwdEqBaseline.K_TREBLE;
             case BASS: return NwdEqBaseline.K_BASS;
+            case HEAVY_BASS: return NwdEqBaseline.K_HEAVY;
             case FADER: return NwdEqBaseline.K_FADER;
             case BALANCE: return NwdEqBaseline.K_BALANCE;
             case LOUDNESS: return NwdEqBaseline.K_LOUDNESS;
@@ -220,19 +230,32 @@ public final class Audio308ViewModel {
             else v[id.ordinal()] = dspView(in, id, c, rs, dspGate);
         }
         String src = r == null ? NO_SOURCE : routeLabel(r);
-        return new Model(rs, src, footerChain(rs), footerSeals(v), nativeBlock, v);
+        Model model = new Model(rs, src, footerChain(rs), footerSeals(v), nativeBlock, v);
+        model.bypass = bypassOf(in);
+        return model;
+    }
+
+    /** DSP em bypass: chave A/B do app ou a primeira fonte em uso reporta o nível BYPASS. */
+    static boolean bypassOf(Inputs in) {
+        if (in.dspBypass) return true;
+        if (in.sources != null) {
+            for (SourceStatus s : in.sources) if (s != null && s.inUse) return s.level == SourceStatus.Level.BYPASS;
+        }
+        return false;
     }
 
     private static ControlView nativeView(Inputs in, Id id, Control c, Route ref, String block) {
         String label = id == Id.HEAVY_BASS ? HEAVY_BASS_LABEL : label(id);
         boolean offered = in.caps.offered(ref, c);
         if (!offered) {
-            String why = id == Id.HEAVY_BASS ? "desativado até medir o efeito no hardware" : "sem suporte nesta central";
+            String why = id == Id.HEAVY_BASS ? Audio308Texts.HEAVY_NOTE : "sem suporte nesta central";
             return new ControlView(id, label, false, Seal.UNSUPPORTED, why, "");
         }
         Status st = max(in.caps.get(ref, c), in.proof.get(id));
-        if (in.nativeBlock != null) return new ControlView(id, label, false, Seal.UNSUPPORTED, in.nativeBlock, "");
-        return new ControlView(id, label, block == null, seal(st), block, "");
+        if (in.nativeBlock != null) return new ControlView(id, label, false, id == Id.HEAVY_BASS ? Seal.UNTESTED : Seal.UNSUPPORTED, in.nativeBlock, "");
+        // Grave pesado: o selo é SEMPRE "efeito sem teste" (nada mediu o efeito; "refletido" só diz que a central publicou o valor)
+        Seal sl = id == Id.HEAVY_BASS ? Seal.UNTESTED : seal(st);
+        return new ControlView(id, label, block == null, sl, block, "");
     }
 
     private static ControlView dspView(Inputs in, Id id, Control c, AudioRouteState rs, String dspGate) {
@@ -249,10 +272,11 @@ public final class Audio308ViewModel {
         Status st = max(in.caps.get(r, c), in.proof.get(id));
         if (dspGate != null) return new ControlView(id, label, false, seal(st), dspGate, "");
         String state;
+        boolean byp = bypassOf(in);
         if (id == Id.BASS_BOOST) {
-            state = in.dspBypass ? "DSP em bypass (A): sem efeito" : in.bassBoostDb > 0 ? "ativo +" + fmt(in.bassBoostDb) + " dB" : "disponível, desligado";
+            state = byp ? "DSP em bypass (A): sem efeito" : in.bassBoostDb > 0 ? "ativo +" + fmt(in.bassBoostDb) + " dB" : "disponível, desligado";
         } else {
-            state = in.dspBypass ? "DSP em bypass (A): sem efeito" : in.hpfHz > 0 ? "ativo" : "disponível, desligado";
+            state = byp ? "DSP em bypass (A): sem efeito" : in.hpfHz > 0 ? "ativo" : "disponível, desligado";
         }
         return new ControlView(id, label, true, seal(st), null, state);
     }
@@ -353,7 +377,8 @@ public final class Audio308ViewModel {
         }
         if (dsp != null) {
             ControlView bb = m.control(Id.BASS_BOOST);
-            if (bb.enabled) { p.dsp = dsp; msg.append("DSP digital aplicado (player/Android Auto). "); }
+            if (bb.enabled && m.bypass) { p.dsp = dsp; msg.append("DSP digital salvo, sem efeito agora (bypass). "); }
+            else if (bb.enabled) { p.dsp = dsp; msg.append("DSP digital aplicado (player/Android Auto). "); }
             else msg.append("Parte digital não aplicada (").append(bb.reason == null ? "" : bb.reason).append("). ");
         }
         if (f != null && f.bassSteps > 0 && m.nativeBlock == null) {

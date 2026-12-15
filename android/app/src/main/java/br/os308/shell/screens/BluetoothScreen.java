@@ -408,6 +408,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         Button b = buttonVm(Id.OBD_CONNECT);
         if (b == null || !b.enabled) return;
         msg.setText("OBD: retomando a conexão…");
+        feed.presenter().onObdManualRetry(mono());   // com o latch "preso (provável)" vencido (10 min), renova a janela: uma tentativa por toque
         IO.execute(() -> {
             VehicleApi api = VehicleApi.peek();
             if (api != null) { api.setObdReleased(false); api.refreshNow(); }
@@ -451,6 +452,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     @Override public void onHide() {
         shown = false;
         h.removeCallbacks(poll);
+        h.removeCallbacks(readStatusRun);
         ctl().removeListener(this);
     }
 
@@ -460,8 +462,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
 
     @Override public void onOutcome(NwdMediaOutcome o) {
         if (msg != null && o != null) msg.setText(o.label + (o.detail == null || o.detail.isEmpty() ? "" : " — " + o.detail));
-        h.postDelayed(this::readStatus, 1200);   // conexão/chamada mudam alguns segundos depois
+        if (shown) h.postDelayed(readStatusRun, 1200);   // conexão/chamada mudam alguns segundos depois; onHide cancela
     }
+
+    private final Runnable readStatusRun = this::readStatus;
 
     // ===================== amostragem =====================
 
@@ -488,7 +492,11 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         ProjectionBackend a = ProjectionHub.get(host, host.prefs()).active();
         if (a != null) feed.onAa(a.state(), AaModeController.get().mode(), t);
         CallStateHub.Snapshot cs = CallStateHub.shared().snapshot();
-        if (cs.known && cs.state != CallState.UNKNOWN) { callKnown = true; feed.onCall(cs.state, true, t); }
+        if (cs.known && cs.state != CallState.UNKNOWN) {
+            // o hub guarda o ÚLTIMO estado para sempre: só repassa se a leitura é recente (TTL), carimbada com o instante em que foi observada
+            long age = br.os308.shell.vehicle.MonoClock.SYSTEM.nowMs() - cs.observedAtMs;
+            if (age >= 0 && age <= ConnectionDashboardPresenter.CALL_TTL_MS) { callKnown = true; feed.onCall(cs.state, true, t - age); }
+        }
         render();
     }
 
@@ -516,9 +524,15 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
             profileName = owner != null ? owner.name : null;
             String key = mac == null ? "" : mac;
             if (!key.equals(listFor)) fillPaired(mac);
-            bondedCount = countOf(BtBonded.list());
-            feed.onBtStatus(mac, hfp, null, bondedCount, mono());
-            readSettings(mac);
+            IO.execute(() -> {                       // lista de pareados fora da UI thread
+                final int n = countOf(BtBonded.list());
+                h.post(() -> {
+                    if (!shown) return;
+                    bondedCount = n;
+                    feed.onBtStatus(mac, hfp, null, n, mono());
+                    readSettings(mac);
+                });
+            });
         });
     }
 
