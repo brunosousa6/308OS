@@ -16,7 +16,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-16 (1.0.0-rc1 vc100, a672a22) (UD-08q).
 # movida em 2026-12-16 (vc101 + rótulo nativo 1.0 em RomFeatures, ab90ff1) (UD-08r).
 # movida em 2026-12-16 (UD-08s volante + vc102, 98a5d71) (UD-08t).
-BASE = "98a5d71"
+# movida em 2026-12-16 noite para 96ce057 (REV03: volante integrado, Smart Audio, SpeedVolume do aaengine).
+BASE = "96ce057"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
