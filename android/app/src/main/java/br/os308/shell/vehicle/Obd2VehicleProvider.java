@@ -1225,6 +1225,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         return nextReinitAt == SignalBank.NEVER || nowElapsed >= nextReinitAt;
     }
 
+    private final br.os308.shell.diagnostics.AgeEdge obdAgeEdge = new br.os308.shell.diagnostics.AgeEdge();   // gatilho OBD_AGE (blackbox)
+
     private boolean ecuAlive(long nowElapsed) {
         return lastDataAt != SignalBank.NEVER && nowElapsed - lastDataAt <= ObdScheduler.ALIVE_WINDOW_MS;
     }
@@ -1624,6 +1626,10 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Monta o snapshot a partir do banco de sinais com o relógio de AGORA (LIVE nos campos; STALE só em stale/heldView). */
     VehicleSnapshot build(long wallNowMs) {
         long now = clock.nowMs();
+        long ld = lastDataAt;   // blackbox OBD_AGE: só a borda vivo -> morto (nunca a partir de "sem dados")
+        boolean aged = ld != SignalBank.NEVER && now - ld > ObdScheduler.ALIVE_WINDOW_MS;
+        if (obdAgeEdge.update(aged)) br.os308.shell.diagnostics.DiagnosticsHub.trigger(br.os308.shell.diagnostics.IncidentTrigger.OBD_AGE, "vehicle",
+                "source=obd2 ageMs=" + (now - ld) + " windowMs=" + ObdScheduler.ALIVE_WINDOW_MS);
         VehicleSnapshot s = new VehicleSnapshot();
         s.timestampMs = wallNowMs;
         s.seq = seq.incrementAndGet();

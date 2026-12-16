@@ -241,7 +241,24 @@ public final class ConnectionDashboardPresenter {
                 devs.get(ConnectionRole.OBD).state);
         EnumMap<Action, SafeActionGate.Decision> dec = new EnumMap<>(Action.class);
         for (Action a : BUTTONS) dec.put(a, gate.check(a, ctx));
+        observeStale(devs);
         return new Snapshot(nowMono, simulated, btOn, devs, backendStatus.snapshot(), dec);
+    }
+
+    // ===================== blackbox (somente leitura) =====================
+
+    private SppStaleReporter staleReporter;
+    private br.os308.shell.diagnostics.BlackBoxBus staleBus;
+    /** Teste/injeção explícita; em produção o repórter é criado sob demanda a partir do hub (se existir). */
+    public synchronized void setStaleReporter(SppStaleReporter r) { staleReporter = r; staleBus = null; }
+
+    private void observeStale(java.util.Map<ConnectionRole, ConnectionDevice> devs) {
+        br.os308.shell.diagnostics.DiagnosticsHub h = br.os308.shell.diagnostics.DiagnosticsHub.peek();
+        if (h != null && staleBus != h.bus()) { staleBus = h.bus(); staleReporter = new SppStaleReporter(staleBus); }
+        if (h == null && staleBus != null) { staleBus = null; staleReporter = null; }   // hub encerrado: não publica em bus parado
+        SppStaleReporter r = staleReporter;
+        if (r == null) return;
+        for (ConnectionDevice d : devs.values()) r.observe(d);
     }
 
     // ===================== heurística =====================

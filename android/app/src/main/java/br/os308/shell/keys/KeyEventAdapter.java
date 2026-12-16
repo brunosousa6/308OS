@@ -34,10 +34,18 @@ public final class KeyEventAdapter {
     private boolean longFired;
     private long seq;
 
-    public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward) {
+    /** Observador opcional (blackbox): recebe cada evento já decidido; nunca altera a decisão e falha dele é ignorada. */
+    public interface Observer { void onWheel(long nowMs, Integer code, Integer type, KeyEventLog.Record.Phase phase, String fwd); }
+
+    private final Observer observer;
+
+    public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward) { this(log, map, forward, null); }
+
+    public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward, Observer observer) {
         this.log = log;
         this.map = map;
         this.forward = forward;
+        this.observer = observer;
     }
 
     /**
@@ -76,6 +84,7 @@ public final class KeyEventAdapter {
         KeyEventLog.Record r = new KeyEventLog.Record(++seq, nowMs, action == null ? "?" : action, text(code), text(type),
                 extras == null ? "" : extras, activeSource == null ? "" : activeSource, phase, since, fwd);
         log.add(r);
+        if (observer != null) { try { observer.onWheel(nowMs, c, t, phase, fwd); } catch (RuntimeException ignored) { } }
         return r;
     }
 

@@ -74,6 +74,15 @@ public final class BlackBoxBus {
 
     public void stop() { running = false; if (worker != null) worker.interrupt(); }
 
+    /** Para o worker e espera até joinMs; true se não há mais worker vivo (então drenar/flush na thread do chamador é seguro). */
+    public boolean stopAndJoin(long joinMs) {
+        stop();
+        Thread w = worker;
+        if (w == null || w == Thread.currentThread()) return w == null;
+        try { w.join(joinMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        return !w.isAlive();
+    }
+
     private void process(Item it) {
         try {
             ring.append(new BlackBoxEvent(it.wall, it.mono, it.source, it.type, BlackBoxRedactor.redact(it.payload)));

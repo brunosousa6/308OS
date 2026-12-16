@@ -40,6 +40,10 @@ public final class KeyEventReceiver extends BroadcastReceiver {
             @Override public MediaCommandRouter.Result send(br.os308.shell.media.MediaCommand c) {
                 return MediaCommandRouter.shared().dispatch(c);
             }
+        }, new KeyEventAdapter.Observer() {
+            @Override public void onWheel(long nowMs, Integer code, Integer type, KeyEventLog.Record.Phase phase, String fwd) {
+                br.os308.shell.diagnostics.DiagnosticsHub.publish("wheel", "WHEEL_NWD", wheelPayload(code, type, phase, fwd));   // no-op sem hub
+            }
         });
     }
 
@@ -58,6 +62,11 @@ public final class KeyEventReceiver extends BroadcastReceiver {
         } catch (RuntimeException e) {
             Log.w(TAG, "receiver de teclas não registrado: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Payload do blackbox: fonte NWD_BROADCAST, fase sempre UNKNOWN (contrato do volante, regra 1); phaseGuess é só inferência local. */
+    static String wheelPayload(Integer code, Integer type, KeyEventLog.Record.Phase phase, String fwd) {
+        return "src=NWD_BROADCAST code=" + code + " type=" + type + " phase=UNKNOWN guess=" + phase + " route=" + fwd;
     }
 
     public static synchronized KeyEventLog log() { return instance == null ? null : instance.log; }

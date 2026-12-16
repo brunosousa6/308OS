@@ -112,6 +112,7 @@ public final class QuickSettingsPanel extends Screen {
         }
         @Override public void setMusicVolume(int v) {
             ((AudioManager) host.getSystemService(Context.AUDIO_SERVICE)).setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            br.os308.shell.audio.SmartVolumeController.noteManualVolume();   // Smart Audio: nível do usuário = nova base (no-op se desligado)
         }
         @Override public void setBrightness(int v) {
             if (Settings.System.canWrite(host)) {

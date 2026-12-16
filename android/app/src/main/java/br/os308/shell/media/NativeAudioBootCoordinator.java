@@ -398,6 +398,8 @@ public final class NativeAudioBootCoordinator {
         Status s = new Status(res, reason, env.wallMs(), sent, pub);
         last = s;
         env.log(res + " " + reason);
+        if (res == Result.FAILED) br.os308.shell.diagnostics.DiagnosticsHub.trigger(
+                br.os308.shell.diagnostics.IncidentTrigger.AUDIO_BOOT_FAIL, "audio", "reason=" + reason + " sent=" + sent + " published=" + pub);
         if (persist) prefs.saveLast(res.name(), reason, s.wallMs);
     }
 

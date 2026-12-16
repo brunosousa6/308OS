@@ -32,6 +32,8 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     public static final String ID = "nwd_can";
     public static final String SOURCE = "nwd_can";
     public static final long STALE_MS = 30_000;
+    private boolean canSeenFresh;
+    private final br.os308.shell.diagnostics.AgeEdge canAgeEdge = new br.os308.shell.diagnostics.AgeEdge();   // gatilho CAN_AGE (blackbox)
 
     static final String[] DECODED = {"speed_kmh", "rpm", "coolant_temp_c", "outside_temp_c", "battery_v", "parking_brake",
             "lights.turn_left", "lights.turn_right", "acc_on", "odometer_km"};
@@ -262,7 +264,12 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         for (String id : NOT_DECODED) s.unavailable.add(id);
         applyDoors(s, true);                                 // por evento: valem até o próximo, sem prazo de "desatualizado"
         applyBroadcastSignals(s, nowMs, false);              // antes do ramo "desatualizado": são por evento, não por quadro
-        if (monoMs - c.receivedAtMs > STALE_MS) {
+        boolean canStale = monoMs - c.receivedAtMs > STALE_MS;
+        if (!canStale) canSeenFresh = true;                  // arma só depois de ver um quadro fresco (1º quadro já vencido não é "envelheceu")
+        if (canAgeEdge.update(canStale && canSeenFresh))                     // blackbox: só a borda (fresco -> vencido), nunca repetido; rearma ao voltar
+            br.os308.shell.diagnostics.DiagnosticsHub.trigger(br.os308.shell.diagnostics.IncidentTrigger.CAN_AGE, "vehicle",
+                    "source=nwd_can ageMs=" + (monoMs - c.receivedAtMs) + " limitMs=" + STALE_MS);
+        if (canStale) {
             for (String id : DECODED) s.stale.add(id);       // valores antigos NUNCA são republicados
             speedSignal(s, monoMs);
             applyBoard(s, monoMs);

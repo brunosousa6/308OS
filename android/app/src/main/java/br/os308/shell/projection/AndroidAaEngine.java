@@ -165,6 +165,10 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             @Override public void onMedia(String title, String artist, int dur, int pos, int st) { post(g, t -> t.onEngineMedia(title, artist, dur, pos, st)); }
             /** v6: miniatura da capa (só o caminho; o :aa grava em cacheDir/aa_art). Amarrada à chave da faixa no EmbeddedAaProjection. */
             @Override public void onAlbumArt(String trackKey, String path) { post(g, t -> t.onEngineAlbumArt(trackKey, path)); }
+            /** T04 (AIDL por acréscimo): resultado do evento de volante tipado; só vai ao blackbox (no-op sem hub), não muda estado. */
+            @Override public void onWheelEventResult(String eventId, int decision, String reason) {
+                br.os308.shell.diagnostics.DiagnosticsHub.publish("wheel", "WHEEL_AA_RESULT", "id=" + eventId + " decision=" + decision + " reason=" + reason);
+            }
             /** v7: manobra tipada. O log leva só manobra/estado na mudança (nunca rua nem destino). */
             private int navLogged = -1;
             @Override public void onNavigationRich(String a, int d, String r, int m, int status, int exit) {
@@ -213,6 +217,10 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     @Override public void suspendForCall(boolean on) { rpc(s -> s.suspendForCall(on)); }
     @Override public void setNightMode(String m) { rpc(s -> s.setNightMode(m)); }
     @Override public void sendKey(int code) { rpc(s -> s.sendKey(code)); }
+    /** oneway (AIDL só por acréscimo); RemoteException/RuntimeException tratadas em rpc(). */
+    @Override public void sendWheelEvent(int keyCode, int keyType, long monoMs, int source, int role, int provenance, int phase, String eventId) {
+        rpc(s -> s.sendWheelEvent(keyCode, keyType, monoMs, source, role, provenance, phase, eventId));
+    }
     @Override public void attachSurface(Surface sf, int w, int h, int dpi) { rpc(s -> s.attachSurface(sf, w, h, dpi)); }
     @Override public void detachSurface() { rpc(IAaEngine::detachSurface); }
     @Override public void setSurfaceless(int strategy) { rpc(s -> s.setSurfaceless(strategy)); }

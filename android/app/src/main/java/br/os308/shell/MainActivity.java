@@ -128,6 +128,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
+        br.os308.shell.diagnostics.DiagnosticsHub.acquire(); hubAcquired = true;   // blackbox em memória (contado por dono; sobrevive a recreate()/relançamento)
+        installSmartVolume();
         br.os308.shell.vehicle.VehicleProfile.load(this);                // perfil do carro (assets); falha => fallback embutido
         br.os308.shell.vehicle.BoardFeed.migrateEngineCc(prefs);         // 1600 (botão "1.6" antigo) -> 1587, uma única vez
         VehicleApi.get().attach(this);
@@ -180,6 +182,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
                 AlertOverlay a = alerts;
                 if (a != null) a.onVehicle(b);
                 final boolean rev = br.os308.shell.projection.AaSignals.reverseActive(b);
+                br.os308.shell.diagnostics.DiagnosticsHub.setReversing(rev);   // blackbox: em ré só grava no ring (no-op sem hub)
                 handler.post(() -> onReverseState(rev));   // painéis fecham com a ré (prioridade da câmera)
             }
         };
@@ -715,6 +718,41 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
     }
 
+    /** Pref (padrão false): teclas do volante ao AA vão pelo evento tipado do motor (substitui o sendKey antigo). */
+    static final String PREF_WHEEL_TYPED_BRIDGE = "wheel_typed_bridge";
+    private br.os308.shell.audio.SmartVolumeController smartVolume;
+    private boolean hubAcquired;
+
+    /** Smart Audio: controlador com tick de 1 Hz só se smart_volume_mode != OFF. Sem caminho de volume seguro o Sink recusa (false). */
+    private void installSmartVolume() {
+        smartVolume = new br.os308.shell.audio.SmartVolumeController(prefs, new br.os308.shell.audio.SmartVolumeController.Inputs() {
+            @Override public br.os308.shell.audio.SmartVolumeCoordinator.Source source() {
+                EmbeddedAaProjection e = ProjectionHub.get(MainActivity.this, prefs).embedded();
+                return e != null && e.sessionLive() ? br.os308.shell.audio.SmartVolumeCoordinator.Source.AA
+                        : br.os308.shell.audio.SmartVolumeCoordinator.Source.UNKNOWN;
+            }
+            @Override public double speedKmh() {
+                VehicleSnapshot v = VehicleApi.get().last();
+                return v == null || v.speedKmh == null ? Double.NaN : v.speedKmh;
+            }
+            @Override public boolean speedFresh() {
+                VehicleSnapshot v = VehicleApi.get().last();
+                return v != null && v.speedKmh != null && !v.simulated;
+            }
+            @Override public boolean reversing() { return reverseConfirmed; }
+            @Override public boolean inCall() {
+                br.os308.shell.media.CallStateHub.Snapshot c = br.os308.shell.media.CallStateHub.shared().snapshot();
+                return c != null && c.known && (c.state.isCall() || c.state == br.os308.shell.vehicle.CallState.UNKNOWN);
+            }
+        }, new br.os308.shell.audio.SmartVolumeController.Scheduler() {
+            @Override public void postDelayed(Runnable r, long ms) { handler.postDelayed(r, ms); }
+            @Override public void cancel(Runnable r) { handler.removeCallbacks(r); }
+        }, new br.os308.shell.audio.SmartVolumeController.Clock() {
+            @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
+        }, null);   // null = nenhum caminho de volume AA/player seguro hoje (Sink devolve false: não suportado)
+        br.os308.shell.audio.SmartVolumeController.install(smartVolume);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -727,7 +765,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         MediaHub.get(this).start();
         br.os308.shell.media.BtAutoReconnect.get().start(MediaHub.get(this).control(), new br.os308.shell.media.BtDevicePrefs(prefs));   // idempotente
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
-        if (aa != null) { aa.setEvents(aaEvents); aaWatched = aa; aa.addListener(aaSessionWatch); }
+        if (aa != null) { aa.setEvents(aaEvents); aaWatched = aa; aa.addListener(aaSessionWatch); aa.setWheelTypedBridge(prefs.getBool(PREF_WHEEL_TYPED_BRIDGE, false)); }
+        if (smartVolume != null) smartVolume.refresh();   // lê smart_volume_mode (padrão OFF => sem tick)
         prefs.applyAaMode();
         UsbPresence.get(this).attach(aaUsb);   // entrega já o modo atual; só reage a plug novo
         autoConnectEmbedded(false);
@@ -773,6 +812,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         immersive.release();
         if (bodyBridge != null) bodyBridge.clearBodySink(bodySink);   // não vaza a Activity na ponte de processo
         bodySink = null;
+        if (smartVolume != null) { smartVolume.stop(); br.os308.shell.audio.SmartVolumeController.uninstall(smartVolume); smartVolume = null; }
+        if (hubAcquired) { hubAcquired = false; br.os308.shell.diagnostics.DiagnosticsHub.release(isFinishing()); }   // último dono + finishing encerra
         super.onDestroy();
     }
 

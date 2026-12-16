@@ -55,7 +55,24 @@ public final class EmbeddedAaProjection extends BaseProjection {
         void sendTouches(int action, int actionIndex, int[] ids, float[] xs, float[] ys, int count);
         /** 0.6.0: estratégia da sessão sem Surface (EngineState.SURFACELESS_*); o :aa a guarda para o próximo handshake. */
         default void setSurfaceless(int strategy) { }
+        /**
+         * ROM 1.0.0 (T04): evento de volante tipado (oneway). Padrão = comportamento antigo (sendKey); só o motor real o entrega
+         * tipado. Os números seguem WheelEventContract (nunca reordenar).
+         */
+        default void sendWheelEvent(int keyCode, int keyType, long monoMs, int source, int role, int provenance, int phase, String eventId) {
+            sendKey(keyCode);
+        }
     }
+
+    /** Constantes do contrato do volante (espelham br.os308.aaengine.WheelEventContract; evita carregar Kotlin no Shell). */
+    static final int WHEEL_SRC_NWD_BROADCAST = 0, WHEEL_ROLE_AA = 0, WHEEL_PROV_FIELD = 0, WHEEL_PHASE_UNKNOWN = 0, WHEEL_KEYTYPE_STEERING = 2;
+
+    /** Chave {@code wheel_typed_bridge} (padrão false): teclas do VOLANTE ao AA vão pelo evento tipado em vez de sendKey. */
+    private volatile boolean wheelTypedBridge;
+    private final java.util.concurrent.atomic.AtomicLong wheelSeq = new java.util.concurrent.atomic.AtomicLong();
+
+    public void setWheelTypedBridge(boolean on) { wheelTypedBridge = on; }
+    public boolean wheelTypedBridge() { return wheelTypedBridge; }
 
     /** Pedidos do motor ao Shell, sempre na thread principal. */
     public interface Events {
@@ -646,7 +663,15 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private final MediaCommandRouter.Sink aaSink = new MediaCommandRouter.Sink() {
         @Override public boolean deliver(MediaCommand c) {
             if (state() != State.CONNECTED || isSuspended()) return false;
-            engine.sendKey(codeOf(c.action));
+            int code = codeOf(c.action);
+            if (wheelTypedBridge && c.origin == MediaCommand.Origin.STEERING) {
+                // substitui (não duplica) o envio antigo; a rota (inclusive a regra vc53 de A2DP) já foi decidida pelo roteador.
+                // O fluxo NWD não tem fase: UNKNOWN. Proveniência FIELD = tecla real do receiver da central.
+                engine.sendWheelEvent(code, WHEEL_KEYTYPE_STEERING, timing.now(), WHEEL_SRC_NWD_BROADCAST, WHEEL_ROLE_AA,
+                        WHEEL_PROV_FIELD, WHEEL_PHASE_UNKNOWN, "w" + wheelSeq.incrementAndGet());
+                return true;
+            }
+            engine.sendKey(code);
             return true;
         }
     };
