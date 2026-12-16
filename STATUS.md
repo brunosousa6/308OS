@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-16 · **APK 1.0.0-rc1 vc102 pronta (não instalada); imagem ROM 1.0 pendente** · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-16 · **imagem ROM 1.0 vc102 gerada e no staging (não instalada)** · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-16 noite — ROM 1.0 vc102 gerada e no staging (não instalada)
+- Imagem `firmware/builds/308os-7.1-1.0.0-native/system_308os-7.1-1.0.0-native.img`, sha256 `9ac702fc0d449f2ee26c26a7fe85aa0c840a2c11561b4c26b92ad7666926ad5f`, gocsdk `13d8414120ec`, base original `ed8562d8…`. APROVAVEL=SIM; e2fsck limpo; allowlist/content OK. Log `diagnostics/build100_vc102.log`.
+- Staging `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE`: 6 arquivos conferem. Zips: 1_TESTE_nao_grava_1.0.0 (`0f546488…70be3`), 2_INSTALAR_rom_1.0.0 (`cd16486b…15563`), 3_RESTAURAR_original (`ee28bc60…e9c82`).
+- `.wslconfig` criado com autorização (memory=8GB, swap=4GB, autoMemoryReclaim=gradual). Build sem OOM. Reversão: apagar e `wsl --shutdown`.
+- Nada instalado na central. Campo `FIELD_NOT_RUN`. Pendente: WH-22 (captura com carro parado).
+- Próximo: copiar staging ao pendrive; no campo, "central ligada" (backup, 1_TESTE, 2_INSTALAR).
 
 ### 2026-12-16 fim de tarde — APK 1.0.0-rc1 vc102 pronta; imagem ROM 1.0 pendente
 - APK **1.0.0-rc1 vc102** `backups/apk/102_launcher_a037cf421536.apk` (sha256 `a037cf421536…d4299bc96f4d159`, commit 98a5d71, versionName 1.0.0-rc1, minSdk 25, armeabi-v7a). Assinante igual ao vc54 instalado; `apk_candidate_check.py` ok. Não instalado.

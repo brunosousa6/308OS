@@ -1,8 +1,9 @@
-## 2026-12-16 fim de tarde · vc102 pronta (LER PRIMEIRO)
-- APK **1.0.0-rc1 vc102** `backups/apk/102_launcher_a037cf421536.apk`, sha256 `a037cf421536d02ab1ef277dfac57aa2a56694cc2900a5909d4299bc96f4d159`, commit 98a5d71. Não instalado.
-- UD-08s (commit 35fe6d9): 2 toques intencionais = 2 ações; `WheelGesturePolicy` único.
-- Próximo passo: gerar a imagem ROM 1.0 com a vc102 (`docs/releases/1.0.0/RC1.md`). Build sozinho, sem Gradle/AVD; `.wslconfig` só com autorização.
-- Pendente de campo: captura WH-22 com carro parado (NEXT/PREV repetem ao segurar?).
+## 2026-12-16 noite · ROM 1.0 vc102 no staging (LER PRIMEIRO)
+- Imagem ROM 1.0 vc102 gerada: `firmware/builds/308os-7.1-1.0.0-native/system_308os-7.1-1.0.0-native.img`, sha256 `9ac702fc0d449f2ee26c26a7fe85aa0c840a2c11561b4c26b92ad7666926ad5f`. APROVAVEL=SIM. NÃO instalada.
+- Pasta de staging: `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE` (6 arquivos conferem; 1_TESTE, 2_INSTALAR, 3_RESTAURAR).
+- Próximo: copiar o staging ao pendrive; no campo, dizer "central ligada" e seguir o runbook: backup, 1_TESTE, 2_INSTALAR.
+- Pendente de campo: WH-22 (captura com carro parado: NEXT/PREV repetem ao segurar?).
+- APK 1.0.0-rc1 vc102 `backups/apk/102_launcher_a037cf421536.apk` (commit 98a5d71). Não instalado.
 
 ## 2026-12-16 tarde · ROM 1.0.0-rc1 offline
 - APK 1.0.0-rc1 **vc101** `backups/apk/101_launcher_8c402e16770b.apk` pronto (não instalado). vc100 descartado (rótulo nativo).
