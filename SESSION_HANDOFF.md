@@ -1,3 +1,9 @@
+## 2026-12-16 tarde · ROM 1.0.0-rc1 offline (LER PRIMEIRO)
+- APK 1.0.0-rc1 **vc101** `backups/apk/101_launcher_8c402e16770b.apk` pronto (não instalado). vc100 descartado (rótulo nativo).
+- Imagem ROM 1.0 para vc101 NÃO gerada: build morto por falta de RAM. Repetir com memória livre: `docs/releases/1.0.0/RC1.md`.
+- Estado dos gates e pendências de campo em `docs/releases/1.0.0/RC1.md`. Codex não é mais usado (agentes Claude).
+- Drive: `G:\Meu Drive\308OS_arquivo_PC` (manifestos `docs/releases/1.0.0/DRIVE_OFFLOAD_lote*.tsv`).
+
 ## 2026-12-15 noite — ROM 0.9 NATIVE-EXP pronta no pendrive (não instalada)
 
 - Pacote em `F:\308OS_STAGING\ROM_09_NATIVEEXP` (imagem `656fffa54a8d…`, gocsdk `13d84141…`, APK vc52). Pendente: `python rom/ota/stage_09.py verify --dir F:\308OS_STAGING\ROM_09_NATIVEEXP` após reinserir o pendrive.

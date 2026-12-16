@@ -94,6 +94,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-16 tarde — ROM 1.0.0-rc1 offline: APK vc101 pronto; imagem bloqueada por memória
+- Cartões T02–T11 feitos por agentes Claude (Sonnet baixo/médio, Haiku baixo), revisados e integrados: BlackBox (bus/incidente/telas), Smart Audio (OFF), ponte tipada do volante na AIDL (OFF), telas Volante/Caixa-preta/Raio-X/Elétrica, pipeline build/stage 1.0 por perfil + `rom/overlay100`.
+- Bugs achados e corrigidos: MAC de 6 octetos saía sem máscara; a ROM 1.0 levaria as flags 0.9; o app recusaria a consulta real da Trip com o rótulo 1.0.
+- APK **1.0.0-rc1 vc101** `backups/apk/101_launcher_8c402e16770b.apk` (GIT_SHA 19a1b6b). Testes: JVM 2462 + aaengine 112, Python 1090, lint OK.
+- Imagem 1.0 com vc101: build encerrado pelo sistema por falta de RAM; repetir com memória livre (comandos em `docs/releases/1.0.0/RC1.md`). Build anterior (vc100) provou o pipeline: APROVAVEL=SIM, 30 bytes, e2fsck limpo, negativos reprovados.
+- Campo T12: `FIELD_NOT_RUN`. Sem tag.
+- Disco: 9,7 GB enviados ao Drive `308OS_arquivo_PC` com hash conferido e apagados localmente (ROM 0.9 compat, 91 APKs antigos, 24 worktrees). Manifestos em `docs/releases/1.0.0/DRIVE_OFFLOAD_lote*.tsv`.
+
 ### 2026-12-16 — ROM 1.0.0: T02 (perfil/manifesto 1.0) e T07 (Smart Audio) offline
 - T02 (Sonnet médio): `rom/rom100_delta.py` + `rom/308os-7.1-1.0.0-native.json` derivam o perfil 1.0.0 da 0.9 nativeexp sem tocar a guarda 0.9 nem a janela de 30 bytes; manifesto com `build_real_declared=false`, gates `NOT_RUN`. Build/stage 1.0 só após o APK 1.0 final (decisão: parametrizar a guarda por perfil no T11).
 - T07 (Sonnet baixo): `audio/SmartVolumeCoordinator` puro, desligado por padrão, só AA/LOCAL, suspende em ré/chamada; ligação ao AudioEngine pendente (caminho congelado).

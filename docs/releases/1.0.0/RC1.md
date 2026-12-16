@@ -1,0 +1,46 @@
+# ROM 1.0.0-rc1 — estado offline (2026-12-16)
+
+Status: **RC1 do APK pronto; imagem ROM 1.0 ainda não gerada para o APK final; campo `FIELD_NOT_RUN`. Sem tag `v1.0.0`.**
+
+## Artefatos
+| Item | Valor | Estado |
+|---|---|---|
+| Commit de build | `19a1b6b` (`BuildConfig.GIT_SHA`) | PASSOU_TESTE |
+| APK | `backups/apk/101_launcher_8c402e16770b.apk` — 1.0.0-rc1, vc101, sha256 `8c402e16770bd31e55dc71deb74e616163a4dd697720fd3f5b75f50bf4e56f85` | assinante `7b38b249…eb681` = mesmo do vc54 instalado |
+| Receita | `rom/308os-7.1-1.0.0-rc1.json` (base original `ed8562d8…`, overlay `rom/overlay100/native`) | guarda 1.0 aceita |
+| Imagem `system_308os-7.1-1.0.0-native.img` | — | **BLOQUEADO**: o build de 2026-12-16 com vc101 foi encerrado pelo sistema por falta de memória (log `diagnostics/build100_rc1.log`) |
+| Pendrive | — | não preparado |
+
+APK vc100 (`100_launcher_af8824736680.apk`) foi construído antes da correção do rótulo nativo (`RomFeatures`) e **não deve ser instalado**.
+
+## Prova do pipeline 1.0 (build anterior, APK vc100, descartado)
+Um build real com o mesmo pipeline e o overlay100 rodou antes da correção do app. Resultados: imagem `8b76ff81…a5ab6`; gocsdk interno `13d84141…` difere do original `3586625b…` apenas em 0x104f6..0x10513; `APROVAVEL=SIM`; e2fsck limpo; stage com 6 arquivos conferidos. Os negativos reprovaram: 1 byte mutado no `2_INSTALAR` e a assinatura dos 3 zips. Esse build vale como prova do pipeline, **não** como artefato do RC.
+
+## Para gerar a imagem (com memória livre; fechar AVD/IDE/navegador pesado)
+```
+wsl -d Ubuntu --cd /mnt/c/308OS -- bash rom/build_100.sh rom/308os-7.1-1.0.0-rc1.json
+python rom/ota/stage_100.py build --build-dir firmware/builds/308os-7.1-1.0.0-native --out C:\308OS\firmware\builds\usb_ROM_100
+python rom/ota/stage_09.py verify --dir C:\308OS\firmware\builds\usb_ROM_100\308OS_STAGING\ROM_100_NATIVE
+```
+
+## Gates (RELEASE/02_GATES_DE_ACEITE.md) — nível RC
+| Gate | Estado | Evidência |
+|---|---|---|
+| G0 Repo/versão | PASSOU_TESTE | JVM app 2462 + aaengine 112 OK; Python 1090 OK (frozen BASE `ab90ff1`); lint OK |
+| G1 Patch GOC | PASSOU_TESTE (pipeline) | janela de 30 bytes, guarda 0.9/1.0, 56 negativos; imagem do RC pendente |
+| G2 OTA | PASSOU_TESTE (pipeline) | stage/verify/assinatura no build vc100; refazer com vc101 |
+| G3 Áudio | PASSOU_TESTE | Smart Audio OFF por padrão, sink "não suportado" até provar o dono do volume |
+| G4 Volante | PASSOU_TESTE | contrato `WHEEL_EVENT_CONTRACT.md`; 2 toques = 1 ação (padrão); ponte tipada OFF |
+| G5 BlackBox | PASSOU_TESTE | ring/bus/recorder/export; MAC de 6 octetos mascarado (bug corrigido) |
+| G6 Conexões | PASSOU_TESTE | SPP_STALE na borda (mock) |
+| G7 Trips | PASSOU_TESTE | regressões existentes verdes; consulta real só com prop == arquivo nativo |
+| G8 Reset CAN | EXPERIMENTAL_DESLIGADO | `RESET_CAN_PENDENTE` |
+| G9 Relógio | EXPERIMENTAL_DESLIGADO | sem prova |
+| G10 Elétrica | PASSOU_TESTE | tela mostra "sem fonte de tensão confirmada" sem valor real |
+| G11 UX | SIMULADO pendente | telas novas sem captura AVD 1024×600 |
+| G12 Saúde | NOT_RUN | — |
+| G13 Privacidade | PASSOU_TESTE | redator; export bloqueado em ré/condução |
+| G14 Críticos | NOT_RUN | campo |
+
+## Campo (T12)
+`FIELD_NOT_RUN` em toda a `TESTES/MATRIZ_CAMPO.csv`. Fazer com o carro parado, backup e rollback (`3_RESTAURAR_original`) prontos, seguindo `RELEASE/06_HOMOLOGACAO_CAMPO.md`. Pendências que só o campo resolve: 2 toques = 2 ações (captura), dono do volume (Smart Audio), 20 ciclos BT/OBD, 5 boots de áudio.
