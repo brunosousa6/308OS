@@ -223,7 +223,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
         screens.put("tripcost", new br.os308.shell.screens.TripCostScreen(this, ui));    // Viagens e Custos: totais, gráficos, lista, CSV (UI02)
         screens.put("cmdstatus", new br.os308.shell.screens.CommandStatusScreen(this, ui));    // CMD02: catálogo de comandos e fatos do carro, SOMENTE simulado
-        screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));    // indicadores de manutenção
+        screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));
+        screens.put("wheelctl", new br.os308.shell.screens.diag.WheelControlScreen(this, ui));    // T09: volante, só leitura
+        screens.put("blackbox", new br.os308.shell.screens.diag.BlackBoxScreen(this, ui));        // T09: incidentes + exportar
+        screens.put("tripxray", new br.os308.shell.screens.diag.TripXrayScreen(this, ui));        // T09: trechos/calibração, só leitura
+        screens.put("elechealth", new br.os308.shell.screens.diag.ElectricHealthScreen(this, ui)); // T09: tensão, só leitura    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         screens.put("rom", new br.os308.shell.screens.RomScreen(this, ui));              // ROM e serviços: imagem, flags, camadas do OBD, estado NWD (só leitura)
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
@@ -403,7 +407,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             if (tabItems.containsKey("nav")) return "nav";
             return tabItems.containsKey("home") ? "home" : null;
         }
-        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) || "wheelctl".equals(key) || "blackbox".equals(key) || "tripxray".equals(key) || "elechealth".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key) ? "trip" : null;
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
