@@ -12,7 +12,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-15 (ROM 0.9 NATIVEEXP): NwdMediaGuard tx 7 somente leitura (ADR-020) + bump 0.16.0-alpha vc52 (d3d6169) (UD-08m).
 # movida em 2026-12-15 (vc53): BoardFeed/BoardModel alimentam a calibração da Trip A (T08a) + fix volante AA/A2DP (3458efa) (UD-08n).
 # movida em 2026-12-15 (vc54): NwdCarInfoParser/NwdCanBinderLink aceitam o CarInfo do CanAllInOne v26.10.30A (d190daa) (UD-08o).
-BASE = "d190daa"
+# movida em 2026-12-16 (ROM 1.0.0): AIDL do aaengine só por acréscimo (T04, cb85ce1) + ligações BlackBox/SmartVolume/volante inertes (8eaa4f5) (UD-08p).
+BASE = "8eaa4f5"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]

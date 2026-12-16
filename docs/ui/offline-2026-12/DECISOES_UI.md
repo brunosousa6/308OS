@@ -33,3 +33,4 @@
 CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/viewport, `OverlayPolicy`, `AaModeGate`, `DriveMode`, a prioridade da ré e das chamadas, o banco de viagens, `Prefs`, `version.properties` e a assinatura.
 | UD-08n | 2026-12-15 | BASE dos caminhos congelados -> 3458efa (vc53: fix volante AA com A2DP, calibração Trip A ligada ao BoardModel) | aceita |
 | UD-08o | 2026-12-15 | BASE dos caminhos congelados -> d190daa (vc54: CarInfo v26.10.30A com mEngineOil) | aceita |
+| UD-08p | 2026-12-16 | BASE dos caminhos congelados -> 8eaa4f5 (ROM 1.0.0: AIDL aaengine por acréscimo + ligações inertes) | aceita |
