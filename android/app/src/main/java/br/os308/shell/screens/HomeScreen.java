@@ -144,6 +144,7 @@ public final class HomeScreen extends Screen {
         lightsChip.setTextSize(14);
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
+        aw.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));   // C15: atalho Registrar falha junto aos alertas
         left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
         LinearLayout metrics = ui.row();
         for (int i = 0; i < 4; i++) {
@@ -287,6 +288,9 @@ public final class HomeScreen extends Screen {
         alertSub = v3.stage.alertSub;
         lightsChip = v3.stage.lightsChip;
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
+        // C15: atalho Registrar falha no painel de alertas do palco (o lugar reservado do layout Clássico, sem redesenhar a Home)
+        ((android.view.ViewGroup) v3.stage.lightsChip.getParent())
+                .addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));
         hero = v3.stage.hero();
         aaCard = v3.aaCard;
         aaCard.setNavLine(false);   // o palco do carro já mostra a orientação

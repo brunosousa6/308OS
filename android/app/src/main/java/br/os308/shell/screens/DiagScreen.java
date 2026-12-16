@@ -87,6 +87,9 @@ public final class DiagScreen extends Screen {
         acts2.addView(ui.button("Raio-X viagem", false, v -> host.show("tripxray")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         acts2.addView(ui.button("Elétrica", false, v -> host.show("elechealth")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         info.addView(acts2, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout report = ui.row();   // C15: atalho Registrar falha (discreto, 48 dp) ao lado da entrada da caixa-preta
+        report.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.wrap());
+        info.addView(report, ui.margins(ui.matchW(), 0, 8, 0, 0));
         info.addView(ui.title("CarInfo bruto (dado REAL da caixa CAN)"), ui.margins(ui.matchW(), 0, 14, 0, 0));
         LinearLayout dacts = ui.row();
         defaultsBtn = ui.button("Mostrar campos padrão", false, v -> { showDefaults = !showDefaults; refreshDump(); });

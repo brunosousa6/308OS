@@ -130,7 +130,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
-        br.os308.shell.diagnostics.DiagnosticsHub.acquire(); hubAcquired = true;   // blackbox em memória (contado por dono; sobrevive a recreate()/relançamento)
+        // C15: coleta persistente. O hub cria o BlackBoxStorage em filesDir/blackbox, o IncidentManager (5 min antes / 60 s depois)
+        // e roda o recoverOnBoot() no worker de fundo. Contado por dono; sobrevive a recreate()/relançamento.
+        br.os308.shell.diagnostics.DiagnosticsHub.acquire(this,
+                new java.io.File(getFilesDir(), "blackbox"), BuildConfig.VERSION_NAME);
+        hubAcquired = true;
         WheelControl.initialize(this, prefs);
         installSmartVolume();
         br.os308.shell.vehicle.VehicleProfile.load(this);                // perfil do carro (assets); falha => fallback embutido

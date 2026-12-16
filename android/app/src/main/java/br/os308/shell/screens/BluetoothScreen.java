@@ -262,7 +262,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private View buildRight() {
         LinearLayout right = ui.card();
         right.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
-        right.addView(heading("DIAGNÓSTICO"), ui.matchW());
+        LinearLayout hd = ui.row();   // C15: atalho Registrar falha (discreto, 48 dp) no painel de diagnóstico
+        hd.addView(heading("DIAGNÓSTICO"), Ui.weight(1f));
+        hd.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 0, 0, 6, 0));
+        right.addView(hd, ui.matchW());
         diagBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(diagBox);

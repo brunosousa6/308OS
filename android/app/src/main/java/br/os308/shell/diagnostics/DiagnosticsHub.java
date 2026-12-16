@@ -146,6 +146,10 @@ public final class DiagnosticsHub {
                 return;
             }
         }
+        if (h.worker != null && "obd".equals(source) && "BT_STACK_RESTART".equals(type)) {
+            // Detecção já existente (BtStackRestartDetector): abre o incidente e o evento segue para o ring.
+            h.signals.offer(() -> h.triggers.fire(Kind.BT_STACK_RESTART, source, h.ring.clock().monoMs()));
+        }
         h.bus.publish(source, type, payload);
     }
 
