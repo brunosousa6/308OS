@@ -100,7 +100,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - APK **1.0.0-rc1 vc101** `backups/apk/101_launcher_8c402e16770b.apk` (GIT_SHA 19a1b6b). Testes: JVM 2462 + aaengine 112, Python 1090, lint OK.
 - Imagem 1.0 com vc101: build encerrado pelo sistema por falta de RAM; repetir com memória livre (comandos em `docs/releases/1.0.0/RC1.md`). Build anterior (vc100) provou o pipeline: APROVAVEL=SIM, 30 bytes, e2fsck limpo, negativos reprovados.
 - Campo T12: `FIELD_NOT_RUN`. Sem tag.
-- Disco: 9,7 GB enviados ao Drive `308OS_arquivo_PC` com hash conferido e apagados localmente (ROM 0.9 compat, 91 APKs antigos, 24 worktrees). Manifestos em `docs/releases/1.0.0/DRIVE_OFFLOAD_lote*.tsv`.
+- Pacote não concluído por inteiro: 28 de 101 itens do backlog ficam NAO_FEITO (`docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv`).
+- Disco: ~9,7 GB copiados ao Drive `308OS_arquivo_PC` (lote 1 confirmado na API; lote 2 conferido no G:, envio em curso) e apagados localmente (ROM 0.9 compat, 91 APKs antigos, 24 worktrees). Manifestos em `docs/releases/1.0.0/DRIVE_OFFLOAD_lote*.tsv`.
 
 ### 2026-12-16 — ROM 1.0.0: T02 (perfil/manifesto 1.0) e T07 (Smart Audio) offline
 - T02 (Sonnet médio): `rom/rom100_delta.py` + `rom/308os-7.1-1.0.0-native.json` derivam o perfil 1.0.0 da 0.9 nativeexp sem tocar a guarda 0.9 nem a janela de 30 bytes; manifesto com `build_real_declared=false`, gates `NOT_RUN`. Build/stage 1.0 só após o APK 1.0 final (decisão: parametrizar a guarda por perfil no T11).

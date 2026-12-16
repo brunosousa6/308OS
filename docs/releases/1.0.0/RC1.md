@@ -16,6 +16,9 @@ APK vc100 (`100_launcher_af8824736680.apk`) foi construído antes da correção 
 ## Prova do pipeline 1.0 (build anterior, APK vc100, descartado)
 Um build real com o mesmo pipeline e o overlay100 rodou antes da correção do app. Resultados: imagem `8b76ff81…a5ab6`; gocsdk interno `13d84141…` difere do original `3586625b…` apenas em 0x104f6..0x10513; `APROVAVEL=SIM`; e2fsck limpo; stage com 6 arquivos conferidos. Os negativos reprovaram: 1 byte mutado no `2_INSTALAR` e a assinatura dos 3 zips. Esse build vale como prova do pipeline, **não** como artefato do RC.
 
+## Original
+`backups/session_20261127_175531/system.img` = `ed8562d8…` (conferido 2026-12-16). É a base de todo build: **nunca enviar ao Drive nem apagar**.
+
 ## Para gerar a imagem (com memória livre; fechar AVD/IDE/navegador pesado)
 ```
 wsl -d Ubuntu --cd /mnt/c/308OS -- bash rom/build_100.sh rom/308os-7.1-1.0.0-rc1.json
@@ -26,12 +29,12 @@ python rom/ota/stage_09.py verify --dir C:\308OS\firmware\builds\usb_ROM_100\308
 ## Gates (RELEASE/02_GATES_DE_ACEITE.md) — nível RC
 | Gate | Estado | Evidência |
 |---|---|---|
-| G0 Repo/versão | PASSOU_TESTE | JVM app 2462 + aaengine 112 OK; Python 1090 OK (frozen BASE `ab90ff1`); lint OK |
+| G0 Repo/versão | PASSOU_TESTE | em `dfcd570`: Python `tests/` 1110 OK (10 skipped); PowerShell 264 OK; JVM app 2462 + aaengine 112 OK; lint OK; frozen BASE `ab90ff1` |
 | G1 Patch GOC | PASSOU_TESTE (pipeline) | janela de 30 bytes, guarda 0.9/1.0, 56 negativos; imagem do RC pendente |
 | G2 OTA | PASSOU_TESTE (pipeline) | stage/verify/assinatura no build vc100; refazer com vc101 |
 | G3 Áudio | PASSOU_TESTE | Smart Audio OFF por padrão, sink "não suportado" até provar o dono do volume |
-| G4 Volante | PASSOU_TESTE | contrato `WHEEL_EVENT_CONTRACT.md`; 2 toques = 1 ação (padrão); ponte tipada OFF |
-| G5 BlackBox | PASSOU_TESTE | ring/bus/recorder/export; MAC de 6 octetos mascarado (bug corrigido) |
+| G4 Volante | PARCIAL | contrato `WHEEL_EVENT_CONTRACT.md`; 2 toques = 1 ação (padrão); ponte tipada OFF. Janelas divergentes: Shell 350 ms × engine AA 600 ms (mantidas como estão) — falta resolver 100/350/600 ms |
+| G5 BlackBox | PARCIAL | ring/bus/recorder/export testados; MAC de 6 octetos mascarado (bug corrigido). Lacuna do contrato (item 9): grava desde o início sem opt-in e incidentes ficam só em memória (sem persistência/limite em disco) |
 | G6 Conexões | PASSOU_TESTE | SPP_STALE na borda (mock) |
 | G7 Trips | PASSOU_TESTE | regressões existentes verdes; consulta real só com prop == arquivo nativo |
 | G8 Reset CAN | EXPERIMENTAL_DESLIGADO | `RESET_CAN_PENDENTE` |
@@ -42,5 +45,11 @@ python rom/ota/stage_09.py verify --dir C:\308OS\firmware\builds\usb_ROM_100\308
 | G13 Privacidade | PASSOU_TESTE | redator; export bloqueado em ré/condução |
 | G14 Críticos | NOT_RUN | campo |
 
+## Backlog (06_BACKLOG_EXECUTAVEL.csv)
+Fechamento item a item em `BACKLOG_FECHAMENTO.csv` (101 itens): CONFIRMADO_CODIGO 24 · PASSOU_TESTE 31 (teste existe e a suíte está verde) · EXPERIMENTAL_DESLIGADO 13 · BLOQUEADO 3 · FIELD_NOT_RUN 2 · **NAO_FEITO 28**: BASE-06/07/08, WH-02/04/05/08/16/17/18/20/21, BOX-04/05/13/16, AU-08/11, CAN-19, UX-05/09/12, QA-01/06/10/11/12/13.
+
 ## Campo (T12)
 `FIELD_NOT_RUN` em toda a `TESTES/MATRIZ_CAMPO.csv`. Fazer com o carro parado, backup e rollback (`3_RESTAURAR_original`) prontos, seguindo `RELEASE/06_HOMOLOGACAO_CAMPO.md`. Pendências que só o campo resolve: 2 toques = 2 ações (captura), dono do volume (Smart Audio), 20 ciclos BT/OBD, 5 boots de áudio.
+
+## Disco / Drive
+Lote 1 (ROM 0.9 compat) confirmado na API do Drive (tamanhos) e por hash. Lote 2 (91 APKs antigos): hash conferido no `G:`; na API, só parte dos arquivos foi vista (paginação). O cache do Drive guarda os arquivos até o envio terminar.
