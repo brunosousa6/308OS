@@ -12,6 +12,8 @@ import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 import rom100_delta as D  # noqa: E402
 
+ORIG_TREE = os.path.join(ROOT, "firmware", "extracted", "S212101")
+
 
 def load(rel):
     return json.load(open(os.path.join(ROOT, rel), encoding="utf-8"))
@@ -55,7 +57,14 @@ class TestPerfil100(unittest.TestCase):
         self.assertEqual((NX.WINDOW_LEN, len(NX.ORIG30), len(NX.PATCH30)), (30, 30, 30))
 
     def test_accepted_by_09_guard(self):
-        self.assertEqual(D.problems_100(self.r100), [])
+        self.assertEqual(D.problems_100(self.r100, require_original=False), [])
+
+    @unittest.skipUnless(
+        any(os.path.isfile(os.path.join(ORIG_TREE, target)) for target in (NX.TARGET, NX.TARGET_IN_IMAGE.lstrip("/"))),
+        "firmware original proprietario ausente (fora do Git)",
+    )
+    def test_original_bytes_when_present(self):
+        self.assertEqual(D.problems_100(self.r100, require_original=True), [])
 
 
 class TestNegativos100(unittest.TestCase):

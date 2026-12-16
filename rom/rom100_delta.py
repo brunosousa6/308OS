@@ -78,8 +78,8 @@ def to_09_form(r100):
     return r
 
 
-def problems_100(r100, root=None, approval=None):
-    """Motivos de recusa do perfil 1.0 (vazio = aceita). Inclui TODA a guarda 0.9 (build_nativeexp) sobre a forma traduzida."""
+def problems_100(r100, root=None, approval=None, require_original=True):
+    """Valida o perfil nas guardas 1.0 e 0.9. Com require_original=False, admite apenas a ausencia do original."""
     bad = []
     if G.recipe_label(r100) != LABEL_100:
         bad.append(f"ro.308os.rom deve ser {LABEL_100}")
@@ -96,8 +96,11 @@ def problems_100(r100, root=None, approval=None):
         bad.append("op gocsdk: hardware_field_proven=false e evidence_class da aprovacao experimental sao obrigatorios")
     if (r100.get("image") or {}).get("orig_sha256") != G.ORIG_SHA:
         bad.append("image.orig_sha256 diverge do original NWD (recipe_guard_09.ORIG_SHA)")
-    bad += ["guarda 1.0: " + m for m in G.guard(r100, "build_nativeexp", root=root, approval=approval or APPROVAL_09, profile="1.0")]
-    bad += ["guarda 0.9: " + m for m in G.guard(to_09_form(r100), "build_nativeexp", root=root, approval=approval or APPROVAL_09)]
+    for profile, recipe in (("1.0", r100), ("0.9", to_09_form(r100))):
+        guard_problems = G.guard(recipe, "build_nativeexp", root=root, approval=approval or APPROVAL_09, profile=profile)
+        for message in guard_problems:
+            if require_original or message != "nativeexp: original nao encontrado na arvore de origem":
+                bad.append(f"guarda {profile}: {message}")
     return bad
 
 
