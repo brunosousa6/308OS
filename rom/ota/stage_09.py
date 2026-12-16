@@ -86,6 +86,9 @@ def approved_recipe(build_dir, nativeexp_manifest=None, profile=None):
         bad = recipe_guard_09.guard(d, "stage") if not p100 else recipe_guard_09.guard(d, "stage", profile=profile)   # perfil 1.0 recusa este contexto
     else:
         bad = recipe_guard_09.guard(d, "stage_nativeexp", root=ROOT, approval=nativeexp_manifest, profile=None if not p100 else profile)
+    if p100:   # imagem 1.0 nunca leva as flags 0.9 (rom=7.1-0.9-nativeexp)
+        bad += [f"perfil 1.0: add_file de flags deve vir de rom/overlay100/ (recebido {o.get('src')!r})" for o in d.get("operations", [])
+                if o.get("op") == "add_file" and not str(o.get("src", "")).replace("\\", "/").startswith("rom/overlay100/")]
     if bad:
         raise SystemExit("receita recusada para staging: " + "; ".join(bad))
     return d

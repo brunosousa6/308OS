@@ -48,6 +48,17 @@ public class RealModeGateNativeExpTest {
         assertFalse(open(permission(NATIVEEXP, ENABLED, "7.1-0.9-compat")));
     }
 
+    /** ROM 1.0.0: mesmo patch GOC; libera com prop == arquivo; prop 0.9 com arquivo 1.0 (ou o inverso) nega. */
+    @Test public void rom100LiberaSoComRotuloCoincidente() {
+        savedConsent = true;
+        String r100 = RomFeatures.NATIVE100_ROM;
+        assertTrue(open(permission(r100, ENABLED, r100)));
+        assertFalse(open(permission(r100, ENABLED, NATIVEEXP)));
+        assertFalse(open(permission(NATIVEEXP, ENABLED, r100)));
+        assertTrue(open(RealModeGate.nativeExpTripQueryPermission(rom(r100, ENABLED), true, consent, facts)));
+        assertFalse(open(RealModeGate.nativeExpTripQueryPermission(rom(r100, ENABLED), false, consent, facts)));
+    }
+
     @Test public void featureSemConsentimentoSalvoNega() {
         RealModeGate.LocalPermission grant = permission(NATIVEEXP, ENABLED, NATIVEEXP);
         assertFalse(open(grant));

@@ -27,6 +27,13 @@ public final class RomFeatures {
     public static final int SCHEMA = 1;
     public static final int MAX_BYTES = 16 * 1024;
     public static final String NATIVEEXP_ROM = "7.1-0.9-nativeexp";
+    /** ROM 1.0.0: mesmo patch GOC da nativeexp (rom/overlay100/native). */
+    public static final String NATIVE100_ROM = "7.1-1.0.0-native";
+
+    /** ROMs com o gocsdk nativo aprovado, onde a consulta real da Trip pode ser liberada. */
+    public static boolean isNativeGocRom(String rom) {
+        return NATIVEEXP_ROM.equals(rom) || NATIVE100_ROM.equals(rom);
+    }
 
     public enum Feature {
         /** Linha do tempo por camadas do OBD (GOC, RFCOMM, ELM, ECU, PIDs). Só observa estado já calculado. */
@@ -141,8 +148,8 @@ public final class RomFeatures {
     private static void apply(String rom, String key, Object val, Map<Feature, String> v, List<String> notes) {
         for (Feature f : Feature.values()) {
             if (!f.key.equals(key)) continue;
-            if (f == Feature.RAISE_TRIP_QUERY_REAL && "on".equals(val) && !NATIVEEXP_ROM.equals(rom)) {
-                notes.add(key + ": disponível apenas na ROM " + NATIVEEXP_ROM);
+            if (f == Feature.RAISE_TRIP_QUERY_REAL && "on".equals(val) && !isNativeGocRom(rom)) {
+                notes.add(key + ": disponível apenas nas ROMs " + NATIVEEXP_ROM + " e " + NATIVE100_ROM);
             } else if (val instanceof String && f.accepts((String) val)) v.put(f, (String) val);
             else {
                 v.put(f, "off");   // valor que não entendemos: o recurso fica desligado, não no padrão

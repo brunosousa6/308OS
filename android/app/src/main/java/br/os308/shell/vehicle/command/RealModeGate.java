@@ -36,7 +36,8 @@ public final class RealModeGate {
     /** Entrada pública sem String (fronteira do pacote): o chamador informa se ro.308os.rom é a nativeexp. */
     public static LocalPermission nativeExpTripQueryPermission(RomFeatures rom, boolean propIsNativeExp, BooleanSupplier consent,
             VehicleFacts facts) {
-        return nativeExpTripQueryPermission(rom, propIsNativeExp ? RomFeatures.NATIVEEXP_ROM : null, consent, facts);
+        return nativeExpTripQueryPermission(rom, propIsNativeExp && rom != null && RomFeatures.isNativeGocRom(rom.rom) ? rom.rom : null,
+                consent, facts);
     }
 
     static LocalPermission nativeExpTripQueryPermission(RomFeatures rom, String propRom, BooleanSupplier consent,

@@ -21,7 +21,12 @@ public final class TripQueryConsent {
     public static RealModeGate.LocalPermission nativeExpTripQueryPermission(Context context, VehicleFacts facts) {
         if (context == null) return RealModeGate.DENIED;
         RomInfo rom = RomInfo.get(context);
-        return RealModeGate.nativeExpTripQueryPermission(rom.features, RomFeatures.NATIVEEXP_ROM.equals(rom.propRom), consentSupplier(context), facts);
+        return RealModeGate.nativeExpTripQueryPermission(rom.features, nativeGocPropMatches(rom), consentSupplier(context), facts);
+    }
+
+    /** ro.308os.rom é uma ROM nativa GOC e coincide com o rótulo do arquivo de flags. */
+    static boolean nativeGocPropMatches(RomInfo rom) {
+        return rom != null && rom.features != null && RomFeatures.isNativeGocRom(rom.propRom) && rom.propRom.equals(rom.features.rom);
     }
 
     /** Registra concessão ou revogação após ação explícita do usuário. */
@@ -32,7 +37,7 @@ public final class TripQueryConsent {
     public static RealModeGate.LocalPermission nativeExpTripQueryPermission(RomInfo rom, BooleanSupplier consent,
             VehicleFacts facts) {
         if (rom == null) return RealModeGate.DENIED;
-        return RealModeGate.nativeExpTripQueryPermission(rom.features, RomFeatures.NATIVEEXP_ROM.equals(rom.propRom), consent, facts);
+        return RealModeGate.nativeExpTripQueryPermission(rom.features, nativeGocPropMatches(rom), consent, facts);
     }
 
     private static BooleanSupplier consentSupplier(final Context context) {

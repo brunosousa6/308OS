@@ -36,6 +36,7 @@ def sha(b):
 class P100(NXTmp):
     def setUp(self):
         super().setUp()
+        shutil.copytree(ROOT / "rom/overlay100", self.r / "rom/overlay100")
         for p in (mock.patch.object(G, "ROOT_DIR", str(self.r)), mock.patch.object(stage_09, "ROOT", str(self.r)), mock.patch.object(stage_09, "SIZE", 1)):
             p.start()
             self.addCleanup(p.stop)
@@ -80,6 +81,29 @@ class TestMakeRecipe100(P100):
         self.assertEqual(r["operations"][0]["src"], AA_ARGS)
         self.assertNotIn(str(self.r), json.dumps(r))
         self.assertNotIn("lab_only", r)
+
+    def test_imagem_100_nao_carrega_flags_09(self):
+        r = self.r100()
+        af = [o for o in r["operations"] if o["op"] == "add_file"]
+        self.assertEqual(len(af), 1)
+        self.assertEqual(af[0]["src"], "rom/overlay100/native/308os_rom_features.json")
+        raw = (ROOT / af[0]["src"]).read_bytes()
+        self.assertEqual(af[0]["sha256"], sha(raw))
+        fl = json.loads(raw)
+        self.assertEqual(fl["rom"], "7.1-1.0.0-native")
+        self.assertNotIn(b"0.9", raw)
+        f09 = json.loads((ROOT / "rom/overlay09/nativeexp/308os_rom_features.json").read_bytes())
+        self.assertEqual(fl["features"], f09["features"])                       # so o rotulo muda
+        self.assertNotEqual(af[0]["sha256"], sha((ROOT / "rom/overlay09/nativeexp/308os_rom_features.json").read_bytes()))
+        # recipe com flags 0.9 e recusada no stage
+        d = self.r / "firmware/builds/308os-7.1-1.0.0-native"
+        d.mkdir(parents=True)
+        r09f = copy.deepcopy(r)
+        [o.update(src="rom/overlay09/nativeexp/308os_rom_features.json") for o in r09f["operations"] if o["op"] == "add_file"]
+        (d / "recipe.json").write_text(json.dumps(r09f), encoding="utf-8")
+        with self.assertRaises(SystemExit) as c:
+            stage_09.approved_recipe(str(d), APPROVAL_REL, "1.0")
+        self.assertIn("overlay100", str(c.exception))
 
     def test_guarda_09_padrao_recusa_receita_100(self):
         r = self.r100()

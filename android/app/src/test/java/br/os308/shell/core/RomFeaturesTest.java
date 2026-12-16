@@ -138,6 +138,22 @@ public class RomFeaturesTest {
         assertEquals("pilot", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY));
     }
 
+    /** ROM 1.0.0 (rom/overlay100/native) mantém a consulta real de trip; rótulo desconhecido continua recusado. */
+    @Test public void overlay100MantemConsultaRealDeTripERotuloDesconhecidoRecusa() throws Exception {
+        File file = null;
+        for (String base : new String[]{"../../", "../", ""}) {
+            File candidate = new File(base + "rom/overlay100/native/308os_rom_features.json");
+            if (candidate.isFile()) { file = candidate; break; }
+        }
+        assertNotNull("overlay100 não encontrado", file);
+        RomFeatures f = RomFeatures.parse(Files.readAllBytes(file.toPath()));
+        assertEquals(RomFeatures.NATIVE100_ROM, f.rom);
+        assertEquals("on", f.value(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
+        RomFeatures other = RomFeatures.parse(("{\"schema\":1,\"rom\":\"7.1-0.8-integrado\",\"features\":{\"raise_trip_query_real\":\"on\"}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertFalse(other.enabled(RomFeatures.Feature.RAISE_TRIP_QUERY_REAL));
+    }
+
     @Test public void consultaRaiseSoAceitaOffOuPiloto() {
         RomFeatures on = RomFeatures.parse(("{\"schema\":1,\"rom\":\"7.1-0.6-integrado\",\"features\":{\"raise_trip_query\":\"pilot\"}}")
                 .getBytes(StandardCharsets.UTF_8));

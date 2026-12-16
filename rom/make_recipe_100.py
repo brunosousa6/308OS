@@ -5,7 +5,7 @@ Uso: python rom/make_recipe_100.py --shell-apk <apk dentro do projeto> --out <re
 
 Reusa SEM copiar: o APK e medido/validado por make_recipe_09.recipe (vc>=50, assinante instalado, ARMv7, sem emu), o patch de 30 bytes e os SHAs vem de
 rom/nativeexp_approval.py, a guarda e a da 0.9 com o perfil 1.0 (recipe_guard_09.PROFILES). --out e obrigatorio e nunca sobrescreve.
-O arquivo de flags (add_file) e o da 0.9 nativeexp (rom/overlay09/nativeexp): continua declarando rom=7.1-0.9-nativeexp DENTRO do arquivo de flags (ver RISCO no relatorio).
+Flags (add_file): rom/overlay100/native/308os_rom_features.json (rom=7.1-1.0.0-native); a imagem 1.0 nunca leva as flags 0.9.
 """
 import argparse
 import json
@@ -19,7 +19,19 @@ import recipe_guard_09 as G  # noqa: E402
 import rom100_delta as D  # noqa: E402
 
 PROFILE = "1.0"
+FLAGS_100 = "rom/overlay100/native/308os_rom_features.json"     # espelho do overlay09/nativeexp com rom=7.1-1.0.0-native
 LABEL_09 = G.LABELS["nativeexp"]
+
+
+def _use_flags_100(r):
+    """Troca o add_file de flags 0.9 pelo overlay100 (rom=7.1-1.0.0-native). Recusa CRLF ou rotulo divergente."""
+    raw = open(os.path.join(mr.ROOT, FLAGS_100), "rb").read()
+    if b"\r" in raw or json.loads(raw).get("rom") != D.LABEL_100:
+        raise SystemExit(f"{FLAGS_100}: CRLF ou rotulo diferente de {D.LABEL_100}")
+    ops = [o for o in r["operations"] if o.get("op") == "add_file"]
+    if len(ops) != 1:
+        raise SystemExit("receita 1.0 deve ter exatamente 1 add_file (flags)")
+    ops[0].update({"src": FLAGS_100, "sha256": mr.hashlib.sha256(raw).hexdigest()})
 
 
 def recipe_100(shell_apk, approval_manifest=D.APPROVAL_09):
@@ -31,6 +43,7 @@ def recipe_100(shell_apk, approval_manifest=D.APPROVAL_09):
                    "(gates.json do pacote 1.0.0); build real só com a imagem ORIGINAL ed8562d8… e decisão do arquiteto")
     r["_comment"] = ("ROM 1.0.0 = base NWD original + APK shell 1.0.0 + flags somente leitura + gocsdk_xr829 com a janela de 30 bytes (EXPERIMENTO ARM_EMULATED, "
                      "hardware_field_proven=false). Gerada por rom/make_recipe_100.py; mesma guarda 0.9 com perfil 1.0.")
+    _use_flags_100(r)
     bad = G.guard(r, "build_nativeexp", root=mr.ROOT, approval=approval_manifest, profile=PROFILE) + \
         D.problems_100(r, root=mr.ROOT, approval=approval_manifest)
     if bad:
