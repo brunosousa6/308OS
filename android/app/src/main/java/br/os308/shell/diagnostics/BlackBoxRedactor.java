@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /** Removes common personal and device identifiers before diagnostic export. */
 public final class BlackBoxRedactor {
-    private static final Pattern MAC_COLON = Pattern.compile("(?i)(?<![0-9a-f])(?:[0-9a-f]{2}:){5}([0-9a-f]{2}):([0-9a-f]{2})(?![0-9a-f])");
+    private static final Pattern MAC_COLON = Pattern.compile("(?i)(?<![0-9a-f])(?:[0-9a-f]{2}:){4}([0-9a-f]{2}):([0-9a-f]{2})(?![0-9a-f])");
     private static final Pattern MAC_FLAT = Pattern.compile("(?i)(?<![0-9a-f])[0-9a-f]{12}(?![0-9a-f])");
     private static final Pattern EMAIL = Pattern.compile("(?i)[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}");
     private static final Pattern VIN = Pattern.compile("(?i)(?<![a-z0-9])[a-hj-npr-z0-9]{17}(?![a-z0-9])");
