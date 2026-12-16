@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-15 · **ROM 0.9 (plano) em execução OFFLINE** na branch `feat/rom09-native-integration-bt-audio` · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-16 · **APK 1.0.0-rc1 vc102 pronta (não instalada); imagem ROM 1.0 pendente** · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -29,11 +29,11 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1070 OK, 8 ignorados (BASE frozen-paths `d3d6169`) · Windows · 2026-12-15 (ROM 0.9 nativeexp) |
-| Testes PowerShell (scripts) | 269/269 ✅ · 2026-12-12 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1110 OK, 10 ignorados (BASE frozen-paths `98a5d71`) · Windows · 2026-12-16 (vc102) |
+| Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-16 |
 | Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 |
+| APK | eval debug 123 KB · minSdk 25 · **candidata 1.0.0-rc1 vc102** (`a037cf421536`, commit 98a5d71, não instalada) |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-16 fim de tarde — APK 1.0.0-rc1 vc102 pronta; imagem ROM 1.0 pendente
+- APK **1.0.0-rc1 vc102** `backups/apk/102_launcher_a037cf421536.apk` (sha256 `a037cf421536…d4299bc96f4d159`, commit 98a5d71, versionName 1.0.0-rc1, minSdk 25, armeabi-v7a). Assinante igual ao vc54 instalado; `apk_candidate_check.py` ok. Não instalado.
+- UD-08s (volante): 2 toques intencionais = 2 ações via `WheelGesturePolicy` único (commit 35fe6d9); `wheel_typed_bridge` e `wheelDoubleTapAsTwo` ligadas por padrão, reversíveis.
+- Caminhos congelados: BASE -> 98a5d71 (UD-08t). Testes: Android JVM 2477/0 falhas; Python 1110 OK; scripts PowerShell 264/0.
+- Imagem ROM 1.0 com vc102 ainda NÃO gerada. `build_09.sh` exporta `TMPDIR=/var/tmp`; o build roda sozinho, sem Gradle nem AVD. `.wslconfig` com teto de RAM aguarda autorização do usuário.
+- Pendente de campo: captura WH-22 com carro parado (confirmar se NEXT/PREV repetem ao segurar).
 
 ### 2026-12-16 tarde — ROM 1.0.0-rc1 offline: APK vc101 pronto; imagem bloqueada por memória
 - Cartões T02–T11 feitos por agentes Claude (Sonnet baixo/médio, Haiku baixo), revisados e integrados: BlackBox (bus/incidente/telas), Smart Audio (OFF), ponte tipada do volante na AIDL (OFF), telas Volante/Caixa-preta/Raio-X/Elétrica, pipeline build/stage 1.0 por perfil + `rom/overlay100`.
