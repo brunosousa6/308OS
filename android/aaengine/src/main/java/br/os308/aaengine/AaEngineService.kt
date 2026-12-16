@@ -146,6 +146,9 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
         override fun sendKey(code: Int) = doKey(code)
 
+        override fun sendWheelEvent(keyCode: Int, keyType: Int, monoMs: Long, source: Int, role: Int, provenance: Int, phase: Int, eventId: String?) =
+            doWheel(keyCode, source, role, phase, monoMs, eventId ?: "")
+
         override fun setNightMode(mode: String?) { night = mode == "night"; sendNight() }
 
         override fun connectUsb() {
@@ -725,6 +728,28 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         comm.sendKey(code, false, null, "shell")
     }
 
+    /** T04: admite o evento de volante tipado e o entrega à MESMA política do motor (sem segundo controle remoto). Log sem dado pessoal. */
+    private fun doWheel(keyCode: Int, source: Int, role: Int, phase: Int, monoMs: Long, eventId: String) {
+        val plan = WheelEventAdapter.plan(keyCode, source, role, phase, monoMs, app.settings.wheelDoubleTapAsTwo)
+        if (plan.accepted && suspendMask != 0) {
+            broadcast { it.onWheelEventResult(eventId, WheelEventContract.DECISION_REJECTED, "SUSPENSO") }
+            return
+        }
+        AppLog.i("$TAG: wheel key=${plan.keyCode} src=$source role=$role phase=${plan.effectivePhase} -> ${plan.mode} (${plan.reason})")
+        broadcast { it.onWheelEventResult(eventId, if (plan.accepted) WheelEventContract.DECISION_ACCEPTED else WheelEventContract.DECISION_REJECTED, plan.reason) }
+        val code = plan.keyCode
+        when (plan.mode) {
+            WheelEventAdapter.Mode.REJECT -> Unit
+            WheelEventAdapter.Mode.CLICK -> {
+                if (code == KeyEvent.KEYCODE_VOICE_ASSIST || code == KeyEvent.KEYCODE_SEARCH) { comm.sendToggleVoiceAssistant(); return }
+                comm.sendKey(code, true, plan.downTime, WHEEL_SRC)
+                comm.sendKey(code, false, plan.downTime, WHEEL_SRC)
+            }
+            WheelEventAdapter.Mode.PRESS -> comm.sendKey(code, true, plan.downTime, WHEEL_SRC)
+            WheelEventAdapter.Mode.RELEASE -> comm.sendKey(code, false, null, WHEEL_SRC)
+        }
+    }
+
     private fun sendNight() { comm.send(NightModeEvent(night)) }
 
     // ---- ré / chamada ----------------------------------------------------------------------------------------------------
@@ -746,6 +771,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
 
     private companion object {
         const val TAG = "AaEngineService"
+        const val WHEEL_SRC = "carkey-wheel"   // origem física (respeita "ignorar"/volume local), distinta de "shell"
         const val DIAG_TAG = "308os.aa"
         const val NOTIF_ID = 3081
         const val CHANNEL_ID = "aa_engine"

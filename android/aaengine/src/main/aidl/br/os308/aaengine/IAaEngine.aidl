@@ -72,4 +72,13 @@ interface IAaEngine {
      * antes do connectUsb e a cada (re)ligação ao :aa. oneway.
      */
     oneway void setSurfaceless(int strategy);
+
+    // ---- v7+ (T04, ROM 1.0.0: evento de volante tipado). Método NOVO ao FIM (códigos antigos intactos); PROTOCOL_VERSION NÃO muda. ----
+    /**
+     * Evento de volante tipado (docs/releases/1.0.0/WHEEL_EVENT_CONTRACT.md). Valores = constantes de WheelEventContract:
+     * source (SRC_*), role (ROLE_*), provenance (PROV_*), phase (PHASE_*); keyType -1 = nulo. phase é sempre UNKNOWN para NWD_BROADCAST
+     * (forçado no motor). Só role=AA chega à política existente (KeyDebouncePolicy/MediaKeyRoutingPolicy); não há segundo controle remoto.
+     * Volume OEM continua local (ProjectionKeyPolicy.isLocalKey). oneway.
+     */
+    oneway void sendWheelEvent(int keyCode, int keyType, long monoMs, int source, int role, int provenance, int phase, String eventId);
 }

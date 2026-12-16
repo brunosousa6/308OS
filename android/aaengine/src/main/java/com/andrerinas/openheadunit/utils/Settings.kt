@@ -808,6 +808,12 @@ class Settings(private val context: Context) {
         )
         set(value) { prefs.edit().putInt("media-key-routing", value.value).apply() }
 
+    // 308 OS T04 / WH-22: 2 distinct wheel taps = 2 actions. OFF (default) keeps today's behaviour: two
+    // taps inside the debounce window = 1 action. Pending field capture with the car parked.
+    var wheelDoubleTapAsTwo: Boolean
+        get() = prefs.getBoolean("wheel-double-tap-two", false)
+        set(value) { prefs.edit().putBoolean("wheel-double-tap-two", value).apply() }
+
     // Whether the hardware volume buttons go to the phone through Android Auto instead of changing
     // this head unit's own volume. For a phone that keeps its audio (Audio Sink off, or playing to
     // the car over Bluetooth), where the local volume controls nothing Android Auto plays. Off is

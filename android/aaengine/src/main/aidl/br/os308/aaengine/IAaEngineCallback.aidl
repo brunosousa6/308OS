@@ -31,4 +31,10 @@ oneway interface IAaEngineCallback {
      * desconhecida. Não leva dado de radar/câmera: o protocolo não tem esse evento. Método ao FIM da interface.
      */
     void onNavigationRich(String actionText, int distanceMeters, String road, int maneuverCode, int navStatus, int roundaboutExit);
+
+    /**
+     * T04: resultado da ADMISSÃO de um evento de volante (WheelEventContract.DECISION_*). reason = código curto (sem dado pessoal).
+     * A decisão final de debounce/rota fica na política do motor e só aparece no log. Método ao FIM da interface.
+     */
+    void onWheelEventResult(String eventId, int decision, String reason);
 }
