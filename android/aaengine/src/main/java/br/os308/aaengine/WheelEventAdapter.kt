@@ -36,9 +36,9 @@ object WheelEventContract {
  * MediaKeyRoutingPolicy → KeyDebouncePolicy). Não decide rota nem debounce: só (1) admite/rejeita por role/fase,
  * (2) força phase=UNKNOWN para NWD_BROADCAST (regra 1) e (3) escolhe a identidade do toque.
  *
- * Identidade (regra 2): chave DESLIGADA (padrão) => downTime=null => KeyDebouncePolicy usa a janela de tempo
- * (2 toques rápidos = 1 ação, comportamento atual). Chave LIGADA (WH-22, pendente de campo) => downTime=monoMs,
- * e a política passa a distinguir 2 toques distintos (2 ações); redelivery do MESMO monoMs continua descartado.
+ * Identidade (regra 2, UD-08s): chave LIGADA (padrão) e monoMs>0 => downTime=monoMs, e a política decide por identidade
+ * (2 toques distintos = 2 ações; redelivery do MESMO monoMs é descartado). Chave DESLIGADA => downTime=null => janela de tempo
+ * (2 toques rápidos = 1 ação, comportamento antigo).
  */
 object WheelEventAdapter {
     enum class Mode { CLICK, PRESS, RELEASE, REJECT }

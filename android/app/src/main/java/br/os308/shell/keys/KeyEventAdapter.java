@@ -10,16 +10,18 @@ import br.os308.shell.media.MediaCommandRouter;
  *   <li>classifica a fase por IDENTIDADE (código+tipo): o primeiro evento é FIRST; o seguinte da mesma tecla dentro de
  *       {@link #REPEAT_GAP_MS} é REPEAT; uma segunda entrega do mesmo evento em menos de {@link #DUP_MS} é DUPLICATE (entrega dupla,
  *       não um segundo toque). Não há debounce amplo: dois toques legítimos separados por mais de {@link #DUP_MS} passam;</li>
- *   <li>só encaminha ao roteador se o par (código, tipo) estiver VALIDADO em {@link SteeringKeyMap} (padrão: nenhum). FIRST dispara
- *       a ação de clique; REPEAT só dispara outra se o mapeamento NÃO suprime repetições (padrão: cada evento é um clique, nada é
- *       engolido); com supressão, se houver ação de pressão longa, dispara uma vez por pressão ao passar de {@link #LONG_MS}.</li>
+ *   <li>só encaminha ao roteador se o par (código, tipo) estiver VALIDADO em {@link SteeringKeyMap}. A decisão de agir é de
+ *       {@link WheelGesturePolicy} (UD-08s): duplicata e tecla segurada (a partir do 3º evento) são descartadas; cada toque separado
+ *       por mais de {@link #DUP_MS} age, mesmo a menos de {@link #REPEAT_GAP_MS} (a fase REPEAT é só diagnóstico). Mapeamento com
+ *       pressão longa mantém a semântica antiga (clique no FIRST, longa uma vez por pressão ao passar de {@link #LONG_MS}).</li>
  * </ol>
  * Janelas e a semântica down/up/repetição são INFERIDAS do tempo de chegada: a NWD não publica um campo de fase confirmado
  * ({@code extra_key_type} ainda sem significado verificado). Origem do encaminhamento: STEERING com destino ACTIVE.
  */
 public final class KeyEventAdapter {
     public static final long REPEAT_GAP_MS = 350;
-    public static final long DUP_MS = 20;
+    /** Entrega dupla (UD-08s): vem de {@link WheelGesturePolicy#DUP_MS}, único lugar da constante. */
+    public static final long DUP_MS = WheelGesturePolicy.DUP_MS;
     public static final long LONG_MS = 600;
 
     public interface Forward { MediaCommandRouter.Result send(MediaCommand c); }
@@ -38,6 +40,8 @@ public final class KeyEventAdapter {
     public interface Observer { void onWheel(long nowMs, Integer code, Integer type, KeyEventLog.Record.Phase phase, String fwd); }
 
     private final Observer observer;
+    /** UD-08s: único decisor de gesto (duplicata, toque, tecla segurada). */
+    private final WheelGesturePolicy policy = new WheelGesturePolicy();
 
     public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward) { this(log, map, forward, null); }
 
@@ -58,7 +62,9 @@ public final class KeyEventAdapter {
         String id = c + "/" + t;
         KeyEventLog.Record.Phase phase;
         long since;
-        if (curId != null && curId.equals(id) && nowMs - lastAt >= 0 && nowMs - lastAt < DUP_MS) {
+        WheelGesturePolicy.Decision d = c == null ? WheelGesturePolicy.ACT
+                : policy.decide(nowMs, c, WheelGesturePolicy.kindOfNwd(c), WheelGesturePolicy.Source.NWD_BROADCAST, null);
+        if (d.action == WheelGesturePolicy.Action.DROP_DUPLICATE) {
             phase = KeyEventLog.Record.Phase.DUPLICATE;
             since = nowMs - firstAt;
         } else if (curId != null && curId.equals(id) && nowMs - lastAt >= 0 && nowMs - lastAt <= REPEAT_GAP_MS) {
@@ -75,10 +81,16 @@ public final class KeyEventAdapter {
         }
         String fwd = "-";
         SteeringKeyMap.Mapping m = c == null ? null : map.lookup(c, t);
-        if (m != null && phase != KeyEventLog.Record.Phase.DUPLICATE) {
+        if (m != null && d.action != WheelGesturePolicy.Action.DROP_DUPLICATE) {
             MediaCommand.Action a = null;
-            if (phase == KeyEventLog.Record.Phase.FIRST || !m.suppressRepeats) a = m.click;
-            else if (m.longPress != null && !longFired && since >= LONG_MS) { a = m.longPress; longFired = true; }
+            if (m.longPress != null) {   // pressão longa: semântica antiga (um clique no FIRST, a longa uma vez por pressão)
+                if (phase == KeyEventLog.Record.Phase.FIRST) a = m.click;
+                else if (!longFired && since >= LONG_MS) { a = m.longPress; longFired = true; }
+            } else if (d.act()) {
+                a = m.click;   // UD-08s: cada toque separado por > DUP_MS age; REPEAT_GAP_MS não engole mais o 2º toque
+            } else {
+                fwd = "DROP:" + d.reason;
+            }
             if (a != null) fwd = forward.send(MediaCommand.steering(a)).name() + ":" + a;
         }
         KeyEventLog.Record r = new KeyEventLog.Record(++seq, nowMs, action == null ? "?" : action, text(code), text(type),

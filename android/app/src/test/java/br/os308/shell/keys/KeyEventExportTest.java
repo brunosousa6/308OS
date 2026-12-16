@@ -60,13 +60,16 @@ public class KeyEventExportTest {
         assertTrue(l[2].contains("\"phase\":\"REPEAT\""));
     }
 
-    @Test public void suppressRepeatsDoesNotFireSecondTap() {
+    /** UD-08s (substitui T03a): 2 toques intencionais = 2 ações; a partir do 3º evento seguido (< 260 ms) é tecla segurada. */
+    @Test public void secondTapFiresThirdHeldIsDropped() {
         KeyEventLog log = new KeyEventLog();
         SteeringKeyMap m = new SteeringKeyMap().validated(5, 1, MediaCommand.Action.NEXT, null, true);
         KeyEventAdapter a = new KeyEventAdapter(log, m, fwd);
         a.onEvent(1000, ACT, (byte) 5, (byte) 1, "", "BT");
         a.onEvent(1100, ACT, (byte) 5, (byte) 1, "", "BT");
-        assertEquals(1, sent.size());
+        assertEquals(2, sent.size());
+        a.onEvent(1200, ACT, (byte) 5, (byte) 1, "", "BT");
+        assertEquals(2, sent.size());
     }
 
     @Test public void productionMapForwardsNothing() {

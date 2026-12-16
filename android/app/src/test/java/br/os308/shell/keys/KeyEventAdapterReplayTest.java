@@ -27,9 +27,8 @@ public class KeyEventAdapterReplayTest {
 
     /*
      * Campo 2026-12-15 (ROM 0.9 nativeexp, 308os.keys): o volume (14/2) chega em eventos idênticos a cada 164-241 ms, sem campo
-     * de fase. Pelo tempo, "segurar" e "dois toques rápidos" são indistinguíveis; por isso 5/6/7 suprimem eventos dentro de
-     * REPEAT_GAP_MS (uma pressão segurada não pula várias faixas). "2 toques = 2 ações" abaixo de 350 ms fica PENDENTE de captura
-     * física (10 simples, 10 duplos, 5 segurados de NEXT com o carro parado). Estes testes fixam o comportamento atual.
+     * de fase. UD-08s (2026-12-16, proprietário): 1 toque = 1 ação, 2 toques intencionais = 2 ações. A antiga regra "2 toques
+     * < 350 ms = 1 ação" foi REMOVIDA; WheelGesturePolicy decide (duplicata <= 40 ms; segurar suprime a partir do 3º evento).
      */
     @Test public void tapsBeyondRepeatGapForwardTwice() {
         long start = 1000;
@@ -43,15 +42,21 @@ public class KeyEventAdapterReplayTest {
         }
     }
 
-    @Test public void tapsInsideRepeatGapCountAsOnePressPendingFieldCapture() {
+    @Test public void tapsInsideRepeatGapNowCountAsTwoActions_UD08s() {
         long start = 1000;
         for (int interval : new int[] {100, 150, 180, 200, 300}) {
             sent.clear();
             tap(start, NEXT);
             tap(start + interval, NEXT);
-            assertEquals("intervalo de " + interval + " ms", Collections.singletonList(MediaCommand.Action.NEXT), sent);
+            assertEquals("intervalo de " + interval + " ms",
+                    Arrays.asList(MediaCommand.Action.NEXT, MediaCommand.Action.NEXT), sent);
             start += 2000;
         }
+    }
+
+    @Test public void holdingNextForwardsAtMostTwo_UD08s() {
+        for (int i = 0; i < 8; i++) tap(1000 + i * 200L, NEXT);
+        assertEquals(Arrays.asList(MediaCommand.Action.NEXT, MediaCommand.Action.NEXT), sent);
     }
 
     @Test public void fortySeparatedDoublePressesForwardEightyActions() {

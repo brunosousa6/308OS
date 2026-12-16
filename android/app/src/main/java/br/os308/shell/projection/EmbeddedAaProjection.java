@@ -67,8 +67,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
     /** Constantes do contrato do volante (espelham br.os308.aaengine.WheelEventContract; evita carregar Kotlin no Shell). */
     static final int WHEEL_SRC_NWD_BROADCAST = 0, WHEEL_ROLE_AA = 0, WHEEL_PROV_FIELD = 0, WHEEL_PHASE_UNKNOWN = 0, WHEEL_KEYTYPE_STEERING = 2;
 
-    /** Chave {@code wheel_typed_bridge} (padrão false): teclas do VOLANTE ao AA vão pelo evento tipado em vez de sendKey. */
-    private volatile boolean wheelTypedBridge;
+    /** Chave {@code wheel_typed_bridge} (padrão TRUE desde UD-08s): teclas do VOLANTE ao AA vão pelo evento tipado em vez de sendKey
+     * (nunca os dois). Motor sem suporte cai no padrão de {@link Engine#sendWheelEvent}, que é sendKey. */
+    private volatile boolean wheelTypedBridge = true;
     private final java.util.concurrent.atomic.AtomicLong wheelSeq = new java.util.concurrent.atomic.AtomicLong();
 
     public void setWheelTypedBridge(boolean on) { wheelTypedBridge = on; }
@@ -667,7 +668,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
             if (wheelTypedBridge && c.origin == MediaCommand.Origin.STEERING) {
                 // substitui (não duplica) o envio antigo; a rota (inclusive a regra vc53 de A2DP) já foi decidida pelo roteador.
                 // O fluxo NWD não tem fase: UNKNOWN. Proveniência FIELD = tecla real do receiver da central.
-                engine.sendWheelEvent(code, WHEEL_KEYTYPE_STEERING, timing.now(), WHEEL_SRC_NWD_BROADCAST, WHEEL_ROLE_AA,
+                // UD-08s: identidade única por gesto (eventId + monoMs > 0) => o motor decide por identidade, não pela janela de 600 ms.
+                engine.sendWheelEvent(code, WHEEL_KEYTYPE_STEERING, Math.max(1L, timing.now()), WHEEL_SRC_NWD_BROADCAST, WHEEL_ROLE_AA,
                         WHEEL_PROV_FIELD, WHEEL_PHASE_UNKNOWN, "w" + wheelSeq.incrementAndGet());
                 return true;
             }

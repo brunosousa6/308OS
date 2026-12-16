@@ -808,10 +808,10 @@ class Settings(private val context: Context) {
         )
         set(value) { prefs.edit().putInt("media-key-routing", value.value).apply() }
 
-    // 308 OS T04 / WH-22: 2 distinct wheel taps = 2 actions. OFF (default) keeps today's behaviour: two
-    // taps inside the debounce window = 1 action. Pending field capture with the car parked.
+    // 308 OS T04 / UD-08s: 2 distinct wheel taps = 2 actions. ON (default since 2026-12-16): the Shell sends a unique
+    // identity per gesture and KeyDebouncePolicy decides by identity. OFF = old time window (2 quick taps = 1 action).
     var wheelDoubleTapAsTwo: Boolean
-        get() = prefs.getBoolean("wheel-double-tap-two", false)
+        get() = prefs.getBoolean("wheel-double-tap-two", true)
         set(value) { prefs.edit().putBoolean("wheel-double-tap-two", value).apply() }
 
     // Whether the hardware volume buttons go to the phone through Android Auto instead of changing

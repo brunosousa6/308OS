@@ -36,3 +36,4 @@ CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/
 | UD-08p | 2026-12-16 | BASE dos caminhos congelados -> 8eaa4f5 (ROM 1.0.0: AIDL aaengine por acréscimo + ligações inertes) | aceita |
 | UD-08q | 2026-12-16 | BASE dos caminhos congelados -> a672a22 (bump 1.0.0-rc1 vc100) | aceita |
 | UD-08r | 2026-12-16 | BASE dos caminhos congelados -> ab90ff1 (1.0.0-rc1 vc101; rótulo 7.1-1.0.0-native aceito) | aceita |
+| UD-08s | 2026-12-16 | Volante: 2 toques intencionais = 2 ações (decisão do proprietário), WheelGesturePolicy único; duplicata por identidade/40 ms; segurar faixa pula no máx. 2; ponte tipada e wheelDoubleTapAsTwo ligadas por padrão | aceita |

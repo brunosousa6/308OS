@@ -11,6 +11,8 @@
 # A op replace_system_binary (variante native) NUNCA é aplicada aqui: INJECT_ENABLE_REPLACE_BINARY é desligada abaixo e o inject.sh sai com exit 3
 # até existir ADR que autorize escrita de binário de sistema. Só a variante nativeexp (opção explícita acima, manifesto validado) a aplica, na CÓPIA da imagem.
 set -euo pipefail
+# RAM: no WSL /tmp é tmpfs (RAM do VM). Temporários do inject/fsck vão para disco (/var/tmp), como o CONTENT_TMPDIR do check_images.
+export TMPDIR="${TMPDIR:-/var/tmp}"
 # o ambiente do chamador nunca muda o destino, a medição do APK, o modo seco nem liga a op de binário (P2-5)
 unset INJECT_OUT_ROOT INJECT_APK_MEASURE DRY_RUN INJECT_ENABLE_REPLACE_BINARY INJECT_OPTIONAL
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

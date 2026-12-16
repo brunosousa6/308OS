@@ -81,8 +81,12 @@ public class WheelTypedBridgeTest {
         router.setPolicy(c -> MediaSourcePolicy.resolveSteering(c.action, NwdMediaDecode.Call.NONE, false, false, a2dp, true, false));
     }
 
-    @Test public void defaultOff_usesLegacySendKey() {
+    /** UD-08s: padrão passou a LIGADO; DESLIGADO explícito mantém o sendKey (nunca os dois caminhos). */
+    @Test public void defaultOn_UD08s() { assertTrue(p.wheelTypedBridge()); }
+
+    @Test public void explicitOff_usesLegacySendKey() {
         policy(NwdMediaDecode.A2dp.DISCONNECTED);
+        p.setWheelTypedBridge(false);
         assertFalse(p.wheelTypedBridge());
         assertEquals(MediaCommandRouter.Result.DELIVERED, router.dispatch(MediaCommand.steering(MediaCommand.Action.NEXT)));
         assertEquals(1, eng.keys.size());

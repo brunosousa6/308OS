@@ -53,3 +53,10 @@ Fechamento item a item em `BACKLOG_FECHAMENTO.csv` (101 itens): CONFIRMADO_CODIG
 
 ## Disco / Drive
 Lote 1 (ROM 0.9 compat) confirmado na API do Drive (tamanhos) e por hash. Lote 2 (91 APKs antigos): hash conferido no `G:`; na API, só parte dos arquivos foi vista (paginação). O cache do Drive guarda os arquivos até o envio terminar.
+
+## Continuidade pós-RC1 (2026-12-16)
+- **Executores:** o prompt de continuidade pede para retomar o Codex, salvo determinação posterior. Existe uma: em 2026-12-16 o proprietário revogou o Codex ("use agentes do claude mesmo, só faça uma paridade de esforço e modelos"). Valem só agentes Claude: luna → Haiku com esforço baixo; sol → Sonnet com esforço baixo ou médio; crítico → Opus, na sessão principal.
+- **Causa da falta de memória no build vc101:** o inject terminou (exit=0) e o processo morreu no `check_images`. No WSL, `/tmp` é tmpfs, ou seja RAM: 3,8 GB de um VM de 7,9 GB com 2 GB de swap. O `rdump` da árvore e o cache de páginas inflaram o VM com o host em 2,6 GB livres. Não há `.wslconfig`, e portanto nenhum teto de memória. Os hashes são lidos em blocos de 1 MiB e não carregam a imagem na RAM.
+- **Correções da causa:** `build_09.sh` exporta `TMPDIR=/var/tmp` (disco). O build roda sozinho, sem Gradle nem AVD ao mesmo tempo.
+- **Pendente de autorização:** criar um `.wslconfig` com teto de memória, swap e liberação automática de memória é mudança de configuração global, e CLAUDE.md regra 6 exige autorização para isso.
+- **Próxima candidata:** vc102, com as correções desta rodada. A vc100 e a vc101 não serão reaproveitadas.

@@ -722,7 +722,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
     }
 
-    /** Pref (padrão false): teclas do volante ao AA vão pelo evento tipado do motor (substitui o sendKey antigo). */
+    /** Pref (padrão true, UD-08s): teclas do volante ao AA vão pelo evento tipado do motor (substitui o sendKey antigo). */
     static final String PREF_WHEEL_TYPED_BRIDGE = "wheel_typed_bridge";
     private br.os308.shell.audio.SmartVolumeController smartVolume;
     private boolean hubAcquired;
@@ -769,7 +769,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         MediaHub.get(this).start();
         br.os308.shell.media.BtAutoReconnect.get().start(MediaHub.get(this).control(), new br.os308.shell.media.BtDevicePrefs(prefs));   // idempotente
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
-        if (aa != null) { aa.setEvents(aaEvents); aaWatched = aa; aa.addListener(aaSessionWatch); aa.setWheelTypedBridge(prefs.getBool(PREF_WHEEL_TYPED_BRIDGE, false)); }
+        if (aa != null) { aa.setEvents(aaEvents); aaWatched = aa; aa.addListener(aaSessionWatch); aa.setWheelTypedBridge(prefs.getBool(PREF_WHEEL_TYPED_BRIDGE, true)); }
         if (smartVolume != null) smartVolume.refresh();   // lê smart_volume_mode (padrão OFF => sem tick)
         prefs.applyAaMode();
         UsbPresence.get(this).attach(aaUsb);   // entrega já o modo atual; só reage a plug novo

@@ -28,7 +28,7 @@ public final class DiagFormat {
 
     // ---- Volante ----
     public static String bridgeState(boolean on) {
-        return on ? "wheel_typed_bridge: LIGADA (evento tipado ao AA)" : "wheel_typed_bridge: DESLIGADA (padrão: sendKey)";
+        return on ? "wheel_typed_bridge: LIGADA (evento tipado ao AA)" : "wheel_typed_bridge: DESLIGADA (sendKey)";
     }
 
     public static String route(String forwarded) {

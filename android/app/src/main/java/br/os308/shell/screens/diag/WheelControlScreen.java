@@ -20,7 +20,7 @@ public final class WheelControlScreen extends DiagReadScreen {
 
     @Override protected String render(VehicleSnapshot s) {
         StringBuilder b = new StringBuilder();
-        b.append(DiagFormat.bridgeState(host.prefs().getBool("wheel_typed_bridge", false))).append('\n');
+        b.append(DiagFormat.bridgeState(host.prefs().getBool("wheel_typed_bridge", true))).append('\n');
         b.append(DiagFormat.WHEEL_TWO_TAPS_NOTE).append("\n\n");
         KeyEventLog log = KeyEventReceiver.log();
         if (log == null) return b.append("Sem registro: receptor de teclas não iniciado.").toString();
