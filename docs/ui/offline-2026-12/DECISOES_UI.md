@@ -35,3 +35,4 @@ CAN, OBD, MCU, Binder NWD, `:aaengine`, `:audiodsp`, `:nwdsim`, `AaSurfaceView`/
 | UD-08o | 2026-12-15 | BASE dos caminhos congelados -> d190daa (vc54: CarInfo v26.10.30A com mEngineOil) | aceita |
 | UD-08p | 2026-12-16 | BASE dos caminhos congelados -> 8eaa4f5 (ROM 1.0.0: AIDL aaengine por acréscimo + ligações inertes) | aceita |
 | UD-08q | 2026-12-16 | BASE dos caminhos congelados -> a672a22 (bump 1.0.0-rc1 vc100) | aceita |
+| UD-08r | 2026-12-16 | BASE dos caminhos congelados -> ab90ff1 (1.0.0-rc1 vc101; rótulo 7.1-1.0.0-native aceito) | aceita |
