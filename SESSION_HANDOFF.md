@@ -1,3 +1,8 @@
+## 2026-12-16 madrugada · REV03 corretivo em andamento (LER PRIMEIRO)
+- Método: Claude divide em cartões, Codex (`cards/run_card.sh`) ou agy (`cards/run_agy.sh`) executam, Claude audita/testa/commita. Sem agentes Claude.
+- Feito: cartões C01–C11c, C13, C14a, C17, C18 (ver STATUS). Commits 96ce057, 05aae93.
+- Bloqueio: Codex sem créditos; agy cota (reset ~142 h). Próximos cartões prontos: C14b, C15 (parcial em `cards/wip/C15_partial.patch`), C19 (parcial `cards/wip/C19_partial.patch`), C12; a escrever: C16 UX, C20 mitigação HFP/OBD, matriz, APK vc103, ROM, pendrive novo em `D:` (conferir conteúdo antes).
+
 ## 2026-12-16 noite · ROM 1.0 vc102 no staging (LER PRIMEIRO)
 - Imagem ROM 1.0 vc102 gerada: `firmware/builds/308os-7.1-1.0.0-native/system_308os-7.1-1.0.0-native.img`, sha256 `9ac702fc0d449f2ee26c26a7fe85aa0c840a2c11561b4c26b92ad7666926ad5f`. APROVAVEL=SIM. NÃO instalada.
 - Pasta de staging: `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE` (6 arquivos conferem; 1_TESTE, 2_INSTALAR, 3_RESTAURAR).

@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-16 madrugada — REV03 corretivo: onda Codex (96ce057, 05aae93)
+- Feito e auditado (cartões em `docs/releases/1.0.0/cards/`): CI do `test_rom100_delta` sem firmware local (QA-11); volante WheelEvent/Normalizer/GestureInterpreter/RouteCoordinator/ProfileStore/LearnSession ligados ao fluxo real com latência vc102 preservada; BlackBox persistente (10/30 MiB, 10 incidentes, `.part`+sha256, recuperação no boot) e IncidentManager 5 min/60 s; Smart Audio com atuador real (volume mestre NWD, ADR-022) e malha do aaengine desligada quando o Shell é dono; Raio-X completo (timeline, filtros, CSV/JSON, abas Calibração e Trip A); 308 Audio "Personalizado"; histórico elétrico por ciclo.
+- Pesquisa: botão do computador de bordo = tecla interna 56 → NWD faz `startActivity` de `com.nwd.can.setting` (não interceptável; solução = retorno no Shell, cartão C12); queda HFP → `gocsdk` filho sai e o supervisor recria (36,8 s sem OBD; dual-pass não cobre); "3, 6 e 14" da Trip A = 3 km · 6,13 km/L · 14 km/h (decodificador correto, painel em km/L); `0x33` traz consumo instantâneo e autonomia OEM.
+- Testes: JVM 2682/0 falhas; Python 1111 (2 guardas ajustadas: ADR-022 e BASE congelado → 96ce057).
+- Parado: créditos do Codex e cota do Antigravity esgotados. Parciais salvos em `cards/wip/` (C15 BlackBox UI/gatilhos, C19 0x33). Faltam: C14b (tela do volante), C15, C19, C12 (retorno do computador de bordo), C16 (alertas OBD/BT, aberturas, temas), mitigação HFP no app, matriz, APK/ROM e pendrive `D:`.
+
 ### 2026-12-16 noite — ROM 1.0 vc102 gerada e no staging (não instalada)
 - Imagem `firmware/builds/308os-7.1-1.0.0-native/system_308os-7.1-1.0.0-native.img`, sha256 `9ac702fc0d449f2ee26c26a7fe85aa0c840a2c11561b4c26b92ad7666926ad5f`, gocsdk `13d8414120ec`, base original `ed8562d8…`. APROVAVEL=SIM; e2fsck limpo; allowlist/content OK. Log `diagnostics/build100_vc102.log`.
 - Staging `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE`: 6 arquivos conferem. Zips: 1_TESTE_nao_grava_1.0.0 (`0f546488…70be3`), 2_INSTALAR_rom_1.0.0 (`cd16486b…15563`), 3_RESTAURAR_original (`ee28bc60…e9c82`).
