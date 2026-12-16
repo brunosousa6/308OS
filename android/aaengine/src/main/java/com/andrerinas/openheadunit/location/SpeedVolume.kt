@@ -1,12 +1,18 @@
 package com.andrerinas.openheadunit.location
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.location.Location
 import android.media.AudioManager
+import android.net.Uri
+import android.os.Bundle
 import android.view.KeyEvent
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.utils.AppLog
+import br.os308.aaengine.SpeedVolumeOwnership
 
 /**
  * Applies [SpeedVolumePolicy] to the live session: one volume step per GPS fix toward the target,
@@ -18,6 +24,8 @@ import com.andrerinas.openheadunit.utils.AppLog
  */
 class SpeedVolume(private val context: Context) {
     private val component by lazy { App.provide(context) }
+    private val ownership by lazy { SpeedVolumeOwnerProvider.ownership(context) }
+    private var generation = 0L
 
     /** Steps currently added on top of the driver's own level. */
     private var steps = 0
@@ -26,6 +34,13 @@ class SpeedVolume(private val context: Context) {
     private var onPhone = false
 
     fun onFix(location: Location) {
+        ownership.runIfAaOwns { current ->
+            syncGeneration(current)
+            applyFix(location)
+        }
+    }
+
+    private fun applyFix(location: Location) {
         if (!location.hasSpeed()) return
         val settings = component.settings
         val speedKmh = location.speed * 3.6f
@@ -43,8 +58,17 @@ class SpeedVolume(private val context: Context) {
      * already gone - but a session normally ends parked, where they have come off already.
      */
     fun reset() {
-        if (!onPhone) repeat(steps) { step(raise = false) }
-        steps = 0
+        ownership.runIfAaOwns { current ->
+            syncGeneration(current)
+            if (!onPhone) repeat(steps) { step(raise = false) }
+            steps = 0
+        }
+    }
+
+    private fun syncGeneration(current: Long) {
+        // Na retomada, o nível corrente já é a base. Compensação antiga do AA não é reaplicada.
+        if (generation != current) steps = 0
+        generation = current
     }
 
     /** One volume step; false when it could not be applied, so it is not counted. */
@@ -72,6 +96,62 @@ class SpeedVolume(private val context: Context) {
             // A user-picked notification or ring stream can refuse under Do Not Disturb.
             AppLog.w("SpeedVolume: stream $stream refused the volume step: ${e.message}")
             false
+        }
+    }
+}
+
+/** IPC privado no processo :aa. A confirmação só sai depois de qualquer ajuste em andamento. */
+class SpeedVolumeOwnerProvider : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != SET_OWNER || extras == null) return null
+        ownership(requireNotNull(context)).setShellOwner(extras.getBoolean(SHELL_OWNER))
+        return Bundle()
+    }
+
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+                       selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?,
+                        selectionArgs: Array<out String>?) = 0
+
+    companion object {
+        private const val SET_OWNER = "setOwner"
+        private const val SHELL_OWNER = "shellOwner"
+        private var gate: SpeedVolumeOwnership? = null
+        private var sentOwner = false
+
+        @Synchronized
+        internal fun ownership(context: Context): SpeedVolumeOwnership {
+            // Após recriação de :aa, inicia com o modo persistido antes de receber outro fix.
+            return gate ?: SpeedVolumeOwnership(
+                when (context.getSharedPreferences("os308", Context.MODE_PRIVATE)
+                    .getString("smart_volume_mode", "OFF")?.trim()?.uppercase(java.util.Locale.ROOT)) {
+                    "LOW", "HIGH" -> true
+                    else -> false
+                }
+            ).also { gate = it }
+        }
+
+        /** O Shell só ajusta volume depois de o AA confirmar que está efetivamente OFF. */
+        @JvmStatic
+        fun requestShellOwner(context: Context, owns: Boolean): Boolean {
+            if (!owns && !sentOwner) return true
+            // Se o IPC de aquisição falhar após ser entregue, ainda tentamos liberar na volta a OFF.
+            if (owns) sentOwner = true
+            val uri = Uri.parse("content://${context.packageName}.speed-volume-owner")
+            val extras = Bundle().apply { putBoolean(SHELL_OWNER, owns) }
+            val confirmed = try {
+                context.contentResolver.call(uri, SET_OWNER, null, extras) != null
+            } catch (e: RuntimeException) {
+                AppLog.w("SpeedVolume: posse do Shell não confirmada: ${e.javaClass.simpleName}")
+                false
+            }
+            if (confirmed) sentOwner = owns
+            return confirmed
         }
     }
 }

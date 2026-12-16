@@ -113,6 +113,7 @@ public final class Audio308Pane {
     private TextView sourceText, blockChip, restoreBtn, tabNative, tabDsp, statusText, footChain, footSeals;
     private TextView loudBtn, heavyText, heavyMinus, heavyPlus, centerBtn, bbValue, bbState, hpfBtn, abBtn, noteText;
     private final TextView[] presetBtn = new TextView[Audio308Presets.NAMES.length];
+    private String activePreset = null;
     private TextView saveBtn, confirmBtn, undoBtn;
     private final FaderView[] faders = new FaderView[2];       // 0 = graves, 1 = agudos
     private final TextView[] faderVal = new TextView[2];
@@ -571,7 +572,12 @@ public final class Audio308Pane {
         abBtn.setAlpha(bb.enabled ? 1f : 0.5f);
         bbValue.setAlpha(bb.enabled ? 1f : 0.5f);
         float pa = blocked && !bb.enabled ? 0.5f : 1f;       // preset sem nativo nem DSP liberados não faz nada agora
-        for (int i = 0; i < presetBtn.length; i++) presetBtn[i].setAlpha(i == 0 && profileVersion == 0 ? 0.5f : pa);
+        for (int i = 0; i < presetBtn.length; i++) {
+            boolean selected = Audio308Presets.NAMES[i].equals(activePreset);
+            presetBtn[i].setSelected(selected);
+            prim(presetBtn[i], selected);
+            presetBtn[i].setAlpha(i == 0 && profileVersion == 0 ? 0.5f : pa);
+        }
         undoBtn.setAlpha((undoNative != null || undoDsp != null) && !undoing ? 1f : 0.5f);
         if (noteActive != activeRead || noteRecorded != recordedNative) {      // só recompõe o texto quando a leitura mudou (nada por quadro)
             noteActive = activeRead;
@@ -636,7 +642,16 @@ public final class Audio308Pane {
                 FaderView fv = new FaderView(ui.ctx(), ui.p, toneMax, vals[i] == null ? EqSceneCenter() : vals[i].intValue(), true);
                 fv.setListener(new FaderView.Listener() {
                     @Override public void onMove(int v) { paintFaderText(); }
-                    @Override public void onRelease(int v) { paintFaderText(); trySend(k == 0 ? Id.BASS : Id.TREBLE, types[k], v); }
+                    @Override public void onRelease(int v) {
+                        paintFaderText();
+                        if (!trySend(k == 0 ? Id.BASS : Id.TREBLE, types[k], v)) return;
+                        String previousPreset = activePreset;
+                        activePreset = Audio308ViewModel.presetAfterManualEdit(activePreset);
+                        if (ParamEdit.CUSTOM.equals(activePreset) && !ParamEdit.CUSTOM.equals(previousPreset)) {
+                            say("Personalizado: preset " + previousPreset + " preservado; toque nele para voltar");
+                            paint();
+                        }
+                    }
                 });
                 faders[i] = fv;
                 col.addView(fv, Ui.vweight(1));
@@ -825,6 +840,7 @@ public final class Audio308Pane {
             if (id != null) trySend(id, s[0], s[1]);
         }
         if (p.dsp != null) dsp.save(p.dsp);
+        activePreset = name;
         // a UI acompanha o pedido; "valor refletido" só vem da leitura de volta
         for (int[] s : p.nativeSends) {
             if (s[0] == 2 && faders[0] != null) faders[0].setValue(s[1]);

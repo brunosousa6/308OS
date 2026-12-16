@@ -1,0 +1,17 @@
+REGRAS FIXAS (todo cartão):
+- Repositório C:\308OS. Responda e comente em pt-BR.
+- Altere SOMENTE os arquivos listados em "Arquivos". Não crie outros, salvo os listados.
+- Proibido: git add/commit/push, adb, gradle, rede, apagar arquivos não listados, mudar constantes de hash.
+- Android: Java 8, API 25, sem libs novas. Testes JVM em android/app/src/test/java (JUnit 4).
+- Não invente protocolos NWD/MCU/CAN. Simulado nunca é real.
+- Ao fim, responda só: arquivos alterados, o que fez (5 linhas), pendências.
+
+CARTÃO C13 — Raio-X da viagem: tela completa (domínios 18/22, UX/04)
+Leia: docs/esteira/308OS_ROM_1_0_0_REV02_GIT_SYNC_CLAUDE_CODEX_20261215/308OS_ROM_1_0_0_MASTER_20261215/UX/04_RAIO_X_CARRO.md, docs/esteira/308OS_ROM_1_0_0_REV02_GIT_SYNC_CLAUDE_CODEX_20261215/308OS_ROM_1_0_0_MASTER_20261215/DOMINIOS/22_RAIO_X_DA_VIAGEM.md e 18_TRIP_A_CALIBRACAO.md, android/app/src/main/java/br/os308/shell/vehicle/TripXrayModel.java (pronto; não reescreva), android/app/src/main/java/br/os308/shell/screens/diag/TripXrayScreen.java (atual, só lista), android/app/src/main/java/br/os308/shell/screens/TripScreen.java (Viagens), android/app/src/main/java/br/os308/shell/screens/TripBarChart.java e TripCostChart.java (estilo de gráfico existente), android/app/src/main/java/br/os308/shell/screens/TripAbScreen.java, android/app/src/main/java/br/os308/shell/screens/CalibrationPanel.java, android/app/src/main/java/br/os308/shell/vehicle/CalibrationLedger.java, e o tema/cores usados por TripScreen.
+Regras de UI: Views nativas (sem libs), API 25, 1024x600 mdpi, alvos >= 48dp, textos não cortados (ellipsize só em rótulos secundários), tema escuro e claro via as cores do tema existente, sem mudar Home/Cockpit.
+Fazer:
+1. android/app/src/main/java/br/os308/shell/screens/diag/TripXrayTimelineView.java: timeline horizontal por distância (alternar para tempo), barras coloridas por Tipo (PARTIDA, URBANO, ESTRADA, MARCHA_LENTA, SEM_SINAL hachurado), altura = L/100; toque seleciona trecho (callback); destaque dos 3 maiores consumos.
+2. Reescrever android/app/src/main/java/br/os308/shell/screens/diag/TripXrayScreen.java: cabeçalho com resumo automático; KPIs (distância, consumo, custo, tempo parado, delta semanal); timeline; chips de filtro por tipo; painel de detalhe do trecho selecionado (horário, km, L/100, origem do dado e qualidade); barra de cobertura OEM/estimado/sem sinal com legenda; botões Exportar CSV e Exportar JSON (gravar em getExternalFilesDir("exports")/xray-<id>.csv|json e mostrar caminho); aba "Calibração" com histórico das janelas do CalibrationLedger e aba "Trip A" reaproveitando o conteúdo/modelo de TripAbScreen (não duplique lógica — instancie/reuse).
+3. Em android/app/src/main/java/br/os308/shell/screens/TripScreen.java: entrada "Raio-X" por viagem (botão no item/cabeçalho) que abre a TripXrayScreen da viagem selecionada, usando o mesmo mecanismo de navegação já usado para abrir outras telas.
+4. Teste JVM android/app/src/test/java/br/os308/shell/screens/diag/TripXrayScreenLogicTest.java para a lógica não visual que você extrair (filtro, seleção, nome do arquivo de exportação).
+Arquivos: android/app/src/main/java/br/os308/shell/screens/diag/TripXrayTimelineView.java, android/app/src/main/java/br/os308/shell/screens/diag/TripXrayScreen.java, android/app/src/main/java/br/os308/shell/screens/TripScreen.java, android/app/src/test/java/br/os308/shell/screens/diag/TripXrayScreenLogicTest.java

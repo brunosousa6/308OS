@@ -1,0 +1,162 @@
+diff --git a/android/app/src/main/java/br/os308/shell/screens/BordoScreen.java b/android/app/src/main/java/br/os308/shell/screens/BordoScreen.java
+index c3bdf71..199543f 100644
+--- a/android/app/src/main/java/br/os308/shell/screens/BordoScreen.java
++++ b/android/app/src/main/java/br/os308/shell/screens/BordoScreen.java
+@@ -180,7 +180,7 @@ public final class BordoScreen extends Screen {
+         BoardModel model = BoardFeed.get().model();
+         boolean sim = false;
+         for (int i = 0; i < TILES.length; i++) {
+-            BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeBest() : model.reading(TILES[i]);   // original ou estimada (rótulo mostra a origem)
++            BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeCard() : model.reading(TILES[i]);
+             if (TILES[i] == BoardModel.Metric.OUTSIDE) {   // sem leitura: esconde o cartão (o do motor ocupa a linha toda)
+                 int vis = r.state == BoardModel.State.MISSING ? 0 : 1;
+                 if (vis != outsideShown) {
+@@ -192,7 +192,7 @@ public final class BordoScreen extends Screen {
+             sim |= r.isSimulated();
+         }
+         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);
+-        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.reading(BoardModel.Metric.INST);
++        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.instantCard();
+         avgHint = avg.state == BoardModel.State.MISSING && BoardFeed.displacementL(host.prefs()) == null;
+         sim |= sp.isSimulated() || rpm.isSimulated() || avg.isSimulated() || inst.isSimulated();
+         gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
+diff --git a/android/app/src/main/java/br/os308/shell/screens/TripAbScreen.java b/android/app/src/main/java/br/os308/shell/screens/TripAbScreen.java
+index ff79cc1..6cf85e5 100644
+--- a/android/app/src/main/java/br/os308/shell/screens/TripAbScreen.java
++++ b/android/app/src/main/java/br/os308/shell/screens/TripAbScreen.java
+@@ -105,8 +105,12 @@ public final class TripAbScreen extends Screen {
+         for (int i = 0; i < items.length; i++) {
+             RaiseTrip.Item item = items[i];
+             boolean old = RaiseNote.isOld(item);
+-            Ui.setTextIfChanged(values[i], item.display());
+-            Ui.setTextIfChanged(units[i], item.unitKnown ? item.unitText() : "");
++            boolean dual = !tripB && i == 1 && item.fd && item.value != null;
++            Ui.setTextIfChanged(values[i], dual ? BoardModel.formatDec(item.value, 2) : item.display());
++            String unit = item.unitKnown ? item.unitText() : "";
++            if (dual) unit += "\n" + BoardModel.formatDec(item.raw, 1) + " L/100 km";
++            units[i].setTextSize(dual ? 16 : 20);
++            Ui.setTextIfChanged(units[i], unit);
+             values[i].setTextColor(item.state == BoardModel.State.LIVE ? ui.p.text : old || item.simulated ? ui.p.warn : ui.p.textDim);
+             Ui.setTextIfChanged(details[i], RaiseNote.itemLabel(item));
+             details[i].setTextColor(item.simulated || old || item.experimental ? ui.p.warn : ui.p.textDim);
+diff --git a/android/app/src/main/java/br/os308/shell/vehicle/BoardModel.java b/android/app/src/main/java/br/os308/shell/vehicle/BoardModel.java
+index 9cebd4e..dde9fac 100644
+--- a/android/app/src/main/java/br/os308/shell/vehicle/BoardModel.java
++++ b/android/app/src/main/java/br/os308/shell/vehicle/BoardModel.java
+@@ -89,7 +89,7 @@ public final class BoardModel {
+     public enum Origin {
+         CAN("CAN"), OBD("OBD-II"), ESTIMATED("Estimado"), SIMULATED("SIMULADO"), NONE("—"),
+         /** Computador de bordo ORIGINAL da caixa Raise (quadros 2E 33/34/35), só como leitura VALIDADA (ver {@link RaiseTrip}). */
+-        RAISE(RaiseTrip.ORIGIN);
++        RAISE(RaiseTrip.ORIGIN), OEM("OEM");
+         public final String label;
+         Origin(String label) { this.label = label; }
+     }
+@@ -259,6 +259,8 @@ public final class BoardModel {
+     private final TripRecorder recorder = new TripRecorder();
+     private NwdTripStore raiseStore;
+     private RaiseTrip raise = RaiseTrip.compute(null, new RaiseTrip.Cfg(false, RaiseTrip.Unit.UNKNOWN), 0);
++    private static final long OEM_CARD_MAX_AGE_MS = 5_000;
++    private Reading instantFallback = missing(Metric.INST, null, "sem dado");
+     private Double odoKm;
+     private long odoAtMs = -1;
+     private final Held[] held = new Held[Metric.values().length];
+@@ -407,6 +409,7 @@ public final class BoardModel {
+ 
+         // 3) estimativas onde a regra permite, só para o que ficou sem leitura direta
+         r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
++        instantFallback = r[Metric.INST.ordinal()];
+         r[Metric.AVG.ordinal()] = estimateAvg(r[Metric.AVG.ordinal()], nowMs);
+         r[Metric.TRIP.ordinal()] = estimateTrip(r[Metric.TRIP.ordinal()], nowMs);
+         promoteRaise(r, speedLive, nowMs);
+@@ -742,6 +745,23 @@ public final class BoardModel {
+     /** Autonomia ESTIMADA pelo 308 OS ({@code autonomy_estimated}). */
+     public Reading autonomyEstimated() { return reading(Metric.RANGE_EST); }
+ 
++    /** Instantâneo para o cartão Bordo, em km/L. */
++    public Reading instantCard() { return oemCard(Metric.INST, instantFallback); }
++
++    /** Autonomia para o cartão Bordo, em km. */
++    public Reading rangeCard() { return oemCard(Metric.RANGE, autonomyEstimated()); }
++
++    private Reading oemCard(Metric metric, Reading fallback) {
++        NwdTripStore.Stamped sample = raiseStore == null ? null : raiseStore.latest(NwdTripFrame.INSTANT);
++        if (sample == null || sample.simulated || sample.restored) return fallback;
++        long age = raiseStore.nowMs() - sample.atMs;
++        if (age < 0 || age >= OEM_CARD_MAX_AGE_MS) return fallback;
++        Double value = metric == Metric.INST ? Consumption.kmPerL(sample.frame.instantaneousLPer100)
++                : sample.frame.rangeKm == null ? null : sample.frame.rangeKm.doubleValue();
++        if (value == null) return fallback;
++        return new Reading(metric, value, Origin.OEM, Kind.CAN, false, State.LIVE, age, null, null);
++    }
++
+     /** A original quando houver valor; senão a estimada quando houver; senão a original ("—"). A UI mostra a origem pelo rótulo. */
+     public Reading rangeBest() {
+         Reading o = autonomyOriginal();
+diff --git a/android/app/src/main/java/br/os308/shell/vehicle/NwdTripFrame.java b/android/app/src/main/java/br/os308/shell/vehicle/NwdTripFrame.java
+index 91524de..bb33ff8 100644
+--- a/android/app/src/main/java/br/os308/shell/vehicle/NwdTripFrame.java
++++ b/android/app/src/main/java/br/os308/shell/vehicle/NwdTripFrame.java
+@@ -4,7 +4,8 @@ package br.os308.shell.vehicle;
+  * Quadros de viagem da caixa CAN Raise (peugeot_3008), decodificados como a própria NWD faz
+  * (CanProtocalUtil.responseTripInfo, RaiseCanProtocal2E): 2E tipo tamanho dados checksum, big-endian.
+  * <ul>
+- *   <li>0x33: consumo instantâneo /10, autonomia, distância;</li>
++ *   <li>0x33 FD com len 0x0E: consumo instantâneo (bytes 3–4, décimos de L/100 km),
++ *       autonomia (bytes 5–6, km); o restante do payload é desconhecido;</li>
+  *   <li>0x34 / 0x35: Trip A / B: consumo médio /10, velocidade média, distância.</li>
+  * </ul>
+  * A UNIDADE do consumo não está no quadro: conferir com o painel antes de exibir. Leitura pura, sem escrita na caixa.
+@@ -29,17 +30,24 @@ public final class NwdTripFrame {
+     public final Float oil;
+     /** 0x33: autonomia; 0x34/0x35: velocidade média. */
+     public final Float second;
+-    /** Distância. */
++    /** Distância nos layouts legados e no Trip A/B. Desconhecido no 0x33 FD com len 0x0E. */
+     public final Float third;
++    /** Consumo instantâneo do 0x33 FD em L/100 km, nulo quando indisponível. */
++    public final Double instantaneousLPer100;
++    /** Autonomia do 0x33 FD em km, nula quando indisponível. */
++    public final Integer rangeKm;
+ 
+-    private NwdTripFrame(int type, Float oil, Float second, Float third, boolean fd, String hex, boolean checksumOk) {
++    private NwdTripFrame(int type, Float oil, Float second, Float third, boolean fd, String hex,
++                         Double instantaneousLPer100, Integer rangeKm) {
+         this.type = type;
+         this.fd = fd;
+         this.hex = hex;
+-        this.checksumOk = checksumOk;
++        this.checksumOk = true;
+         this.oil = oil;
+         this.second = second;
+         this.third = third;
++        this.instantaneousLPer100 = instantaneousLPer100;
++        this.rangeKm = rangeKm;
+     }
+ 
+     /** Grau de confiança da variável {@code slot} (0 = consumo, 1 = autonomia/velocidade média, 2 = distância) deste quadro. */
+@@ -117,10 +125,13 @@ public final class NwdTripFrame {
+         for (int i = 1; i < b.length - 1; i++) sum += b[i];
+         boolean ok = (sum & 255) == b[b.length - 1];
+         if (!ok) return null;   // regra fechou nos 3 quadros reais; quadro com soma errada é lixo/truncado
+-        int raw = u16(b, 3), x = u16(b, 5), y = u16(b, 7);
++        int raw = u16(b, 3), x = u16(b, 5);
+         Float oil = raw == 0 || raw == 0xFFFF || raw == 0x1999 ? null : upTo(raw / 10f, 300f);   // mesmo teto do 2E; 0x1999 = sentinela PROVÁVEL (só inferido), faixa (0, 300] L/100 km   // L/100 km; km/L = 1000/bruto
+         boolean inst = type == INSTANT;
+-        return new NwdTripFrame(type, oil, validKm(x, inst ? 2000 : 250), validKm(y, inst ? 6000 : 9999), true, hex, true);
++        Float second = validKm(x, inst ? 2000 : 250);
++        Float third = inst && b[1] == 0x0E ? null : validKm(u16(b, 7), inst ? 6000 : 9999);
++        return new NwdTripFrame(type, oil, second, third, true, hex,
++                inst && oil != null ? raw / 10.0 : null, inst && second != null ? x : null);
+     }
+ 
+     private static NwdTripFrame parse2e(int[] b, String hex) {
+@@ -132,6 +143,7 @@ public final class NwdTripFrame {
+         if (((sum & 255) ^ 255) != b[n - 1]) return null;
+         boolean inst = b[1] == INSTANT;
+         return new NwdTripFrame(b[1], upTo((b[3] << 8 | b[4]) / 10f, 300f),
+-                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f), false, hex, true);
++                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f),
++                false, hex, null, null);
+     }
+ }

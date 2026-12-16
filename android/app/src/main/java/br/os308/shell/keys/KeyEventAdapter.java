@@ -4,19 +4,17 @@ import br.os308.shell.media.MediaCommand;
 import br.os308.shell.media.MediaCommandRouter;
 
 /**
- * Adaptador PURO dos eventos de tecla da NWD (sem android.*, testável por replay offline). Faz três coisas e nada além:
+ * Adaptador dos eventos de tecla da NWD, testável por replay offline.
  * <ol>
  *   <li>registra cada evento no {@link KeyEventLog} (action, código e tipo COMO RECEBIDOS, extras, fase, fonte ativa);</li>
  *   <li>classifica a fase por IDENTIDADE (código+tipo): o primeiro evento é FIRST; o seguinte da mesma tecla dentro de
  *       {@link #REPEAT_GAP_MS} é REPEAT; uma segunda entrega do mesmo evento em menos de {@link #DUP_MS} é DUPLICATE (entrega dupla,
  *       não um segundo toque). Não há debounce amplo: dois toques legítimos separados por mais de {@link #DUP_MS} passam;</li>
- *   <li>só encaminha ao roteador se o par (código, tipo) estiver VALIDADO em {@link SteeringKeyMap}. A decisão de agir é de
- *       {@link WheelGesturePolicy} (UD-08s): duplicata e tecla segurada (a partir do 3º evento) são descartadas; cada toque separado
- *       por mais de {@link #DUP_MS} age, mesmo a menos de {@link #REPEAT_GAP_MS} (a fase REPEAT é só diagnóstico). Mapeamento com
- *       pressão longa mantém a semântica antiga (clique no FIRST, longa uma vez por pressão ao passar de {@link #LONG_MS}).</li>
+ *   <li>entrega ao {@link WheelControl} os pares confirmados pelo normalizador. A política UD-08s preserva o
+ *       descarte de duplicatas e limita a repetição quando a tecla usa o caminho imediato.</li>
  * </ol>
  * Janelas e a semântica down/up/repetição são INFERIDAS do tempo de chegada: a NWD não publica um campo de fase confirmado
- * ({@code extra_key_type} ainda sem significado verificado). Origem do encaminhamento: STEERING com destino ACTIVE.
+ * ({@code extra_key_type} identifica a origem).
  */
 public final class KeyEventAdapter {
     public static final long REPEAT_GAP_MS = 350;
@@ -29,6 +27,7 @@ public final class KeyEventAdapter {
     private final KeyEventLog log;
     private final SteeringKeyMap map;
     private final Forward forward;
+    private final WheelControl control;
 
     // estado da pressão corrente (uma tecla por vez basta: o volante não envia duas simultâneas)
     private String curId;
@@ -40,16 +39,21 @@ public final class KeyEventAdapter {
     public interface Observer { void onWheel(long nowMs, Integer code, Integer type, KeyEventLog.Record.Phase phase, String fwd); }
 
     private final Observer observer;
-    /** UD-08s: único decisor de gesto (duplicata, toque, tecla segurada). */
+    /** UD-08s: duplicata da mesma rota e cadência do caminho imediato. */
     private final WheelGesturePolicy policy = new WheelGesturePolicy();
 
     public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward) { this(log, map, forward, null); }
 
     public KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward, Observer observer) {
+        this(log, map, forward, observer, null);
+    }
+
+    KeyEventAdapter(KeyEventLog log, SteeringKeyMap map, Forward forward, Observer observer, WheelControl control) {
         this.log = log;
         this.map = map;
         this.forward = forward;
         this.observer = observer;
+        this.control = control;
     }
 
     /**
@@ -80,8 +84,14 @@ public final class KeyEventAdapter {
             longFired = false;
         }
         String fwd = "-";
-        SteeringKeyMap.Mapping m = c == null ? null : map.lookup(c, t);
-        if (m != null && d.action != WheelGesturePolicy.Action.DROP_DUPLICATE) {
+        WheelControl wheel = control == null ? WheelControl.get() : control;
+        SteeringKeyMap.Mapping m = map.lookup(c, t);
+        if (wheel != null && c != null && d.action != WheelGesturePolicy.Action.DROP_DUPLICATE) {
+            fwd = wheel.onNwd(c, t, nowMs);
+            if (fwd.equals("DROP:" + WheelEventNormalizer.DropReason.DUP_CROSS_ROUTE)) {
+                phase = KeyEventLog.Record.Phase.DUPLICATE;
+            }
+        } else if (m != null && d.action != WheelGesturePolicy.Action.DROP_DUPLICATE) {
             MediaCommand.Action a = null;
             if (m.longPress != null) {   // pressão longa: semântica antiga (um clique no FIRST, a longa uma vez por pressão)
                 if (phase == KeyEventLog.Record.Phase.FIRST) a = m.click;

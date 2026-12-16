@@ -1,5 +1,11 @@
 # TASKS — backlog do 308 OS
 
+## Release 1.0.0 (REV02 + REV03 corretivo)
+
+Backlog de fechamento: [docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv](docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv).
+
+## Arquivo
+
 ## AGORA (2026-12-07 noite) — confiabilidade V2; próxima visita = `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`
 - [ ] Instalar **0.7.1 vc 29** `backups/apk/29_launcher_bfab75576968.apk` só depois de `PREPARE_UPDATE` confirmado por `tools/prepare_check.py` (exit 0) e `adb pull` do backup + manifesto.
 - [ ] Campo: P2-01/02 (cadência/fuso), P2-03 sonda, P2-05/06 três conexões OBD com `--provenance campo`, P2-10 caminho físico do backup, P2-11/12/13 som/EQ no T3, P2-14 hora/tela superior/volante.

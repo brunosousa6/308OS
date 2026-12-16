@@ -10,14 +10,13 @@ import java.util.List;
 public final class BlackBoxRing {
     public static final int DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
     public static final long DEFAULT_MAX_AGE_MS = 5 * 60 * 1000L;
-    private static final int EVENT_OVERHEAD_BYTES = 32;
-
     public interface Clock { long monoMs(); }
 
     private final ArrayDeque<Stored> events = new ArrayDeque<Stored>();
     private final int maxBytes;
     private final long maxAgeMs;
     private final Clock clock;
+    private volatile IncidentManager manager;
     private int bytes;
     private long discarded;
 
@@ -26,14 +25,31 @@ public final class BlackBoxRing {
     }); }
 
     public BlackBoxRing(int maxBytes, long maxAgeMs, Clock clock) {
-        if (maxBytes < EVENT_OVERHEAD_BYTES || maxAgeMs <= 0 || clock == null) throw new IllegalArgumentException("invalid limits or clock");
-        this.maxBytes = maxBytes;
-        this.maxAgeMs = maxAgeMs;
+        if (maxBytes < 32 || maxAgeMs <= 0 || clock == null) throw new IllegalArgumentException("invalid limits or clock");
+        this.maxBytes = Math.min(maxBytes, DEFAULT_MAX_BYTES);
+        this.maxAgeMs = Math.min(maxAgeMs, DEFAULT_MAX_AGE_MS);
         this.clock = clock;
     }
 
     /** Never propagates failures to callers. */
-    public synchronized boolean append(BlackBoxEvent event) {
+    public boolean append(BlackBoxEvent event) {
+        IncidentManager owner = manager;
+        try {
+            return owner == null ? appendBuffered(event) : owner.record(event);
+        } catch (RuntimeException failure) {
+            synchronized (this) { discarded++; }
+            return false;
+        }
+    }
+
+    synchronized void attach(IncidentManager owner) {
+        if (manager != null) throw new IllegalStateException("Ring já possui gerente");
+        manager = owner;
+    }
+
+    Clock clock() { return clock; }
+
+    synchronized boolean appendBuffered(BlackBoxEvent event) {
         try {
             if (event == null) { discarded++; return false; }
             long now = clock.monoMs();
@@ -74,8 +90,8 @@ public final class BlackBoxRing {
         } catch (Throwable ignored) { return Collections.emptyList(); }
     }
 
-    public synchronized int bytesUsed() { return bytes; }
-    public synchronized int size() { return events.size(); }
+    public synchronized int bytesUsed() { expire(clock.monoMs()); return bytes; }
+    public synchronized int size() { expire(clock.monoMs()); return events.size(); }
     public synchronized long discardedCount() { return discarded; }
 
     private void expire(long now) {
@@ -85,9 +101,8 @@ public final class BlackBoxRing {
         }
     }
 
-    private static int cost(BlackBoxEvent event) {
-        String text = event.source + event.type + event.payload;
-        return text.getBytes(StandardCharsets.UTF_8).length + EVENT_OVERHEAD_BYTES;
+    static int cost(BlackBoxEvent event) {
+        return IncidentManager.jsonLine(event).getBytes(StandardCharsets.UTF_8).length;
     }
 
     private static final class Stored {

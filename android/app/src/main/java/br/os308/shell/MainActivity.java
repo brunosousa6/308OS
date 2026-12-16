@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -31,6 +32,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.ThemeStore;
 import br.os308.shell.core.Ui;
+import br.os308.shell.keys.WheelControl;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
 import br.os308.shell.projection.AaAutoConnect;
@@ -129,6 +131,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         super.onCreate(saved);
         prefs = new Prefs(this);
         br.os308.shell.diagnostics.DiagnosticsHub.acquire(); hubAcquired = true;   // blackbox em memória (contado por dono; sobrevive a recreate()/relançamento)
+        WheelControl.initialize(this, prefs);
         installSmartVolume();
         br.os308.shell.vehicle.VehicleProfile.load(this);                // perfil do carro (assets); falha => fallback embutido
         br.os308.shell.vehicle.BoardFeed.migrateEngineCc(prefs);         // 1600 (botão "1.6" antigo) -> 1587, uma única vez
@@ -607,6 +610,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
     }
 
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        WheelControl wheel = WheelControl.get();
+        if (wheel != null && wheel.onAndroidKey(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
     public Prefs prefs() { return prefs; }
 
     public ThemeSpec theme() { return theme; }
@@ -727,34 +737,130 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private br.os308.shell.audio.SmartVolumeController smartVolume;
     private boolean hubAcquired;
 
-    /** Smart Audio: controlador com tick de 1 Hz só se smart_volume_mode != OFF. Sem caminho de volume seguro o Sink recusa (false). */
     private void installSmartVolume() {
-        smartVolume = new br.os308.shell.audio.SmartVolumeController(prefs, new br.os308.shell.audio.SmartVolumeController.Inputs() {
+        final android.content.ContentResolver resolver = getContentResolver();
+        final br.os308.shell.audio.SmartVolumeController.Clock clock = android.os.SystemClock::elapsedRealtime;
+        final String modeKey = br.os308.shell.audio.SmartVolumeController.PREF_MODE;
+        final br.os308.shell.audio.NwdMasterVolumeSink sink = new br.os308.shell.audio.NwdMasterVolumeSink(
+                () -> android.provider.Settings.System.getInt(resolver, br.os308.shell.audio.NwdMasterVolumeSink.LEVEL_SETTING, -1),
+                level -> sendBroadcast(new android.content.Intent(br.os308.shell.audio.NwdMasterVolumeSink.ACTION)
+                        .setPackage("com.nwd.setting.service")
+                        .putExtra(br.os308.shell.audio.NwdMasterVolumeSink.EXTRA, level)));
+        final br.os308.shell.audio.SmartAudioCoordinator audio = new br.os308.shell.audio.SmartAudioCoordinator(sink);
+        class AudioInputs implements br.os308.shell.audio.SmartVolumeController.Inputs {
+            private long lastKey;
+            private double speed = Double.NaN;
+            private boolean reverse;
+            private boolean call;
+
             @Override public br.os308.shell.audio.SmartVolumeCoordinator.Source source() {
-                EmbeddedAaProjection e = ProjectionHub.get(MainActivity.this, prefs).embedded();
-                return e != null && e.sessionLive() ? br.os308.shell.audio.SmartVolumeCoordinator.Source.AA
-                        : br.os308.shell.audio.SmartVolumeCoordinator.Source.UNKNOWN;
+                return audio.sourceForPolicy();
             }
-            @Override public double speedKmh() {
-                VehicleSnapshot v = VehicleApi.get().last();
-                return v == null || v.speedKmh == null ? Double.NaN : v.speedKmh;
+
+            @Override public double speedKmh() { return speed; }
+            @Override public boolean speedFresh() { return !Double.isNaN(speed) && !Double.isInfinite(speed) && speed >= 0; }
+            @Override public boolean reversing() { return reverse; }
+            @Override public boolean inCall() { return call; }
+
+            private int setting(String key) { return android.provider.Settings.System.getInt(resolver, key, -1); }
+
+            private double readSpeed() {
+                VehicleApi vehicle = VehicleApi.get();
+                VehicleSnapshot selected = vehicle.last();
+                if (selected == null || selected.simulated) return Double.NaN;
+                br.os308.shell.vehicle.SpeedSample can = vehicle.speedSample();
+                if (can != null && can.valid()) return can.value;
+                VehicleSnapshot obd = vehicle.lastObd();
+                VehicleSnapshot.Signal speedSignal = obd == null || obd.simulated ? null : obd.signals.get("speed_kmh");
+                long now = br.os308.shell.vehicle.MonoClock.SYSTEM.nowMs();
+                if (speedSignal == null || speedSignal.state != br.os308.shell.vehicle.SignalBank.State.LIVE
+                        || speedSignal.value == null || speedSignal.lastValidAtElapsed < 0
+                        || now < speedSignal.lastValidAtElapsed || now - speedSignal.lastValidAtElapsed > speedSignal.limitMs) {
+                    return Double.NaN;
+                }
+                return speedSignal.value;
             }
-            @Override public boolean speedFresh() {
-                VehicleSnapshot v = VehicleApi.get().last();
-                return v != null && v.speedKmh != null && !v.simulated;
+
+            private boolean manualVolumeKey() {
+                br.os308.shell.keys.KeyEventLog log = br.os308.shell.keys.KeyEventReceiver.log();
+                if (log == null) return false;
+                boolean manual = false;
+                for (br.os308.shell.keys.KeyEventLog.Record key : log.snapshot()) {
+                    if (key.seq <= lastKey) continue;
+                    lastKey = key.seq;
+                    manual |= ("Byte:0".equals(key.typeText) || "Byte:2".equals(key.typeText))
+                            && ("Byte:14".equals(key.codeText) || "Byte:15".equals(key.codeText) || "Byte:2".equals(key.codeText));
+                }
+                return manual;
             }
-            @Override public boolean reversing() { return reverseConfirmed; }
-            @Override public boolean inCall() {
+
+            void sample(long now) {
+                EmbeddedAaProjection aa = ProjectionHub.get(MainActivity.this, prefs).embedded();
+                boolean live = aa != null && aa.sessionLive() && !aa.isSuspended();
+                int nwdSource = setting(br.os308.shell.media.NwdMediaDecode.KEY_CURRENT_SOURCE);
+                boolean androidSource = nwdSource == 0;
+                boolean nativeBt = nwdSource == -125 || (androidSource
+                        && setting(br.os308.shell.media.NwdMediaDecode.KEY_BT_A2DP_STATE) == 3);
+                boolean aaPlaying = br.os308.shell.media.MediaCommandRouter.shared().isAaPlaying();
+                boolean local = androidSource && br.os308.shell.player.LocalPlayer.get(MainActivity.this).isPlaying();
+                br.os308.shell.audio.SmartAudioCoordinator.Source source = br.os308.shell.audio.SmartAudioCoordinator.selectSource(
+                        nwdSource == br.os308.shell.media.NwdMediaDecode.SOURCE_RADIO, androidSource, nativeBt, aaPlaying, live, local);
                 br.os308.shell.media.CallStateHub.Snapshot c = br.os308.shell.media.CallStateHub.shared().snapshot();
-                return c != null && c.known && (c.state.isCall() || c.state == br.os308.shell.vehicle.CallState.UNKNOWN);
+                int arm = setting("arm_volume");
+                int bt = setting(br.os308.shell.media.NwdMediaDecode.KEY_BT_STATE);
+                call = arm < 0 || (arm & ((1 << 1) | (1 << 9))) != 0 || (bt >= 3 && bt <= 5)
+                        || (c != null && c.known && c.state.isCall());
+                reverse = reverseConfirmed || setting("mcu_backcar_state") != 0;
+                boolean manual = manualVolumeKey() && !call && !reverse;
+                speed = readSpeed();
+                boolean safe = !call && !reverse && setting("mcu_state") == 1 && setting("mcu_mute_state") == 0;
+                if (audio.sample(now, source, manual, safe, speedFresh())) {
+                    smartVolume.coordinator().onManualAdjust(now);
+                }
             }
-        }, new br.os308.shell.audio.SmartVolumeController.Scheduler() {
-            @Override public void postDelayed(Runnable r, long ms) { handler.postDelayed(r, ms); }
-            @Override public void cancel(Runnable r) { handler.removeCallbacks(r); }
-        }, new br.os308.shell.audio.SmartVolumeController.Clock() {
-            @Override public long now() { return android.os.SystemClock.elapsedRealtime(); }
-        }, null);   // null = nenhum caminho de volume AA/player seguro hoje (Sink devolve false: não suportado)
+        }
+        final AudioInputs inputs = new AudioInputs();
+        smartVolume = new br.os308.shell.audio.SmartVolumeController(prefs, inputs, new br.os308.shell.audio.SmartVolumeController.Scheduler() {
+            private Runnable task;
+            private final Runnable run = () -> {
+                if (smartVolume == null) return;
+                Runnable tick = task;
+                long now = clock.now();
+                boolean owns = smartVolume.coordinator().mode() != br.os308.shell.audio.SmartVolumeCoordinator.Mode.OFF
+                        && com.andrerinas.openheadunit.location.SpeedVolumeOwnerProvider.requestShellOwner(MainActivity.this, true);
+                try {
+                    if (owns) inputs.sample(now);
+                } catch (RuntimeException e) {
+                    owns = false;
+                }
+                tick.run();
+                if (owns) {
+                    sink.applyOffset(smartVolume.coordinator().offset());
+                    try { audio.advance(now, true); }
+                    catch (RuntimeException e) { android.util.Log.w("308os.audio", "Falha no envio de volume mestre", e); }
+                }
+            };
+            @Override public void postDelayed(Runnable r, long ms) { task = r; handler.postDelayed(run, ms); }
+            @Override public void cancel(Runnable r) { handler.removeCallbacks(run); }
+        }, clock, sink);
         br.os308.shell.audio.SmartVolumeController.install(smartVolume);
+        final android.content.SharedPreferences volumePrefs = getSharedPreferences("os308", MODE_PRIVATE);
+        final android.content.SharedPreferences.OnSharedPreferenceChangeListener listener = (store, key) -> {
+            if (!modeKey.equals(key) || smartVolume == null) return;
+            smartVolume.refresh();
+            boolean owns = smartVolume.coordinator().mode() != br.os308.shell.audio.SmartVolumeCoordinator.Mode.OFF;
+            com.andrerinas.openheadunit.location.SpeedVolumeOwnerProvider.requestShellOwner(this, owns);
+        };
+        volumePrefs.registerOnSharedPreferenceChangeListener(listener);
+        // SharedPreferences guarda listeners fracamente. A janela mantém este até a Activity terminar.
+        getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                volumePrefs.unregisterOnSharedPreferenceChangeListener(listener);
+                v.removeOnAttachStateChangeListener(this);
+            }
+        });
+        listener.onSharedPreferenceChanged(volumePrefs, modeKey);
     }
 
     @Override

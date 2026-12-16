@@ -9,6 +9,7 @@ import br.os308.shell.audio.AudioRouteState;
 import br.os308.shell.connections.SafeActionGate;
 import br.os308.shell.connections.SafeActionGate.Action;
 import br.os308.shell.media.NwdEqBaseline;
+import br.os308.shell.media.NwdMediaGuard;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -331,6 +332,32 @@ public final class Audio308ViewModel {
     }
 
     // ---- planos de preset (nada é enviado aqui)
+
+    /** Estado do preset do app após um ajuste manual aceito, inclusive no DSP. */
+    public static String presetAfterManualEdit(String activePreset) {
+        return Audio308Presets.isFactory(activePreset) ? ParamEdit.CUSTOM : activePreset;
+    }
+
+    public static final class ManualNativeEdit {
+        public final String preset;
+        public final NwdMediaGuard.Command command;
+
+        private ManualNativeEdit(String preset, NwdMediaGuard.Command command) {
+            this.preset = preset;
+            this.command = command;
+        }
+    }
+
+    /** Planeja um ajuste aceito pelo gate. O próprio comando de tom faz a transição para mcu_eq=0. */
+    public static ManualNativeEdit planManualNativeEdit(String activePreset, Model model, int type, int value) {
+        Id id = idOfType(type);
+        if (id == null || !model.control(id).enabled) {
+            return new ManualNativeEdit(activePreset, null);
+        }
+        // Enviar também tipo 5=0 recarregaria a memória de tons da central.
+        return new ManualNativeEdit(presetAfterManualEdit(activePreset),
+                NwdMediaGuard.Command.eqSetAudioParam(type, value));
+    }
 
     /** Resultado de escolher um preset: o que enviar ao nativo (tipo, valor), a config do DSP e a mensagem para a UI. */
     public static final class PresetPlan {

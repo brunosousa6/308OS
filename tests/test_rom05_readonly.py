@@ -27,9 +27,13 @@ class SoLeitura(unittest.TestCase):
                 self.assertIsNone(PROIBIDO.search(s), PROIBIDO.search(s))
 
     def test_app_nao_comanda_volume_mudo_nem_emite_teclas(self):
+        # ADR-022 (2026-12-16): unico atuador de volume permitido = Smart Audio (NwdMasterVolumeSink),
+        # ligado so com smart_volume_mode != OFF. Qualquer outro arquivo continua proibido.
+        atuador = J / "audio" / "NwdMasterVolumeSink.java"
         for f in (ROOT / "android").glob("*/src/main/java/**/*.java"):
             s = sem_comentario(f.read_text(encoding="utf-8"))
-            self.assertIsNone(ESCRITA_NWD.search(s), f)
+            if f.resolve() != atuador.resolve():
+                self.assertIsNone(ESCRITA_NWD.search(s), f)
             self.assertIsNone(EMITE_TECLA.search(s), f)
 
     def test_flags_da_rom_nao_ligam_recurso_travado(self):

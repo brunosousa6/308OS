@@ -1,15 +1,20 @@
 package br.os308.shell.screens;
 
+import android.app.AlertDialog;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -19,12 +24,17 @@ import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.core.UiTokens;
+import br.os308.shell.screens.diag.TripXrayScreen;
 import br.os308.shell.vehicle.AlertHistory;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BodyInfo;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.Consumption;
 import br.os308.shell.vehicle.DataHealth;
+import br.os308.shell.vehicle.MyTrip;
+import br.os308.shell.vehicle.MyTripRecorder;
+import br.os308.shell.vehicle.MyTripService;
+import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TwinReplayProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState;
@@ -259,8 +269,71 @@ public final class TripScreen extends Screen {
             BoardFeed.get().resetTrip();              // viagem local (estimada), exibida nesta aba
         });
         b1.setMinHeight(ui.dp(52));
-        data.addView(b1, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
+        LinearLayout actions = ui.row();
+        actions.addView(b1, Ui.weight(1));
+        TextView xray = ui.button("Raio-X", true, v -> chooseXrayTrip());
+        xray.setMinHeight(ui.dp(52));
+        actions.addView(xray, ui.margins(Ui.weight(1), 8, 0, 0, 0));
+        data.addView(actions, ui.matchW());
         return data;
+    }
+
+    private void chooseXrayTrip() {
+        LinearLayout body = ui.card();
+        TextView message = ui.body("Carregando viagens…");
+        body.addView(ui.title("Raio-X · Selecione a viagem"), ui.matchW());
+        body.addView(message, ui.matchW());
+        ListView list = new ListView(ui.ctx());
+        list.setDividerHeight(ui.dp(1));
+        list.setVisibility(View.GONE);
+        body.addView(list, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(240)));
+        AlertDialog dialog = new AlertDialog.Builder(host).setView(body).create();
+        dialog.show();
+
+        new Thread(() -> {
+            MyTripService service = MyTripService.get();
+            MyTripRecorder recorder = service.recorder();
+            MyTrip current = recorder == null ? null : recorder.current();
+            TripRepository repo = service.repo();
+            List<MyTrip> trips = new ArrayList<>();
+            if (current != null) trips.add(current);
+            if (repo != null) {
+                for (MyTrip saved : repo.listClosed()) {
+                    if (current == null || !saved.id.equals(current.id)) trips.add(saved);
+                }
+            }
+            boolean readFailed = repo != null && repo.readError() != null;
+            host.runOnUiThread(() -> {
+                if (!dialog.isShowing() || host.isFinishing() || host.isDestroyed()) return;
+                message.setText(readFailed ? "Falha ao ler o histórico." : "Nenhuma viagem disponível.");
+                if (trips.isEmpty()) return;
+                if (!readFailed) message.setVisibility(View.GONE);
+                list.setVisibility(View.VISIBLE);
+                SimpleDateFormat date = new SimpleDateFormat("dd/MM/yyyy HH:mm", new Locale("pt", "BR"));
+                list.setAdapter(new BaseAdapter() {
+                    @Override public int getCount() { return trips.size(); }
+                    @Override public MyTrip getItem(int position) { return trips.get(position); }
+                    @Override public long getItemId(int position) { return position; }
+
+                    @Override public View getView(int position, View recycled, ViewGroup parent) {
+                        TextView row = recycled == null ? ui.body("") : (TextView) recycled;
+                        row.setMinHeight(ui.dp(48));
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+                        row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+                        MyTrip t = getItem(position);
+                        row.setText((t == current ? "Atual · " : "")
+                                + (t.simulated ? "SIMULADO · " : "")
+                                + date.format(new Date(t.startMs)) + " · "
+                                + String.format(new Locale("pt", "BR"), "%.2f km", t.totalKm()));
+                        return row;
+                    }
+                });
+                list.setOnItemClickListener((parent, row, position, itemId) -> {
+                    dialog.dismiss();
+                    TripXrayScreen.open(host, trips.get(position).id);
+                });
+            });
+        }, "308-selecionar-viagem").start();
     }
 
     private View alertsPanel() {
