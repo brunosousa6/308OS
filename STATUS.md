@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-16 — ROM 1.0.0: T02 (perfil/manifesto 1.0) e T07 (Smart Audio) offline
+- T02 (Sonnet médio): `rom/rom100_delta.py` + `rom/308os-7.1-1.0.0-native.json` derivam o perfil 1.0.0 da 0.9 nativeexp sem tocar a guarda 0.9 nem a janela de 30 bytes; manifesto com `build_real_declared=false`, gates `NOT_RUN`. Build/stage 1.0 só após o APK 1.0 final (decisão: parametrizar a guarda por perfil no T11).
+- T07 (Sonnet baixo): `audio/SmartVolumeCoordinator` puro, desligado por padrão, só AA/LOCAL, suspende em ré/chamada; ligação ao AudioEngine pendente (caminho congelado).
+- Contrato datado do volante: `docs/releases/1.0.0/WHEEL_EVENT_CONTRACT.md` (`phase=UNKNOWN` no broadcast NWD; "2 toques = 2 ações" atrás de chave desligada até captura de campo).
+- Codex não é mais usado; agentes Claude com paridade de modelo/esforço. Disco: lote 1 (ROM 0.9 compat, ~6 GB) e worktrees antigos sendo arquivados no Google Drive.
+
 ### 2026-12-15 19:30 — ROM 0.9 nativeexp no carro; vc53/vc54; pacote 1.0.0 iniciado
 - Instalada e relida a ROM 0.9 nativeexp; APK vc54 instalado. Fix volante (duas faixas com AA+A2DP) e CarInfo do CanAllInOne v26.10.30A (campo mEngineOil).
 - Pacote ROM 1.0.0: T01 baseline, BlackBox ring+export, replay do volante, calibração Trip A ligada à trip real. Testes JVM completos + build + lint verdes.
