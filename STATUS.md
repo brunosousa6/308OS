@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-16 noite — APK vc103 + ROM 1.0 vc103 no pendrive (não instalada)
+- APK `backups/apk/103_launcher_d74d5edf9e0c.apk` (1.0.0-rc1, vc103, assinatura 7b38b249…eb681) com C12/C14b/C15/C16/C19/C20. Commit 59ffe51.
+- Imagem `system_308os-7.1-1.0.0-native.img` sha256 `ba0b0234…c29e`, APROVAVEL=SIM, e2fsck limpo. Staging verificado e copiado para o pendrive `D:\308OS_STAGING\ROM_100_NATIVE` (6 arquivos conferem lá). Zips: 1_TESTE `09f7dab7…`, 2_INSTALAR `02e62c77…`, 3_RESTAURAR `ee28bc60…`.
+- vc102 preservada em `firmware/builds/308os-7.1-1.0.0-native_vc102` e `usb_ROM_100_vc102`.
+- Testes: JVM 2612/0; Python 1122 OK (guarda congelada → 59ffe51); pwsh 264/0.
+- Próximo: no carro, "central ligada" → runbook (backup, 1_TESTE, 2_INSTALAR). Conferir em campo C12 (broadcast NWD chega?), C20 (volta do OBD), visual C16.
+
 ### 2026-12-16 noite — REV03 onda 1 via OpenCode Go (C14b, C19, C20)
 - Novo fluxo: Claude planeja/revisa; execução por `cards/run_oc.ps1` (OpenCode, stdin vazio obrigatório) com monitor local `python cards/monitor.py` → http://127.0.0.1:8309 (`cards/` fora do Git).
 - C19 (deepseek-v4.1-flash): parcial já atendia; 0x33 instantâneo/autonomia OEM (somente RX, fallback estimado > 5 s) e Trip A em km/L. C14b (glm-5.3): tela do volante completa; aprendizado trava com o carro em movimento; origem FIELD/REPLAY. C20 (kimi-k3.1-pro): `BtStackRestartDetector` (só lê `/proc` e adaptador) + reconexão OBD rápida no `Obd2VehicleProvider`, 9 testes novos.

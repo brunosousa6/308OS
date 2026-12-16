@@ -8,7 +8,7 @@ Status: **RC1 do APK vc102 pronto; imagem ROM 1.0 vc102 gerada e no staging (nã
 | Commit de build | `19a1b6b` (`BuildConfig.GIT_SHA`) | PASSOU_TESTE |
 | APK | `backups/apk/102_launcher_a037cf421536.apk` — 1.0.0-rc1, vc102, sha256 `a037cf421536d02ab1ef277dfac57aa2a56694cc2900a5909d4299bc96f4d159` (commit 98a5d71) | assinante `7b38b249…eb681` = mesmo do vc54 instalado |
 | Receita | `rom/308os-7.1-1.0.0-rc1.json` (base original `ed8562d8…`, overlay `rom/overlay100/native`, APK vc102) | guarda 1.0 aceita |
-| Imagem `system_308os-7.1-1.0.0-native.img` | `firmware/builds/308os-7.1-1.0.0-native/`, sha256 `9ac702fc0d449f2ee26c26a7fe85aa0c840a2c11561b4c26b92ad7666926ad5f` (gocsdk `13d8414120ec`) | APROVAVEL=SIM; e2fsck limpo; allowlist/content OK; no staging `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE`, NÃO instalada (log `diagnostics/build100_vc102.log`) |
+| Imagem `system_308os-7.1-1.0.0-native.img` | `firmware/builds/308os-7.1-1.0.0-native/`, sha256 `ba0b023415e8844f23ef89d1714268e07e50681474680c9a99722ee12997c29e` (gocsdk `13d8414120ec`; APK vc103 `d74d5edf9e0c`) | APROVAVEL=SIM; e2fsck limpo; allowlist/content OK; staging `firmware/builds/usb_ROM_100/308OS_STAGING/ROM_100_NATIVE` e pendrive `D:\308OS_STAGING\ROM_100_NATIVE` (6 arquivos conferem), NÃO instalada (log `diagnostics/build100_vc103.log`). vc102 arquivada em `firmware/builds/*_vc102` |
 | Pendrive | — | não preparado |
 
 APK vc100 (`100_launcher_af8824736680.apk`) foi construído antes da correção do rótulo nativo (`RomFeatures`) e **não deve ser instalado**.
