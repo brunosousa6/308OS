@@ -89,7 +89,7 @@ public final class BoardModel {
     public enum Origin {
         CAN("CAN"), OBD("OBD-II"), ESTIMATED("Estimado"), SIMULATED("SIMULADO"), NONE("—"),
         /** Computador de bordo ORIGINAL da caixa Raise (quadros 2E 33/34/35), só como leitura VALIDADA (ver {@link RaiseTrip}). */
-        RAISE(RaiseTrip.ORIGIN);
+        RAISE(RaiseTrip.ORIGIN), OEM("OEM");
         public final String label;
         Origin(String label) { this.label = label; }
     }
@@ -259,6 +259,8 @@ public final class BoardModel {
     private final TripRecorder recorder = new TripRecorder();
     private NwdTripStore raiseStore;
     private RaiseTrip raise = RaiseTrip.compute(null, new RaiseTrip.Cfg(false, RaiseTrip.Unit.UNKNOWN), 0);
+    private static final long OEM_CARD_MAX_AGE_MS = 5_000;
+    private Reading instantFallback = missing(Metric.INST, null, "sem dado");
     private Double odoKm;
     private long odoAtMs = -1;
     private final Held[] held = new Held[Metric.values().length];
@@ -407,6 +409,7 @@ public final class BoardModel {
 
         // 3) estimativas onde a regra permite, só para o que ficou sem leitura direta
         r[Metric.INST.ordinal()] = estimateInst(r[Metric.INST.ordinal()], srcs, speedLive, nowMs, fn);
+        instantFallback = r[Metric.INST.ordinal()];
         r[Metric.AVG.ordinal()] = estimateAvg(r[Metric.AVG.ordinal()], nowMs);
         r[Metric.TRIP.ordinal()] = estimateTrip(r[Metric.TRIP.ordinal()], nowMs);
         promoteRaise(r, speedLive, nowMs);
@@ -741,6 +744,28 @@ public final class BoardModel {
 
     /** Autonomia ESTIMADA pelo 308 OS ({@code autonomy_estimated}). */
     public Reading autonomyEstimated() { return reading(Metric.RANGE_EST); }
+
+    /** Instantâneo para o cartão Bordo, em km/L. */
+    public Reading instantCard() { return oemCard(Metric.INST, instantFallback); }
+
+    /** Autonomia para o cartão Bordo, em km. */
+    public Reading rangeCard() { return oemCard(Metric.RANGE, autonomyEstimated()); }
+
+    /** km/L = 100 / (L/100 km); nulo se indisponível ou não positivo. */
+    public static Double kmPerL(Double lPer100) {
+        return lPer100 == null || lPer100 <= 0 ? null : 100.0 / lPer100;
+    }
+
+    private Reading oemCard(Metric metric, Reading fallback) {
+        NwdTripStore.Stamped sample = raiseStore == null ? null : raiseStore.latest(NwdTripFrame.INSTANT);
+        if (sample == null || sample.simulated || sample.restored) return fallback;
+        long age = raiseStore.nowMs() - sample.atMs;
+        if (age < 0 || age >= OEM_CARD_MAX_AGE_MS) return fallback;
+        Double value = metric == Metric.INST ? kmPerL(sample.frame.instantaneousLPer100)
+                : sample.frame.rangeKm == null ? null : sample.frame.rangeKm.doubleValue();
+        if (value == null) return fallback;
+        return new Reading(metric, value, Origin.OEM, Kind.CAN, false, State.LIVE, age, null, null);
+    }
 
     /** A original quando houver valor; senão a estimada quando houver; senão a original ("—"). A UI mostra a origem pelo rótulo. */
     public Reading rangeBest() {

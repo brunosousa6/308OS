@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-16 noite — REV03 onda 1 via OpenCode Go (C14b, C19, C20)
+- Novo fluxo: Claude planeja/revisa; execução por `cards/run_oc.ps1` (OpenCode, stdin vazio obrigatório) com monitor local `python cards/monitor.py` → http://127.0.0.1:8309 (`cards/` fora do Git).
+- C19 (deepseek-v4.1-flash): parcial já atendia; 0x33 instantâneo/autonomia OEM (somente RX, fallback estimado > 5 s) e Trip A em km/L. C14b (glm-5.3): tela do volante completa; aprendizado trava com o carro em movimento; origem FIELD/REPLAY. C20 (kimi-k3.1-pro): `BtStackRestartDetector` (só lê `/proc` e adaptador) + reconexão OBD rápida no `Obd2VehicleProvider`, 9 testes novos.
+- Também no commit: parciais de C15 (BlackBox UI/gatilhos, `DiagnosticsHub`), pesquisa `rom/gocsdk_hfp_patch.py` e `rom/patch_can_bc56.py` (+11 testes OK; patch BC56 não implantável: chave de plataforma NWD), cartões C16/C20.
+- Testes: JVM eval 2584/0 falhas (nenhum arquivo de teste removido desde 96ce057; o 2682 anterior não foi reproduzido com esta contagem). Campo: detector e tempos de recuperação **não verificados**.
+- Próximo: onda 2 — C15 (glm-5.3), depois C12 e C16 (dividem `MainActivity`/`HomeScreen`).
+
 ### 2026-12-16 madrugada — REV03 corretivo: onda Codex (96ce057, 05aae93)
 - Feito e auditado (cartões em `docs/releases/1.0.0/cards/`): CI do `test_rom100_delta` sem firmware local (QA-11); volante WheelEvent/Normalizer/GestureInterpreter/RouteCoordinator/ProfileStore/LearnSession ligados ao fluxo real com latência vc102 preservada; BlackBox persistente (10/30 MiB, 10 incidentes, `.part`+sha256, recuperação no boot) e IncidentManager 5 min/60 s; Smart Audio com atuador real (volume mestre NWD, ADR-022) e malha do aaengine desligada quando o Shell é dono; Raio-X completo (timeline, filtros, CSV/JSON, abas Calibração e Trip A); 308 Audio "Personalizado"; histórico elétrico por ciclo.
 - Pesquisa: botão do computador de bordo = tecla interna 56 → NWD faz `startActivity` de `com.nwd.can.setting` (não interceptável; solução = retorno no Shell, cartão C12); queda HFP → `gocsdk` filho sai e o supervisor recria (36,8 s sem OBD; dual-pass não cobre); "3, 6 e 14" da Trip A = 3 km · 6,13 km/L · 14 km/h (decodificador correto, painel em km/L); `0x33` traz consumo instantâneo e autonomia OEM.

@@ -1,93 +1,422 @@
 package br.os308.shell.screens.diag;
 
+import android.app.AlertDialog;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
-import br.os308.shell.diagnostics.BlackBoxEvent;
-import br.os308.shell.diagnostics.BlackBoxExporter;
+import br.os308.shell.diagnostics.BlackBoxStorage;
 import br.os308.shell.diagnostics.DiagnosticsHub;
-import br.os308.shell.diagnostics.IncidentRecorder;
-import br.os308.shell.vehicle.VehicleApi;
-import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.ScrollHint;
 
-/** Caixa-preta: linha do tempo dos incidentes retidos e exportação redigida (zip) fora de ré. */
-public final class BlackBoxScreen extends DiagReadScreen {
-    private TextView exportMsg;
+/** Consulta local da coleta persistente. Todas as leituras e alterações de arquivos vão ao worker. */
+public final class BlackBoxScreen extends Screen {
+    private static final int TIMELINE_LIMIT = 12;
+    private static final long MIB = 1024L * 1024;
+    private TextView usage, status;
+    private LinearLayout rows, detail;
+    private boolean shown, loading;
+    private String selected;
 
-    public BlackBoxScreen(MainActivity h, Ui ui) { super(h, ui); }
+    public BlackBoxScreen(MainActivity host, Ui ui) { super(host, ui); }
 
     @Override public String title() { return "Caixa-preta"; }
 
-    @Override protected String subtitle() { return "Incidentes retidos na memória (até " + IncidentRecorder.MAX_KEPT + "). A exportação remove dados sensíveis."; }
-
-    @Override protected void addActions(LinearLayout parent) {
-        parent.addView(ui.button("Exportar incidentes (zip)", true, new android.view.View.OnClickListener() {
-            @Override public void onClick(android.view.View v) { export(); }
-        }), ui.margins(ui.matchW(), 0, 0, 0, 8));
-        exportMsg = ui.label("");
-        parent.addView(exportMsg, ui.margins(ui.matchW(), 0, 0, 0, 10));
+    /** Ícone com rótulo acessível e alvo de 48 dp para os atalhos. */
+    public static TextView failureChip(MainActivity host, Ui ui) {
+        TextView chip = Ui.labelIcon(ui.chip("⚠", ui.p.textDim, ui.p.surface2), "Registrar falha");
+        Ui.minTouch(chip, ui.ctx());
+        chip.setGravity(Gravity.CENTER);
+        chip.setFocusable(true);
+        chip.setOnClickListener(v -> requestFailure(host,
+                message -> Toast.makeText(host, message, Toast.LENGTH_SHORT).show()));
+        return chip;
     }
 
-    private static List<IncidentRecorder.Incident> incidents() {
-        DiagnosticsHub h = DiagnosticsHub.peek();
-        return h == null ? new ArrayList<IncidentRecorder.Incident>() : new ArrayList<IncidentRecorder.Incident>(h.recorder().incidents());
-    }
-
-    private static boolean reversing() {
-        VehicleSnapshot v = VehicleApi.get().last();
-        return v != null && Boolean.TRUE.equals(v.reverse);
-    }
-
-    @Override protected String render(VehicleSnapshot s) {
-        List<IncidentRecorder.Incident> list = incidents();
-        if (DiagnosticsHub.peek() == null) return "Caixa-preta inativa (hub não iniciado).";
-        if (list.isEmpty()) return "Nenhum incidente registrado.";
-        long now = System.currentTimeMillis();
-        StringBuilder b = new StringBuilder();
-        for (int i = list.size() - 1; i >= 0; i--) {
-            IncidentRecorder.Incident in = list.get(i);
-            b.append(DiagFormat.incidentRow(in.trigger.name(), now - in.triggerWallMs, in.events.size(), in.detail)).append('\n');
-        }
-        return b.toString();
-    }
-
-    private void export() {
-        if (host.driveActive()) { exportMsg.setText("Exportação bloqueada em condução."); return; }
-        final List<IncidentRecorder.Incident> list = incidents();
-        List<List<BlackBoxEvent>> groups = new ArrayList<List<BlackBoxEvent>>();
-        for (IncidentRecorder.Incident in : list) groups.add(in.events);
-        final List<BlackBoxEvent> events = DiagFormat.mergeEvents(groups);
-        String why = DiagFormat.exportBlockReason(reversing(), events.size());
-        if (why != null) { exportMsg.setText("Exportação " + why + "."); return; }
-        File dir = host.getExternalFilesDir(null);
-        if (dir == null) { exportMsg.setText("Sem armazenamento disponível."); return; }
-        final File out = new File(dir, "blackbox-" + System.currentTimeMillis() + ".zip");
-        final long from = events.get(0).monoMs, to = events.get(events.size() - 1).monoMs;
-        exportMsg.setText("Exportando...");
-        new Thread(new Runnable() {
-            @Override public void run() {
-                boolean ok = false;
-                FileOutputStream fo = null;
-                try {
-                    fo = new FileOutputStream(out);
-                    ok = BlackBoxExporter.export(events, from, to, fo);
-                } catch (Throwable ignored) {
-                    ok = false;
-                } finally {
-                    if (fo != null) try { fo.close(); } catch (Throwable ignored) { }
-                }
-                final boolean done = ok;
-                host.runOnUiThread(new Runnable() {
-                    @Override public void run() { exportMsg.setText(done ? "Exportado: " + out.getAbsolutePath() : "Falha ao exportar."); }
-                });
+    private static void requestFailure(MainActivity host, Consumer<String> feedback) {
+        DiagnosticsHub hub = DiagnosticsHub.peek();
+        if (hub != null && hub.reversing()) return;
+        boolean queued = DiagnosticsHub.registerFailure(ok -> host.runOnUiThread(() -> {
+            DiagnosticsHub current = DiagnosticsHub.peek();
+            if (!host.isDestroyed() && current != null && !current.reversing()) {
+                feedback.accept(ok ? "Falha registrada. Coleta de até 60 s após o registro."
+                        : "Registro indisponível agora. Aguarde um minuto ou verifique o armazenamento.");
             }
-        }, "blackbox-export").start();
+        }));
+        if (!queued) feedback.accept("Caixa-preta indisponível agora.");
+    }
+
+    @Override protected View build() {
+        LinearLayout body = ui.card();
+        body.addView(ui.button("Registrar falha", true, v -> requestFailure(host, message -> {
+            status.setText(message);
+            load();
+        })), ui.matchW());
+        status = ui.label("");
+        body.addView(status, ui.matchW());
+        Switch consent = new Switch(host);
+        consent.setText("Permitir detalhes técnicos");
+        consent.setTextColor(ui.p.text);
+        Ui.minTouch(consent, ui.ctx());
+        DiagnosticsHub hub = DiagnosticsHub.peek();
+        consent.setChecked(hub != null && hub.consent());
+        consent.setEnabled(hub != null);
+        consent.setOnCheckedChangeListener((button, enabled) -> {
+            if (hub != null) hub.setConsent(enabled);
+        });
+        body.addView(consent, ui.matchW());
+        body.addView(ui.label("A coleta básica guarda horários e tipos de eventos. A opção inclui detalhes técnicos redigidos nos incidentes locais. "
+                + "A exportação contém horários, tipos e fontes. Áudio, vídeo, contatos e mensagens ficam fora da coleta."), ui.matchW());
+        usage = ui.label("");
+        body.addView(usage, ui.margins(ui.matchW(), 0, 10, 0, 8));
+        body.addView(ui.title("Incidentes"));
+        rows = ui.col();
+        body.addView(rows, ui.matchW());
+        detail = ui.col();
+        body.addView(detail, ui.matchW());
+        ScrollView scroll = new ScrollView(ui.ctx());
+        scroll.setFillViewport(true);
+        scroll.addView(body);
+        return ScrollHint.wrap(ui, scroll);
+    }
+
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            if (!shown) return;
+            load();
+            rows.postDelayed(this, 2_000L);
+        }
+    };
+
+    @Override public void onShow() { shown = true; refresh.run(); }
+    @Override public void onHide() { shown = false; rows.removeCallbacks(refresh); }
+
+    private void load() {
+        DiagnosticsHub hub = DiagnosticsHub.peek();
+        if (hub == null || loading) return;
+        loading = true;
+        hub.onIo(() -> {
+            List<Entry> entries = entries(hub);
+            long normal = bytesIn(new File(hub.root(), "normal"));
+            long incidents = 0;
+            for (Entry entry : entries) incidents += entry.bytes;
+            final String disk = String.format(Locale.getDefault(), "Normal %.1f / %d MiB   ·   Incidentes %.1f / %d MiB",
+                    normal / (double) MIB, BlackBoxStorage.MAX_NORMAL_BYTES / MIB,
+                    incidents / (double) MIB, BlackBoxStorage.MAX_INCIDENT_BYTES / MIB);
+            host.runOnUiThread(() -> {
+                loading = false;
+                if (!shown) return;
+                Ui.setTextIfChanged(usage, disk);
+                updateRows(entries);
+            });
+        });
+    }
+
+    private void updateRows(List<Entry> entries) {
+        if (entries.isEmpty()) {
+            if (rows.getChildCount() == 0 || rows.getChildAt(0).getTag() != null) {
+                rows.removeAllViews();
+                rows.addView(ui.label("Nenhum incidente registrado."));
+            }
+        } else {
+            for (int i = 0; i < entries.size(); i++) {
+                Entry entry = entries.get(i);
+                TextView row;
+                if (i >= rows.getChildCount() || !entry.id.equals(rows.getChildAt(i).getTag())) {
+                    if (i < rows.getChildCount()) rows.removeViewAt(i);
+                    row = ui.button("", false, v -> showDetail(entry.id));
+                    row.setTag(entry.id);
+                    rows.addView(row, i, ui.margins(ui.matchW(), 0, 3, 0, 3));
+                } else {
+                    row = (TextView) rows.getChildAt(i);
+                }
+                Ui.setTextIfChanged(row, date(entry.wall) + " · " + entry.trigger + " · " + entry.status
+                        + String.format(Locale.getDefault(), " · %.1f KiB", entry.bytes / 1024.0));
+            }
+            while (rows.getChildCount() > entries.size()) rows.removeViewAt(rows.getChildCount() - 1);
+        }
+    }
+
+    private boolean allowed(DiagnosticsHub hub) { return !host.driveActive() && !hub.reversing(); }
+
+    private void showDetail(String id) {
+        DiagnosticsHub hub = DiagnosticsHub.peek();
+        if (hub == null || !allowed(hub)) return;
+        selected = id;
+        hub.onIo(() -> {
+            Entry entry = find(hub, id);
+            String timeline = entry == null ? "" : timeline(entry);
+            host.runOnUiThread(() -> {
+                if (!shown || !id.equals(selected) || !allowed(hub)) return;
+                detail.removeAllViews();
+                if (entry == null) {
+                    status.setText("Incidente indisponível.");
+                    load();
+                    return;
+                }
+                detail.addView(ui.title(entry.trigger + " · " + entry.status));
+                detail.addView(ui.body("Provável correlação\n" + entry.correlation()
+                        + "\n\nLinha do tempo\n" + timeline), ui.matchW());
+                LinearLayout actions = ui.row();
+                TextView export = ui.button("Exportar ZIP", false, v -> export(hub, id));
+                export.setEnabled(!"corrupt".equals(entry.status));
+                actions.addView(export, Ui.weight(1));
+                TextView remove = ui.button("Apagar", false, v -> confirmDelete(hub, id));
+                remove.setEnabled(!"open".equals(entry.status));
+                actions.addView(remove, ui.margins(Ui.weight(1), 8, 0, 0, 0));
+                detail.addView(actions, ui.matchW());
+                detail.post(() -> {
+                    if (shown && allowed(hub) && id.equals(selected)) {
+                        detail.requestRectangleOnScreen(new android.graphics.Rect(0, 0, detail.getWidth(), detail.getHeight()), false);
+                    }
+                });
+            });
+        });
+    }
+
+    private void confirmDelete(DiagnosticsHub hub, String id) {
+        if (!allowed(hub)) return;
+        new AlertDialog.Builder(host).setMessage("Apagar este incidente do armazenamento local?")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Apagar", (dialog, button) -> {
+                    if (!allowed(hub)) return;
+                    hub.onIo(() -> {
+                        Entry entry = find(hub, id);
+                        boolean deleted = entry != null && !hub.reversing()
+                                && !"open".equals(entry.status) && delete(entry);
+                        host.runOnUiThread(() -> {
+                            if (!shown) return;
+                            if (deleted && id.equals(selected)) {
+                                detail.removeAllViews();
+                                selected = null;
+                            }
+                            status.setText(deleted ? "Incidente apagado." : "Não foi possível apagar o incidente.");
+                            load();
+                        });
+                    });
+                }).show();
+    }
+
+    private void export(DiagnosticsHub hub, String id) {
+        if (!allowed(hub)) return;
+        status.setText("Exportando…");
+        hub.onIo(() -> {
+            File result = null;
+            try {
+                Entry entry = find(hub, id);
+                if (entry != null && !hub.reversing() && !"corrupt".equals(entry.status)) {
+                    File dir = host.getExternalFilesDir("exports");
+                    if (dir != null) result = exportZip(dir, entry);
+                }
+            } catch (Exception ignored) {
+                // A mensagem de falha não inclui caminhos internos nem detalhes da exceção.
+            }
+            File zip = result;
+            host.runOnUiThread(() -> {
+                if (shown) status.setText(zip == null ? "Falha ao exportar." : "Exportado para " + zip.getAbsolutePath());
+            });
+        });
+    }
+
+    private static List<Entry> entries(DiagnosticsHub hub) {
+        List<Entry> result = new ArrayList<>();
+        for (BlackBoxStorage.IncidentSummary item : hub.storage().listIncidents()) {
+            if (!item.id.matches("[A-Za-z0-9_-]{1,100}")) continue;
+            File dir = new File(new File(hub.root(), "incidents"), item.id);
+            JSONObject meta = new JSONObject();
+            try (BufferedReader input = reader(new File(dir, "meta.json"))) {
+                String metadata = input.readLine();
+                if (metadata != null) meta = new JSONObject(metadata);
+            } catch (IOException | JSONException ignored) { }
+            result.add(0, new Entry(dir, item, meta));
+        }
+        return result;
+    }
+
+    private static Entry find(DiagnosticsHub hub, String id) {
+        for (Entry entry : entries(hub)) {
+            if (entry.id.equals(id)) return entry;
+        }
+        return null;
+    }
+
+    private static final class Entry {
+        final File dir;
+        final String id, trigger, status, hypothesis;
+        final long wall, bytes;
+
+        Entry(File dir, BlackBoxStorage.IncidentSummary item, JSONObject meta) {
+            this.dir = dir;
+            id = item.id;
+            status = "COMPLETE".equals(item.status) ? "closed" : item.status.toLowerCase(Locale.ROOT);
+            String value = meta.optString("trigger", "");
+            trigger = value.matches("[A-Z][A-Z0-9_]{0,39}") ? value : "Gatilho indisponível";
+            wall = meta.optLong("triggerWallMs", meta.optLong("createdAt", dir.lastModified()));
+            bytes = bytesIn(dir);
+            hypothesis = meta.optString("hypothesis", "");
+        }
+
+        String correlation() {
+            String prefix = "Correlação temporal: ";
+            int end = hypothesis.indexOf(". ", prefix.length());
+            if ("BT_STACK_RESTART".equals(trigger)) {
+                return "O adaptador Bluetooth desligou e voltou a ligar. A identidade do processo não foi observada.";
+            }
+            if ("UNEXPECTED_REBOOT".equals(trigger)) {
+                return "Uma captura ficou aberta até a próxima inicialização do Shell.";
+            }
+            if (hypothesis.startsWith(prefix) && end > 0) return hypothesis.substring(prefix.length(), end) + ".";
+            return "Sem correlação temporal nas regras avaliadas.";
+        }
+
+        File post() {
+            File closed = new File(dir, "post.jsonl");
+            return closed.isFile() ? closed : new File(dir, "post.jsonl.part");
+        }
+    }
+
+    private static long bytesIn(File dir) {
+        long bytes = 0;
+        File[] files = dir.listFiles();
+        if (files != null) for (File file : files) if (file.isFile()) bytes += file.length();
+        return bytes;
+    }
+
+    private static boolean delete(Entry entry) {
+        File[] files = entry.dir.listFiles();
+        if (files == null) return false;
+        for (File file : files) if (!file.isFile()) return false;
+        // A renomeação retira a entrada da lista de uma vez. O boot limpa sobras se a exclusão falhar.
+        File retired = new File(entry.dir.getParentFile(), ".evicting-" + UUID.randomUUID());
+        if (!entry.dir.renameTo(retired)) return false;
+        for (File file : files) {
+            if (!new File(retired, file.getName()).delete()) return false;
+        }
+        return retired.delete();
+    }
+
+    private static BufferedReader reader(File file) throws IOException {
+        return new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8));
+    }
+
+    private static String timeline(Entry entry) {
+        StringBuilder out = new StringBuilder();
+        appendTimeline(out, new File(entry.dir, "pre.jsonl"), "Antes", true);
+        appendTimeline(out, entry.post(), "Depois", false);
+        return out.length() == 0 ? "Sem eventos disponíveis." : out.toString();
+    }
+
+    private static void appendTimeline(StringBuilder out, File file, String phase, boolean trailing) {
+        java.util.ArrayDeque<JSONObject> recent = new java.util.ArrayDeque<>();
+        int count = 0;
+        try (BufferedReader input = reader(file)) {
+            String line;
+            while ((line = input.readLine()) != null) {
+                try {
+                    JSONObject event = new JSONObject(line);
+                    count++;
+                    if (recent.size() < TIMELINE_LIMIT) recent.addLast(event);
+                    else if (trailing) {
+                        recent.removeFirst();
+                        recent.addLast(event);
+                    }
+                } catch (JSONException ignored) { }
+            }
+        } catch (IOException ignored) { }
+        if (count == 0) return;
+        out.append(phase).append(" (").append(count).append(")\n");
+        for (JSONObject event : recent) {
+            out.append(date(event.optLong("wallMs"))).append(" · ")
+                    .append(identifier(event.optString("type"), "EVENTO")).append('\n');
+        }
+        if (count > recent.size()) out.append("… ").append(count - recent.size()).append(" evento(s) omitido(s)\n");
+    }
+
+    private static String date(long wall) {
+        return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(new Date(wall));
+    }
+
+    private static String identifier(String value, String fallback) {
+        return value.matches("[A-Za-z_][A-Za-z0-9_.-]{0,63}") ? value : fallback;
+    }
+
+    private static File exportZip(File dir, Entry entry) throws Exception {
+        SimpleDateFormat timestamps = new SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT);
+        timestamps.setTimeZone(TimeZone.getTimeZone("UTC"));
+        String name = "308OS_blackbox_" + timestamps.format(new Date()) + "_" + entry.id;
+        File part = File.createTempFile("blackbox-", ".part", dir);
+        File target = new File(dir, name + ".zip");
+        try {
+            try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(part))) {
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                zip.putNextEntry(new ZipEntry("events.jsonl"));
+                int count = writeEvents(zip, digest, new File(entry.dir, "pre.jsonl"), entry.id, 0);
+                count = writeEvents(zip, digest, entry.post(), entry.id, count);
+                zip.closeEntry();
+                StringBuilder sha = new StringBuilder();
+                for (byte value : digest.digest()) sha.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+                JSONObject manifest = new JSONObject().put("formato", "308os-blackbox/1")
+                        .put("incidentId", entry.id).put("trigger", entry.trigger)
+                        .put("status", entry.status).put("triggerWallMs", entry.wall)
+                        .put("count", count).put("sha256", sha.toString());
+                zip.putNextEntry(new ZipEntry("manifest.json"));
+                zip.write(manifest.toString().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+            return part.renameTo(target) ? target : null;
+        } finally {
+            if (part.exists()) part.delete();
+        }
+    }
+
+    private static int writeEvents(ZipOutputStream zip, MessageDigest digest, File file,
+                                   String id, int count) throws IOException, JSONException {
+        try (BufferedReader input = reader(file)) {
+            String line;
+            while ((line = input.readLine()) != null) {
+                JSONObject event = new JSONObject(line);
+                // O formato local anterior não informa a qualidade. Conserva a incerteza no export.
+                String quality = event.optString("quality");
+                if (!quality.matches("LIVE|STALE|SIMULATED|UNAVAILABLE")) quality = "UNAVAILABLE";
+                JSONObject exported = new JSONObject().put("schema", 1).put("eventId", id + "-" + ++count)
+                        .put("monoMs", Math.max(0, event.getLong("monoMs"))).put("wallMs", event.getLong("wallMs"))
+                        .put("type", identifier(event.optString("type"), "EVENTO"))
+                        .put("source", identifier(event.optString("source"), "tecnico"))
+                        .put("quality", quality);
+                byte[] bytes = (exported.toString() + "\n").getBytes(StandardCharsets.UTF_8);
+                zip.write(bytes);
+                digest.update(bytes);
+            }
+        }
+        return count;
     }
 }

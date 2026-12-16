@@ -105,8 +105,12 @@ public final class TripAbScreen extends Screen {
         for (int i = 0; i < items.length; i++) {
             RaiseTrip.Item item = items[i];
             boolean old = RaiseNote.isOld(item);
-            Ui.setTextIfChanged(values[i], item.display());
-            Ui.setTextIfChanged(units[i], item.unitKnown ? item.unitText() : "");
+            boolean dual = !tripB && i == 1 && item.fd && item.value != null;
+            Ui.setTextIfChanged(values[i], dual ? BoardModel.formatDec(item.value, 2) : item.display());
+            String unit = item.unitKnown ? item.unitText() : "";
+            if (dual) unit += "\n" + BoardModel.formatDec(item.raw, 1) + " L/100 km";
+            units[i].setTextSize(dual ? 16 : 20);
+            Ui.setTextIfChanged(units[i], unit);
             values[i].setTextColor(item.state == BoardModel.State.LIVE ? ui.p.text : old || item.simulated ? ui.p.warn : ui.p.textDim);
             Ui.setTextIfChanged(details[i], RaiseNote.itemLabel(item));
             details[i].setTextColor(item.simulated || old || item.experimental ? ui.p.warn : ui.p.textDim);

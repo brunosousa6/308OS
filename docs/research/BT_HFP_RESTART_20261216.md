@@ -48,3 +48,17 @@ As referências `campo:<linha>` apontam para `diagnostics/session_20261215_nativ
 2. Repetir o ciclo de desligar e religar o Bluetooth do telefone com OBD ativo. Fazer controles com HFP aceito e, separadamente, com o perfil de chamadas desabilitado no telefone ou com recusa observável. Para atribuir causa à recusa, capturar o resultado HFP/ACL no telefone ou na central e ordená-lo em relação ao erro de estado local. Registrar qual ação gerou cada ciclo.
 3. Capturar logcat completo com PIDs/TIDs (`nwdbt`, `goc`, init, áudio, OBD), estado/PPID da árvore do daemon, tombstone se houver, eventos BlackBox e marcos do áudio no telefone. Marcar tentativa HFP, erro, fechamento dos sockets, troca de PID, reconexão SPP, primeiro PID útil e volta de A2DP. Omitir endereços, nomes e chaves em material compartilhado.
 4. Comparar os tempos com e sem a mitigação e exercitar desligamento normal de perfil e perda isolada do adaptador como controles do evento BlackBox. Para alterações no daemon, executar 20 ciclos com OBD lendo, 10 alternâncias A2DP, 5 chamadas, 5 boots e um ciclo em que o SPP do telefone realmente caia. Usar como critérios a continuidade das respostas OBD, a ausência de reinício por erro de estado, a recuperação das chamadas e a queda apenas do slot SPP esperado. Registrar falhas e repetir com a imagem de referência se houver regressão. Ver `DOMINIOS/11_BLUETOOTH_GOC_PATCH.md:18–19`.
+
+## 5. Patch candidato HFP (experimental, nao provado em campo)
+
+Classe: **experimental** (`hardware_field_proven=false`). Validacao so estatica (capstone 5.0.7 decodifica `b.w #0x5e53e`; sem qemu-arm no PC). Ferramenta: `rom/gocsdk_hfp_patch.py`; testes: `tests/test_gocsdk_hfp_patch.py`.
+
+- Base: gocsdk_xr829 com dual-pass, sha256 `13d84141...20db`. Janela do dual-pass (`0x104f6..0x10513`) intocada.
+- Janela unica: offset/VA `0x5e56a`, 4 bytes, dentro de `sub_5e4e4`, ramo `hfstate!=0`.
+  - antes `f2f773fa` = `bl #0x50a54` (inicio do trecho: getter -> `sub_50308` -> `sub_1020c` fecha sockets -> `exit(0)` em `0x5e594`)
+  - depois `fff7e8bf` = `b.w #0x5e53e` (epilogo `add sp,#0x10; pop {r4-r8,pc}`; sp igual ao do ponto de entrada do ramo).
+- Efeito: os dois logs de erro (`0x5e558`, `0x5e566`) continuam; o handler retorna sem encerrar o processo, sem `nwdbt_socket_stop` e sem supervisor refazer fork. SPP/OBD e A2DP deveriam sobreviver.
+- Riscos (nao verificados): (a) `strb r8,[r4,#0x24]` (0x5e53a, marca de tratado) e pulado; semantica desconhecida, o dispatcher pode reentregar o evento. (b) `hfstate` pode ficar em 1 e a reconexao HFP continuar rejeitada ate algo zerar o estado; antes o reinicio zerava tudo. (c) `sub_50a54`/`sub_50308` (efeitos laterais no ramo `ret==1`) deixam de rodar. (d) Quirk possivelmente intencional do fabricante.
+- Rollback: reinstalar gocsdk dual-pass (sha acima) ou a imagem original NWD; o manifesto grava o mesmo.
+- Ensaio fisico (sob autorizacao do dono, fora da fase offline): com OBD em polling continuo, forcar falha HFP (telefone recusando/desligando HFP) e medir: PID do gocsdk estavel, sem `main nwdbt_main exit,restarting`, OBD sem lacuna (referencia: 36,76 s). Verificar tambem que uma chamada posterior ainda conecta HFP.
+- Mitigacao no app (descricao): detectar reinicio por PID novo do gocsdk, logcat `main nwdbt_main exit,restarting`, `nwdbt_main  start`, `socket_listener`/`connect_spp`, queda do socket SPP; reconectar OBD de imediato com backoff curto (ex.: 0,5-1-2 s) e reemitir o init ELM, sem esperar timeout de 36 s.

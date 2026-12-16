@@ -161,6 +161,23 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Instante do último dado; lido por outras threads (ARM32: long não volátil pode rasgar). */
     private volatile long lastDataAt = SignalBank.NEVER;
     private long lastReinitAt = SignalBank.NEVER;
+    /** Detector de reinício da pilha BT (opcional; null = backoff normal). */
+    private volatile br.os308.shell.connections.BtStackRestartDetector restartDetector;
+    private final long[] restartLastDataAt = {SignalBank.NEVER};
+    public void setRestartDetector(br.os308.shell.connections.BtStackRestartDetector d) { restartDetector = d; }
+    public br.os308.shell.connections.BtStackRestartDetector restartDetector() { return restartDetector; }
+
+    private void installRestartDetector() {
+        if (!(transport instanceof BluetoothTransport) || replay) return;
+        restartDetector = new br.os308.shell.connections.BtStackRestartDetector(
+                br.os308.shell.connections.BtStackRestartDetector.androidEnv(
+                        android.bluetooth.BluetoothAdapter.getDefaultAdapter(), restartLastDataAt),
+                br.os308.shell.connections.BtStackRestartDetector.hubSink());
+    }
+
+    private static boolean restartHold(br.os308.shell.vehicle.ObdCause why) {
+        return why == ObdCause.PEER_CLOSED || why == ObdCause.CONNECT_TIMEOUT || why == ObdCause.SLOT_STUCK;
+    }
 
     // porta do SPP da GOC (campo 2026-12-05) e diagnóstico de vaga presa
     /** Após N escritas iniciais seguidas esgotando o prazo, a vaga SPP da central é dada como presa. */
@@ -412,16 +429,27 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Espera (ms) antes da próxima passada, conforme o status da última. */
     public long nextWaitMs(String st) {
         long wait = 50;                   // passada sem E/S (resposta instantânea): não girar a CPU
-        if ("transport_error".equals(st) || ("no_response".equals(st) && !ready)) {
+        long now = clock.nowMs();
+        boolean reconnecting = "transport_error".equals(st) || ("no_response".equals(st) && !ready);
+        if (restartDetector != null) restartDetector.poll();   // mantém a geração do PID também durante a conexão saudável
+        if (reconnecting) {
             wait = RECONNECT_BACKOFF_MS[Math.min(Math.max(connFailures - 1, 0), RECONNECT_BACKOFF_MS.length - 1)];
             if (sppSlotStuck()) wait = Math.max(wait, STUCK_SLOT_BACKOFF_MS);
-            wait = Math.max(wait, link.holdRemaining(clock.nowMs()));   // graça pós-Broken pipe etc.: prazo, não flag
+            wait = Math.max(wait, link.holdRemaining(now));   // graça pós-Broken pipe etc.: prazo, não flag
         }
-        else if ("no_ecu".equals(st)) wait = noEcuWaitMs(quietPasses, clock.nowMs(), lastDataAt);   // carro mudo: espaça (DATA recente: rápido)
+        else if ("no_ecu".equals(st)) wait = noEcuWaitMs(quietPasses, now, lastDataAt);   // carro mudo: espaça (DATA recente: rápido)
         else if ("no_response".equals(st)) wait = 500;
         else if ("standby".equals(st) || "waiting_goc".equals(st) || "call_active".equals(st) || "other_instance".equals(st)) wait = 1000;
-        if (!replay && !ready) {   // BLOCKED / espera obrigatória: espaça a espera (5-10 s), sem girar a cada 1 s
-            long rem = link.holdRemaining(clock.nowMs());
+
+        long fast = -1;
+        if (restartDetector != null && (reconnecting || "waiting_goc".equals(st))) {
+            long rem = link.holdRemaining(now);
+            boolean canReconnect = link.state() != ObdLinkState.BLOCKED && (rem <= 0 || restartHold(link.holdCause()));
+            if (canReconnect) fast = restartDetector.nextBackoffMs();
+            if (fast >= 0) wait = fast;   // único dono: este laço; BtAutoReconnect continua fora do OBD
+        }
+        if (!replay && !ready && fast < 0) {   // BLOCKED / espera obrigatória: espaça a espera (5-10 s)
+            long rem = link.holdRemaining(now);
             if (link.state() == ObdLinkState.BLOCKED) wait = Math.min(Math.max(rem, HOLD_POLL_MIN_MS), HOLD_POLL_MAX_MS);
             else if (rem > 0) wait = Math.max(wait, Math.min(rem, HOLD_POLL_MIN_MS));
         }
@@ -542,6 +570,15 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             return false;
         }
         ObdCause why = link.holdCause();
+        if (restartDetector != null && restartDetector.isRecovering() && restartHold(why)) {
+            // PID novo confirma outra geração da GOC: a espera da geração morta não pode anular o backoff curto.
+            // BLOCKED já foi tratado acima; SETTLING de chamada/reabertura e gates de MCU/propriedade continuam intactos.
+            link.clearHold(why);
+            stuckStreak = 0;
+            bumpGenerations();
+            holdKey = null;
+            return false;
+        }
         boolean changed = link.to(why == ObdCause.PEER_CLOSED ? ObdLinkState.WAITING_GOC : ObdLinkState.RECOVERING, why, now);
         if (why == ObdCause.PEER_CLOSED) {
             String d = "a central fechou o socket SPP; aguardando a GOC reiniciar (" + (rem + 999) / 1000 + "s)";
@@ -883,7 +920,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 return unavailable("Bluetooth: nenhum adaptador escolhido (Ajustes)");
             if (!BluetoothTransport.isValidAddress(btAddr.trim()))
                 return unavailable("Bluetooth: endereço do adaptador inválido (escolha de novo em Ajustes)");
-            return new Obd2VehicleProvider(new BluetoothTransport(btAddr.trim()));
+            Obd2VehicleProvider p = new Obd2VehicleProvider(new BluetoothTransport(btAddr.trim()));
+            p.installRestartDetector();
+            return p;
         }
         return fromConfig(tcpEnabled, host, port);
     }
@@ -1086,6 +1125,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         transport.open();
         sockOpen = true;
+        if (restartDetector != null) restartDetector.onConnected();   // SPP aceito: a janela de 3 s termina aqui, não depois do init/PIDs
         connSeq++;                                  // P2-06: uma conexão RFCOMM/TCP nova de verdade (ATZ/reinit NÃO sobem isto)
         connReinit = 0;
         requestLog.context(connSeq, 0);
@@ -1116,6 +1156,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private String onTransportFailure(ObdException.Transport ex) {
         String msg = ex.getMessage();
         ObdCause c = ex.obdCause();
+        // Só IOException/EOF depois de socket aberto é queda; cancelamento e recusa do primeiro connect não são reinício.
+        boolean ioLoss = c == ObdCause.EOF || c == ObdCause.PEER_CLOSED || ex.getCause() instanceof java.io.IOException;
+        if (restartDetector != null && c != ObdCause.CANCELLED && ioLoss && (ready || sockOpen)) restartDetector.onTransportLost();
         long now = clock.nowMs();
         boolean firstWriteTimeout = firstWritePending && c == ObdCause.WRITE_TIMEOUT;
         firstWritePending = false;
@@ -1321,6 +1364,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
                         scheduler.onData(pid, tr);
                         lastDataAt = tr;
+                        restartLastDataAt[0] = tr;
                         okPids.add(key);
                         dataCount++;
                         publish(false);
@@ -1381,6 +1425,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                 }
             }
             if (dataCount > 0) connFailures = 0;
+            if (restartDetector != null && dataCount > 0) restartDetector.onObdData();
             if (dataCount > 0) quietPasses = 0; else if (attempts > 0) quietPasses++;
             if (status.equals("ok") && !failed.isEmpty()) status = dataCount == 0 ? "no_data" : "partial";
             if (!replay && ready && !callAbort) {
@@ -1463,6 +1508,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
             scheduler.onData(pid, tr);
             lastDataAt = tr;
+            restartLastDataAt[0] = tr;
             publish(false);
             return true;
         }

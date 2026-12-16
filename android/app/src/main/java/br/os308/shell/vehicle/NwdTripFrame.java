@@ -4,7 +4,8 @@ package br.os308.shell.vehicle;
  * Quadros de viagem da caixa CAN Raise (peugeot_3008), decodificados como a própria NWD faz
  * (CanProtocalUtil.responseTripInfo, RaiseCanProtocal2E): 2E tipo tamanho dados checksum, big-endian.
  * <ul>
- *   <li>0x33: consumo instantâneo /10, autonomia, distância;</li>
+ *   <li>0x33 FD com len 0x0E: consumo instantâneo (bytes 3–4, décimos de L/100 km),
+ *       autonomia (bytes 5–6, km); o restante do payload é desconhecido;</li>
  *   <li>0x34 / 0x35: Trip A / B: consumo médio /10, velocidade média, distância.</li>
  * </ul>
  * A UNIDADE do consumo não está no quadro: conferir com o painel antes de exibir. Leitura pura, sem escrita na caixa.
@@ -29,17 +30,24 @@ public final class NwdTripFrame {
     public final Float oil;
     /** 0x33: autonomia; 0x34/0x35: velocidade média. */
     public final Float second;
-    /** Distância. */
+    /** Distância nos layouts legados e no Trip A/B. Desconhecido no 0x33 FD com len 0x0E. */
     public final Float third;
+    /** Consumo instantâneo do 0x33 FD em L/100 km, nulo quando indisponível. */
+    public final Double instantaneousLPer100;
+    /** Autonomia do 0x33 FD em km, nula quando indisponível. */
+    public final Integer rangeKm;
 
-    private NwdTripFrame(int type, Float oil, Float second, Float third, boolean fd, String hex, boolean checksumOk) {
+    private NwdTripFrame(int type, Float oil, Float second, Float third, boolean fd, String hex,
+                         Double instantaneousLPer100, Integer rangeKm) {
         this.type = type;
         this.fd = fd;
         this.hex = hex;
-        this.checksumOk = checksumOk;
+        this.checksumOk = true;
         this.oil = oil;
         this.second = second;
         this.third = third;
+        this.instantaneousLPer100 = instantaneousLPer100;
+        this.rangeKm = rangeKm;
     }
 
     /** Grau de confiança da variável {@code slot} (0 = consumo, 1 = autonomia/velocidade média, 2 = distância) deste quadro. */
@@ -117,10 +125,13 @@ public final class NwdTripFrame {
         for (int i = 1; i < b.length - 1; i++) sum += b[i];
         boolean ok = (sum & 255) == b[b.length - 1];
         if (!ok) return null;   // regra fechou nos 3 quadros reais; quadro com soma errada é lixo/truncado
-        int raw = u16(b, 3), x = u16(b, 5), y = u16(b, 7);
+        int raw = u16(b, 3), x = u16(b, 5);
         Float oil = raw == 0 || raw == 0xFFFF || raw == 0x1999 ? null : upTo(raw / 10f, 300f);   // mesmo teto do 2E; 0x1999 = sentinela PROVÁVEL (só inferido), faixa (0, 300] L/100 km   // L/100 km; km/L = 1000/bruto
         boolean inst = type == INSTANT;
-        return new NwdTripFrame(type, oil, validKm(x, inst ? 2000 : 250), validKm(y, inst ? 6000 : 9999), true, hex, true);
+        Float second = validKm(x, inst ? 2000 : 250);
+        Float third = inst && b[1] == 0x0E ? null : validKm(u16(b, 7), inst ? 6000 : 9999);
+        return new NwdTripFrame(type, oil, second, third, true, hex,
+                inst && oil != null ? raw / 10.0 : null, inst && second != null ? x : null);
     }
 
     private static NwdTripFrame parse2e(int[] b, String hex) {
@@ -132,6 +143,7 @@ public final class NwdTripFrame {
         if (((sum & 255) ^ 255) != b[n - 1]) return null;
         boolean inst = b[1] == INSTANT;
         return new NwdTripFrame(b[1], upTo((b[3] << 8 | b[4]) / 10f, 300f),
-                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f), false, hex, true);
+                upTo(b[5] << 8 | b[6], inst ? 2000f : 250f), upTo(b[7] << 8 | b[8], inst ? 6000f : 9999f),
+                false, hex, null, null);
     }
 }

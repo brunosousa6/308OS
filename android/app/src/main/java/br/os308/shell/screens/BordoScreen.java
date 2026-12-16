@@ -180,7 +180,7 @@ public final class BordoScreen extends Screen {
         BoardModel model = BoardFeed.get().model();
         boolean sim = false;
         for (int i = 0; i < TILES.length; i++) {
-            BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeBest() : model.reading(TILES[i]);   // original ou estimada (rótulo mostra a origem)
+            BoardModel.Reading r = TILES[i] == BoardModel.Metric.RANGE ? model.rangeCard() : model.reading(TILES[i]);
             if (TILES[i] == BoardModel.Metric.OUTSIDE) {   // sem leitura: esconde o cartão (o do motor ocupa a linha toda)
                 int vis = r.state == BoardModel.State.MISSING ? 0 : 1;
                 if (vis != outsideShown) {
@@ -192,7 +192,7 @@ public final class BordoScreen extends Screen {
             sim |= r.isSimulated();
         }
         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);
-        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.reading(BoardModel.Metric.INST);
+        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.instantCard();
         avgHint = avg.state == BoardModel.State.MISSING && BoardFeed.displacementL(host.prefs()) == null;
         sim |= sp.isSimulated() || rpm.isSimulated() || avg.isSimulated() || inst.isSimulated();
         gauge.setValues(f(sp), f(rpm), sp.isSimulated() ? "SIMULADO" : sp.state == BoardModel.State.LIVE ? sp.originText() : "");
