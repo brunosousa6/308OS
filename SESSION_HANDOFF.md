@@ -1,3 +1,9 @@
+## 2026-12-16 noite · ROM 1.0 vc103 NO PENDRIVE D: (LER PRIMEIRO)
+- REV03 concluído via OpenCode Go (`cards/run_oc.ps1`, monitor `python cards/monitor.py` → :8309): C12, C14b, C15, C16, C19, C20 (commits 7f7ce2c, 4388cfb, 3b6c9ea).
+- APK vc103 `backups/apk/103_launcher_d74d5edf9e0c.apk`; imagem `ba0b0234…` APROVAVEL=SIM; pendrive `D:\308OS_STAGING\ROM_100_NATIVE` verificado. NÃO instalada.
+- Próximo: "central ligada" → runbook (backup, 1_TESTE, 2_INSTALAR). Campo: C12 broadcast NWD, C20 recuperação OBD, C16 visual, WH-22.
+- OpenCode: `opencode run` precisa de stdin vazio; matar o cliente NÃO para a sessão no `opencode serve`.
+
 ## 2026-12-16 madrugada · REV03 corretivo em andamento (LER PRIMEIRO)
 - Método: Claude divide em cartões, Codex (`cards/run_card.sh`) ou agy (`cards/run_agy.sh`) executam, Claude audita/testa/commita. Sem agentes Claude.
 - Feito: cartões C01–C11c, C13, C14a, C17, C18 (ver STATUS). Commits 96ce057, 05aae93.
