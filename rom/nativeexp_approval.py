@@ -24,6 +24,7 @@ import sys
 SCHEMA = "308os-bt-nativeexp/1"
 VARIANT = "nativeexp"
 LABEL = "7.1-0.9-nativeexp"
+LABELS = (LABEL, "7.1-1.0.0-native")                    # rotulos que carregam a mesma op de 30 bytes (perfil 0.9 e perfil 1.0.0; ver recipe_guard_09.PROFILES)
 TARGET = "system/bin/gocsdk_xr829"
 TARGET_IN_IMAGE = "/bin/gocsdk_xr829"
 BASE_SHA = "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17"          # original NWD S212101 (confirmado)

@@ -370,7 +370,7 @@ if recipe_path:
             sys.path.insert(0, os.environ["SCRIPT_DIR"])
             import nativeexp_approval as NX
             lab_nx = next((x.get("value") for x in d.get("operations", []) if x.get("op") == "set_prop" and x.get("key") == "ro.308os.rom"), None)
-            pr = NX.op_problems(o, os.path.dirname(os.environ["SCRIPT_DIR"]), None, check_files=False) if lab_nx == NX.LABEL else ["fora da variante nativeexp"]
+            pr = NX.op_problems(o, os.path.dirname(os.environ["SCRIPT_DIR"]), None, check_files=False) if lab_nx in NX.LABELS else ["fora da variante nativeexp"]
             if pr or nx_path:
                 violations.append("replace_system_binary não admitida: " + "; ".join(pr or ["mais de uma troca"]))
             else:

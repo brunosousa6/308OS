@@ -2,11 +2,11 @@
 """Camada ROM 1.0.0 sobre o pipeline 0.9 nativeexp (OFFLINE; nao constroi, nao estagia, nao toca imagem).
 
 Reusa SEM copiar: rom/nativeexp_approval.py (SHA do candidato, janela de 30 bytes), rom/recipe_guard_09.py (SHA do original, guarda),
-rom/make_recipe_09.py. Nenhum hash e duplicado aqui: tudo e lido dessas fontes. rom/recipe_guard_09.py NAO foi alterada (0.9 congelada).
+rom/make_recipe_09.py. Nenhum hash e duplicado aqui: tudo e lido dessas fontes.
 
-Por que nao parametrizar a guarda 0.9: ela fixa rotulo/prefixo de build/USB 0.9 (LABELS, BUILD_PREFIX, NATIVEEXP_NAME_PREFIX); mudar isso altera
-comportamento 0.9. Por isso este modulo (a) deriva o perfil 1.0 da receita 0.9 nativeexp versionada e (b) valida o perfil 1.0 traduzindo-o de volta
-para a forma 0.9 e rodando a MESMA guarda 0.9 (build_nativeexp). Build/stage reais 1.0 exigem decisao do arquiteto (guarda parametrizada) + imagem original.
+A guarda recipe_guard_09 tem perfis (PROFILES; padrao 0.9 inalterado). Este modulo deriva o perfil 1.0 da receita 0.9 nativeexp versionada e o valida
+com a guarda no perfil 1.0 e, adicionalmente, traduzido de volta a forma 0.9 (prova de que a guarda 0.9 segue aceitando o mesmo conteudo).
+Build/stage reais 1.0: rom/build_100.sh, rom/ota/stage_100.py, rom/make_recipe_100.py (exigem imagem ORIGINAL e decisao do arquiteto).
 
 Uso: python rom/rom100_delta.py profile [--out rom/308os-7.1-1.0.0-native.json]
      python rom/rom100_delta.py check <perfil.json> [--approval rom/rom09_nativeexp_approval.json]
@@ -25,9 +25,9 @@ sys.path.insert(0, os.path.join(ROOT, "rom"))
 import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = G.PROFILES["1.0"]["version"]      # 1.0.0
 LABEL_09 = G.LABELS["nativeexp"]            # 7.1-0.9-nativeexp
-LABEL_100 = "7.1-1.0.0-native"              # RELEASE/01_VERSIONAMENTO.md
+LABEL_100 = G.PROFILES["1.0"]["label"]      # 7.1-1.0.0-native (RELEASE/01_VERSIONAMENTO.md); fonte unica: recipe_guard_09.PROFILES
 NAME_100 = "308os-" + LABEL_100
 BUILD_DIR_100 = "firmware/builds/" + NAME_100
 SRC_PROFILE_09 = "rom/308os-7.1-0.9-nativeexp.json"
@@ -96,6 +96,7 @@ def problems_100(r100, root=None, approval=None):
         bad.append("op gocsdk: hardware_field_proven=false e evidence_class da aprovacao experimental sao obrigatorios")
     if (r100.get("image") or {}).get("orig_sha256") != G.ORIG_SHA:
         bad.append("image.orig_sha256 diverge do original NWD (recipe_guard_09.ORIG_SHA)")
+    bad += ["guarda 1.0: " + m for m in G.guard(r100, "build_nativeexp", root=root, approval=approval or APPROVAL_09, profile="1.0")]
     bad += ["guarda 0.9: " + m for m in G.guard(to_09_form(r100), "build_nativeexp", root=root, approval=approval or APPROVAL_09)]
     return bad
 

@@ -47,6 +47,18 @@ FLAGS_DST = "system/etc/308os_rom_features.json"
 NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
 ALLOWED_OPS = ("add_app", "add_file", "set_prop", "replace_system_binary")
 ALLOWED_PROPS = ("persist.nwd.launcher.default", "ro.308os.rom")
+# Perfis de release (ROM 0.9 = padrao, comportamento congelado; ROM 1.0.0 = derivado da nativeexp, so contextos *_nativeexp). Os hashes (original,
+# gocsdk, candidato, janela de 30 bytes) NAO moram aqui: seguem em ORIG_SHA/BASE_GOCSDK_SHA e rom/nativeexp_approval.py (fonte unica).
+DEFAULT_PROFILE = "0.9"
+PROFILES = {
+    "0.9": {"version": "0.9", "label": LABELS["nativeexp"], "name_prefix": NATIVEEXP_NAME_PREFIX, "build_prefix": BUILD_PREFIX,
+            "build_re": BUILD_NAME_RE, "usb_dir": "ROM_09_NATIVEEXP",
+            "zips": ("1_TESTE_nao_grava_0.9_nativeexp.zip", "2_INSTALAR_rom_0.9_nativeexp.zip")},
+    "1.0": {"version": "1.0.0", "label": "7.1-1.0.0-native", "name_prefix": "308os-7.1-1.0.0-native",
+            "build_prefix": "firmware/builds/308os-7.1-1.0.0-", "build_re": re.compile(r"^308os-7\.1-1\.0\.0-[A-Za-z0-9._-]+$"),
+            "usb_dir": "ROM_100_NATIVE", "zips": ("1_TESTE_nao_grava_1.0.0.zip", "2_INSTALAR_rom_1.0.0.zip")},
+}
+NX_LABELS = tuple(p["label"] for p in PROFILES.values())      # rotulos que o provenance/ check_images tratam como "variante nativeexp"
 STAGE_ONLY_COMPAT = "stage: só a variante compat pode ir ao USB (native exige ADR + prova de campo; lab nunca)"
 
 
@@ -72,17 +84,28 @@ def _is_lab(d):
     return any(o.get("lab_only") or o.get("install") is False for o in ops)
 
 
-def _path_problems(img):
+def get_profile(profile=None):
+    """Perfil por nome ('0.9' padrao | '1.0'); desconhecido = SystemExit (falha fechada)."""
+    if isinstance(profile, dict):
+        return profile
+    key = DEFAULT_PROFILE if profile is None else str(profile)
+    if key not in PROFILES:
+        raise SystemExit(f"perfil de release desconhecido: {key!r} (validos: {sorted(PROFILES)})")
+    return PROFILES[key]
+
+
+def _path_problems(img, profile=None):
     """build_dir exatamente firmware/builds/308os-7.1-0.9-<nome> (um componente, sem '..', sem caminho absoluto/drive/barra invertida);
     output = nome de arquivo puro. Recusa antes de qualquer mkdir/cp do build_09.sh (P2-5)."""
     bad = []
+    P = get_profile(profile)
     bd, out = img.get("build_dir"), img.get("output")
     if not isinstance(bd, str) or "\\" in bd or ":" in bd or ".." in bd.split("/") or ".." in bd or bd.startswith("/"):
         bad.append(f"build_dir inválido (absoluto, '..', drive ou barra invertida): {bd!r}")
     else:
         parts = bd.split("/")
-        if len(parts) != 3 or "/".join(parts[:2]) != "firmware/builds" or not BUILD_NAME_RE.match(parts[2]):
-            bad.append(f"build_dir fora de {BUILD_PREFIX}<nome> (exatamente firmware/builds/<nome>): {bd!r}")
+        if len(parts) != 3 or "/".join(parts[:2]) != "firmware/builds" or not P["build_re"].match(parts[2]):
+            bad.append(f"build_dir fora de {P['build_prefix']}<nome> (exatamente firmware/builds/<nome>): {bd!r}")
     if not isinstance(out, str) or not OUTPUT_RE.match(out) or ".." in out or out.startswith("."):
         bad.append(f"image.output deve ser só um nome de arquivo (sem '/', '\\', '..'): {out!r}")
     return bad
@@ -99,7 +122,7 @@ def lab_artifact_problems(o):
     return bad
 
 
-def guard(d, ctx, root=None, approval=None):
+def guard(d, ctx, root=None, approval=None, profile=None):
     """Lista de motivos de recusa (vazia = aceita). ctx = 'build' | 'stage' | 'generate' (só make_recipe_09.py: deixa a receita lab EXISTIR como registro do ensaio; build/stage a recusam).
     ctx 'build_nativeexp' | 'stage_nativeexp' (e 'generate' com variante nativeexp): a receita nativeexp só passa com a seleção explícita
     `approval` (caminho do manifesto de aprovação experimental = --nativeexp-approved) idêntico ao declarado na op e validado por rom/nativeexp_approval.py.
@@ -107,10 +130,16 @@ def guard(d, ctx, root=None, approval=None):
     bad = []
     gen = ctx == "generate"
     root = root or ROOT_DIR
-    nx = recipe_label(d) == LABELS["nativeexp"]
+    P = get_profile(profile)
+    nx = recipe_label(d) == P["label"]
     nx_ctx = ctx in NATIVEEXP_CTX
+    if P is not PROFILES[DEFAULT_PROFILE]:      # perfil 1.0: so existe a variante nativeexp-derivada, com selecao explicita e rotulo exato
+        if not nx_ctx and not gen:
+            bad.append(f"perfil {P['version']}: só contextos {NATIVEEXP_CTX} (seleção explícita com manifesto de aprovação)")
+        if recipe_label(d) != P["label"]:
+            bad.append(f"perfil {P['version']}: ro.308os.rom deve ser {P['label']!r} (recebido {recipe_label(d)!r})")
     if nx_ctx and not nx:
-        bad.append("contexto nativeexp (--nativeexp-approved) só vale para receita com ro.308os.rom=" + LABELS["nativeexp"])
+        bad.append("contexto nativeexp (--nativeexp-approved) só vale para receita com ro.308os.rom=" + P["label"])
     if nx and ctx in ("build", "stage"):
         bad.append("variante nativeexp exige seleção explícita (--nativeexp-approved <manifesto>); sem ela nunca constrói nem entra em staging")
     nx_ok = nx and (nx_ctx or gen)
@@ -118,7 +147,7 @@ def guard(d, ctx, root=None, approval=None):
     if _is_lab(d) and not gen:
         bad.append("variante lab (lab_only/install=false/nome lab): nunca constrói nem entra em staging")
     img = d.get("image") or {}
-    bad += _path_problems(img)
+    bad += _path_problems(img, P)
     if img.get("orig_sha256") != ORIG_SHA:
         bad.append(f"base errada: image.orig_sha256 deve ser o original NWD {ORIG_SHA[:8]}…")
     if img.get("orig_manifest") != ORIG_MANIFEST:
@@ -135,8 +164,8 @@ def guard(d, ctx, root=None, approval=None):
     if nx:
         # variante nativeexp: UMA op nativeexp (caminho + manifesto validado + rótulo); a exceção ao veto do hash de lab é só esta.
         name, bdir = str(d.get("name", "")), str(img.get("build_dir", "")).rsplit("/", 1)[-1]
-        if not name.startswith(NATIVEEXP_NAME_PREFIX) or not bdir.startswith(NATIVEEXP_NAME_PREFIX):
-            bad.append(f"nativeexp: name e build_dir devem começar com {NATIVEEXP_NAME_PREFIX}")
+        if not name.startswith(P["name_prefix"]) or not bdir.startswith(P["name_prefix"]):
+            bad.append(f"nativeexp: name e build_dir devem começar com {P['name_prefix']}")
         if len(rsb) != 1:
             bad.append("nativeexp: exatamente uma op replace_system_binary")
         if nx_ok:
@@ -181,7 +210,8 @@ def guard(d, ctx, root=None, approval=None):
         if o.get("op") == "set_prop":
             if o.get("key") not in ALLOWED_PROPS:
                 bad.append(f"set_prop fora da allowlist: {o.get('key')}")
-            elif o.get("key") == "ro.308os.rom" and o.get("value") not in (LABELS["compat"], LABELS["native"], LABELS["nativeexp"]) + ((LABELS["lab"],) if gen else ()):
+            elif o.get("key") == "ro.308os.rom" and o.get("value") not in (LABELS["compat"], LABELS["native"], LABELS["nativeexp"]) + ((LABELS["lab"],) if gen else ()) \
+                    and o.get("value") != P["label"]:
                 bad.append(f"rótulo ro.308os.rom não permitido: {o.get('value')!r}")
     if ctx == "stage" and not bad and [o for o in ops if o.get("op") == "set_prop" and o.get("value") == LABELS["native"]]:
         bad.append(STAGE_ONLY_COMPAT)
@@ -256,7 +286,7 @@ def make_provenance(recipe_path, img, reader=None, root=None):
     pv = {"schema": 1, "recipe_sha256": hashlib.sha256(raw).hexdigest(), "variant": variant, "build_dir": (d.get("image") or {}).get("build_dir"),
           "image": os.path.basename(str(img)), "image_sha256": sha256_file(img), "gocsdk_path": GOCSDK_IN_IMAGE, "gocsdk_sha256": gsha,
           "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    if variant == LABELS["nativeexp"]:
+    if variant in NX_LABELS:
         NX = _nx()
         # amarra: sha do gocsdk ORIGINAL e NOVO, aprovação experimental, classe de evidência. O binário relido da imagem tem de ser o candidato aprovado.
         ops = [o for o in d.get("operations") or [] if o.get("op") == "replace_system_binary"]
@@ -311,10 +341,11 @@ def verify_provenance(build_dir, recipe, img, img_sha, root, reader=None):
     return bad
 
 
-def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=None):
+def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=None, profile=None):
     """Como verify_provenance, mas para a variante nativeexp (separada: a de compat segue estrita). Exige provenance com sha ORIGINAL e NOVO do
     gocsdk e que o binário relido (debugfs) de DENTRO da imagem seja o candidato aprovado. Lista de motivos (vazia = ok)."""
     NX = _nx()
+    P = get_profile(profile)
     p = os.path.join(build_dir, PROVENANCE)
     if not os.path.isfile(p):
         return [f"{PROVENANCE} ausente: o build_dir precisa vir de rom/build_09.sh --nativeexp-approved"]
@@ -331,7 +362,7 @@ def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=No
     label = recipe_label(recipe)
     if pv.get("recipe_sha256") != hashlib.sha256(rawrec).hexdigest():
         bad.append("provenance.recipe_sha256 não confere com recipe.json")
-    if pv.get("variant") != LABELS["nativeexp"] or label != LABELS["nativeexp"]:
+    if pv.get("variant") != P["label"] or label != P["label"]:
         bad.append(f"variante não é nativeexp (provenance={pv.get('variant')!r}, receita={label!r})")
     if pv.get("image_sha256") != img_sha or pv.get("image") != os.path.basename(img):
         bad.append("provenance.image/image_sha256 não conferem com a imagem")
@@ -382,14 +413,17 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import negative_cases_09
         return negative_cases_09.main()
+    prof = None
+    if len(argv) == 6 and argv[0] == "check" and argv[4] == "--profile":       # check <receita> build_nativeexp <manifesto> --profile 1.0
+        prof, argv = argv[5], argv[:4]
     if len(argv) == 4 and argv[0] == "check" and argv[2] in NATIVEEXP_CTX:     # seleção explícita: check <receita> build_nativeexp <manifesto>
         with open(argv[1], encoding="utf-8") as fh:
             d = json.load(fh)
-        bad = guard(d, argv[2], approval=argv[3])
+        bad = guard(d, argv[2], approval=argv[3], profile=prof)
         for b in bad:
             print("RECUSADO: " + b, file=sys.stderr)
         if not bad:
-            print(f"guarda 0.9 ({argv[2]}): receita nativeexp aceita (EXPERIMENTO; ARM_EMULATED; não é prova de campo)")
+            print(f"guarda {get_profile(prof)['version']} ({argv[2]}): receita nativeexp aceita (EXPERIMENTO; ARM_EMULATED; não é prova de campo)")
         return 4 if bad else 0
     if len(argv) == 3 and argv[0] == "check" and argv[2] in ("build", "stage"):
         with open(argv[1], encoding="utf-8") as fh:
