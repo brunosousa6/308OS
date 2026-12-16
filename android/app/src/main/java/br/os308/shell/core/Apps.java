@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Toast;
 
+import br.os308.shell.navigation.BcReturnPolicy;
+
 /** Lançamento de apps/intents com verificação de instalação. Nada é instalado ou removido. */
 public final class Apps {
     public static final String MAPS = "com.google.android.apps.maps";
@@ -48,6 +50,9 @@ public final class Apps {
     }
 
     public static boolean start(Context c, Intent i) {
+        // C12: marca o que o próprio Shell abre (Apps.launch/NativeSettings/AppsScreen passam por aqui) — BcReturnPolicy não devolve o que o usuário abriu
+        if (i != null) BcReturnPolicy.noteShellLaunched(i.getComponent() != null ? i.getComponent().getPackageName() : i.getPackage(),
+                android.os.SystemClock.elapsedRealtime());
         try {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 
+import br.os308.shell.navigation.BcReturnPolicy;
+
 /** Launcher real: só getLaunchIntentForPackage + startActivity (nenhuma permissão nova; sem Toast). */
 public final class AndroidLauncher implements ExternalReceiverProjection.Launcher {
     private final Context ctx;
@@ -14,6 +16,7 @@ public final class AndroidLauncher implements ExternalReceiverProjection.Launche
 
     @Override
     public boolean launch(String pkg) {
+        BcReturnPolicy.noteShellLaunched(pkg, android.os.SystemClock.elapsedRealtime());   // C12: aberto pelo Shell, não pelo botão do BC
         Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

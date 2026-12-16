@@ -87,6 +87,12 @@ public final class BlackBoxScreen extends Screen {
         Switch consent = new Switch(host);
         consent.setText("Permitir detalhes técnicos");
         consent.setTextColor(ui.p.text);
+        // UX-12: o Switch segue o tema em claro e escuro (o azul padrão do sistema destoava nos dois modos)
+        int[][] tintStates = { { android.R.attr.state_checked }, new int[0] };
+        consent.setThumbTintList(new android.content.res.ColorStateList(tintStates,
+                new int[] { ui.p.accent, ui.p.textDim }));
+        consent.setTrackTintList(new android.content.res.ColorStateList(tintStates,
+                new int[] { ui.p.accent, ui.p.line }));
         Ui.minTouch(consent, ui.ctx());
         DiagnosticsHub hub = DiagnosticsHub.peek();
         consent.setChecked(hub != null && hub.consent());

@@ -35,6 +35,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.keys.WheelControl;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
+import br.os308.shell.navigation.BcReturnPolicy;
 import br.os308.shell.projection.AaAutoConnect;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.projection.BodyBridge;
@@ -741,6 +742,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private br.os308.shell.audio.SmartVolumeController smartVolume;
     private boolean hubAcquired;
 
+    // C12 — botão do computador de bordo: a NWD sobe com.nwd.can.setting (tecla 56) e só DEPOIS avisa; o Shell decide voltar.
+    /** Aviso da NWD (ACTION_START_NWD_ACTIVITY): registrado em onResume, segue vivo com a Activity pausada (o aviso chega após o lançamento). */
+    private final android.content.BroadcastReceiver bcSwitchReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, android.content.Intent intent) { onNwdSwitch(intent); }
+    };
+    private boolean bcSwitchRegistered;
+    private boolean bcResumed;          // true entre onResume/onPause (receptor e ciclo na mesma thread principal)
+    private long bcLeftForegroundAtMs;  // elapsedRealtime do último onPause; base da janela de 1500 ms do BcReturnPolicy
+
     private void installSmartVolume() {
         final android.content.ContentResolver resolver = getContentResolver();
         final br.os308.shell.audio.SmartVolumeController.Clock clock = android.os.SystemClock::elapsedRealtime;
@@ -867,6 +877,49 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         listener.onSharedPreferenceChanged(volumePrefs, modeKey);
     }
 
+    /**
+     * C12: a NWD subiu com.nwd.can.setting por cima do Shell (tecla 56 do computador de bordo). Devolve a própria tarefa à
+     * frente SEM recriar (singleTask + REORDER_TO_FRONT reutilizam esta instância: currentKey/tela atual intactos) e SEM
+     * extras — onNewIntent/labIntent não troca de tela e nada reinicia o AA. Implementado, aguardando homologação física;
+     * o computador de bordo do painel (visor) não é afetado: a tecla segue para a NWD normalmente.
+     */
+    private void onNwdSwitch(android.content.Intent intent) {
+        try {
+            if (intent == null || !BcReturnPolicy.NWD_SWITCH_ACTION.equals(intent.getAction())) return;
+            String risen = intent.getStringExtra(BcReturnPolicy.NWD_SWITCH_EXTRA);   // null/extras ilegíveis: falha fechada
+            long now = android.os.SystemClock.elapsedRealtime();
+            long sinceForeground = bcResumed ? 0 : now - bcLeftForegroundAtMs;
+            if (!BcReturnPolicy.get().shouldReturn(risen, sinceForeground,
+                    prefs.getBool(BcReturnPolicy.PREF_KEEP_SHELL, true), now)) return;
+            if (isFinishing() || isDestroyed()) return;
+            android.content.Intent back = new android.content.Intent(this, MainActivity.class);
+            back.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            boolean started = false;
+            try { startActivity(back); started = true; }
+            catch (RuntimeException e) { android.util.Log.w("308os.bc", "retorno BC falhou: " + e.getClass().getSimpleName()); }
+            br.os308.shell.diagnostics.DiagnosticsHub.publish("bc", "BC_RETURN",
+                    "pkg=" + risen + " sinceFgMs=" + sinceForeground + " started=" + started);
+        } catch (RuntimeException e) {
+            android.util.Log.w("308os.bc", "aviso de troca da NWD ignorado: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** Receptor dinâmico do aviso da NWD (nenhuma permissão nova, manifesto intocado); mesmo padrão do KeyEventReceiver. */
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private void installBcSwitchReceiver() {
+        if (bcSwitchRegistered) return;
+        try {
+            android.content.IntentFilter filter = new android.content.IntentFilter(BcReturnPolicy.NWD_SWITCH_ACTION);
+            // broadcast de outro app (NWD): exportado; API 25 usa a assinatura antiga (igual KeyEventReceiver)
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                registerReceiver(bcSwitchReceiver, filter, null, handler, android.content.Context.RECEIVER_EXPORTED);
+            else registerReceiver(bcSwitchReceiver, filter, null, handler);
+            bcSwitchRegistered = true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("308os.bc", "receptor BC não registrado: " + e.getClass().getSimpleName());
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -893,6 +946,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         labIntent(getIntent());
         getIntent().removeExtra("sim");
         getIntent().removeExtra("screen");
+        // C12: Shell no topo de novo e receptor do aviso da NWD no ar (idempotente; recreate registra a instância nova)
+        bcResumed = true;
+        installBcSwitchReceiver();
     }
 
     @Override
@@ -912,6 +968,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         handler.removeCallbacks(clockTick);
         br.os308.shell.vehicle.BoardFeed.get().saveTrip();
         if (current != null) current.onHide();
+        // C12: guarda quando o Shell deixou o primeiro plano (janela de 1500 ms do BcReturnPolicy)
+        bcResumed = false;
+        bcLeftForegroundAtMs = android.os.SystemClock.elapsedRealtime();
     }
 
     @Override
@@ -928,6 +987,10 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         bodySink = null;
         if (smartVolume != null) { smartVolume.stop(); br.os308.shell.audio.SmartVolumeController.uninstall(smartVolume); smartVolume = null; }
         if (hubAcquired) { hubAcquired = false; br.os308.shell.diagnostics.DiagnosticsHub.release(isFinishing()); }   // último dono + finishing encerra
+        if (bcSwitchRegistered) {
+            bcSwitchRegistered = false;
+            try { unregisterReceiver(bcSwitchReceiver); } catch (RuntimeException ignored) { }   // recreate: a nova instância registra a dela
+        }
         super.onDestroy();
     }
 

@@ -120,7 +120,6 @@ public final class CockpitVehicleStage extends LinearLayout {
         LinearLayout panel = ui.row();
         panel.setBackground(ui.cardBg(p.surface));
         panel.setPadding(ui.dp(16), ui.dp(8), ui.dp(12), ui.dp(8));
-        panel.setMinimumHeight(ui.dp(60));
         panel.setGravity(Gravity.CENTER_VERTICAL);
         panel.setClickable(true);
         panel.setOnClickListener(onStatus);
@@ -136,6 +135,9 @@ public final class CockpitVehicleStage extends LinearLayout {
         noHyphen(alert);
         noHyphen(alertSub);
         at.addView(alertSub, ui.matchW());
+        // UX-09 (vc43 #1): o piso do painel é MEDIDO na fonte ativa (linha de estado + 2 do resumo + preenchimento):
+        // a 2ª linha nunca fica cortada nas escalas 0,85–1,3 e a altura real continua por conteúdo (wrap).
+        panel.setMinimumHeight(Math.max(ui.dp(60), lineH(alert) + 2 * lineH(alertSub) + ui.dp(16)));
         panel.addView(at, Ui.weight(1f));
         lightsChip = ui.chip("Faróis: sem dado", p.textDim, p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
         lightsChip.setTextSize(14);

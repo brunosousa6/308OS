@@ -22,7 +22,9 @@ import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.LightsChip;
+import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.VehicleApi;
+import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.widget.CarHero;
@@ -48,6 +50,10 @@ public final class HomeScreen extends Screen {
     private StageView floor;
     private LinearLayout cards, strip;
     private TextView lightsChip;
+    private TextView alertChip;   // UX-05: chip discreto de falha OBD/Bluetooth (canto de avisos; toque abre Conexões)
+    private float alertSubBasePx;   // UX-09: corpo base do resumo de aberturas (o reajuste manual parte sempre daqui)
+    private boolean alertSubDirty;   // texto/largura mudaram: reajustar o corpo na próxima passada
+    private long alertSampleAtMono;   // throttle de 1 s da amostra de alerta (o onVehicle chega a 4 Hz)
     private MusicCard music;
     private static final int MAXM = 5;   // Clássico: 4 métricas do tema; V3: velocidade e autonomia
     private final TextView[] mv = new TextView[MAXM];
@@ -138,6 +144,7 @@ public final class HomeScreen extends Screen {
         alertSub.setMaxLines(2);   // 1024x600: duas linhas curtas em vez de cortar ao lado do chip dos faróis
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         alertSub.setTextSize(12);
+        watchAlertSub();   // UX-09: autoSize manual por medição (base 12 sp) — a 2ª linha nunca é cortada
         at.addView(alertSub, ui.matchW());
         aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         lightsChip = ui.chip("Faróis: sem dado", ui.p.textDim, ui.p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
@@ -145,7 +152,11 @@ public final class HomeScreen extends Screen {
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         aw.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));   // C15: atalho Registrar falha junto aos alertas
-        left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 10, 4, 0, 4));
+        aw.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));   // UX-05: falha OBD/Bluetooth no mesmo canto de avisos
+        // UX-09 (corte da 2ª linha em campo, vc43 #1): a altura acompanha o texto em vez de fixar 64 dp — nas escalas de
+        // fonte 0,85/1,0/1,15/1,3 o cartão cresce até o conteúdo; 64 dp continua sendo o piso.
+        aw.setMinimumHeight(ui.dp(64));
+        left.addView(aw, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 10, 4, 0, 4));
         LinearLayout metrics = ui.row();
         for (int i = 0; i < 4; i++) {
             if (i > 0) {
@@ -286,11 +297,14 @@ public final class HomeScreen extends Screen {
         greet = v3.stage.greet;
         alert = v3.stage.alert;
         alertSub = v3.stage.alertSub;
+        watchAlertSub();   // UX-09: mesma proteção da 2ª linha no painel de aberturas do palco (base 14 sp)
         lightsChip = v3.stage.lightsChip;
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         // C15: atalho Registrar falha no painel de alertas do palco (o lugar reservado do layout Clássico, sem redesenhar a Home)
-        ((android.view.ViewGroup) v3.stage.lightsChip.getParent())
-                .addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        android.view.ViewGroup stagePanel = (android.view.ViewGroup) v3.stage.lightsChip.getParent();
+        stagePanel.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        // UX-05: chip discreto de falha OBD/Bluetooth ao lado dos avisos existentes; toque abre Conexões
+        stagePanel.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
         hero = v3.stage.hero();
         aaCard = v3.aaCard;
         aaCard.setNavLine(false);   // o palco do carro já mostra a orientação
@@ -635,6 +649,7 @@ public final class HomeScreen extends Screen {
     @Override
     public void onShow() {
         if (music != null) music.attach();
+        alertSampleAtMono = 0;   // UX-05: a primeira amostra do alerta entra já ao voltar para a Home
         refreshShortcuts();
         hero.onShow();
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
@@ -750,20 +765,22 @@ public final class HomeScreen extends Screen {
         if (open != 0) {                   // aberturas confirmadas por dado válido
             Ui.setTextIfChanged(alert, "⚠ " + VehicleBodyState.title(open));
             alert.setTextColor(spLive && sp.value > 5 ? ui.p.bad : ui.p.warn);
-            Ui.setTextIfChanged(alertSub, h1.isEmpty() ? "Toque para ver o veículo" : h1);
+            alertSubDirty |= Ui.setTextIfChanged(alertSub, h1.isEmpty() ? "Toque para ver o veículo" : h1);
         } else if (body.allClosedConfirmed()) {
             boolean hood = body.hoodMonitored();            // capô não monitorado (nwd_can): nunca afirma o capô
             String note = VehicleBodyState.closedNote(hood);
             Ui.setTextIfChanged(alert, VehicleBodyState.closedTitleShort(hood));
             alert.setTextColor(ui.p.ok);
             String tail = bs.alerts.isEmpty() ? "Dado atual" : "⚠ " + bs.alerts.get(0).text;
-            Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
+            alertSubDirty |= Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
             boolean all = body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK;
             Ui.setTextIfChanged(alert, all ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
             alert.setTextColor(ui.p.textDim);
-            Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
+            alertSubDirty |= Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }
+        if (alertSubDirty) refitAlertSub();   // UX-09: 2 linhas inteiras em qualquer escala de fonte
+        sampleHomeAlert();   // UX-05: falha OBD/Bluetooth vira chip discreto; some sozinho quando recupera
     }
 
     private br.os308.shell.vehicle.RangePresenter.Freshness rangeFresh;
@@ -819,6 +836,102 @@ public final class HomeScreen extends Screen {
         if (h.startsWith("SEM DADOS") || h.startsWith("SEM DADO")) return "Portas: sem dados";
         if (h.startsWith("INDISPON")) return "Dados: indisponível na fonte";
         return h.length() > 40 ? h.substring(0, 39).trim() + "…" : h;
+    }
+
+    // ------------------------------------------------------------------ Alerta de conexões na Home (UX-05) e ajuste do resumo de aberturas (UX-09)
+
+    /** Guarda o corpo base do resumo e reage a mudanças de largura: o reajuste manual mede o texto de novo. */
+    private void watchAlertSub() {
+        alertSubBasePx = alertSub.getPaint().getTextSize();
+        alertSub.addOnLayoutChangeListener((v, nl, nt, nr, nb, ol, ot, or2, ob) -> {
+            if (or2 - ol != nr - nl) alertSubDirty = true;   // largura mudou (chip de alerta, fonte, tema): refaz a medição
+        });
+    }
+
+    /**
+     * UX-09, autoSize MANUAL por medição de texto (sem libs): se o resumo não couber em 2 linhas na largura real,
+     * reduz o corpo 1 sp por vez até caber (piso 10 sp). A altura do cartão é por conteúdo, então a 2ª linha nunca é
+     * cortada em 1024x600 nem nas escalas de fonte 0,85/1,0/1,15/1,3; o que sobrar além disso vira elipse no fim.
+     */
+    private void refitAlertSub() {
+        alertSubDirty = false;
+        if (alertSub == null) return;
+        CharSequence cs = alertSub.getText();
+        if (cs == null || cs.length() == 0 || alertSub.getWidth() <= 0) return;
+        alertSub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, alertSubBasePx);   // recomeça sempre do corpo base do tema
+        int w = alertSub.getWidth() - alertSub.getPaddingLeft() - alertSub.getPaddingRight();
+        float spPx = ui.ctx().getResources().getDisplayMetrics().scaledDensity;
+        while (alertSub.getTextSize() > 10f * spPx && measuredLines(alertSub, cs, w) > 2) {
+            alertSub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, alertSub.getTextSize() - spPx);
+        }
+    }
+
+    /** Linhas que o texto ocupa na largura dada (medição com StaticLayout, sem renderizar nada). */
+    private static int measuredLines(TextView t, CharSequence cs, int w) {
+        android.text.StaticLayout fit = android.text.StaticLayout.Builder
+                .obtain(cs, 0, cs.length(), t.getPaint(), Math.max(1, w))
+                .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1f)
+                .setIncludePad(false)
+                .build();
+        return fit.getLineCount();
+    }
+
+    /** Chip discreto de falha OBD/Bluetooth no canto já usado para avisos; toque abre Conexões. */
+    private TextView alertChipView() {
+        TextView chip = ui.chip("", ui.p.bg, ui.p.warn);
+        chip.setSingleLine(true);
+        chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chip.setVisibility(View.GONE);
+        Ui.minTouch(chip, ui.ctx());
+        chip.setOnClickListener(v -> host.show("bluetooth"));
+        return chip;
+    }
+
+    private void bindAlertChip(HomeAlertModel.Alert a) {
+        if (alertChip == null) return;
+        boolean show = a != null && a.visible();
+        alertChip.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            Ui.setTextIfChanged(alertChip, a.chipText);
+            alertChip.setContentDescription(a.reason + ". Toque para abrir Conexões.");
+        }
+    }
+
+    /** Provedor OBD-II real do processo (mesma busca da tela Conexões; leitura em memória, sem E/S). */
+    private static Obd2VehicleProvider obdProvider(VehicleApi api) {
+        if (api == null) return null;
+        for (VehicleProvider p : api.providers()) if (p instanceof Obd2VehicleProvider) return (Obd2VehicleProvider) p;
+        return null;
+    }
+
+    /**
+     * UX-05: uma amostra dos sinais de OBD e Bluetooth para o alerta compartilhado (Home e Conexões). Só o adaptador
+     * OBD Bluetooth real entra (replay/TCP não é falha de SPP); leitura que falha é UNKNOWN: sem sinal nunca é falha
+     * nem recuperação. O chip aparece depois de N amostras ruins seguidas e some na primeira boa.
+     */
+    private void sampleHomeAlert() {
+        long mono = android.os.SystemClock.elapsedRealtime();
+        if (alertSampleAtMono != 0 && mono - alertSampleAtMono < 1000L) return;   // onVehicle chega a 4 Hz: amostra a 1 Hz
+        alertSampleAtMono = mono;
+        HomeAlertModel.Signal obd = HomeAlertModel.Signal.UNKNOWN;
+        String obdWhy = "";
+        Obd2VehicleProvider p = obdProvider(VehicleApi.peek());
+        if (p != null && !p.isReplay() && p.status() == VehicleProvider.Status.AVAILABLE
+                && Obd2VehicleProvider.TRANSPORT_BT.equals(host.prefs().getString(
+                        Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP))) {
+            Obd2VehicleProvider.ObdInfo info = p.lastInfo();
+            obd = HomeAlertModel.obdSignal(p.linkState(), p.isReleased());
+            obdWhy = HomeAlertModel.obdReason(info == null ? null : info.cause);
+        }
+        Boolean btOn = null;
+        try {
+            android.bluetooth.BluetoothAdapter ad = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+            if (ad != null) btOn = ad.isEnabled();
+        } catch (RuntimeException ignored) {   // sem permissão/leitura: UNKNOWN (nunca falha por omissão)
+        }
+        bindAlertChip(HomeAlertModel.shared().sample(obd, obdWhy, HomeAlertModel.btSignal(btOn),
+                HomeAlertModel.BT_OFF_REASON, mono));
     }
 
     private static final class ViewGroup2 { static final int MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT; }

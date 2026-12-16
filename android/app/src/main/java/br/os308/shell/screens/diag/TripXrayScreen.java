@@ -88,7 +88,8 @@ public final class TripXrayScreen extends Screen {
         summary = ui.body("");
         body.addView(summary, ui.matchW());
 
-        LinearLayout metrics = ui.row();
+        boolean narrow = narrowLayout();   // UX-12: 800x480 — as colunas viram pilha dentro da rolagem
+        LinearLayout metrics = narrow ? ui.col() : ui.row();
         String[] labels = {"Distância", "Consumo est.", "Custo", "Tempo parado", "Delta semanal (km/L)"};
         for (int i = 0; i < labels.length; i++) {
             LinearLayout cell = ui.col();
@@ -97,18 +98,21 @@ public final class TripXrayScreen extends Screen {
             cell.addView(ui.label(labels[i]), ui.matchW());
             kpis[i] = ui.text("—", 19, ui.p.text, true);
             cell.addView(kpis[i], ui.matchW());
-            addWeighted(metrics, cell);
+            if (narrow) metrics.addView(cell, ui.margins(ui.matchW(), 0, 0, 0, 4));
+            else addWeighted(metrics, cell);
         }
         addBlock(body, metrics);
 
-        LinearLayout controls = ui.row();
+        LinearLayout controls = narrow ? ui.col() : ui.row();
         axis = action("Por distância", v -> {
             time = !time;
             renderTimeline();
         });
-        addWeighted(controls, axis);
+        if (narrow) controls.addView(axis, ui.margins(ui.matchW(), 0, 0, 0, 4));
+        else addWeighted(controls, axis);
         filters[0] = action("Todos", v -> setFilter(null));
-        addWeighted(controls, filters[0]);
+        if (narrow) controls.addView(filters[0], ui.margins(ui.matchW(), 0, 0, 0, 4));
+        else addWeighted(controls, filters[0]);
         for (Tipo type : Tipo.values()) {
             TextView chip = action(typeLabel(type), v -> setFilter(type));
             View swatch = new View(ui.ctx());
@@ -117,7 +121,8 @@ public final class TripXrayScreen extends Screen {
             key.addView(chip, ui.matchW());
             key.addView(swatch, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(3)));
             filters[type.ordinal() + 1] = chip;
-            addWeighted(controls, key);
+            if (narrow) controls.addView(key, ui.margins(ui.matchW(), 0, 0, 0, 4));
+            else addWeighted(controls, key);
         }
         addBlock(body, controls);
         axisNote = ui.label("");
@@ -172,6 +177,11 @@ public final class TripXrayScreen extends Screen {
     private void addWeighted(LinearLayout row, View child) {
         row.addView(child, ui.margins(new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1), 0, 0, 4, 0));
+    }
+
+    /** UX-12: telas estreitas (fallback 800x480) empilham KPIs e filtros em vez de espremer — a página já rola na vertical. */
+    private boolean narrowLayout() {
+        return ui.ctx().getResources().getConfiguration().screenWidthDp < 900;
     }
 
     private void addBlock(LinearLayout parent, View child) {

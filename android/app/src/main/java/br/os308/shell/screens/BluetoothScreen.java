@@ -80,7 +80,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private ConnectionsViewModel vm;
 
     private TextView now, nowSub, number, msg, callBtn, hangBtn, autoBtn, autoSt;
-    private TextView btChip, simChip, answerBtn, hangupBtn, recoverReason;
+    private TextView btChip, simChip, answerBtn, hangupBtn, recoverReason, alertLine, blackboxBtn;
     private LinearLayout list, diagBox;
     private View connPane, dialPane;
     private final StringBuilder dial = new StringBuilder();
@@ -266,6 +266,15 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         hd.addView(heading("DIAGNÓSTICO"), Ui.weight(1f));
         hd.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 0, 0, 6, 0));
         right.addView(hd, ui.matchW());
+        // UX-05: espelho do alerta da Home (modelo compartilhado): motivo atual ou o último, com atalho para a caixa-preta
+        alertLine = ui.label("");
+        alertLine.setMaxLines(2);
+        alertLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        alertLine.setVisibility(View.GONE);
+        right.addView(alertLine, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        blackboxBtn = act("Ver na BlackBox", false, v -> host.show("blackbox"));
+        blackboxBtn.setVisibility(View.GONE);
+        right.addView(blackboxBtn, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 0, 0, 6));
         diagBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(diagBox);
@@ -486,12 +495,19 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         }
         feed.onBluetooth(btEnabled, permMissing, t);
         Obd2VehicleProvider p = obdProvider();
+        HomeAlertModel.Signal obdAlert = HomeAlertModel.Signal.UNKNOWN;   // UX-05: sem adaptador SPP real não há alerta de OBD
+        String obdAlertWhy = "";
         if (p != null && obdUnavailable(p) == null) {   // só adaptador Bluetooth real: TCP/replay nunca viram "SPP" nem "preso"
             Obd2VehicleProvider.ObdInfo info = p.lastInfo();
             feed.onObd(p.linkState(), info == null ? null : info.cause, info != null && info.ecuResponding, false, t);
+            obdAlert = HomeAlertModel.obdSignal(p.linkState(), p.isReleased());
+            obdAlertWhy = HomeAlertModel.obdReason(info == null ? null : info.cause);
             String addr = host.prefs().getString(Obd2VehicleProvider.KEY_BT_ADDR, null);
             if (addr != null) feed.onObdAddress(addr);
         }
+        // UX-05: mesma instância da Home — o chip daqui e o da Home mostram o mesmo estado e somem juntos ao recuperar
+        HomeAlertModel.shared().sample(obdAlert, obdAlertWhy, HomeAlertModel.btSignal(btEnabled),
+                HomeAlertModel.BT_OFF_REASON, t);
         ProjectionBackend a = ProjectionHub.get(host, host.prefs()).active();
         if (a != null) feed.onAa(a.state(), AaModeController.get().mode(), t);
         CallStateHub.Snapshot cs = CallStateHub.shared().snapshot();
@@ -603,6 +619,36 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         answerBtn.setVisibility(inCall ? View.VISIBLE : View.GONE);
         hangupBtn.setVisibility(inCall ? View.VISIBLE : View.GONE);
         bindDiagnostics(vm.diagnostics);
+        bindAlert();
+    }
+
+    /**
+     * UX-05: alerta vigente de OBD/Bluetooth (modelo compartilhado com a Home) com o último motivo; sem alerta atual
+     * mostra o do último ciclo com a idade, e o atalho abre a caixa-preta onde os incidentes ficam registrados.
+     */
+    private void bindAlert() {
+        if (alertLine == null) return;
+        HomeAlertModel model = HomeAlertModel.shared();
+        HomeAlertModel.Alert a = model.alert();
+        String text;
+        int color;
+        if (a.visible()) {
+            text = a.reason.isEmpty() ? a.chipText : a.reason;
+            color = ui.p.warn;
+        } else {
+            String last = model.lastReason();
+            if (last.isEmpty()) {   // nunca houve alerta nesta sessão: nada a exibir
+                alertLine.setVisibility(View.GONE);
+                blackboxBtn.setVisibility(View.GONE);
+                return;
+            }
+            text = "Último alerta: " + last + " (" + HomeAlertModel.ageText(mono() - model.recoveredAtMono()) + ")";
+            color = ui.p.textDim;
+        }
+        Ui.setTextIfChanged(alertLine, text);
+        alertLine.setTextColor(color);
+        alertLine.setVisibility(View.VISIBLE);
+        blackboxBtn.setVisibility(View.VISIBLE);
     }
 
     private int toneColor(Tone t) {
