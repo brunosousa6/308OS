@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-17 noite — Esteira 1.1.0 REV02: C03 testes de ROM no CI (FEITO_TESTE)
+- C03 (`4ebcfaa` + `9eec494`): repassador `wsl` temporário no job python (aceita `-d X`, `-e`, `--`; roda como root via sudo, igual ao WSL padrão, porque o `debugfs rdump` precisa preservar o dono) + `e2fsprogs`; o job falha com mais de 1 teste de ROM pulado.
+- GitHub Actions `9eec494`: python/android/powershell verdes; `test_rom_e2e_wsl` 45 ok + 1 pulado (APK real fora do Git). A auditoria contou 46 + 1. `test_rom09_nativeexp_e2e_wsl` segue pulado por inteiro (firmware fora do Git).
+- `test_lab_script_real_negatives` passou nesse run; a oscilação da auditoria não se repetiu, causa não isolada.
+- CI do C08 quebrou em `test_fe_frozen_paths` (BoardFeed alterado por C08/C09, autorizado pelos cards): BASE movida para `4ebcfaa` (`f6e4d2b`).
+
 ### 2026-12-17 tarde — Esteira 1.1.0 REV02: C09 aplicar e desfazer o fator (FEITO_TESTE)
 - C09 (`85dae31`): Aplicar só com CANDIDATO e carro parado, com confirmação antes/depois; histórico e `ve_factor` numa operação com rollback; Desfazer devolve o fator anterior como nova versão. Executor `glm-5.3`.
 - Testes: Android unit 2641/0 falhas. Sem velocidade real ao vivo o botão fica travado (com motivo). Campo F04 e captura 1024x600 pendentes.
