@@ -19,7 +19,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-16 (UD-08s volante + vc102, 98a5d71) (UD-08t).
 # movida em 2026-12-16 noite para 96ce057 (REV03: volante integrado, Smart Audio, SpeedVolume do aaengine).
 # movida em 2026-12-17 (esteira 1.1.0 REV02): C08/C09 gravam janelas e aplicam o fator VE em BoardFeed (40d3882, 85dae31).
-BASE = "4ebcfaa"
+# movida em 2026-12-17 (esteira 1.1.0 REV02): C29 apaga histórico em TripRepository/Memory/OwnerGuarded (6c51194).
+BASE = "72af38d"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
