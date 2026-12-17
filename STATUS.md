@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-17 tarde — Esteira 1.1.0 REV02: C09 aplicar e desfazer o fator (FEITO_TESTE)
+- C09 (`85dae31`): Aplicar só com CANDIDATO e carro parado, com confirmação antes/depois; histórico e `ve_factor` numa operação com rollback; Desfazer devolve o fator anterior como nova versão. Executor `glm-5.3`.
+- Testes: Android unit 2641/0 falhas. Sem velocidade real ao vivo o botão fica travado (com motivo). Campo F04 e captura 1024x600 pendentes.
+
 ### 2026-12-17 tarde — Esteira 1.1.0 REV02: C08 janelas de calibração gravadas (FEITO_TESTE)
 - C08 (`40d3882`): `calib_samples` versionado, máx. 24, revalidação linha a linha; fator VE novo invalida as antigas. 3 janelas em 3 processos chegam a CANDIDATO (teste). Executor `glm-5.3`.
 - Testes: Android unit 2634/0 falhas. Nota para C09: aplicar o fator deve passar por `BoardFeed.applyVeFactor` para herdar a invalidação.
