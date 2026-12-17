@@ -15,11 +15,11 @@
 | Laboratório de engenharia reversa | ███████░░░ 70% | 🟢 | apktool, jadx, 7-Zip e SDK prontos; WSL2/OpenixCard adiados por falta de espaço |
 | Scripts da próxima conexão | █████████░ 95% | 🟢 | Guarda por lista de permissões; 07 com pré-checagem e reconexão; 08 sem overclaim; redação ampliada; script 10 para observar a NWD; falta a execução real |
 | 308 OS Toolkit | █████████░ 85% | 🟢 | Todos os módulos funcionam em simulação; cliente OBD ELM327 (replay); ROM Builder experimental |
-| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: **0.14.6-alpha vc48** (sobre a ROM 0.8), instalado em 2026-12-13; som ao ligar (opt-in) e navegação tipada do AA aguardam teste em campo |
+| App Android (308 OS Shell) | █████████░ 90% | 🟡 | Na central: **1.0.0-rc1 vc103** (embutido na ROM 1.0, 2026-12-17); antes 0.14.6-alpha vc48 (2026-12-13); som ao ligar (opt-in) e navegação tipada do AA aguardam teste em campo |
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ████░░░░░░ 40% | 🟡 | **0.8-integrado INSTALADA em 2026-12-10 18:00 (vc38, `96a64a1b…`, relida idêntica, boot normal).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
+| Custom ROM | ██████░░░░ 60% | 🟡 | **1.0.0-native INSTALADA em 2026-12-17 08:24 (vc103, `ba0b0234…`, relida idêntica, boot normal, HOME = 308 OS); gates de campo NOT_RUN.** **0.8-integrado INSTALADA em 2026-12-10 18:00 (vc38, `96a64a1b…`, relida idêntica, boot normal).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-17 manhã — ROM 1.0.0-native (vc103) INSTALADA na central
+- Central em 10.170.112.34 (hotspot). Antes: `ro.308os.rom=7.1-0.9-nativeexp`, APK vc54 em /data.
+- Backup do app: `backups/app_20261217_pre_rom100/app_bkp.tar` (databases + shared_prefs), md5 `1d358d04…` igual na central e no PC.
+- Pré-voo: pendrive só apareceu após reinserção (`sda1` → `/mnt/media_rw/udisk`); md5 dos 3 zips e 2 imagens iguais ao PC; `/misc` zerado; sem `/cache/recovery/command`.
+- 1_TESTE (08:06): TESTE OK, imagem `ba0b0234…` conferida, partição 4194304 setores, `last_install`=1, nada gravado (130 s). **[K2001N]**
+- 2_INSTALAR (08:12): gravado e "relido identico (ba0b0234…)", 443 s, boot normal às 08:24. **[K2001N]**
+- Depois: `ro.308os.rom=7.1-1.0.0-native`; APK 1.0.0-rc1 vc103 em `/system/app/Os308Shell` (a vc54 de /data foi descartada pelo sistema); HOME = `br.os308.shell/.MainActivity`; 1 processo; gocsdk md5 `6bb9240c…` (= candidato); OBD conectado (`status=ok/partial`).
+- Observado: crash do app NWD `com.nwd.can.setting` (`IllegalStateException: Timer already cancelled`) às 08:23:41, fora do 308 OS — não verificado se já ocorria antes.
+- Próximo: matriz de campo (C12 broadcast NWD, C20 recuperação OBD, C16 visual, WH-22, chamada, FM, ré, áudio). Retorno: `3_RESTAURAR_original` no mesmo pendrive.
 
 ### 2026-12-16 noite — APK vc103 + ROM 1.0 vc103 no pendrive (não instalada)
 - APK `backups/apk/103_launcher_d74d5edf9e0c.apk` (1.0.0-rc1, vc103, assinatura 7b38b249…eb681) com C12/C14b/C15/C16/C19/C20. Commit 59ffe51.

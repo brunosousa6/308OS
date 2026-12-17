@@ -1,3 +1,9 @@
+## 2026-12-17 08:24 · ROM 1.0.0-native vc103 INSTALADA (LER PRIMEIRO)
+- Central `ro.308os.rom=7.1-1.0.0-native`, APK 1.0.0-rc1 vc103 em /system (sem update em /data), HOME = 308 OS. Hotspot 10.170.112.34:5555.
+- Backup do app pré-instalação: `backups/app_20261217_pre_rom100/`. Retorno: `3_RESTAURAR_original.zip` no pendrive (`/usbhost/308OS_STAGING/ROM_100_NATIVE/`).
+- Próximo: testes de campo da matriz RC1 (C12, C20, C16, WH-22, chamada, FM, ré, áudio 5 boots). Crash NWD `com.nwd.can.setting` visto 1x no 1º boot.
+- Lição: Git Bash converte `/data/...` e `/usbhost/...` em adb → usar `MSYS_NO_PATHCONV=1`. Central não tem `sha256sum` (usar md5sum).
+
 ## 2026-12-16 noite · ROM 1.0 vc103 NO PENDRIVE D: (LER PRIMEIRO)
 - REV03 concluído via OpenCode Go (`cards/run_oc.ps1`, monitor `python cards/monitor.py` → :8309): C12, C14b, C15, C16, C19, C20 (commits 7f7ce2c, 4388cfb, 3b6c9ea).
 - APK vc103 `backups/apk/103_launcher_d74d5edf9e0c.apk`; imagem `ba0b0234…` APROVAVEL=SIM; pendrive `D:\308OS_STAGING\ROM_100_NATIVE` verificado. NÃO instalada.
