@@ -90,6 +90,8 @@ public final class BoardFeed {
     private FuelLog fuelLog;
     private TripHistory history;
     private MaintenancePlan maintenance;
+    /** C08: sampler da calibração, guardado para save() (30 s/pausa) e invalidate() (fator VE mudou). */
+    private TripCalibrationSampler calibration;
     private static final String KEY_RECORDER = "trip_recorder";
     private long savedAt;
 
@@ -117,7 +119,8 @@ public final class BoardFeed {
         if (first) {
             model.localTrip().restore(p.getString(KEY_TRIP, null));
             model.fuelMeter().restore(p.getString(KEY_METER, null));
-            model.setTripCalibration(new TripCalibrationSampler(p));
+            calibration = new TripCalibrationSampler(p);
+            model.setTripCalibration(calibration);
             NwdTripStore.get().restore(p.getString(KEY_NWD, null), System.currentTimeMillis());   // último valor do carro, com a idade
             fuelLog = new FuelLog(p);
             history = new TripHistory(p);
@@ -139,6 +142,7 @@ public final class BoardFeed {
         if (r == null ? !oldR.isEmpty() : !r.equals(oldR)) store.putString(KEY_RECORDER, r == null ? "" : r);
         String n = NwdTripStore.get().save();   // quadros reais do computador de bordo original (simulado nunca)
         if (n != null && !n.equals(store.getString(KEY_NWD, ""))) store.putString(KEY_NWD, n);
+        if (calibration != null) calibration.save();   // C08: amostras aceitas sobrevivem ao desligamento (30 s/pausa)
         savedAt = System.currentTimeMillis();
     }
 
@@ -160,7 +164,10 @@ public final class BoardFeed {
     public void applyVeFactor(br.os308.shell.core.Prefs p, Double factor) {
         // coeficiente versionado: só estimativas FUTURAS usam o fator novo; os litros já gravados nas viagens não mudam
         CalibrationLedger.append(p, System.currentTimeMillis(), factor, fuelLog == null ? 0 : fuelLog.calibration().validIntervals);
-        p.putString(KEY_VE_FACTOR, factor == null ? "" : String.format(java.util.Locale.US, "%.3f", factor));
+        String antigo = p.getString(KEY_VE_FACTOR, "");
+        String novo = factor == null ? "" : String.format(java.util.Locale.US, "%.3f", factor);
+        p.putString(KEY_VE_FACTOR, novo);
+        if (calibration != null && !antigo.equals(novo)) calibration.invalidate();   // C08: mudança do fator VE invalida as amostras antigas
         applyEngine(p);
     }
 
@@ -168,7 +175,10 @@ public final class BoardFeed {
     public void reloadFrom(br.os308.shell.core.Prefs p) {
         model.fuelMeter().reset();
         model.fuelMeter().restore(p.getString(KEY_METER, null));
-        if (store != null) model.setTripCalibration(new TripCalibrationSampler(p));
+        if (store != null) {
+            calibration = new TripCalibrationSampler(p);
+            model.setTripCalibration(calibration);
+        }
         if (fuelLog != null) fuelLog.reload();
         if (history != null) history.reload();
         if (maintenance != null) maintenance.reload();
