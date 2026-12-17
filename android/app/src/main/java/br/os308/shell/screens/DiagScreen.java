@@ -35,6 +35,8 @@ public final class DiagScreen extends Screen {
     private VehicleInteractiveView top;
     private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg, ownerDiag, raiseDiag;
     private boolean showDefaults;
+    private CalibrationPanel calibPanel;   // C07: painel de calibração vivo (refresh a cada 2 s), embutido no topo do card
+    private long calibMs = Long.MIN_VALUE / 2;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -51,7 +53,8 @@ public final class DiagScreen extends Screen {
         root.addView(car, ui.margins(Ui.weight(0.7f), 0, 0, 12, 0));
 
         LinearLayout info = ui.card();
-        info.addView(CalibrationPanel.create(host, ui));
+        calibPanel = new CalibrationPanel(host, ui);
+        info.addView(calibPanel.build());
         info.addView(ui.title("Sinais (valor · qualidade · origem)"));
         signals = ui.label("");
         info.addView(signals, ui.margins(ui.matchW(), 0, 4, 0, 12));
@@ -209,8 +212,14 @@ public final class DiagScreen extends Screen {
         dump.setText(b.toString());
     }
 
+    /** C07: o painel de calibração volta a atualizar no primeiro tick ao (re)abrir a tela. */
+    @Override public void onShow() { calibMs = Long.MIN_VALUE / 2; }
+
     @Override
     public void onVehicle(VehicleSnapshot s) {
+        // C07: painel de calibração vivo a cada 2 s (nada abaixo depende deste refresh)
+        long agora = SystemClock.elapsedRealtime();
+        if (agora - calibMs >= CalibrationPanel.REFRESH_MS) { calibMs = agora; calibPanel.refresh(); }
         refreshDump();
         refreshObd();
         refreshOwner();
