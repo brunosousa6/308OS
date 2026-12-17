@@ -33,6 +33,14 @@ public interface TripRepository {
 
     void deleteAll();
 
+    /**
+     * Apaga as viagens FECHADAS cujos ids estão em {@code ids} (com os trechos), numa transação só: falha no meio NÃO apaga
+     * pela metade. Viagem aberta/em andamento nunca é apagada (filtro {@code closed=1}). Executa NA thread do chamador
+     * (a tela chama de thread de fundo). O que mostrar ANTES de confirmar vem de {@link TripPurge#select}.
+     * @return resultado REAL: quantas saíram de fato e o erro, se houve (null = sem erro).
+     */
+    TripPurge.Result deleteClosed(List<String> ids);
+
     boolean exists(String id);
 
     /** Viagens fechadas e reais (simuladas ficam fora), da mais recente para a mais antiga. */

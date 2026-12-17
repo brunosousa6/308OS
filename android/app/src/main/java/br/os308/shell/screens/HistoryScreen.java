@@ -1,16 +1,24 @@
 package br.os308.shell.screens;
 
+import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 import br.os308.shell.MainActivity;
@@ -23,7 +31,10 @@ import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripRecorder;
 import br.os308.shell.vehicle.MyTripService;
+import br.os308.shell.vehicle.SqliteTripRepository;
+import br.os308.shell.vehicle.TripBackup;
 import br.os308.shell.vehicle.TripHistory;
+import br.os308.shell.vehicle.TripPurge;
 import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripSummaries;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -58,6 +69,27 @@ public final class HistoryScreen extends Screen {
     private String histSig = "", sumSig = "";
     private long histVer = -1;
     private String sumVerKey = "";
+
+    // ---- apagar histórico (C29): marcar linhas e purgar por marcadas/data/mês/tudo, com desfazer de 30 s
+    /** Segurar 1,5 s confirma; "Desfazer" fica por 30 s; a cópia de segurança espera até 8 s. */
+    private static final long HOLD_MS = 1500, UNDO_MS = 30_000, BACKUP_TIMEOUT_MS = 8000;
+    private boolean selMode;
+    private final LinkedHashSet<String> marked = new LinkedHashSet<>();
+    private volatile boolean lastMoving;   // carro em movimento no último snapshot: a purga só dispara parado
+    private TextView selectBtn, markedBtn, beforeBtn, monthBtn, allBtn, exitBtn, undoBtn;
+    /** Pacote de desfazer (viagem + trechos ANTES de apagar); a exclusão das cópias fica pendente até o fim dos 30 s. */
+    private final ArrayList<UndoEntry> undoPkg = new ArrayList<>();
+    private boolean undoDelCopies;
+    private volatile int undoGen;   // geração do ciclo apagar/desfazer: invalida o fim dos 30 s de ciclos antigos
+    private String histMsg = "";   // mensagem da purga: só no status da tela (nunca em log, caixa-preta ou exportação)
+    private boolean histMsgWarn;
+
+    /** Viagem + trechos tal como estavam antes da exclusão: o pacote de desfazer vive só na memória da UI. */
+    private static final class UndoEntry {
+        final MyTrip trip;
+        final List<br.os308.shell.vehicle.TripSegment> segs;
+        UndoEntry(MyTrip t, List<br.os308.shell.vehicle.TripSegment> s) { trip = t; segs = s; }
+    }
     // detalhe
     private final TextView[] det = new TextView[8];
     private TextView detTitle, detInfo, detChartNote;
@@ -116,6 +148,9 @@ public final class HistoryScreen extends Screen {
         top.addView(new View(ui.ctx()), Ui.weight(1f));
         TextView costBtn = seg("Viagens e Custos", v -> host.show("tripcost"));
         top.addView(costBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)), 0, 0, 8, 0));
+        undoBtn = seg("Desfazer", v -> undoPurge());
+        undoBtn.setVisibility(View.GONE);   // aparece por 30 s depois de apagar histórico (C29)
+        top.addView(undoBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(140), ui.dp(48)), 0, 0, 8, 0));
         exportBtn = seg("Exportar CSV", v -> export());
         top.addView(exportBtn, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(48)));
         root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)));
@@ -193,6 +228,22 @@ public final class HistoryScreen extends Screen {
         histInfo = ui.label("");
         histInfo.setTextSize(16);
         p.addView(histInfo, ui.margins(ui.matchW(), 0, 0, 0, 6));
+        // fileira de controles do apagar histórico (C29): fora do modo só "Selecionar"; dentro, os atalhos e "Sair"
+        LinearLayout ctl = ui.row();
+        selectBtn = seg("Selecionar", v -> setSelMode(true));
+        markedBtn = seg("Marcadas (0)", v -> purgeMarked());
+        beforeBtn = seg("Antes de…", v -> pickBefore());
+        monthBtn = seg("Um mês…", v -> pickMonth());
+        allBtn = seg("Tudo", v -> confirmPlan(new TripPurge.Spec()));   // Spec padrão = ALL
+        exitBtn = seg("Sair", v -> setSelMode(false));
+        ctl.addView(selectBtn, btnLp(150));
+        ctl.addView(markedBtn, btnLp(160));
+        ctl.addView(beforeBtn, btnLp(140));
+        ctl.addView(monthBtn, btnLp(140));
+        ctl.addView(allBtn, btnLp(110));
+        ctl.addView(exitBtn, btnLp(110));
+        p.addView(ctl, ui.margins(ui.matchW(), 0, 0, 0, 6));
+        layoutHistCtl();
         histBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(histBox);
@@ -272,7 +323,10 @@ public final class HistoryScreen extends Screen {
         refreshAll();
     }
 
-    @Override public void onVehicle(VehicleSnapshot s) { if (content != null) refreshAll(); }
+    @Override public void onVehicle(VehicleSnapshot s) {
+        lastMoving = s != null && s.isMoving();   // a purga só dispara com o carro parado (checado no próprio disparo)
+        if (content != null) refreshAll();
+    }
 
     private void refreshAll() {
         MyTripService svc = MyTripService.get();
@@ -282,7 +336,10 @@ public final class HistoryScreen extends Screen {
             return;
         }
         boolean memOnly = !svc.persistent();
-        if (memOnly) {
+        if (!histMsg.isEmpty()) {   // apagar histórico/desfazer: a mensagem da purga tem prioridade no status
+            Ui.setTextIfChanged(status, histMsg);
+            status.setTextColor(histMsgWarn ? ui.p.warn : ui.p.textDim);
+        } else if (memOnly) {
             Ui.setTextIfChanged(status, "Histórico não persistente: armazenamento indisponível (as viagens se perdem ao reiniciar).");
             status.setTextColor(ui.p.warn);
         } else if (!exportMsg.isEmpty()) {
@@ -423,7 +480,8 @@ public final class HistoryScreen extends Screen {
         histSig = sg;
         double km = 0;
         for (MyTrip t : list) km += t.distKm;
-        String info = rErr != null && list.isEmpty() ? "Histórico ilegível no momento (" + rErr + "). As viagens não foram apagadas por esta tela."
+        String info = selMode && !list.isEmpty() ? marked.size() + " marcada(s) · toque para marcar"
+                : rErr != null && list.isEmpty() ? "Histórico ilegível no momento (" + rErr + "). As viagens não foram apagadas por esta tela."
                 : list.isEmpty() ? "Nenhuma viagem gravada ainda. A viagem começa com a ignição ligada e termina com a ignição desligada."
                 : list.size() + " viagem(ns) · " + BoardModel.formatDec(km, 1) + " km no total · toque numa viagem para ver os detalhes";
         if (rErr != null && !list.isEmpty()) info += " · leitura incompleta (" + rErr + ")";
@@ -434,21 +492,34 @@ public final class HistoryScreen extends Screen {
     }
 
     private View histRow(final MyTrip t) {
-        LinearLayout row = ui.col();
+        LinearLayout row = ui.row();   // horizontal: no modo de seleção cabe a célula de marcação à esquerda
         row.setMinimumHeight(ui.dp(88));
         row.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         row.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
         row.setClickable(true);
-        row.setOnClickListener(v -> openDetail(t.id));
+        final TextView mark = ui.text(marked.contains(t.id) ? "✓" : "○", 22, ui.p.text, true);   // célula de marcação do modo de seleção
+        if (selMode) {
+            mark.setGravity(Gravity.CENTER);
+            row.addView(mark, new LinearLayout.LayoutParams(ui.dp(48), LinearLayout.LayoutParams.MATCH_PARENT));
+        }
+        LinearLayout body = ui.col();
         tmp.setTime(t.startMs);
-        row.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km  ·  " + dur(t.durationMs()),
+        body.addView(ui.text(dayFmt.format(tmp) + " → " + hour(t.endMs) + "  ·  " + BoardModel.formatDec(t.distKm, 1) + " km  ·  " + dur(t.durationMs()),
                 18, ui.p.text, true), ui.matchW());
         TripPresenter.MyTripView pv = TripPresenter.myTrip(t);
         String avg = pv.avgUnit.isEmpty() ? "Média indisponível" : pv.avg + " " + pv.avgUnit;
         TextView l2 = ui.text(avg + "  ·  " + pv.fuelBasis + "  ·  Cobertura " + pv.coverageState
                 + (MyTrip.ORIGIN_MIGRATED.equals(t.origin) ? "  ·  migrada" : ""), 16, ui.p.textDim, false);
         l2.setMaxLines(2);
-        row.addView(l2, ui.matchW());
+        body.addView(l2, ui.matchW());
+        row.addView(body, Ui.weight(1f));
+        row.setOnClickListener(v -> {
+            if (selMode) {   // dentro do modo, o toque marca/desmarca; fora, abre o detalhe (como antes)
+                if (!marked.remove(t.id)) marked.add(t.id);
+                Ui.setTextIfChanged(mark, marked.contains(t.id) ? "✓" : "○");
+                updateMarkUi();
+            } else openDetail(t.id);
+        });
         return row;
     }
 
@@ -476,6 +547,260 @@ public final class HistoryScreen extends Screen {
                 + ". ID " + t.id.substring(0, Math.min(8, t.id.length())));
         chart.setData(segs);
         applyUi();
+    }
+
+    // ---------------------------------------------------------------- apagar histórico (C29)
+
+    /** Entra/sai do modo de seleção: zera a assinatura para reconstruir as linhas (a célula de marcação entra/sai) e o histInfo. */
+    private void setSelMode(boolean on) {
+        if (selMode == on) return;
+        selMode = on;
+        if (!on) marked.clear();
+        layoutHistCtl();
+        histSig = "";
+        histVer = -1;   // a versão do banco não mudou, mas as linhas precisam ser refeitas: força reler
+        refreshHistory();
+    }
+
+    /** Botões do modo de seleção: fora → só "Selecionar"; dentro → atalhos de purga e "Sair". */
+    private void layoutHistCtl() {
+        selectBtn.setVisibility(selMode ? View.GONE : View.VISIBLE);
+        for (TextView b : new TextView[] {markedBtn, beforeBtn, monthBtn, allBtn, exitBtn}) b.setVisibility(selMode ? View.VISIBLE : View.GONE);
+        updateMarkUi();
+    }
+
+    /** Contagem de marcadas no botão "Marcadas (N)" e no histInfo (texto do modo de seleção). */
+    private void updateMarkUi() {
+        Ui.setTextIfChanged(markedBtn, "Marcadas (" + marked.size() + ")");
+        if (selMode) Ui.setTextIfChanged(histInfo, marked.size() + " marcada(s) · toque para marcar");
+    }
+
+    /** Mensagem da purga no status da própria tela (nunca em log, caixa-preta, exportação ou toast). */
+    private void setHistMsg(String msg, boolean warn) {
+        histMsg = msg;
+        histMsgWarn = warn;
+        if (content != null) refreshAll();
+    }
+
+    /** Atalho "Marcadas": 0 marcadas → só o status; senão confirma a purga das marcadas. */
+    private void purgeMarked() {
+        if (marked.isEmpty()) { setHistMsg("Nenhuma viagem marcada.", false); return; }
+        TripPurge.Spec s = new TripPurge.Spec();
+        s.mode = TripPurge.Spec.MARKED;
+        s.marked = new LinkedHashSet<>(marked);   // cópia: o plano é calculado no fundo, sem depender de a UI mudar depois
+        confirmPlan(s);
+    }
+
+    /** Atalho "Antes de…": escolhe a data no calendário e apaga as viagens FECHADAS de antes daquele dia. */
+    private void pickBefore() {
+        Calendar hoje = Calendar.getInstance();
+        new DatePickerDialog(host, (dp, year, month, day) -> {
+            TripPurge.Spec s = new TripPurge.Spec();
+            s.mode = TripPurge.Spec.BEFORE;
+            s.beforeMs = TripPurge.dateStart(year, month + 1, day, TimeZone.getDefault());   // o DatePicker usa mês 0-based
+            confirmPlan(s);
+        }, hoje.get(Calendar.YEAR), hoje.get(Calendar.MONTH), hoje.get(Calendar.DAY_OF_MONTH)).show();
+    }
+
+    /** Atalho "Um mês…": meses com viagens fechadas (mais recente primeiro); ao escolher, confirma a purga daquele mês. */
+    private void pickMonth() {
+        final TripRepository repo = MyTripService.get().repo();
+        if (repo == null) { setHistMsg("Histórico indisponível: armazenamento de viagens não iniciado.", true); return; }
+        final TimeZone tz = TimeZone.getDefault();
+        bg.execute(() -> {
+            final List<TripSummaries.Bucket> bs = TripSummaries.group(repo.listClosed(), TripSummaries.Period.MONTH, tz);
+            view().post(() -> showMonthPicker(bs));
+        });
+    }
+
+    private void showMonthPicker(final List<TripSummaries.Bucket> bs) {
+        if (bs.isEmpty()) { setHistMsg("Nada para apagar.", false); return; }
+        final String[] items = new String[bs.size()];
+        for (int i = 0; i < bs.size(); i++) {
+            TripSummaries.Bucket b = bs.get(i);
+            items[i] = TripSummaries.label(b.startMs, TripSummaries.Period.MONTH, TimeZone.getDefault()) + " · " + b.trips
+                    + (b.trips == 1 ? " viagem" : " viagens") + " · " + BoardModel.formatDec(b.km, 1) + " km";
+        }
+        new AlertDialog.Builder(host).setTitle("Apagar um mês")
+                .setSingleChoiceItems(items, -1, (d, w) -> {
+                    d.dismiss();
+                    TripPurge.Spec s = new TripPurge.Spec();
+                    s.mode = TripPurge.Spec.MONTH;
+                    s.monthStartMs = bs.get(w).startMs;
+                    confirmPlan(s);
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** Calcula o plano no fundo (lista fresca + viagem em andamento) e abre a confirmação só com o plano pronto. */
+    private void confirmPlan(final TripPurge.Spec spec) {
+        final MyTripService svc = MyTripService.get();
+        final TripRepository repo = svc.repo();
+        if (repo == null) { setHistMsg("Histórico indisponível: armazenamento de viagens não iniciado.", true); return; }
+        MyTripRecorder rec = svc.recorder();
+        MyTrip ongoing = rec == null ? null : rec.current();
+        final String ongoingId = ongoing != null ? ongoing.id : null;   // a viagem em andamento nunca entra no plano
+        final TimeZone tz = TimeZone.getDefault();
+        bg.execute(() -> {
+            final TripPurge.Plan plan = TripPurge.select(repo.listClosed(), spec, tz, ongoingId);
+            view().post(() -> {
+                if (plan.trips == 0) { setHistMsg("Nada para apagar.", false); return; }
+                showPurgeDialog(plan);
+            });
+        });
+    }
+
+    /** Confirmação: totais do plano + aviso fixo + cópias opcionais + botão que exige 1,5 s de toque, só com o carro parado. */
+    private void showPurgeDialog(final TripPurge.Plan plan) {
+        LinearLayout body = ui.col();
+        body.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8));
+        TextView tot = ui.text(plan.trips + " viagem(ns) · " + BoardModel.formatDec(plan.km, 1) + " km · "
+                + BoardModel.formatDec(plan.liters, 1) + " L serão apagadas.", 16, ui.p.text, true);
+        tot.setMaxLines(2);
+        body.addView(tot, ui.matchW());
+        TextView keep = ui.text("Abastecimentos, calibração e manutenção ficam. A viagem em andamento nunca é apagada.", 14, ui.p.textDim, false);
+        keep.setMaxLines(2);
+        body.addView(keep, ui.margins(ui.matchW(), 6, 0, 0, 6));
+        final CheckBox delCopies = new CheckBox(ui.ctx());
+        delCopies.setText("Apagar também as cópias de segurança de viagens (todas, inclusive a feita agora)");
+        delCopies.setTextSize(14);
+        delCopies.setTextColor(ui.p.text);
+        body.addView(delCopies, ui.matchW());
+        final TextView feedback = ui.label("Confirme segurando o botão por 1,5 s.");
+        feedback.setTextSize(13);
+        feedback.setMaxLines(2);
+        body.addView(feedback, ui.margins(ui.matchW(), 4, 0, 0, 6));
+        final TextView confirm = ui.button("Segure 1,5 s para apagar", false, null);
+        body.addView(confirm, ui.matchW());
+        final AlertDialog dlg = new AlertDialog.Builder(host).setTitle("Apagar histórico?")
+                .setView(body).setNegativeButton("Cancelar", null).create();
+        final boolean[] pressed = {false};
+        final Runnable fire = () -> {
+            if (!pressed[0]) return;   // o dedo já saiu antes dos 1,5 s: o cancelamento já avisou
+            if (!dlg.isShowing()) return;   // diálogo fechado (ex.: "Cancelar" com um segundo dedo): nada é apagado
+            pressed[0] = false;   // o postDelayed que disparou o fire já se consumiu: nada a remover aqui
+            if (lastMoving) {   // o carro pode ter começado a andar com o diálogo aberto: NÃO apaga
+                feedback.setTextColor(ui.p.warn);
+                Ui.setTextIfChanged(feedback, "Só com o carro parado.");
+                return;
+            }
+            dlg.dismiss();
+            runPurge(plan, delCopies.isChecked());
+        };
+        confirm.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    pressed[0] = true;
+                    v.removeCallbacks(fire);
+                    v.postDelayed(fire, HOLD_MS);
+                    return true;
+                case MotionEvent.ACTION_MOVE:   // dedo arrastado para fora do botão = cancela
+                    if (pressed[0] && (ev.getX() < 0 || ev.getX() > v.getWidth() || ev.getY() < 0 || ev.getY() > v.getHeight())) cancelHold(v, pressed, feedback, fire);
+                    return true;
+                default:   // ACTION_UP e ACTION_CANCEL antes de 1,5 s = cancela
+                    if (pressed[0]) cancelHold(v, pressed, feedback, fire);
+                    return true;
+            }
+        });
+        dlg.show();
+    }
+
+    /** Solta antes de 1,5 s: cancela o disparo pendente e avisa no próprio diálogo (nada é apagado). */
+    private void cancelHold(View btn, boolean[] pressed, TextView feedback, Runnable fire) {
+        pressed[0] = false;
+        btn.removeCallbacks(fire);
+        feedback.setTextColor(ui.p.warn);
+        Ui.setTextIfChanged(feedback, "Solte antes de 1,5 s cancela.");
+    }
+
+    /**
+     * Purga no executor de leitura, nesta ordem: cópia de segurança (pré-condição quando há mais de uma viagem e o
+     * armazenamento é persistente), pacote de desfazer ANTES de apagar, exclusão transacional e, se deu certo, botão
+     * "Desfazer" por 30 s. Mensagens só no status da tela.
+     */
+    private void runPurge(final TripPurge.Plan plan, final boolean delCopies) {
+        setHistMsg("Apagando…", false);
+        bg.execute(() -> {
+            final MyTripService svc = MyTripService.get();
+            final TripRepository repo = svc.repo();
+            if (repo == null) {
+                view().post(() -> setHistMsg("Histórico indisponível: armazenamento de viagens não iniciado.", true));
+                return;
+            }
+            if (plan.trips > 1 && svc.persistent()) {   // cópia de segurança é PRÉ-CONDIÇÃO: sem ela, nada é apagado
+                Map<String, String> f = TripBackup.parse(MyTripService.backupForUpdate(host, BACKUP_TIMEOUT_MS));
+                if (!"ok".equals(f.get("trip_backup"))) {
+                    final String why = f.get("trip_err") != null ? f.get("trip_err") : f.get("trip_backup");
+                    view().post(() -> setHistMsg("Nada foi apagado: a cópia de segurança falhou (" + why + ").", true));
+                    return;
+                }
+            }
+            final ArrayList<UndoEntry> pkg = new ArrayList<>();
+            for (String id : plan.ids) {   // pacote de desfazer ANTES da exclusão
+                MyTrip t = repo.get(id);
+                if (t != null) pkg.add(new UndoEntry(t, repo.segments(id)));
+            }
+            final TripPurge.Result r = repo.deleteClosed(plan.ids);
+            view().post(() -> {
+                if (r.ok()) {
+                    undoPkg.clear();
+                    undoPkg.addAll(pkg);
+                    undoDelCopies = delCopies;
+                    final int g = ++undoGen;
+                    marked.clear();
+                    updateMarkUi();
+                    setHistMsg(r.removed + " viagem(ns) apagada(s)", false);
+                    if (!undoPkg.isEmpty()) undoBtn.setVisibility(View.VISIBLE);
+                    view().postDelayed(() -> {
+                        if (g != undoGen) return;   // desfeito ou purga nova já encerrou este ciclo
+                        undoBtn.setVisibility(View.GONE);
+                        if (undoDelCopies && !undoPkg.isEmpty()) {
+                            bg.execute(() -> {
+                                if (g != undoGen) return;   // desfazer entrou em corrida com o fim dos 30 s: o desfeito vence
+                                deleteTripBackups(SqliteTripRepository.defaultBackupDir(host));
+                                view().post(() -> setHistMsg(histMsg.isEmpty() ? "+ cópias de segurança apagadas"
+                                        : histMsg + " · + cópias de segurança apagadas", false));
+                            });
+                        }
+                    }, UNDO_MS);
+                } else {
+                    setHistMsg("Exclusão falhou: " + r.error, true);   // transação atômica: nada saiu pela metade
+                }
+                refreshHistory();   // a versão do repositório subiu: resumos e telas irmãs se atualizam sozinhas a 1 Hz
+            });
+        });
+    }
+
+    /** "Desfazer": regrava as viagens do pacote (com os trechos de antes) e vence a exclusão das cópias pendente. */
+    private void undoPurge() {
+        undoBtn.setVisibility(View.GONE);
+        if (undoPkg.isEmpty()) return;
+        final TripRepository repo = MyTripService.get().repo();
+        final ArrayList<UndoEntry> pkg = new ArrayList<>(undoPkg);
+        undoPkg.clear();
+        undoGen++;   // cancela a exclusão das cópias agendada para o fim dos 30 s: o desfeito vence
+        if (repo == null) { setHistMsg("Não foi possível restaurar: armazenamento de viagens não iniciado.", true); return; }
+        bg.execute(() -> {
+            int restored = 0;
+            for (UndoEntry e : pkg) if (repo.commit(e.trip, e.segs)) restored++;
+            final int okCount = restored;
+            final int total = pkg.size();
+            view().post(() -> {
+                setHistMsg(okCount == total ? okCount + " viagem(ns) restauradas" : okCount + " de " + total + " restauradas", okCount != total);
+                refreshHistory();
+            });
+        });
+    }
+
+    /** Apaga as cópias de segurança de viagens (mytrips-*.db e mytrips-*.manifest) da pasta padrão; só na thread de fundo. */
+    private static void deleteTripBackups(java.io.File dir) {
+        if (dir == null) return;
+        String[] names = dir.list();
+        if (names == null) return;
+        for (String n : names) {
+            if (n.startsWith("mytrips-") && (n.endsWith(".db") || n.endsWith(".manifest"))) new java.io.File(dir, n).delete();
+        }
     }
 
     // ---------------------------------------------------------------- resumos

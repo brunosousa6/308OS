@@ -9,9 +9,12 @@ import android.database.sqlite.SQLiteOpenHelper;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -19,7 +22,8 @@ import java.util.concurrent.Executors;
  * {@link TripRepository} sobre SQLite (sem biblioteca extra). Casca fina: DDL, nomes de coluna e mapeamento vêm de
  * {@link TripDbSchema} (testado na JVM); aqui só se executa. NÃO é exercitado em teste JVM (o projeto não tem Robolectric e
  * {@code returnDefaultValues} faria o SQLiteOpenHelper "passar" vazio): validar no aparelho. Escritas em transação, em
- * thread própria (o tick de 1 s não espera o disco); WAL + synchronous=FULL (a queda de energia é o fim normal da viagem).
+ * thread própria (o tick de 1 s não espera o disco); {@link #deleteClosed} é a exceção: roda NA thread do chamador porque
+ * a tela da purga precisa do resultado real. WAL + synchronous=FULL (a queda de energia é o fim normal da viagem).
  * {@link #setAsync(boolean)} desligado = escrita síncrona (migração/recuperação na inicialização).
  */
 public final class SqliteTripRepository extends SQLiteOpenHelper implements TripRepository {
@@ -251,6 +255,79 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
                 db.endTransaction();
             }
         });
+    }
+
+    /** Variáveis bind por instrução (teto do SQLite é baixo, 999 na central): 500 é folga segura para o IN da purga. */
+    private static final int MAX_SQL_VARS = 500;
+
+    /**
+     * Purga do histórico (C29): apaga as viagens FECHADAS de {@code ids} com seus trechos, NA THREAD DO CHAMADOR (a tela
+     * chama de thread de fundo; diferente de {@link #delete}/{@link #deleteAll} NADA entra na fila io — o chamador precisa
+     * do resultado REAL para avisar). UMA ÚNICA transação: trechos primeiro, depois as viagens com o filtro
+     * {@code closed=1} — a viagem EM ANDAMENTO nunca é apagada, mesmo que o id chegue aqui; {@code setTransactionSuccessful}
+     * só no fim, então a falha em qualquer ponto faz rollback e NADA sai pela metade. Ids em blocos de até
+     * {@value #MAX_SQL_VARS} placeholders, TODOS dentro da mesma transação. Nenhum id nem dado pessoal no log: só a
+     * exceção técnica, como nos caminhos existentes.
+     */
+    @Override
+    public TripPurge.Result deleteClosed(final List<String> ids) {
+        if (ids == null || ids.isEmpty()) return TripPurge.Result.done(0, 0);   // nem abre transação
+        final Set<String> want = new LinkedHashSet<>(ids);   // distintos, ordem preservada (requested = distintos)
+        final int n = want.size();
+        final List<List<String>> parts = chunks(want);
+        int removed = 0;
+        String error = null;
+        try {
+            synchronized (lock) {
+                SQLiteDatabase db = getWritableDatabase();
+                db.beginTransaction();
+                try {
+                    for (List<String> part : parts) {
+                        db.delete(TripDbSchema.T_SEGS, "trip_id IN (" + placeholders(part.size()) + ")",
+                                part.toArray(new String[0]));
+                    }
+                    for (List<String> part : parts) {
+                        removed += db.delete(TripDbSchema.T_TRIPS, "closed=1 AND id IN (" + placeholders(part.size()) + ")",
+                                part.toArray(new String[0]));
+                    }
+                    db.setTransactionSuccessful();   // só no fim: ou sai tudo, ou (rollback) nada
+                } finally {
+                    db.endTransaction();
+                }
+            }
+        } catch (RuntimeException e) {   // SQLiteException e afins, no padrão do exec(): nunca derruba o app, FICA registrado
+            Log.w(TAG, "escrita falhou: " + e.getMessage());
+            error = "escrita: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+            writeError = error;
+            failed = true;
+        }
+        version++;   // houve tentativa, mesmo falhando (como o exec())
+        return error == null ? TripPurge.Result.done(n, removed) : TripPurge.Result.failed(n, error);
+    }
+
+    /** Fatia {@code ids} em listas de até {@link #MAX_SQL_VARS} (uma instrução IN por fatia, todas na MESMA transação). */
+    private static List<List<String>> chunks(Collection<String> ids) {
+        List<List<String>> out = new ArrayList<>();
+        List<String> cur = new ArrayList<>();
+        for (String id : ids) {
+            cur.add(id);
+            if (cur.size() == MAX_SQL_VARS) {
+                out.add(cur);
+                cur = new ArrayList<>();
+            }
+        }
+        if (!cur.isEmpty()) out.add(cur);
+        return out;
+    }
+
+    /** "?,?,...,?" com n interrogações para o IN. */
+    private static String placeholders(int n) {
+        StringBuilder b = new StringBuilder(n * 2);
+        for (int i = 0; i < n; i++) {
+            if (i > 0) b.append(',');
+            b.append('?');
+        }
+        return b.toString();
     }
 
     private void run(final Runnable w) {

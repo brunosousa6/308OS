@@ -5,6 +5,7 @@ import java.util.List;
 
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.SqliteTripRepository;
+import br.os308.shell.vehicle.TripPurge;
 import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripSegment;
 
@@ -37,6 +38,10 @@ final class VisualTripRepository implements TripRepository {
     }
     @Override public void delete(String id) { }
     @Override public void deleteAll() { }
+    /** Read-only view: same refusal as {@link #commit} (never deletes seeded rows). */
+    @Override public TripPurge.Result deleteClosed(List<String> ids) {
+        return TripPurge.Result.failed(ids == null ? 0 : ids.size(), "somente leitura");
+    }
     @Override public boolean healthy() { return db.healthy(); }
     @Override public String readError() { return db.readError(); }
     @Override public String writeError() { return db.writeError(); }

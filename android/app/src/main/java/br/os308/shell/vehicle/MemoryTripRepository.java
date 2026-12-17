@@ -3,8 +3,10 @@ package br.os308.shell.vehicle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** {@link TripRepository} em memória (testes JVM e fallback sem banco). Mesma semântica do SQLite. */
 public final class MemoryTripRepository implements TripRepository {
@@ -56,6 +58,23 @@ public final class MemoryTripRepository implements TripRepository {
         trips.clear();
         segs.clear();
         version++;
+    }
+
+    @Override
+    public synchronized TripPurge.Result deleteClosed(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return TripPurge.Result.done(0, 0);   // nada pedido: sem tocar em nada e sem subir version
+        Set<String> want = new LinkedHashSet<>(ids);   // distintos, ordem preservada (requested = distintos)
+        if (failWrites) return TripPurge.Result.failed(want.size(), "escrita simulada com erro");   // NADA removido
+        int removed = 0;
+        for (String id : want) {
+            MyTrip t = trips.get(id);
+            if (t == null || !t.closed) continue;   // só fechada: a viagem em andamento (closed=false) NUNCA sai
+            trips.remove(id);
+            segs.remove(id);   // os trechos junto, "tudo ou nada"
+            removed++;
+        }
+        version++;
+        return TripPurge.Result.done(want.size(), removed);
     }
 
     @Override public synchronized boolean exists(String id) { return trips.containsKey(id); }

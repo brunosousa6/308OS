@@ -28,6 +28,7 @@ import br.os308.shell.vehicle.EcoPolicy;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripService;
 import br.os308.shell.vehicle.TripCsv;
+import br.os308.shell.vehicle.TripPurge;
 import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripStats;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -616,7 +617,8 @@ public final class TripCostScreen extends Screen {
         if (id == null) return;
         new android.app.AlertDialog.Builder(host)
                 .setTitle("Excluir viagem?")
-                .setMessage("A viagem e seus trechos serão apagados deste aparelho. Isso não pode ser desfeito.")
+                .setMessage("A viagem e seus trechos serão apagados deste aparelho. Isso não pode ser desfeito. "
+                        + "A viagem em andamento nunca é apagada.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Excluir", (d, w) -> deleteTrip(id))
                 .show();
@@ -629,8 +631,14 @@ public final class TripCostScreen extends Screen {
         exportMsg = "Excluindo…";
         applyUi();
         bg.execute(() -> {
-            repo.delete(id);
-            view().postDelayed(() -> { exportMsg = "viagem excluída"; loadedKey = ""; applyUi(); poll(); }, 600);
+            TripPurge.Result r = repo.deleteClosed(Collections.singletonList(id));   // exclusão transacional de viagem FECHADA
+            view().post(() -> {
+                // resultado REAL (recusada pelo dono do banco, não encontrada ou em andamento): nunca "excluída" no escuro
+                exportMsg = r.ok() && r.removed > 0 ? (r.removed == 1 ? "1 viagem apagada" : r.removed + " viagens apagadas")
+                        : "Exclusão não concluída: " + (r.error != null ? r.error : "viagem não encontrada ou em andamento");
+                refreshStatus();
+                poll();   // a versão do repositório sobe: a tela recalcula sozinha
+            });
         });
     }
 
