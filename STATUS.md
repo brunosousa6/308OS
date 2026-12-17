@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-16 · **imagem ROM 1.0 vc102 gerada e no staging (não instalada)** · na central segue **0.14.8-alpha vc50** sobre a ROM 0.8 · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-17 · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE) · na central segue **1.0.0-rc1 vc103** (embutido na ROM 1.0) · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -31,7 +31,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, ROM, DTS, OBD…) | 1110 OK, 10 ignorados (BASE frozen-paths `98a5d71`) · Windows · 2026-12-16 (vc102) |
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-16 |
-| Testes Android JVM | 2185 ✅ eval e launcher · aaengine 105 · audiodsp 30 · lint verde · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
+| Testes Android JVM | 2647 ✅ eval (2026-12-17, esteira C29) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
 | APK | eval debug 123 KB · minSdk 25 · **candidata 1.0.0-rc1 vc102** (`a037cf421536`, commit 98a5d71, não instalada) |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-17 noite — Esteira 1.1.0 REV02: C29 apagar histórico de consumo (FEITO_TESTE)
+- C29 (`6c51194`): seleção na lista (marcadas, antes de uma data, um mês, tudo) com viagens/km/litros antes de confirmar; confirmar segurando 1,5 s só com o carro parado; `deleteClosed` transacional com filtro `closed=1` (viagem em andamento nunca sai); cópia de segurança pré-condição para >1; "Desfazer" por 30 s; opção separada apaga também as cópias. `TripCostScreen` mostra o resultado real (fim do falso "viagem excluída" após 600 ms). Executor `glm-5.3` ×2 em paralelo (dados + telas); revisão, stub androidTest e correções de compilação na sessão principal.
+- Testes: Android unit 2647/0 falhas. `TripPurgeTest` 6 novos: mês com fuso SP×UTC na virada do ano, recusa do dono vira falha, tudo-ou-nada, em andamento/simulada nunca saem, antes-de estrito, versão sobe (telas recarregam sem reabrir).
+- Desvio registrado: stub de `deleteClosed` em `VisualTripRepository` (androidTest, fora da lista do card) — obrigatório pela nova interface; sem ele `assembleAndroidTest` futuro quebraria.
+- Campo F17 pendente; o caminho SQLite da purga valida no aparelho (JVM não cobre o banco, como sempre); abastecimentos (`FuelLog`), calibração e manutenção ficam por construção.
 
 ### 2026-12-17 noite — Esteira 1.1.0 REV02: C03 testes de ROM no CI (FEITO_TESTE)
 - C03 (`4ebcfaa` + `9eec494`): repassador `wsl` temporário no job python (aceita `-d X`, `-e`, `--`; roda como root via sudo, igual ao WSL padrão, porque o `debugfs rdump` precisa preservar o dono) + `e2fsprogs`; o job falha com mais de 1 teste de ROM pulado.
