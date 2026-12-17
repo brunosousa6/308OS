@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-17 tarde — Esteira 1.1.0 REV02: C07 painel de calibração ao vivo (FEITO_TESTE)
+- C07 (`e76c9be`): modelo puro, atualização a cada 2 s só com a tela visível, motivo de cada "—", barra de janelas válidas (n de 3) e km que faltam. Executor `glm-5.3`.
+- Testes: Android unit 2629/0 falhas. Campo F04 pendente. A "janela atual" mostra a Trip A desde o último zerado; a janela interna do sampler fica para o C08.
+
 ### 2026-12-17 tarde — Esteira 1.1.0 REV02: C06 Calibração e Caixa-preta em Carro > Mais (FEITO_TESTE)
 - C06 (`1e7ebde`): tela `calib`, grupo Carro > Mais e atalhos com `calib`/`blackbox`; dois botões de 64 dp no topo do OBD. Caminhos antigos mantidos. Executor `glm-5.3`.
 - Testes: Android unit 2619/0 falhas. Captura 1024x600 pendente (sem ADB/AVD nesta sessão). Campo F04 pendente.
