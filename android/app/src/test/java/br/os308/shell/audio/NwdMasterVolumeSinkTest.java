@@ -9,6 +9,7 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 
 public class NwdMasterVolumeSinkTest {
+    { NwdMasterVolumeSink.resetForTest(); } // antes do campo sink: o estado do processo é estático
     private int level = 20;
     private final List<Integer> sent = new ArrayList<>();
     private final NwdMasterVolumeSink sink = new NwdMasterVolumeSink(() -> level, next -> {

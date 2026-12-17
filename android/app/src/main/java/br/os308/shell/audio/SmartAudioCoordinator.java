@@ -8,8 +8,12 @@ public final class SmartAudioCoordinator {
     private Source source = Source.NONE;
     private boolean returning;
     private boolean routeSafe;
+    private boolean resuming;
 
-    public SmartAudioCoordinator(NwdMasterVolumeSink sink) { this.sink = sink; }
+    public SmartAudioCoordinator(NwdMasterVolumeSink sink) {
+        this.sink = sink;
+        resuming = sink.currentOffset() > 0;
+    }
 
     public Source source() { return source; }
 
@@ -26,6 +30,10 @@ public final class SmartAudioCoordinator {
     public boolean sample(long now, Source next, boolean manual, boolean safe, boolean speedFresh) {
         routeSafe = safe;
         boolean changed = source != next;
+        if (resuming) {
+            changed = false; // a primeira fonte da Activity nova continua o offset do processo
+            resuming = false;
+        }
         source = next;
         boolean rebased = sink.observe(now, manual);
         boolean reset = changed || rebased || !safe || !speedFresh || source == Source.NONE;

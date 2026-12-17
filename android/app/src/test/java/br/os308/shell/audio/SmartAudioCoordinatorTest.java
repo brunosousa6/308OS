@@ -3,11 +3,14 @@ package br.os308.shell.audio;
 import br.os308.aaengine.SpeedVolumeOwnership;
 import br.os308.shell.audio.SmartVolumeCoordinator.Mode;
 
+import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 
 public class SmartAudioCoordinatorTest {
+    @Before public void reset() { NwdMasterVolumeSink.resetForTest(); }
+
     private static final class MasterLoop {
         int level = 20;
         int writes;
@@ -90,7 +93,10 @@ public class SmartAudioCoordinatorTest {
         ownership.setShellOwner(false);
         loop.tick(6000, source, true, false, false, false);
         ownership.runIfAaOwns(aa);
-        assertEquals(2, loop.writes);
+        // C04 (1.1.0): OFF devolve o volume à base, então há exatamente uma escrita de restauração.
+        assertEquals(3, loop.writes);
+        loop.tick(8000, source, true, false, false, false);
+        assertEquals(3, loop.writes);
         assertEquals(2, aaWrites[0]);
     }
 }

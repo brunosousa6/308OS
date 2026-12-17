@@ -16,10 +16,17 @@ public final class SmartVolumeCoordinator {
     public enum Source { AA, LOCAL, FM, BT_NATIVE, CALL, UNKNOWN }
 
     /** Applies absolute offset (steps over baseline). Returns false if unsupported/failed. */
-    public interface Sink { boolean applyOffset(int steps); }
+    public interface Sink {
+        boolean applyOffset(int steps);
+        default int currentOffset() { return 0; }
+        default boolean disable() { return applyOffset(0); }
+        default void cancelResume() { }
+    }
 
     public static final double HYSTERESIS_KMH = 5.0;
     public static final long MIN_APPLY_INTERVAL_MS = 2000;
+
+    private static final ThreadLocal<Boolean> DISABLING = new ThreadLocal<>();
 
     private final Sink sink;
     private Mode mode = Mode.OFF;      // default: disabled
@@ -27,11 +34,25 @@ public final class SmartVolumeCoordinator {
     private long lastAppliedMs = -1;
     private boolean unsupported;
 
-    public SmartVolumeCoordinator(Sink sink) { this.sink = sink; }
+    public SmartVolumeCoordinator(Sink sink) {
+        this.sink = sink;
+        offset = sink == null ? 0 : Math.max(0, sink.currentOffset());
+    }
 
     public synchronized void setMode(Mode m) {
         Mode n = m == null ? Mode.OFF : m;
-        if (n != mode) { mode = n; unsupported = false; if (n == Mode.OFF) release(); }
+        if (n == mode) {
+            if (n == Mode.OFF) {
+                if (offset != 0) disable();
+                offset = 0;
+                if (sink != null) sink.cancelResume();
+            }
+            return;
+        }
+        mode = n;
+        unsupported = false;
+        if (n == Mode.OFF) disable();
+        else if (offset > 0) apply(offset, -1);
     }
     public synchronized Mode mode() { return mode; }
     public synchronized int offset() { return offset; }
@@ -60,6 +81,19 @@ public final class SmartVolumeCoordinator {
     }
 
     private void release() { if (offset != 0) apply(0, -1); }
+
+    private void disable() {
+        if (offset == 0) return;
+        boolean ok;
+        DISABLING.set(Boolean.TRUE);
+        try { ok = sink != null && sink.disable(); }
+        finally { DISABLING.remove(); }
+        if (!ok) { unsupported = true; return; }
+        offset = 0;
+        lastAppliedMs = -1;
+    }
+
+    static boolean isDisabling() { return Boolean.TRUE.equals(DISABLING.get()); }
 
     private void apply(int steps, long nowMs) {
         boolean ok = sink != null && sink.applyOffset(steps);
