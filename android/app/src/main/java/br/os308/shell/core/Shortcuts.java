@@ -24,7 +24,8 @@ public final class Shortcuts {
                 {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Minhas viagens"},
                 {"tripcost", "Viagens e Custos"},
                 {"cmdstatus", "Comandos (simulado)"},
-                {"charts", "Gráficos"}, {"obd", "Motor"}, {"apps", "Apps"}, {"profiles", "Perfis"}};
+                {"charts", "Gráficos"}, {"obd", "Motor"}, {"calib", "Calibração"}, {"blackbox", "Caixa-preta"},
+                {"apps", "Apps"}, {"profiles", "Perfis"}};
         for (String[] e : t) SCREENS.put(e[0], e[1]);
     }
 

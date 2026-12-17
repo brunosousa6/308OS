@@ -66,6 +66,11 @@ public final class ObdScreen extends Screen {
         LinearLayout root = ui.row();
         root.setGravity(Gravity.NO_GRAVITY);
 
+        // C06: porta de entrada do grupo Mais — dois botões grandes (64 dp) no topo da primeira tela
+        LinearLayout top = ui.row();
+        top.addView(ui.button("Calibração do consumo", true, v -> host.show("calib")), Ui.weight(1));
+        top.addView(ui.button("Caixa-preta", true, v -> host.show("blackbox")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+
         // ---- grade dos 16 PIDs
         LinearLayout grid = ui.col();
         List<ObdEngineView.Item> base = ObdEngineView.grid(null, false);
@@ -184,7 +189,10 @@ public final class ObdScreen extends Screen {
         dg.addView(small("Só leitura: o 308 OS não apaga códigos.", UiTokens.FONT_NOTE), ui.matchW());
         right.addView(dg, ui.margins(ui.matchW(), 0, 8, 0, 0));
         root.addView(right, Ui.weight(1));
-        return root;
+        LinearLayout outer = ui.col();   // C06: botões no topo, conteúdo antigo intacto abaixo
+        outer.addView(top, ui.margins(ui.matchW(), 0, 0, 0, 10));
+        outer.addView(root, Ui.vweight(1));
+        return outer;
     }
 
     /** Diagnóstico ampliado (experimental): resumo do último ciclo + últimos DTC do histórico persistido. Oculto com a chave desligada. */

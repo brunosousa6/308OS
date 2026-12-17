@@ -221,6 +221,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("theme", new ThemeEditorScreen(this, ui));
         screens.put("parking", new ParkingScreen(this, ui));
         screens.put("obd", new br.os308.shell.screens.ObdScreen(this, ui));              // Motor (OBD-II) completo
+        screens.put("calib", new br.os308.shell.screens.CalibrationScreen(this, ui));    // C06: calibração do consumo (Carro > Mais)
         screens.put("bluetooth", new br.os308.shell.screens.BluetoothScreen(this, ui));  // Bluetooth/telefone próprio (ADR-013)
         screens.put("player", new br.os308.shell.screens.PlayerScreen(this, ui));       // player local/USB (onda 4a)
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
@@ -416,7 +417,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             return tabItems.containsKey("home") ? "home" : null;
         }
         String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) || "wheelctl".equals(key) || "blackbox".equals(key) || "tripxray".equals(key) || "elechealth".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
-                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key) ? "trip" : null;
+                : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key)
+                        || "calib".equals(key) ? "trip" : null;   // C06: calib herda a aba Carro (grupo Mais)
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 
