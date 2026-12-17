@@ -160,15 +160,40 @@ public final class BoardFeed {
         return r;
     }
 
-    /** Aplica o fator de calibração da VE (null = volta a 1,0). Só grava valor dentro da faixa do perfil. */
-    public void applyVeFactor(br.os308.shell.core.Prefs p, Double factor) {
-        // coeficiente versionado: só estimativas FUTURAS usam o fator novo; os litros já gravados nas viagens não mudam
-        CalibrationLedger.append(p, System.currentTimeMillis(), factor, fuelLog == null ? 0 : fuelLog.calibration().validIntervals);
+    /**
+     * Aplica o fator de calibração da VE vindo dos trechos cheio-a-cheio do FuelLog: registra no histórico com os
+     * trechos válidos que o originaram (0 sem FuelLog ligado). A versão devolvida é ignorada (chamadores antigos).
+     */
+    public void applyVeFactor(br.os308.shell.core.KeyValueStore.Writable p, Double factor) {
+        applyVeFactor(p, factor, fuelLog == null ? 0 : fuelLog.calibration().validIntervals);
+    }
+
+    /**
+     * UMA operação (C09) grava o histórico E o fator usado no cálculo ({@code ve_factor}): se a gravação do fator
+     * falhar no meio, a entrada nova do histórico é desfeita — os dois nunca ficam divergentes. Só grava fator
+     * válido dentro da faixa do perfil (o cálculo jamais usaria outro valor); null = volta ao padrão 1,0.
+     * {@code intervals} = janelas/trechos válidos que originaram o fator (0 = desfazer ou volta manual, sem trechos).
+     * @return versão nova registrada (&gt;0) ou 0 se recusado ou falhou.
+     */
+    public synchronized int applyVeFactor(br.os308.shell.core.KeyValueStore.Writable p, Double factor, int intervals) {
+        VehicleProfile v = VehicleProfile.get();
+        double f = factor == null ? 1.0 : factor;
+        if (factor != null && (Double.isNaN(f) || Double.isInfinite(f) || f <= 0
+                || f < v.num("speed_density.ve_factor_min") || f > v.num("speed_density.ve_factor_max"))) return 0;
         String antigo = p.getString(KEY_VE_FACTOR, "");
-        String novo = factor == null ? "" : String.format(java.util.Locale.US, "%.3f", factor);
-        p.putString(KEY_VE_FACTOR, novo);
+        String novo = factor == null ? "" : String.format(java.util.Locale.US, "%.3f", f);
+        String historico = p.getString(CalibrationLedger.KEY, "");
+        // coeficiente versionado: só estimativas FUTURAS usam o fator novo; os litros já gravados nas viagens não mudam
+        int versao = CalibrationLedger.append(p, System.currentTimeMillis(), factor, intervals);
+        try {
+            p.putString(KEY_VE_FACTOR, novo);
+        } catch (RuntimeException e) {
+            p.putString(CalibrationLedger.KEY, historico);   // falha no meio: histórico e fator voltam juntos
+            return 0;
+        }
         if (calibration != null && !antigo.equals(novo)) calibration.invalidate();   // C08: mudança do fator VE invalida as amostras antigas
         applyEngine(p);
+        return versao;
     }
 
     /** Recarrega tudo que vem das Prefs depois de importar um backup. */

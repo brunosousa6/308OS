@@ -60,6 +60,18 @@ public final class CalibrationLedger {
         return es.isEmpty() ? 0 : es.get(es.size() - 1).version;
     }
 
+    /**
+     * Fator da versão anterior à atual, para o botão Desfazer (C09): null quando não há versão anterior (nunca
+     * calibrado ou primeira versão — o estado anterior era o padrão 1,0) ou quando a anterior era exatamente o
+     * padrão; nesses casos desfazer volta ao fator base do perfil, sem calibração.
+     */
+    public static Double previousFactor(KeyValueStore p) {
+        List<Entry> es = entries(p);
+        if (es.size() < 2) return null;
+        double f = es.get(es.size() - 2).factor;
+        return f == 1.0 ? null : Double.valueOf(f);
+    }
+
     /** Registra o fator aplicado (null/inválido = volta ao padrão 1,0) e devolve a nova versão. */
     public static synchronized int append(KeyValueStore.Writable p, long atMs, Double factor, int intervals) {
         List<Entry> es = entries(p);
