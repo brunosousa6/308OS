@@ -27,7 +27,36 @@ jobs:
         with:
           python-version: '3.14'
       - name: Testes Python (toolkit, OBD, twin, romlab)
-        run: python -m unittest discover -s tests -v
+        run: |
+          set -o pipefail
+          # C03: os testes *_wsl ficavam pulados no runner Ubuntu por falta do comando wsl. Cria um
+          # repassador temporario que entrega os argumentos ao bash do proprio runner (aceita -d <distro>,
+          # -e e --) e o poe no PATH so desta step; instala e2fsprogs (debugfs/e2fsck/mke2fs/dumpe2fs).
+          sudo apt-get install -y e2fsprogs
+          mkdir -p "$RUNNER_TEMP/wsl-bin"
+          cat > "$RUNNER_TEMP/wsl-bin/wsl" <<'SH'
+          #!/bin/sh
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) shift 2 ;;
+              -e|--exec) shift ;;
+              --) shift; exec "$@" ;;
+              *) exec "$@" ;;
+            esac
+          done
+          exec "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/wsl-bin/wsl"
+          export PATH="$RUNNER_TEMP/wsl-bin:$PATH"
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+          # C03: falha se listar mais de 1 teste de ROM pulado. O esperado e a medicao interop (precisa
+          # de backups/apk, fora do Git). O modulo nativeexp pula a classe inteira (firmware fora do
+          # Git) e nao entra na conta; shim/e2fsprogs quebrados geram dezenas de pulados e falham aqui.
+          pulados=$(grep -cE '\([^)]*test_rom_e2e_wsl[^)]*\) \.\.\. skipped' "$RUNNER_TEMP/unittest.log" || true)
+          if [ "$pulados" -gt 1 ]; then
+            echo "FALHA (C03): $pulados testes de ROM pulados (maximo 1)" >&2
+            exit 1
+          fi
 
   powershell:
     # Os testes usam tests/fixtures/coleta/fake_adb.cmd (transporte falso) → runner Windows.
