@@ -31,7 +31,7 @@ jobs:
           set -o pipefail
           # C03: os testes *_wsl ficavam pulados no runner Ubuntu por falta do comando wsl. Cria um
           # repassador temporario que entrega os argumentos ao bash do proprio runner (aceita -d <distro>,
-          # -e e --) e o poe no PATH so desta step; instala e2fsprogs (debugfs/e2fsck/mke2fs/dumpe2fs).
+          # -e e --) como root, igual ao WSL padrao (debugfs rdump precisa preservar dono), e o poe no PATH so desta step; instala e2fsprogs (debugfs/e2fsck/mke2fs/dumpe2fs).
           sudo apt-get install -y e2fsprogs
           mkdir -p "$RUNNER_TEMP/wsl-bin"
           cat > "$RUNNER_TEMP/wsl-bin/wsl" <<'SH'
@@ -40,11 +40,11 @@ jobs:
             case "$1" in
               -d) shift 2 ;;
               -e|--exec) shift ;;
-              --) shift; exec "$@" ;;
-              *) exec "$@" ;;
+              --) shift; exec sudo -E env "PATH=$PATH" "$@" ;;
+              *) exec sudo -E env "PATH=$PATH" "$@" ;;
             esac
           done
-          exec "$@"
+          exec sudo -E env "PATH=$PATH" "$@"
           SH
           chmod +x "$RUNNER_TEMP/wsl-bin/wsl"
           export PATH="$RUNNER_TEMP/wsl-bin:$PATH"
