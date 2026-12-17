@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-17 tarde — Esteira 1.1.0 REV02: C06 Calibração e Caixa-preta em Carro > Mais (FEITO_TESTE)
+- C06 (`1e7ebde`): tela `calib`, grupo Carro > Mais e atalhos com `calib`/`blackbox`; dois botões de 64 dp no topo do OBD. Caminhos antigos mantidos. Executor `glm-5.3`.
+- Testes: Android unit 2619/0 falhas. Captura 1024x600 pendente (sem ADB/AVD nesta sessão). Campo F04 pendente.
+
 ### 2026-12-17 tarde — Esteira 1.1.0 REV02: C04 volume inteligente (FEITO_TESTE)
 - Pacote `docs/esteira/308OS_ROM_1_1_0_CONECTADA_REV02_20261217` no Git (`5af9751`); o pacote anterior, sem REV02, foi removido.
 - C04 (`d7252c5`): base e offset com dono único por processo; recriar a Activity não soma volume; OFF devolve à base; ajuste manual vence. Padrão OFF. Executor OpenCode `kimi-k3.1-pro`; revisão e ajuste de teste na sessão principal.
