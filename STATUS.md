@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-17 tarde — Esteira 1.1.0 REV02: C04 volume inteligente (FEITO_TESTE)
+- Pacote `docs/esteira/308OS_ROM_1_1_0_CONECTADA_REV02_20261217` no Git (`5af9751`); o pacote anterior, sem REV02, foi removido.
+- C04 (`d7252c5`): base e offset com dono único por processo; recriar a Activity não soma volume; OFF devolve à base; ajuste manual vence. Padrão OFF. Executor OpenCode `kimi-k3.1-pro`; revisão e ajuste de teste na sessão principal.
+- Testes: Android unit 2616/0 falhas. Campo F02 pendente.
+- Bloqueados por decisão do Bruno: onda 2 (C10 + D1), C22 (D3), C26 (D4), C38 (C37 + D5), C41 (D6).
+
 ### 2026-12-17 manhã — ROM 1.0.0-native (vc103) INSTALADA na central
 - Central em 10.170.112.34 (hotspot). Antes: `ro.308os.rom=7.1-0.9-nativeexp`, APK vc54 em /data.
 - Backup do app: `backups/app_20261217_pre_rom100/app_bkp.tar` (databases + shared_prefs), md5 `1d358d04…` igual na central e no PC.
