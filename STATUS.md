@@ -94,6 +94,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Esteira 1.1.0 REV02: C24 diário do carro e C18 PhoneStatus (FEITO_TESTE) · sessão parada
+- C24 (`17f38ae`): `CarDiary` (próximo serviço por km/data, 500 km/15 dias; sem hodômetro nunca promete data; custo/km do mês × mês anterior) em Manutenção e Custos. Aviso na Home (`971ba93`) com chave `diary_home_enabled`, desligada de fábrica, só parado.
+- C18 (`5c45186`): `PhoneStatusService` no canal 12 atrás de `PHONE_STATUS_ENABLED=false`; só 0x8001, limites e malformadas contadas; foto ≤256 KiB em arquivo atômico; AIDL v8 por acréscimo. Executor `kimi-k3.1-pro`. Validação com celular real pendente.
+- Testes: app unit 2694/0, aaengine unit 124/0. BASE congelada → `5c45186`.
+- Tudo offline (ADB da central indisponível). C30 pendente (emulador sem RAM livre; `gfxinfo` exige a central). Próximos: C21 (depois do C18, mesmo módulo), C25, C19/C20 (dependem do C18). APK vc104 não contém C36/C39/C24/C18.
+- Bloqueados por decisão do Bruno: onda 2 (C10 + D1), C22 (D3), C26 (D4), C38 (C37 + D5), C41 (D6).
+
 ### 2026-12-18 — Chaves em Ajustes para C36 e C39 (desligadas de fábrica)
 - `d77bac4`: `Prefs.tankEnabled()`/`canBoxEnabled()` (padrão false); Ajustes com "Tanque calculado" e "Caixa CAN (somente leitura)". Desligado: Painel como na 1.0 (tile viagem de volta, sem cartão Tanque nem pergunta); aba Caixa CAN só com aviso e sem alimentar o `RaiseFrameBook`. Executor `glm-5.3`.
 - Testes: Android unit 2676/0 falhas.
