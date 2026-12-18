@@ -63,6 +63,22 @@ public final class Prefs implements KeyValueStore.Writable {
     public boolean lightEffects() { return getBool("effects_light", false); }
     public void setLightEffects(boolean l) { putBool("effects_light", l); }
 
+    // Funções novas desligadas de fábrica (contrato 1.1.0 REV02): com tudo desligado, o comportamento é o da 1.0 (F15);
+    // a chave fica visível em Ajustes. Núcleo estático sobre KeyValueStore porque Prefs precisa de Context (teste na JVM).
+    public static final String KEY_TANK_ENABLED = "tank_enabled", KEY_CANBOX_ENABLED = "canbox_enabled";
+
+    /** Tanque calculado (C36): desligado de fábrica. */
+    public boolean tankEnabled() { return tankEnabled(this); }
+    public void setTankEnabled(boolean v) { setTankEnabled(this, v); }
+    public static boolean tankEnabled(KeyValueStore s) { return s.getBool(KEY_TANK_ENABLED, false); }
+    public static void setTankEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_TANK_ENABLED, v); }
+
+    /** Caixa CAN ao vivo (C39): desligada de fábrica. */
+    public boolean canBoxEnabled() { return canBoxEnabled(this); }
+    public void setCanBoxEnabled(boolean v) { setCanBoxEnabled(this, v); }
+    public static boolean canBoxEnabled(KeyValueStore s) { return s.getBool(KEY_CANBOX_ENABLED, false); }
+    public static void setCanBoxEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_CANBOX_ENABLED, v); }
+
     // Modo condução (onda 4b): padrão seguro = automático, esconde texto de notificações, bloqueia Ajustes/Tema ao dirigir
     public int driveMode() { return DriveMode.sanitizeMode(getInt(DriveMode.KEY_MODE, DriveMode.AUTO)); }
     public void setDriveMode(int m) { putInt(DriveMode.KEY_MODE, DriveMode.sanitizeMode(m)); }

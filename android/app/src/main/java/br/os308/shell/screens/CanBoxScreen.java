@@ -28,6 +28,9 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  * nunca exibido como valor (aceite do C39). Sem fonte de log ativa a tela DIZ isso e mostra o catálogo inteiro em "—", nunca
  * vazia. Somente leitura e OBSERVAÇÃO: nada desta tela vai para o cockpit, BoardModel ou Trip A/B (aceite do C39) — a fonte
  * é o leitor {@link NwdTripLog} que JÁ existe; nenhum logcat novo, nenhuma escrita, nenhuma transmissão.
+ *
+ * <p>Chave "Caixa CAN" em Ajustes, DESLIGADA de fábrica (contrato 1.1.0 REV02): desligada a tela mostra só o aviso
+ * "Desligada. Ligue em Ajustes &gt; Caixa CAN." e o leitor não alimenta o livro (nada é gravado); ligada restaura os cartões.
  */
 public final class CanBoxScreen extends Screen {
     /** Janela do destaque de mudança: só troca de cor (nenhuma animação; regra de movimento da 1.1). */
@@ -47,15 +50,33 @@ public final class CanBoxScreen extends Screen {
     }
 
     private final List<Card> cards = new ArrayList<>();
-    private LinearLayout unknownBox;
+    private LinearLayout unknownBox, disabledBox;   // disabledBox: chave desligada, só o aviso
+    private ScrollView liveBox;
     private TextView source, totals;
 
-    public CanBoxScreen(MainActivity h, Ui ui) { super(h, ui); }
+    public CanBoxScreen(MainActivity h, Ui ui) {
+        super(h, ui);
+        applyBookSwitch(h.prefs().canBoxEnabled());   // chave gravada: o livro é alimentado desde o boot (igual ao C39 ligado)
+    }
 
     @Override public String title() { return "Caixa CAN ao vivo"; }
 
     @Override
     protected View build() {
+        LinearLayout root = ui.col();
+        // Chave "Caixa CAN" (Ajustes) desligada de fábrica (contrato 1.1.0): a tela mostra SÓ o aviso
+        disabledBox = ui.card();
+        TextView off = ui.text("Desligada. Ligue em Ajustes > Caixa CAN.", 16, ui.p.text, true);
+        disabledBox.addView(off, ui.matchW());
+        root.addView(disabledBox, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        liveBox = buildLive();
+        root.addView(liveBox, ui.margins(Ui.vweight(1), 0, 0, 0, 0));
+        applySwitch();
+        return root;
+    }
+
+    /** Conteúdo ao vivo (o build de antes da chave): cabeçalho, cartões do catálogo, totais e rodapé. */
+    private ScrollView buildLive() {
         LinearLayout root = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -92,6 +113,20 @@ public final class CanBoxScreen extends Screen {
         return sv;
     }
 
+    /** Chave "Caixa CAN" (Ajustes, desligada de fábrica): ligada alimenta o livro e mostra os cartões; desligada mostra só
+     *  o aviso e o leitor NÃO grava nada no livro (nenhuma memória extra). */
+    private void applySwitch() {
+        boolean on = host.prefs().canBoxEnabled();
+        applyBookSwitch(on);
+        if (disabledBox == null || liveBox == null) return;
+        disabledBox.setVisibility(on ? View.GONE : View.VISIBLE);
+        liveBox.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    /** Aplica a chave ao livro da observação. Estático (mesmo padrão de {@code Motion.setLight}) para o Ajustes aplicar
+     *  na hora da troca — ligar começa a gravar e desligar PARA imediatamente — sem o Ajustes referenciar a ponte. */
+    static void applyBookSwitch(boolean on) { RaiseObservation.get().setBookEnabled(on); }
+
     /** Monta o cartão do tipo (uma vez); a posição na lista é a ordem do livro: catálogo fixo, depois não catalogados. */
     private View buildCard(RaiseFrameBook.Entry e) {
         List<String> labels = RaiseFrameBook.fieldLabels(e.type);
@@ -127,11 +162,12 @@ public final class CanBoxScreen extends Screen {
         return card;
     }
 
-    @Override public void onShow() { refresh(); }
+    @Override public void onShow() { applySwitch(); refresh(); }
 
     @Override public void onVehicle(VehicleSnapshot s) { refresh(); }   // tique de ~1 Hz enquanto visível
 
     private void refresh() {
+        applySwitch();   // a chave pode ter mudado em Ajustes (a view é construída uma vez)
         if (source == null) return;
         long now = MonoClock.ELAPSED.nowMs();
         RaiseFrameBook book = RaiseObservation.get().book();

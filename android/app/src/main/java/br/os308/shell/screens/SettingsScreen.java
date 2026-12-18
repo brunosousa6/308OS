@@ -35,7 +35,7 @@ public final class SettingsScreen extends Screen {
     private EditText home, work;
     private EditText fuelLiters, fuelOdo, fuelPrice;
     private boolean fuelFull = true;
-    private TextView fuelSummary, backupInfo, applyVe;
+    private TextView fuelTitle, fuelSummary, backupInfo, applyVe;
     private TextView moving;
     private LinearLayout sourceBox, btBox;
     private TextView obdStatus;
@@ -208,6 +208,23 @@ public final class SettingsScreen extends Screen {
         paint.run();
         left.addView(tl, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Computador de bordo original do carro (autonomia, Trip A/B). Só leitura; liga sozinho com a permissão de logs e o log CAN da NWD ligado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C39 (chave desligada de fábrica, contrato 1.1.0): ligada, a aba Caixa CAN mostra os quadros ao vivo
+        left.addView(ui.title("Caixa CAN"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView cbs = ui.button("", host.prefs().canBoxEnabled(), null);
+        Runnable cbsPaint = () -> {
+            boolean on = host.prefs().canBoxEnabled();
+            cbs.setText("Caixa CAN (somente leitura): " + (on ? "ligada" : "desligada"));
+            ui.setPrimary(cbs, on);
+        };
+        cbs.setOnClickListener(v -> {
+            boolean on = !host.prefs().canBoxEnabled();
+            host.prefs().setCanBoxEnabled(on);
+            CanBoxScreen.applyBookSwitch(on);   // aplica na hora: desligada, o leitor PARA de gravar imediatamente
+            cbsPaint.run();
+        });
+        cbsPaint.run();
+        left.addView(cbs, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Aba Caixa CAN (Carro): um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
         Runnable aacPaint = () -> {
@@ -557,7 +574,22 @@ public final class SettingsScreen extends Screen {
     /** Lançamento de abastecimento (calibra a VE) e resumo; dados simulados nunca entram. */
     @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
     private void buildFuelSection(LinearLayout right) {
-        right.addView(ui.title("Abastecimento (calibra o consumo e o tanque)"), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        fuelTitle = ui.title(fuelSectionTitle(host.prefs().tankEnabled()));
+        right.addView(fuelTitle, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C36 desligado de fábrica (contrato 1.1.0): tanque calculado só entra com a chave
+        TextView tankSwitch = ui.button("", host.prefs().tankEnabled(), null);
+        Runnable tankPaint = () -> {
+            boolean on = host.prefs().tankEnabled();
+            tankSwitch.setText("Tanque calculado: " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(tankSwitch, on);
+        };
+        tankSwitch.setOnClickListener(v -> {
+            host.prefs().setTankEnabled(!host.prefs().tankEnabled());
+            tankPaint.run();
+            refreshFuelSummary();
+        });
+        tankPaint.run();
+        right.addView(tankSwitch, ui.margins(ui.matchW(), 0, 8, 0, 0));
         fuelLiters = numField("Litros abastecidos");
         fuelOdo = numField("Hodômetro (km)");
         fuelPrice = numField("Preço por litro, R$ (opcional)");
@@ -586,6 +618,11 @@ public final class SettingsScreen extends Screen {
             refreshFuelSummary();
         }), ui.margins(ui.matchW(), 0, 8, 0, 8));
         refreshFuelSummary();
+    }
+
+    /** Título da seção: só promete o tanque com a chave C36 ligada (desligada = o texto da 1.0). */
+    private static String fuelSectionTitle(boolean tankEnabled) {
+        return tankEnabled ? "Abastecimento (calibra o consumo e o tanque)" : "Abastecimento (calibra o consumo)";
     }
 
     private void registerFueling() {
@@ -627,6 +664,7 @@ public final class SettingsScreen extends Screen {
     @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
     private void refreshFuelSummary() {
         if (fuelSummary == null) return;
+        fuelTitle.setText(fuelSectionTitle(host.prefs().tankEnabled()));   // desligado: sem promessa de tanque no título
         FuelLog log = BoardFeed.get().fuelLog();
         if (log == null) { fuelSummary.setText("Registro indisponível"); applyVe.setVisibility(View.GONE); return; }
         FuelLog.Calibration c = log.calibration();
@@ -636,9 +674,11 @@ public final class SettingsScreen extends Screen {
         if (c.costPerKm != null) sb.append(" · R$ ").append(pt(c.costPerKm, 2)).append("/km");
         double cur = BoardFeed.veFactor(host.prefs());
         sb.append("\nFator da VE em uso: ").append(pt(cur, 2)).append(cur == 1.0 ? " (padrão, premissa)" : " (calibrado)");
-        br.os308.shell.fuel.TankEstimator.Level lvl = BoardFeed.get().tank().level();
-        sb.append("\nTanque: ").append(lvl != null ? lvl.label()
-                : "sem tanque cheio conhecido; registre um abastecimento completo para criar o nível");
+        if (host.prefs().tankEnabled()) {   // desligado: o resumo do tanque some (Ajustes como na 1.0)
+            br.os308.shell.fuel.TankEstimator.Level lvl = BoardFeed.get().tank().level();
+            sb.append("\nTanque: ").append(lvl != null ? lvl.label()
+                    : "sem tanque cheio conhecido; registre um abastecimento completo para criar o nível");
+        }
         if (c.factor == null) sb.append("\nCalibração: precisa de 2 tanques cheios (≥ ")
                 .append(Math.round(VehicleProfile.get().num("calibration.min_interval_km"))).append(" km) com a estimativa por MAP ligada.");
         else sb.append("\nCalibração sugerida: ").append(pt(c.factor, 2)).append(c.clamped ? " (limitada; bruto " + pt(c.rawFactor, 2) + ")" : "")
