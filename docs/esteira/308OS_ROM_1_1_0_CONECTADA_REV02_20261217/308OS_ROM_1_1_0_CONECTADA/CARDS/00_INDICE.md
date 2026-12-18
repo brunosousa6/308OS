@@ -79,6 +79,7 @@
 
 | Card | Prioridade | Quem | O que | Depende |
 |---|---|---|---|---|
+| [C44](C44.md) | P0 | Bruno | ROM já sai com o CanAllInOne 26.10.30A e o modelo Keep Host Mid (BLOQUEADO: aguarda o Bruno no carro) | — |
 | [C25](C25.md) | P0 | Agente | Ensinar o app a reconhecer a ROM 1.1 | — |
 | [C26](C26.md) | P0 | Agente | APK de produção assinado com chave própria | D4 |
 | [C27](C27.md) | P0 | Agente | Candidata 1.1.0: medir e congelar | C03,C04,C25,C29,C30 |
