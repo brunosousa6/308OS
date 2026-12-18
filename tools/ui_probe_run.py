@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """FE-00: executa casos do Visual25Instrumentation no AVD (emulator-5554) com sonda de geometria e grava
 diagnostics/ui_offline/<rotulo>/<caso>.png|.json + manifest.json. Offline; toda chamada adb via tools/avd_adb.py
-(guarda de serial, sem `adb connect`). Uso: python tools/ui_probe_run.py --label before [CASO ...]"""
+(guarda de serial, sem `adb connect`). Uso: python tools/ui_probe_run.py --label before [CASO ...]
+Conjuntos: --set default (UI-xx/FE-*) ou --set c30 (livro de telas da 1.1.0); casos na linha vencem o conjunto."""
 from __future__ import annotations
 
 import re
@@ -24,6 +25,18 @@ PKG = "br.os308.shell.eval"
 RUNNER = "br.os308.shell.eval.test/br.os308.shell.visual.Visual25Instrumentation"
 DEFAULT_CASES = ["UI-%02d" % i for i in range(1, 23)] + [
     "FE-HOME", "FE-HOME-DAY", "FE-BORDO", "FE-AA-OFF", "FE-MUSIC", "FE-RADIO", "FE-RADIO-EDIT", "FE-APPS", "FE-SETTINGS", "FE-QS"]
+# C30 (livro de telas da 1.1.0): telas/abas de MainActivity sem caso (noite e dia), painel do sino, estados novos da
+# Home V3 (cartao de chamada, faixas/chegada, midia de demonstracao, abertura) e chaves desligadas de fabrica
+# (tanque/caixa CAN ligam SO dentro do caso; o cleanup do runner devolve o valor anterior). Nao remove os antigos.
+C30_CASES = [
+    "C30-NAVEGAR", "C30-NAVEGAR-DIA", "C30-APARENCIA", "C30-APARENCIA-DIA", "C30-ARQUIVOS", "C30-ARQUIVOS-DIA",
+    "C30-PERFIS", "C30-PERFIS-DIA", "C30-VOLANTE", "C30-VOLANTE-DIA", "C30-CAIXAPRETA", "C30-CAIXAPRETA-DIA",
+    "C30-RAIOX", "C30-RAIOX-DIA", "C30-ELETRICA", "C30-ELETRICA-DIA", "C30-DADOSBRUTOS", "C30-DADOSBRUTOS-DIA",
+    "C30-ROM", "C30-ROM-DIA", "C30-SIMPAINEL", "C30-SIMPAINEL-DIA", "C30-CALIB", "C30-CALIB-DIA",
+    "C30-CANBOX-OFF", "C30-CANBOX", "C30-CANBOX-DADOS", "C30-CANBOX-DADOS-DIA",
+    "C30-TANQUE", "C30-TANQUE-DIA", "C30-NOTIFICACOES", "C30-CALLCARD", "C30-CALLCARD-ATIVA",
+    "C30-LANES", "C30-COCKPITV3", "C30-ABERTURA"]
+CASE_SETS = {"default": DEFAULT_CASES, "c30": C30_CASES}
 MIN_LUMA = 2.0   # media 0..255; abaixo disso a captura e considerada preta
 
 
@@ -183,9 +196,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--label", required=True)
     ap.add_argument("--apk", default=str(ROOT / "android/app/build/outputs/apk/eval/debug/app-eval-debug.apk"))
     ap.add_argument("--expect-version", type=int, default=None, help="versionCode esperado do APK instalado; diferente = aborta (exit 3)")
+    ap.add_argument("--set", dest="case_set", choices=sorted(CASE_SETS), default=None,
+                    help="conjunto de casos: default (UI-xx/FE) ou c30 (livro de telas 1.1.0); casos na linha vencem")
     ap.add_argument("cases", nargs="*")
     a = ap.parse_args(argv)
-    cases = a.cases or DEFAULT_CASES
+    cases = a.cases or CASE_SETS.get(a.case_set, DEFAULT_CASES)
     bad = [x for x in [a.label] + list(cases) if not SAFE_NAME.fullmatch(x)]
     if bad:
         print("nome recusado (use só letras, dígitos, '-' e '_'):", bad, file=sys.stderr)

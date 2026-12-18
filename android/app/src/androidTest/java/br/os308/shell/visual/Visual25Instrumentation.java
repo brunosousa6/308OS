@@ -6,13 +6,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Shader;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,6 +27,12 @@ import br.os308.shell.core.Profiles;
 import br.os308.shell.core.Shortcuts;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.ThemeStore;
+import br.os308.shell.media.CallStateHub;
+import br.os308.shell.media.MediaCommand;
+import br.os308.shell.media.MediaCommandRouter;
+import br.os308.shell.projection.EmbeddedAaProjection;
+import br.os308.shell.projection.ProjectionHub;
+import br.os308.shell.vehicle.CallState;
 
 /**
  * Ensaio visual do pacote Eval. A captura usa a superfície composta pelo Android
@@ -39,7 +50,8 @@ public final class Visual25Instrumentation extends Instrumentation {
     };
     private static final String[] SAVED = {
             "theme", "theme_global", "json", "json_global", "shortcuts", "drive_block",
-            "projection", "aa_mode", "aa_inverted", "aa_view", "drive", "radio_favs", "radio_favs_scoped"
+            "projection", "aa_mode", "aa_inverted", "aa_view", "drive", "radio_favs", "radio_favs_scoped",
+            "c30_tank", "c30_canbox", "c30_diary"
     };
 
     private StringBuilder out;
@@ -118,6 +130,23 @@ public final class Visual25Instrumentation extends Instrumentation {
                     prepareTheme(target, s);
                     info(VisualTripFixture.prepare(target, c.trip));
                     runR2(target, c, shot);
+                } finally {
+                    cleanup(target);
+                    pass("fixtures removidas e preferências restauradas");
+                }
+            } else if (C30Case.find(id) != null) {
+                C30Case c = C30Case.find(id);
+                String shot = arguments.getString("shot");
+                if (shot == null || !shot.matches("[a-f0-9]{32}")) throw new IllegalArgumentException("shot inválido");
+                if (target.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).getBoolean("active", false)) {
+                    throw new IllegalStateException("snapshot pendente; execute case=cleanup");
+                }
+                try {
+                    Scenario s = new Scenario(id, c.screen, c.night, 1f, false, false, false, false);
+                    s.v2 = c.v2;   // Cockpit V2 salvo = Home V3 (mesmo padrão dos casos R2)
+                    prepareTheme(target, s);
+                    info(VisualTripFixture.prepare(target, c.trip));
+                    runC30(target, c, shot);
                 } finally {
                     cleanup(target);
                     pass("fixtures removidas e preferências restauradas");
@@ -292,6 +321,10 @@ public final class Visual25Instrumentation extends Instrumentation {
         saveValue(e, "drive_block", raw, br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG);
         saveValue(e, "radio_favs", raw, "radio_favs");
         saveValue(e, "radio_favs_scoped", raw, Profiles.scoped("radio_favs", profile));
+        // C30: chaves desligadas de fábrica (contrato 1.1.0 REV02). O caso liga a que precisa; o cleanup devolve o valor anterior.
+        saveValue(e, "c30_tank", raw, Profiles.scoped(Prefs.KEY_TANK_ENABLED, profile));
+        saveValue(e, "c30_canbox", raw, Profiles.scoped(Prefs.KEY_CANBOX_ENABLED, profile));
+        saveValue(e, "c30_diary", raw, Profiles.scoped(Prefs.KEY_DIARY_HOME_ENABLED, profile));
         if (!e.commit()) throw new IllegalStateException("não salvou snapshot das preferências");
 
         prefs.setTheme(s.night ? Prefs.THEME_NIGHT : Prefs.THEME_DAY);
@@ -392,6 +425,447 @@ public final class Visual25Instrumentation extends Instrumentation {
         else if (backup.contains(name + ".int")) e.putInt(key, backup.getInt(name + ".int", 0));
         else if (backup.contains(name + ".long")) e.putLong(key, backup.getLong(name + ".long", 0));
         else if (backup.contains(name + ".float")) e.putFloat(key, backup.getFloat(name + ".float", 0));
+    }
+
+    // ------------------------------------------------------------------ C30: livro de telas da 1.1.0 (captura no AVD, tudo SIMULADO)
+
+    /**
+     * Caso C30: abre a tela do caso no emulador, aplica só as fontes SIMULADAS que já existem no harness (fixture de
+     * viagem, projeção AA em processo, replay da observação Raise, camada de demonstração) e confere os textos que a
+     * tela promete ANTES da captura (gate funcional, como o expectEco do R2). Chaves desligadas de fábrica (tanque,
+     * caixa CAN) são ligadas apenas dentro do caso; o cleanup devolve os valores anteriores.
+     */
+    private void runC30(Context target, C30Case c, String shot) throws Exception {
+        Prefs prefs = new Prefs(target);
+        if (c.tank != null) prefs.setTankEnabled(c.tank.booleanValue());
+        if (c.canBox != null) prefs.setCanBoxEnabled(c.canBox.booleanValue());
+        final SimProjection[] sim = {null};
+        if (c.call != 0 || c.lanes) checkedOnMain(() -> sim[0] = installSimProjection());
+        View badge = null;
+        try {
+            String art = c.demo != null ? demoArt(target) : null;   // capa de fixture: bitmap desenhado em código
+            Intent main = new Intent().setClassName(TARGET, "br.os308.shell.MainActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra("screen", c.screen).putExtra("sim", c.sim);
+            Activity first = startActivitySync(main);
+            if (first == null) throw new IllegalStateException("MainActivity não abriu");
+            waitForIdleSync();
+            SystemClock.sleep(650L);
+            waitBootOverlayGone(first);
+            if (c.replay != null) {   // quadros FD SIMULADOS no livro da caixa CAN (a chave ligou só neste caso)
+                final String fixture = c.replay;
+                checkedOnMain(() -> {
+                    br.os308.shell.vehicle.RaiseObservation.get().setBookEnabled(true);
+                    br.os308.shell.vehicle.RaiseObservation.ReplayResult r =
+                            br.os308.shell.vehicle.RaiseObservation.get().replay(fixture);
+                    info(r.text);
+                });
+            }
+            if (c.demo != null) {   // camada de mídia da demonstração (mesma fonte do Painel de simulação)
+                final String demo = c.demo, artPath = art;
+                checkedOnMain(() -> br.os308.shell.core.DemoScenarios.applyMemory(
+                        br.os308.shell.core.DemoScenarios.plan(demo, artPath, System.currentTimeMillis())));
+            }
+            if (sim[0] != null) {   // eventos pela costura Binder real (EmbeddedAaProjection), motor em processo
+                final EmbeddedAaProjection p = sim[0].projection;
+                checkedOnMain(() -> p.onEngineMedia(br.os308.shell.core.DemoScenarios.TITLE,
+                        br.os308.shell.core.DemoScenarios.ARTIST, br.os308.shell.core.DemoScenarios.DURATION_SEC, 83, 1));
+                if (c.lanes) {   // manobra a 320 m (< 1 km: as faixas aparecem) + chegada/distância total do C20
+                    checkedOnMain(() -> p.onEngineNavigationRich("Vire à esquerda", 320, "Av. República", 2, 2, 0));
+                    checkedOnMain(() -> p.onEngineNavigationTrip("14:32", 128000, new int[] {1, 0x14, 5}));
+                }
+                if (c.call == 1) checkedOnMain(() -> sim[0].calls.update(CallState.RINGING, SystemClock.elapsedRealtime()));
+                if (c.call == 2) checkedOnMain(() -> sim[0].calls.update(CallState.ACTIVE, SystemClock.elapsedRealtime()));
+            }
+            if ("notif".equals(c.panel)) clickBell(first);
+            SystemClock.sleep(c.settle);
+            waitForIdleSync();
+            for (String t : c.need) needTextPartial(first, t);
+            if (c.needAny != null) {
+                boolean any = false;
+                for (String t : c.needAny) if (findTextPartialMain(first, t) != null) { any = true; break; }
+                if (!any) throw new IllegalStateException("nenhum texto esperado visível: " + java.util.Arrays.toString(c.needAny));
+            }
+            if (c.lanes) needLaneStrip(first);
+            final int[] views = {0};
+            final boolean[] simBadge = {false};
+            runOnMainSync(() -> {
+                views[0] = countViews(first.getWindow().getDecorView());
+                simBadge[0] = containsText(first.getWindow().getDecorView(), "simulado")
+                        || containsText(first.getWindow().getDecorView(), "simulação");
+            });
+            if (views[0] < 8) throw new IllegalStateException("tela não estabilizou; views=" + views[0]);
+            if (!simBadge[0]) throw new IllegalStateException("selo de simulação não encontrado na tela");
+            if (sim[0] != null) {   // faixa roxa por cima da captura, como o fixture AA/Raise
+                badge = attachBadge(first, c.lanes ? "SIMULAÇÃO AVD · AA sintético (mídia, manobra, chegada e faixas)"
+                        : "SIMULAÇÃO AVD · chamada Bluetooth sintética");
+                SystemClock.sleep(350L);
+                waitForIdleSync();
+            }
+            capture(target, shot);
+            if ("1".equals(arguments.getString("probe"))) writeProbe(target, first, c.id, shot);
+            pass("captura Android 1024x600, SIMULADO, caso=" + c.id + ", views=" + views[0]);
+        } finally {
+            if (badge != null) {
+                final View b = badge;
+                runOnMainSync(() -> { if (b.getParent() instanceof ViewGroup) ((ViewGroup) b.getParent()).removeView(b); });
+            }
+            if (c.demo != null) checkedOnMain(() -> br.os308.shell.core.DemoScenarios.applyMemory(
+                    br.os308.shell.core.DemoScenarios.plan(br.os308.shell.core.DemoScenarios.CLEAR, null, System.currentTimeMillis())));
+            if (sim[0] != null) {
+                final SimProjection sp = sim[0];
+                checkedOnMain(sp::undo);
+            }
+        }
+    }
+
+    /**
+     * Motor Android Auto SIMULADO em processo (montagem idêntica à do AaRaiseVisualFixture): hub próprio por reflexão,
+     * CallStateHub novo e costura Binder real. Só existe durante o caso; o undo devolve hub e roteador de mídia.
+     * Exige a thread principal (mesma regra do fixture).
+     */
+    private SimProjection installSimProjection() throws Exception {
+        ProjectionHub previousHub = ProjectionHub.peek();
+        MediaCommandRouter router = MediaCommandRouter.shared();
+        java.util.Map<?, ?> sinks = (java.util.Map<?, ?>) fieldRead(MediaCommandRouter.class, router, "sinks");
+        MediaCommandRouter.Sink previousSink = (MediaCommandRouter.Sink) sinks.get(MediaCommand.Target.AA);
+        Object previousProbe = fieldRead(MediaCommandRouter.class, router, "aaPlaying");
+        CallStateHub calls = new CallStateHub(SystemClock::elapsedRealtime);
+        VisualAaEngine engine = new VisualAaEngine(calls);
+        EmbeddedAaProjection projection = new EmbeddedAaProjection(engine);
+        fieldWrite(ProjectionHub.class, null, "instance", new ProjectionHub(SystemClock::elapsedRealtime, projection));
+        engine.bind(projection);
+        projection.onBound();
+        engine.reportRunning(projection);
+        info("projeção AA simulada em processo (captura de laboratório; nada sai do emulador)");
+        return new SimProjection(calls, engine, projection, previousHub, router, previousSink, previousProbe);
+    }
+
+    /** Estado da projeção simulada para devolver no fim do caso (hub, roteador de mídia e motor). */
+    private static final class SimProjection {
+        final CallStateHub calls;
+        final VisualAaEngine engine;
+        final EmbeddedAaProjection projection;
+        private final ProjectionHub previousHub;
+        private final MediaCommandRouter router;
+        private final MediaCommandRouter.Sink previousSink;
+        private final Object previousProbe;
+
+        SimProjection(CallStateHub calls, VisualAaEngine engine, EmbeddedAaProjection projection,
+                      ProjectionHub previousHub, MediaCommandRouter router,
+                      MediaCommandRouter.Sink previousSink, Object previousProbe) {
+            this.calls = calls; this.engine = engine; this.projection = projection;
+            this.previousHub = previousHub; this.router = router;
+            this.previousSink = previousSink; this.previousProbe = previousProbe;
+        }
+
+        /** Desliga o motor simulado e devolve hub/roteador ao estado anterior (thread principal). */
+        void undo() throws Exception {
+            projection.disconnect();
+            projection.onDeselected();
+            fieldWrite(ProjectionHub.class, null, "instance", previousHub);
+            router.setSink(MediaCommand.Target.AA, previousSink);
+            fieldWrite(MediaCommandRouter.class, router, "aaPlaying", previousProbe);
+            if (engine.bound()) throw new IllegalStateException("motor AA simulado não desligou");
+        }
+    }
+
+    /**
+     * Capa de FIXTURE da demonstração (mesma do Painel de simulação): bitmap 256x256 desenhado em código, gravado como
+     * o :aa grava (cacheDir/aa_art/demo-&lt;chave&gt;.png). Falta de arquivo/caminho devolve null: o cenário segue
+     * honesto, sem capa.
+     */
+    private static String demoArt(Context c) throws Exception {
+        File dir = new File(c.getCacheDir(), "aa_art");
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) return null;
+        String key = br.os308.shell.widget.AaMediaUi.trackKey(br.os308.shell.core.DemoScenarios.TITLE,
+                br.os308.shell.core.DemoScenarios.ARTIST, br.os308.shell.core.DemoScenarios.DURATION_SEC);
+        File f = new File(dir, "demo-" + key + ".png");
+        if (!f.isFile() || f.length() == 0) {
+            Bitmap bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pt.setShader(new android.graphics.LinearGradient(0, 0, 256, 256, 0xFF1F6FEB, 0xFF8E2DA8, Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, 256, 256, pt);
+            pt.setShader(null);
+            pt.setColor(0x55FFFFFF);
+            cv.drawCircle(128, 128, 84, pt);
+            pt.setColor(0x88000000);
+            cv.drawCircle(128, 128, 36, pt);
+            pt.setColor(0xFFFFFFFF);
+            cv.drawCircle(128, 128, 8, pt);
+            File tmp = new File(dir, f.getName() + ".tmp");
+            try (FileOutputStream o = new FileOutputStream(tmp)) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
+            } finally {
+                bmp.recycle();
+            }
+            if (!tmp.renameTo(f)) return null;
+        }
+        return f.getCanonicalPath();
+    }
+
+    /** Sino da barra superior: o ícone clicável de 58-68 dp mais à ESQUERDA no topo (V2 usa 60 dp; o clássico, 64). */
+    private void clickBell(Activity a) throws Exception {
+        final View[] bell = {null};
+        runOnMainSync(() -> {
+            java.util.ArrayList<View> icons = new java.util.ArrayList<>();
+            collectTopIconsAny(a.getWindow().getDecorView(), icons);
+            java.util.Collections.sort(icons, (x, y) -> {
+                int[] la = new int[2], lb = new int[2];
+                x.getLocationOnScreen(la);
+                y.getLocationOnScreen(lb);
+                return la[0] - lb[0];
+            });
+            if (!icons.isEmpty()) bell[0] = icons.get(0);
+        });
+        if (bell[0] == null) throw new IllegalStateException("sino não encontrado na barra superior");
+        runOnMainSync(() -> bell[0].performClick());
+        waitForIdleSync();
+        SystemClock.sleep(500L);
+    }
+
+    /** Ícones clicáveis da barra superior (o guard do runner fixa 1024x600@160: 1 dp = 1 px). */
+    private static void collectTopIconsAny(View v, java.util.List<View> out) {
+        if (v instanceof ImageView && v.isShown() && v.isClickable() && v.getWidth() >= 58 && v.getWidth() <= 68) {
+            int[] loc = new int[2];
+            v.getLocationOnScreen(loc);
+            if (loc[1] < 90) out.add(v);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectTopIconsAny(g.getChildAt(i), out);
+        }
+    }
+
+    /** Texto visível que CONTÉM o trecho (o gate do C30 trabalha com partes de frases, não strings inteiras). */
+    private static TextView findTextPartial(View v, String needle) {
+        if (v instanceof TextView) {
+            CharSequence t = ((TextView) v).getText();
+            if (v.isShown() && t != null && t.toString().contains(needle)) return (TextView) v;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                TextView found = findTextPartial(g.getChildAt(i), needle);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private TextView findTextPartialMain(Activity a, String needle) {
+        final TextView[] found = {null};
+        runOnMainSync(() -> found[0] = findTextPartial(a.getWindow().getDecorView(), needle));
+        return found[0];
+    }
+
+    private void needTextPartial(Activity a, String needle) throws Exception {
+        if (findTextPartialMain(a, needle) == null) throw new IllegalStateException("texto visível ausente: " + needle);
+    }
+
+    /** C20: a faixa de orientação de via (LaneStripView) tem de estar visível na hierarquia. */
+    private void needLaneStrip(Activity a) throws Exception {
+        final boolean[] ok = {false};
+        runOnMainSync(() -> ok[0] = findLaneStrip(a.getWindow().getDecorView()) != null);
+        if (!ok[0]) throw new IllegalStateException("faixa de via (LaneStripView) não está visível");
+    }
+
+    private static br.os308.shell.widget.LaneStripView findLaneStrip(View v) {
+        if (v instanceof br.os308.shell.widget.LaneStripView) {
+            return v.isShown() && v.getVisibility() == View.VISIBLE ? (br.os308.shell.widget.LaneStripView) v : null;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                br.os308.shell.widget.LaneStripView found = findLaneStrip(g.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /** Selo por cima da captura (mesmo visual do fixture AA/Raise): faixa roxa no topo da janela. */
+    private View attachBadge(Activity a, String label) {
+        final View[] out = {null};
+        runOnMainSync(() -> {
+            TextView b = new TextView(a);
+            b.setText(label);
+            b.setTextSize(16);
+            b.setTextColor(android.graphics.Color.WHITE);
+            b.setBackgroundColor(0xFF70238A);
+            b.setPadding(12, 5, 12, 5);
+            b.setElevation(8f);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.setMargins(8, 8, 8, 8);
+            ((ViewGroup) a.getWindow().getDecorView()).addView(b, lp);
+            out[0] = b;
+        });
+        return out[0];
+    }
+
+    private static Object fieldRead(Class<?> type, Object owner, String name) throws Exception {
+        java.lang.reflect.Field f = type.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(owner);
+    }
+
+    private static void fieldWrite(Class<?> type, Object owner, String name, Object value) throws Exception {
+        java.lang.reflect.Field f = type.getDeclaredField(name);
+        f.setAccessible(true);
+        f.set(owner, value);
+    }
+
+    /**
+     * Quadros FD de laboratório para o livro da caixa CAN: os mesmos hex sintéticos do fixture AA/Raise; o último tem a
+     * soma ERRADA de propósito (contada por tipo, nunca exibida como valor — aceite do C39).
+     */
+    private static final String CANBOX_REPLAY =
+            "FD0E33FFFF008C199900000000007D\nFD093400610032003D0D\nFD093500A1001505F1EA\nFD093400610032003D0E";
+
+    /**
+     * Caso C30 (livro de telas da 1.1.0). Telas/abas de {@code MainActivity} sem caso nenhum, painel do sino, estados
+     * novos da Home V3 (cartão de chamada, faixas/chegada, mídia de demonstração, abertura) e chaves desligadas de
+     * fábrica (tanque, caixa CAN) — ligadas SÓ dentro do caso e devolvidas pelo cleanup. Só fontes que já existem.
+     */
+    private static final class C30Case {
+        final String id, screen;
+        String trip, sim;   // padrão no construtor; alguns casos trocam a fixture/simulação
+        final boolean night, v2;
+        Boolean tank;       // C36 (desligada de fábrica): TRUE/FALSE força o estado só no caso; null = não mexe
+        Boolean canBox;     // C39/C40/C42 (desligada de fábrica): idem
+        String replay;      // quadros FD SIMULADOS (RaiseObservation.replay) para a tela da caixa CAN; null = nenhum
+        int call;           // 0 = sem chamada; 1 = RINGING (entrando); 2 = ACTIVE (em chamada), pela projeção simulada
+        boolean lanes;      // C20: mídia + manobra + chegada/distância total + faixas, pela projeção simulada
+        String demo;        // camada de mídia da demonstração (DemoScenarios), para a Home V3; null = nenhuma
+        String panel;       // "notif" = abre o painel lateral do sino
+        String[] need;      // textos que a tela DEVE mostrar (gate funcional; correspondência parcial)
+        String[] needAny;    // idem, com "ao menos um deles"
+        long settle = 900L; // espera extra após as ações, para animações e o tique de ~1 Hz das telas
+
+        private C30Case(String id, String screen, boolean night) {
+            this.id = id; this.screen = screen; this.night = night; this.v2 = true;   // Cockpit V2 salvo = Home V3
+            this.trip = "trip-empty"; this.sim = "base";
+        }
+
+        private static C30Case plain(String id, String screen, boolean night, String... need) {
+            C30Case c = new C30Case(id, screen, night);
+            c.need = need;
+            return c;
+        }
+
+        static C30Case find(String id) {
+            if (id == null || !id.startsWith("C30-")) return null;
+            switch (id) {
+                // telas/abas sem caso nenhum (noite e dia, como pede o card C30)
+                case "C30-NAVEGAR": return plain(id, "navapps", true, "Navegação");
+                case "C30-NAVEGAR-DIA": return plain(id, "navapps", false, "Navegação");
+                case "C30-APARENCIA": return plain(id, "theme", true, "Clássico:");
+                case "C30-APARENCIA-DIA": return plain(id, "theme", false, "Clássico:");
+                case "C30-ARQUIVOS": return plain(id, "player", true, "Atualizar");
+                case "C30-ARQUIVOS-DIA": return plain(id, "player", false, "Atualizar");
+                case "C30-PERFIS": return plain(id, "profiles", true, "Perfil ativo");
+                case "C30-PERFIS-DIA": return plain(id, "profiles", false, "Perfil ativo");
+                case "C30-VOLANTE": return volante(id, true);
+                case "C30-VOLANTE-DIA": return volante(id, false);
+                case "C30-CAIXAPRETA": return plain(id, "blackbox", true, "Incidentes");
+                case "C30-CAIXAPRETA-DIA": return plain(id, "blackbox", false, "Incidentes");
+                case "C30-RAIOX": return raiox(id, true);
+                case "C30-RAIOX-DIA": return raiox(id, false);
+                case "C30-ELETRICA": return plain(id, "elechealth", true, "Ciclo atual");
+                case "C30-ELETRICA-DIA": return plain(id, "elechealth", false, "Ciclo atual");
+                case "C30-DADOSBRUTOS": return plain(id, "bordoraw", true, "Carroceria (CAN da NWD)");
+                case "C30-DADOSBRUTOS-DIA": return plain(id, "bordoraw", false, "Carroceria (CAN da NWD)");
+                case "C30-ROM": return plain(id, "rom", true, "OBD-II por camadas");
+                case "C30-ROM-DIA": return plain(id, "rom", false, "OBD-II por camadas");
+                case "C30-SIMPAINEL": return plain(id, "simpanel", true, "Painel de simulação");
+                case "C30-SIMPAINEL-DIA": return plain(id, "simpanel", false, "Painel de simulação");
+                case "C30-CALIB": return plain(id, "calib", true, "Aplicar o fator");
+                case "C30-CALIB-DIA": return plain(id, "calib", false, "Aplicar o fator");
+                // caixa CAN (C39/C40/C42): chave desligada de fábrica; o caso decide o estado
+                case "C30-CANBOX-OFF": {   // padrão de fábrica: a tela só avisa que está desligada
+                    C30Case c = plain(id, "canbox", true, "Ligue em Ajustes");
+                    c.canBox = Boolean.FALSE;
+                    return c;
+                }
+                case "C30-CANBOX": {   // chave ligada, sem fonte de log: catálogo inteiro em "—", como o aceite do C39
+                    C30Case c = plain(id, "canbox", true, "SEM FONTE AO VIVO");
+                    c.canBox = Boolean.TRUE;
+                    return c;
+                }
+                case "C30-CANBOX-DADOS": return canboxDados(id, true);
+                case "C30-CANBOX-DADOS-DIA": return canboxDados(id, false);
+                // painel com o tanque calculado (C36; desligado de fábrica): sem tanque cheio o cartão DIZ isso
+                case "C30-TANQUE": return tanque(id, true);
+                case "C30-TANQUE-DIA": return tanque(id, false);
+                // painel lateral do sino (FE-QS cobre o de controles rápidos)
+                case "C30-NOTIFICACOES": {
+                    C30Case c = plain(id, "home", true, "Notificações", "Nenhum alerta de abertura nesta sessão");
+                    c.panel = "notif";
+                    return c;
+                }
+                // estados novos da Home V3 (Cockpit V3)
+                case "C30-CALLCARD": {   // C19: chamada entrando, confirmada pelo Bluetooth simulado
+                    C30Case c = plain(id, "home", true, "Chamada entrando", "Atender", "Recusar");
+                    c.call = 1;
+                    c.settle = 1600L;
+                    return c;
+                }
+                case "C30-CALLCARD-ATIVA": {   // C19: chamada ativa (encerrar)
+                    C30Case c = plain(id, "home", true, "Em chamada", "Encerrar");
+                    c.call = 2;
+                    c.settle = 1600L;
+                    return c;
+                }
+                case "C30-LANES": {   // C20: chegada, distância total e faixas da manobra
+                    C30Case c = plain(id, "home", true, "Chegada 14:32");
+                    c.lanes = true;
+                    c.settle = 1600L;
+                    return c;
+                }
+                case "C30-COCKPITV3": {   // Home V3 com mídia de demonstração (capa de fixture)
+                    C30Case c = plain(id, "home", true, "demonstração");
+                    c.demo = br.os308.shell.core.DemoScenarios.AA_ART;
+                    c.settle = 1600L;
+                    return c;
+                }
+                case "C30-ABERTURA": {   // porta do motorista aberta, parado: popup de aberturas
+                    C30Case c = plain(id, "home", true, "Porta do motorista");
+                    c.sim = "base,fl=1";
+                    c.settle = 1800L;
+                    return c;
+                }
+                default: return null;
+            }
+        }
+
+        private static C30Case volante(String id, boolean night) {
+            C30Case c = plain(id, "wheelctl", night);
+            c.needAny = new String[] {"Nenhuma decisão de volante ainda.", "Fonte:"};
+            return c;
+        }
+
+        private static C30Case raiox(String id, boolean night) {   // com dado: viagem ABERTA da fixture R2
+            C30Case c = plain(id, "tripxray", night, "Histórico de calibração");
+            c.trip = "r2-full";
+            return c;
+        }
+
+        private static C30Case canboxDados(String id, boolean night) {   // quadros sintéticos + um recusado (soma)
+            C30Case c = plain(id, "canbox", night, "com quadro íntegro: 3", "soma errada (contada, nunca exibida): 1");
+            c.canBox = Boolean.TRUE;
+            c.replay = CANBOX_REPLAY;
+            c.settle = 1600L;
+            return c;
+        }
+
+        private static C30Case tanque(String id, boolean night) {   // chave C36 ligada só no caso
+            C30Case c = plain(id, "bordo", night, "sem tanque cheio conhecido");
+            c.tank = Boolean.TRUE;
+            return c;
+        }
     }
 
     /** R2: semana/ECO injetados só em memória (R2Fixture); nada vai ao banco real; selo SIMULADO exigido na hierarquia. */
