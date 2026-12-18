@@ -234,4 +234,47 @@ public final class TripPresenter {
         if (t == null || t.checkpointMs <= 0 || nowWallMs < t.checkpointMs) return "";
         return "salvo há " + BoardModel.ageText(nowWallMs - t.checkpointMs);
     }
+
+    // ---------------------------------------------------------------- deslize do número (C33)
+
+    /** Plano do deslize curto do número da viagem ao mudar (C33): o valor novo entra deslizando no lugar do antigo. */
+    public static final class Slide {
+        /** false = troca direta, sem deslize. */
+        public final boolean animate;
+        /** +1 = o novo entra por baixo (o número subiu); -1 = por cima (desceu). */
+        public final int dir;
+        /** Duração do deslize (o tempo de cartão da 1.1). */
+        public final long ms;
+        Slide(boolean animate, int dir, long ms) { this.animate = animate; this.dir = dir; this.ms = ms; }
+    }
+
+    /** Sem deslize: primeiro valor, "—" de qualquer lado ou número igual. */
+    private static final Slide NO_SLIDE = new Slide(false, 0, 0L);
+
+    /**
+     * Deslize do número da viagem ao mudar (C33, curta que informa — "animação mostra mudança; não decora"): só o
+     * NÚMERO decide. Marca ou sufixo que mudou sem mudar o número ("9,8~*" → "9,8"), "—" de qualquer lado, primeiro
+     * valor (null/vazio) e número igual = troca direta. Puro (JVM): o mesmo plano serve Home, Bordo, Histórico e a
+     * coluna do AA — quem desenha só traduz {@code dir} em translação e {@code ms} em duração.
+     */
+    public static Slide slide(String oldVal, String newVal) {
+        if (oldVal == null || oldVal.isEmpty() || newVal == null || newVal.isEmpty()) return NO_SLIDE;
+        Double o = leadingNumber(oldVal), n = leadingNumber(newVal);
+        if (o == null || n == null || o.doubleValue() == n.doubleValue()) return NO_SLIDE;
+        return new Slide(true, n > o ? 1 : -1, AnimBudget.TRIP_SLIDE_MS);
+    }
+
+    /** Número no começo do valor ("12,3 km" → 12,3; "9,8~*" → 9,8; "—" → null). Puro. */
+    static Double leadingNumber(String val) {
+        int end = 0;
+        while (end < val.length()
+                && (Character.isDigit(val.charAt(end)) || val.charAt(end) == ',' || val.charAt(end) == '.')) end++;
+        if (end == 0) return null;
+        try {
+            double d = Double.parseDouble(val.substring(0, end).replace(',', '.'));
+            return Double.isNaN(d) || Double.isInfinite(d) ? null : d;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 }

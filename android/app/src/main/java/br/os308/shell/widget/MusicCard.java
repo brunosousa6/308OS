@@ -1,5 +1,9 @@
 package br.os308.shell.widget;
 
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -15,7 +19,7 @@ import br.os308.shell.media.MediaState;
 public final class MusicCard implements MediaHub.Listener {
     public final LinearLayout view;
     private final Ui ui;
-    private final ImageView art;
+    private final ArtView art;
     private final TextView title, artist, app;
     private final ProgressBar progress;
     // Ícones criados uma única vez e reutilizados (sem alocar a cada onMedia).
@@ -26,7 +30,6 @@ public final class MusicCard implements MediaHub.Listener {
     private boolean musicIconShown;
     private boolean artistWrap;
     private final boolean large;
-    private android.animation.ObjectAnimator disc;
     private final MediaHub hub;
     private final boolean compact;   // cartão do Início: sem espaço para a fileira de rádio nem o atalho (anterior/próxima viram seek)
     private final LinearLayout radioBox;
@@ -47,8 +50,8 @@ public final class MusicCard implements MediaHub.Listener {
         hub = MediaHub.get(ui.ctx());
         view = ui.card();
         LinearLayout top = ui.row();
-        art = new ImageView(ui.ctx());
-        art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco
+        art = new ArtView(ui.ctx(), ui.p.accent, large);
+        art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco — a barra de som (C33) desenha sobre ele
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
         int s = ui.dp(large ? 120 : compact ? 52 : 88);   // 120 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
@@ -139,32 +142,24 @@ public final class MusicCard implements MediaHub.Listener {
         return b;
     }
 
-    /** Disco gira só com música tocando, tela visível e fora do modo leve. */
-    private void spin(boolean on) {
-        if (disc == null) return;
-        if (!on || br.os308.shell.core.Motion.light()) { disc.cancel(); art.setRotation(0f); }
-        else if (!disc.isStarted()) disc.start();
-    }
-
     public void attach() {
         hub.addListener(this);
-        if (disc == null && large) {
-            disc = android.animation.ObjectAnimator.ofFloat(art, "rotation", 0f, 360f);
-            disc.setDuration(12_000);
-            disc.setInterpolator(new android.view.animation.LinearInterpolator());
-            disc.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        }
-        spin(playStateKnown && lastPlaying);
+        // C33: janela nova da barra de som a cada entrada na tela (só no cartão grande; o disco girava sem parar)
+        if (playStateKnown && lastPlaying) art.playStart();
     }
 
     public void detach() {
         hub.removeListener(this);
-        spin(false);
+        art.stop();
     }
 
     @Override
     public void onMedia(MediaHub.NowPlaying np) {
         String t = MediaState.title(np.kind, np.title);
+        String ar = np.artist == null ? "" : np.artist;
+        String ap = np.app == null ? "" : np.app;
+        // faixa nova (título/artista/fonte): reabre a janela da barra de som — a curta informa a troca (C33)
+        boolean trackChanged = !t.equals(lastTitle) || !ar.equals(lastArtist) || !ap.equals(lastApp);
         if (!t.equals(lastTitle)) { title.setText(t); lastTitle = t; }
         boolean wrap = np.kind != MediaState.Kind.ACTIVE;   // o motivo de "sem mídia" é longo: quebra em até 3 linhas
         if (wrap != artistWrap) {
@@ -172,9 +167,7 @@ public final class MusicCard implements MediaHub.Listener {
             artist.setSingleLine(!wrap);
             if (wrap) artist.setMaxLines(3);
         }
-        String ar = np.artist == null ? "" : np.artist;
         if (!ar.equals(lastArtist)) { artist.setText(ar); lastArtist = ar; }
-        String ap = np.app == null ? "" : np.app;
         if (!ap.equals(lastApp)) { app.setText(ap); lastApp = ap; }
         nwdPkg = np.nwdPackage;
         boolean showOpen = np.nwdPackage != null && !compact;
@@ -201,8 +194,104 @@ public final class MusicCard implements MediaHub.Listener {
         if (!playStateKnown || np.playing != lastPlaying) {
             playButton.setImageDrawable(np.playing ? pauseIcon : playIcon);
             lastPlaying = np.playing;
-            spin(np.playing);
+            if (np.playing) art.playStart(); else art.playStop();
             playStateKnown = true;
+        } else if (trackChanged && np.playing) {
+            art.trackChange();   // faixa trocou com o play já conhecido: janela nova da barra de som
+        }
+    }
+
+    /**
+     * Capa/disco do cartão grande (C33): o giro infinito do disco virou BARRA DE SOM sobre a capa — um filete escuro
+     * com barrinhas que pulsam a {@link AnimBudget#SOUND_FRAME_MS 10 qps} enquanto toca, com teto de
+     * {@link AnimBudget#SOUND_MAX_MS 10 s} por faixa/entrada de play (o disco girava na taxa máxima da tela, sem parar).
+     * Fora da janela, pausado, em modo leve ou com o Android Auto na tela: nada desenha, nada agenda. O pulso é um
+     * padrão FIXO (sem aleatório): barato, reproduzível e sem alocação em onDraw. Só o cartão grande (Mídia): o
+     * compacto de Início/Dividido nunca animou e continua parado.
+     */
+    private static final class ArtView extends ImageView {
+        /** Altura das barrinhas do padrão (0..1): sequência fixa, sem aleatório. */
+        private static final float[] PULSE = {0.35f, 0.85f, 0.55f, 1f, 0.45f, 0.75f, 0.3f, 0.95f, 0.5f, 0.8f};
+        private static final int BARS = 4;
+
+        private final boolean large;
+        private final Paint scrim = new Paint(), bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF strip = new RectF(), one = new RectF();
+        private final float d;
+        private boolean playing;
+        private long startMs;   // início da janela (0 = barra fechada)
+        private int frame;      // passo do padrão (avança 1 por quadro desenhado)
+
+        ArtView(Context c, int accentColor, boolean large) {
+            super(c);
+            this.large = large;
+            d = c.getResources().getDisplayMetrics().density;
+            scrim.setColor(0x99000000);   // filete escuro sobre a capa: lê de dia e de noite
+            bar.setColor(accentColor);
+        }
+
+        /** Começou a tocar (ou a tela entrou tocando): abre a janela de 10 s da barra. */
+        void playStart() {
+            playing = true;
+            open();
+        }
+
+        /** Faixa nova com o play já em curso: reabre a janela (a troca é a informação). */
+        void trackChange() {
+            if (playing) open();
+        }
+
+        /** Parou de tocar: fecha a barra na hora. */
+        void playStop() {
+            playing = false;
+            close();
+        }
+
+        /** View saiu da tela (detach): para tudo, sem deixar quadro agendado capaz de redesenhá-la. */
+        void stop() {
+            playing = false;
+            close();
+        }
+
+        private void open() {
+            startMs = android.os.SystemClock.uptimeMillis();
+            invalidate();
+        }
+
+        private void close() {
+            if (startMs == 0) return;
+            startMs = 0;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            if (!large || !playing || startMs == 0 || br.os308.shell.core.Motion.light()) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (!AnimBudget.soundLive(AnimBudget.projectionActive(), startMs, now)) return;   // teto de 10 s / AA: para
+            drawSoundBar(c);
+            if (isShown()) postInvalidateDelayed(AnimBudget.SOUND_FRAME_MS);   // 10 qps; o quadro fora da janela limpa e para
+        }
+
+        /** Filete na base da capa com {@link #BARS} barrinhas do padrão fixo. Sem alocação. */
+        private void drawSoundBar(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            if (w <= 0f || h <= 0f) return;
+            float inset = 6f * d, gap = 3f * d, pad = 2f * d;
+            float stripH = Math.max(12f * d, h * 0.2f);
+            float top = h - inset - stripH;
+            strip.set(inset, top, w - inset, top + stripH);
+            c.drawRoundRect(strip, stripH / 4f, stripH / 4f, scrim);
+            float bw = (strip.width() - gap * (BARS + 1)) / BARS;
+            float x = strip.left + gap;
+            for (int i = 0; i < BARS; i++) {
+                float bh = Math.max(2f * d, PULSE[(frame + i * 2) % PULSE.length] * (stripH - 2 * pad));
+                one.set(x, strip.top + pad + (stripH - 2 * pad - bh), x + bw, strip.bottom - pad);
+                c.drawRoundRect(one, bw / 2f, bw / 2f, bar);
+                x += bw + gap;
+            }
+            frame++;
         }
     }
 }

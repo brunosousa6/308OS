@@ -16,6 +16,10 @@ import br.os308.shell.core.Palette;
 /**
  * Palco do carro (Início): anel de luz no piso e linhas de pista que andam SÓ com velocidade válida (~20 qps).
  * Sem leitura nova por {@link #STALE_MS}, parado, em modo leve ou fora da tela: nenhum redesenho. onDraw não aloca.
+ *
+ * <p>C33: a pista é a ÚNICA animação contínua do Shell e por isso pede a vaga do {@link AnimBudget} a cada quadro —
+ * no máximo uma contínua por vez e ZERO com o Android Auto em tela cheia ou dividido (a projeção toma a GPU; a pista
+ * para no quadro seguinte e volta sozinha na leitura seguinte, quando a vaga voltar a ser concedível).
  */
 public final class StageView extends View {
     static final long STALE_MS = 3000, FRAME_MS = 50;
@@ -25,6 +29,7 @@ public final class StageView extends View {
     private final int glow;
     private float speed, offset;
     private long speedAt, lastFrame;
+    private boolean lanesOn;   // a pista estava andando no último quadro (mudou = invalida e devolve a vaga)
 
     public StageView(Context c, Palette p) {
         super(c);
@@ -38,10 +43,12 @@ public final class StageView extends View {
 
     /** null = sem leitura válida. */
     public void setSpeed(Float kmh) {
-        boolean was = running(speed, age());
+        boolean was = lanesOn;
         speed = kmh == null ? 0f : kmh;
         speedAt = SystemClock.uptimeMillis();
-        if (was != running(speed, 0)) { lastFrame = 0; invalidate(); }
+        // re-tenta a vaga a cada leitura (<= 4 Hz): o AA baixou ou a vaga voltou = a pista volta a andar
+        boolean now = running(speed, 0) && !Motion.light() && isShown() && AnimBudget.get().continuous(this);
+        if (now != was) { lastFrame = 0; invalidate(); }
     }
 
     private long age() { return SystemClock.uptimeMillis() - speedAt; }
@@ -68,7 +75,14 @@ public final class StageView extends View {
     protected void onDraw(Canvas c) {
         c.drawOval(oval, floor);
         c.drawOval(oval, ring);
-        if (Motion.light() || !running(speed, age())) return;
+        // C33: pede a vaga contínua SÓ quando de fato vai animar (modo leve, parado ou fora da tela não ocupa vaga)
+        boolean go = running(speed, age()) && !Motion.light() && isShown() && AnimBudget.get().continuous(this);
+        if (go != lanesOn) {
+            if (!go) AnimBudget.get().release(this);   // parou (ou perdeu a vaga): devolve
+            lastFrame = 0;
+        }
+        lanesOn = go;
+        if (!go) return;
         long t = SystemClock.uptimeMillis();
         offset = advance(offset, speed, lastFrame == 0 ? 16 : t - lastFrame);
         lastFrame = t;
@@ -83,5 +97,12 @@ public final class StageView extends View {
             }
         }
         if (isShown()) postInvalidateDelayed(FRAME_MS);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        AnimBudget.get().release(this);   // nunca segura a vaga continuando desanexada
+        lanesOn = false;
+        super.onDetachedFromWindow();
     }
 }
