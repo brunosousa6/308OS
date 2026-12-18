@@ -29,10 +29,12 @@ public final class RomFeatures {
     public static final String NATIVEEXP_ROM = "7.1-0.9-nativeexp";
     /** ROM 1.0.0: mesmo patch GOC da nativeexp (rom/overlay100/native). */
     public static final String NATIVE100_ROM = "7.1-1.0.0-native";
+    /** ROM 1.1.0: nenhum binário de sistema muda nesta versão (rom/overlay110/conectada). */
+    public static final String NATIVE110_ROM = "7.1-1.1.0-conectada";
 
     /** ROMs com o gocsdk nativo aprovado, onde a consulta real da Trip pode ser liberada. */
     public static boolean isNativeGocRom(String rom) {
-        return NATIVEEXP_ROM.equals(rom) || NATIVE100_ROM.equals(rom);
+        return NATIVEEXP_ROM.equals(rom) || NATIVE100_ROM.equals(rom) || NATIVE110_ROM.equals(rom);
     }
 
     public enum Feature {
@@ -149,7 +151,7 @@ public final class RomFeatures {
         for (Feature f : Feature.values()) {
             if (!f.key.equals(key)) continue;
             if (f == Feature.RAISE_TRIP_QUERY_REAL && "on".equals(val) && !isNativeGocRom(rom)) {
-                notes.add(key + ": disponível apenas nas ROMs " + NATIVEEXP_ROM + " e " + NATIVE100_ROM);
+                notes.add(key + ": disponível apenas nas ROMs " + NATIVEEXP_ROM + ", " + NATIVE100_ROM + " e " + NATIVE110_ROM);
             } else if (val instanceof String && f.accepts((String) val)) v.put(f, (String) val);
             else {
                 v.put(f, "off");   // valor que não entendemos: o recurso fica desligado, não no padrão

@@ -47,8 +47,9 @@ FLAGS_DST = "system/etc/308os_rom_features.json"
 NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
 ALLOWED_OPS = ("add_app", "add_file", "set_prop", "replace_system_binary")
 ALLOWED_PROPS = ("persist.nwd.launcher.default", "ro.308os.rom")
-# Perfis de release (ROM 0.9 = padrao, comportamento congelado; ROM 1.0.0 = derivado da nativeexp, so contextos *_nativeexp). Os hashes (original,
-# gocsdk, candidato, janela de 30 bytes) NAO moram aqui: seguem em ORIG_SHA/BASE_GOCSDK_SHA e rom/nativeexp_approval.py (fonte unica).
+# Perfis de release (ROM 0.9 = padrao, comportamento congelado; ROM 1.0.0 e 1.1.0 = derivadas da nativeexp, mesma op gocsdk de 30 bytes, so
+# contextos *_nativeexp; a 1.1.0 muda apenas APK, rotulo/versao e flags — nenhum binario de sistema novo). Os hashes (original, gocsdk,
+# candidato, janela de 30 bytes) NAO moram aqui: seguem em ORIG_SHA/BASE_GOCSDK_SHA e rom/nativeexp_approval.py (fonte unica).
 DEFAULT_PROFILE = "0.9"
 PROFILES = {
     "0.9": {"version": "0.9", "label": LABELS["nativeexp"], "name_prefix": NATIVEEXP_NAME_PREFIX, "build_prefix": BUILD_PREFIX,
@@ -57,6 +58,9 @@ PROFILES = {
     "1.0": {"version": "1.0.0", "label": "7.1-1.0.0-native", "name_prefix": "308os-7.1-1.0.0-native",
             "build_prefix": "firmware/builds/308os-7.1-1.0.0-", "build_re": re.compile(r"^308os-7\.1-1\.0\.0-[A-Za-z0-9._-]+$"),
             "usb_dir": "ROM_100_NATIVE", "zips": ("1_TESTE_nao_grava_1.0.0.zip", "2_INSTALAR_rom_1.0.0.zip")},
+    "1.1": {"version": "1.1.0", "label": "7.1-1.1.0-conectada", "name_prefix": "308os-7.1-1.1.0-conectada",
+            "build_prefix": "firmware/builds/308os-7.1-1.1.0-", "build_re": re.compile(r"^308os-7\.1-1\.1\.0-[A-Za-z0-9._-]+$"),
+            "usb_dir": "ROM_110_CONECTADA", "zips": ("1_TESTE_nao_grava_1.1.0.zip", "2_INSTALAR_rom_1.1.0.zip")},
 }
 NX_LABELS = tuple(p["label"] for p in PROFILES.values())      # rotulos que o provenance/ check_images tratam como "variante nativeexp"
 STAGE_ONLY_COMPAT = "stage: só a variante compat pode ir ao USB (native exige ADR + prova de campo; lab nunca)"

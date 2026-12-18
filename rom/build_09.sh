@@ -2,7 +2,8 @@
 # Gera e confere a imagem da ROM 0.9 (WSL). Só escreve em firmware/builds/<nome>; o original é aberto só para leitura.
 # Uso (na raiz do projeto, dentro do WSL): bash rom/build_09.sh <receita.json>
 #      variante nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; NÃO é prova de campo): bash rom/build_09.sh --nativeexp-approved rom/rom09_nativeexp_approval.json <receita nativeexp>
-#      perfil 1.0.0 (nativeexp-derivado): via rom/build_100.sh (= --profile 1.0 --nativeexp-approved ...). Sem --profile o comportamento é o da 0.9, inalterado.
+#      perfil 1.0.0 (nativeexp-derivado): via rom/build_100.sh (= --profile 1.0 --nativeexp-approved ...). perfil 1.1.0 (derivado da 1.0.0, MESMA op
+#      gocsdk; nenhum binário de sistema novo): via rom/build_110.sh (= --profile 1.1 --nativeexp-approved ...). Sem --profile o comportamento é o da 0.9, inalterado.
 #      A opção é a ÚNICA forma de construir nativeexp; sem ela a receita nativeexp é recusada (exit 4) e nenhuma variável de ambiente a habilita.
 # Saída: imagem, .sha256, .manifest.json, inject.log, check_images.log, recipe.json (cópia da receita), checks/ e provenance.json no build_dir
 # (provenance.json: sha da receita, variante, sha da imagem e sha do gocsdk_xr829 lido por debugfs DENTRO da imagem; o stage_09 o exige). Código 0 só com APROVAVEL=SIM.
@@ -21,7 +22,7 @@ NX_MANIFEST=""; RECIPE=""; PROFILE="0.9"
 while [ $# -gt 0 ]; do
   case "$1" in
     --nativeexp-approved) [ $# -ge 2 ] || { echo "uso: --nativeexp-approved <manifesto>" >&2; exit 2; }; NX_MANIFEST="$2"; shift 2;;
-    --profile) [ $# -ge 2 ] || { echo "uso: --profile <0.9|1.0>" >&2; exit 2; }; PROFILE="$2"; shift 2;;
+    --profile) [ $# -ge 2 ] || { echo "uso: --profile <0.9|1.0|1.1>" >&2; exit 2; }; PROFILE="$2"; shift 2;;
     -h|--help) sed -n '2,12p' "$0"; exit 0;;
     -*) echo "opção desconhecida: $1" >&2; exit 2;;
     *) [ -z "$RECIPE" ] || { echo "uso: $0 [--nativeexp-approved <manifesto>] <receita.json>" >&2; exit 2; }; RECIPE="$1"; shift;;
@@ -34,7 +35,7 @@ d = json.load(open(sys.argv[1], encoding="utf-8")); i = d["image"]
 print(i["build_dir"]); print(i["output"]); print(i["orig_manifest"])' "$RECIPE" | tr -d '\r')
 DIR="${V[0]}"; OUT="$DIR/${V[1]}"; ORIG="$(dirname "${V[2]}")/system.img"
 RC=0
-case "$PROFILE" in 0.9) PFX="firmware/builds/308os-7.1-0.9-"; PARGS=();; 1.0) PFX="firmware/builds/308os-7.1-1.0.0-"; PARGS=(--profile 1.0);; *) echo "perfil desconhecido: $PROFILE" >&2; exit 2;; esac
+case "$PROFILE" in 0.9) PFX="firmware/builds/308os-7.1-0.9-"; PARGS=();; 1.0) PFX="firmware/builds/308os-7.1-1.0.0-"; PARGS=(--profile 1.0);; 1.1) PFX="firmware/builds/308os-7.1-1.1.0-"; PARGS=(--profile 1.1);; *) echo "perfil desconhecido: $PROFILE" >&2; exit 2;; esac
 if [ "$PROFILE" != 0.9 ] && [ -z "$NX_MANIFEST" ]; then echo "perfil $PROFILE exige --nativeexp-approved <manifesto>" >&2; exit 4; fi
 if [ -n "$NX_MANIFEST" ]; then python3 rom/recipe_guard_09.py check "$RECIPE" build_nativeexp "$NX_MANIFEST" ${PARGS[@]+"${PARGS[@]}"} || RC=$?
 else python3 rom/recipe_guard_09.py check "$RECIPE" build || RC=$?; fi
