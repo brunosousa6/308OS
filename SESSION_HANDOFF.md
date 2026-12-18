@@ -1,3 +1,11 @@
+## 2026-12-18 — C25 FEITO_TESTE: pipeline e app conhecem a ROM 7.1-1.1.0-conectada
+- Nome novo `ro.308os.rom=7.1-1.1.0-conectada` (perfil "1.1", pasta USB `ROM_110_CONECTADA`, versão 1.1.0). App: `RomFeatures.NATIVE110_ROM`/`isNativeGocRom` + flags da imagem em `rom/overlay110/conectada/308os_rom_features.json` (mesmas features da 1.0, só o rótulo).
+- Receita 1.1 = receita 1.0 + APK novo: `rom/make_recipe_110.py` (importa `make_recipe_100`, muda só identificação/flags), `rom/build_110.sh` → `build_09.sh --profile 1.1`. Nenhum binário muda (op gocsdk de 30 bytes herdada da 1.0). 3 arquivos fora da lista do cartão, declarados: `nativeexp_approval.LABELS` (check_images/provenance), case 1.1 do `build_09.sh`, overlay110.
+- Testes: `test_rom110_pipeline` 16/16; rom100_pipeline 20 · rom100_delta 21 · rom09_nativeexp 27 · rom09_recipes 52 (136/136, Git Bash; WSL fora). Gradle não rodou (regra do cartão): `RomFeatures110Test` roda no próximo marco.
+- Pendências: staging 1.1 sem cartão (`stage_09.approved_recipe` exige flags `overlay100/` para perfil ≠ 0.9; sem `stage_110.py` o C28 não entrega o pendrive) — abrir cartão antes do C27/C28. Frozen-paths vermelho só pelo aaengine não commitado (C20/C42, outra sessão).
+- Próximos da esteira: C21 (aaengine), C19/C20 (dependem do C18), C26 (D4), C27 (candidata; C25 ✓).
+
+
 ## 2026-12-17 08:24 · ROM 1.0.0-native vc103 INSTALADA (LER PRIMEIRO)
 - Central `ro.308os.rom=7.1-1.0.0-native`, APK 1.0.0-rc1 vc103 em /system (sem update em /data), HOME = 308 OS. Hotspot 10.170.112.34:5555.
 - Backup do app pré-instalação: `backups/app_20261217_pre_rom100/`. Retorno: `3_RESTAURAR_original.zip` no pendrive (`/usbhost/308OS_STAGING/ROM_100_NATIVE/`).

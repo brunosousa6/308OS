@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-17 · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE) · na central segue **1.0.0-rc1 vc103** (embutido na ROM 1.0) · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-18 · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · na central segue **1.0.0-rc1 vc103** (embutido na ROM 1.0) · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,13 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-18 — Esteira 1.1.0 REV02: C25 app e pipeline reconhecem a ROM 1.1 (FEITO_TESTE)
+- `d4581fc`: nome novo `7.1-1.1.0-conectada` (perfil "1.1" na guarda, pasta USB `ROM_110_CONECTADA`). App: `RomFeatures.NATIVE110_ROM` em `isNativeGocRom` + teste JVM `RomFeatures110Test` (não rodou: gradle é proibido no cartão; roda no próximo marco/APK).
+- Pipeline 1.1 = camada fina sobre a 1.0: `rom/make_recipe_110.py` (receita 1.0 + APK novo; muda só identificação e flags), `rom/build_110.sh` (→ `build_09.sh --profile 1.1`), overlay `rom/overlay110/conectada` (flags `rom=7.1-1.1.0-conectada`). Nenhum binário de sistema muda: a op gocsdk de 30 bytes é a MESMA da 1.0 (aceite G6: diferença 1.0→1.1 restrita a APK, identificação e recursos).
+- 3 arquivos fora da lista do cartão, declarados no commit: `rom/nativeexp_approval.py` (tupla `LABELS`: sem ela o `check_images.sh` recusa a imagem 1.1 e o teste de coerência de rótulos da 1.0 fica vermelho), `rom/build_09.sh` (case 1.1: sem ele o `build_110.sh` é código morto) e o overlay110 (sem ele o app perde a consulta real de Trip na ROM nova por divergência rótulo do arquivo × `ro.308os.rom`).
+- Testes: `test_rom110_pipeline` 16/16 (positivos + negativos espelhados da 1.0) e nada quebrou: `rom100_pipeline` 20, `rom100_delta` 21, `rom09_nativeexp` 27, `rom09_recipes` 52 → 136/136. `bash -n` via Git Bash (WSL fora neste PC).
+- Pendências: staging da 1.1 sem dono na esteira (`stage_09.approved_recipe` exige flags `rom/overlay100/` para qualquer perfil ≠ 0.9 e nenhum cartão cria `stage_110.py` — C27/C28 vão esbarrar; abrir cartão); frozen-paths vermelho HOJE só pelo aaengine não commitado (C20/C42 de outra sessão), não pelo C25.
 
 ### 2026-12-18 — Esteira 1.1.0 REV02: C24 diário do carro e C18 PhoneStatus (FEITO_TESTE) · sessão parada
 - C24 (`17f38ae`): `CarDiary` (próximo serviço por km/data, 500 km/15 dias; sem hodômetro nunca promete data; custo/km do mês × mês anterior) em Manutenção e Custos. Aviso na Home (`971ba93`) com chave `diary_home_enabled`, desligada de fábrica, só parado.
