@@ -27,6 +27,8 @@ import com.andrerinas.openheadunit.decoder.video.AuxDisplayProfilePolicy
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
 import com.andrerinas.openheadunit.utils.VideoFallbackPolicy
 import com.andrerinas.openheadunit.aap.AudioSessionConfig
+import br.os308.aaengine.AaPhoneStatus
+import br.os308.aaengine.EngineState
 
 internal class ServiceDiscoveryResponse private constructor(proto: Control.ServiceDiscoveryResponse)
     : AapMessage(Channel.ID_CTR, Control.ControlMsgType.MESSAGE_SERVICE_DISCOVERY_RESPONSE_VALUE, proto) {
@@ -365,6 +367,17 @@ internal class ServiceDiscoveryResponse private constructor(proto: Control.Servi
                     .build()
             }.build()
             services.add(navigationStatus)
+
+            // C18 (ADR-024): PhoneStatusService vazio, atrás da chave do motor (desligada de fábrica). Com a chave
+            // desligada NADA muda: nenhum serviço é construído, e a lista, sua ordem e cada byte desta resposta ficam
+            // exatamente como hoje. Ligada, declara só o canal — atender e recusar continuam no Bluetooth existente.
+            val phoneStatusChannel = AaPhoneStatus.announcedChannel(EngineState.PHONE_STATUS_ENABLED)
+            if (phoneStatusChannel >= 0) {
+                services.add(Control.Service.newBuilder().also { service ->
+                    service.id = phoneStatusChannel
+                    service.phoneStatusService = Control.Service.PhoneStatusService.newBuilder().build()
+                }.build())
+            }
 
             // Every type gets its own announced id. The phone looks its stored record up by
             // make/model/year and a hash of this id, and on a hit it stamps the stored vehicle type

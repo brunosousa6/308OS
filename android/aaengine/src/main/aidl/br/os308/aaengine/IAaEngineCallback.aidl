@@ -37,4 +37,13 @@ oneway interface IAaEngineCallback {
      * A decisão final de debounce/rota fica na política do motor e só aparece no log. Método ao FIM da interface.
      */
     void onWheelEventResult(String eventId, int decision, String reason);
+
+    /**
+     * v8 (C18, ADR-024): estado da chamada pelo canal PhoneStatus. state = EngineState.PHONE_STATE_* (PHONE_CALL_NONE = -1:
+     * nenhuma chamada); seconds = duração informada; name/number = textos limpos pelo :aa (nunca em log); photoPath = foto
+     * (revalidada <= 256 KiB) gravada de forma atômica em cacheDir/aa_phone numa fila própria, FORA do leitor/main —
+     * NUNCA bytes pelo Binder; "" = sem foto. A ordem de chegada é preservada (fila single-thread). Método ao FIM da
+     * interface, depois de onWheelEventResult. Ainda sem UI: o Shell guarda um snapshot para o C19.
+     */
+    void onPhoneStatus(int state, int seconds, String name, String number, String photoPath);
 }

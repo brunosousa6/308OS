@@ -5,8 +5,8 @@ package br.os308.aaengine
  * inlina, então o processo principal não carrega esta classe (nem Kotlin) em execução.
  */
 object EngineState {
-    /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). */
-    const val PROTOCOL_VERSION = 7
+    /** v2: callback com eventos (projeção pedida, Home, navegação) e toque multi-ponto. v3: + setDspConfig/getDspStats/resetDspStats (Audio DSP). v4: + prepareForUpdate (preparação para atualização). v8 (C18): + callback onPhoneStatus (canal PhoneStatus). */
+    const val PROTOCOL_VERSION = 8
 
     /** v7 (vc48): + callback onNavigationRich (manobra tipada). Códigos próprios e estáveis: nunca o ordinal do protobuf. */
     const val NAV_UNKNOWN = 0
@@ -54,4 +54,25 @@ object EngineState {
     /** Destino de [br.os308.aaengine.IAaEngineCallback.onHomeRequested]. */
     const val HOME_APP = 0
     const val HOME_LAUNCHER = 1
+
+    // ---- v8 (C18, ADR-024): canal PhoneStatus ----
+
+    /**
+     * Chave do anúncio do PhoneStatusService (vazio, canal 12). DESLIGADA de fábrica: com false, nenhum byte nem ordem do
+     * service discovery muda em relação ao comportamento atual.
+     */
+    const val PHONE_STATUS_ENABLED = false
+
+    /**
+     * Estado da chamada em [br.os308.aaengine.IAaEngineCallback.onPhoneStatus]. Os PHONE_STATE_* espelham o enum
+     * [AaPhoneStatus.State] (o :aa envia o ordinal; EngineLogicTest trava a correspondência).
+     */
+    const val PHONE_CALL_NONE = -1   // nenhuma chamada viva (lista vazia, fim de sessão ou limpeza)
+    const val PHONE_STATE_UNKNOWN = 0
+    const val PHONE_STATE_IN_CALL = 1
+    const val PHONE_STATE_ON_HOLD = 2
+    const val PHONE_STATE_INACTIVE = 3
+    const val PHONE_STATE_INCOMING = 4
+    const val PHONE_STATE_CONFERENCED = 5
+    const val PHONE_STATE_MUTED = 6
 }

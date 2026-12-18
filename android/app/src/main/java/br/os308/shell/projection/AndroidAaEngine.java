@@ -93,10 +93,13 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
     public void unbind() {
         DspSettings.get(ctx).removeListener(dspListener);
         CallStateHub.shared().removeListener(callListener);
+        // C18: invalida a geração ANTES de limpar o snapshot — um onPhoneStatus que já estava na fila da main (vindo de um
+        // callback do AA) não grava PII depois desta limpeza; o que correu antes dela é sobrescrito pelo NONE logo abaixo.
+        gen.end();
+        PhoneStatus.store(EngineState.PHONE_CALL_NONE, 0, null, null, null);   // C18: sem vínculo, nenhum estado de chamada sobra em memória
         IAaEngine s = svc;
         svc = null;
         live = null;
-        gen.end();
         br.os308.shell.audio.AaDspTelemetry.set(null);
         if (s != null) {
             IAaEngineCallback.Stub c = activeCb;
@@ -176,7 +179,49 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
                 if (key != navLogged) { navLogged = key; android.util.Log.i("308os.nav", "status=" + status + " maneuver=" + m + " distance=" + d); }
                 post(g, t -> t.onEngineNavigationRich(a, d, r, m, status, exit));
             }
+            /**
+             * v8 (C18): chamada pelo canal PhoneStatus do AA. O store sai da thread Binder e vai pela main, com a geração
+             * validada DENTRO da tarefa: o unbind() (também na main) invalida a geração antes de limpar o snapshot, então
+             * um callback atrasado de um vínculo morto nunca deixa PII velha depois da limpeza. Só memória — nome, número
+             * e foto nunca vão para log, caixa-preta ou exportação; o CallStateHub segue sendo a fonte de estado do carro.
+             */
+            @Override public void onPhoneStatus(int state, int seconds, String name, String number, String photoPath) {
+                main.post(() -> { if (gen.accepts(g)) PhoneStatus.store(state, seconds, name, number, photoPath); });
+            }
         };
+    }
+
+    /**
+     * Snapshot do último PhoneStatus do AA (C18), para o futuro C19 consumir quando houver UI. Só em memória: nome, número
+     * e foto nunca vão para log, caixa-preta ou exportação. Independente do CallStateHub. state = EngineState.PHONE_STATE_*
+     * (PHONE_CALL_NONE = -1: nenhuma chamada — valor inicial e pós-unbind).
+     */
+    public static final class PhoneStatus {
+        public final int state;
+        public final int seconds;
+        public final String name;
+        public final String number;
+        /** Foto gravada pelo :aa em cacheDir/aa_phone (cache privado, nome = hash); "" = sem foto. NUNCA bytes pelo Binder. */
+        public final String photoPath;
+
+        private static volatile PhoneStatus last = new PhoneStatus(EngineState.PHONE_CALL_NONE, 0, null, null, null);
+
+        /** Último estado conhecido (nunca null). */
+        public static PhoneStatus last() { return last; }
+
+        private static void store(int state, int seconds, String name, String number, String photoPath) {
+            last = new PhoneStatus(state, seconds, name, number, photoPath);
+        }
+
+        private PhoneStatus(int state, int seconds, String name, String number, String photoPath) {
+            this.state = state;
+            this.seconds = Math.max(0, seconds);
+            this.name = safe(name);
+            this.number = safe(number);
+            this.photoPath = safe(photoPath);
+        }
+
+        private static String safe(String s) { return s == null ? "" : s; }
     }
 
     private interface Call { void run(EmbeddedAaProjection t); }

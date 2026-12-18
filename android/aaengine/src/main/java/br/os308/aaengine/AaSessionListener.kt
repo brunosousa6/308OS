@@ -35,6 +35,13 @@ interface AaSessionListener {
 
     /** A navegação terminou. */
     fun onNavigationEnded() {}
+
+    /**
+     * C18 (ADR-024): o telefone informou o estado das chamadas pelo canal PhoneStatus (mensagem 0x8001). [call] = a chamada
+     * corrente ([AaPhoneStatus.current]: recebida tem prioridade; depois a primeira viva) ou null quando nenhuma. Pode vir
+     * da thread do leitor do motor: não bloquear nem gravar aqui (nome, número e foto nunca vão para log).
+     */
+    fun onPhoneStatus(call: AaPhoneStatus.Call?) {}
 }
 
 /** Ponto único de registro do [AaSessionListener] no processo :aa. */

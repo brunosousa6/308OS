@@ -83,6 +83,11 @@ class AaEngineService : Service(), UsbReceiver.Listener {
     private var mediaKey = ""   // main: chave da faixa atual (AlbumArtLogic.trackKey)
     private lateinit var art: AlbumArtPipeline
     private var artExec: java.util.concurrent.ExecutorService? = null
+    /** C18 (canal PhoneStatus): fila própria da foto da chamada — gravação fora do leitor/main, callbacks sem reordenar. */
+    private val phoneQueueLock = Any()
+    private var phoneExec: java.util.concurrent.ExecutorService? = null
+    /** Só na thread "aa-phone": última foto entregue (uma por vez; a anterior sai só depois da entrega seguinte). */
+    private var phonePhoto: java.io.File? = null
     @Volatile private var mediaTitle = ""
     @Volatile private var mediaArtist = ""
     @Volatile private var mediaDuration = -1
@@ -113,6 +118,8 @@ class AaEngineService : Service(), UsbReceiver.Listener {
             broadcast { it.onNavigationRich(actionText, distanceMeters, road, maneuverCode, navStatus, roundaboutExit) }
         // killOnDisconnect: o OHU matava o processo; aqui a decisão é do Shell (que religa sob demanda). Nada a fazer.
         override fun onKillOnDisconnectRequested(userExit: Boolean) { if (userExit) desired = false }
+        // C18 (canal PhoneStatus): só agenda na fila própria; gravação e broadcast nunca na thread do leitor do motor.
+        override fun onPhoneStatus(call: AaPhoneStatus.Call?) = queuePhone(Runnable { publishPhoneStatus(call) })
     }
 
     private val binder = object : IAaEngine.Stub() {
@@ -204,6 +211,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         permReceiver = UsbReceiver(this).also { registerReceiver(it, UsbReceiver.createPermissionFilter()) }
         observeConnection()
         wireMedia()
+        wirePhoneStatus()
     }
 
     /**
@@ -254,6 +262,107 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         art.clear()   // fim de sessão/IDLE: apaga o cache de capas e manda caminho vazio
     }
 
+    // ---- telefone (C18: canal PhoneStatus, ADR-024) ----------------------------------------------------------------------
+
+    private fun wirePhoneStatus() {
+        phoneExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "aa-phone").apply { isDaemon = true } }
+        // órfãos (e .tmp) de um :aa que morreu no meio de uma sessão: mesma fila aa-phone — nenhum I/O de foto na main
+        queuePhone(Runnable { deleteAllPhonePhotos() })
+    }
+
+    /**
+     * Fila single-thread "aa-phone": a gravação/limpeza da foto sai do leitor do motor e da main, e os callbacks chegam ao
+     * Shell na ordem em que as mensagens chegaram. Rejeição (fila já encerrada no onDestroy) é silenciosa: depois disso
+     * nada precisa publicar.
+     */
+    private fun queuePhone(task: Runnable) {
+        synchronized(phoneQueueLock) {
+            val exec = phoneExec ?: return
+            try { exec.execute(task) } catch (_: java.util.concurrent.RejectedExecutionException) {}
+        }
+    }
+
+    /**
+     * Thread aa-phone. [call] == null => nenhuma chamada: entrega PHONE_CALL_NONE e só então apaga a foto. O broadcast
+     * BLOQUEIA até a entrega terminar, então a próxima mensagem não grava nem apaga nada antes de o Shell consumir o
+     * callback anterior: todo photoPath existe até a própria entrega.
+     */
+    private fun publishPhoneStatus(call: AaPhoneStatus.Call?) {
+        if (call == null) {
+            publishPhone(EngineState.PHONE_CALL_NONE, 0, "", "", "")
+            deletePhonePhoto()   // depois da entrega do NONE: o caminho da foto já foi consumido pelo Shell
+            return
+        }
+        val previous = phonePhoto
+        phonePhoto = null
+        val path = writePhonePhoto(call.photo)
+        // O ordinal de State espelha EngineState.PHONE_STATE_* (EngineLogicTest trava a correspondência).
+        publishPhone(call.state.ordinal, call.seconds, call.name, call.number, path)
+        // a foto anterior só sai DEPOIS da entrega do callback atual; mesmo hash/path => é o próprio arquivo atual, nunca apagar
+        if (previous != null && previous != phonePhoto) try { previous.delete() } catch (_: Exception) {}
+    }
+
+    /**
+     * Entrega o broadcast NA MAIN e ESPERA a conclusão: quem chama já está na thread aa-phone, então nem o leitor nem a
+     * main bloqueiam — só a fila aa-phone aguarda, preservando a ordem. A espera usa o contexto do escopo do serviço
+     * (Main + Job): com o escopo já cancelado (onDestroy) ela sai na hora em vez de pendurar aa-phone.
+     */
+    private fun publishPhone(state: Int, seconds: Int, name: String, number: String, path: String) {
+        try {
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withContext(scope.coroutineContext) {
+                    broadcast { it.onPhoneStatus(state, seconds, name, number, path) }
+                }
+            }
+        } catch (_: kotlinx.coroutines.CancellationException) {
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Revalida <= [AaPhoneStatus.MAX_PHOTO] (defesa dupla: o parser já descarta acima disso) e grava atomicamente
+     * (tmp + rename) em cacheDir/aa_phone; nome = hash do conteúdo (nunca nome/número). Mesmo hash => o arquivo atual
+     * já está no disco (gravação sempre atômica: nunca incompleto): reutiliza, sem reescrever nem apagar o que o
+     * callback atual referencia. "" = sem foto (vazia, grande demais ou falha). Nada é logado: os bytes podem ser a
+     * foto de um contato.
+     */
+    private fun writePhonePhoto(photo: ByteArray?): String {
+        if (photo == null || photo.isEmpty() || photo.size > AaPhoneStatus.MAX_PHOTO) return ""
+        return try {
+            val dir = java.io.File(cacheDir, PHONE_DIR)
+            if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) return ""
+            val dst = java.io.File(dir, photoName(photo))
+            if (dst.isFile) { phonePhoto = dst; return dst.absolutePath }
+            val tmp = java.io.File(dir, dst.name + ".tmp")
+            java.io.FileOutputStream(tmp).use { it.write(photo); it.flush() }
+            if (!tmp.renameTo(dst)) { dst.delete(); if (!tmp.renameTo(dst)) { tmp.delete(); return "" } }
+            phonePhoto = dst
+            dst.absolutePath
+        } catch (_: Exception) { "" }
+    }
+
+    private fun photoName(photo: ByteArray): String {
+        val d = java.security.MessageDigest.getInstance("SHA-256").digest(photo)
+        val sb = StringBuilder(20)
+        for (i in 0 until 8) sb.append(String.format("%02x", d[i].toInt() and 0xFF))
+        return sb.append(".img").toString()
+    }
+
+    private fun deletePhonePhoto() {
+        phonePhoto?.let { f -> try { f.delete() } catch (_: Exception) {} }
+        phonePhoto = null
+    }
+
+    /** Thread aa-phone: apaga a foto corrente e todo o resto do diretório (órfãos e .tmp de um :aa morto no meio). */
+    private fun deleteAllPhonePhotos() {
+        phonePhoto = null
+        try { java.io.File(cacheDir, PHONE_DIR).listFiles()?.forEach { try { it.delete() } catch (_: Exception) {} } }
+        catch (_: Exception) {}
+    }
+
+    /** Fim de sessão (main): entra na fila atrás dos pendentes — mesma ordem e o mesmo estado NONE do publishPhoneStatus(null). */
+    private fun clearPhoneStatus() { queuePhone(Runnable { publishPhoneStatus(null) }) }
+
     override fun onDestroy() {
         destroyed = true
         desired = false
@@ -264,6 +373,18 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         comm.onAaPlaybackStatus = null
         artExec?.shutdownNow()
         if (::art.isInitialized) art.reset()   // sem notificar (callbacks.kill() logo abaixo): nenhuma capa sobrevive à sessão
+        // C18: nenhuma foto/estado do PhoneStatus sobrevive ao :aa. Sem I/O de foto na main e sem shutdownNow disputando a
+        // fila: a limpeza final entra na fila aa-phone (atrás dos pendentes) e o shutdown é gracioso. Como o scope.cancel
+        // abaixo cancela o Job do escopo, um publishPhone pendente sai logo em vez de pendurar. Sob phoneQueueLock, a fila
+        // é anulada antes da limpeza: nenhuma tarefa nova pode ser enfileirada depois dela.
+        synchronized(phoneQueueLock) {
+            val exec = phoneExec
+            phoneExec = null
+            if (exec != null) {
+                try { exec.execute(Runnable { deleteAllPhonePhotos() }) } catch (_: java.util.concurrent.RejectedExecutionException) {}
+                exec.shutdown()
+            }
+        }
         reconnect.cancel()
         usbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
         permReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
@@ -553,6 +674,7 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         synchronized(lock) { touch.recognise(); readStarted = false }
         unsuppressVideo()   // a supressão é por sessão: a próxima (com Surface) não pode herdá-la
         clearMedia()
+        clearPhoneStatus()   // C18: nenhuma chamada/foto do canal PhoneStatus sobrevive à sessão
         if (st.isUserExit) desired = false
         // V3-04: a razão (ré/chamada) é física e a autoridade é o Shell: fim de sessão NÃO zera a máscara nem abre o portão de PCM
         // (o transporte novo nasce fechado e o TransportStarted aplica pauseForSleep). Só a liberação explícita do Shell solta.
@@ -775,5 +897,6 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         const val DIAG_TAG = "308os.aa"
         const val NOTIF_ID = 3081
         const val CHANNEL_ID = "aa_engine"
+        const val PHONE_DIR = "aa_phone"   // C18: foto da chamada (cache privado, uma por vez)
     }
 }

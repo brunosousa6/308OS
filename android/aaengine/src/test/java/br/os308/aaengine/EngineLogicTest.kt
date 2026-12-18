@@ -32,13 +32,27 @@ class EngineLogicTest {
             assertFalse(ForegroundPolicy.shouldRun(false, s))
     }
 
-    @Test fun estadosDistintosEProtocoloV3() {
+    @Test fun estadosDistintosEProtocolo() {
         val s = listOf(EngineState.IDLE, EngineState.CONNECTING, EngineState.RUNNING, EngineState.ERROR)
         assertEquals(s.size, s.toSet().size)
-        assertEquals(7, EngineState.PROTOCOL_VERSION)
+        assertEquals(8, EngineState.PROTOCOL_VERSION)   // C18: + onPhoneStatus ao fim da interface
         assertEquals(0, EngineState.SUSPEND_REVERSE and EngineState.SUSPEND_CALL)
         assertEquals(0, EngineState.HOME_APP)
         assertEquals(1, EngineState.HOME_LAUNCHER)
+    }
+
+    // ---- C18: canal PhoneStatus (chave, estados) ----
+    @Test fun chavePhoneStatusDesligadaDeFabrica() {
+        assertFalse(EngineState.PHONE_STATUS_ENABLED)
+    }
+
+    @Test fun phoneStatusEstadosEspelhamOEnumDoParser() {
+        // O :aa envia o ordinal de AaPhoneStatus.State: os PHONE_STATE_* têm de corresponder 1:1 (e na ordem).
+        val all = AaPhoneStatus.State.values()
+        assertEquals(listOf(EngineState.PHONE_STATE_UNKNOWN, EngineState.PHONE_STATE_IN_CALL, EngineState.PHONE_STATE_ON_HOLD,
+            EngineState.PHONE_STATE_INACTIVE, EngineState.PHONE_STATE_INCOMING, EngineState.PHONE_STATE_CONFERENCED,
+            EngineState.PHONE_STATE_MUTED), all.map { it.ordinal })
+        assertEquals(-1, EngineState.PHONE_CALL_NONE)
     }
 
     @Test fun micPermissao() {

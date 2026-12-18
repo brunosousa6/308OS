@@ -3,6 +3,8 @@ package com.andrerinas.openheadunit.aap
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import br.os308.aaengine.AaHost
+import br.os308.aaengine.AaPhoneStatus
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.decoder.audio.MicRecorder
 import com.andrerinas.openheadunit.aap.protocol.proto.MediaPlayback
@@ -143,6 +145,15 @@ internal class AapMessageHandlerType(
             }
         }
 
+        // 4.5 PhoneStatus (C18, ADR-024): só 0x8001 no canal 12, ANTES do fallback de controle, que senão a
+        // capturaria (0x8001 está na faixa dele). Cargas malformadas são ignoradas e contadas no decodificador;
+        // nada é registrado aqui — o payload pode conter nome, número e foto. Nunca ENVIAMOS neste canal:
+        // atender e recusar continuam no caminho Bluetooth já existente.
+        if (message.channel == Channel.ID_PHONE && msgType == AaPhoneStatus.MESSAGE) {
+            phoneStatus(message)?.let { status -> AaHost.dispatch { onPhoneStatus(status.current()) } }
+            return
+        }
+
         // 5. Control Message Fallback
         if (msgType in 0..31 || msgType in 32768..32799 || msgType in 65504..65535) {
             try {
@@ -154,6 +165,21 @@ internal class AapMessageHandlerType(
         } else {
             AppLog.e("Unknown msg_type: %d, flags: %d, channel: %d", msgType, flags, message.channel)
         }
+    }
+
+    /**
+     * Payload PhoneStatus: cópia PRIVADA de dataOffset..size — o array recebido é emprestado pelo TLS e não pode ser
+     * retido depois deste despacho. Os limites são explícitos porque copyOfRange preenche com zeros quando `size` passa
+     * do array; qualquer intervalo inválido vira null e é contado como malformado pelo decodificador.
+     */
+    private fun phoneStatus(message: AapMessage): AaPhoneStatus? {
+        val payload = try {
+            if (message.dataOffset < 0 || message.size < message.dataOffset || message.size > message.data.size) null
+            else java.util.Arrays.copyOfRange(message.data, message.dataOffset, message.size)
+        } catch (_: Exception) {
+            null
+        }
+        return AaPhoneStatus.parse(payload)
     }
 
     companion object {
