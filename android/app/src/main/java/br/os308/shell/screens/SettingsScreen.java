@@ -225,6 +225,22 @@ public final class SettingsScreen extends Screen {
         cbsPaint.run();
         left.addView(cbs, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Aba Caixa CAN (Carro): um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C24 item 2 (chave desligada de fábrica, contrato 1.1.0 REV02): aviso do diário do carro na Home; button = ≥ 56 dp
+        left.addView(ui.title("Manutenção"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView dbs = ui.button("", host.prefs().diaryHomeEnabled(), null);
+        Runnable dbsPaint = () -> {
+            boolean on = host.prefs().diaryHomeEnabled();
+            dbs.setText("Aviso de manutenção na Home: " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(dbs, on);
+        };
+        dbs.setOnClickListener(v -> {
+            host.prefs().setDiaryHomeEnabled(!host.prefs().diaryHomeEnabled());
+            dbsPaint.run();
+        });
+        dbsPaint.run();
+        left.addView(dbs, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Com a chave ligada e o carro parado, a Home mostra um chip quando um serviço está a 500 km "
+                + "ou 15 dias do vencimento (ou vencido). Tocar no chip abre a tela Manutenção."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
         Runnable aacPaint = () -> {

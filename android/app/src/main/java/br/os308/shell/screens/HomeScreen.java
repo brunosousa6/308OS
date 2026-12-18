@@ -19,9 +19,12 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.core.UiTokens;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
+import br.os308.shell.vehicle.CarDiary;
+import br.os308.shell.vehicle.Consumption;
 import br.os308.shell.vehicle.DataHealth;
 import br.os308.shell.vehicle.HeroMetrics;
 import br.os308.shell.vehicle.LightsChip;
+import br.os308.shell.vehicle.MaintenancePlan;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProvider;
@@ -51,6 +54,7 @@ public final class HomeScreen extends Screen {
     private LinearLayout cards, strip;
     private TextView lightsChip;
     private TextView alertChip;   // UX-05: chip discreto de falha OBD/Bluetooth (canto de avisos; toque abre Conexões)
+    private TextView diaryChip;   // C24 item 2: chip do diário (manutenção) no canto de avisos; toque abre Manutenção
     private float alertSubBasePx;   // UX-09: corpo base do resumo de aberturas (o reajuste manual parte sempre daqui)
     private boolean alertSubDirty;   // texto/largura mudaram: reajustar o corpo na próxima passada
     private long alertSampleAtMono;   // throttle de 1 s da amostra de alerta (o onVehicle chega a 4 Hz)
@@ -153,6 +157,7 @@ public final class HomeScreen extends Screen {
         aw.addView(lightsChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         aw.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));   // C15: atalho Registrar falha junto aos alertas
         aw.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));   // UX-05: falha OBD/Bluetooth no mesmo canto de avisos
+        aw.addView(diaryChip = diaryChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));   // C24 item 2: aviso do diário no mesmo canto de avisos
         // UX-09 (corte da 2ª linha em campo, vc43 #1): a altura acompanha o texto em vez de fixar 64 dp — nas escalas de
         // fonte 0,85/1,0/1,15/1,3 o cartão cresce até o conteúdo; 64 dp continua sendo o piso.
         aw.setMinimumHeight(ui.dp(64));
@@ -305,6 +310,8 @@ public final class HomeScreen extends Screen {
         stagePanel.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));
         // UX-05: chip discreto de falha OBD/Bluetooth ao lado dos avisos existentes; toque abre Conexões
         stagePanel.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        // C24 item 2: chip do diário (manutenção) ao lado dos avisos; toque abre Manutenção
+        stagePanel.addView(diaryChip = diaryChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
         hero = v3.stage.hero();
         aaCard = v3.aaCard;
         aaCard.setNavLine(false);   // o palco do carro já mostra a orientação
@@ -780,7 +787,8 @@ public final class HomeScreen extends Screen {
             alertSubDirty |= Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }
         if (alertSubDirty) refitAlertSub();   // UX-09: 2 linhas inteiras em qualquer escala de fonte
-        sampleHomeAlert();   // UX-05: falha OBD/Bluetooth vira chip discreto; some sozinho quando recupera
+        // C24 item 2: "parado" = velocidade REAL ao vivo (não simulada) ≤ Consumption.STOPPED_KMH, como no resto do app
+        sampleHomeAlert(spLive && !sp.isSimulated() && sp.value <= Consumption.STOPPED_KMH);   // UX-05: idem, chip do diário no mesmo tick
     }
 
     private br.os308.shell.vehicle.RangePresenter.Freshness rangeFresh;
@@ -888,6 +896,42 @@ public final class HomeScreen extends Screen {
         return chip;
     }
 
+    /** Chip PRÓPRIO do diário (C24 item 2): nunca reaproveita o de OBD/Bluetooth; toque abre Manutenção. */
+    private TextView diaryChipView() {
+        TextView chip = ui.chip("", ui.p.bg, ui.p.warn);
+        chip.setSingleLine(true);
+        chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chip.setVisibility(View.GONE);
+        Ui.minTouch(chip, ui.ctx());
+        chip.setOnClickListener(v -> host.show("maint"));
+        return chip;
+    }
+
+    /**
+     * C24 item 2: com a chave de Ajustes ligada e o carro PARADO (quem chama decide: velocidade REAL ao vivo ≤
+     * {@code Consumption.STOPPED_KMH}), mostra o serviço mais urgente a {@link CarDiary#WARN_KM} km ou
+     * {@link CarDiary#WARN_DAYS} dias do vencimento. Os statuses vêm do mesmo lugar da tela Manutenção
+     * ({@link MaintenancePlan} do BoardFeed, hodômetro REAL); {@link CarDiary.Warning#NONE} ou chave desligada:
+     * chip oculto. Andando (ou sem leitura ao vivo): nada aparece.
+     */
+    private void bindDiaryChip(boolean parado) {
+        if (diaryChip == null) return;
+        CarDiary.Warning w = CarDiary.Warning.NONE;
+        if (host.prefs().diaryHomeEnabled() && parado) {
+            MaintenancePlan plan = br.os308.shell.vehicle.BoardFeed.get().maintenance();
+            if (plan != null) {
+                long now = System.currentTimeMillis();
+                w = CarDiary.warning(plan.evaluateAll(br.os308.shell.vehicle.BoardFeed.get().model().odometerKm(now), now), true);
+            }
+        }
+        boolean show = w.visible();
+        diaryChip.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            Ui.setTextIfChanged(diaryChip, w.chipText);
+            diaryChip.setContentDescription(w.reason + ". Toque para abrir Manutenção.");
+        }
+    }
+
     private void bindAlertChip(HomeAlertModel.Alert a) {
         if (alertChip == null) return;
         boolean show = a != null && a.visible();
@@ -909,8 +953,10 @@ public final class HomeScreen extends Screen {
      * UX-05: uma amostra dos sinais de OBD e Bluetooth para o alerta compartilhado (Home e Conexões). Só o adaptador
      * OBD Bluetooth real entra (replay/TCP não é falha de SPP); leitura que falha é UNKNOWN: sem sinal nunca é falha
      * nem recuperação. O chip aparece depois de N amostras ruins seguidas e some na primeira boa.
+     * {@code parado} (C24 item 2): mesmo tick atualiza o chip do diário — carro parado (velocidade real ≤
+     * {@code Consumption.STOPPED_KMH}), chave ligada e serviço perto do vencimento.
      */
-    private void sampleHomeAlert() {
+    private void sampleHomeAlert(boolean parado) {
         long mono = android.os.SystemClock.elapsedRealtime();
         if (alertSampleAtMono != 0 && mono - alertSampleAtMono < 1000L) return;   // onVehicle chega a 4 Hz: amostra a 1 Hz
         alertSampleAtMono = mono;
@@ -932,6 +978,7 @@ public final class HomeScreen extends Screen {
         }
         bindAlertChip(HomeAlertModel.shared().sample(obd, obdWhy, HomeAlertModel.btSignal(btOn),
                 HomeAlertModel.BT_OFF_REASON, mono));
+        bindDiaryChip(parado);
     }
 
     private static final class ViewGroup2 { static final int MATCH = android.view.ViewGroup.LayoutParams.MATCH_PARENT; }

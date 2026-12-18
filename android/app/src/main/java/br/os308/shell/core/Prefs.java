@@ -65,7 +65,8 @@ public final class Prefs implements KeyValueStore.Writable {
 
     // Funções novas desligadas de fábrica (contrato 1.1.0 REV02): com tudo desligado, o comportamento é o da 1.0 (F15);
     // a chave fica visível em Ajustes. Núcleo estático sobre KeyValueStore porque Prefs precisa de Context (teste na JVM).
-    public static final String KEY_TANK_ENABLED = "tank_enabled", KEY_CANBOX_ENABLED = "canbox_enabled";
+    public static final String KEY_TANK_ENABLED = "tank_enabled", KEY_CANBOX_ENABLED = "canbox_enabled",
+            KEY_DIARY_HOME_ENABLED = "diary_home_enabled";
 
     /** Tanque calculado (C36): desligado de fábrica. */
     public boolean tankEnabled() { return tankEnabled(this); }
@@ -78,6 +79,12 @@ public final class Prefs implements KeyValueStore.Writable {
     public void setCanBoxEnabled(boolean v) { setCanBoxEnabled(this, v); }
     public static boolean canBoxEnabled(KeyValueStore s) { return s.getBool(KEY_CANBOX_ENABLED, false); }
     public static void setCanBoxEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_CANBOX_ENABLED, v); }
+
+    /** Aviso do diário do carro na Home (C24, item 2): desligado de fábrica. */
+    public boolean diaryHomeEnabled() { return diaryHomeEnabled(this); }
+    public void setDiaryHomeEnabled(boolean v) { setDiaryHomeEnabled(this, v); }
+    public static boolean diaryHomeEnabled(KeyValueStore s) { return s.getBool(KEY_DIARY_HOME_ENABLED, false); }
+    public static void setDiaryHomeEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_DIARY_HOME_ENABLED, v); }
 
     // Modo condução (onda 4b): padrão seguro = automático, esconde texto de notificações, bloqueia Ajustes/Tema ao dirigir
     public int driveMode() { return DriveMode.sanitizeMode(getInt(DriveMode.KEY_MODE, DriveMode.AUTO)); }
