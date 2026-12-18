@@ -238,6 +238,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("tripxray", new br.os308.shell.screens.diag.TripXrayScreen(this, ui));        // T09: trechos/calibração, só leitura
         screens.put("elechealth", new br.os308.shell.screens.diag.ElectricHealthScreen(this, ui)); // T09: tensão, só leitura    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
+        screens.put("canbox", new br.os308.shell.screens.CanBoxScreen(this, ui));   // C39: um cartão por tipo de quadro da caixa CAN, ao vivo
         screens.put("rom", new br.os308.shell.screens.RomScreen(this, ui));              // ROM e serviços: imagem, flags, camadas do OBD, estado NWD (só leitura)
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }
@@ -418,7 +419,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
         String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) || "wheelctl".equals(key) || "blackbox".equals(key) || "tripxray".equals(key) || "elechealth".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key)
-                        || "calib".equals(key) ? "trip" : null;   // C06: calib herda a aba Carro (grupo Mais)
+                        || "calib".equals(key) || "canbox".equals(key) ? "trip" : null;   // C06: calib herda a aba Carro; C39: caixa CAN idem
         return parent != null && tabItems.containsKey(parent) ? parent : null;
     }
 

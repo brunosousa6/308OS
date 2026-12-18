@@ -83,7 +83,9 @@ public class OwnershipConsumersTest {
         Set<String> got = referencing("vehicle.bridge", "VehicleBridge", "BridgeSignal", "RaiseObservation");
         Set<String> ok = new HashSet<>(Arrays.asList(
                 "br/os308/shell/vehicle/bridge/VehicleBridge.java", "br/os308/shell/vehicle/bridge/BridgeSignal.java",
-                "br/os308/shell/vehicle/RaiseObservation.java", "br/os308/shell/screens/DiagScreen.java", "br/os308/shell/MainActivity.java"));
+                "br/os308/shell/vehicle/RaiseObservation.java", "br/os308/shell/screens/DiagScreen.java", "br/os308/shell/MainActivity.java",
+                // C39: Caixa CAN só mostra o que a observação já vê (somente leitura, nada promovido ao cockpit)
+                "br/os308/shell/vehicle/RaiseFrameBook.java", "br/os308/shell/screens/CanBoxScreen.java"));
         Set<String> extra = new HashSet<>(got);
         extra.removeAll(ok);
         assertTrue("sem promoção automática: so Diagnostico/adaptador usam a ponte: " + extra, extra.isEmpty());

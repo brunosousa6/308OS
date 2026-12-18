@@ -17,6 +17,9 @@ import br.os308.shell.vehicle.bridge.VehicleBridge;
  * {@code BridgeObservationIsolationTest} varre as fontes). Os sinais aparecem só na seção "Raise (observação)" do Diagnóstico,
  * rotulados {@value #LABEL}. Promover um sinal exige decisão explícita do arquiteto com evidência de painel.
  *
+ * <p>C39: os MESMOS hex de quadro alimentam também o {@link RaiseFrameBook} (cartões da tela Caixa CAN) — ainda só
+ * observação, sem nova leitura e sem promoção; o livro nunca sai da tela.
+ *
  * <p>Replay (laboratório): {@link #replay(String)} alimenta a ponte com quadros SINTÉTICOS (sempre marcados simulados, instante =
  * agora, para não nascerem vencidos). Só o flavor eval declara o receiver que o aciona (src/eval); aqui há ainda a recusa em build
  * launcher ({@link #replayFor}).
@@ -27,11 +30,21 @@ public final class RaiseObservation implements NwdTripLog.FrameTap {
     private static final RaiseObservation I = new RaiseObservation(new VehicleBridge(MonoClock.ELAPSED));
 
     private final VehicleBridge bridge;
+    /** C39: cartões da tela Caixa CAN (mesma observação; nada promovido). Instância própria, injetável nos testes. */
+    private final RaiseFrameBook book;
     private int taps, tapErrors;
 
-    public RaiseObservation(VehicleBridge bridge) { this.bridge = bridge; }
+    public RaiseObservation(VehicleBridge bridge) { this(bridge, new RaiseFrameBook()); }
+
+    RaiseObservation(VehicleBridge bridge, RaiseFrameBook book) {
+        this.bridge = bridge;
+        this.book = book;
+    }
 
     public static RaiseObservation get() { return I; }
+
+    /** Livro de cartões da tela Caixa CAN (C39): só leitura, cópia por chamada. */
+    public RaiseFrameBook book() { return book; }
 
     /** Liga a observação ao leitor NWD existente (idempotente). */
     public static void install() { NwdTripLog.setFrameTap(I); }
@@ -46,10 +59,18 @@ public final class RaiseObservation implements NwdTripLog.FrameTap {
         // sessão 0 = legado: a sessão do leitor (NwdTripStore) é outra numeração; o instante já é o monotônico estimado da publicação
         VehicleBridge.Result r = bridge.ingestHex(hex, pubMono, wallMs, 0L, simulated);
         if (r != VehicleBridge.Result.ACCEPTED && r != VehicleBridge.Result.DUPLICATE) synchronized (this) { tapErrors++; }
+        try {   // C39: mesmo quadro, livro da Caixa CAN; falha dele nunca afeta a ponte nem o leitor
+            book.onHex(hex, pubMono, wallMs, bridge.nowMs(), simulated);
+        } catch (RuntimeException e) {
+            android.util.Log.w("308os.nwdtrip", "livro de quadros: " + e);
+        }
     }
 
     @Override
-    public void onReaderStopped() { bridge.setSourceDown(BridgeSignal.Origin.RAISE_LOGCAT, "leitor NWD parado"); }
+    public void onReaderStopped() {
+        bridge.setSourceDown(BridgeSignal.Origin.RAISE_LOGCAT, "leitor NWD parado");
+        book.readerStopped("leitor NWD parado");
+    }
 
     // ------------------------------------------------------------------ replay (laboratório; só eval o aciona)
 
@@ -89,6 +110,11 @@ public final class RaiseObservation implements NwdTripLog.FrameTap {
                 VehicleBridge.Result r = bridge.ingestHex(l, now, System.currentTimeMillis(), 0L, true);
                 if (r == VehicleBridge.Result.ACCEPTED || r == VehicleBridge.Result.DUPLICATE) ok++;
                 else bad++;
+                try {   // C39: o replay também povoa o livro da Caixa CAN (tipos que a ponte recusa aparecem na tela)
+                    book.onHex(l, now, System.currentTimeMillis(), now, true);
+                } catch (RuntimeException ignored) {
+                    // o livro nunca derruba o replay
+                }
             }
         }
         return new ReplayResult(lines, ok, bad, false, "replay: " + lines + " linhas, " + ok + " aceitas, " + bad + " recusadas (SIMULADO)");
