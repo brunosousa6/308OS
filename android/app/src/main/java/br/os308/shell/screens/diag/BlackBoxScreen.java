@@ -1,6 +1,5 @@
 package br.os308.shell.screens.diag;
 
-import android.app.AlertDialog;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -37,6 +36,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.diagnostics.BlackBoxStorage;
 import br.os308.shell.diagnostics.DiagnosticsHub;
+import br.os308.shell.widget.AskPanel;
 import br.os308.shell.widget.ScrollHint;
 
 /** Consulta local da coleta persistente. Todas as leituras e alterações de arquivos vão ao worker. */
@@ -47,8 +47,15 @@ public final class BlackBoxScreen extends Screen {
     private LinearLayout rows, detail;
     private boolean shown, loading;
     private String selected;
+    private AskPanel askPanel;
 
     public BlackBoxScreen(MainActivity host, Ui ui) { super(host, ui); }
+
+    /** Painel de confirmação próprio (C35): criado na primeira pergunta; recriado junto com a tela (tema). */
+    private AskPanel askPanel() {
+        if (askPanel == null) askPanel = new AskPanel(host, ui);
+        return askPanel;
+    }
 
     @Override public String title() { return "Caixa-preta"; }
 
@@ -125,7 +132,7 @@ public final class BlackBoxScreen extends Screen {
     };
 
     @Override public void onShow() { shown = true; refresh.run(); }
-    @Override public void onHide() { shown = false; rows.removeCallbacks(refresh); }
+    @Override public void onHide() { shown = false; rows.removeCallbacks(refresh); if (askPanel != null) askPanel.dismiss(); }   // C35: painel não sobrevive à tela
 
     private void load() {
         DiagnosticsHub hub = DiagnosticsHub.peek();
@@ -210,10 +217,11 @@ public final class BlackBoxScreen extends Screen {
         });
     }
 
+    /** Apagar é a ação que NÃO volta: o painel próprio exige "segure para confirmar" (C35). */
     private void confirmDelete(DiagnosticsHub hub, String id) {
         if (!allowed(hub)) return;
-        new AlertDialog.Builder(host).setMessage("Apagar este incidente do armazenamento local?")
-                .setNegativeButton("Cancelar", null).setPositiveButton("Apagar", (dialog, button) -> {
+        askPanel().ask("Apagar incidente", "O incidente sai do armazenamento local e não dá para desfazer.",
+                "Apagar", "Cancelar", null, true, () -> {
                     if (!allowed(hub)) return;
                     hub.onIo(() -> {
                         Entry entry = find(hub, id);
@@ -229,7 +237,7 @@ public final class BlackBoxScreen extends Screen {
                             load();
                         });
                     });
-                }).show();
+                });
     }
 
     private void export(DiagnosticsHub hub, String id) {

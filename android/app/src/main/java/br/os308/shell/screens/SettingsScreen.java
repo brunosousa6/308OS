@@ -29,6 +29,7 @@ import br.os308.shell.vehicle.VehicleProfile;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.vehicle.MyTripService;
+import br.os308.shell.widget.AskPanel;
 
 /** Configurações do 308 OS. Campos de texto só com o veículo parado (redução de distração). */
 public final class SettingsScreen extends Screen {
@@ -48,7 +49,15 @@ public final class SettingsScreen extends Screen {
     private TextView[] categoryButtons;
     private TextView tripPriceText, tripIdleText;
 
+    private AskPanel askPanel;
+
     public SettingsScreen(MainActivity h, Ui ui) { super(h, ui); }
+
+    /** Painel de confirmação próprio (C35): criado na primeira pergunta; recriado junto com a tela (tema). */
+    private AskPanel askPanel() {
+        if (askPanel == null) askPanel = new AskPanel(host, ui);
+        return askPanel;
+    }
 
     /** Destaca só o provider ativo (pode ter mudado no clique ou fora desta tela). */
     private void refreshSourceButtons() {
@@ -392,8 +401,8 @@ public final class SettingsScreen extends Screen {
     /** Sem base de preço: pede o valor (R$/L) em vez de partir de um número inventado. */
     private void askTripPrice() {
         final EditText in = numField("Preço por litro, R$ (0,50 a 30)");
-        new android.app.AlertDialog.Builder(host).setTitle("Informar preço por litro").setView(in)
-                .setPositiveButton("Salvar", (d, w) -> {
+        askPanel().ask("Informar preço por litro", "Preço por litro em reais, de 0,50 a 30.", "Salvar", "Cancelar",
+                in, false, () -> {
                     Double v = parseNum(in);
                     if (v == null || v < 0.5 || v > 30) {
                         Toast.makeText(host, "Preço inválido (R$ 0,50 a 30)", Toast.LENGTH_LONG).show();
@@ -401,8 +410,7 @@ public final class SettingsScreen extends Screen {
                     }
                     MyTripService.get().setUserPrice(Math.round(v * 100) / 100.0);
                     updateTripSettings();
-                })
-                .setNegativeButton("Cancelar", null).show();
+                });
     }
 
     private void adjustIdleMinutes(int direction) {
@@ -545,11 +553,10 @@ public final class SettingsScreen extends Screen {
             keys.add(k);
             names.add(br.os308.shell.core.Shortcuts.screenLabel(k));
         }
-        new android.app.AlertDialog.Builder(host).setTitle("Adicionar tela")
-                .setItems(names.toArray(new String[0]), (d, i) -> {
-                    host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(), br.os308.shell.core.Shortcuts.screenId(keys.get(i))));
-                    renderShortcuts();
-                }).show();
+        askPanel().choose("Adicionar tela", "Escolha a tela para fixar na faixa da Início.", names, i -> {
+            host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(), br.os308.shell.core.Shortcuts.screenId(keys.get(i))));
+            renderShortcuts();
+        });
     }
 
     private void pickApp() {
@@ -560,12 +567,11 @@ public final class SettingsScreen extends Screen {
         java.util.Collections.sort(apps, new android.content.pm.ResolveInfo.DisplayNameComparator(pm));
         final String[] names = new String[apps.size()];
         for (int i = 0; i < names.length; i++) names[i] = apps.get(i).loadLabel(pm).toString();
-        new android.app.AlertDialog.Builder(host).setTitle("Adicionar app")
-                .setItems(names, (d, i) -> {
-                    host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(),
-                            br.os308.shell.core.Shortcuts.appId(apps.get(i).activityInfo.packageName)));
-                    renderShortcuts();
-                }).show();
+        askPanel().choose("Adicionar app", "Escolha o app para fixar na faixa da Início.", java.util.Arrays.asList(names), i -> {
+            host.prefs().setShortcuts(br.os308.shell.core.Shortcuts.add(host.prefs().shortcuts(),
+                    br.os308.shell.core.Shortcuts.appId(apps.get(i).activityInfo.packageName)));
+            renderShortcuts();
+        });
     }
 
     private EditText numField(String hint) {
@@ -809,6 +815,9 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); updateTripSettings(); }
+
+    @Override
+    public void onHide() { if (askPanel != null) askPanel.dismiss(); }   // C35: o painel nunca sobrevive à tela
 
     @Override
     public void onVehicle(VehicleSnapshot s) {

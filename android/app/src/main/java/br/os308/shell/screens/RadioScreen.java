@@ -15,6 +15,7 @@ import br.os308.shell.media.NwdMediaControl;
 import br.os308.shell.media.NwdMediaGuard;
 import br.os308.shell.media.RadioFavorites;
 import br.os308.shell.media.RadioMath;
+import br.os308.shell.widget.AskPanel;
 import br.os308.shell.widget.RadioDial;
 
 /**
@@ -31,8 +32,15 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
     private RadioFavorites favs = new RadioFavorites();
     private String favSig = "";
     private int selected = -1;   // favorita em edição (toque longo)
+    private AskPanel askPanel;
 
     public RadioScreen(MainActivity h, Ui ui) { super(h, ui); }
+
+    /** Painel de confirmação próprio (C35): criado na primeira pergunta; recriado junto com a tela (tema). */
+    private AskPanel askPanel() {
+        if (askPanel == null) askPanel = new AskPanel(host, ui);
+        return askPanel;
+    }
 
     @Override public String title() { return "Rádio"; }
 
@@ -156,13 +164,15 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         et.setSingleLine(true);
         et.setText(favs.get(idx).name);
         et.setSelection(et.getText().length());
+        et.setTextColor(ui.p.text);        // campo no tema do painel (o padrão do Android destoava à noite)
+        et.setHintTextColor(ui.p.textDim);
         et.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(RadioFavorites.NAME_MAX)});
-        new android.app.AlertDialog.Builder(host)
-                .setTitle("Nome da estação " + RadioMath.fmText(favs.get(idx).freq))
-                .setView(et)
-                .setPositiveButton("Salvar", (d, w) -> { favs.rename(idx, et.getText().toString()); persist(); refresh(); })
-                .setNegativeButton("Cancelar", null)
-                .show();
+        askPanel().ask("Nome da estação " + RadioMath.fmText(favs.get(idx).freq), "Digite o novo nome da favorita.",
+                "Salvar", "Cancelar", et, false, () -> {
+                    favs.rename(idx, et.getText().toString());
+                    persist();
+                    refresh();
+                });
     }
 
     private void removeSel() {
@@ -207,7 +217,7 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         }, "radio-start").start();
     }
 
-    @Override public void onHide() { hub().removeListener(this); }
+    @Override public void onHide() { hub().removeListener(this); if (askPanel != null) askPanel.dismiss(); }   // C35: painel não sobrevive à tela
 
     @Override public void onMedia(MediaHub.NowPlaying np) { refresh(); }
 

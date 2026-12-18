@@ -1,6 +1,5 @@
 package br.os308.shell.screens;
 
-import android.app.AlertDialog;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -42,6 +41,7 @@ import br.os308.shell.vehicle.VehicleBodyState.Opening;
 import br.os308.shell.vehicle.VehicleBodyState.Status;
 import br.os308.shell.vehicle.RaiseTrip;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.AskPanel;
 import br.os308.shell.widget.RaiseNote;
 import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.VehicleInteractiveView;
@@ -61,6 +61,7 @@ public final class TripScreen extends Screen {
     private final TextView[] tabs = new TextView[3];
     private int tab;
     private VehicleSnapshot lastShown;
+    private AskPanel xrayAsk;
 
     public TripScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -278,17 +279,18 @@ public final class TripScreen extends Screen {
         return data;
     }
 
+    /** Raio-X: escolhe a viagem no painel próprio (C35); a lista carrega em fundo e só entra se ele seguir aberto. */
     private void chooseXrayTrip() {
-        LinearLayout body = ui.card();
+        if (xrayAsk == null) xrayAsk = new AskPanel(host, ui);
+        final AskPanel panel = xrayAsk;
+        LinearLayout body = ui.col();
         TextView message = ui.body("Carregando viagens…");
-        body.addView(ui.title("Raio-X · Selecione a viagem"), ui.matchW());
         body.addView(message, ui.matchW());
         ListView list = new ListView(ui.ctx());
         list.setDividerHeight(ui.dp(1));
         list.setVisibility(View.GONE);
         body.addView(list, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(240)));
-        AlertDialog dialog = new AlertDialog.Builder(host).setView(body).create();
-        dialog.show();
+        panel.ask("Raio-X · Selecione a viagem", "Toque em uma viagem para abrir o detalhe.", null, "Cancelar", body, false, null);
 
         new Thread(() -> {
             MyTripService service = MyTripService.get();
@@ -304,7 +306,7 @@ public final class TripScreen extends Screen {
             }
             boolean readFailed = repo != null && repo.readError() != null;
             host.runOnUiThread(() -> {
-                if (!dialog.isShowing() || host.isFinishing() || host.isDestroyed()) return;
+                if (!panel.isOpen() || host.isFinishing() || host.isDestroyed()) return;   // painel cancelado: nada a preencher
                 message.setText(readFailed ? "Falha ao ler o histórico." : "Nenhuma viagem disponível.");
                 if (trips.isEmpty()) return;
                 if (!readFailed) message.setVisibility(View.GONE);
@@ -317,7 +319,7 @@ public final class TripScreen extends Screen {
 
                     @Override public View getView(int position, View recycled, ViewGroup parent) {
                         TextView row = recycled == null ? ui.body("") : (TextView) recycled;
-                        row.setMinHeight(ui.dp(48));
+                        row.setMinHeight(ui.dp(UiTokens.TOUCH_PRIMARY));   // C35: linha de ação tem 56 dp ou mais
                         row.setGravity(Gravity.CENTER_VERTICAL);
                         row.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
                         MyTrip t = getItem(position);
@@ -329,7 +331,7 @@ public final class TripScreen extends Screen {
                     }
                 });
                 list.setOnItemClickListener((parent, row, position, itemId) -> {
-                    dialog.dismiss();
+                    panel.close();   // confirma a escolha e deixa a troca de tela terminar a saída
                     TripXrayScreen.open(host, trips.get(position).id);
                 });
             });
@@ -387,6 +389,9 @@ public final class TripScreen extends Screen {
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);
     }
+
+    @Override
+    public void onHide() { if (xrayAsk != null) xrayAsk.dismiss(); }   // C35: o painel nunca sobrevive à tela
 
     private static String statusText(VehicleBodyState b, Opening o) {
         Status st = b.effective(o);

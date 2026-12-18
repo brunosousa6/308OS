@@ -50,6 +50,7 @@ import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.AskPanel;
 
 /**
  * Conexões (R09-06, sucede o Bluetooth próprio do ADR-013): três colunas, Dispositivos | Conexões ativas | Diagnóstico, no estilo
@@ -382,14 +383,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         final Button b = buttonVm(Id.PHONE_DISCONNECT);
         if (b == null || !b.enabled) return;
         if (b.confirmText == null) { doDisconnect(); return; }
-        new android.app.AlertDialog.Builder(host)
-                .setMessage(b.confirmText)
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Desconectar", (d, w) -> {
-                    boolean ok = feed.presenter().snapshot(mono(), null, null, true).decision(Action.PHONE_DISCONNECT).allowed;
-                    if (ok) doDisconnect(); else msg.setText("Desconexão negada.");
-                })
-                .show();
+        askPanel().ask("Desconectar o telefone", b.confirmText, "Desconectar", "Cancelar", null, false, () -> {
+            boolean ok = feed.presenter().snapshot(mono(), null, null, true).decision(Action.PHONE_DISCONNECT).allowed;
+            if (ok) doDisconnect(); else msg.setText("Desconexão negada.");
+        });
     }
 
     private void doDisconnect() {
@@ -466,6 +463,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         h.removeCallbacks(poll);
         h.removeCallbacks(readStatusRun);
         ctl().removeListener(this);
+        if (askPanel != null) askPanel.dismiss();   // C35: o painel nunca sobrevive à tela
     }
 
     @Override public void onVehicle(VehicleSnapshot s) {
@@ -556,6 +554,14 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     }
 
     private String phoneName, profileName;
+
+    private AskPanel askPanel;
+
+    /** Painel de confirmação próprio (C35): criado na primeira pergunta; recriado junto com a tela (tema). */
+    private AskPanel askPanel() {
+        if (askPanel == null) askPanel = new AskPanel(host, ui);
+        return askPanel;
+    }
 
     /** A2DP e chamada vêm de Settings.System (leitura em fundo): chaves da NWD, só leitura. Falha/ausente = não alimenta. */
     private void readSettings(final String mac) {
