@@ -21,8 +21,8 @@ public final class Shortcuts {
     static {
         String[][] t = {{"nav", "Mapa"}, {"music", "Mídia"}, {"radio", "Rádio"}, {"player", "Arquivos"}, {"bluetooth", "Telefone"},
                 {"auto", "Android Auto"}, {"trip", "Carro"}, {"bordo", "Painel"}, {"tripab", "Computador original"},
-                {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Minhas viagens"},
-                {"tripcost", "Viagens e Custos"},
+                {"parking", "Estacionar"}, {"eq", "Som"}, {"maint", "Manutenção"}, {"history", "Viagens"},
+                {"tripcost", "Viagens · Gráficos"},
                 {"cmdstatus", "Comandos (simulado)"},
                 {"charts", "Gráficos"}, {"obd", "Motor"}, {"calib", "Calibração"}, {"blackbox", "Caixa-preta"},
                 {"apps", "Apps"}, {"profiles", "Perfis"}};

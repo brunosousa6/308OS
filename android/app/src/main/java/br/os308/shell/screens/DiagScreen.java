@@ -6,9 +6,13 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import br.os308.shell.BuildConfig;
 import br.os308.shell.MainActivity;
@@ -28,43 +32,150 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.VehicleInteractiveView;
 
 /**
- * Diagnóstico: veículo 2D (camadas completas), sinais com valor, qualidade e origem, alertas, fontes e central.
- * Nunca declara "tudo OK" sem evidência: sem alerta recebido só significa "nenhum alerta nos sinais disponíveis".
+ * Diagnóstico (C34): MENU de cartões — Calibração, Caixa-preta, Caixa CAN, Elétrica, Volante, OBD e Sistema. Cada cartão abre a
+ * sua tela; OBD e Sistema são páginas desta própria tela e guardam TUDO o que o antigo Diagnóstico mostrava (veículo 2D, sinais
+ * com qualidade e origem, alertas e DTC, fontes, camadas OBD, trava do dono único, Raise em observação, exportar OBD, CarInfo
+ * bruto e Central). O cartão Caixa CAN só aparece com a chave {@code Prefs.canBoxEnabled} ligada (desligada de fábrica); os atalhos
+ * que não são cartão (Estacionamento, ROM e serviços, Raio-X viagem, Bordo CAN, Registrar falha e o painel SIMULADO das builds eval)
+ * ficam logo abaixo. Nunca declara "tudo OK" sem evidência: sem alerta recebido só significa "nenhum alerta nos sinais disponíveis".
  */
 public final class DiagScreen extends Screen {
+    /** Cartões que abrem páginas desta própria tela (os demais são rotas do MainActivity). */
+    public static final String PAGE_OBD = "@obd", PAGE_SYSTEM = "@sistema";
+
+    /**
+     * Cartões do menu, na ordem de exibição: {rota, título, subtítulo}. A Caixa CAN só entra com a chave ligada (PURO, JVM).
+     * Subtítulos só descrevem a tela; nenhum número ou estado é afirmado aqui.
+     */
+    public static List<String[]> menu(boolean canBoxEnabled) {
+        List<String[]> m = new ArrayList<>();
+        m.add(new String[] {"calib", "Calibração", "Consumo do OBD contra o abastecimento"});
+        m.add(new String[] {"blackbox", "Caixa-preta", "Incidentes e exportação"});
+        if (canBoxEnabled) m.add(new String[] {"canbox", "Caixa CAN", "Um cartão por tipo de quadro, ao vivo"});
+        m.add(new String[] {"elechealth", "Elétrica", "Tensão e bateria, só leitura"});
+        m.add(new String[] {"wheelctl", "Volante", "Botões do volante, só leitura"});
+        m.add(new String[] {PAGE_OBD, "OBD", "Camadas, trava do dono único e exportação"});
+        m.add(new String[] {PAGE_SYSTEM, "Sistema", "Veículo, sinais, alertas, fontes e central"});
+        return m;
+    }
+
+    private static final int CARDS_PER_ROW = 4;
+
+    private static final int PG_MENU = 0, PG_OBD = 1, PG_SYS = 2;
+    private int page = PG_MENU;
+    private View menuPage, obdPage, sysPage;
+    private LinearLayout menuGrid;
+    private boolean menuCanBox;   // estado da chave na última montagem do menu
+    private boolean menuBuilt;
+
     private VehicleInteractiveView top;
     private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg, ownerDiag, raiseDiag;
     private boolean showDefaults;
-    private CalibrationPanel calibPanel;   // C07: painel de calibração vivo (refresh a cada 2 s), embutido no topo do card
-    private long calibMs = Long.MIN_VALUE / 2;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
 
     @Override public String title() { return "Diagnóstico"; }
 
+    private TextView back() {
+        TextView b = ui.button("← Diagnóstico", false, v -> showPage(PG_MENU));
+        b.setMinHeight(ui.dp(48));
+        return b;
+    }
+
     @Override
     protected View build() {
-        LinearLayout root = ui.row();
-        root.setGravity(Gravity.NO_GRAVITY);
-        LinearLayout car = ui.card();
-        car.addView(ui.title("Veículo"));
-        top = new VehicleInteractiveView(ui.ctx(), ui.p);
-        car.addView(top, Ui.vweight(1));
-        root.addView(car, ui.margins(Ui.weight(0.7f), 0, 0, 12, 0));
+        FrameLayout root = new FrameLayout(ui.ctx());
+        menuPage = buildMenu();
+        obdPage = buildObd();
+        sysPage = buildSystem();
+        root.addView(menuPage, Ui.fill());
+        root.addView(obdPage, Ui.fill());
+        root.addView(sysPage, Ui.fill());
+        applyPage();
+        return root;
+    }
 
+    private View buildMenu() {
+        LinearLayout col = ui.col();
+        menuGrid = ui.col();
+        col.addView(menuGrid, ui.matchW());
+        col.addView(ui.title("Atalhos"), ui.margins(ui.matchW(), 0, 14, 0, 6));
+        LinearLayout acts = ui.row();
+        acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
+        acts.addView(ui.button("ROM e serviços", false, v -> host.show("rom")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        acts.addView(ui.button("Raio-X viagem", false, v -> host.show("tripxray")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        acts.addView(ui.button("Bordo (CAN)", false, v -> host.show("bordoraw")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        if (BuildConfig.SIM_PANEL) acts.addView(ui.button("Painel SIMULADO", false, v -> host.show("simpanel")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        col.addView(acts, ui.matchW());
+        LinearLayout report = ui.row();   // C15: atalho Registrar falha (discreto, 48 dp) ao lado da entrada da caixa-preta
+        report.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.wrap());
+        col.addView(report, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        return sv;
+    }
+
+    /** Remonta os cartões conforme a chave da Caixa CAN (lida a cada abertura da tela, não só na construção). */
+    private void rebuildMenu() {
+        boolean canBox = host.prefs().canBoxEnabled();
+        if (menuBuilt && canBox == menuCanBox) return;
+        menuBuilt = true;
+        menuCanBox = canBox;
+        menuGrid.removeAllViews();
+        List<String[]> items = menu(canBox);
+        for (int from = 0; from < items.size(); from += CARDS_PER_ROW) {
+            LinearLayout row = ui.row();
+            for (int k = 0; k < CARDS_PER_ROW; k++) {
+                int at = from + k;
+                View cell = at < items.size() ? menuCard(items.get(at)) : new View(ui.ctx());   // vazio: mantém a largura dos cartões
+                row.addView(cell, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(130), 1f), 0, 0, k == CARDS_PER_ROW - 1 ? 0 : 10, 10));
+            }
+            menuGrid.addView(row, ui.matchW());
+        }
+    }
+
+    private View menuCard(final String[] item) {
+        LinearLayout c = ui.col();
+        c.setBackground(ui.cardBg(ui.p.surface));
+        c.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+        c.setClickable(true);
+        c.setFocusable(true);
+        c.addView(ui.text(item[1], 22, ui.p.text, true));
+        TextView hint = ui.label(item[2]);
+        hint.setTextSize(14);
+        c.addView(hint, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        c.setContentDescription(item[1] + ". " + item[2]);
+        c.setOnClickListener(v -> open(item[0]));
+        return c;
+    }
+
+    private void open(String route) {
+        if (PAGE_OBD.equals(route)) showPage(PG_OBD);
+        else if (PAGE_SYSTEM.equals(route)) showPage(PG_SYS);
+        else host.show(route);
+    }
+
+    private void showPage(int p) {
+        page = p;
+        applyPage();
+        if (p != PG_MENU) refreshNow();
+    }
+
+    private void applyPage() {
+        menuPage.setVisibility(page == PG_MENU ? View.VISIBLE : View.GONE);
+        obdPage.setVisibility(page == PG_OBD ? View.VISIBLE : View.GONE);
+        sysPage.setVisibility(page == PG_SYS ? View.VISIBLE : View.GONE);
+    }
+
+    /** Página OBD: camadas, anel de requisições, trava do dono único, Raise em observação e exportação (ex-card direito do Diagnóstico). */
+    private View buildObd() {
         LinearLayout info = ui.card();
-        calibPanel = new CalibrationPanel(host, ui);
-        info.addView(calibPanel.build());
-        info.addView(ui.title("Sinais (valor · qualidade · origem)"));
-        signals = ui.label("");
-        info.addView(signals, ui.margins(ui.matchW(), 0, 4, 0, 12));
-        info.addView(ui.title("Alertas"));
-        alerts = ui.body("—");
-        info.addView(alerts, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        info.addView(ui.title("Fontes de dados (308 Vehicle API)"));
-        providers = ui.label("");
-        info.addView(providers, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        info.addView(ui.title("OBD-II (camadas · anel de requisições)"));
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(back(), new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)));
+        head.addView(ui.button("Motor (OBD-II)", false, v -> host.show("obd")), ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)), 10, 0, 0, 0));
+        info.addView(head, ui.matchW());
+        info.addView(ui.title("OBD-II (camadas · anel de requisições)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         obdDiag = ui.label("");
         info.addView(obdDiag, ui.margins(ui.matchW(), 0, 6, 0, 6));
         info.addView(ui.title("Trava OBD (dono único · fail-closed)"));
@@ -79,20 +190,32 @@ public final class DiagScreen extends Screen {
         info.addView(oacts, ui.matchW());
         obdMsg = ui.label("");
         info.addView(obdMsg, ui.margins(ui.matchW(), 0, 4, 0, 12));
-        LinearLayout acts = ui.row();
-        acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
-        acts.addView(ui.button("ROM e serviços", false, v -> host.show("rom")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        if (BuildConfig.SIM_PANEL) acts.addView(ui.button("Painel SIMULADO", false, v -> host.show("simpanel")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        info.addView(acts, ui.matchW());
-        LinearLayout acts2 = ui.row();
-        acts2.addView(ui.button("Volante", false, v -> host.show("wheelctl")), Ui.weight(1));
-        acts2.addView(ui.button("Caixa-preta", false, v -> host.show("blackbox")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        acts2.addView(ui.button("Raio-X viagem", false, v -> host.show("tripxray")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        acts2.addView(ui.button("Elétrica", false, v -> host.show("elechealth")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        info.addView(acts2, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        LinearLayout report = ui.row();   // C15: atalho Registrar falha (discreto, 48 dp) ao lado da entrada da caixa-preta
-        report.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.wrap());
-        info.addView(report, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(info);
+        return sv;
+    }
+
+    /** Página Sistema: veículo 2D, sinais, alertas, fontes, CarInfo bruto e Central (o restante do antigo Diagnóstico). */
+    private View buildSystem() {
+        LinearLayout root = ui.row();
+        root.setGravity(Gravity.NO_GRAVITY);
+        LinearLayout car = ui.card();
+        car.addView(back(), new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)));
+        car.addView(ui.title("Veículo"), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        top = new VehicleInteractiveView(ui.ctx(), ui.p);
+        car.addView(top, Ui.vweight(1));
+        root.addView(car, ui.margins(Ui.weight(0.7f), 0, 0, 12, 0));
+
+        LinearLayout info = ui.card();
+        info.addView(ui.title("Sinais (valor · qualidade · origem)"));
+        signals = ui.label("");
+        info.addView(signals, ui.margins(ui.matchW(), 0, 4, 0, 12));
+        info.addView(ui.title("Alertas"));
+        alerts = ui.body("—");
+        info.addView(alerts, ui.margins(ui.matchW(), 0, 6, 0, 12));
+        info.addView(ui.title("Fontes de dados (308 Vehicle API)"));
+        providers = ui.label("");
+        info.addView(providers, ui.margins(ui.matchW(), 0, 6, 0, 12));
         info.addView(ui.title("CarInfo bruto (dado REAL da caixa CAN)"), ui.margins(ui.matchW(), 0, 14, 0, 0));
         LinearLayout dacts = ui.row();
         defaultsBtn = ui.button("Mostrar campos padrão", false, v -> { showDefaults = !showDefaults; refreshDump(); });
@@ -103,7 +226,6 @@ public final class DiagScreen extends Screen {
         });
         dacts.addView(defaultsBtn, Ui.weight(1));
         dacts.addView(logBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        dacts.addView(ui.button("Bordo (CAN)", false, v -> host.show("bordoraw")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         info.addView(dacts, ui.margins(ui.matchW(), 0, 6, 0, 0));
         dump = ui.label("");
         dump.setTextSize(11);
@@ -212,18 +334,29 @@ public final class DiagScreen extends Screen {
         dump.setText(b.toString());
     }
 
-    /** C07: o painel de calibração volta a atualizar no primeiro tick ao (re)abrir a tela. */
-    @Override public void onShow() { calibMs = Long.MIN_VALUE / 2; }
+    /** Ao abrir, volta ao menu e remonta os cartões conforme a chave da Caixa CAN. */
+    @Override public void onShow() {
+        page = PG_MENU;
+        rebuildMenu();
+        applyPage();
+    }
+
+    /** Atualiza a página aberta já na troca (sem esperar o próximo snapshot do 1 Hz). */
+    private void refreshNow() {
+        VehicleSnapshot s = VehicleApi.get().last();
+        if (s != null) onVehicle(s);
+    }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
-        // C07: painel de calibração vivo a cada 2 s (nada abaixo depende deste refresh)
-        long agora = SystemClock.elapsedRealtime();
-        if (agora - calibMs >= CalibrationPanel.REFRESH_MS) { calibMs = agora; calibPanel.refresh(); }
+        if (page == PG_MENU) return;   // menu aberto: nada de dump, memória ou camadas a cada snapshot
+        if (page == PG_OBD) {
+            refreshObd();
+            refreshOwner();
+            refreshRaise();
+            return;
+        }
         refreshDump();
-        refreshObd();
-        refreshOwner();
-        refreshRaise();
         // carroceria (portas/ré/luzes/sensores): snapshot do CAN mesmo com o OBD-II ativo; motor/viagem: modelo único (BoardModel)
         VehicleSnapshot b = VehicleApi.get().bodyOr(s);
         top.setBodyState(VehicleBodyState.fromSnapshot(b));

@@ -230,10 +230,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("radio", new br.os308.shell.screens.RadioScreen(this, ui));         // rádio próprio (ADR-013)
         screens.put("profiles", new br.os308.shell.screens.ProfilesScreen(this, ui));   // perfis de usuário (ADR-013)
         screens.put("bordo", new BordoScreen(this, ui));   // computador de bordo: cartões 2x4, origem por leitura (BoardModel)
-        screens.put("history", new br.os308.shell.screens.HistoryScreen(this, ui));      // histórico de viagens + computador original (Raise)
+        screens.put("history", new br.os308.shell.screens.HistoryScreen(this, ui));      // C34: Viagens (Viagem atual | Lista | Resumo | Gráficos); atende também a rota antiga "tripcost"
         screens.put("tripab", new br.os308.shell.screens.TripAbScreen(this, ui));        // Trip A/B original, somente leitura
         screens.put("charts", new br.os308.shell.screens.ChartsScreen(this, ui));        // gráficos de sensores (últimos 15 min)
-        screens.put("tripcost", new br.os308.shell.screens.TripCostScreen(this, ui));    // Viagens e Custos: totais, gráficos, lista, CSV (UI02)
         screens.put("cmdstatus", new br.os308.shell.screens.CommandStatusScreen(this, ui));    // CMD02: catálogo de comandos e fatos do carro, SOMENTE simulado
         screens.put("maint", new br.os308.shell.screens.MaintenanceScreen(this, ui));
         screens.put("wheelctl", new br.os308.shell.screens.diag.WheelControlScreen(this, ui));    // T09: volante, só leitura
@@ -415,7 +414,6 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (theme.isCockpitV2() && "nav".equals(key)) return null;   // V2/V3: a aba "nav" é o Android Auto; o mapa não acende nenhuma aba
         if (tabItems.containsKey(key)) return key;
         if ("history".equals(key)) return tabItems.containsKey("trip") ? "trip" : null;
-        if ("tripcost".equals(key)) return tabItems.containsKey("history") ? "history" : tabItems.containsKey("trip") ? "trip" : null;
         if ("auto".equals(key)) {
             if (tabItems.containsKey("nav")) return "nav";
             return tabItems.containsKey("home") ? "home" : null;
@@ -455,6 +453,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
      */
     public void show(String key, View anchor) {
         if ("split".equals(key)) key = "nav";   // alias antigo
+        final String route = key;   // rota pedida (a antiga "tripcost" abre a tela Viagens na página dela)
+        key = br.os308.shell.screens.HistoryScreen.routeScreen(key);   // C34: "Viagens e Custos" virou página da tela Viagens; a rota antiga segue valendo
         Screen next = screens.get(key);
         if (next == null) return;
         br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // trocar de tela fecha o menu suspenso aberto
@@ -462,6 +462,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             notices.show("Disponível com o veículo parado", anchor);
             return;
         }
+        if (br.os308.shell.screens.HistoryScreen.isOldRoute(route)) br.os308.shell.screens.HistoryScreen.openFromRoute(route);   // só depois do bloqueio: nada fica pendente
         boolean changed = next != current;
         int dir = current == null ? 0 : Motion.direction(tabIndex(currentKey), tabIndex(key));
         View old = changed && current != null ? current.view() : null;
