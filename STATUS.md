@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Esteira 1.1.0 REV02: ajustes pedidos em C29 e C09
+- `16c951f`: `SqliteTripRepository.deleteClosed` apaga trechos só de viagens com `closed=1` (antes os trechos da viagem em andamento saíam). SQL conferido no sqlite3: viagem aberta mantém os trechos. Teste JVM da cláusula (o projeto não roda SQLite na JVM).
+- `b9833e0`: Desfazer do C09 gravado com trechos=-1 e alvo pela pilha reconstruída do histórico; desfazeres seguidos andam para trás (C→B→A→padrão). Teste novo.
+- Testes: Android unit 2650/0 falhas. BASE congelada movida para `b9833e0`.
+
 ### 2026-12-17 noite — Esteira 1.1.0 REV02: C29 apagar histórico de consumo (FEITO_TESTE)
 - C29 (`6c51194`): seleção na lista (marcadas, antes de uma data, um mês, tudo) com viagens/km/litros antes de confirmar; confirmar segurando 1,5 s só com o carro parado; `deleteClosed` transacional com filtro `closed=1` (viagem em andamento nunca sai); cópia de segurança pré-condição para >1; "Desfazer" por 30 s; opção separada apaga também as cópias. `TripCostScreen` mostra o resultado real (fim do falso "viagem excluída" após 600 ms). Executor `glm-5.3` ×2 em paralelo (dados + telas); revisão, stub androidTest e correções de compilação na sessão principal.
 - Testes: Android unit 2647/0 falhas. `TripPurgeTest` 6 novos: mês com fuso SP×UTC na virada do ano, recusa do dono vira falha, tudo-ou-nada, em andamento/simulada nunca saem, antes-de estrito, versão sobe (telas recarregam sem reabrir).
