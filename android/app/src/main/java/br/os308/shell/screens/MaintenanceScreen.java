@@ -20,6 +20,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
+import br.os308.shell.vehicle.CarDiary;
 import br.os308.shell.vehicle.MaintenancePlan;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
@@ -30,7 +31,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  */
 public final class MaintenanceScreen extends Screen {
     private LinearLayout listBox;
-    private TextView odoTxt, editTitle;
+    private TextView odoTxt, diary, editTitle;   // diary (C24): próximo serviço por km e por data num só olhar
     private EditText lastKm, lastDate, intKm, intMonths;
     private String editing;
     private int shownLevelHash = Integer.MIN_VALUE;
@@ -56,6 +57,9 @@ public final class MaintenanceScreen extends Screen {
         odoTxt = ui.label("");
         odoTxt.setTextSize(13);
         left.addView(odoTxt, ui.margins(ui.matchW(), 0, 2, 0, 6));
+        diary = ui.label("");   // C24: diário — o mais perto do vencimento por km e por data
+        diary.setTextSize(13);
+        left.addView(diary, ui.margins(ui.matchW(), 0, 2, 0, 6));
         listBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(listBox);
@@ -160,9 +164,11 @@ public final class MaintenanceScreen extends Screen {
                 : "Hodômetro (CAN): " + BoardModel.formatDec(odo, 0) + " km");
         if (plan == null) {
             odoTxt.setText("Plano de manutenção indisponível");
+            Ui.setTextIfChanged(diary, "Diário indisponível (armazenamento não iniciado)");
             return;
         }
         List<MaintenancePlan.Status> all = plan.evaluateAll(odo, now);
+        Ui.setTextIfChanged(diary, CarDiary.nextService(all).text());   // C24: sem hodômetro real, nada de data prometida
         StringBuilder sig = new StringBuilder();
         for (MaintenancePlan.Status s : all) sig.append(s.level).append(s.text()).append(s.item.defaults).append(s.item.lastMs);
         int hash = sig.toString().hashCode();

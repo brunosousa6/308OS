@@ -22,9 +22,12 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.CalibrationLedger;
+import br.os308.shell.vehicle.CarDiary;
 import br.os308.shell.vehicle.DailyEconomy;
 import br.os308.shell.vehicle.EcoPolicy;
+import br.os308.shell.vehicle.FuelLog;
 import br.os308.shell.vehicle.MyTrip;
 import br.os308.shell.vehicle.MyTripService;
 import br.os308.shell.vehicle.TripCsv;
@@ -85,6 +88,7 @@ public final class TripCostScreen extends Screen {
 
     private final TextView[] winBtn = new TextView[4], pageBtn = new TextView[4], sortBtn = new TextView[5];
     private TextView realBtn, simBtn, exportBtn, status, simStrip, notes, detTitle;
+    private TextView diary;   // C24: caderno de abastecimentos do mês (preço manual) × mês anterior
     private final TextView[] cardLabel = new TextView[5], cardValue = new TextView[5], cardSub = new TextView[5];
     private final TripCostChart[] charts = new TripCostChart[6];
     private final boolean[] chartHas = new boolean[6];
@@ -287,6 +291,9 @@ public final class TripCostScreen extends Screen {
             row.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
         }
         p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(120)));
+        diary = ui.text("", 15, ui.p.text, false);   // C24: diário do mês, antes das notas do período
+        diary.setLineSpacing(0, 1.15f);
+        p.addView(diary, ui.margins(ui.matchW(), 0, 12, 0, 4));
         notes = ui.text("", 15, ui.p.text, false);
         notes.setLineSpacing(0, 1.15f);
         p.addView(notes, ui.margins(ui.matchW(), 0, 12, 0, 8));
@@ -407,6 +414,7 @@ public final class TripCostScreen extends Screen {
         chartsPanel.setVisibility(page == P_CHARTS ? View.VISIBLE : View.GONE);
         listPanel.setVisibility(page == P_LIST && !det ? View.VISIBLE : View.GONE);
         detailPanel.setVisibility(det ? View.VISIBLE : View.GONE);
+        if (page == P_SUM) bindDiary();   // C24: trocar para o Resumo mostra o mês imediatamente
         applySortUi();
         refreshStatus();
     }
@@ -455,6 +463,7 @@ public final class TripCostScreen extends Screen {
     @Override public void onVehicle(VehicleSnapshot s) { poll(); }
 
     private void poll() {
+        if (page == P_SUM) bindDiary();   // C24: o mês corrente segue o hodômetro real ao vivo (barato: <= 120 lançamentos)
         if (loading) return;
         TripRepository repo = MyTripService.get().repo();
         long nowMs = System.currentTimeMillis();
@@ -517,12 +526,28 @@ public final class TripCostScreen extends Screen {
         layoutCharts();
         Ui.setTextIfChanged(notes, notesText(l));
         bindWeek();
+        bindDiary();   // C24: também no fim da leitura (abrir a tela mostra o mês sem esperar o tick de 1 s)
         rebuildList();
         if (detailId != null) {
             TripCostModel.Row r = find(detailId);
             if (r == null) { detailId = null; applyUi(); } else showDetail(r);
         }
         refreshStatus();
+    }
+
+    /**
+     * C24: caderno de abastecimentos do mês corrente contra o mês anterior. Custo REAL dos preços DIGITADOS (nunca
+     * estimado; o card "Custo por km" acima vem das viagens, este do que foi pago no posto); a janela de km vem dos
+     * hodômetros dos lançamentos, esticada até o hodômetro REAL atual. Simulado não é gravado: não há diário.
+     */
+    private void bindDiary() {
+        if (diary == null) return;
+        if (sim) { Ui.setTextIfChanged(diary, TripCostModel.SIM_EMPTY); return; }
+        FuelLog log = BoardFeed.get().fuelLog();
+        if (log == null) { Ui.setTextIfChanged(diary, "Abastecimentos: armazenamento não iniciado."); return; }
+        long now = System.currentTimeMillis();
+        Ui.setTextIfChanged(diary, CarDiary.month(log.entries(), now, TimeZone.getDefault(),
+                BoardFeed.get().model().odometerKm(now)).text());
     }
 
     private String notesText(Loaded l) {
