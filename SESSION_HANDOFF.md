@@ -1,3 +1,8 @@
+## 2026-12-18 tarde — C20, C19, C42, C40 FEITO_TESTE (LER PRIMEIRO)
+- Commits ca72ba5 (C20), 26c26db (C19), dd74ea1 (C42+C40); BASE congelada → dd74ea1. Executor OpenCode `glm-5.3` via `cards/run_oc.ps1 -PromptFile`.
+- Próximo offline: cartão de staging 1.1 (`stage_110.py`), depois C27. C21 e C30 dependem da central. Onda 2/C22/C26/C38/C41 aguardam decisões D1–D6.
+- Cuidado: matar o cliente `opencode run` não para a sessão no `opencode serve` (o C25 fez commit+push sozinho).
+
 ## 2026-12-18 — C25 FEITO_TESTE: pipeline e app conhecem a ROM 7.1-1.1.0-conectada
 - Nome novo `ro.308os.rom=7.1-1.1.0-conectada` (perfil "1.1", pasta USB `ROM_110_CONECTADA`, versão 1.1.0). App: `RomFeatures.NATIVE110_ROM`/`isNativeGocRom` + flags da imagem em `rom/overlay110/conectada/308os_rom_features.json` (mesmas features da 1.0, só o rótulo).
 - Receita 1.1 = receita 1.0 + APK novo: `rom/make_recipe_110.py` (importa `make_recipe_100`, muda só identificação/flags), `rom/build_110.sh` → `build_09.sh --profile 1.1`. Nenhum binário muda (op gocsdk de 30 bytes herdada da 1.0). 3 arquivos fora da lista do cartão, declarados: `nativeexp_approval.LABELS` (check_images/provenance), case 1.1 do `build_09.sh`, overlay110.

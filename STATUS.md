@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Esteira 1.1.0 REV02: C20, C19, C42 e C40 (FEITO_TESTE) · OpenCode glm-5.3
+- C20 (`ca72ba5`): `onNavigationTrip` ao fim do AIDL v8 (versão mantida); `LaneStripView` com até 8 faixas e a recomendada marcada; chegada e distância total na linha de cima; faixas só abaixo de 1 km; sem dado do telefone nada aparece; trocar de manobra limpa na hora.
+- C19 (`26c26db`): `CallCardModel`/`CallCard` com fusão AA × Bluetooth em uma só chamada; prioridade ré > chamada > mensagem > viagem; atender/recusar só com o Bluetooth confirmando, senão "atenda no Android Auto". Correção na revisão: aviso duplo à Home em `onCallState` (`sendCall()` agora diz se já notificou) e teste de tipo do `CallCardModelTest` alinhado à regra "Bluetooth confirmado decide o tipo".
+- C42 (`dd74ea1`): `PanelClockCheck` (relógio injetado; diferença > 1 min avisa; data anterior a 2024 nunca é "certa"). Sem fonte de hora confiável no app hoje, o resultado fica "não verificado". O 0xA6 ao vivo não chega (tag `nwdapp_UartCommunication` fora do filtro do `NwdTripLog`).
+- C40 (`dd74ea1`): `CanLearnSession` (roteiro 10 s/mudança/10 s/desfaz, 3 repetições, candidato só nas 3 e nos dois sentidos; nada é enviado) + `docs/research/RAISE_COMANDOS_APRENDIDOS.md`. Pendente: decompilar o `CanAllInOne` v26 (`peugeot.raise`) e o roteiro de campo F21.
+- Incidente: o agente do C25 ficou preso esperando o WSL; matar o cliente não parou a sessão no `opencode serve`, que depois fez commit e push sozinho (`d4581fc`, `427e249`; conteúdo conferido e testado). Lição: lançar um cartão por chamada do `run_oc.ps1` e, se travar, encerrar a sessão no serve, não só o cliente.
+- Testes: app unit 2746/0, aaengine unit 124/0, Python ROM 1.1 16/16 + regressão 1.0/0.9 120/0. BASE congelada → `dd74ea1`.
+- Próximos offline: C21 (exige medir 30 min de projeção na central), C30 (central/emulador), cartão de staging 1.1 (`stage_110.py`) antes do C27/C28. Bloqueados por decisão do Bruno: onda 2 (C10 + D1), C22 (D3), C26 (D4), C38 (C37 + D5), C41 (D6).
+
 ### 2026-12-18 — Esteira 1.1.0 REV02: C25 app e pipeline reconhecem a ROM 1.1 (FEITO_TESTE)
 - `d4581fc`: nome novo `7.1-1.1.0-conectada` (perfil "1.1" na guarda, pasta USB `ROM_110_CONECTADA`). App: `RomFeatures.NATIVE110_ROM` em `isNativeGocRom` + teste JVM `RomFeatures110Test` (não rodou: gradle é proibido no cartão; roda no próximo marco/APK).
 - Pipeline 1.1 = camada fina sobre a 1.0: `rom/make_recipe_110.py` (receita 1.0 + APK novo; muda só identificação e flags), `rom/build_110.sh` (→ `build_09.sh --profile 1.1`), overlay `rom/overlay110/conectada` (flags `rom=7.1-1.1.0-conectada`). Nenhum binário de sistema muda: a op gocsdk de 30 bytes é a MESMA da 1.0 (aceite G6: diferença 1.0→1.1 restrita a APK, identificação e recursos).
