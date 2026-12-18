@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Chaves em Ajustes para C36 e C39 (desligadas de fábrica)
+- `d77bac4`: `Prefs.tankEnabled()`/`canBoxEnabled()` (padrão false); Ajustes com "Tanque calculado" e "Caixa CAN (somente leitura)". Desligado: Painel como na 1.0 (tile viagem de volta, sem cartão Tanque nem pergunta); aba Caixa CAN só com aviso e sem alimentar o `RaiseFrameBook`. Executor `glm-5.3`.
+- Testes: Android unit 2676/0 falhas.
+
 ### 2026-12-18 — Esteira 1.1.0 REV02: C36 tanque calculado e C39 Caixa CAN (FEITO_TESTE)
 - C36 (`dcf61d6`): `TankEstimator` de referência; consumo pela diferença do contador com o fator C09, persistido com o contador (reinício não perde nem conta duas vezes); simulado não gasta tanque; "Enchi"/"Coloquei X litros" num toque; "Você abasteceu?" com autonomia +50 km parado (só com o Painel aberto); cartão Tanque com faixa e "calculado". O tile "viagem" saiu do Painel (continua na Home).
 - C39 (`aa665ad`): `RaiseFrameBook` + tela Caixa CAN (aba no grupo Carro, antes de Mais); catálogo decodificado/nomeado, desconhecido em hex, soma errada contada e nunca exibida; só leitura. Ao vivo o leitor entrega só 0x33–0x35; os demais tipos só aparecem em captura/replay.
