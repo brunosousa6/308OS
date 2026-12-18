@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — APK da onda 1: 1.1.0-onda1 (vc104) pronto para instalar
+- `backups/apk/104_launcher_22db2185aa8c.apk` (flavor launcher, debug), SHA-256 `22db2185aa8c…6c037e29`, assinatura `7b38b249…eb681` = vc103. Contém C03, C04, C06–C09, C29 e os ajustes de 18/12.
+- Não instalado. Roteiro: guardar o APK atual e exportar preferências/viagens; `scripts/14_deploy_apk.ps1`; um trajeto com tudo desligado (F15); depois ligar uma função por vez. Volta: reinstalar o vc103 (`103_launcher_d74d5edf9e0c.apk`) ou desinstalar a atualização (o vc103 continua em /system).
+
 ### 2026-12-18 — Esteira 1.1.0 REV02: ajustes pedidos em C29 e C09
 - `16c951f`: `SqliteTripRepository.deleteClosed` apaga trechos só de viagens com `closed=1` (antes os trechos da viagem em andamento saíam). SQL conferido no sqlite3: viagem aberta mantém os trechos. Teste JVM da cláusula (o projeto não roda SQLite na JVM).
 - `b9833e0`: Desfazer do C09 gravado com trechos=-1 e alvo pela pilha reconstruída do histórico; desfazeres seguidos andam para trás (C→B→A→padrão). Teste novo.

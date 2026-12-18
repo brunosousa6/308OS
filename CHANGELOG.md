@@ -4,6 +4,13 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda1] — 2026-12-18 · versionCode 104
+APK `backups/apk/104_launcher_22db2185aa8c.apk`, SHA-256 `22db2185aa8c237fc1393a8737b5273c54ed9e8babffb92ff7d2f1aa6c037e29`, assinatura debug local `7b38b249…eb681` (a mesma do vc103). Instalar sobre a ROM 1.0 pelo `scripts/14_deploy_apk.ps1`.
+- **Volume inteligente** (C04): não sobe sozinho ao recriar a tela; desligar devolve à base; ajuste manual vence. Continua desligado de fábrica.
+- **Calibração** (C06–C09): Calibração e Caixa-preta em Carro > Mais; painel ao vivo com o motivo de cada "—"; janelas gravadas entre partidas; Aplicar (só parado) e Desfazer, com desfazeres seguidos andando para trás.
+- **Histórico de consumo** (C29): apagar marcadas, por período ou tudo, com cópia e Desfazer por 30 s; a viagem em andamento e os trechos dela nunca saem.
+- **CI** (C03): testes de ROM rodam no GitHub Actions.
+
 ### Frontend offline (2026-12-08, sem versão nova)
 - **Alvos de toque:** todos ≥48 dp em 1024×600; os controles de favoritos do Rádio passaram a 56 dp.
 - **Corrigido:**
