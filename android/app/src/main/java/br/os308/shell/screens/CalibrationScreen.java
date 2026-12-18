@@ -79,16 +79,16 @@ public final class CalibrationScreen extends Screen {
         TripCalibrationMath.Result r = BoardFeed.get().model().tripCalibration();
         boolean candidato = r != null && r.status == TripCalibrationMath.Status.CANDIDATO;
         boolean parado = carroParado();
-        int version = CalibrationLedger.version(host.prefs());
         Ui.setTextIfChanged(applyButton, candidato ? "Aplicar fator " + f3(r.factor) : "Aplicar fator");
         applyButton.setEnabled(candidato && parado);
         Ui.setTextIfChanged(applyLine, (!candidato ? "Aplicar: — · aguardando " + CalibrationPanel.Model.JANELAS_NECESSARIAS
                 + " janelas válidas" : parado ? "Aplicar: pronto, carro parado" : "Aplicar: — · pare o carro para aplicar")
                 + " (o fator novo vale para as estimativas futuras)");
-        Double anterior = version == 0 ? null : CalibrationLedger.previousFactor(host.prefs());
-        Ui.setTextIfChanged(undoButton, version == 0 ? "Desfazer (nada aplicado)"
+        boolean podeDesfazer = CalibrationLedger.canUndo(host.prefs());
+        Double anterior = podeDesfazer ? CalibrationLedger.previousFactor(host.prefs()) : null;
+        Ui.setTextIfChanged(undoButton, !podeDesfazer ? "Desfazer (nada a desfazer)"
                 : "Desfazer (volta a " + f3(anterior == null ? 1.0 : anterior) + ")");
-        undoButton.setEnabled(version > 0);
+        undoButton.setEnabled(podeDesfazer);
     }
 
     /** Carro parado de verdade: velocidade REAL ao vivo (não simulada) em zero; sem leitura, não está parado. */
@@ -124,8 +124,7 @@ public final class CalibrationScreen extends Screen {
 
     /** Desfazer volta ao fator da versão anterior e registra nova versão (o histórico é acrescentado, nunca reescrito). */
     private void confirmUndo() {
-        int version = CalibrationLedger.version(host.prefs());
-        if (version == 0) return;
+        if (!CalibrationLedger.canUndo(host.prefs())) return;
         Double anterior = CalibrationLedger.previousFactor(host.prefs());
         new AlertDialog.Builder(host).setTitle("Desfazer calibração")
                 .setMessage("Fator atual: " + f3(BoardFeed.veFactor(host.prefs()))
@@ -137,7 +136,7 @@ public final class CalibrationScreen extends Screen {
     }
 
     private void doUndo(Double anterior) {
-        int versao = BoardFeed.get().applyVeFactor(host.prefs(), anterior, 0);
+        int versao = BoardFeed.get().applyVeFactor(host.prefs(), anterior, CalibrationLedger.UNDO);
         Toast.makeText(host, versao > 0 ? "Voltado ao fator anterior: versão " + versao : "Não foi possível desfazer",
                 Toast.LENGTH_LONG).show();
         panel.refresh();

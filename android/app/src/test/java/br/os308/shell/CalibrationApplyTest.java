@@ -130,4 +130,30 @@ public class CalibrationApplyTest {
         assertEquals(0, CalibrationLedger.entries(p).get(0).intervals);
         assertEquals(1.04, BoardFeed.veFactor(p), EPS);
     }
+
+    /** Desfazeres seguidos andam para trás (C→B→A→padrão), não alternam entre os dois últimos. */
+    @Test
+    public void desfazeresSeguidosVoltamAoFatorAnteriorAoAplicado() {
+        MapStore p = new MapStore();
+        BoardFeed.get().applyVeFactor(p, 1.02, 3);   // A
+        BoardFeed.get().applyVeFactor(p, 1.05, 3);   // B
+        BoardFeed.get().applyVeFactor(p, 1.08, 3);   // C
+        double[] esperado = {1.05, 1.02, 1.0};
+        for (double alvo : esperado) {
+            assertTrue(CalibrationLedger.canUndo(p));
+            Double anterior = CalibrationLedger.previousFactor(p);
+            assertEquals(alvo, anterior == null ? 1.0 : anterior, EPS);
+            assertTrue(BoardFeed.get().applyVeFactor(p, anterior, CalibrationLedger.UNDO) > 0);
+            assertEquals(alvo, BoardFeed.veFactor(p), EPS);
+        }
+        assertTrue(!CalibrationLedger.canUndo(p));   // tudo desfeito: nada mais a desfazer
+        List<CalibrationLedger.Entry> es = CalibrationLedger.entries(p);
+        assertEquals(6, es.size());
+        assertTrue(es.get(5).undo);
+        assertEquals(0, es.get(5).intervals);
+
+        // aplicar depois de desfazer volta a empilhar
+        BoardFeed.get().applyVeFactor(p, 1.04, 3);
+        assertEquals(1.0, CalibrationLedger.previousFactor(p) == null ? 1.0 : CalibrationLedger.previousFactor(p), EPS);
+    }
 }

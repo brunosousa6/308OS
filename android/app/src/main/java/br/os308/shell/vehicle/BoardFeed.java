@@ -172,7 +172,7 @@ public final class BoardFeed {
      * UMA operação (C09) grava o histórico E o fator usado no cálculo ({@code ve_factor}): se a gravação do fator
      * falhar no meio, a entrada nova do histórico é desfeita — os dois nunca ficam divergentes. Só grava fator
      * válido dentro da faixa do perfil (o cálculo jamais usaria outro valor); null = volta ao padrão 1,0.
-     * {@code intervals} = janelas/trechos válidos que originaram o fator (0 = desfazer ou volta manual, sem trechos).
+     * {@code intervals} = janelas/trechos válidos que originaram o fator (0 = volta manual, sem trechos; {@link CalibrationLedger#UNDO} = desfazer).
      * @return versão nova registrada (&gt;0) ou 0 se recusado ou falhou.
      */
     public synchronized int applyVeFactor(br.os308.shell.core.KeyValueStore.Writable p, Double factor, int intervals) {
