@@ -188,6 +188,14 @@ public final class AndroidAaEngine implements EmbeddedAaProjection.Engine {
             @Override public void onPhoneStatus(int state, int seconds, String name, String number, String photoPath) {
                 main.post(() -> { if (gen.accepts(g)) PhoneStatus.store(state, seconds, name, number, photoPath); });
             }
+            /**
+             * v8 (C20): viagem (chegada/distância total) e faixas da manobra corrente. Chega logo após o onNavigationRich do
+             * mesmo snapshot (mesma fila Binder/main): o EmbeddedAaProjection amarra as faixas à manobra que acabou de
+             * chegar. Sem log: muda a ~1 Hz e não há nada de valor nele (números de viagem, nenhum dado pessoal).
+             */
+            @Override public void onNavigationTrip(String etaText, int totalDistanceMeters, int[] lanes) {
+                post(g, t -> t.onEngineNavigationTrip(etaText, totalDistanceMeters, lanes));
+            }
         };
     }
 

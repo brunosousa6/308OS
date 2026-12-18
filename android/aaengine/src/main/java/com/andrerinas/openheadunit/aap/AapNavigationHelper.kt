@@ -65,7 +65,9 @@ class AapNavigationHelper(
         val totalDistanceMeters: Int?,
         val totalTimeSeconds: Long?,
         val estimatedArrival: String?,
-        val laneGuidance: String?
+        val laneGuidance: String?,
+        /** C20: faixas da manobra corrente como códigos compactos (<= 8; 4 bits baixos = direção 0..9; bit 16 = recomendada). */
+        val laneCodes: IntArray
     )
 
     fun nowElapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()
@@ -140,6 +142,11 @@ class AapNavigationHelper(
         val code = NavRichEvent.maneuverCode(icon)
         val exit = if (code == br.os308.aaengine.EngineState.NAV_ROUNDABOUT) prepared.turnNumber?.coerceAtLeast(0) ?: 0 else 0
         br.os308.aaengine.AaHost.dispatch { onNavigationRich(action, distance, prepared.road, code, status, exit) }
+        // C20: chegada, distância total e faixas do MESMO snapshot, logo após a manobra tipada — mesma thread do leitor,
+        // mesma fila Binder: o Shell recebe na ordem e amarra as faixas à manobra que acabou de chegar.
+        br.os308.aaengine.AaHost.dispatch {
+            onNavigationTrip(arrivalText(prepared), prepared.totalDistanceMeters ?: -1, prepared.laneCodes)
+        }
     }
 
     fun showNotificationForSnapshot(snapshot: NavigationSnapshot, distanceMeters: Int?) {
@@ -229,6 +236,7 @@ class AapNavigationHelper(
             ?.estimatedTimeAtArrival
             ?.takeIf { it.isNotBlank() }
         val laneGuidance = state?.stepsList?.firstOrNull()?.let(::buildLaneGuidance)
+        val laneCodes = buildLaneCodes(state?.stepsList?.firstOrNull())
 
         return FullNavigationMessage(
             distanceMeters = distanceMeters,
@@ -244,7 +252,8 @@ class AapNavigationHelper(
             totalDistanceMeters = totalDistanceMeters,
             totalTimeSeconds = totalTimeSeconds,
             estimatedArrival = estimatedArrival,
-            laneGuidance = laneGuidance
+            laneGuidance = laneGuidance,
+            laneCodes = laneCodes
         )
     }
 
@@ -312,6 +321,45 @@ class AapNavigationHelper(
         }
         if (lanes.isEmpty()) return null
         return context.getString(R.string.night_overlay_lanes, lanes.joinToString(" | "))
+    }
+
+    /**
+     * C20: hora de chegada para o Shell. Primeiro a string que o telefone mandou; senão a derivada do tempo total (dado do
+     * próprio telefone, mesma regra do [buildEtaSummary]); "" quando nenhum dos dois existe — o Shell nunca deduz.
+     */
+    private fun arrivalText(prepared: FullNavigationMessage): String {
+        prepared.estimatedArrival?.let { return it }
+        return prepared.totalTimeSeconds?.let {
+            DateFormat.getTimeFormat(context).format(Date(System.currentTimeMillis() + it * 1000L))
+        } ?: ""
+    }
+
+    /**
+     * C20: faixas da manobra corrente como códigos compactos para o AIDL (onNavigationTrip), na ordem física da via —
+     * faixa sem direção vira 0 (neutra), nunca uma direção inventada, e NÃO sai da lista: posição física é informação.
+     * Máximo [MAX_TRIP_LANES]; o bit [LANE_RECOMMENDED_BIT] marca a faixa que o telefone destacou.
+     */
+    private fun buildLaneCodes(step: NavigationStatus.NavigationStep?): IntArray {
+        if (step == null || step.lanesCount == 0) return IntArray(0)
+        val lanes = step.lanesList
+        val out = IntArray(minOf(lanes.size, MAX_TRIP_LANES))
+        for (i in out.indices) {
+            val direction = lanes[i].laneDirectionsList.firstOrNull()
+            val shape = when (direction?.shape) {
+                NavigationStatus.NavigationLane.LaneDirection.Shape.STRAIGHT -> 1
+                NavigationStatus.NavigationLane.LaneDirection.Shape.SLIGHT_LEFT -> 2
+                NavigationStatus.NavigationLane.LaneDirection.Shape.SLIGHT_RIGHT -> 3
+                NavigationStatus.NavigationLane.LaneDirection.Shape.NORMAL_LEFT -> 4
+                NavigationStatus.NavigationLane.LaneDirection.Shape.NORMAL_RIGHT -> 5
+                NavigationStatus.NavigationLane.LaneDirection.Shape.SHARP_LEFT -> 6
+                NavigationStatus.NavigationLane.LaneDirection.Shape.SHARP_RIGHT -> 7
+                NavigationStatus.NavigationLane.LaneDirection.Shape.U_TURN_LEFT -> 8
+                NavigationStatus.NavigationLane.LaneDirection.Shape.U_TURN_RIGHT -> 9
+                else -> 0   // UNKNOWN ou faixa sem direção: neutra
+            }
+            out[i] = shape or (if (direction != null && direction.isHighlighted) LANE_RECOMMENDED_BIT else 0)
+        }
+        return out
     }
 
     /** Original: Notification com PendingIntent para a AapProjectionActivity. Aqui: só repassa ao listener do serviço :aa. */
@@ -667,5 +715,9 @@ class AapNavigationHelper(
         fun createNotificationChannel(context: Context) {
         }
 
+        /** C20: teto de faixas por via no contrato onNavigationTrip (o Shell espelha em NavigationUiPolicy.LaneStripModel). */
+        private const val MAX_TRIP_LANES = 8
+        /** C20: bit que marca a faixa recomendada no código compacto (direção ocupa só os 4 bits baixos). */
+        private const val LANE_RECOMMENDED_BIT = 0x10
     }
 }

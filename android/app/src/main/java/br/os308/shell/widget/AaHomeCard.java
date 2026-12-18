@@ -60,8 +60,9 @@ public final class AaHomeCard {
     private final Ui ui;
     private final Actions actions;
     private final Root view;
-    private final TextView stateTv, nav, titleTv, subTv, noticeLine, elapsed, total, simChip;
-    private final LinearLayout content, navRow, playerGroup, idleGroup, progressRow;
+    private final TextView stateTv, nav, tripTv, titleTv, subTv, noticeLine, elapsed, total, simChip;
+    private final LinearLayout content, navRow, tripRow, playerGroup, idleGroup, progressRow;
+    private final LaneStripView laneStrip;
     private final CoverView cover;
     private final Bar bar;
     private final ImageView playBtn, prevBtn, nextBtn, splitBtn, expandBtn;
@@ -76,7 +77,9 @@ public final class AaHomeCard {
     private EmbeddedAaProjection emb;
     private AaMediaUi demo;                 // build eval: faixa SIMULADA do menu de demonstração (sempre simulated)
     private AaMediaUi last;
-    private String lastNav = "", notice;
+    private String lastNav = "", lastTrip = "", notice;
+    private br.os308.shell.navigation.NavigationUiPolicy.LaneStripModel lastLanes =
+            br.os308.shell.navigation.NavigationUiPolicy.LaneStripModel.HIDDEN;
     private boolean liveShown, foreground = true, shownPlaying, ticking, bucketKnown, idleNow = true;
     private int bucket;
     private int shownSec = Integer.MIN_VALUE, shownTotal = Integer.MIN_VALUE;
@@ -129,6 +132,15 @@ public final class AaHomeCard {
         head.addView(stateTv, ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f), 8, 0, 0, 0));
         view.addView(head, ui.matchW());
 
+        // C20: linha de cima da navegação — chegada e distância total da viagem (só com dado do telefone; nada deduzido)
+        tripRow = ui.row();
+        tripTv = ui.text("", 15, ui.p.accent, true);
+        tripTv.setSingleLine(true);
+        tripTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tripRow.addView(tripTv, Ui.weight(1));
+        tripRow.setVisibility(View.GONE);
+        view.addView(tripRow, ui.margins(ui.matchW(), 0, 4, 0, 0));
+
         navRow = ui.row();
         nav = ui.text("", 15, ui.p.accent, true);
         nav.setSingleLine(true);
@@ -136,6 +148,11 @@ public final class AaHomeCard {
         navRow.addView(nav, Ui.weight(1));
         navRow.setVisibility(View.GONE);
         view.addView(navRow, ui.margins(ui.matchW(), 0, 4, 0, 0));
+
+        // C20: faixas da manobra corrente (a política só libera abaixo de 1 km e com faixas do telefone)
+        laneStrip = new LaneStripView(ui.ctx(), ui.p);
+        laneStrip.setVisibility(View.GONE);
+        view.addView(laneStrip, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(30)), 0, 4, 0, 0));
 
         content = ui.col();
         content.setGravity(Gravity.CENTER_VERTICAL);
@@ -281,8 +298,19 @@ public final class AaHomeCard {
         Ui.setTextIfChanged(noticeLine, reason);
         setVisible(noticeLine, showNotice);
         // linha vinda da orientação tipada (mesma política do palco); no V3 fica escondida porque o palco já mostra
-        String n = navLineOn && liveShown && demo == null && !sourceShown && emb != null ? navLine(emb.navigationUi()) : "";
+        br.os308.shell.navigation.NavigationUiPolicy.Model nm =
+                liveShown && demo == null && !sourceShown && emb != null ? emb.navigationUi() : null;
+        String n = navLineOn && nm != null ? navLine(nm) : "";
         if (!n.equals(lastNav)) { lastNav = n; nav.setText(n); setVisible(navRow, !n.isEmpty()); }
+        // C20: chegada/distância total na linha de cima e faixas abaixo — a política oculta sem dado do telefone,
+        // longe do giro (> 1 km) ou com a manobra trocada; nenhum valor é deduzido aqui
+        String trip = nm != null ? nm.tripText : "";
+        if (!trip.equals(lastTrip)) { lastTrip = trip; tripTv.setText(trip); }
+        setVisible(tripRow, !trip.isEmpty());
+        br.os308.shell.navigation.NavigationUiPolicy.LaneStripModel lanes =
+                nm != null ? nm.lanes : br.os308.shell.navigation.NavigationUiPolicy.LaneStripModel.HIDDEN;
+        if (!lanes.equals(lastLanes)) { lastLanes = lanes; laneStrip.setModel(lanes); }
+        setVisible(laneStrip, lanes.visible());
     }
 
     /** Desenha [m]. Público para a Home V3/testes visuais; o estado real chega por {@link #refresh(String)}. */
@@ -384,6 +412,11 @@ public final class AaHomeCard {
         setVisible(noticeLine, false);
         setVisible(navRow, false);
         lastNav = "";
+        // C20: no modo fonte não há navegação do AA na tela
+        setVisible(tripRow, false);
+        setVisible(laneStrip, false);
+        lastTrip = "";
+        lastLanes = br.os308.shell.navigation.NavigationUiPolicy.LaneStripModel.HIDDEN;
         boolean aaLive = liveShown;   // com sessão do AA viva em segundo plano os atalhos Dividir/Abrir continuam à mão
         setVisible(splitBtn, aaLive);
         setVisible(expandBtn, aaLive);

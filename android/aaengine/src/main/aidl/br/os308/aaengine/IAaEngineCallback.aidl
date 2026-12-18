@@ -46,4 +46,16 @@ oneway interface IAaEngineCallback {
      * interface, depois de onWheelEventResult. Ainda sem UI: o Shell guarda um snapshot para o C19.
      */
     void onPhoneStatus(int state, int seconds, String name, String number, String photoPath);
+
+    /**
+     * v8 (C20): viagem e faixas da manobra corrente, do MESMO snapshot decodificado do onNavigationRich (chega logo depois,
+     * na mesma ordem). etaText = hora de chegada formatada pelo :aa (a que o telefone mandou, ou a derivada do tempo total;
+     * "" = o telefone não informou); totalDistanceMeters = distância total restante (-1 = desconhecida). lanes = códigos
+     * compactos, no máximo 8, na ordem física da via; 4 bits baixos = direção (0 desconhecida, 1 frente, 2 levemente à
+     * esquerda, 3 levemente à direita, 4 esquerda, 5 direita, 6 fechada à esquerda, 7 fechada à direita, 8 retorno à
+     * esquerda, 9 retorno à direita); o bit 16 marca a faixa recomendada (highlighted). Vazio = o telefone não mandou
+     * faixas. Sem radar/câmera: o protocolo não tem esse evento. Método ao FIM da interface, depois de onPhoneStatus
+     * (códigos dos métodos anteriores intactos; versão 8 do C18 mantida).
+     */
+    void onNavigationTrip(String etaText, int totalDistanceMeters, in int[] lanes);
 }

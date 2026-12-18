@@ -120,6 +120,10 @@ class AaEngineService : Service(), UsbReceiver.Listener {
         override fun onKillOnDisconnectRequested(userExit: Boolean) { if (userExit) desired = false }
         // C18 (canal PhoneStatus): só agenda na fila própria; gravação e broadcast nunca na thread do leitor do motor.
         override fun onPhoneStatus(call: AaPhoneStatus.Call?) = queuePhone(Runnable { publishPhoneStatus(call) })
+        // C20: chegada/distância total e faixas já vêm compactados do helper (números e textos curtos): repasso direto,
+        // sem fila nem I/O — diferente da foto da chamada, aqui não há arquivo para gravar.
+        override fun onNavigationTrip(etaText: String, totalDistanceMeters: Int, lanes: IntArray) =
+            broadcast { it.onNavigationTrip(etaText, totalDistanceMeters, lanes) }
     }
 
     private val binder = object : IAaEngine.Stub() {

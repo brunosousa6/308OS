@@ -42,6 +42,14 @@ interface AaSessionListener {
      * da thread do leitor do motor: não bloquear nem gravar aqui (nome, número e foto nunca vão para log).
      */
     fun onPhoneStatus(call: AaPhoneStatus.Call?) {}
+
+    /**
+     * C20: viagem e faixas da manobra corrente, do MESMO snapshot do [onNavigationRich] (chega logo depois, na mesma
+     * ordem). [etaText] = hora de chegada formatada ("" = o telefone não informou); [totalDistanceMeters] = -1 quando
+     * desconhecida; [lanes] = códigos compactos (<= 8, ordem física da via; 4 bits baixos = direção 0..9; bit 16 =
+     * recomendada; vazio = sem faixas). Pode vir da thread do leitor do motor: não bloquear nem gravar aqui.
+     */
+    fun onNavigationTrip(etaText: String, totalDistanceMeters: Int, lanes: IntArray) {}
 }
 
 /** Ponto único de registro do [AaSessionListener] no processo :aa. */

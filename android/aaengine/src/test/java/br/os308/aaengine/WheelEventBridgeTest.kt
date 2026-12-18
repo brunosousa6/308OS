@@ -86,8 +86,9 @@ class WheelEventBridgeTest {
         val oldCb = listOf("onState", "onSuspended", "onProjectionRequested", "onHomeRequested", "onNavigation", "onNavigationEnded",
             "onMedia", "onAlbumArt", "onNavigationRich")
         assertEquals(oldCb, cb.take(oldCb.size))
-        // C18: onPhoneStatus EXATAMENTE ao fim, depois de onWheelEventResult (códigos dos métodos antigos intactos).
-        assertTrue(cb.drop(oldCb.size) == listOf("onWheelEventResult", "onPhoneStatus"))
+        // C18: onPhoneStatus depois de onWheelEventResult; C20: onNavigationTrip DEPOIS de onPhoneStatus, ao fim
+        // (versão 8 mantida; códigos dos métodos anteriores intactos).
+        assertTrue(cb.drop(oldCb.size) == listOf("onWheelEventResult", "onPhoneStatus", "onNavigationTrip"))
     }
 
     private fun methods(path: String): List<String> {
