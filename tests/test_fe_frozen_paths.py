@@ -21,7 +21,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-17 (esteira 1.1.0 REV02): C08/C09 gravam janelas e aplicam o fator VE em BoardFeed (40d3882, 85dae31).
 # movida em 2026-12-17 (esteira 1.1.0 REV02): C29 apaga histórico em TripRepository/Memory/OwnerGuarded (6c51194).
 # movida em 2026-12-18: ajustes C29 (trechos só de viagens fechadas, 16c951f) e C09 (pilha do Desfazer, b9833e0).
-BASE = "b9833e0"
+# movida em 2026-12-18: APK 1.1.0-onda1 vc104 (08c871e) + C36 tanque em BoardFeed (dcf61d6) + C39 (aa665ad).
+BASE = "aa665ad"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]

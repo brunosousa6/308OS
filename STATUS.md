@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Esteira 1.1.0 REV02: C36 tanque calculado e C39 Caixa CAN (FEITO_TESTE)
+- C36 (`dcf61d6`): `TankEstimator` de referência; consumo pela diferença do contador com o fator C09, persistido com o contador (reinício não perde nem conta duas vezes); simulado não gasta tanque; "Enchi"/"Coloquei X litros" num toque; "Você abasteceu?" com autonomia +50 km parado (só com o Painel aberto); cartão Tanque com faixa e "calculado". O tile "viagem" saiu do Painel (continua na Home).
+- C39 (`aa665ad`): `RaiseFrameBook` + tela Caixa CAN (aba no grupo Carro, antes de Mais); catálogo decodificado/nomeado, desconhecido em hex, soma errada contada e nunca exibida; só leitura. Ao vivo o leitor entrega só 0x33–0x35; os demais tipos só aparecem em captura/replay.
+- Testes: Android unit 2672/0 falhas (índice de Mais 3→4 e lista da ponte de observação ajustados). BASE congelada → `aa665ad` (o bump do vc104 também tocava `version.properties`).
+- Falta: chave em Ajustes, desligada de fábrica, para as duas funções (contrato 02); campos F20/F21; conferência visual com `UX/5_caixa_can.png` e `UX/6_tanque.png`.
+
 ### 2026-12-18 — APK da onda 1: 1.1.0-onda1 (vc104) pronto para instalar
 - `backups/apk/104_launcher_22db2185aa8c.apk` (flavor launcher, debug), SHA-256 `22db2185aa8c…6c037e29`, assinatura `7b38b249…eb681` = vc103. Contém C03, C04, C06–C09, C29 e os ajustes de 18/12.
 - Não instalado. Roteiro: guardar o APK atual e exportar preferências/viagens; `scripts/14_deploy_apk.ps1`; um trajeto com tudo desligado (F15); depois ligar uma função por vez. Volta: reinstalar o vc103 (`103_launcher_d74d5edf9e0c.apk`) ou desinstalar a atualização (o vc103 continua em /system).
