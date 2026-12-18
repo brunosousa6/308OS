@@ -1,3 +1,8 @@
+## 2026-12-18 fim da tarde — onda 5 feita, APK vc105 onda 2 + LAB (LER PRIMEIRO)
+- C30 PARCIAL, C31–C35 FEITO_TESTE (campo F18). APKs não instalados: `backups/apk/105_launcher_04a29ec5ec1b.apk` e `105_launcher_LAB_phonestatus_270d62315cbe.apk`.
+- C44 BLOQUEADO: quando o Bruno disser "estou no carro", conduzir a coleta somente leitura do card C44.
+- Cota semanal do OpenCode Go esgotada (18/12): usar agentes Claude Sonnet ou modelo grátis do OpenCode até renovar.
+
 ## 2026-12-18 tarde — C20, C19, C42, C40 FEITO_TESTE (LER PRIMEIRO)
 - Commits ca72ba5 (C20), 26c26db (C19), dd74ea1 (C42+C40); BASE congelada → dd74ea1. Executor OpenCode `glm-5.3` via `cards/run_oc.ps1 -PromptFile`.
 - Próximo offline: cartão de staging 1.1 (`stage_110.py`), depois C27. C21 e C30 dependem da central. Onda 2/C22/C26/C38/C41 aguardam decisões D1–D6.

@@ -4,6 +4,11 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-18 · versionCode 105
+- Inclui C36 tanque calculado, C39 Caixa CAN, C24 diário (todos desligados de fábrica, ligam em Ajustes), C18 PhoneStatus (desligado), C19 cartão de chamada, C20 faixas/chegada, C25 reconhece a ROM 1.1, C40/C42 (só leitura), C31–C35 (troca sem piscar, letra/toque maiores, orçamento de animação, Viagens única + Diagnóstico em menu, painel próprio).
+- APK `backups/apk/105_launcher_04a29ec5ec1b.apk` (sha256 `04a29ec5ec1b7c039782cc3135b0c9c92bda5cdceea8f1227b95003b7356f2fc`), assinatura debug `7b38b249…eb681` (igual à vc103/104). Não instalado.
+- Laboratório (fora do `main`): `backups/apk/105_launcher_LAB_phonestatus_270d62315cbe.apk` (sha256 `270d62315cbe0fbe399e20a6bf41139ac66d7b1136889fdadb95c0b3b431cc11`), `1.1.0-onda2-lab`, `PHONE_STATUS_ENABLED=true`. Mesmo vc105: troca com `adb install -r` nos dois sentidos. Não instalado.
+
 ## [1.1.0-onda1] — 2026-12-18 · versionCode 104
 APK `backups/apk/104_launcher_22db2185aa8c.apk`, SHA-256 `22db2185aa8c237fc1393a8737b5273c54ed9e8babffb92ff7d2f1aa6c037e29`, assinatura debug local `7b38b249…eb681` (a mesma do vc103). Instalar sobre a ROM 1.0 pelo `scripts/14_deploy_apk.ps1`.
 - **Volume inteligente** (C04): não sobe sozinho ao recriar a tela; desligar devolve à base; ajuste manual vence. Continua desligado de fábrica.

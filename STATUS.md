@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 — Onda 5 (C30–C35), C44 registrado, APK onda 2 vc105 + APK de laboratório
+- C44 BLOQUEADO (aguarda o Bruno no carro): ROM já sai com CanAllInOne 26.10.30A e modelo {1-81-98}; identificação em `docs/field/CANALLINONE_26_10_30A_20261218.md`. Gatilho "estou no carro" = coleta somente leitura em `backups/canallinone_26.10.30A/`.
+- C30 PARCIAL (`344d86e`, `a09c46e`): casos c30 no `Visual25Instrumentation`; livro SIMULADO 34/36 no AVD API 25 com APK `-Pemu` (`docs/ui/1.1.0/TELAS.md`); gfxinfo na central pendente (F18). C27 segue travado até o campo.
+- C31 `d364d9e`, C32 `57e4204`, C33 `36a8a64`, C34 `713181b`, C35 `2f5eeec`: FEITO_TESTE, medições na central pendentes (F18). Correções na revisão: `C30Case` com campos final; contraste da dica do AskPanel (3,09 → cor de texto); rótulos de atalho.
+- Executores: OpenCode `glm-5.3` até a cota semanal do Go acabar no meio do C34/C35; C34 concluído por agente Claude Sonnet (escolha do Bruno).
+- Testes: app unit 2803/0, aaengine 124/0. BASE congelada → `2f5eeec`.
+- APK onda 2: `105_launcher_04a29ec5ec1b.apk` (1.1.0-onda2). Lab: `105_launcher_LAB_phonestatus_270d62315cbe.apk` (PHONE_STATUS_ENABLED=true, só no build). Nenhum instalado.
+- Pendências: casos R2-11/12/18/19/36/37/38 do androidTest leem campos da antiga tela "tripcost" por reflexão (vão falhar no AVD); letra pequena fora da lista do C32 (`CockpitVehicleStage`, `CallCard`, `MetricCard`, `TankCard`, `Audio308Pane`); folha ECO fora do `AnimBudget`; C30-RAIOX sem captura.
+
 ### 2026-12-18 — Esteira 1.1.0 REV02: C20, C19, C42 e C40 (FEITO_TESTE) · OpenCode glm-5.3
 - C20 (`ca72ba5`): `onNavigationTrip` ao fim do AIDL v8 (versão mantida); `LaneStripView` com até 8 faixas e a recomendada marcada; chegada e distância total na linha de cima; faixas só abaixo de 1 km; sem dado do telefone nada aparece; trocar de manobra limpa na hora.
 - C19 (`26c26db`): `CallCardModel`/`CallCard` com fusão AA × Bluetooth em uma só chamada; prioridade ré > chamada > mensagem > viagem; atender/recusar só com o Bluetooth confirmando, senão "atenda no Android Auto". Correção na revisão: aviso duplo à Home em `onCallState` (`sendCall()` agora diz se já notificou) e teste de tipo do `CallCardModelTest` alinhado à regra "Bluetooth confirmado decide o tipo".
