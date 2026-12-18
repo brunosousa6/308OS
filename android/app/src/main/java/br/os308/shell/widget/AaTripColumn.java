@@ -7,6 +7,7 @@ import android.widget.TextView;
 import java.util.List;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MyTrip;
@@ -25,6 +26,11 @@ public final class AaTripColumn {
     private static final BoardModel.Metric[] ROWS = {BoardModel.Metric.SPEED, BoardModel.Metric.AVG, BoardModel.Metric.INST,
             BoardModel.Metric.TRIP, BoardModel.Metric.RANGE};
     private static final int[] MOTOR_ROWS = {0, 2, 4}; // RPM, temperatura, tensão
+
+    /** C32 (F18): letras da coluna lida dirigindo — o teste DrivingLegibilityTest varra; manter em sincronia com os
+     *  tamanhos usados abaixo. nota >= UiTokens.DRIVE_FONT_NOTE; texto/botão >= UiTokens.DRIVE_FONT_TEXT. */
+    public static final int[] DRIVE_NOTE_SP = {14, 15, 16};           // origem/estado, fonte, autonomia, rótulos (14/15), unidade km/L, linha ECO (secundária)
+    public static final int[] DRIVE_TEXT_SP = {17, 24, 32, 34};       // botões do cabeçalho e do rodapé, células, valores do computador, consumo médio
     public static int motorRowForDisplay(int row) { return MOTOR_ROWS[row]; }
     private final LinearLayout view;
     private final TextView[] values = new TextView[ROWS.length + 1];
@@ -55,11 +61,11 @@ public final class AaTripColumn {
 
         LinearLayout head = ui.row();
         contentButton = ui.button(contentLabel(view_), false, v -> showContentMenu());
-        contentButton.setTextSize(15); contentButton.setMinHeight(ui.dp(64));
+        ui.scaleText(contentButton, UiTokens.DRIVE_FONT_TEXT); contentButton.setMinHeight(ui.dp(64));   // C32: 15 -> 17 sp
         contentButton.setContentDescription("Escolher conteúdo: " + contentLabel(view_));
         head.addView(contentButton, Ui.weight(1));
         TextView swap = ui.button("Inverter", false, v -> actions.swap());
-        swap.setTextSize(14); swap.setMinHeight(ui.dp(64)); swap.setMinWidth(ui.dp(72)); swap.setContentDescription("Inverter lados da tela dividida");
+        ui.scaleText(swap, UiTokens.DRIVE_FONT_TEXT); swap.setMinHeight(ui.dp(64)); swap.setMinWidth(ui.dp(72)); swap.setContentDescription("Inverter lados da tela dividida");   // C32: 14 -> 17 sp
         head.addView(swap, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(64)), 6, 0, 0, 0));
         view.addView(head, new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)));
 
@@ -70,7 +76,7 @@ public final class AaTripColumn {
             LinearLayout left = ui.col();
             names[i] = ui.label(i < ROWS.length ? ROWS[i].label : "Duração");
             names[i].setSingleLine(true); names[i].setTextSize(15);
-            tags[i] = ui.text("", 13, ui.p.warn, true); tags[i].setMaxLines(3);
+            tags[i] = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.warn, true); tags[i].setMaxLines(3);   // C32: origem/estado 13 -> 14 sp
             tags[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             left.addView(names[i]); left.addView(tags[i]); card.addView(left, Ui.weight(1));
             values[i] = ui.text("—", 24, ui.p.text, true); values[i].setSingleLine(true); card.addView(values[i]);
@@ -83,7 +89,7 @@ public final class AaTripColumn {
         h1.setGravity(Gravity.CENTER_VERTICAL);
         TextView l1 = ui.label("Consumo médio");
         l1.setSingleLine(true); l1.setTextSize(14);
-        tSource = ui.text("", 12, ui.p.textDim, false);
+        tSource = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.textDim, false);   // C32: origem 12 -> 14 sp; o detalhe fica a um toque
         tSource.setSingleLine(true); tSource.setGravity(Gravity.END);
         tSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
         h1.addView(l1); h1.addView(tSource, ui.margins(Ui.weight(1), 8, 0, 0, 0));
@@ -110,7 +116,7 @@ public final class AaTripColumn {
         tripBlocks.addView(b1, ui.margins(Ui.vweight(1.3f), 0, 6, 0, 0));
         tripBlocks.addView(b2, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         tripBlocks.addView(b3, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
-        tRange = ui.text("", 13, ui.p.textDim, false);   // autonomia: secundária, some quando indisponível
+        tRange = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.textDim, false);   // autonomia: secundária, some quando indisponível; C32: 13 -> 14 sp
         tRange.setSingleLine(true); tRange.setEllipsize(android.text.TextUtils.TruncateAt.END); tRange.setVisibility(View.GONE);
         tRange.setPadding(ui.dp(4), 0, 0, 0);
         tripBlocks.addView(tRange, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT), 0, 4, 0, 0));
@@ -119,7 +125,7 @@ public final class AaTripColumn {
         LinearLayout footer = ui.row();
         TextView expand = ui.button("Expandir", false, v -> actions.expand());
         TextView minimize = ui.button("Minimizar", false, v -> actions.minimize());
-        for (TextView b : new TextView[] {expand, minimize}) { b.setTextSize(14); b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6)); }
+        for (TextView b : new TextView[] {expand, minimize}) { ui.scaleText(b, UiTokens.DRIVE_FONT_TEXT); b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6)); }   // C32: 14 -> 17 sp
         footer.addView(expand, Ui.weight(1)); footer.addView(minimize, ui.margins(Ui.weight(1), 6, 0, 0, 0));
         view.addView(footer, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 0, 6, 0, 0));
         applyLabels();

@@ -32,6 +32,11 @@ public final class BordoScreen extends Screen {
     private static final BoardModel.Metric[] TILES = {
             BoardModel.Metric.RANGE, BoardModel.Metric.TRIP, BoardModel.Metric.COOLANT, BoardModel.Metric.OUTSIDE};
 
+    /** C32 (F18): letras do Painel lido dirigindo — o teste DrivingLegibilityTest varra; manter em sincronia com os
+     *  tamanhos usados abaixo. nota >= UiTokens.DRIVE_FONT_NOTE; texto/botão >= UiTokens.DRIVE_FONT_TEXT. */
+    public static final int[] DRIVE_NOTE_SP = {14, 15, 18};          // fonte ativa, origens, escala 0/30, chip SIMULADO, rótulos dos cartões, unidade dos cartões, "km/L"
+    public static final int[] DRIVE_TEXT_SP = {17, 28, 30, 38};      // botões do cabeçalho, "Agora", valores dos cartões, média da viagem
+
     private final MetricCard[] tiles = new MetricCard[TILES.length];
     private br.os308.shell.widget.TankCard tankCard;
     private android.app.AlertDialog refuelDialog;   // C36: pergunta "Você abasteceu?" (uma por vez)
@@ -54,13 +59,14 @@ public final class BordoScreen extends Screen {
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
                 simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+        ui.scaleText(simChip, UiTokens.DRIVE_FONT_NOTE);   // C32: selo lido de relance, 13 -> 14 sp
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 12, 0, 0, 0));
         source = ui.label("");
         source.setTextSize(14);
         source.setGravity(Gravity.END);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
-        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(150), ui.dp(48)), 12, 0, 0, 0));
+        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(176), ui.dp(UiTokens.DRIVE_TOUCH)), 12, 0, 0, 0));   // C32: 48 -> 56 dp; 150 -> 176 dp para a letra de 17 sp não cortar
         head.addView(footButton("Opções", v -> {
             // popup NÃO focável: o PopupMenu do framework tirava o foco da Activity e as barras do Android invadiam o topo
             menu.show(ui, v, new String[] {"Reiniciar percurso do painel"}, new Runnable[] {() -> {
@@ -88,9 +94,13 @@ public final class BordoScreen extends Screen {
             for (int col = 0; col < 2; col++) {
                 int i = row * 2 + col;   // grade pré-C36: autonomia, viagem, temp. motor, temp. externa
                 tiles[i] = new MetricCard(ui, TILES[i].label, true);
+                // C32: rótulo (filho 0) e origem (filho 3) do cartão compacto sobem para o mínimo de nota de quem lê dirigindo
+                ui.scaleText((TextView) tiles[i].view.getChildAt(0), UiTokens.DRIVE_FONT_NOTE);
+                ui.scaleText((TextView) tiles[i].view.getChildAt(3), UiTokens.DRIVE_FONT_NOTE);
                 View cell = tiles[i].view;
                 if (row == 0 && col == 1) {                     // C36: tanque calculado ao lado da autonomia (chave em Ajustes)
                     tankCard = new br.os308.shell.widget.TankCard(ui);
+                    ui.scaleText((TextView) tankCard.view.getChildAt(3), UiTokens.DRIVE_FONT_NOTE);   // C32: origem do tanque (filho 3)
                     cell = tankCard.view;
                     line.addView(tiles[1].view, ui.margins(Ui.weight(1), 5, 0, 0, 0));   // tile "viagem" no MESMO espaço (applyTankSwitch troca)
                 }
@@ -107,8 +117,8 @@ public final class BordoScreen extends Screen {
 
     private TextView footButton(String label, View.OnClickListener l) {
         TextView b = ui.button(label, false, l);
-        b.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp
-        b.setTextSize(15);
+        b.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));   // C32: alvo de toque >= 56 dp onde se mexe dirigindo
+        ui.scaleText(b, UiTokens.DRIVE_FONT_TEXT);
         return b;
     }
 
@@ -129,7 +139,7 @@ public final class BordoScreen extends Screen {
         u.setPadding(ui.dp(6), 0, 0, ui.dp(8));
         av.addView(u);
         avg.addView(av);
-        avgOrigin = ui.text("", 13, ui.p.accent, true);
+        avgOrigin = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.accent, true);
         avg.addView(avgOrigin);
         top.addView(avg, Ui.weight(1));
 
@@ -141,7 +151,7 @@ public final class BordoScreen extends Screen {
         instValue = ui.text("—", 28, ui.p.text, true);
         instValue.setGravity(Gravity.END);
         inst.addView(instValue, ui.matchW());
-        instOrigin = ui.text("", 13, ui.p.accent, true);
+        instOrigin = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.accent, true);
         instOrigin.setGravity(Gravity.END);
         inst.addView(instOrigin, ui.matchW());
         top.addView(inst, Ui.weight(1));
@@ -151,10 +161,10 @@ public final class BordoScreen extends Screen {
         card.addView(bar, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(12)), 0, 2, 0, 0));   // C10: 18 -> 12 dp; a escala (0 / 30 km/L) deixava de ser cortada pela borda do cartão
         LinearLayout scale = ui.row();
         TextView s0 = ui.label("0");
-        s0.setTextSize(13);
+        ui.scaleText(s0, UiTokens.DRIVE_FONT_NOTE);   // C32: escala lida de relance
         scale.addView(s0, Ui.weight(1));
         TextView s1 = ui.label((int) ConsumptionBar.MAX + " km/L  ·  traço = média");
-        s1.setTextSize(13);
+        ui.scaleText(s1, UiTokens.DRIVE_FONT_NOTE);   // C32
         s1.setGravity(Gravity.END);
         scale.addView(s1, Ui.weight(1));
         card.addView(scale, ui.matchW());

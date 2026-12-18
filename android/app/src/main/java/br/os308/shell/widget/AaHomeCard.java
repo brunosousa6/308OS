@@ -36,6 +36,7 @@ import br.os308.shell.media.HomeMediaCardMode;
 import br.os308.shell.media.MediaCommand;
 import br.os308.shell.media.MediaCommandRouter;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.projection.AaArtState;
 import br.os308.shell.projection.EmbeddedAaProjection;
 
@@ -56,6 +57,11 @@ public final class AaHomeCard {
 
     private static final int FADE_MS = 250;
     private static final long TICK_MS = 200;
+
+    /** C32 (F18): letras do cartão lido dirigindo — o teste DrivingLegibilityTest varra; manter em sincronia com os
+     *  tamanhos usados abaixo. nota >= UiTokens.DRIVE_FONT_NOTE; texto >= UiTokens.DRIVE_FONT_TEXT. */
+    public static final int[] DRIVE_NOTE_SP = {14};   // estado, artista, tempos, selo SIMULADO
+    public static final int[] DRIVE_TEXT_SP = {17};   // título da faixa, linhas de navegação e de viagem, "Android Auto", Conectar
 
     private final Ui ui;
     private final Actions actions;
@@ -118,11 +124,12 @@ public final class AaHomeCard {
         iconBt = new Icon(Icon.Kind.BT, ui.p.accent);
         headIc.setImageDrawable(iconAuto);
         head.addView(headIc, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
-        headName = ui.text("Android Auto", 16, ui.p.text, true);
+        headName = ui.text("Android Auto", UiTokens.DRIVE_FONT_TEXT, ui.p.text, true);   // C32: 16 -> 17 sp
         headName.setSingleLine(true);
         headName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         head.addView(headName, ui.margins(ui.wrap(), 10, 0, 0, 0));
         simChip = ui.chip("SIMULADO", ui.p.accentText, ui.p.warn);
+        ui.scaleText(simChip, UiTokens.DRIVE_FONT_NOTE);   // C32: selo 13 -> 14 sp
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         stateTv = ui.label("");
@@ -134,7 +141,7 @@ public final class AaHomeCard {
 
         // C20: linha de cima da navegação — chegada e distância total da viagem (só com dado do telefone; nada deduzido)
         tripRow = ui.row();
-        tripTv = ui.text("", 15, ui.p.accent, true);
+        tripTv = ui.text("", UiTokens.DRIVE_FONT_TEXT, ui.p.accent, true);   // C32: linha de viagem lida dirigindo, 15 -> 17 sp
         tripTv.setSingleLine(true);
         tripTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tripRow.addView(tripTv, Ui.weight(1));
@@ -142,7 +149,7 @@ public final class AaHomeCard {
         view.addView(tripRow, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         navRow = ui.row();
-        nav = ui.text("", 15, ui.p.accent, true);
+        nav = ui.text("", UiTokens.DRIVE_FONT_TEXT, ui.p.accent, true);   // C32: instrução de navegação lida dirigindo, 15 -> 17 sp
         nav.setSingleLine(true);
         nav.setEllipsize(android.text.TextUtils.TruncateAt.END);
         navRow.addView(nav, Ui.weight(1));
@@ -178,8 +185,8 @@ public final class AaHomeCard {
         // progresso + controles (live)
         playerGroup = ui.col();
         progressRow = ui.row();
-        elapsed = ui.text("0:00", 12, ui.p.textDim, false);
-        total = ui.text("--:--", 12, ui.p.textDim, false);
+        elapsed = ui.text("0:00", UiTokens.DRIVE_FONT_NOTE, ui.p.textDim, false);   // C32: 12 -> 14 sp
+        total = ui.text("--:--", UiTokens.DRIVE_FONT_NOTE, ui.p.textDim, false);   // C32
         elapsed.setSingleLine(true);
         total.setSingleLine(true);
         bar = new Bar(ui);
@@ -207,10 +214,10 @@ public final class AaHomeCard {
         // ação de conectar (sem sessão)
         idleGroup = ui.col();
         connectBtn = ui.button("Conectar", true, v -> actions.openAuto());
-        connectBtn.setTextSize(16);
-        connectBtn.setMinHeight(ui.dp(48));
+        ui.scaleText(connectBtn, UiTokens.DRIVE_FONT_TEXT);   // C32: 16 -> 17 sp
+        connectBtn.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));   // C32: sem sessão há folga: 48 -> 56 dp
         connectBtn.setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4));
-        idleGroup.addView(connectBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        idleGroup.addView(connectBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(UiTokens.DRIVE_TOUCH)));
         content.addView(idleGroup, ui.margins(ui.matchW(), 0, 10, 0, 0));
 
         noticeLine = ui.label("");

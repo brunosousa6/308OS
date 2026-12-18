@@ -37,6 +37,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Emulator;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.map.MapRegions;
 import br.os308.shell.map.PositionTracker;
 import br.os308.shell.vehicle.BoardFeed;
@@ -68,6 +69,12 @@ public final class MapScreen extends Screen implements LocationListener {
     /** Fator do usuário do Mapsforge (texto/símbolos): 1,0 é pequeno demais a 1024x600@160 (ajuste visual, NÃO medido no carro). */
     private static final float USER_SCALE = 1.3f;
     private static final long RESCAN_MIN_MS = 5000;
+
+    /** C32 (F18): letras e toque do Mapa — o teste DrivingLegibilityTest varra; manter em sincronia com os tamanhos
+     *  usados abaixo. nota >= UiTokens.DRIVE_FONT_NOTE; texto/botão >= UiTokens.DRIVE_FONT_TEXT; botão >= 56 dp. */
+    public static final int[] DRIVE_NOTE_SP = {14, 15};                 // aviso de posição, selos Offline/SIMULADO, atribuição, corpo do aviso, rótulo/origem dos cartões do Carro, unidade
+    public static final int[] DRIVE_TEXT_SP = {17, 20, 22, 24, 30};     // botões dos controles e do seletor, "Mapas instalados", títulos, +/- do zoom, valores dos cartões
+    public static final int[] DRIVE_TOUCH_DP = {56};                    // alturas dos botões que se tocam com pressa (C32: 44/46 -> 56)
 
     private final PositionTracker tracker = new PositionTracker();
     private final List<MapRegions.Region> regions = new ArrayList<>();
@@ -126,19 +133,20 @@ public final class MapScreen extends Screen implements LocationListener {
         LinearLayout phRow = ui.row();
         phRow.setGravity(Gravity.CENTER);
         TextView find = ui.button("Procurar mapas", true, v -> rescan(true));
-        find.setMinHeight(ui.dp(46));
-        find.setTextSize(15);
-        phRow.addView(find, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(46)));
+        find.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        ui.scaleText(find, UiTokens.DRIVE_FONT_TEXT);
+        phRow.addView(find, new LinearLayout.LayoutParams(ui.dp(208), ui.dp(UiTokens.DRIVE_TOUCH)));   // C32: 46 -> 56 dp; 170 -> 208 dp para a letra de 17 sp não cortar
         TextView perm = ui.button("Permitir acesso", false, v -> requestPerms(true));
         permBtn = perm;
-        perm.setMinHeight(ui.dp(46));
-        perm.setTextSize(15);
-        phRow.addView(perm, ui.margins(new LinearLayout.LayoutParams(ui.dp(170), ui.dp(46)), 10, 0, 0, 0));
+        perm.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        ui.scaleText(perm, UiTokens.DRIVE_FONT_TEXT);
+        phRow.addView(perm, ui.margins(new LinearLayout.LayoutParams(ui.dp(208), ui.dp(UiTokens.DRIVE_TOUCH)), 10, 0, 0, 0));
         placeholder.addView(phRow, ui.wrap());
         stage.addView(placeholder, new FrameLayout.LayoutParams(ui.dp(470), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         // faixa superior: aviso de posição (esquerda) e selo Offline (direita)
         warn = ui.chip("", 0xFF1A1A1A, ui.p.warn);
+        ui.scaleText(warn, UiTokens.DRIVE_FONT_NOTE);   // C32: aviso lido de relance, 13 -> 14 sp
         warn.setVisibility(View.GONE);
         FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
@@ -148,17 +156,20 @@ public final class MapScreen extends Screen implements LocationListener {
         if (Emulator.is()) {
             // regra 3: no emulador o fix de GPS vem de `emu geo fix` e o Shell não consegue rotulá-lo; o selo fica sobre o mapa
             // (também em tela cheia, quando a barra superior com SIMULAÇÃO some)
-            badges.addView(ui.chip(ui.theme.text("sim_label").toUpperCase(java.util.Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8),
-                    ui.margins(ui.wrap(), 0, 0, 6, 0));
+            TextView sim = ui.chip(ui.theme.text("sim_label").toUpperCase(java.util.Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+            ui.scaleText(sim, UiTokens.DRIVE_FONT_NOTE);   // C32: selo no mínimo de nota
+            badges.addView(sim, ui.margins(ui.wrap(), 0, 0, 6, 0));
         }
-        badges.addView(ui.chip("Offline", 0xFFFFFFFF, 0xCC1B6B5C));
+        TextView off = ui.chip("Offline", 0xFFFFFFFF, 0xCC1B6B5C);
+        ui.scaleText(off, UiTokens.DRIVE_FONT_NOTE);   // C32
+        badges.addView(off);
         FrameLayout.LayoutParams ol = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END);
         ol.setMargins(0, ui.dp(10), ui.dp(10), 0);
         stage.addView(badges, ol);
 
         // atribuição ODbL sempre visível sobre o mapa
-        TextView attr = ui.text(ATTRIBUTION, 11, 0xFF222222, false);
+        TextView attr = ui.text(ATTRIBUTION, UiTokens.DRIVE_FONT_NOTE, 0xFF222222, false);   // C32: 11 -> 14 sp (nota sobre o mapa)
         attr.setBackgroundColor(0xB3FFFFFF);
         attr.setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2));
         FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -168,11 +179,11 @@ public final class MapScreen extends Screen implements LocationListener {
         // controles (direita, embaixo)
         LinearLayout ctrl = ui.col();
         ctrl.setGravity(Gravity.END);
-        TextView zin = ctrlBtn("+", 52, v -> zoom(1));
-        TextView zout = ctrlBtn("−", 52, v -> zoom(-1));
-        TextView ctr = ctrlBtn("Centralizar", 128, v -> recenter());
-        TextView maps = ctrlBtn("Mapas", 128, v -> toggleChooser());
-        fullBtn = ctrlBtn("Tela cheia", 128, v -> setFull(!full));
+        TextView zin = ctrlBtn("+", 56, v -> zoom(1));
+        TextView zout = ctrlBtn("−", 56, v -> zoom(-1));
+        TextView ctr = ctrlBtn("Centralizar", 144, v -> recenter());   // C32: 128 -> 144 dp para a letra de 17 sp não cortar
+        TextView maps = ctrlBtn("Mapas", 144, v -> toggleChooser());
+        fullBtn = ctrlBtn("Tela cheia", 144, v -> setFull(!full));
         for (TextView b : new TextView[] {zin, zout, ctr, maps, fullBtn}) ctrl.addView(b, ui.margins(b.getLayoutParams() == null
                 ? ui.wrap() : (LinearLayout.LayoutParams) b.getLayoutParams(), 0, 6, 0, 0));
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -200,6 +211,8 @@ public final class MapScreen extends Screen implements LocationListener {
         for (MetricCard mc : new MetricCard[] {avg, speed, range}) {   // compacta: sem o espaçador interno; conteúdo centrado no cartão
             mc.view.setGravity(Gravity.CENTER_VERTICAL);
             mc.view.getChildAt(2).setVisibility(View.GONE);
+            ui.scaleText((TextView) mc.view.getChildAt(0), UiTokens.DRIVE_FONT_NOTE);   // C32: rótulo (filho 0) no mínimo de nota de quem lê dirigindo
+            ui.scaleText((TextView) mc.view.getChildAt(3), UiTokens.DRIVE_FONT_NOTE);   // C32: origem (filho 3); o detalhe fica a um toque
         }
         column.addView(avg.view, ui.margins(Ui.vweight(1), 0, 0, 0, 0));
         column.addView(speed.view, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
@@ -210,12 +223,12 @@ public final class MapScreen extends Screen implements LocationListener {
 
     private TextView ctrlBtn(String label, int wDp, View.OnClickListener l) {
         TextView b = ui.button(label, false, l);
-        b.setMinHeight(ui.dp(46));
-        b.setTextSize(label.length() <= 1 ? 24 : 15);
+        b.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));   // C32: 46 -> 56 dp
+        ui.scaleText(b, label.length() <= 1 ? 24 : UiTokens.DRIVE_FONT_TEXT);   // C32: 15 -> 17 sp
         b.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         b.setBackground(ui.round(0xE61C2430, 12));
         b.setTextColor(0xFFFFFFFF);
-        b.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(wDp), ui.dp(46)));
+        b.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(wDp), ui.dp(UiTokens.DRIVE_TOUCH)));
         return b;
     }
 
@@ -512,8 +525,8 @@ public final class MapScreen extends Screen implements LocationListener {
                 updatePlaceholder();
                 buildChooser();
             });
-            b.setMinHeight(ui.dp(46));
-            b.setTextSize(15);
+            b.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));   // C32: 46 -> 56 dp
+            ui.scaleText(b, UiTokens.DRIVE_FONT_TEXT);     // C32: 15 -> 17 sp
             list.addView(b, ui.margins(ui.matchW(), 0, 6, 0, 0));
         }
         ScrollView sv = new ScrollView(ui.ctx());
@@ -521,22 +534,22 @@ public final class MapScreen extends Screen implements LocationListener {
         chooser.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, regions.size() > 3 ? ui.dp(190) : LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout row = ui.row();
         TextView again = ui.button("Procurar", false, v -> { rescan(true); });
-        again.setMinHeight(ui.dp(44));
-        again.setTextSize(15);
+        again.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));   // C32: 44 -> 56 dp
+        ui.scaleText(again, UiTokens.DRIVE_FONT_TEXT);    // C32: 15 -> 17 sp
         row.addView(again, Ui.weight(1));
         TextView auto = ui.button("Automático", false, v -> {
             host.prefs().putString(PREF_MAP, "");
             chooser.setVisibility(View.GONE);
             rescan(true);
         });
-        auto.setMinHeight(ui.dp(44));
-        auto.setTextSize(15);
+        auto.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        ui.scaleText(auto, UiTokens.DRIVE_FONT_TEXT);
         row.addView(auto, ui.margins(Ui.weight(1), 8, 0, 0, 0));
         TextView close = ui.button("Fechar", false, v -> chooser.setVisibility(View.GONE));
-        close.setMinHeight(ui.dp(44));
-        close.setTextSize(15);
+        close.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        ui.scaleText(close, UiTokens.DRIVE_FONT_TEXT);
         row.addView(close, ui.margins(Ui.weight(1), 8, 0, 0, 0));
-        chooser.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(44)), 0, 8, 0, 0));
+        chooser.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(UiTokens.DRIVE_TOUCH)), 0, 8, 0, 0));
     }
 
     // ---------------------------------------------------------------- estado visível

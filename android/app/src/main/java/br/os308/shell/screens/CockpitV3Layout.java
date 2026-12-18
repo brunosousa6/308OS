@@ -9,6 +9,7 @@ import android.widget.TextView;
 import br.os308.shell.core.Palette;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.vehicle.TripNowUiModel;
 import br.os308.shell.widget.AaHomeCard;
 import br.os308.shell.widget.CallCard;
@@ -34,6 +35,12 @@ final class CockpitV3Layout {
     interface Nav { void profiles(); void car(); void tripCost(); }
 
     static final int GAP_DP = 10;
+
+    /** C32 (F18): letras da tela de dirigir — o teste DrivingLegibilityTest varra estas listas; manter em sincronia com
+     *  os tamanhos usados abaixo. nota = rótulo/unidade/origem/legenda (>= UiTokens.DRIVE_FONT_NOTE); texto = leitura
+     *  principal e números (>= UiTokens.DRIVE_FONT_TEXT). Se não couber, corta palavra e o detalhe fica a um toque. */
+    public static final int[] DRIVE_NOTE_SP = {14, 14, 14, 14, 14, 14, 14, 16};   // unidade da célula, tag da velocidade, " km", legenda da autonomia, "ECO · nesta viagem", origem ECO, origem da viagem, "km/h"
+    public static final int[] DRIVE_TEXT_SP = {17, 17, 22, 23, 32, 72};           // "Minha viagem", "Detalhes ›", autonomia/células L-duração-custo, manchete ECO, células km/L e km, velocidade
     private static final float W_LEFT = 0.27f, W_CENTER = 0.40f, W_RIGHT = 0.33f;
     private static final float H_SPEED = 0.57f, H_ECO = 0.43f, H_AA = 0.52f, H_TRIP = 0.48f;
     private static final String NONE = "—";
@@ -67,7 +74,7 @@ final class CockpitV3Layout {
             box.setGravity(Gravity.BOTTOM);
             v = ui.text(NONE, valueSp, p.text, true);
             v.setSingleLine(true);
-            u = ui.text(unit, 13, p.textDim, false);
+            u = ui.text(unit, UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
             u.setSingleLine(true);
             u.setPadding(ui.dp(4), 0, 0, ui.dp(2));
             box.addView(v);
@@ -97,7 +104,7 @@ final class CockpitV3Layout {
         // WRAP_CONTENT explícito: com o default MATCH_PARENT o setText não pede relayout e "23" cortava na largura do "3" (campo vc43)
         num.addView(speedNum, ui.wrap());
         num.addView(ui.text("km/h", 16, p.textDim, false), ui.wrap());   // centrado sob o número (pai CENTER_HORIZONTAL)
-        speedTag = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, 12, p.textDim, false);
+        speedTag = ui.text(br.os308.shell.vehicle.HeroProvenance.NONE, UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
         speedTag.setGravity(Gravity.CENTER_HORIZONTAL);
         speedTag.setSingleLine(true);
         speedTag.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -112,10 +119,10 @@ final class CockpitV3Layout {
         rangeNum = ui.text(NONE, 22, p.text, true);
         rangeNum.setSingleLine(true);
         rr.addView(rangeNum);
-        TextView ru = ui.text(" km", 13, p.textDim, false);
+        TextView ru = ui.text(" km", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
         ru.setPadding(0, 0, 0, ui.dp(2));
         rr.addView(ru, ui.wrap());
-        rangeLegend = ui.text("", 12, p.textDim, false);
+        rangeLegend = ui.text("", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
         rangeLegend.setMaxLines(2);
         rangeLegend.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         rangeLegend.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -129,7 +136,7 @@ final class CockpitV3Layout {
         eco.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
         eco.setClickable(true);
         eco.setOnClickListener(v -> nav.tripCost());
-        TextView eh = ui.text("ECO · nesta viagem", 13, p.textDim, true);
+        TextView eh = ui.text("ECO · nesta viagem", UiTokens.DRIVE_FONT_NOTE, p.textDim, true);
         eh.setSingleLine(true);
         eco.addView(eh, ui.matchW());
         LinearLayout er = ui.row();
@@ -141,7 +148,7 @@ final class CockpitV3Layout {
         CockpitVehicleStage.noHyphen(ecoHeadline);
         er.addView(ecoHeadline, ui.margins(Ui.weight(1f), 10, 0, 0, 0));
         eco.addView(er, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        ecoOrigin = ui.text("", 12, p.textDim, false);   // 1 linha de origem; 2 porque termina em qualificadores de honestidade (estimado, vencido)
+        ecoOrigin = ui.text("", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);   // 1 linha de origem; 2 porque termina em qualificadores de honestidade (estimado, vencido); C32: detalhe da origem fica a um toque (o cartão abre a viagem)
         ecoOrigin.setMaxLines(2);
         ecoOrigin.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ecoOrigin.setGravity(Gravity.BOTTOM);
@@ -170,7 +177,7 @@ final class CockpitV3Layout {
         trip.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
         trip.setClickable(true);
         trip.setOnClickListener(v -> nav.tripCost());
-        TextView th0 = ui.text("Minha viagem", 16, p.text, true);
+        TextView th0 = ui.text("Minha viagem", UiTokens.DRIVE_FONT_TEXT, p.text, true);
         th0.setSingleLine(true);
         trip.addView(th0, ui.matchW());
         LinearLayout vals = ui.col();
@@ -183,7 +190,7 @@ final class CockpitV3Layout {
         tnCost = new Cell(ui, 22, "", p);
         vals.addView(row2(tnKmpl.box, tnKm.box), ui.matchW());
         vals.addView(row2(tnLiters.box, tnDur.box), ui.margins(ui.matchW(), 0, 4, 0, 0));
-        TextView more = ui.text("Detalhes ›", 16, p.accent, true);
+        TextView more = ui.text("Detalhes ›", UiTokens.DRIVE_FONT_TEXT, p.accent, true);
         more.setGravity(Gravity.END);
         more.setSingleLine(true);
         LinearLayout r3 = ui.row();
@@ -192,7 +199,7 @@ final class CockpitV3Layout {
         r3.setMinimumHeight(ui.dp(32));
         vals.addView(r3, ui.margins(ui.matchW(), 0, 4, 0, 0));
         trip.addView(vals, ui.margins(ui.vweight(1f), 0, 4, 0, 0));
-        tnSource = ui.text("", 12, p.textDim, false);
+        tnSource = ui.text("", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);   // C32: origem resumida; o detalhe fica a um toque (o cartão abre a viagem)
         tnSource.setSingleLine(true);
         tnSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
         trip.addView(tnSource, ui.matchW());

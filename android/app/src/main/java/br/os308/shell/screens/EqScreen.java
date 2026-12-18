@@ -179,6 +179,7 @@ public final class EqScreen extends Screen implements StudioHost {
         peakText.setSingleLine(true);
         mt.addView(peakText, Ui.weight(1));
         clipChip = ui.chip("CLIP", ui.p.accentText, ui.p.bad);
+        ui.scaleText(clipChip, 14);   // C32: selo no mínimo de 14 sp
         clipChip.setVisibility(View.GONE);
         mt.addView(clipChip, ui.wrap());
         meterBox.addView(mt, ui.matchW());
@@ -259,9 +260,9 @@ public final class EqScreen extends Screen implements StudioHost {
     private LinearLayout buildRecoveryTools() {
         LinearLayout c = ui.card();
         c.addView(ui.text(Audio308Texts.RECOVERY_TITLE, 19, ui.p.text, true), ui.matchW());
-        c.addView(ui.text(Audio308Texts.RECOVERY_NOTE, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
+        c.addView(ui.text(Audio308Texts.RECOVERY_NOTE, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
         if (Apps.installed(host, Apps.VIPER)) c.addView(ui.button("ViPER4Android", false, v -> Apps.launch(host, Apps.VIPER)), ui.margins(ui.matchW(), 0, 6, 0, 0));
-        toolsMsg = ui.text("", 13, ui.p.warn, false);
+        toolsMsg = ui.text("", 14, ui.p.warn, false);
         c.addView(toolsMsg, ui.margins(ui.matchW(), 0, 4, 0, 0));
         addRecoveryControls(c);
         return c;
@@ -278,14 +279,14 @@ public final class EqScreen extends Screen implements StudioHost {
         pr.addView(ui.button("›", false, v -> stepCentralPreset(+1)), new LinearLayout.LayoutParams(ui.dp(64), ui.dp(56)));
         c.addView(pr, ui.matchW());
         c.addView(ui.text("Presets 1-5 recarregam agudos/médios/graves; depois da leitura de volta mostra-se o valor publicado pela NWD (não mede o som). "
-                + "Preset 1 com loudness desligado é a assinatura do reset da central: não é salvo como perfil.", 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 4, 0, 0));
-        c.addView(ui.text("O sentido da posição do som não foi conferido no carro. Se sair trocado, inverta:", 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 8, 0, 4));
+                + "Preset 1 com loudness desligado é a assinatura do reset da central: não é salvo como perfil.", 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        c.addView(ui.text("O sentido da posição do som não foi conferido no carro. Se sair trocado, inverta:", 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 8, 0, 4));
         LinearLayout fl = ui.row();
         fl.addView(flip("Inverter lados", "eq_flip_x"), ui.margins(Ui.weight(1), 0, 0, 8, 0));
         fl.addView(flip("Inverter frente", "eq_flip_y"), Ui.weight(1));
         c.addView(fl, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)));
         c.addView(ui.button("Restaurar como estava", false, v -> { if (nwdControl != null) nwdControl.eqRestore(); }), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        refInfo = ui.text(referenceText(), 13, ui.p.textDim, false);
+        refInfo = ui.text(referenceText(), 14, ui.p.textDim, false);
         c.addView(refInfo, ui.margins(ui.matchW(), 4, 0, 0, 0));
     }
 
@@ -325,20 +326,20 @@ public final class EqScreen extends Screen implements StudioHost {
     private LinearLayout buildMineCard() {
         LinearLayout c = ui.card();
         c.addView(ui.text(NativeAudioStateRepository.PROFILE_NAME, 19, ui.p.text, true), ui.matchW());
-        mineHead = ui.text("Lendo o som da central…", 13, ui.p.textDim, false);
+        mineHead = ui.text("Lendo o som da central…", 14, ui.p.textDim, false);
         c.addView(mineHead, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        mineNote = ui.text(NOTE_OFF, 13, ui.p.warn, false);
+        mineNote = ui.text(NOTE_OFF, 14, ui.p.warn, false);
         c.addView(mineNote, ui.margins(ui.matchW(), 0, 3, 0, 6));
         NativeAudioStateRepository.Control[] ctl = NativeAudioStateRepository.Control.values();
         for (int i = 0; i < ctl.length; i++) {
-            mineRow[i] = ui.text("", 13, ui.p.text, false);
+            mineRow[i] = ui.text("", 14, ui.p.text, false);
             mineRow[i].setMaxLines(2);
             mineRow[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             c.addView(mineRow[i], ui.margins(ui.matchW(), 0, 1, 0, 0));
         }
-        mineBands = ui.text("", 13, ui.p.textDim, false);
+        mineBands = ui.text("", 14, ui.p.textDim, false);
         c.addView(mineBands, ui.margins(ui.matchW(), 0, 6, 0, 4));
-        mineMsg = ui.text("", 13, ui.p.text, false);
+        mineMsg = ui.text("", 14, ui.p.text, false);
         c.addView(mineMsg, ui.margins(ui.matchW(), 0, 2, 0, 6));
         LinearLayout r1 = ui.row();
         mineCapture = ui.button("Capturar o som atual", false, v -> onMineCapture());
@@ -353,7 +354,7 @@ public final class EqScreen extends Screen implements StudioHost {
         r2.addView(mineConfirm, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 0, 0));
         c.addView(r2, ui.matchW());
         // vc48: restaurar o som ao ligar (opt-in). Nada aqui envia à central: confirmar e revalidar só leem.
-        mineAttest = ui.text("", 13, ui.p.textDim, false);
+        mineAttest = ui.text("", 14, ui.p.textDim, false);
         c.addView(mineAttest, ui.margins(ui.matchW(), 0, 12, 0, 4));
         mineHeard = ui.button("Ouvi e confirmei este perfil", false, v -> onMineHeard());
         c.addView(mineHeard, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 0, 0, 0));
@@ -365,9 +366,9 @@ public final class EqScreen extends Screen implements StudioHost {
         r4.addView(mineRevalidate, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 8, 0));
         r4.addView(mineRevoke, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 0, 8, 0, 0));
         c.addView(r4, ui.matchW());
-        mineBootLine = ui.text("Última inicialização: —", 13, ui.p.text, false);
+        mineBootLine = ui.text("Última inicialização: —", 14, ui.p.text, false);
         c.addView(mineBootLine, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        c.addView(ui.text(AUTO_HELP, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        c.addView(ui.text(AUTO_HELP, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         for (TextView b : new TextView[] {mineCapture, mineApply, mineRestore, mineConfirm, mineHeard, mineRevalidate, mineAuto, mineRevoke}) {
             b.setTextSize(15);
             b.setSingleLine(true);
@@ -673,17 +674,17 @@ public final class EqScreen extends Screen implements StudioHost {
                     14, ui.p.warn, false), ui.margins(ui.matchW(), 0, 6, 0, 0));
             return c;
         }
-        c.addView(ui.text(profile.name(), 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        c.addView(ui.text(profile.name(), 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         c.addView(ui.text("Orientação para configurar MANUALMENTE no app NWD. Não é preset nativo validado e o 308 OS não a aplica sozinho.",
-                13, ui.p.warn, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
+                14, ui.p.warn, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
         c.addView(new RefCurveView(ui.ctx(), profile, ui.p.accent, ui.p.warn, ui.p.line, ui.p.textDim, ui.dp(13), ui.dp(2)),
                 new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(110)));
-        c.addView(ui.text(profile.bandCount() + " pontos (Hz, dB):", 13, ui.p.textDim, true), ui.margins(ui.matchW(), 0, 6, 0, 0));
-        c.addView(ui.text(profile.bandsList(6), 13, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
+        c.addView(ui.text(profile.bandCount() + " pontos (Hz, dB):", 14, ui.p.textDim, true), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        c.addView(ui.text(profile.bandsList(6), 14, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
         c.addView(ui.text("Configurar no app NWD:", 14, ui.p.text, true), ui.matchW());
         for (String line : profile.recommendationLines()) c.addView(ui.text("• " + line, 14, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         c.addView(ui.text("Ajuste físico do amplificador:", 14, ui.p.warn, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        for (String line : profile.hardwareLines()) c.addView(ui.text("• " + line, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
+        for (String line : profile.hardwareLines()) c.addView(ui.text("• " + line, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         return c;
     }
 
@@ -691,18 +692,18 @@ public final class EqScreen extends Screen implements StudioHost {
     private LinearLayout buildDspCard() {
         LinearLayout c = ui.card();
         c.addView(ui.text("DSP avançado", 19, ui.p.text, true), ui.matchW());
-        c.addView(ui.text(AudioPolicy.DSP_SCOPE, 13, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 6));
+        c.addView(ui.text(AudioPolicy.DSP_SCOPE, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 6));
         summaryLine = ui.text("Verificando fonte de áudio…", 15, ui.p.text, true);
         c.addView(summaryLine, ui.margins(ui.matchW(), 0, 0, 0, 6));
         SourceStatus.Source[] src = SourceStatus.Source.values();
         for (int i = 0; i < src.length && i < sumBadge.length; i++) {
             LinearLayout head = ui.row();
             head.addView(ui.text(src[i].label, 14, ui.p.text, true), Ui.weight(1));
-            sumBadge[i] = ui.text("", 13, ui.p.text, true);
+            sumBadge[i] = ui.text("", 14, ui.p.text, true);
             sumBadge[i].setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(2));
             head.addView(sumBadge[i], ui.wrap());
             c.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(24)));
-            sumText[i] = ui.text("", 13, ui.p.textDim, false);
+            sumText[i] = ui.text("", 14, ui.p.textDim, false);
             sumText[i].setMaxLines(2);
             sumText[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             c.addView(sumText[i], ui.margins(ui.matchW(), 0, 0, 0, 4));
