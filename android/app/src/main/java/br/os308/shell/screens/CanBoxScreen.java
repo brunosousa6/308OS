@@ -1,5 +1,7 @@
 package br.os308.shell.screens;
 
+import android.content.Intent;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -7,15 +9,21 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Apps;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.vehicle.CanLearnSession;
 import br.os308.shell.vehicle.MonoClock;
 import br.os308.shell.vehicle.NwdCarMerger;
 import br.os308.shell.vehicle.NwdTripLog;
+import br.os308.shell.vehicle.PanelClockCheck;
 import br.os308.shell.vehicle.RaiseFrameBook;
 import br.os308.shell.vehicle.RaiseObservation;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -31,6 +39,18 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  *
  * <p>Chave "Caixa CAN" em Ajustes, DESLIGADA de fábrica (contrato 1.1.0 REV02): desligada a tela mostra só o aviso
  * "Desligada. Ligue em Ajustes &gt; Caixa CAN." e o leitor não alimenta o livro (nada é gravado); ligada restaura os cartões.
+ *
+ * <p>C42 (Relógio do painel): cartão no topo com a verificação da hora do ANDROID ({@link PanelClockCheck}, relógio injetado,
+ * sem referência no app hoje = "não verificado", NUNCA "hora certa") e o último quadro 0xA6 VISTO no log (envio NWD → caixa;
+ * ao vivo o leitor só entrega as tags CAN, então chega por captura/replay). Ajuste de hora = tela nativa do Android
+ * (Settings.ACTION_DATE_SETTINGS); o app NÃO envia quadro nenhum — quem envia é a própria NWD (confirmado em campo
+ * 15/12/2026). Se o visor não acompanhar o quadro, o texto manda registrar como NÃO SUPORTADO (aceite do C42).
+ *
+ * <p>C40 (Aprender um ajuste): cartão com o roteiro guiado de 3 repetições — 10 s de silêncio, UM ajuste na tela da NWD,
+ * 10 s de silêncio, desfazer — alimentado por {@link CanLearnSession} (lógica pura, relógio injetado). Continua sendo
+ * SÓ OBSERVAÇÃO: o app não envia quadro nenhum; a sessão lê o que JÁ chegou ao livro ({@link RaiseFrameBook}) e classifica
+ * cada quadro pelo instante da publicação. Candidato só quando o MESMO hex aparece nas 3 repetições e nos dois sentidos;
+ * nada enviado = "por esta caixa não dá" (aceite do C40). Nada daqui vai para log, caixa-preta ou exportação.
  */
 public final class CanBoxScreen extends Screen {
     /** Janela do destaque de mudança: só troca de cor (nenhuma animação; regra de movimento da 1.1). */
@@ -50,9 +70,20 @@ public final class CanBoxScreen extends Screen {
     }
 
     private final List<Card> cards = new ArrayList<>();
+    /** C42: verificação do relógio do Android (hora civil por relógio injetado — a view não lê o sistema direto). */
+    private final PanelClockCheck clock = new PanelClockCheck(PanelClockCheck.SYSTEM_WALL);
     private LinearLayout unknownBox, disabledBox;   // disabledBox: chave desligada, só o aviso
     private ScrollView liveBox;
     private TextView source, totals;
+    private TextView clockNow, clockStatus, clockBtn, clockSent;   // C42: cartão do relógio
+    private boolean clockWarn;   // C42: último estilo do botão de ajuste (só reaplica na transição)
+
+    // C40: roteiro de aprendizado (só observação; o app NÃO envia quadro nenhum)
+    private final CanLearnSession learn = new CanLearnSession(MonoClock.ELAPSED);
+    /** Último instante reportado à sessão por tipo: a ponte lê o livro a 1 Hz e só reporta chegadas NOVAS. */
+    private final Map<Integer, Long> learnSeenAt = new HashMap<>();
+    private TextView learnState, learnObs, learnStartBtn, learnConfirmBtn;
+    private boolean learnPrimary;   // último estilo do botão iniciar/cancelar (só reaplica na transição)
 
     public CanBoxScreen(MainActivity h, Ui ui) {
         super(h, ui);
@@ -87,6 +118,8 @@ public final class CanBoxScreen extends Screen {
 
         RaiseFrameBook book = RaiseObservation.get().book();
         List<RaiseFrameBook.Entry> es = book.entries();
+        root.addView(buildClockCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));
+        root.addView(buildLearnCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C40: roteiro de aprendizado
         for (int i = 0; i < RaiseFrameBook.catalogSize() && i < es.size(); i++) {
             root.addView(buildCard(es.get(i)), ui.margins(ui.matchW(), 6, 8, 0, 0));
         }
@@ -103,7 +136,9 @@ public final class CanBoxScreen extends Screen {
                 + "árbitro de velocidade e o 0x36/0x38 chega em parte pelo CarInfo. Tipos ignorados (0x37, 0x38, 0x3A, 0x3B, "
                 + "0x3D, 0x3F) e não catalogados aparecem em hexadecimal quando houver quadro (captura de campo ou replay do "
                 + "flavor eval, sempre rotulado SIMULADO). Quadro com soma errada é contado, nunca exibido. Nada desta tela "
-                + "alimenta o cockpit, o BoardModel ou o Trip A/B. Catálogo: 06_TANQUE_E_CAIXA_CAN.md (esteira 1.1.0 REV02); "
+                + "alimenta o cockpit, o BoardModel ou o Trip A/B. Relógio (C42): verificação da hora do Android e último "
+                + "0xA6 visto — sem transmissão; envio e efeito no visor: docs/research/CAN_TRIPA_RELOGIO_TENSAO_20261216.md §D. "
+                + "Catálogo: 06_TANQUE_E_CAIXA_CAN.md (esteira 1.1.0 REV02); "
                 + "graus: docs/research/RAISE_CAPTURE_ANALYSIS.md.");
         foot.setTextSize(12);
         root.addView(foot, ui.margins(ui.matchW(), 6, 0, 0, 0));
@@ -111,6 +146,37 @@ public final class CanBoxScreen extends Screen {
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(root);
         return sv;
+    }
+
+    /**
+     * Cartão "Relógio do painel" (C42): a NWD É que envia a hora do Android à caixa (quadro 0xA6, na mudança da hora e no
+     * tique de cada minuto — confirmado em campo 15/12/2026); o 308 OS NÃO envia quadro nenhum. Aqui: hora do Android
+     * agora, verificação honesta ({@link PanelClockCheck} — sem referência no app hoje = "não verificado", nunca "hora
+     * certa"), ajuste pela tela nativa do Android e o último 0xA6 VISTO no log para conferir no visor.
+     */
+    private View buildClockCard() {
+        LinearLayout card = ui.card();
+        card.addView(ui.title("Relógio do painel (quadro 0xA6)"));
+        TextView note = ui.label("O 308 OS NÃO envia quadro nenhum: a própria NWD manda a hora do Android à caixa no 0xA6. "
+                + "Para o visor acertar, a hora do ANDROID é que precisa estar certa.");
+        note.setTextSize(12);
+        card.addView(note, ui.matchW());
+        clockNow = ui.label("Agora no Android: —");
+        card.addView(clockNow, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        clockStatus = ui.text("—", 15, ui.p.text, true);
+        card.addView(clockStatus, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        clockBtn = ui.button("Ajustar data e hora do Android", false,
+                v -> Apps.start(host, new Intent(Settings.ACTION_DATE_SETTINGS)));
+        card.addView(clockBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        clockSent = ui.label("Último 0xA6 visto: —");
+        clockSent.setTextSize(12);
+        card.addView(clockSent, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        TextView check = ui.label("Confire o visor superior: a hora ali deve acompanhar o último quadro acima. Se o visor "
+                + "NÃO mudar quando o quadro mudar, o efeito do 0xA6 no visor é NÃO SUPORTADO neste perfil — registre no "
+                + "livro de campo (aceite do C42).");
+        check.setTextSize(12);
+        card.addView(check, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        return card;
     }
 
     /** Chave "Caixa CAN" (Ajustes, desligada de fábrica): ligada alimenta o livro e mostra os cartões; desligada mostra só
@@ -183,6 +249,8 @@ public final class CanBoxScreen extends Screen {
             refused += e.refused;
             if (i < cards.size()) updateCard(cards.get(i), e, now);
         }
+        updateClock(es, now);   // C42: relógio do painel (verificação + último 0xA6 visto)
+        if (host.prefs().canBoxEnabled()) learnTick(es);   // C40: desligada a chave, a sessão congela
         boolean granted = NwdTripLog.granted(host);
         boolean running = NwdTripLog.running();
         String s;
@@ -227,5 +295,201 @@ public final class CanBoxScreen extends Screen {
                 : "nenhum quadro íntegro ainda";
         if (e.refused > 0) foot += " · soma errada: " + e.refused + " (contada, nunca exibida)";
         Ui.setTextIfChanged(c.footer, foot);
+    }
+
+    /**
+     * Cartão do relógio (C42): verificação com referência null — o app ainda NÃO tem fonte de hora confiável (GPS fix ou
+     * hora do celular), então o resultado honesto é "não verificado", NUNCA "hora certa". Último 0xA6 visto: quadro não
+     * catalogado do livro (ao vivo o leitor entrega só as tags CAN; o 0xA6 sai na tag nwdapp_UartCommunication da NWD e
+     * chega aqui por captura de campo ou replay — sempre rotulado SIMULADO quando for o caso).
+     */
+    private void updateClock(List<RaiseFrameBook.Entry> es, long now) {
+        if (clockStatus == null) return;
+        PanelClockCheck.Result r = clock.check(null);
+        Ui.setTextIfChanged(clockNow, "Agora no Android: " + fmtWall(clock.nowWallMs()));
+        Ui.setTextIfChanged(clockStatus, r.text);
+        clockStatus.setTextColor(r.openTimeSettings ? ui.p.warn : ui.p.text);
+        if (clockWarn != r.openTimeSettings) {   // aviso liga/desliga: só na transição (sem retrabalho no 1 Hz)
+            clockWarn = r.openTimeSettings;
+            ui.setPrimary(clockBtn, clockWarn);
+        }
+        RaiseFrameBook.Entry a6 = null;
+        for (RaiseFrameBook.Entry e : es) if (e.type == 0xA6 && e.seen) { a6 = e; break; }
+        String sent;
+        if (a6 == null) {
+            sent = "Último 0xA6 visto: nenhum ainda. Ao vivo o leitor entrega as tags CAN da NWD; o 0xA6 (envio NWD → caixa) "
+                    + "sai na tag nwdapp_UartCommunication e chega aqui por captura de campo ou replay (SIMULADO).";
+        } else {
+            PanelClockCheck.A6 d = PanelClockCheck.decodeA6(a6.hex);
+            sent = "Último 0xA6 visto: " + (d != null ? d.text() : a6.hex) + (a6.simulated ? " · SIMULADO" : "")
+                    + " · há " + NwdCarMerger.ageText(a6.ageMs(now)) + " · mudou " + a6.changes
+                    + (a6.changes == 1 ? " vez" : " vezes");
+        }
+        Ui.setTextIfChanged(clockSent, sent);
+    }
+
+    // ------------------------------------------------------------------ C40: aprender um ajuste observando a NWD (nada é enviado)
+
+    /**
+     * Cartão "Aprender um ajuste" (C40): roteiro guiado de 3 repetições — 10 s de silêncio, UM ajuste na tela
+     * da NWD, 10 s de silêncio, desfazer — começando por zerar Trip A, unidade de consumo, luz de
+     * acompanhamento e idioma. O app NÃO envia quadro nenhum: só observa o que JÁ chegou ao livro (C39). Ao
+     * vivo a tag CAN entrega o que a CAIXA manda (caixa → NWD); o envio da NWD sai na tag
+     * nwdapp_UartCommunication, que o leitor atual não lê — a sessão só enxerga esse TX em captura/replay, e a
+     * separação de sentidos de verdade se faz na captura do log no PC (docs/research/RAISE_COMANDOS_APRENDIDOS.md).
+     */
+    private View buildLearnCard() {
+        LinearLayout card = ui.card();
+        card.addView(ui.title("Aprender um ajuste (C40)"));
+        TextView note = ui.label("Roteiro: 10 s de silêncio, mude UM ajuste na tela da NWD, 10 s de silêncio, "
+                + "desfaça — 3 vezes. Comece por: zerar Trip A, unidade de consumo, luz de acompanhamento, idioma. "
+                + "O app NÃO envia quadro nenhum: só observa o que chega ao livro. Ao vivo ele lê o que a CAIXA "
+                + "manda (tag CAN); o que a NWD ENVIA sai na tag nwdapp_UartCommunication — para separar os "
+                + "sentidos de verdade, capture o log no PC no momento do ajuste.");
+        note.setTextSize(12);
+        card.addView(note, ui.matchW());
+        learnState = ui.text("Parado.", 15, ui.p.text, true);
+        card.addView(learnState, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        learnStartBtn = ui.button("Iniciar roteiro (3 repetições)", true, v -> {
+            CanLearnSession.Snapshot s = learn.snap();
+            if (s.phase == CanLearnSession.Phase.IDLE || s.phase == CanLearnSession.Phase.DONE) learn.start();
+            else learn.cancel();
+            refresh();
+        });
+        card.addView(learnStartBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        learnConfirmBtn = ui.button("Mudei o ajuste — confirmar", false, v -> {
+            if (!learn.confirmChange()) learn.confirmUndo();
+            refresh();
+        });
+        card.addView(learnConfirmBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        learnObs = ui.label("");
+        learnObs.setTextSize(12);
+        card.addView(learnObs, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        return card;
+    }
+
+    /**
+     * Ponte livro → sessão e TICK das fases (o refresh é 1 Hz). Reporta só chegadas NOVAS por tipo com o
+     * instante da PUBLICAÇÃO ({@code atMono}), não o do refresh — o quadro pertence à fase em que foi
+     * publicado. Limitação honesta da via: entre dois tiques o livro guarda só o último quadro de cada tipo;
+     * a captura completa de um ajuste segue sendo o logcat no PC. Falha da sessão nunca derruba a tela.
+     */
+    private void learnTick(List<RaiseFrameBook.Entry> es) {
+        for (RaiseFrameBook.Entry e : es) {
+            if (!e.seen || e.atMono == Long.MIN_VALUE) continue;
+            Long last = learnSeenAt.get(e.type);
+            if (last != null && e.atMono <= last) continue;
+            learnSeenAt.put(e.type, e.atMono);
+            try {
+                learn.onFrame(e.hex, CanLearnSession.directionOfKnown(e.type), e.atMono, e.simulated);
+            } catch (RuntimeException ignored) {
+                // observação: nunca derruba a tela nem o leitor
+            }
+        }
+        updateLearn(learn.snap());
+    }
+
+    /** Pinta o cartão C40 a partir do snapshot (a lógica toda é da sessão; aqui só texto e estilo). */
+    private void updateLearn(CanLearnSession.Snapshot s) {
+        if (learnState == null) return;
+        String state;
+        switch (s.phase) {
+            case SILENCE_BEFORE:
+                state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
+                        + " · silêncio antes de mudar: " + secsLeft(s.silenceLeftMs) + " — não toque em nada.";
+                break;
+            case CHANGE:
+                state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
+                        + " · MUDE UM ajuste na tela da NWD e confirme aqui.";
+                break;
+            case SILENCE_MID:
+                state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
+                        + " · silêncio depois de mudar: " + secsLeft(s.silenceLeftMs) + ".";
+                break;
+            case UNDO:
+                state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
+                        + " · DESFAÇA o ajuste na tela da NWD e confirme aqui.";
+                break;
+            case DONE:
+                state = verdictText(s);
+                break;
+            default:
+                state = "Parado.";
+                break;
+        }
+        if (s.simulated) state += " · SIMULADO";
+        Ui.setTextIfChanged(learnState, state);
+
+        boolean running = s.phase != CanLearnSession.Phase.IDLE && s.phase != CanLearnSession.Phase.DONE;
+        Ui.setTextIfChanged(learnStartBtn, running ? "Cancelar roteiro" : "Iniciar roteiro (3 repetições)");
+        if (learnPrimary != running) {   // aviso liga/desliga: só na transição (sem retrabalho no 1 Hz)
+            learnPrimary = running;
+            ui.setPrimary(learnStartBtn, !running);   // parado: "iniciar" é a ação destacada
+        }
+        boolean manual = s.phase == CanLearnSession.Phase.CHANGE || s.phase == CanLearnSession.Phase.UNDO;
+        Ui.setTextIfChanged(learnConfirmBtn, s.phase == CanLearnSession.Phase.UNDO
+                ? "Desfizei o ajuste — confirmar" : "Mudei o ajuste — confirmar");
+        learnConfirmBtn.setEnabled(manual);
+        Ui.setTextIfChanged(learnObs, obsText(s));
+    }
+
+    /** Veredito ao fim das 3 repetições (aceites do C40, texto honesto: nada é afirmado sem eco nos dois sentidos). */
+    private static String verdictText(CanLearnSession.Snapshot s) {
+        switch (s.verdict) {
+            case CANDIDATE_FOUND:
+                return "Roteiro completo — CANDIDATO (apareceu nas " + CanLearnSession.REPETITIONS
+                        + " repetições e nos dois sentidos): " + joinHex(s.candidates) + ".";
+            case ONE_WAY_ONLY:
+                return "Roteiro completo — sem eco nos dois sentidos, nada afirmado. Enviado visto nas "
+                        + CanLearnSession.REPETITIONS + " sem eco: "
+                        + (s.txAlwaysNoEcho.isEmpty() ? "nenhum quadro repetido" : joinHex(s.txAlwaysNoEcho))
+                        + " — conferir na captura do log no PC.";
+            default:
+                return "Roteiro completo — POR ESTA CAIXA NÃO DÁ: nada indo NWD → caixa chegou a esta tela ao "
+                        + "vivo (o envio da NWD não passa pela tag CAN). Antes de descartar de vez, capture o "
+                        + "log no PC no momento do ajuste (docs/research/RAISE_COMANDOS_APRENDIDOS.md).";
+        }
+    }
+
+    /** Registro por repetição: durante o roteiro mostra a corrente; ao fim, as três em sequência. */
+    private static String obsText(CanLearnSession.Snapshot s) {
+        if (s.phase == CanLearnSession.Phase.IDLE || s.reps.isEmpty()) return "Nada registrado ainda.";
+        StringBuilder b = new StringBuilder();
+        int upto = s.phase == CanLearnSession.Phase.DONE ? s.reps.size() : 1;
+        for (int i = 0; i < upto; i++) {
+            CanLearnSession.RepView r = s.reps.get(i);
+            if (b.length() > 0) b.append('\n');
+            b.append("r").append(i + 1).append(" · mudar TX: ").append(hexOrNone(r.changeTx))
+                    .append(" · RX: ").append(hexOrNone(r.changeRx))
+                    .append(" · desfazer TX: ").append(hexOrNone(r.undoTx))
+                    .append(" · RX: ").append(hexOrNone(r.undoRx))
+                    .append(" · fundo do silêncio: ").append(r.silenceArrivals)
+                    .append(r.silenceArrivals == 1 ? " chegada (" : " chegadas (")
+                    .append(r.silenceDistinct).append(r.silenceDistinct == 1 ? " quadro)" : " quadros)");
+        }
+        if (s.outOfSession > 0) b.append("\nFora do roteiro (contado, nunca registrado): ").append(s.outOfSession);
+        return b.toString();
+    }
+
+    private static String hexOrNone(List<String> hex) { return hex.isEmpty() ? "—" : joinHex(hex); }
+
+    private static String joinHex(List<String> hex) {
+        StringBuilder b = new StringBuilder();
+        for (String h : hex) {
+            if (b.length() > 0) b.append(" · ");
+            b.append(h);
+        }
+        return b.toString();
+    }
+
+    /** "7 s" — segundos que faltam do silêncio, arredondados para cima (a contagem regressiva da tela). */
+    private static String secsLeft(long leftMs) { return ((leftMs + 999) / 1000) + " s"; }
+
+    /** "dd/mm/aaaa hh:mm" — por minuto: o texto só muda na virada do minuto (sem redesenho a cada segundo). */
+    private static String fmtWall(long ms) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(ms);
+        return String.format(Locale.ROOT, "%02d/%02d/%04d %02d:%02d", c.get(Calendar.DAY_OF_MONTH),
+                c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 }
