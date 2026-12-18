@@ -94,6 +94,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-18 noite — Visita: vc105 LAB instalado, volta gravada, F18 medido, C44 parte 1
+- Central 10.170.112.34:5555. Antes: ROM `7.1-1.0.0-native`, vc103 em /system. Backup do app `backups/app_20261218_pre_vc105/app_bkp.tar` (md5 `3afafa79…` igual central/PC). **[K2001N]**
+- Instalado `105_launcher_LAB_phonestatus_270d62315cbe.apk` pelo `14_deploy_apk.ps1` (103 → 105, `1.1.0-onda2-lab`, /data). Onda 2 e LAB têm o mesmo vc: só o LAB entrou. 1 processo do Shell; `br.os308.shell.eval` volta sozinho, mas não pega o OBD. Retorno: `adb uninstall br.os308.shell` (tira só o update) + restaurar o tar.
+- Volta gravada no PC (`diagnostics/drive_20261218_1711/`, fora do Git): logcat completo, amostras a cada 60 s, fotos a cada 2 min, `app_inicio.tar`, snapshot NWD `drive_inicio`.
+- Capa ausente no cartão de mídia: a fonte era **Bluetooth (NWD)** (Spotify do celular por A2DP); a NWD só repassa título e artista. O Spotify da central manda `ALBUM_ART` 300×300 + `ALBUM_ART_URI` + `ART_HTTPS_URI` (sonda `app_process` só leitura) e o caminho do app está correto. **[K2001N]**
+- `NwdBackgroundManagerService` deu force-stop no Spotify da central (17:16) após a NWD abrir `com.nwd.can.setting` sozinha (uid 1000, 4×) e bloqueia serviços do Spotify com "activity not started" (11×). Regra provável: app em segundo plano fora do `upAudioFocusList` (provável, não verificado no código da NWD). `com.nwd.can.help` morreu 6× entre 16:54–16:58.
+- F18 andando (`c30/gfx.txt`, 15 s/tela): Carro 58 qd p99 20 ms; Mídia 67 qd p99 12 ms; Ajustes›Viagens p99 38 ms; Avançado 81 qd p99 15 ms. **C31 reprova** (20 trocas: 642 qd, 51 janky, p99 61 ms > 32 ms; termina certo na Mídia). **C33:** Início 48 qd/30 s (dados ao vivo, sem animação contínua); Mídia tocando ~7 qps contínuos (211/30 s) — investigar. `KEYCODE_HOME` não volta à aba Início (a medição das 17:02 não era da Início).
+- C44 parte 1 feita: CanAllInOne `v.26.10.30A_3.0[2400]` (vc 26103024) em `/nwdappconfig/app/.app/`; APK SHA-256 `5d5eb076…87a1`; dumpsys, `ls -laR /nwdappconfig`, settings em `backups/canallinone_26.10.30A/`.
+- Desvio: `tar`, `gfxinfo`, `top`, `screencap`, `input tap`, `force-stop` do eval e a sonda dex por `adb` direto (a guarda não cobre); só leitura e navegação, autorizadas pelo usuário.
+
 ### 2026-12-18 — Onda 5 (C30–C35), C44 registrado, APK onda 2 vc105 + APK de laboratório
 - C44 BLOQUEADO (aguarda o Bruno no carro): ROM já sai com CanAllInOne 26.10.30A e modelo {1-81-98}; identificação em `docs/field/CANALLINONE_26_10_30A_20261218.md`. Gatilho "estou no carro" = coleta somente leitura em `backups/canallinone_26.10.30A/`.
 - C30 PARCIAL (`344d86e`, `a09c46e`): casos c30 no `Visual25Instrumentation`; livro SIMULADO 34/36 no AVD API 25 com APK `-Pemu` (`docs/ui/1.1.0/TELAS.md`); gfxinfo na central pendente (F18). C27 segue travado até o campo.

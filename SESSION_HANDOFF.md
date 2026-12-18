@@ -1,3 +1,8 @@
+## 2026-12-18 noite — vc105 LAB INSTALADO, volta gravada (LER PRIMEIRO)
+- Central: APK `1.1.0-onda2-lab` vc105 em /data sobre a ROM 1.0.0-native. Backup pré: `backups/app_20261218_pre_vc105/`.
+- Medições F18 e achados em STATUS (2026-12-18 noite). C31 reprova (p99 61 ms nas 20 trocas); Mídia tocando redesenha ~7 qps.
+- C44 parte 1 coletada (`backups/canallinone_26.10.30A/`). Capa: fonte BT/NWD não traz capa; NWD mata Spotify em segundo plano.
+
 ## 2026-12-18 fim da tarde — onda 5 feita, APK vc105 onda 2 + LAB (LER PRIMEIRO)
 - C30 PARCIAL, C31–C35 FEITO_TESTE (campo F18). APKs não instalados: `backups/apk/105_launcher_04a29ec5ec1b.apk` e `105_launcher_LAB_phonestatus_270d62315cbe.apk`.
 - C44 BLOQUEADO: quando o Bruno disser "estou no carro", conduzir a coleta somente leitura do card C44.
