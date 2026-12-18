@@ -283,8 +283,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
                 db.beginTransaction();
                 try {
                     for (List<String> part : parts) {
-                        db.delete(TripDbSchema.T_SEGS, "trip_id IN (" + placeholders(part.size()) + ")",
-                                part.toArray(new String[0]));
+                        db.delete(TripDbSchema.T_SEGS, purgeSegsWhere(part.size()), part.toArray(new String[0]));
                     }
                     for (List<String> part : parts) {
                         removed += db.delete(TripDbSchema.T_TRIPS, "closed=1 AND id IN (" + placeholders(part.size()) + ")",
@@ -318,6 +317,15 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         }
         if (!cur.isEmpty()) out.add(cur);
         return out;
+    }
+
+    /**
+     * WHERE dos trechos na purga: só de viagens FECHADAS. Sem o subselect, os trechos da viagem em andamento sairiam
+     * mesmo com a viagem ficando (o filtro {@code closed=1} só valia para a tabela de viagens).
+     */
+    static String purgeSegsWhere(int n) {
+        return "trip_id IN (" + placeholders(n) + ") AND trip_id IN (SELECT id FROM " + TripDbSchema.T_TRIPS
+                + " WHERE closed=1)";
     }
 
     /** "?,?,...,?" com n interrogações para o IN. */
