@@ -23,15 +23,18 @@ import br.os308.shell.widget.MetricCard;
  * Computador de bordo, versão 2 (2026-12-01, pedido do usuário: "mais bonito e funcional").
  * Esquerda: mostrador grande (velocidade no arco externo, rotação no anel interno) — o que se lê de relance dirigindo.
  * Direita: painel de consumo (médio grande + barra do instantâneo com marca da média) e 4 cartões compactos
- * (autonomia, viagem, temp. do motor, temp. externa) com a ORIGEM de cada leitura.
+ * (autonomia, tanque calculado — C36, temp. do motor, temp. externa) com a ORIGEM de cada leitura.
  * Regras mantidas: seleção por métrica em {@link BoardModel} (CAN → OBD-II → Estimado → "—"); consumo em km/L;
  * fonte simulada rotulada SIMULADO; nenhum valor inventado.
  */
 public final class BordoScreen extends Screen {
     private static final BoardModel.Metric[] TILES = {
-            BoardModel.Metric.RANGE, BoardModel.Metric.TRIP, BoardModel.Metric.COOLANT, BoardModel.Metric.OUTSIDE};
+            BoardModel.Metric.RANGE, BoardModel.Metric.COOLANT, BoardModel.Metric.OUTSIDE};
 
     private final MetricCard[] tiles = new MetricCard[TILES.length];
+    private br.os308.shell.widget.TankCard tankCard;
+    private android.app.AlertDialog refuelDialog;   // C36: pergunta "Você abasteceu?" (uma por vez)
+    private boolean refuelAsking;
     private boolean avgHint;
     private int outsideShown = -1;   // 1 = cartão Temp. externa visível; some quando não há leitura
     private final br.os308.shell.widget.ImmersiveMenu menu = new br.os308.shell.widget.ImmersiveMenu();
@@ -82,9 +85,16 @@ public final class BordoScreen extends Screen {
             LinearLayout line = ui.row();
             line.setGravity(Gravity.NO_GRAVITY);
             for (int col = 0; col < 2; col++) {
-                int i = row * 2 + col;
-                tiles[i] = new MetricCard(ui, TILES[i].label, true);
-                line.addView(tiles[i].view, ui.margins(Ui.weight(1), col == 0 ? 0 : 5, 0, col == 1 ? 0 : 5, 0));
+                View cell;
+                if (row == 0 && col == 1) {                     // C36: tanque calculado ao lado da autonomia
+                    tankCard = new br.os308.shell.widget.TankCard(ui);
+                    cell = tankCard.view;
+                } else {
+                    int i = row == 0 ? 0 : 1 + col;
+                    tiles[i] = new MetricCard(ui, TILES[i].label, true);
+                    cell = tiles[i].view;
+                }
+                line.addView(cell, ui.margins(Ui.weight(1), col == 0 ? 0 : 5, 0, col == 1 ? 0 : 5, 0));
             }
             right.addView(line, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
         }
@@ -150,7 +160,11 @@ public final class BordoScreen extends Screen {
         return card;
     }
 
-    @Override public void onHide() { menu.dismiss(); }
+    @Override public void onHide() {
+        menu.dismiss();
+        if (refuelDialog != null && refuelDialog.isShowing()) refuelDialog.dismiss();   // C36: a pergunta volta se sobrar detecção
+        refuelAsking = false;
+    }
 
     @Override public void onShow() {
         BoardFeed.get().refresh();
@@ -191,6 +205,9 @@ public final class BordoScreen extends Screen {
             tiles[i].bind(r, model.raise());
             sim |= r.isSimulated();
         }
+        br.os308.shell.vehicle.BoardFeed.TankFeed tank = BoardFeed.get().tank();
+        tankCard.bind(tank);   // C36: faixa + "calculado"; sem tanque cheio conhecido não mostra nível
+        if (tank.takeRefuelQuestion() && !refuelAsking) askRefueled(tank);
         BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED), rpm = model.reading(BoardModel.Metric.RPM);
         BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG), inst = model.instantCard();
         avgHint = avg.state == BoardModel.State.MISSING && BoardFeed.displacementL(host.prefs()) == null;
@@ -217,5 +234,30 @@ public final class BordoScreen extends Screen {
         simChip.setVisibility(sim || api.active().isSimulated() ? View.VISIBLE : View.GONE);
         // resumo do computador original (A/B, autonomia) saiu: está na aba Computador
         Ui.setTextIfChanged(source, "Fonte ativa: " + api.active().description());
+    }
+
+    /** C36: a autonomia do painel subiu >= 50 km com o carro parado. "Enchi" cria o nível; litros avulsos seguem em Ajustes,
+     *  onde UM toque registra o abastecimento E atualiza o nível. */
+    private void askRefueled(br.os308.shell.vehicle.BoardFeed.TankFeed tank) {
+        refuelAsking = true;
+        refuelDialog = new android.app.AlertDialog.Builder(host)
+                .setTitle("Você abasteceu?")
+                .setMessage("A autonomia do painel subiu mais de 50 km com o carro parado.")
+                .setPositiveButton("Enchi o tanque", (d, w) -> {
+                    refuelAsking = false;
+                    tank.answerRefuel(true);
+                    refresh();
+                })
+                .setNeutralButton("Coloquei litros", (d, w) -> {
+                    refuelAsking = false;
+                    tank.answerRefuel(false);
+                    host.show("settings");   // registra lá: um toque lança o registro E o nível
+                })
+                .setNegativeButton("Não", (d, w) -> {
+                    refuelAsking = false;
+                    tank.answerRefuel(false);
+                })
+                .setOnCancelListener(d -> refuelAsking = false)
+                .show();
     }
 }

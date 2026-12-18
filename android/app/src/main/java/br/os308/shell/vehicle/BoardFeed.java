@@ -1,5 +1,7 @@
 package br.os308.shell.vehicle;
 
+import br.os308.shell.fuel.TankEstimator;
+
 /**
  * Ponto único que alimenta o {@link BoardModel} do app: a VehicleApi chama {@link #onVehicle} a cada snapshot
  * (~1 Hz e a cada publicação do OBD, antes das telas), então a viagem local e a memória de "vencido" não dependem de qual tela está
@@ -84,7 +86,7 @@ public final class BoardFeed {
         model.setCalibVersion(CalibrationLedger.version(p));
     }
 
-    private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter", KEY_NWD = "nwd_trip_last";
+    private static final String KEY_TRIP = "local_trip", KEY_METER = "fuel_meter", KEY_NWD = "nwd_trip_last", KEY_TANK = "tank_est";
     private static final long SAVE_MS = 30_000;
     private br.os308.shell.core.Prefs store;
     private FuelLog fuelLog;
@@ -95,6 +97,9 @@ public final class BoardFeed {
     private static final String KEY_RECORDER = "trip_recorder";
     private long savedAt;
 
+    /** C36: tanque calculado, colado ao contador de combustível; a autonomia do painel só confere. */
+    private final TankFeed tank = new TankFeed(VehicleProfile.get().tankL());
+
     /** Registro de abastecimentos (null até {@link #persistTo}). */
     public FuelLog fuelLog() { return fuelLog; }
 
@@ -103,6 +108,9 @@ public final class BoardFeed {
 
     /** Plano de manutenção (null até {@link #persistTo}). */
     public MaintenancePlan maintenance() { return maintenance; }
+
+    /** Tanque calculado (C36): faixa de nível, conferência com o painel e a pergunta "abasteceu?". */
+    public TankFeed tank() { return tank; }
 
     /** Preço por litro do último abastecimento COM preço; null = nenhum (custo da viagem fica "—"). */
     Double lastPricePerL() {
@@ -127,6 +135,8 @@ public final class BoardFeed {
             maintenance = new MaintenancePlan(p, VehicleProfile.get());
             model.recorder().restore(p.getString(KEY_RECORDER, null));   // viagem aberta antes de a central perder a energia
             model.recorder().setSink(e -> history.add(e.withPrice(lastPricePerL()), false));
+            tank.restore(p.getString(KEY_TANK, null));   // C36: nível e ponto do contador sobrevivem ao desligamento
+            tank.meterBaseline(model.fuelMeter().fuelBaseL());   // religou: o 1º tick não desconta o que já foi descontado
         }
     }
 
@@ -137,6 +147,8 @@ public final class BoardFeed {
         if (s != null && !s.equals(store.getString(KEY_TRIP, ""))) store.putString(KEY_TRIP, s);
         String m = model.fuelMeter().save();   // o contador só acumula dado real (simulado nunca entra)
         if (!m.equals(store.getString(KEY_METER, ""))) store.putString(KEY_METER, m);
+        String t = tank.save();   // C36: gravado junto com o contador (nunca desconta duas vezes)
+        if (!t.equals(store.getString(KEY_TANK, ""))) store.putString(KEY_TANK, t);
         String r = model.recorder().save();   // viagem aberta do gravador (null = nenhuma): limpa a chave quando fechou
         String oldR = store.getString(KEY_RECORDER, "");
         if (r == null ? !oldR.isEmpty() : !r.equals(oldR)) store.putString(KEY_RECORDER, r == null ? "" : r);
@@ -156,7 +168,10 @@ public final class BoardFeed {
         FuelMeter m = model.fuelMeter();
         FuelLog.AddResult r = fuelLog.add(new FuelLog.Entry(nowMs, liters, odometerKm, full, pricePerL, ethanolPct,
                 m.fuelBaseL(), m.km()), simulatedSource);
-        if (r == FuelLog.AddResult.OK) saveTrip();
+        if (r == FuelLog.AddResult.OK) {   // C36: um toque lança o registro E o nível ("Enchi" / "Coloquei X litros")
+            if (full) tank.filled(); else tank.added(liters);
+            saveTrip();
+        }
         return r;
     }
 
@@ -200,6 +215,8 @@ public final class BoardFeed {
     public void reloadFrom(br.os308.shell.core.Prefs p) {
         model.fuelMeter().reset();
         model.fuelMeter().restore(p.getString(KEY_METER, null));
+        tank.restore(p.getString(KEY_TANK, null));   // C36: backup sem a chave = tanque desconhecido (honesto)
+        tank.meterBaseline(model.fuelMeter().fuelBaseL());   // ponto do contador = contador restaurado
         if (store != null) {
             calibration = new TripCalibrationSampler(p);
             model.setTripCalibration(calibration);
@@ -235,6 +252,7 @@ public final class BoardFeed {
         model.update(now, mono, s, obd, can);
         if (CanLatencyProbe.on) CanLatencyProbe.get().onModelEnd(MonoClock.ELAPSED.nowMs());   // P2-03: fim do modelo (sonda desligada = 1 leitura de boolean)
         feedMyTrips(now, mono, s, obd, can);
+        feedTank();
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;
             SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
@@ -262,6 +280,23 @@ public final class BoardFeed {
                 model.fuelMethodTag(), model.fuelParamsText());
     }
 
+    // ---- C36: tanque calculado. Consumo = diferença do contador (só dado real entra no FuelMeter; simulado nunca gasta).
+
+    private void feedTank() {
+        tank.onConsumption(model.fuelMeter().fuelBaseL(), model.veFactor());
+        BoardModel.Reading range = model.rangeCard();   // autonomia do painel (OEM/Raise): só leitura real e ao vivo
+        Double rangeKm = range.state == BoardModel.State.LIVE && range.value != null && !range.isSimulated() && !range.estimated
+                ? range.value : null;
+        BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED);
+        boolean moving = sp.state == BoardModel.State.LIVE && !sp.isSimulated() && sp.value != null
+                && sp.value > Consumption.STOPPED_KMH;
+        tank.onRange(rangeKm, moving);
+        BoardModel.Reading avg = model.reading(BoardModel.Metric.AVG);   // média da viagem em km/L -> L/100 km
+        Double recentL100 = avg.state == BoardModel.State.LIVE && !avg.isSimulated() && avg.value != null && avg.value > 0
+                ? 100.0 / avg.value : null;
+        tank.onCheck(rangeKm, recentL100);
+    }
+
     /** ACC/ignição REAL e atual (não simulada, snapshot com até 10 s) de qualquer fonte; null = desconhecida. */
     private static Boolean realAcc(long now, VehicleSnapshot... snaps) {
         for (VehicleSnapshot v : snaps) {
@@ -274,4 +309,90 @@ public final class BoardFeed {
 
     /** Reavalia com o último snapshot conhecido (retomada de tela): o que ficou velho aparece "vencido". */
     public void refresh() { onVehicle(VehicleApi.get().last()); }
+
+    /**
+     * C36: cola do tanque calculado. O contador cumulativo (VE base) vira consumo por DIFERENÇA com o fator calibrado
+     * (C09); a autonomia do painel que sobe >= 50 km com o carro parado vira pergunta "Você abasteceu?"; a autonomia do
+     * painel só CONFERE o cálculo (nunca corrige o nível em silêncio). O estado (estimador + ponto do contador) sobrevive
+     * ao desligamento: gravado junto com o contador, nunca desconta duas vezes. Lógica pura (JVM testável).
+     */
+    public static final class TankFeed {
+        public final TankEstimator estimator;
+        private double lastMeterL = -1;
+        private Double lastRangeKm;
+        private boolean movedSinceRange, refuelPending;
+        private TankEstimator.Check check = TankEstimator.Check.SEM_DADO;
+
+        public TankFeed(double capacityL) { estimator = new TankEstimator(capacityL); }
+
+        /** Contador acumulado (L, VE base) -> consumo por diferença, escalado pelo fator; calibrado = fator != 1,0 (C09). */
+        public synchronized void onConsumption(double meterL, double veFactor) {
+            if (lastMeterL >= 0 && meterL > lastMeterL)
+                estimator.consumed((meterL - lastMeterL) * veFactor, veFactor != 1.0);
+            lastMeterL = meterL;   // sempre: contador que recomeçou (ou restaurou) nunca desconta duas vezes
+        }
+
+        /** Autonomia REAL do painel (null = sem leitura agora); {@code moving} = o carro andou desde a última leitura. */
+        public synchronized void onRange(Double rangeKm, boolean moving) {
+            movedSinceRange |= moving;
+            if (rangeKm == null) return;
+            if (lastRangeKm != null && TankEstimator.refuelSuspected(lastRangeKm, rangeKm, !movedSinceRange))
+                refuelPending = true;
+            lastRangeKm = rangeKm;
+            movedSinceRange = false;
+        }
+
+        /** Conferência com a autonomia do painel: só confere (o cálculo nunca é corrigido em silêncio). */
+        public synchronized void onCheck(Double rangeKm, Double recentL100) { check = estimator.check(rangeKm, recentL100); }
+
+        /** Um toque (C36): "Enchi" e "Coloquei X litros" alimentam o nível junto com o registro de abastecimento. */
+        public synchronized void filled() { estimator.full(); }
+
+        public synchronized boolean added(double liters) { return estimator.added(liters); }
+
+        /** null = sem nível (sem tanque cheio conhecido, ou erro acumulado demais); nunca um número seco. */
+        public synchronized TankEstimator.Level level() { return estimator.level(); }
+
+        public synchronized TankEstimator.Check check() { return check; }
+
+        /** Pergunta "Você abasteceu?" pendente; consome na leitura (uma resposta por detecção). */
+        public synchronized boolean takeRefuelQuestion() {
+            boolean q = refuelPending;
+            refuelPending = false;
+            return q;
+        }
+
+        /** Resposta: true = encheu (nível cheio); false = só fecha (o lançamento completo fica em Ajustes). */
+        public synchronized void answerRefuel(boolean filled) {
+            if (filled) estimator.full();
+            lastRangeKm = null;   // a próxima leitura real é a nova base: a mesma subida não pergunta de novo
+        }
+
+        /** Estado para sobreviver ao desligamento: "1;" + save do estimador + ";" + ponto do contador. "" = desconhecido. */
+        public synchronized String save() { return "1;" + estimator.save() + ";" + lastMeterL; }
+
+        /** Restaura o que {@link #save} gravou (texto inválido/capacidade diferente = desconhecido; nunca exceção). */
+        public synchronized boolean restore(String s) {
+            lastMeterL = -1;
+            lastRangeKm = null;
+            refuelPending = false;
+            check = TankEstimator.Check.SEM_DADO;
+            try {
+                String[] f = s == null ? new String[0] : s.split(";", -1);
+                if ((f.length != 3 && f.length != 6) || !"1".equals(f[0])) { estimator.forget(); return false; }
+                double base = Double.parseDouble(f[f.length - 1]);
+                if (Double.isNaN(base) || Double.isInfinite(base) || base < 0 || base >= 1e9) { estimator.forget(); return false; }
+                boolean known = f.length == 6 && estimator.load(f[1] + ";" + f[2] + ";" + f[3] + ";" + f[4]);
+                if (!known) estimator.forget();   // sem nível, mas o ponto do contador continua válido
+                lastMeterL = base;
+                return known;
+            } catch (RuntimeException bad) {
+                estimator.forget();
+                return false;
+            }
+        }
+
+        /** Re-basinha o ponto do contador (religou / importou backup): nada é descontado entre o salvo e o atual. */
+        public synchronized void meterBaseline(double meterL) { lastMeterL = meterL; }
+    }
 }

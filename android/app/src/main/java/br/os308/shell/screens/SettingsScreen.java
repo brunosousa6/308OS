@@ -557,7 +557,7 @@ public final class SettingsScreen extends Screen {
     /** Lançamento de abastecimento (calibra a VE) e resumo; dados simulados nunca entram. */
     @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
     private void buildFuelSection(LinearLayout right) {
-        right.addView(ui.title("Abastecimento (calibra o consumo)"), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(ui.title("Abastecimento (calibra o consumo e o tanque)"), ui.margins(ui.matchW(), 0, 4, 0, 0));
         fuelLiters = numField("Litros abastecidos");
         fuelOdo = numField("Hodômetro (km)");
         fuelPrice = numField("Preço por litro, R$ (opcional)");
@@ -636,6 +636,9 @@ public final class SettingsScreen extends Screen {
         if (c.costPerKm != null) sb.append(" · R$ ").append(pt(c.costPerKm, 2)).append("/km");
         double cur = BoardFeed.veFactor(host.prefs());
         sb.append("\nFator da VE em uso: ").append(pt(cur, 2)).append(cur == 1.0 ? " (padrão, premissa)" : " (calibrado)");
+        br.os308.shell.fuel.TankEstimator.Level lvl = BoardFeed.get().tank().level();
+        sb.append("\nTanque: ").append(lvl != null ? lvl.label()
+                : "sem tanque cheio conhecido; registre um abastecimento completo para criar o nível");
         if (c.factor == null) sb.append("\nCalibração: precisa de 2 tanques cheios (≥ ")
                 .append(Math.round(VehicleProfile.get().num("calibration.min_interval_km"))).append(" km) com a estimativa por MAP ligada.");
         else sb.append("\nCalibração sugerida: ").append(pt(c.factor, 2)).append(c.clamped ? " (limitada; bruto " + pt(c.rawFactor, 2) + ")" : "")
