@@ -83,9 +83,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private View pill;   // destaque deslizante da barra inferior
     private FrameLayout content, overlay;
     private AlertOverlay alerts;
+    private br.os308.shell.widget.InlineNotice notices;   // C31: aviso curto na própria tela, perto do toque
     private BodyBridge bodyBridge;
     private BodyBridge.BodySink bodySink;
     private Screen current, panel;
+    private View leaving;   // C31: tela antiga saindo no cruzamento (90 ms); retirada e limpa no fim
     /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
     private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
         @Override public void raiseProjection() {
@@ -183,6 +185,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         overlay.setOnClickListener(v -> closePanel());
         root.addView(overlay, Ui.fill());
         alerts = new AlertOverlay(this, ui, root);   // popup global entre telas (acima dos painéis)
+        notices = new br.os308.shell.widget.InlineNotice(this, ui, root);   // C31: aviso na própria tela, não Toast do Android
         ProjectionHub.get(this, prefs);              // criado aqui (como antes) para a ponte de ré só consultar
         bodyBridge = BodyBridge.install(this);       // ré do AA + alertas: vivos com a Activity pausada (Android Auto)
         bodySink = new BodyBridge.BodySink() {
@@ -345,7 +348,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             // uma View por aba (ícone + rótulo desenhados juntos); V2 atenua as inativas, o Clássico mantém tudo em p.text
             br.os308.shell.widget.DockTab b = new br.os308.shell.widget.DockTab(this, tabIcon(key, v2), tabLabel(key, v2), pal.text, v2 ? pal.textDim : pal.text,
                     textPx, ui.dp(28), ui.dp(10));
-            b.setOnClickListener(v -> onDockTab(key));
+            b.setOnClickListener(v -> onDockTab(key, v));
             bar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
             tabItems.put(key, b);
         }
@@ -427,45 +430,75 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
      * Dock: Carro abre no Painel. No Cockpit V2/V3 o destino "nav" é o Android Auto e SEMPRE abre o AA (pedido do usuário): sessão viva
      * = projeção em tela cheia (guarda de ré no setAaMode); sem sessão = tela Auto aguardando o celular, nunca o mapa. No Clássico, "nav" segue sendo o mapa (com sessão viva, AA dividido).
      */
-    private void onDockTab(String key) {
+    private void onDockTab(String key, View anchor) {
         if ("nav".equals(key) && theme.isCockpitV2()) {
             EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
             if (br.os308.shell.projection.AaDockClick.decide(emb != null && emb.sessionLive())
                     == br.os308.shell.projection.AaDockClick.Action.OPEN_PROJECTION_FULL) setAaMode(br.os308.shell.projection.AaMode.FULL);
-            else show("auto");
+            else show("auto", anchor);
             return;
         }
         if ("nav".equals(key)) {   // Clássico: Mapa; com sessão viva abre o AA dividido (pedido de 2026-12-11)
             EmbeddedAaProjection emb = ProjectionHub.get(this, prefs).embedded();
             if (emb != null && emb.sessionLive()) { setAaMode(br.os308.shell.projection.AaMode.SPLIT); return; }
         }
-        show("trip".equals(key) ? "bordo" : key);
+        show("trip".equals(key) ? "bordo" : key, anchor);
     }
 
-    public void show(String key) {
+    public void show(String key) { show(key, null); }
+
+    /**
+     * Troca de tela (C31): cruzamento em vez de pisca — a antiga sai por baixo em 90 ms enquanto a nova entra por
+     * cima em 160 ms com 24 dp de deslize; dirigindo, só transparência em 100 ms; leve, troca seca. Troca rápida
+     * cancela o cruzamento anterior: a última tela termina opaca e na posição zero. Bloqueio (dirigindo) avisa na
+     * própria tela, perto do toque (InlineNotice), não num Toast flutuante do Android.
+     */
+    public void show(String key, View anchor) {
         if ("split".equals(key)) key = "nav";   // alias antigo
         Screen next = screens.get(key);
         if (next == null) return;
         br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // trocar de tela fecha o menu suspenso aberto
         if (DriveMode.screenBlocked(drive.active(), prefs.driveBlockConfig(), key)) {   // dirigindo: sem edição; Rápidas segue acessível
-            android.widget.Toast.makeText(this, "Disponível com o veículo parado", android.widget.Toast.LENGTH_SHORT).show();
+            notices.show("Disponível com o veículo parado", anchor);
             return;
         }
         boolean changed = next != current;
         int dir = current == null ? 0 : Motion.direction(tabIndex(currentKey), tabIndex(key));
-        if (current != null) { current.onHide(); Motion.reset(current.view()); }
-        content.removeAllViews();
+        View old = changed && current != null ? current.view() : null;
+        if (current != null) current.onHide();
+        endCrossfade(leaving);   // troca rápida: o cruzamento anterior encerra AGORA, sem esperar os 90 ms
         View v = next.view();
-        if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
-        content.addView(v, Ui.fill());
+        if (old != null && Motion.Plan.exit(Motion.light()).animated) {
+            // cruzamento: a antiga segue presa por baixo, sai em 90 ms e só então é retirada
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            content.addView(v, Ui.fill());
+            leaving = old;
+            Motion.exit(old);
+            handler.postDelayed(() -> endCrossfade(old), Motion.Time.EXIT);
+        } else {
+            // primeira tela, mesma tela de novo ou modo leve: troca seca, sem cruzamento
+            if (old != null) Motion.reset(old);        // leve: a antiga sai limpa na hora
+            else if (current != null) Motion.reset(v);  // mesma tela: cancela a animação em curso (termina opaca, em zero)
+            content.removeAllViews();
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            content.addView(v, Ui.fill());
+        }
         current = next;
         currentKey = key;
         placePill();
         segments.bind(key, this::show);
-        if (changed && DriveMode.allowEntryAnimation(drive.active())) Motion.enter(v, dir, ui.dp(44));
+        if (changed) Motion.enter(v, dir, ui.dp(Motion.Time.SLIDE_DP), drive.active());   // C31: plano por modo (leve/dirigindo decidem aqui dentro)
         next.onShow();
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) next.onVehicle(s);
+    }
+
+    /** Encerra o cruzamento de `expected`: retira a tela antiga do conteúdo e a deixa limpa (opaca, em zero) para a próxima entrada. */
+    private void endCrossfade(View expected) {
+        if (expected == null || leaving != expected) return;   // já saiu ou outro cruzamento já a substituiu
+        leaving = null;
+        content.removeView(expected);
+        Motion.reset(expected);
     }
 
     /** Modo condução ativo agora (consultado por painéis e telas). */

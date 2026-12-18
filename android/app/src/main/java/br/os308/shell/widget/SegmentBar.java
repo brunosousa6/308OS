@@ -14,7 +14,8 @@ import br.os308.shell.core.Ui;
 
 /** Abas internas de um grupo de telas, com destaque deslizante. {@link #bind} troca o grupo; destino = id de tela. */
 public final class SegmentBar extends FrameLayout {
-    public interface Nav { void go(String key); }
+    /** Destino = id de tela; `anchor` é a aba tocada, para o aviso de bloqueio nascer perto do toque (C31). */
+    public interface Nav { void go(String key, View anchor); }
 
     private static final String[][] CAR = {{"bordo", "Painel"}, {"trip", "Veículo"}, {"tripab", "Computador"},
             {"canbox", "Caixa CAN"}, {"car_more", "Mais"}};   // C39: caixa CAN ao vivo como aba do grupo do Carro
@@ -70,7 +71,7 @@ public final class SegmentBar extends FrameLayout {
                 TextView t = ui.text(s[1], 17, ui.p.textDim, true);
                 t.setGravity(Gravity.CENTER);
                 t.setMinHeight(ui.dp(56));
-                t.setOnClickListener(v -> nav.go("car_more".equals(s[0]) ? "obd" : s[0]));
+                t.setOnClickListener(v -> nav.go("car_more".equals(s[0]) ? "obd" : s[0], v));
                 row.addView(t, Ui.weight(1));
             }
         }
