@@ -126,6 +126,13 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private boolean unknownPending;
     /** A suspensão atual por chamada vem de leitura nova/recente (não de reentrega velha). */
     private boolean callConfirmed;
+    /**
+     * C19: última leitura do CallStateHub entregue aqui (TIPO da chamada para o cartão: RINGING/DIALING/ACTIVE) e se veio
+     * de leitura nova/recente. A suspensão de cima continua booleana (o :aa só precisa saber "há chamada"); o cartão
+     * precisa do tipo e da confirmação. Retida como a suspensão: sobrevive à morte/religação do :aa (o hub reentrega).
+     */
+    private volatile br.os308.shell.vehicle.CallState btCall = br.os308.shell.vehicle.CallState.IDLE;
+    private volatile boolean btCallFresh;
     private final Runnable unknownRelease = new Runnable() { @Override public void run() { releaseUnknown(); } };
     private int suspendMask;
     /** Último valor de chamada enviado ao :aa por esta ligação (-1 = nada/ignorado): renovações do hub não geram RPC. */
@@ -134,6 +141,8 @@ public final class EmbeddedAaProjection extends BaseProjection {
     private volatile int navDistance = -1;
     /** Orientação tipada (v7) e a sessão do AA a que pertence: nenhum evento de uma sessão aparece na seguinte. */
     private volatile br.os308.shell.navigation.NavigationSnapshot navSnapshot = br.os308.shell.navigation.NavigationSnapshot.NONE;
+    /** C20: viagem e faixas da manobra corrente (onNavigationTrip), amarradas à manobra/sessão em que chegaram. */
+    private volatile br.os308.shell.navigation.NavigationSnapshot.Trip navTrip = br.os308.shell.navigation.NavigationSnapshot.Trip.NONE;
     private volatile long navSession;
     /** Estratégia sem Surface a enviar ao :aa (0 = legado: o handshake espera a Surface). Definida pelo modo de apresentação. */
     private volatile int surfaceless;
@@ -454,20 +463,40 @@ public final class EmbeddedAaProjection extends BaseProjection {
             notifyInfo();
             return;
         }
+        br.os308.shell.navigation.NavigationSnapshot prev = navSnapshot;
         navSnapshot = new br.os308.shell.navigation.NavigationSnapshot(br.os308.shell.navigation.NavigationSnapshot.Source.ANDROID_AUTO, st,
                 br.os308.shell.navigation.NavigationSnapshot.Maneuver.ofCode(maneuverCode), distanceMeters, action, road, roundaboutExit,
                 timing.now(), navSession, false);
+        // C20: manobra trocada derruba NA HORA a viagem/faixas da manobra anterior; o evento do mesmo snapshot chega logo
+        // depois (mesma fila Binder) e reabastece com os dados da manobra nova.
+        if (!navSnapshot.maneuverKey().equals(prev.maneuverKey()))
+            navTrip = br.os308.shell.navigation.NavigationSnapshot.Trip.NONE;
+        notifyInfo();
+    }
+
+    /**
+     * C20: viagem (chegada/distância total) e faixas da manobra corrente (callback onNavigationTrip, chega logo após o
+     * onNavigationRich do mesmo snapshot, na mesma ordem). O evento é carimbado com a manobra corrente e a sessão viva; a
+     * política só exibe o que bater — manobra trocada ou sessão caída nunca mostra faixa/chegada antiga. Thread principal.
+     */
+    public void onEngineNavigationTrip(String etaText, int totalDistanceMeters, int[] lanes) {
+        if (!engine.bound()) return;   // callback tardio de um :aa que já morreu
+        br.os308.shell.navigation.NavigationSnapshot s = navSnapshot;
+        if (s == br.os308.shell.navigation.NavigationSnapshot.NONE) return;   // sem manobra corrente: nada a amarrar
+        navTrip = new br.os308.shell.navigation.NavigationSnapshot.Trip(etaText, totalDistanceMeters, lanes,
+                s.maneuverKey(), timing.now(), navSession);
         notifyInfo();
     }
 
     private void clearNav() {
         navAction = ""; navRoad = ""; navDistance = -1;
         navSnapshot = br.os308.shell.navigation.NavigationSnapshot.NONE;
+        navTrip = br.os308.shell.navigation.NavigationSnapshot.Trip.NONE;   // C20: nenhuma viagem/faixa sobrevive à limpeza
     }
 
     /** O que a Home mostra da navegação AGORA (sessão viva, sem ré/chamada, evento recente). Nunca null. */
     public br.os308.shell.navigation.NavigationUiPolicy.Model navigationUi() {
-        return br.os308.shell.navigation.NavigationUiPolicy.render(navSnapshot, timing.now(), navSession, sessionLive(), isSuspended());
+        return br.os308.shell.navigation.NavigationUiPolicy.render(navSnapshot, navTrip, timing.now(), navSession, sessionLive(), isSuspended());
     }
 
     /** Agora tocando no telefone (callback v5). Sem capa; posição ~1 Hz. durationSec/positionSec = -1 quando desconhecidos. */
@@ -567,6 +596,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
      */
     public synchronized void onCallState(br.os308.shell.vehicle.CallState s, boolean confirmed) {
         if (s == null) s = br.os308.shell.vehicle.CallState.UNKNOWN;
+        boolean callUiChanged = s != btCall || confirmed != btCallFresh;   // C19: o cartão de chamada relê a fusão
+        btCall = s;
+        btCallFresh = confirmed;
         if (s.isCall()) {
             cancelUnknown();
             callSuspended = true;
@@ -579,7 +611,9 @@ public final class EmbeddedAaProjection extends BaseProjection {
             unknownPending = true;
             timing.postDelayed(unknownRelease, callConfirmed ? UNKNOWN_CONFIRMED_HOLD_MS : UNKNOWN_GRACE_MS);
         }
-        sendCall();
+        boolean notified = sendCall();
+        // C19: o cartão relê a fusão mesmo sem sessão/RPC; sem aviso duplo quando o sendCall() já notificou.
+        if (callUiChanged && !notified) notifyInfo();
     }
 
     private synchronized void releaseUnknown() {
@@ -595,17 +629,31 @@ public final class EmbeddedAaProjection extends BaseProjection {
     }
 
     /** Só sai RPC quando o valor desejado muda: reentregas/renovações do hub com o mesmo estado não tocam o Binder. */
-    private void sendCall() {
-        if (!engine.bound()) return;
+    private boolean sendCall() {
+        if (!engine.bound()) return false;
         int v = callSuspended ? 1 : 0;
-        if (sentCall == v) return;
+        if (sentCall == v) return false;
         sentCall = v;
         engine.suspendForCall(callSuspended);
         notifyInfo();
+        return true;
     }
 
     /** A suspensão por chamada desejada pelo Shell (teste/diagnóstico). */
     public synchronized boolean callSuspended() { return callSuspended; }
+
+    /**
+     * C19: o que o cartão de chamada da Home desenha AGORA — fusão do PhoneStatus do AA (snapshot que o chamador entrega:
+     * o {@code AndroidAaEngine} o lê da memória do C18) com o estado Bluetooth retido aqui ({@code btCall}) e a ré. Puro
+     * (delega ao {@link br.os308.shell.widget.CallCardModel#merge}), nunca null. O cartão só existe com este backend.
+     *
+     * @param aaEnabled {@code EngineState.PHONE_STATUS_ENABLED} (C18): desligada => só o estado Bluetooth que já existe.
+     */
+    public br.os308.shell.widget.CallCardModel.Ui callUi(boolean aaEnabled, int aaState, int aaSeconds,
+            String aaName, String aaNumber, String aaPhotoPath) {
+        return br.os308.shell.widget.CallCardModel.merge(reverse, aaEnabled, aaState, aaSeconds, aaName, aaNumber,
+                aaPhotoPath, btCall, btCallFresh);
+    }
 
     /**
      * A projeção deve estar escondida (ré ativa, chamada conhecida ou o motor informou suspensão). A INTENÇÃO local (ré/chamada

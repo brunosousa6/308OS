@@ -17,6 +17,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
 import br.os308.shell.core.UiTokens;
+import br.os308.shell.projection.AndroidAaEngine;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
 import br.os308.shell.vehicle.CarDiary;
@@ -74,6 +75,7 @@ public final class HomeScreen extends Screen {
     private boolean shown;
     private br.os308.shell.projection.EmbeddedAaProjection watched;   // backend em que o ouvinte abaixo está registrado
     private br.os308.shell.widget.AaHomeCard aaCard;   // 0.6.0: cartão do AA (estado, navegação, mídia, Dividir/Abrir)
+    private br.os308.shell.widget.CallCard callCard;   // C19: cartão de chamada (fusão AA × Bluetooth; espaço do mini-player)
     private View navCardView;
     /** Reavalia a orientação enquanto ela está visível: o Model vence por tempo (60 s) mesmo sem evento novo. Removido em onHide. */
     private final Runnable navRecheck = this::updateAutoState;
@@ -287,7 +289,7 @@ public final class HomeScreen extends Screen {
             @Override public void profiles() { host.show("profiles"); }
             @Override public void car() { host.show("trip"); }
             @Override public void tripCost() { host.show("tripcost"); }
-        }, aaActions());
+        }, aaActions(), callActions());
         mv[0] = v3.speedNum;
         mt[0] = v3.speedTag;
         mv[1] = v3.rangeNum;
@@ -314,6 +316,7 @@ public final class HomeScreen extends Screen {
         stagePanel.addView(diaryChip = diaryChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
         hero = v3.stage.hero();
         aaCard = v3.aaCard;
+        callCard = v3.callCard;
         aaCard.setNavLine(false);   // o palco do carro já mostra a orientação
         v3.stage.setOnNavigationClick(v -> {   // mesmo caminho do dock Navegação: AA dividido se há sessão viva (ré/chamada: o gate do setAaMode)
             br.os308.shell.projection.EmbeddedAaProjection e = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
@@ -529,6 +532,18 @@ public final class HomeScreen extends Screen {
     }
 
     /**
+     * C19: atender/recusar pelos comandos Bluetooth EXISTENTES ({@code NwdMediaControl.btAnswer/btHangup}, ADR-008: o
+     * Shell só escreve em hardware por serviço da NWD). O cartão só mostra os botões quando o Bluetooth confirma a
+     * chamada — sem confirmação ele exibe "atenda no Android Auto".
+     */
+    private br.os308.shell.widget.CallCard.Actions callActions() {
+        return new br.os308.shell.widget.CallCard.Actions() {
+            @Override public void answer() { br.os308.shell.media.MediaHub.get(host).control().btAnswer(); }
+            @Override public void hangup() { br.os308.shell.media.MediaHub.get(host).control().btHangup(); }
+        };
+    }
+
+    /**
      * Com sessão viva o cartão do AA ganha altura (navegação + mídia + botões >= 48 dp, ~170 dp a 1024x600), o cartão decorativo do
      * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
      */
@@ -630,6 +645,23 @@ public final class HomeScreen extends Screen {
                 : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
         if (v3 == null) applyAaWeights(aaCard.liveShown());   // V3: espaço do AA PERMANENTE (nada muda de tamanho quando o telefone conecta)
         updateNav(emb);
+        updateCall(emb);
+    }
+
+    /**
+     * C19: cartão de chamada (só no V3 — a coluna do mini-player). A fusão AA × Bluetooth em UMA chamada vem do backend
+     * ({@code callUi}); a identidade do AA é o snapshot em memória do C18 ({@code PhoneStatus}), respeitando a chave
+     * {@code PHONE_STATUS_ENABLED}: desligada, o cartão usa só o estado Bluetooth que já existe. Sem backend embutido
+     * não há fonte nenhuma: sem cartão. Nome/número/foto nunca são logados. Main thread.
+     */
+    private void updateCall(br.os308.shell.projection.EmbeddedAaProjection emb) {
+        if (v3 == null) return;
+        br.os308.shell.widget.CallCardModel.Ui call = br.os308.shell.widget.CallCardModel.Ui.HIDDEN;
+        if (emb != null) {
+            AndroidAaEngine.PhoneStatus p = AndroidAaEngine.PhoneStatus.last();
+            call = emb.callUi(br.os308.aaengine.EngineState.PHONE_STATUS_ENABLED, p.state, p.seconds, p.name, p.number, p.photoPath);
+        }
+        v3.bindCall(call);
     }
 
     /**
@@ -665,6 +697,7 @@ public final class HomeScreen extends Screen {
         ecoDisplay.reset();
         if (v3 != null) {   // mini-player e demonstração: ganchos de primeiro plano do AaHomeCard
             aaCard.setForeground(true);
+            if (callCard != null) callCard.setForeground(true);
             if (BuildConfig.SIM_PANEL) br.os308.shell.core.DemoState.addListener(demoListener);
             aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);
             br.os308.shell.media.MediaHub.get(host).addListener(mediaListener);   // entrega o estado atual já (main thread)
@@ -687,6 +720,7 @@ public final class HomeScreen extends Screen {
         tripNowAtMono = 0;
         if (v3 != null) {   // nada anima fora de primeiro plano
             aaCard.setForeground(false);
+            if (callCard != null) callCard.setForeground(false);
             br.os308.shell.core.DemoState.removeListener(demoListener);
             uiHandler.removeCallbacks(demoApply);
             br.os308.shell.media.MediaHub.get(host).removeListener(mediaListener);

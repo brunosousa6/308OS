@@ -11,6 +11,8 @@ import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.TripNowUiModel;
 import br.os308.shell.widget.AaHomeCard;
+import br.os308.shell.widget.CallCard;
+import br.os308.shell.widget.CallCardModel;
 import br.os308.shell.widget.CockpitVehicleStage;
 import br.os308.shell.widget.EcoLeafView;
 import br.os308.shell.widget.SpeedArcView;
@@ -22,8 +24,8 @@ import br.os308.shell.widget.SpeedArcView;
  *  velocímetro (57%)            cumprimento                     mini-player Android Auto (52%, espaço PERMANENTE)
  *    arco + número 72 sp        palco do carro (CarHero)        Minha viagem (48%)
  *    autonomia retida (1 linha)   luz ambiente/piso estáticos     km/L km / L duração / custo / origem
- *  ECO (43%)                    aberturas + faróis (abaixo)
- *    folha quadrada 72 dp + texto grande
+ *  ECO (43%)                    aberturas + faróis (abaixo)     C19: com chamada, o cartão dela toma o espaço do
+ *    folha quadrada 72 dp + texto grande                          mini-player (chamada > mensagem > viagem)
  * </pre>
  * Só constrói e expõe as views; os dados chegam pela {@link HomeScreen} (nada é calculado aqui). {@link #bindTrip} só troca texto que mudou.
  */
@@ -48,6 +50,7 @@ final class CockpitV3Layout {
     final CockpitVehicleStage stage;
     // direita
     final AaHomeCard aaCard;
+    final CallCard callCard;
     final View tripCard;
     final Cell tnKmpl, tnKm, tnLiters, tnDur, tnCost;
     final TextView tnSource;
@@ -72,7 +75,7 @@ final class CockpitV3Layout {
         }
     }
 
-    CockpitV3Layout(Ui ui, ThemeSpec th, Nav nav, AaHomeCard.Actions aa) {
+    CockpitV3Layout(Ui ui, ThemeSpec th, Nav nav, AaHomeCard.Actions aa, CallCard.Actions call) {
         this.ui = ui;
         Palette p = ui.p;
         root = ui.row();
@@ -154,6 +157,11 @@ final class CockpitV3Layout {
 
         // ------------------------------------------------------------ direita: Android Auto + Minha viagem
         LinearLayout right = ui.col();
+        // C19: o cartão de chamada ocupa o MESMO espaço do mini-player (chamada > mensagem > viagem); um dos dois
+        // fica sempre GONE, então a coluna nunca muda de tamanho.
+        callCard = new CallCard(ui, call);
+        callCard.view().setVisibility(View.GONE);
+        right.addView(callCard.view(), ui.vweight(H_AA));
         aaCard = new AaHomeCard(ui, aa);
         right.addView(aaCard.view(), ui.vweight(H_AA));
 
@@ -220,5 +228,22 @@ final class CockpitV3Layout {
         Ui.setTextIfChanged(tnSource, src);
         boolean dim = m.stale;   // dado vencido atenua os números; eles nunca viram zero
         if (dim != tnDim) { tnDim = dim; tnValues.setAlpha(dim ? 0.6f : 1f); }
+    }
+
+    /**
+     * C19: liga o cartão de chamada (modelo fundido pelo {@link HomeScreen} a partir do backend) e decide quem fica no
+     * espaço do mini-player: com chamada, o cartão dela (mensagem/mídia e linha de viagem saem junto com o mini-player);
+     * sem chamada, tudo como antes. A troca de visibilidade só no mudou (nada de relayout por tique).
+     */
+    void bindCall(CallCardModel.Ui m) {
+        if (m == null) m = CallCardModel.Ui.HIDDEN;
+        callCard.show(m);
+        setVisible(callCard.view(), m.visible());
+        setVisible(aaCard.view(), !m.visible());
+    }
+
+    private static void setVisible(View v, boolean on) {
+        int want = on ? View.VISIBLE : View.GONE;
+        if (v.getVisibility() != want) v.setVisibility(want);
     }
 }
