@@ -22,6 +22,10 @@ def versionFile = rootProject.file('version.properties')
 def versionProps = new Properties()
 versionFile.withInputStream { versionProps.load(it) }
 
+// Interruptor de BUILD do APK "TESTE" (-Pteste308=true; padrão false): só liga os padrões de fábrica das chaves novas e
+// acrescenta "-teste" ao versionName. Mesmo applicationId, versionCode e assinatura (troca com adb install -r). Não remove guardas.
+def teste308 = (project.findProperty('teste308') ?: 'false').toString().toBoolean()
+
 def gitSha = 'nogit'
 try {
     def out = providers.exec {
@@ -58,7 +62,8 @@ android {
         // P2-10: ensaio de armazenamento no AVD API 25 (Instrumentation própria, sem AndroidX Test; só o APK de teste a usa)
         testInstrumentationRunner 'br.os308.shell.vehicle.A4Instrumentation'
         versionCode versionProps.getProperty('VERSION_CODE').toInteger()
-        versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}${versionProps.getProperty('VERSION_SUFFIX', '')}"
+        versionName "${versionProps.getProperty('VERSION_MAJOR')}.${versionProps.getProperty('VERSION_MINOR')}.${versionProps.getProperty('VERSION_PATCH')}${versionProps.getProperty('VERSION_SUFFIX', '')}${teste308 ? '-teste' : ''}"
+        buildConfigField 'boolean', 'TESTE_308', "${teste308}"
         // commit curto só no BuildConfig (não no versionName); "nogit" se o git não estiver disponível
         buildConfigField 'String', 'GIT_SHA', "\"${gitSha}\""
         ndk { abiFilters 'armeabi-v7a' }   // sem código nativo; só documenta o alvo

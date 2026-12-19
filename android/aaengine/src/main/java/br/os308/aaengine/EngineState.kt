@@ -1,5 +1,7 @@
 package br.os308.aaengine
 
+import com.andrerinas.openheadunit.BuildConfig
+
 /**
  * Constantes do contrato Binder do motor (IAaEngine/IAaEngineCallback). `const val` de `object`: o compilador Java do Shell as
  * inlina, então o processo principal não carrega esta classe (nem Kotlin) em execução.
@@ -61,7 +63,7 @@ object EngineState {
      * Chave do anúncio do PhoneStatusService (vazio, canal 12). DESLIGADA de fábrica: com false, nenhum byte nem ordem do
      * service discovery muda em relação ao comportamento atual.
      */
-    const val PHONE_STATUS_ENABLED = false
+    const val PHONE_STATUS_ENABLED = BuildConfig.TESTE_308   // true só no APK TESTE (-Pteste308=true)
 
     /**
      * Estado da chamada em [br.os308.aaengine.IAaEngineCallback.onPhoneStatus]. Os PHONE_STATE_* espelham o enum

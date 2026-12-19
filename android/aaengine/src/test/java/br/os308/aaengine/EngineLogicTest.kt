@@ -43,7 +43,9 @@ class EngineLogicTest {
 
     // ---- C18: canal PhoneStatus (chave, estados) ----
     @Test fun chavePhoneStatusDesligadaDeFabrica() {
-        assertFalse(EngineState.PHONE_STATUS_ENABLED)
+        // build normal: desligada; build TESTE (-Pteste308=true): só o interruptor de build a liga
+        assertEquals(com.andrerinas.openheadunit.BuildConfig.TESTE_308, EngineState.PHONE_STATUS_ENABLED)
+        if (!com.andrerinas.openheadunit.BuildConfig.TESTE_308) assertFalse(EngineState.PHONE_STATUS_ENABLED)
     }
 
     @Test fun phoneStatusEstadosEspelhamOEnumDoParser() {

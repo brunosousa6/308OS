@@ -26,10 +26,10 @@ public final class PhoneScreenModel {
     public static boolean textParked(KeyValueStore s) { return s.getBool(KEY_TEXT_PARKED, true); }
 
     /** Ler a mensagem em voz alta. Padrão: desligado. */
-    public static boolean voice(KeyValueStore s) { return s.getBool(KEY_VOICE, false); }
+    public static boolean voice(KeyValueStore s) { return s.getBool(KEY_VOICE, br.os308.shell.core.Prefs.FACTORY_ON); }
 
     /** Avisar quando o celular parece ter ficado no carro. Padrão: desligado. */
-    public static boolean forgottenAlert(KeyValueStore s) { return s.getBool(KEY_FORGOTTEN_ALERT, false); }
+    public static boolean forgottenAlert(KeyValueStore s) { return s.getBool(KEY_FORGOTTEN_ALERT, br.os308.shell.core.Prefs.FACTORY_ON); }
 
     /** Respostas prontas (até 4, 60 caracteres cada). Sem nada gravado, as quatro padrão. */
     public static List<String> replies(KeyValueStore s) {

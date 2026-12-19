@@ -17,7 +17,7 @@ public final class PhoneStatusModel {
      * de uma heurística do freio de mão e a central pode matar o app em mcu_state 0 antes do aviso (ANDROID_AUTO.md). Virar true
      * só depois do ensaio F08 (ou por decisão do arquiteto, no APK de teste).
      */
-    public static final boolean ACC_OFF_PROVEN = false;
+    public static final boolean ACC_OFF_PROVEN = br.os308.shell.BuildConfig.TESTE_308;
 
     private int percent = -1;
     private boolean charging;
