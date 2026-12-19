@@ -82,7 +82,9 @@ public final class MapScreen extends Screen implements LocationListener {
 
     private FrameLayout stage, mapHolder;
     private LinearLayout column, placeholder, chooser;
-    private TextView phTitle, phBody, warn, fullBtn, permBtn;
+    private TextView phTitle, phBody, warn, fullBtn, permBtn, radarNote;
+    private volatile br.os308.shell.radar.RadarStore.Base radarBase;   // C22: null = não lida; lida fora da thread da tela
+    private boolean radarLoading;
     private MetricCard avg, speed, range;
     private LinearLayout ctrlBox;
     private View[] ctrlOthers = new View[0];
@@ -176,6 +178,17 @@ public final class MapScreen extends Screen implements LocationListener {
                 Gravity.BOTTOM | Gravity.START);
         stage.addView(attr, al);
 
+        // C22: base de radares (Pardal, ODbL): data, quantidade e atribuição; só com a chave "Radares" ligada e a base no cartão
+        radarNote = ui.text("", UiTokens.DRIVE_FONT_NOTE, 0xFF222222, false);
+        radarNote.setBackgroundColor(0xB3FFFFFF);
+        radarNote.setPadding(ui.dp(6), ui.dp(2), ui.dp(6), ui.dp(2));
+        radarNote.setMaxWidth(ui.dp(470));   // não invade a coluna de botões da direita (1024x600)
+        radarNote.setVisibility(View.GONE);
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.START);
+        rl.setMargins(0, 0, 0, ui.dp(26));   // logo acima da atribuição do OpenStreetMap
+        stage.addView(radarNote, rl);
+
         // controles (direita, embaixo)
         LinearLayout ctrl = ui.col();
         ctrl.setGravity(Gravity.END);
@@ -241,8 +254,42 @@ public final class MapScreen extends Screen implements LocationListener {
             requestPerms(false);
         }
         rescan(false);
+        loadRadars(false);
         startLocation();
         refresh();
+    }
+
+    /** C22: lê a base de radares do cartão fora da thread da tela. Chave desligada: não lê nada e esconde a nota. */
+    private void loadRadars(boolean force) {
+        if (!host.prefs().radarEnabled()) {
+            radarBase = null;
+            radarNote.setVisibility(View.GONE);
+            return;
+        }
+        if (radarLoading || (radarBase != null && !force)) {
+            paintRadarNote();
+            return;
+        }
+        radarLoading = true;
+        File[] vols = new File("/storage").listFiles();
+        br.os308.shell.radar.RadarStore.loadAsync(br.os308.shell.radar.RadarStore.candidateDirs(Environment.getExternalStorageDirectory(), vols),
+                new br.os308.shell.radar.RadarStore.Callback() {
+                    @Override public void onLoaded(final br.os308.shell.radar.RadarStore.Base b) {
+                        host.runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                radarLoading = false;
+                                radarBase = host.prefs().radarEnabled() ? b : null;
+                                paintRadarNote();
+                            }
+                        });
+                    }
+                });
+    }
+
+    private void paintRadarNote() {
+        String t = host.prefs().radarEnabled() ? br.os308.shell.radar.RadarStore.statusLine(radarBase) : "";
+        radarNote.setText(t);
+        radarNote.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);   // base ausente: a função some, sem erro
     }
 
     @Override
@@ -257,6 +304,7 @@ public final class MapScreen extends Screen implements LocationListener {
     /** Resultado do pedido de permissões (MainActivity encaminha). */
     public void onPermissionsResult() {
         rescan(true);
+        loadRadars(true);
         startLocation();
         refresh();
     }

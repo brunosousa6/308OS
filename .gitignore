@@ -87,3 +87,11 @@ rom/a10/qemu/out/
 
 # Pacotes OTA locais (contêm chaves) e pastas de USB
 firmware/ota_build_*/
+
+# C22 (D3): base de radares (Pardal, ODbL) gerada por tools/radar_pack.py vai para o cartao, NUNCA para o Git
+radares.csv
+radares.meta
+*.radar
+radares/
+radar_out/
+308os/

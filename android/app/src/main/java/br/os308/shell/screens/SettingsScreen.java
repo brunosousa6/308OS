@@ -250,6 +250,22 @@ public final class SettingsScreen extends Screen {
         left.addView(dbs, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Com a chave ligada e o carro parado, a Home mostra um chip quando um serviço está a 500 km "
                 + "ou 15 dias do vencimento (ou vencido). Tocar no chip abre a tela Manutenção."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C22 (chave desligada de fábrica, contrato 1.1.0 REV02, D3): base de radares offline (Pardal, ODbL) lida do cartão
+        left.addView(ui.title("Radares"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView rds = ui.button("", host.prefs().radarEnabled(), null);
+        Runnable rdsPaint = () -> {
+            boolean on = host.prefs().radarEnabled();
+            rds.setText("Radares (base offline): " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(rds, on);
+        };
+        rds.setOnClickListener(v -> {
+            host.prefs().setRadarEnabled(!host.prefs().radarEnabled());
+            rdsPaint.run();
+        });
+        rdsPaint.run();
+        left.addView(rds, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Lê a base preparada no PC (tools/radar_pack.py) em 308os/radares do cartão; a central não baixa nada. "
+                + "Sem a base, nada aparece. A data e a quantidade ficam na tela Navegar. " + br.os308.shell.radar.RadarStore.ATTRIBUTION + "."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
         Runnable aacPaint = () -> {

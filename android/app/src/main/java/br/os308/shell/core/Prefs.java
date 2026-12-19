@@ -86,6 +86,13 @@ public final class Prefs implements KeyValueStore.Writable {
     public static boolean diaryHomeEnabled(KeyValueStore s) { return s.getBool(KEY_DIARY_HOME_ENABLED, false); }
     public static void setDiaryHomeEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_DIARY_HOME_ENABLED, v); }
 
+    /** Radares offline com a base Pardal (C22/C23, D3): desligado de fábrica. Chave gravada: radar_enabled. */
+    public static final String KEY_RADAR_ENABLED = "radar_enabled";
+    public boolean radarEnabled() { return radarEnabled(this); }
+    public void setRadarEnabled(boolean v) { setRadarEnabled(this, v); }
+    public static boolean radarEnabled(KeyValueStore s) { return s.getBool(KEY_RADAR_ENABLED, false); }
+    public static void setRadarEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_RADAR_ENABLED, v); }
+
     // Modo condução (onda 4b): padrão seguro = automático, esconde texto de notificações, bloqueia Ajustes/Tema ao dirigir
     public int driveMode() { return DriveMode.sanitizeMode(getInt(DriveMode.KEY_MODE, DriveMode.AUTO)); }
     public void setDriveMode(int m) { putInt(DriveMode.KEY_MODE, DriveMode.sanitizeMode(m)); }
