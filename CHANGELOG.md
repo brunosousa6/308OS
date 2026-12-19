@@ -4,6 +4,11 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-19 · versionCode 106
+- C31 corrigido: troca de tela sem layout durante a animação (PREPARAR→ANIMAR→FINALIZAR, camada de hardware só na animação, troca direta com Android Auto ativo ou quadro > 32 ms). F18 segue REPROVADO até remedir no carro.
+- APK `backups/apk/106_launcher_af59e6f541c2.apk` (sha256 `af59e6f541c2359d7b9e95b5459604cdad05cf7203b78b6a08142e00896a02a0`). Não instalado.
+- Laboratório (fora do `main`): `backups/apk/106_launcher_LAB_phonestatus_9de494439370.apk` (sha256 `9de49443937087ef0eb1a12bec2cc186a36b8a173772ed29fadf0e90912f6278`), `PHONE_STATUS_ENABLED=true` só no build. Não instalado.
+
 ## [1.1.0-onda2] — 2026-12-18 · versionCode 105
 - Inclui C36 tanque calculado, C39 Caixa CAN, C24 diário (todos desligados de fábrica, ligam em Ajustes), C18 PhoneStatus (desligado), C19 cartão de chamada, C20 faixas/chegada, C25 reconhece a ROM 1.1, C40/C42 (só leitura), C31–C35 (troca sem piscar, letra/toque maiores, orçamento de animação, Viagens única + Diagnóstico em menu, painel próprio).
 - APK `backups/apk/105_launcher_04a29ec5ec1b.apk` (sha256 `04a29ec5ec1b7c039782cc3135b0c9c92bda5cdceea8f1227b95003b7356f2fc`), assinatura debug `7b38b249…eb681` (igual à vc103/104). Não instalado.
