@@ -94,6 +94,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-19 — Esteira 1.1.0 REV02: rodada offline (sem central, sem adb, sem rede)
+- Item 1: F18 **REPROVADO** na matriz de campo (18/12; `c30/gfx.txt`: 20 trocas, 642 qd, 51 janky, p99 61 ms > 32 ms). C30 FEITO_CAMPO para as 10 telas medidas (Início, Carro, Mídia, Apps, 6 abas de Ajustes) em `docs/ui/1.1.0/TELAS.md`; 34/36 linhas do livro ficam pendentes do F18 (visita 2). Ajustes·Viagens (p99 38 ms) e C33 real (p99 34 ms) também passaram de 32 ms.
+- Recuperação: PC desligou na sessão anterior; index e `refs/heads/main` zerados, reparados (main = origin/main 7f0a39c), commit d293f06.
+
 ### 2026-12-18 noite — Visita: vc105 LAB instalado, volta gravada, F18 medido, C44 parte 1
 - Central 10.170.112.34:5555. Antes: ROM `7.1-1.0.0-native`, vc103 em /system. Backup do app `backups/app_20261218_pre_vc105/app_bkp.tar` (md5 `3afafa79…` igual central/PC). **[K2001N]**
 - Instalado `105_launcher_LAB_phonestatus_270d62315cbe.apk` pelo `14_deploy_apk.ps1` (103 → 105, `1.1.0-onda2-lab`, /data). Onda 2 e LAB têm o mesmo vc: só o LAB entrou. 1 processo do Shell; `br.os308.shell.eval` volta sozinho, mas não pega o OBD. Retorno: `adb uninstall br.os308.shell` (tira só o update) + restaurar o tar.

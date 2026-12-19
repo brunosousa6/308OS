@@ -14,7 +14,7 @@ F12,Diário com hodômetro real por 2 semanas,Uso normal,Km e custo batem com a 
 F13,Troca de assinatura com exportar e restaurar,Parado,Nenhum dado perdido,NAO_EXECUTADO,,
 F14,"Gravação da 1.1, releitura e 3 partidas a frio","Parado, fonte estável",Hash igual; 3 de 3,NAO_EXECUTADO,,
 F17,"Apagar marcadas, um mês, tudo e desfazer",Parado,Some de todas as telas; desfazer traz de volta; viagem atual fica,NAO_EXECUTADO,,
-F18,"Telas: trocar de aba, ler dirigindo, dia e noite",Passageiro opera,Sem piscar; letra lida de relance; C30 comparado,NAO_EXECUTADO,,
+F18,"Telas: trocar de aba, ler dirigindo, dia e noite",Passageiro opera,Sem piscar; letra lida de relance; C30 comparado,REPROVADO,2026-12-18,"diagnostics/drive_20261218_1711/c30/gfx.txt: 20 trocas, 642 quadros, 51 janky, p99 61 ms > 32 ms (C31)"
 F19,Tanque calculado do cheio ao próximo cheio,Uso normal,"Litros na bomba dentro da faixa, em 2 tanques",NAO_EXECUTADO,,
 F20,Nível real da BSI antes e depois de abastecer,"Parado, motor desligado",Bate com o ponteiro e com a bomba; OBD volta,NAO_EXECUTADO,,
 F21,"Caixa CAN: ao vivo, aprender, consultar, relógio",Parado,Comando aprendido tem efeito visto e desfeito,NAO_EXECUTADO,,
