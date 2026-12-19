@@ -48,6 +48,7 @@ public final class LinkDriver {
     private volatile boolean stopped;
     private volatile int forgetEpoch;
     private volatile int testResult;   // 0 nada, 1 enviado ao celular, 2 falhou
+    private volatile PhoneStatusModel status;
 
     public LinkDriver(LinkController ctl, MonoClock clock, FilePinStore store, Net net, MessageInbox inbox, String deviceName) {
         this(ctl, clock, store, net, inbox, deviceName, WAIT_MS, WAIT_PAIR_MS);
@@ -79,6 +80,8 @@ public final class LinkDriver {
         if (w != null) w.interrupt();
         ctl.abortSession();
         inbox.clear();
+        PhoneStatusModel st = status;
+        if (st != null) st.clear();
     }
 
     public synchronized boolean threadAlive() { return worker != null && worker.isAlive(); }
@@ -103,6 +106,8 @@ public final class LinkDriver {
         forgetEpoch++;
         store.forgetAll();
         inbox.clear();
+        PhoneStatusModel st = status;
+        if (st != null) st.clear();
         ctl.forget();
         PhoneLink l = link;
         if (l != null) unpairAndClose(l);
@@ -120,6 +125,35 @@ public final class LinkDriver {
     }
 
     public int testResult() { return testResult; }
+
+    /** Resultado do pedido de resposta pronta (C16). */
+    public enum Reply { SEM_ENLACE, SEM_ID, ENVIANDO }
+
+    /** Quem quer saber se o pacote da resposta saiu. Roda na thread curta de envio, nunca na principal. */
+    public interface ReplyCallback { void done(boolean sent); }
+
+    /**
+     * Resposta pronta (C16). O identificador de resposta vale UMA vez: é consumido aqui, então um segundo toque não envia nada
+     * ({@link Reply#SEM_ID}). Sem enlace pareado agora, nada é consumido nem enviado ({@link Reply#SEM_ENLACE}). Sem nova
+     * tentativa automática: se o pacote não sai, {@code cb.done(false)} e o usuário decide. "Enviado" só quer dizer que o pacote
+     * saiu para o celular: o protocolo NÃO confirma que o WhatsApp entregou. O texto nunca vai para log.
+     */
+    public Reply replyAsync(String chatId, final String text, final ReplyCallback cb) {
+        final PhoneLink l = link;
+        if (l == null || !l.paired()) return Reply.SEM_ENLACE;
+        final String replyId = inbox.takeReplyId(chatId);
+        if (replyId == null) return Reply.SEM_ID;
+        Thread t = new Thread(() -> {
+            boolean sent = l.reply(replyId, text);
+            if (cb != null) cb.done(sent);
+        }, "308os-link-reply");
+        t.setDaemon(true);
+        t.start();
+        return Reply.ENVIANDO;
+    }
+
+    /** Estado do celular (bateria) alimentado pelos pacotes; opcional. Chamar antes de {@link #start()}. */
+    public void attachStatus(PhoneStatusModel s) { status = s; }
 
     // ---- thread de enlace ----
 
@@ -157,6 +191,8 @@ public final class LinkDriver {
                 @Override public void onPacket(KdePacket p) {
                     ctl.onPacket();
                     inbox.accept(p, clock.nowMs());
+                    PhoneStatusModel st = status;
+                    if (st != null) st.accept(p, clock.nowMs());
                 }
             });
         } catch (Throwable e) {   // inclui IllegalStateException (relógio) e erros de TLS: tudo vira LinkFailure
@@ -165,6 +201,8 @@ public final class LinkDriver {
             link = null;
             if (l != null) l.close();
             inbox.clear();   // some ao cair o enlace
+            PhoneStatusModel st = status;
+            if (st != null) st.clear();
         }
         if (epoch != forgetEpoch) store.forgetAll();   // esquecer no meio de um pareamento: o pino gravado depois não vale
         ctl.setPaired(store.hasPaired() && epoch == forgetEpoch);

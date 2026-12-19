@@ -17,6 +17,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.ThemeSpec;
 import br.os308.shell.core.Ui;
 import br.os308.shell.core.UiTokens;
+import br.os308.shell.link.PhoneLinkService;
 import br.os308.shell.projection.AndroidAaEngine;
 import br.os308.shell.projection.UsbPhone;
 import br.os308.shell.projection.UsbPresence;
@@ -289,7 +290,7 @@ public final class HomeScreen extends Screen {
             @Override public void profiles() { host.show("profiles"); }
             @Override public void car() { host.show("trip"); }
             @Override public void tripCost() { host.show("tripcost"); }
-        }, aaActions(), callActions());
+        }, aaActions(), callActions(), msgActions());
         mv[0] = v3.speedNum;
         mt[0] = v3.speedTag;
         mv[1] = v3.rangeNum;
@@ -543,6 +544,145 @@ public final class HomeScreen extends Screen {
         };
     }
 
+    // ---- C14/C15/C16: cartão do WhatsApp (só no V3). Ponte desligada = nada aqui roda nem agenda. Nome, número e texto de mensagem
+    // nunca vão para log, caixa-preta ou exportação: ficam em memória (MessageInbox) e na view. ----
+    private long msgSeq = -1;
+    private boolean tripOverride, callShown, pendingListen;
+    private long pendingListenAt;
+    private br.os308.shell.widget.MessageCardModel.Notice msgNotice = br.os308.shell.widget.MessageCardModel.Notice.NONE;
+    private long msgNoticeAt;
+    private java.util.List<String> msgReplies = java.util.Collections.emptyList();
+    private br.os308.shell.widget.MessageCardModel.Ui msgUi = br.os308.shell.widget.MessageCardModel.Ui.HIDDEN;
+    private static final long MSG_RECHECK_MS = 1_000L, NOTICE_MS = 6_000L, LISTEN_WAIT_MS = 4_000L, VOICE_KEY_DELAY_MS = 800L;
+    private final Runnable msgTick = new Runnable() {
+        @Override public void run() {
+            updateMessage();
+            if (shown && host.prefs().phoneLinkEnabled()) uiHandler.postDelayed(this, MSG_RECHECK_MS);
+        }
+    };
+    private final Runnable pendingListenTick = () -> { if (pendingListen) listenNow(); };
+    private final Runnable voiceKeyTick = () -> {
+        br.os308.shell.projection.EmbeddedAaProjection emb = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
+        if (emb != null) emb.sendKey(android.view.KeyEvent.KEYCODE_VOICE_ASSIST);   // rota de tecla que o motor já tem (AaEngineService.doKey -> assistente)
+    };
+
+    private br.os308.shell.widget.MessageCard.Actions msgActions() {
+        return new br.os308.shell.widget.MessageCard.Actions() {
+            @Override public void listen() { listenNow(); }
+            @Override public void reply(int index) { replyNow(index); }
+            @Override public void voiceReply() { voiceReplyNow(); }
+            @Override public void showTrip() { tripOverride = true; updateMessage(); }   // "Viagem ›": a viagem volta na hora; mensagem nova traz o cartão de volta
+        };
+    }
+
+    private void msgOnShow() {
+        tripOverride = false;
+        pendingListen = false;
+        msgNotice = br.os308.shell.widget.MessageCardModel.Notice.NONE;
+        br.os308.shell.core.Prefs pr = host.prefs();
+        if (!pr.phoneLinkEnabled()) return;
+        msgSeq = PhoneLinkService.inbox().announceSeq();   // o que já chegou antes não é lido sozinho ao abrir a Home
+        msgReplies = br.os308.shell.link.PhoneScreenModel.replies(pr);
+        uiHandler.removeCallbacks(msgTick);
+        uiHandler.postDelayed(msgTick, MSG_RECHECK_MS);
+    }
+
+    private boolean reversingNow() {
+        VehicleSnapshot ls = VehicleApi.get().last();
+        VehicleSnapshot b = ls == null ? null : VehicleApi.get().bodyOr(ls);
+        return b != null && Boolean.TRUE.equals(b.reverse);
+    }
+
+    private void updateMessage() {
+        if (v3 == null) return;
+        br.os308.shell.core.Prefs pr = host.prefs();
+        if (!pr.phoneLinkEnabled()) { msgUi = br.os308.shell.widget.MessageCardModel.Ui.HIDDEN; v3.bindMessage(null); return; }
+        long mono = android.os.SystemClock.elapsedRealtime();
+        br.os308.shell.link.MessageInbox inbox = PhoneLinkService.inbox();
+        boolean reversing = reversingNow();
+        br.os308.shell.vehicle.BoardModel bm = br.os308.shell.vehicle.BoardFeed.get().model();
+        br.os308.shell.vehicle.BoardModel.Reading sp = bm.readingAt(br.os308.shell.vehicle.BoardModel.Metric.SPEED, mono);
+        boolean live = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
+        // frescor de 3 s: idade do dado + tempo desde o último update do modelo (readingAt só rebaixa depois do TTL da fonte, que é maior);
+        // o msgTick de 1 s derruba o texto mesmo sem snapshot novo (feed congelado em 0 km/h não mantém o texto aberto)
+        br.os308.shell.link.MessageCardPolicy.Level level = br.os308.shell.widget.MessageCardModel.level(reversing, callShown,
+                live ? sp.value : null, sp.ageMs, bm.sinceUpdate(mono), sp.isSimulated(), br.os308.shell.link.PhoneScreenModel.textParked(pr));
+        br.os308.shell.link.MessageSpeaker speaker = br.os308.shell.link.MessageSpeaker.peek();
+        if (speaker != null && (reversing || callShown) && speaker.speaking()) speaker.interrupt();   // chamada e ré interrompem a leitura
+
+        long seq = inbox.announceSeq();
+        if (seq != msgSeq) {   // mensagem nova (não repetida, não silenciada): a viagem cede o lugar e, se ligado, lê sozinho
+            msgSeq = seq;
+            tripOverride = false;
+            msgReplies = br.os308.shell.link.PhoneScreenModel.replies(pr);
+            if (br.os308.shell.link.PhoneScreenModel.voice(pr)
+                    && br.os308.shell.link.MessageCardPolicy.canSpeak(reversing, callShown, false, true)) {
+                java.util.List<br.os308.shell.link.MessageInbox.Chat> cs = inbox.chats(mono);
+                if (!cs.isEmpty()) speakChat(cs.get(0), false);
+            }
+        }
+        if (msgNotice != br.os308.shell.widget.MessageCardModel.Notice.NONE && msgNotice != br.os308.shell.widget.MessageCardModel.Notice.SENDING
+                && mono - msgNoticeAt > NOTICE_MS) msgNotice = br.os308.shell.widget.MessageCardModel.Notice.NONE;
+        if (pendingListen && mono - pendingListenAt > LISTEN_WAIT_MS) pendingListen = false;
+        speaker = br.os308.shell.link.MessageSpeaker.peek();
+        msgUi = callShown || tripOverride ? br.os308.shell.widget.MessageCardModel.Ui.HIDDEN
+                : br.os308.shell.widget.MessageCardModel.build(inbox.chats(mono), mono, level, false, msgNotice, msgReplies,
+                        speaker != null && speaker.missing(), speaker != null && speaker.speaking());
+        v3.bindMessage(msgUi);
+    }
+
+    /** Lê a conversa em foco. Voz pronta: fala. Medida e sem pt-BR (D2): abre o Android Auto. Ainda medindo: espera até 4 s. */
+    private void listenNow() {
+        br.os308.shell.link.MessageSpeaker sp = br.os308.shell.link.MessageSpeaker.get(host);
+        if (sp.speaking()) { pendingListen = false; sp.interrupt(); updateMessage(); return; }   // segundo toque = parar
+        long mono = android.os.SystemClock.elapsedRealtime();
+        java.util.List<br.os308.shell.link.MessageInbox.Chat> cs = PhoneLinkService.inbox().chats(mono);
+        if (cs.isEmpty() || !br.os308.shell.link.MessageCardPolicy.canSpeak(reversingNow(), callShown, true, false)) { pendingListen = false; return; }
+        if (sp.voice() == br.os308.shell.link.MessageSpeaker.Voice.NAO_MEDIDA) sp.probe();
+        if (sp.missing()) { pendingListen = false; host.setAaMode(br.os308.shell.projection.AaMode.FULL); updateMessage(); return; }
+        if (!sp.usable()) {   // motor de voz ainda subindo
+            if (!pendingListen) { pendingListen = true; pendingListenAt = mono; }
+            uiHandler.removeCallbacks(pendingListenTick);
+            uiHandler.postDelayed(pendingListenTick, 500L);
+            return;
+        }
+        pendingListen = false;
+        speakChat(cs.get(0), true);
+        updateMessage();
+    }
+
+    private void speakChat(br.os308.shell.link.MessageInbox.Chat c, boolean tapped) {
+        br.os308.shell.link.MessageSpeaker sp = br.os308.shell.link.MessageSpeaker.get(host);
+        if (sp.voice() == br.os308.shell.link.MessageSpeaker.Voice.NAO_MEDIDA) sp.probe();
+        if (sp.usable()) sp.speak(br.os308.shell.link.MessageCardPolicy.spoken(c));   // leitura automática com o motor ainda subindo: perde, nunca insiste
+    }
+
+    private void setNotice(br.os308.shell.widget.MessageCardModel.Notice n) {
+        msgNotice = n;
+        msgNoticeAt = android.os.SystemClock.elapsedRealtime();
+        if (shown) updateMessage();
+    }
+
+    /** Resposta pronta: o id vale uma vez (segundo toque não envia) e só diz "Enviada ao celular" quando o pacote saiu. */
+    private void replyNow(int index) {
+        br.os308.shell.widget.MessageCardModel.Ui m = msgUi;
+        if (!m.hasChat() || !m.repliesEnabled || index < 0 || index >= m.quick.length) return;
+        br.os308.shell.link.LinkDriver d = PhoneLinkService.driver();
+        if (d == null) { setNotice(br.os308.shell.widget.MessageCardModel.Notice.NO_LINK); return; }
+        br.os308.shell.link.LinkDriver.Reply r = d.replyAsync(m.chatId, m.quick[index], sent -> uiHandler.post(() ->
+                setNotice(sent ? br.os308.shell.widget.MessageCardModel.Notice.SENT : br.os308.shell.widget.MessageCardModel.Notice.FAILED)));
+        if (r == br.os308.shell.link.LinkDriver.Reply.ENVIANDO) setNotice(br.os308.shell.widget.MessageCardModel.Notice.SENDING);
+        else if (r == br.os308.shell.link.LinkDriver.Reply.SEM_ENLACE) setNotice(br.os308.shell.widget.MessageCardModel.Notice.NO_LINK);
+        else updateMessage();   // SEM_ID: já usada; os botões ficam desabilitados até chegar mensagem nova
+    }
+
+    /** "Responder por voz": Android Auto em tela cheia e o assistente pela rota de tecla do motor. A central não reconhece voz. */
+    private void voiceReplyNow() {
+        host.setAaMode(br.os308.shell.projection.AaMode.FULL);
+        uiHandler.removeCallbacks(voiceKeyTick);
+        uiHandler.postDelayed(voiceKeyTick, VOICE_KEY_DELAY_MS);
+    }
+
     /**
      * Com sessão viva o cartão do AA ganha altura (navegação + mídia + botões >= 48 dp, ~170 dp a 1024x600), o cartão decorativo do
      * mapa some e o do player encolhe; sem sessão tudo volta ao padrão do tema.
@@ -662,6 +802,8 @@ public final class HomeScreen extends Screen {
             call = emb.callUi(br.os308.aaengine.EngineState.PHONE_STATUS_ENABLED, p.state, p.seconds, p.name, p.number, p.photoPath);
         }
         v3.bindCall(call);
+        callShown = call.visible();
+        updateMessage();   // C14: com chamada o cartão do WhatsApp cede (chamada > mensagem > viagem)
     }
 
     /**
@@ -694,6 +836,7 @@ public final class HomeScreen extends Screen {
         Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
         if (!host.driveActive()) Motion.cascade(cards, ui.dp(22));   // modo condução: sem animação de entrada
         shown = true;
+        msgOnShow();
         ecoDisplay.reset();
         if (v3 != null) {   // mini-player e demonstração: ganchos de primeiro plano do AaHomeCard
             aaCard.setForeground(true);
@@ -730,7 +873,9 @@ public final class HomeScreen extends Screen {
         }
         UsbPresence.get(host).detach(usbListener);
         shown = false;
-        uiHandler.removeCallbacks(autoStateTick);
+        uiHandler.removeCallbacks(msgTick);
+        uiHandler.removeCallbacks(pendingListenTick);
+        uiHandler.removeCallbacks(autoStateTick);   // voiceKeyTick fica: "Responder por voz" troca de tela e ainda precisa mandar a tecla
         uiHandler.removeCallbacks(navRecheck);
         if (watched != null) { watched.removeListener(aaListener); watched.removeInfoListener(infoTick); watched = null; }
     }
@@ -776,6 +921,7 @@ public final class HomeScreen extends Screen {
         }
         bindTripCard(cur, rec);
         bindTripNow(board, cur, s.simulated);
+        updateMessage();
         br.os308.shell.vehicle.BoardModel.Reading sp = board.reading(br.os308.shell.vehicle.BoardModel.Metric.SPEED);
         boolean spLive = sp.state == br.os308.shell.vehicle.BoardModel.State.LIVE && sp.value != null;
         Float spf = spLive ? Float.valueOf(sp.value.floatValue()) : null;
