@@ -43,4 +43,5 @@ C25,7,Fechar a ROM 1.1,AGENTE,P0,Ensinar o app a reconhecer a ROM 1.1,,,FEITO_TE
 C26,7,Fechar a ROM 1.1,AGENTE,P0,APK de produção assinado com chave própria,D4,F13,A_FAZER,android/app/build.gradle;docs/RELEASE.md
 C27,7,Fechar a ROM 1.1,AGENTE,P0,Candidata 1.1.0: medir e congelar,"C03,C04,C25,C29,C30",,A_FAZER,android/version.properties;CHANGELOG.md;STATUS.md;SESSION_HANDOFF.md;+docs/releases/1.1.0/RC1.md
 C28,7,Fechar a ROM 1.1,BRUNO,P0,Gravar a ROM 1.1 uma única vez,"C01,C05,C27",F14,A_FAZER,
+C45,7,Fechar a ROM 1.1,AGENTE,P2,Firmware de terceiros S217953: identificar e comparar com F0,,,FEITO_TESTE 19/12 análise offline (REFERÊNCIA só leitura; não instalar),docs/firmware/FIRMWARE_CATALOG.md;+docs/firmware/S217953_ANALISE.md
 C46,7,Fechar a ROM 1.1,AGENTE,P1,A NWD abre a tela CAN sozinha e fecha o Spotify,C44,F21,FEITO_TESTE 19/12 pesquisa (proposta sem aplicar; whitelist e Caixa CAN aguardam ADR/campo),+docs/research/C46_NWD_TELA_CAN_SPOTIFY.md
