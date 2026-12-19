@@ -24,7 +24,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-18: APK 1.1.0-onda1 vc104 (08c871e) + C36 tanque em BoardFeed (dcf61d6) + C39 (aa665ad).
 # movida em 2026-12-18: chaves de C36/C39 em Prefs/RaiseObservation (d77bac4).
 # movida em 2026-12-18: C24 (17f38ae, 971ba93) e C18 PhoneStatus no aaengine, AIDL v8 por acréscimo (5c45186).
-BASE = "0738481"
+# movida em 2026-12-19: bump vc106 (64d410d) e NOTICE do C21 (813baa5).
+BASE = "059ccf9"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
