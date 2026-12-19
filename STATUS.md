@@ -94,6 +94,9 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-19 — Rodada autônoma 1.1.0 REV02
+- C21: OHU reclonado em C:\308OS_ext\open-headunit. #1332 (merge b5a3b985) já está na base 388a2a2f; #1454 (4dda6999) altera AapBroadcastReceiver, que não existe no motor; #1433 (c911b3ca) é do HotspotManager, removido pelo ADR-016. Nada portado; NOTICE registra os vereditos. CPU/PSS em 30 min (F10) pendente de campo.
+
 ### 2026-12-19 — Esteira 1.1.0 REV02: rodada offline (sem central, sem adb, sem rede)
 - Item 1: F18 **REPROVADO** na matriz de campo (18/12; `c30/gfx.txt`: 20 trocas, 642 qd, 51 janky, p99 61 ms > 32 ms). C30 FEITO_CAMPO para as 10 telas medidas (Início, Carro, Mídia, Apps, 6 abas de Ajustes) em `docs/ui/1.1.0/TELAS.md`; 34/36 linhas do livro ficam pendentes do F18 (visita 2). Ajustes·Viagens (p99 38 ms) e C33 real (p99 34 ms) também passaram de 32 ms.
 - Item 2 (C31): causa provável no código (o logcat não tem Choreographer/GC na janela): cruzamento de 2 telas 1024×600 sem camada de hardware, inflação/bind/onShow dentro da animação e `removeView` da antiga aos 90 ms (layout no meio). Correção: `Motion.Switcher` PREPARAR→ANIMAR→FINALIZAR, camada só em ANIMAR, troca seca com Android Auto ativo ou quadro >32 ms (`FrameGauge`), tag `308os.motion` no logcat se houver layout na animação. MotionPlanTest 16/16; app 2812 testes verdes. F18 segue REPROVADO até remedir.

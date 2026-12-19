@@ -37,3 +37,13 @@ Acréscimos do 308 OS (não vêm do OHU; detalhes em docs/research/OPEN_HEADUNIT
   aap/StaleUsbDrain (descarte estendido de sessão velha, campo 2026-12-04), aap/VersionResponseResync + HandshakeFrameReader.resyncVersionResponse
   e InvalidCleartextHeaderException (re-sincronização por assinatura do VERSION_RESPONSE, só USB/abertura da versão), AapTransport (uso dos dois),
   br/os308/aaengine/UpdatePrepare + UpdateHold e IAaEngine.prepareForUpdate (preparação para atualização), AaEngineService.doDetach (seção síncrona mínima).
+
+Correções do OHU 4.2 avaliadas (card C21, 2026-12-19; nenhum código novo portado)
+-------------------------------------------------------------------------------
+  #1332 (menos CPU em centrais lentas; merge b5a3b985, 9 commits a39e74be..e50a1967): JÁ ESTÁ na base 388a2a2f (b5a3b985 é ancestral dela).
+        Conferido: ParameterSetScanner, TouchReportEncoder, AapThreadNames idênticos ao original; AudioMixer só difere pelo MediaDsp do 308 OS.
+        Nada a portar. Ganho de CPU/PSS: medir em campo (F10) antes de atribuir qualquer melhora à #1332.
+  #1454 (4dda6999, gravar posição só após movimento real): NÃO portado. O motor não tem o ponto de gravação (AapBroadcastReceiver da UI do OHU não
+        existe aqui; nada chama Settings.lastKnownLocation no setter). Retomar só se o app 308 OS passar a gravar a posição.
+  #1433 (c911b3ca, hotspot sem IPv4 privado): NÃO portado. HotspotManager/modos Wi-Fi fora do motor (ADR-016); HotspotRestartPolicy não tem chamador.
+  #1441 (/dev/socket/goc_rfcom): não portar, por decisão do card.
