@@ -14,7 +14,11 @@ import android.widget.TextView;
 import java.util.Locale;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.OverlayPolicy;
 import br.os308.shell.core.Ui;
+import br.os308.shell.radar.RadarAlertPolicy;
+import br.os308.shell.radar.RadarHub;
+import br.os308.shell.widget.RadarChip;
 import br.os308.shell.vehicle.AlertHistory;
 import br.os308.shell.vehicle.VehicleAlertController;
 import br.os308.shell.vehicle.VehicleAlertController.Reason;
@@ -57,6 +61,9 @@ public final class AlertOverlay {
     private boolean resumed, awaitFresh;
     private int shownVersion = -1;
     private int gen;                          // invalida saídas animadas obsoletas
+    private final RadarChip radarChip;
+    private final RadarHub radarHub;
+    private RadarAlertPolicy.Alert radarAlert = RadarAlertPolicy.NONE;
     private VehicleBodyState lastDisplay, lastBody;
     private VehicleAlertController.UiContext lastCtx;
     private String lastSource = "";
@@ -132,7 +139,22 @@ public final class AlertOverlay {
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         bp.topMargin = ui.dp(1);   // cobre o relógio da barra superior: nunca o conteúdo da tela
         layer.addView(banner, bp);
+        // C23 (D3): aviso de radar, 1 linha no topo do root (Home, mapa e projeção do AA embutida). Antes do layer: o popup de
+        // aberturas fica por cima. Sem janela de sistema/permissão nova. Chave radar_enabled desligada = hub ocioso e chip GONE.
+        radarChip = new RadarChip(ui);
+        root.addView(radarChip.view(), radarChip.layoutParams(ui));
+        radarHub = new RadarHub(host, host.prefs(), alert -> {
+            radarAlert = alert;
+            paintRadar();
+        });
         root.addView(layer, Ui.fill());
+    }
+
+    /** C23: aviso de radar some com ré confirmada ou câmera ativa (mesma regra dos painéis do Shell: OverlayPolicy). */
+    private void paintRadar() {
+        VehicleAlertController.UiContext c = lastCtx;
+        boolean ok = c == null || OverlayPolicy.panelAllowed(c.reverse, c.cameraActive);
+        radarChip.show(radarAlert, ok);
     }
 
     private int solid() { return br.os308.shell.core.Palette.opaque(ui.p.bgTop); }
@@ -145,11 +167,13 @@ public final class AlertOverlay {
         resumed = true;
         awaitFresh = true;           // só reavalia com snapshot fresco (VehicleApi.refreshNow() o entrega em seguida)
         shownVersion = -1;
+        radarHub.setVisible(true);   // C23: só liga algo com radar_enabled
     }
 
     public void onPause() {
         long now = System.currentTimeMillis();
         resumed = false;
+        radarHub.setVisible(false);  // GPS do radar desligado e aviso apagado com o Shell fora de vista
         handler.removeCallbacks(tick);
         handler.removeCallbacks(doorRun);
         gen++;
@@ -198,6 +222,7 @@ public final class AlertOverlay {
         lastBody = VehicleBodyState.fromSnapshot(s);
         lastCtx = VehicleAlertController.UiContext.fromSnapshot(s, true, false, false, source);
         lastSource = source;
+        if (radarChip.isShowing()) paintRadar();   // C23: ré/câmera esconde o aviso na hora
         apply(ctrl.update(lastBody, lastCtx, now), now);
         reschedule(now);
     }

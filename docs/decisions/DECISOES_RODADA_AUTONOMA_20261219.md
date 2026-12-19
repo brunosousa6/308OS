@@ -23,3 +23,4 @@ Formato: o que · por quê · como desfazer. "Bruno" = decidido pelo usuário; "
 - C15 com TextToSpeech do sistema (D2 em aberto) · única voz sem biblioteca nem rede · trocar o motor de voz em MessageSpeaker
 - C17 aviso de celular esquecido ligado só no APK TESTE · ACC=0 não foi provado em campo e o Bruno avalia no carro · constante ACC_OFF_PROVEN volta a false
 - Interruptor de build -Pteste308=true (BuildConfig.TESTE_308) liga de fábrica as 9 chaves da esteira 1.1, PHONE_STATUS_ENABLED e ACC_OFF_PROVEN; guardas (RealModeGate, TX, BSI só parado, consentimento da Trip) ficam fora · um só código para NORMAL e TESTE, mesma assinatura e versionCode · build sem -P = NORMAL
+- C23 silencia abaixo de 20 km/h (não 15) e mantém o GPS ligado com velocidade desconhecida · RadarAlertPolicy da referência usa MIN_KMH=20 e desconhecido não prova parada · mudar MIN_KMH na política
