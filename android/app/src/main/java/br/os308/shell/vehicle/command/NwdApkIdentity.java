@@ -5,6 +5,10 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
@@ -34,15 +38,20 @@ public final class NwdApkIdentity {
     /** SHA-256 completo do certificado (hex minúsculo). */
     public static final String CERT_SHA256 = "715eb4d74f69a426a5cc8e57c6d8b528cc4967d0b3502005aaaf23aaeb507590";
 
-    /** O que o PackageManager devolveu (ou null = pacote ausente). {@code certs} são os bytes DER de cada assinante. */
+    /**
+     * O que o PackageManager devolveu (ou null = pacote ausente). {@code certSha256} são os SHA-256 (hex minúsculo) de cada assinante.
+     * Sem byte[] na API (guarda tests/test_rom06_commands.py): construtor do pacote, com cópia defensiva.
+     */
     public static final class Info {
         final int versionCode;
-        final byte[][] certs;
+        private final String[] certSha256;
 
-        public Info(int versionCode, byte[][] certs) {
+        Info(int versionCode, String[] certSha256) {
             this.versionCode = versionCode;
-            this.certs = certs;
+            this.certSha256 = certSha256 == null ? null : certSha256.clone();
         }
+
+        String[] certSha256() { return certSha256 == null ? null : certSha256.clone(); }
     }
 
     /** Fronteira testável: devolve null se o pacote não existe; pode lançar RuntimeException (vira UNKNOWN). */
@@ -68,21 +77,20 @@ public final class NwdApkIdentity {
         }
         if (i == null) return Tri.UNKNOWN;            // pacote ausente
         if (!knownVersion(i.versionCode)) return Tri.FALSE;
-        if (i.certs == null || i.certs.length == 0) return Tri.FALSE;
-        try {
-            for (byte[] c : i.certs) {
-                if (c == null || !expectedCertSha256.equals(sha256Hex(c))) return Tri.FALSE;
-            }
-        } catch (NoSuchAlgorithmException e) {
-            return Tri.UNKNOWN;
+        String[] certs = i.certSha256();
+        if (certs == null || certs.length == 0) return Tri.FALSE;
+        for (String c : certs) {
+            if (c == null || !expectedCertSha256.equals(c)) return Tri.FALSE;
         }
         return Tri.TRUE;
     }
 
-    static String sha256Hex(byte[] b) throws NoSuchAlgorithmException {
-        byte[] d = MessageDigest.getInstance("SHA-256").digest(b);
+    static String sha256Hex(InputStream data) throws IOException, NoSuchAlgorithmException {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        DigestInputStream in = new DigestInputStream(data, md);
+        while (in.read() >= 0) { /* só alimenta o digest (certificados têm ~1 KB) */ }
         StringBuilder s = new StringBuilder();
-        for (byte x : d) s.append(String.format(Locale.ROOT, "%02x", x & 0xFF));
+        for (byte x : md.digest()) s.append(String.format(Locale.ROOT, "%02x", x & 0xFF));
         return s.toString();
     }
 
@@ -98,8 +106,8 @@ public final class NwdApkIdentity {
                     return null;
                 }
                 Signature[] sigs = pi.signatures;
-                byte[][] certs = new byte[sigs == null ? 0 : sigs.length][];
-                for (int k = 0; k < certs.length; k++) certs[k] = sigs[k].toByteArray();
+                String[] certs = new String[sigs == null ? 0 : sigs.length];
+                for (int k = 0; k < certs.length; k++) certs[k] = sha256Hex(new ByteArrayInputStream(sigs[k].toByteArray()));
                 return new Info(pi.versionCode, certs);
             }
         };

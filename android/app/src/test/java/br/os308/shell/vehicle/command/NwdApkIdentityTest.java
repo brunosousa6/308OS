@@ -40,9 +40,9 @@ public class NwdApkIdentityTest {
     }
 
     @Test public void versaoDesconhecidaOuCertificadoDiferenteRecusa() {
-        byte[][] qualquer = {{1, 2, 3}};
+        String[] qualquer = {"00"};
         assertEquals("versão fora da lista", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(221229, qualquer))));
-        assertEquals("sem certificado", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new byte[0][]))));
+        assertEquals("sem certificado", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new String[0]))));
         assertEquals("certificado nulo", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, null))));
         assertEquals("certificado diferente", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, qualquer))));
         assertEquals("versão da captura, certificado diferente", Tri.FALSE,
@@ -51,19 +51,19 @@ public class NwdApkIdentityTest {
     }
 
     @Test public void aceitaSoAsDuasVersoesAnalisadasComTodosOsCertificadosIguais() throws Exception {
-        byte[] cert = {9, 8, 7};
-        String h = NwdApkIdentity.sha256Hex(cert);
-        assertEquals(Tri.TRUE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new byte[][] {cert})), h));
-        assertEquals(Tri.TRUE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26012726, new byte[][] {cert, cert})), h));
+        String cert = NwdApkIdentity.sha256Hex(new java.io.ByteArrayInputStream(new byte[] {9, 8, 7}));
+        String h = cert;
+        assertEquals(Tri.TRUE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new String[] {cert})), h));
+        assertEquals(Tri.TRUE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26012726, new String[] {cert, cert})), h));
         assertEquals("um assinante extra diferente", Tri.FALSE,
-                NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new byte[][] {cert, {1}})), h));
-        assertEquals("versão fora da lista", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103025, new byte[][] {cert})), h));
+                NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new String[] {cert, "00"})), h));
+        assertEquals("versão fora da lista", Tri.FALSE, NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103025, new String[] {cert})), h));
         assertEquals("hash esperado diferente", Tri.FALSE,
-                NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new byte[][] {cert})), NwdApkIdentity.CERT_SHA256));
+                NwdApkIdentity.verify(probe(new NwdApkIdentity.Info(26103024, new String[] {cert})), NwdApkIdentity.CERT_SHA256));
     }
 
     @Test public void sha256HexEhMinusculoDe64Caracteres() throws Exception {
-        String h = NwdApkIdentity.sha256Hex(new byte[] {1, 2, 3});
+        String h = NwdApkIdentity.sha256Hex(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
         assertEquals(64, h.length());
         assertEquals(h, h.toLowerCase(java.util.Locale.ROOT));
         byte[] ref = MessageDigest.getInstance("SHA-256").digest(new byte[] {1, 2, 3});

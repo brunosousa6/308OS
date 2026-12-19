@@ -90,6 +90,9 @@ class Encoder(unittest.TestCase):
                 continue
             s = src(f)
             self.assertIsNone(re.search(r"0x8[EF]\b|0xFD\b|0x38\b|0x7D\b|new byte\s*\[\s*\]\s*\{", s), f)
+            if f.stem == "NwdApkIdentity":   # allowlist nominal (C41/D6): só a constante CERT_SHA256 (SHA-256 do certificado, não é quadro)
+                s, n = re.subn(r'static final String CERT_SHA256\s*=\s*"[0-9a-f]{64}"\s*;', "", s)
+                self.assertEqual(1, n, "NwdApkIdentity.CERT_SHA256 deve existir uma vez")
             self.assertIsNone(re.search(r'"[0-9A-Fa-f]{10,}"', s), f)   # nenhum payload hex literal fora da tabela
 
     def test_catalogo_nao_tem_payload_para_ideias(self):
@@ -97,7 +100,17 @@ class Encoder(unittest.TestCase):
         for ideia in ("BSI_DOOR_LOCK_IDEA", "COURTESY_LIGHTING_IDEA", "BSI_COMFORT_SETTINGS_IDEA"):
             self.assertRegex(s, ideia)
         self.assertRegex(s, r"(?s)private static CommandContract idea\(.*?\bnull,")   # payload = null, nenhum byte inventado
-        self.assertNotRegex(s, r"CommandMaturity\.(BENCH_VERIFIED|PARKED_PILOT_APPROVED|VEHICLE_VERIFIED|USER_ENABLED)")
+        # C41/D6: UMA exceção nominal. PARKED_PILOT_APPROVED só aparece uma vez (DEFAULT = build(...)) e a maturidade só chega às três
+        # consultas do trio da Trip; ideias e TRIP_A_RESET ficam IDEA; nenhuma outra maturidade real em lugar nenhum.
+        self.assertNotRegex(s, r"CommandMaturity\.(BENCH_VERIFIED|VEHICLE_VERIFIED|USER_ENABLED)")
+        self.assertEqual(1, len(re.findall(r"CommandMaturity\.PARKED_PILOT_APPROVED", s)))
+        self.assertRegex(s, r"DEFAULT\s*=\s*build\(CommandMaturity\.PARKED_PILOT_APPROVED\)\s*;")
+        usos = re.findall(r"l\.add\(\s*(\w+)\(\s*CommandId\.(\w+)[^;]*?\braiseMaturity\s*\)\s*\)\s*;", s)
+        self.assertEqual([("raise", "RAISE_TRIP_INSTANT_QUERY"), ("raise", "RAISE_TRIP_A_QUERY"), ("raise", "RAISE_TRIP_B_QUERY")], usos)
+        self.assertEqual(4, len(re.findall(r"\braiseMaturity\b", s)), "raiseMaturity: parâmetro + 3 usos no trio, mais nada")
+        self.assertNotIn("TRIP_A_RESET", "".join(x[1] for x in usos))
+        self.assertRegex(s, r"(?s)CommandId\.TRIP_A_RESET.*?CommandMaturity\.IDEA\)\);")
+        self.assertRegex(s, r"(?s)private static CommandContract idea\(.*?CommandMaturity\.IDEA\);")
         self.assertNotRegex(s, r"INJET|THROTTLE|ACCEL|BRAKE|STEER|AIRBAG|IMMOB|REMOTE_START")
 
 

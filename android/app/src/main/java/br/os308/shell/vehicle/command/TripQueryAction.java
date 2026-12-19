@@ -5,7 +5,6 @@ import android.content.Context;
 import java.util.function.BooleanSupplier;
 
 import br.os308.shell.vehicle.MonoClock;
-import br.os308.shell.vehicle.NwdTripStore;
 import br.os308.shell.core.Emulator;
 import br.os308.shell.media.CallStateHub;
 import br.os308.shell.vehicle.CallState;
@@ -79,7 +78,7 @@ public final class TripQueryAction {
     }
 
     /**
-     * Observador de RX sobre o caminho existente (NwdTripLog -> NwdTripStore), com o perfil CAN relido a cada saúde (a chave
+     * Observador de RX sobre o caminho existente (via NwdStoreRxObserver), com o perfil CAN relido a cada saúde (a chave
      * canapp_debug pode mudar entre consultas). Só lê; nunca grava no store nem abre logcat.
      */
     private static final class LiveRx implements RxObserver {
@@ -88,7 +87,7 @@ public final class TripQueryAction {
 
         LiveRx(Context ctx) {
             this.ctx = ctx;
-            this.base = new NwdStoreRxObserver(NwdTripStore.get(), ctx, null);
+            this.base = NwdStoreRxObserver.ofSharedStore(ctx, null);
         }
 
         @Override public long nowMs() { return base.nowMs(); }
@@ -100,7 +99,7 @@ public final class TripQueryAction {
             try {
                 prof = CanProfile.read(new CanProfile.AndroidSource(ctx.getContentResolver(), Emulator.is()), false);
             } catch (RuntimeException e) { /* sem perfil: canapp_debug "não lido" bloqueia */ }
-            return new NwdStoreRxObserver(NwdTripStore.get(), ctx, prof).health();
+            return NwdStoreRxObserver.ofSharedStore(ctx, prof).health();
         }
     }
 

@@ -23,6 +23,11 @@ public final class NwdStoreRxObserver implements RxObserver {
         this.profile = profile;
     }
 
+    /** Observador sobre o store compartilhado do processo (só leitura); único ponto do pacote command que nomeia o store. */
+    public static NwdStoreRxObserver ofSharedStore(Context ctx, CanProfile profile) {
+        return new NwdStoreRxObserver(NwdTripStore.get(), ctx, profile);
+    }
+
     @Override public long nowMs() { return store.nowMs(); }
 
     @Override public Arrival latest(RaiseTripQuery q) {
