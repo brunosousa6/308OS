@@ -73,6 +73,118 @@ public final class Motion {
         }
     }
 
+    /** Quadro acima disto (ms) = a central já está no limite: a troca seguinte é direta, sem animação (C31). */
+    public static final long JANK_MS = 32;
+
+    /**
+     * Decisão pura (C31): troca direta (sem animação) em modo leve, com o Android Auto ativo, ou se o quadro recente
+     * passou de {@link #JANK_MS}. Falso = pode animar (o plano por modo ainda decide normal x dirigindo).
+     */
+    public static boolean directSwitch(boolean light, boolean aaActive, long recentFrameMs) {
+        return light || aaActive || recentFrameMs > JANK_MS;
+    }
+
+    /**
+     * Medidor puro de duração de quadro (C31), alimentado por Choreographer.FrameCallback só durante a animação.
+     * Guarda o pior quadro recente por {@link #STALE_MS}; depois disso vale 0 (sem informação = pode animar).
+     * Sem alocação por quadro; sem android.*.
+     */
+    public static final class FrameGauge {
+        public static final long STALE_MS = 1500;
+        private long prevNs;
+        private long worstMs;
+        private long worstAtMs = Long.MIN_VALUE;
+
+        /** Nova série de quadros: o primeiro quadro só marca a hora (o intervalo desde a série anterior não é quadro). */
+        public void begin() { prevNs = 0; }
+
+        public void onFrame(long frameTimeNanos, long nowMs) {
+            if (prevNs != 0) {
+                long d = (frameTimeNanos - prevNs) / 1000000L;
+                if (d >= worstMs || nowMs - worstAtMs > STALE_MS) { worstMs = d; worstAtMs = nowMs; }
+            }
+            prevNs = frameTimeNanos;
+        }
+
+        /** Pior quadro (ms) dos últimos {@link #STALE_MS}; 0 se não houve medida recente. */
+        public long recentMs(long nowMs) {
+            return worstAtMs != Long.MIN_VALUE && nowMs - worstAtMs <= STALE_MS ? worstMs : 0;
+        }
+    }
+
+    /**
+     * Sequência pura da troca de tela (C31): PREPARAR (inflar, bind, onShow, measure/layout da tela nova — a ÚNICA
+     * fase com layout/inflação) -> ANIMAR (camada de hardware ligada; só propriedades compostas pela GPU, zero layout)
+     * -> FINALIZAR (camada NONE, retira a antiga). Troca nova durante ANIMAR finaliza a anterior antes de preparar.
+     * Sem android.*: o MainActivity entrega o {@link Host}; os testes entregam um falso.
+     */
+    public static final class Switcher {
+        public enum Phase { IDLE, PREPARAR, ANIMAR, FINALIZAR }
+
+        public interface Host {
+            /** Inflar/montar, bind, onShow/onVehicle, measure+layout. Nada disso pode ocorrer depois. */
+            void prepare();
+            /** LAYER_TYPE_HARDWARE nas telas envolvidas. */
+            void layerOn();
+            /** Dispara os animadores (alpha/translação). Sem requestLayout, sem inflação. */
+            void animate();
+            /** LAYER_TYPE_NONE nas telas envolvidas (fim ou cancelamento). */
+            void layerOff();
+            /** Retira a tela antiga e deixa-a limpa (opaca, em zero). */
+            void finish();
+        }
+
+        private Phase phase = Phase.IDLE;
+        private Host active;
+        private int layoutsInAnimation;
+        private boolean prepass;   // o addView do PREPARAR deixa 1 passe de layout pendente na janela; já medido, não conta
+
+        public Phase phase() { return phase; }
+
+        /** Layouts vistos enquanto ANIMAR (meta: 0). Zerado a cada troca. */
+        public int layoutsInAnimation() { return layoutsInAnimation; }
+
+        /** Chamado pelo observador de layout da janela: conta só se estiver animando. */
+        public void noteLayout() {
+            if (phase != Phase.ANIMAR) return;
+            if (prepass) { prepass = false; return; }
+            layoutsInAnimation++;
+        }
+
+        /** Executa a troca. {@code animate} falso = troca direta (nada de camada nem animador). Retorna se animou. */
+        public boolean switchTo(Host h, boolean animate) {
+            if (phase == Phase.ANIMAR) finishAnimation();   // troca rápida: a anterior encerra AGORA, camada NONE
+            layoutsInAnimation = 0;
+            active = h;
+            phase = Phase.PREPARAR;
+            h.prepare();
+            if (!animate) {
+                phase = Phase.FINALIZAR;
+                h.finish();
+                phase = Phase.IDLE;
+                active = null;
+                return false;
+            }
+            phase = Phase.ANIMAR;
+            prepass = true;
+            h.layerOn();
+            h.animate();
+            return true;
+        }
+
+        /** A animação terminou (fim normal). Sem efeito se já foi encerrada por uma nova troca. */
+        public void animationEnded() { if (phase == Phase.ANIMAR) finishAnimation(); }
+
+        private void finishAnimation() {
+            Host h = active;
+            phase = Phase.FINALIZAR;
+            h.layerOff();
+            h.finish();
+            phase = Phase.IDLE;
+            active = null;
+        }
+    }
+
     public static void setLight(boolean l) { light = l; }
 
     public static boolean light() { return light; }
@@ -82,7 +194,19 @@ public final class Motion {
         return fromTab < 0 || toTab < 0 ? 0 : Integer.compare(toTab, fromTab);
     }
 
+    /** Camada de hardware só enquanto anima (C31): ligada no início da troca, NONE no fim ou no cancelamento. */
+    public static void layer(View v, boolean on) {
+        v.setLayerType(on ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE, null);
+    }
+
+    /** Estado final limpo: sem animação, sem camada, opaca, em zero. */
     public static void reset(View v) {
+        layer(v, false);
+        resetProps(v);
+    }
+
+    /** Cancela a animação e zera propriedades, sem mexer na camada (a troca de tela liga a camada antes de animar). */
+    private static void resetProps(View v) {
         v.animate().cancel();
         v.setAlpha(1f);
         v.setTranslationX(0f);
@@ -95,7 +219,7 @@ public final class Motion {
     /** Entrada de tela pelo plano do modo: normal alpha + deslize (160 ms); dirigindo só transparência (100 ms); leve nada. */
     public static void enter(View v, int dir, int px, boolean driving) {
         Plan p = Plan.enter(driving, light);
-        reset(v);
+        resetProps(v);
         if (!p.animated) return;
         v.setAlpha(0f);
         if (p.slide) {

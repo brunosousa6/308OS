@@ -5,6 +5,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -87,7 +90,23 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private BodyBridge bodyBridge;
     private BodyBridge.BodySink bodySink;
     private Screen current, panel;
-    private View leaving;   // C31: tela antiga saindo no cruzamento (90 ms); retirada e limpa no fim
+    private View leaving;   // C31: tela antiga saindo no cruzamento; retirada e limpa só no fim da animação (retirar antes = layout durante a animação)
+    private final Motion.Switcher switcher = new Motion.Switcher();   // C31: PREPARAR -> ANIMAR -> FINALIZAR
+    private final Motion.FrameGauge gauge = new Motion.FrameGauge();   // C31: pior quadro recente (Choreographer, só durante a animação)
+    private boolean gaugeOn;
+    private final Choreographer.FrameCallback frameCb = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long frameTimeNanos) {
+            gauge.onFrame(frameTimeNanos, SystemClock.uptimeMillis());
+            if (gaugeOn) Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
+    private final Runnable animEnd = () -> {   // fim normal da animação de troca: estado final limpo e camada NONE
+        if (switcher.phase() != Motion.Switcher.Phase.ANIMAR) return;
+        stopGauge();
+        if (switcher.layoutsInAnimation() > 0) Log.d("308os.motion", "layouts durante a animacao: " + switcher.layoutsInAnimation());
+        if (current != null) Motion.reset(current.view());   // opaca, em zero, sem camada (a animação já terminou)
+        switcher.animationEnded();
+    };
     /** Pedidos do motor embutido (ADR-016), sempre na thread principal. Home só se a tela do Android Auto está à frente. */
     private final EmbeddedAaProjection.Events aaEvents = new EmbeddedAaProjection.Events() {
         @Override public void raiseProjection() {
@@ -175,6 +194,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         main.addView(segments, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)), 14, 0, 14, 4));
         content = new FrameLayout(this);
         content.setPadding(ui.dp(14), ui.dp(2), ui.dp(14), ui.dp(6));
+        content.getViewTreeObserver().addOnGlobalLayoutListener(switcher::noteLayout);   // C31: conta layout durante a animação (meta 0)
         main.addView(content, Ui.vweight(1));
         bottomBarView = buildBottomBar();
         main.addView(bottomBarView, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(theme.isCockpitV2() ? 68 : 64)), 10, 0, 10, 6));   // V2: dock 66-72 dp
@@ -467,31 +487,98 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         int dir = current == null ? 0 : Motion.direction(tabIndex(currentKey), tabIndex(key));
         View old = changed && current != null ? current.view() : null;
         if (current != null) current.onHide();
-        endCrossfade(leaving);   // troca rápida: o cruzamento anterior encerra AGORA, sem esperar os 90 ms
-        View v = next.view();
-        if (old != null && Motion.Plan.exit(Motion.light()).animated) {
-            // cruzamento: a antiga segue presa por baixo, sai em 90 ms e só então é retirada
-            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
-            content.addView(v, Ui.fill());
-            leaving = old;
-            Motion.exit(old);
-            handler.postDelayed(() -> endCrossfade(old), Motion.Time.EXIT);
+        EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
+        boolean direct = Motion.directSwitch(Motion.light(), aa != null && aa.sessionLive(), gauge.recentMs(SystemClock.uptimeMillis()));
+        boolean animate = old != null && !direct;   // primeira tela e mesma tela: sempre troca direta
+        handler.removeCallbacks(animEnd);
+        boolean animated = switcher.switchTo(new SwitchHost(next, key, old, dir, drive.active(), animate), animate);
+        if (animated) {
+            startGauge();
+            handler.postDelayed(animEnd, Math.max(Motion.Time.EXIT, Motion.Plan.enter(drive.active(), false).duration));
         } else {
-            // primeira tela, mesma tela de novo ou modo leve: troca seca, sem cruzamento
-            if (old != null) Motion.reset(old);        // leve: a antiga sai limpa na hora
-            else if (current != null) Motion.reset(v);  // mesma tela: cancela a animação em curso (termina opaca, em zero)
-            content.removeAllViews();
-            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
-            content.addView(v, Ui.fill());
+            stopGauge();
         }
-        current = next;
-        currentKey = key;
-        placePill();
-        segments.bind(key, this::show);
-        if (changed) Motion.enter(v, dir, ui.dp(Motion.Time.SLIDE_DP), drive.active());   // C31: plano por modo (leve/dirigindo decidem aqui dentro)
-        next.onShow();
-        VehicleSnapshot s = VehicleApi.get().last();
-        if (s != null) next.onVehicle(s);
+    }
+
+    /**
+     * Uma troca de tela (C31). prepare() faz TUDO o que mede, infla ou dá layout (view, bind, onShow, onVehicle,
+     * measure/layout da nova); animate() só liga animadores de alpha/translação. A antiga só é retirada em finish().
+     */
+    private final class SwitchHost implements Motion.Switcher.Host {
+        private final Screen next;
+        private final String key;
+        private final View old;
+        private final int dir;
+        private final boolean driving, animated;
+        private View v;
+
+        SwitchHost(Screen next, String key, View old, int dir, boolean driving, boolean animated) {
+            this.next = next; this.key = key; this.old = old; this.dir = dir; this.driving = driving; this.animated = animated;
+        }
+
+        @Override public void prepare() {
+            v = next.view();   // build() lazy: inflação aqui, nunca dentro da animação
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            if (animated) {
+                content.addView(v, Ui.fill());   // cruzamento: a antiga segue presa por baixo até o fim
+                leaving = old;
+            } else {
+                // primeira tela, mesma tela, modo leve, Android Auto ativo ou quadro lento: troca seca
+                if (old != null) Motion.reset(old);
+                else if (current != null) Motion.reset(v);   // mesma tela: cancela a animação em curso (termina opaca, em zero)
+                content.removeAllViews();
+                content.addView(v, Ui.fill());
+                Motion.reset(v);
+            }
+            current = next;
+            currentKey = key;
+            placePill();
+            segments.bind(key, MainActivity.this::show);
+            next.onShow();
+            VehicleSnapshot s = VehicleApi.get().last();
+            if (s != null) next.onVehicle(s);
+            if (animated) layoutNow(v);   // measure/layout da nova ANTES do primeiro quadro animado
+        }
+
+        @Override public void layerOn() {
+            Motion.layer(v, true);
+            if (old != null) Motion.layer(old, true);
+        }
+
+        @Override public void animate() {
+            Motion.exit(old);
+            Motion.enter(v, dir, ui.dp(Motion.Time.SLIDE_DP), driving);
+        }
+
+        @Override public void layerOff() {
+            Motion.layer(v, false);
+            if (old != null) Motion.layer(old, false);
+        }
+
+        @Override public void finish() {
+            if (animated) endCrossfade(old);   // retira a antiga e a deixa limpa; a nova segue (cancelamento) ou termina em animEnd
+        }
+    }
+
+    /** Mede e posiciona a tela nova dentro do conteúdo (respeitando o padding), para o primeiro quadro animado não pagar o layout. */
+    private void layoutNow(View v) {
+        int w = content.getWidth() - content.getPaddingLeft() - content.getPaddingRight();
+        int h = content.getHeight() - content.getPaddingTop() - content.getPaddingBottom();
+        if (w <= 0 || h <= 0) return;
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingLeft() + w, content.getPaddingTop() + h);
+    }
+
+    private void startGauge() {
+        if (gaugeOn) return;   // troca rápida: a série de quadros segue, sem novo callback
+        gaugeOn = true;
+        gauge.begin();
+        Choreographer.getInstance().postFrameCallback(frameCb);
+    }
+
+    private void stopGauge() {
+        gaugeOn = false;
+        Choreographer.getInstance().removeFrameCallback(frameCb);
     }
 
     /** Encerra o cruzamento de `expected`: retira a tela antiga do conteúdo e a deixa limpa (opaca, em zero) para a próxima entrada. */
