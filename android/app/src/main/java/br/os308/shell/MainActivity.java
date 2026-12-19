@@ -171,6 +171,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.vehicle.SystemObserver.get().install(romFeatures);
         if (romFeatures.enabled(br.os308.shell.core.RomFeatures.Feature.RAISE_MODE)) br.os308.shell.vehicle.RaiseObservation.install();   // ponte em MODO OBSERVAÇÃO: só diagnóstico (nada de cockpit/Trip), antes da leitura NWD
         br.os308.shell.vehicle.NwdTripLog.apply(getApplicationContext(), br.os308.shell.vehicle.NwdTripLog.wanted(this, prefs));
+        // C12: ponte com o celular só sobe com a chave "Celular (ponte)" ligada (desligada de fábrica: nada inicia, nenhum socket)
+        if (prefs.phoneLinkEnabled()) br.os308.shell.link.PhoneLinkService.apply(this, true);
         // NWD CAN (somente leitura) só liga se o usuário já o escolheu em Ajustes; nenhuma outra fonte é restaurada aqui
         if (br.os308.shell.vehicle.NwdCanProvider.ID.equals(prefs.vehicleSource())) VehicleApi.get().select(br.os308.shell.vehicle.NwdCanProvider.ID);
         else if ("obd2".equals(prefs.vehicleSource())) VehicleApi.get().select("obd2");   // escolha real restaurada: OBD-II + CAN juntos (fusão)
@@ -261,6 +263,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("elechealth", new br.os308.shell.screens.diag.ElectricHealthScreen(this, ui)); // T09: tensão, só leitura    // indicadores de manutenção
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         screens.put("canbox", new br.os308.shell.screens.CanBoxScreen(this, ui));   // C39: um cartão por tipo de quadro da caixa CAN, ao vivo
+        screens.put("phone", new br.os308.shell.screens.PhoneScreen(this, ui));     // C13: ponte com o celular (KDE Connect); acesso por Ajustes
         screens.put("rom", new br.os308.shell.screens.RomScreen(this, ui));              // ROM e serviços: imagem, flags, camadas do OBD, estado NWD (só leitura)
         if (BuildConfig.SIM_PANEL) screens.put("simpanel", new SimPanelScreen(this, ui));   // só flavor eval
     }

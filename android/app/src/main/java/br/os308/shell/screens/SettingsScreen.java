@@ -234,6 +234,20 @@ public final class SettingsScreen extends Screen {
         cbsPaint.run();
         left.addView(cbs, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Aba Caixa CAN (Carro): um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C41 (D6, desligada de fábrica): botão "Atualizar Trip e autonomia" na tela Caixa CAN (3 pedidos FD 04 8F 33/34/35)
+        TextView tqs = ui.button("", host.prefs().tripQueryEnabled(), null);
+        Runnable tqsPaint = () -> {
+            boolean on = host.prefs().tripQueryEnabled();
+            tqs.setText("Consulta Trip e autonomia: " + (on ? "ligada" : "desligada"));
+            ui.setPrimary(tqs, on);
+        };
+        tqs.setOnClickListener(v -> {
+            host.prefs().setTripQueryEnabled(!host.prefs().tripQueryEnabled());
+            tqsPaint.run();
+        });
+        tqsPaint.run();
+        left.addView(tqs, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Mostra, na tela Caixa CAN, o botão que pede à caixa os 3 quadros de Trip (0x33, 0x34, 0x35), só com o carro parado e uma confirmação. Desligada, o botão não aparece e nada é enviado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         // C24 item 2 (chave desligada de fábrica, contrato 1.1.0 REV02): aviso do diário do carro na Home; button = ≥ 56 dp
         left.addView(ui.title("Manutenção"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView dbs = ui.button("", host.prefs().diaryHomeEnabled(), null);
@@ -266,6 +280,40 @@ public final class SettingsScreen extends Screen {
         left.addView(rds, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Lê a base preparada no PC (tools/radar_pack.py) em 308os/radares do cartão; a central não baixa nada. "
                 + "Sem a base, nada aparece. A data e a quantidade ficam na tela Navegar. " + br.os308.shell.radar.RadarStore.ATTRIBUTION + "."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C38 (chave desligada de fábrica, contrato 1.1.0 REV02, D5, só código): leitura da BSI pela tomada de diagnóstico
+        left.addView(ui.title("Leitura da BSI"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView bss = ui.button("", host.prefs().bsiEnabled(), null);
+        Runnable bssPaint = () -> {
+            boolean on = host.prefs().bsiEnabled();
+            bss.setText("Leitura da BSI (tanque, óleo, bateria, revisão): " + (on ? "ligada" : "desligada")
+                    + (on ? " · " + br.os308.shell.vehicle.BoardFeed.get().bsi().statusText() : ""));
+            ui.setPrimary(bss, on);
+        };
+        bss.setOnClickListener(v -> {
+            host.prefs().setBsiEnabled(!host.prefs().bsiEnabled());
+            bssPaint.run();
+        });
+        bssPaint.run();
+        left.addView(bss, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Só com o carro parado, no máximo uma leitura ao ligar e uma ao abrir o Painel, e só os 4 pedidos da ADR-026. "
+                + "Exige o cabo PSA DIAG (ainda não provado no carro); sem ele diz \"aguarda cabo PSA DIAG\" e não envia nada."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // C13 (chave desligada de fábrica, contrato 1.1.0 REV02, D1): ponte com o celular (KDE Connect). Desligada: nenhum serviço, thread ou socket.
+        left.addView(ui.title("Celular (ponte)"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView phs = ui.button("", host.prefs().phoneLinkEnabled(), null);
+        Runnable phsPaint = () -> {
+            boolean on = host.prefs().phoneLinkEnabled();
+            phs.setText("Celular (ponte): " + (on ? "ligada" : "desligada"));
+            ui.setPrimary(phs, on);
+        };
+        phs.setOnClickListener(v -> {
+            PhoneScreen.setSwitch(host, !host.prefs().phoneLinkEnabled());
+            phsPaint.run();
+        });
+        phsPaint.run();
+        left.addView(phs, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.button("Abrir a tela Celular (parear, testar, esquecer)", false, v -> host.show("phone")), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Recebe as notificações do WhatsApp do celular pela rede Wi-Fi/hotspot, com o app KDE Connect. "
+                + "Desligada, a central não abre nenhuma conexão com o celular."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         left.addView(ui.title("Android Auto"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView aac = ui.button("", host.prefs().aaAutoConnect(), null);
         Runnable aacPaint = () -> {

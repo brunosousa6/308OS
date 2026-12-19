@@ -86,12 +86,33 @@ public final class Prefs implements KeyValueStore.Writable {
     public static boolean diaryHomeEnabled(KeyValueStore s) { return s.getBool(KEY_DIARY_HOME_ENABLED, false); }
     public static void setDiaryHomeEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_DIARY_HOME_ENABLED, v); }
 
+    /** Botão "Atualizar Trip e autonomia" (C41, D6): desligado de fábrica; desligado, nada é enviado. Chave gravada: trip_query_enabled. */
+    public static final String KEY_TRIP_QUERY_ENABLED = "trip_query_enabled";
+    public boolean tripQueryEnabled() { return tripQueryEnabled(this); }
+    public void setTripQueryEnabled(boolean v) { setTripQueryEnabled(this, v); }
+    public static boolean tripQueryEnabled(KeyValueStore s) { return s.getBool(KEY_TRIP_QUERY_ENABLED, false); }
+    public static void setTripQueryEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_TRIP_QUERY_ENABLED, v); }
+
     /** Radares offline com a base Pardal (C22/C23, D3): desligado de fábrica. Chave gravada: radar_enabled. */
     public static final String KEY_RADAR_ENABLED = "radar_enabled";
     public boolean radarEnabled() { return radarEnabled(this); }
     public void setRadarEnabled(boolean v) { setRadarEnabled(this, v); }
     public static boolean radarEnabled(KeyValueStore s) { return s.getBool(KEY_RADAR_ENABLED, false); }
     public static void setRadarEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_RADAR_ENABLED, v); }
+
+    /** Celular (ponte KDE Connect, C11-C13, ADR-023/D1): desligado de fábrica; desligado, nenhum socket nem serviço. Chave gravada: phonelink_enabled. */
+    public static final String KEY_PHONELINK_ENABLED = "phonelink_enabled";
+    public boolean phoneLinkEnabled() { return phoneLinkEnabled(this); }
+    public void setPhoneLinkEnabled(boolean v) { setPhoneLinkEnabled(this, v); }
+    public static boolean phoneLinkEnabled(KeyValueStore s) { return s.getBool(KEY_PHONELINK_ENABLED, false); }
+    public static void setPhoneLinkEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_PHONELINK_ENABLED, v); }
+
+    /** Leitura da BSI pela tomada de diagnóstico (C38, ADR-026, D5; só código): desligada de fábrica. Chave gravada: bsi_enabled. */
+    public static final String KEY_BSI_ENABLED = "bsi_enabled";
+    public boolean bsiEnabled() { return bsiEnabled(this); }
+    public void setBsiEnabled(boolean v) { setBsiEnabled(this, v); }
+    public static boolean bsiEnabled(KeyValueStore s) { return s.getBool(KEY_BSI_ENABLED, false); }
+    public static void setBsiEnabled(KeyValueStore.Writable s, boolean v) { s.putBool(KEY_BSI_ENABLED, v); }
 
     // Modo condução (onda 4b): padrão seguro = automático, esconde texto de notificações, bloqueia Ajustes/Tema ao dirigir
     public int driveMode() { return DriveMode.sanitizeMode(getInt(DriveMode.KEY_MODE, DriveMode.AUTO)); }
