@@ -25,7 +25,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-18: chaves de C36/C39 em Prefs/RaiseObservation (d77bac4).
 # movida em 2026-12-18: C24 (17f38ae, 971ba93) e C18 PhoneStatus no aaengine, AIDL v8 por acréscimo (5c45186).
 # movida em 2026-12-19: bump vc106 (64d410d) e NOTICE do C21 (813baa5).
-BASE = "059ccf9"
+# movida em 2026-12-19 (rodada autônoma): C11–C17, C22, C23, C38, C41, interruptor TESTE e bump vc107.
+BASE = "23363a5"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]

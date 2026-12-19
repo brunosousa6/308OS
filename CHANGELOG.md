@@ -4,6 +4,11 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-19 · versionCode 107 (rodada autônoma)
+- Novos, desligados de fábrica no NORMAL: radares Pardal (C22/C23), ponte com o celular e WhatsApp (C11–C17), leitura da BSI sem cabo (C38), botão Atualizar Trip e autonomia (C41, só FD 04 8F 33/34/35), eventos 0x20/0x3F na Caixa CAN (C46).
+- NORMAL `backups/apk/107_launcher_36dfae0246c2.apk` (sha256 `36dfae0246c245dcfe5aed1b31789271ca412efdc8e916cd2cba0412d43226a3`).
+- TESTE (`-Pteste308=true`, 1.1.0-onda2-teste, tudo ligado, PhoneStatus ligado) `backups/apk/107_launcher_TESTE_2bf83ca18ee4.apk` (sha256 `2bf83ca18ee468148ae160e1a43564ff1a4354985b0230c6141ac5896656d92b`). Mesma assinatura e vc; troca com `adb install -r`. Nenhum instalado.
+
 ## [1.1.0-onda2] — 2026-12-19 · versionCode 106
 - C31 corrigido: troca de tela sem layout durante a animação (PREPARAR→ANIMAR→FINALIZAR, camada de hardware só na animação, troca direta com Android Auto ativo ou quadro > 32 ms). F18 segue REPROVADO até remedir no carro.
 - APK `backups/apk/106_launcher_af59e6f541c2.apk` (sha256 `af59e6f541c2359d7b9e95b5459604cdad05cf7203b78b6a08142e00896a02a0`). Não instalado.

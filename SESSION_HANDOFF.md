@@ -1,3 +1,8 @@
+## 2026-12-19 noite — Rodada autônoma REV02 concluída (LER PRIMEIRO)
+- APKs vc107 não instalados: NORMAL `backups/apk/107_launcher_36dfae0246c2.apk`, TESTE `107_launcher_TESTE_2bf83ca18ee4.apk` (`-Pteste308=true`). Entrega `docs/field/ENTREGA_VC107.md`; roteiro `docs/field/ROTEIRO_VISITA_2.md`.
+- Placar e bloqueios no STATUS (2026-12-19 — Rodada autônoma). Decisões em `docs/decisions/DECISOES_RODADA_AUTONOMA_20261219.md`.
+- Próximo: visita 2 (Bruno avalia o TESTE no carro). C28 é do Bruno. Botão Trip real exige canapp_debug=1 (RX observável) e NWD 26.10.30A/26.01.27A.
+
 ## 2026-12-19 — Rodada offline REV02 concluída (LER PRIMEIRO)
 - Feitos: F18 REPROVADO/C30 FEITO_CAMPO (28e912e), C31 corrigido (546da70), C21 BLOQUEADO sem fonte OHU/rede (a692aef), C46 gatilho `FD 04 02 20 26` (2c5cd17), C44 parte 2 (f78c851), C45 referência só leitura (a26799b), vc106 (64d410d), roteiro da visita 2.
 - APKs não instalados: `backups/apk/106_launcher_af59e6f541c2.apk` e `106_launcher_LAB_phonestatus_9de494439370.apk`.

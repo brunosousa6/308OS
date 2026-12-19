@@ -87,10 +87,10 @@ public final class PhoneScreen extends Screen {
         LinearLayout right = ui.col();
         right.addView(ui.title("Opções"));
         right.addView(optionToggle("Mostrar o texto só com o carro parado", PhoneScreenModel.KEY_TEXT_PARKED, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(optionToggle("Ler a mensagem em voz alta", PhoneScreenModel.KEY_VOICE, false), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(optionToggle("Ler a mensagem em voz alta", PhoneScreenModel.KEY_VOICE, br.os308.shell.core.Prefs.FACTORY_ON), ui.margins(ui.matchW(), 0, 8, 0, 0));
         voiceNote = ui.label("");   // C15: resultado da medição do motor de voz
         right.addView(voiceNote, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        right.addView(optionToggle("Avisar se o celular ficou no carro", PhoneScreenModel.KEY_FORGOTTEN_ALERT, false), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(optionToggle("Avisar se o celular ficou no carro", PhoneScreenModel.KEY_FORGOTTEN_ALERT, br.os308.shell.core.Prefs.FACTORY_ON), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.title("Respostas prontas (até 4)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         List<String> replies = PhoneScreenModel.replies(host.prefs());
         for (int i = 0; i < PhoneScreenModel.MAX_REPLIES; i++) {
