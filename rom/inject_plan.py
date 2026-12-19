@@ -8,7 +8,7 @@ Env: INJECT_OPTIONAL = ids de ops opcionais a incluir, separados por vírgula (e
 Env: INJECT_ENABLE_REPLACE_BINARY=1 liga a validação da op replace_system_binary (DESLIGADA por padrão; ver bloco "replace_system_binary").
      Mesmo ligada, a op só é VALIDADA aqui e gravada em replace_binary.tsv + replace_binary_report.json; rom/inject.sh NÃO a aplica
      (recusa com exit 3 se replace_binary.tsv não estiver vazio) até existir ADR que autorize a escrita.
-Gera em <trabalho>: recipe.env, props.tsv, removes.tsv (caminho_na_imagem<TAB>pacote), files.tsv (destino<TAB>origem<TAB>modo<TAB>uid<TAB>gid).
+Gera em <trabalho>: recipe.env, props.tsv, removes.tsv (caminho_na_imagem<TAB>pacote), files.tsv (destino<TAB>origem<TAB>modo<TAB>uid<TAB>gid), mkdirs.tsv (diretorio novo<TAB>pai-modelo; so o do CanAllInOne, ADR-028).
 Caminhos da receita são relativos a /system; na imagem ext4 (raiz = /system) perdem o prefixo 'system/'.
 """
 import hashlib
@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nativeexp_approval as NX  # noqa: E402
+import recipe_guard_09 as RG  # noqa: E402  (constantes do CanAllInOne original, ADR-028)
 
 SUPPORTED = {"add_app", "set_prop", "remove_app", "add_file"}
 BAD_PROPS = ("ro.product.", "ro.build.fingerprint", "ro.hardware", "ro.board.")
@@ -355,7 +356,7 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nati
     meta = a.get("meta", {})
     if int(meta.get("uid", 0)) != 0 or int(meta.get("gid", 0)) != 0:
         raise SystemExit("uid/gid do APK devem ser 0 nesta receita")
-    props, removes, files, skipped = [], [], [], []
+    props, removes, files, skipped, newdirs = [], [], [], [], []
     seen_keys = set()
     rsb = [validate_replace_binary(o, ops, root, enable_replace_binary, nativeexp_manifest) for o in ops if o.get("op") == RSB_OP]
     if nativeexp_manifest is not None and not rsb:
@@ -397,17 +398,28 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nati
                 raise SystemExit(f"remove_app {pkg}: apk_path deve ser system/(app|priv-app)/[<Dir>/]<arquivo>.apk: {o.get('apk_path')}")
             removes.append((p, pkg))
         elif k == "add_file":
-            if o.get("optional") and o.get("id") not in optional:
+            if o.get("optional") and o.get("id") not in optional and o.get("to") != RG.CAI_DST:
                 skipped.append(o.get("id") or o.get("to"))
                 continue
             p = _img_path(o.get("to", ""), "to")
-            if not p.startswith(FILE_PREFIXES) or p in RECOVERY or "recovery" in p:
+            cai = o.get("to") == RG.CAI_DST                        # ADR-028: único add_file fora de system/etc/ (perfil 1.1, SHA-256 fixo)
+            if cai:
+                labels = [x.get("value") for x in ops if x.get("op") == "set_prop" and x.get("key") == PROP_ROM]
+                pr = RG.cai_problems(o, RG.PROFILES["1.1"]) + ([] if labels == [RG.PROFILES["1.1"]["label"]] else
+                                                               [f"add_file {RG.CAI_DST} só na receita {RG.PROFILES['1.1']['label']} (ro.308os.rom={labels})"])
+                if pr:
+                    raise SystemExit("add_file CanAllInOne recusado: " + "; ".join(pr))
+                if o.get("optional"):
+                    raise SystemExit("add_file CanAllInOne não pode ser opcional")
+            elif not p.startswith(FILE_PREFIXES) or p in RECOVERY or "recovery" in p:
                 raise SystemExit(f"add_file recusado (fora de system/etc/ ou recuperação): {o.get('to')}")
             s = o["src"] if os.path.isabs(o["src"]) else os.path.join(root, o["src"])
             if not os.path.isfile(s):
                 raise SystemExit(f"add_file: src inexistente: {s}")
             if not o.get("sha256") or _sha(s) != o["sha256"]:
                 raise SystemExit(f"add_file: sha256 de {o['src']} não confere com a receita")
+            if cai and _sha(s) != RG.CAI_SHA:
+                raise SystemExit(f"add_file CanAllInOne: SHA-256 do arquivo difere do fixo {RG.CAI_SHA[:12]}…")
             m = o.get("meta", {})
             mode = str(m.get("mode", "0644"))
             if not MODE_RE.match(mode) or int(mode, 8) & 0o6000:
@@ -415,6 +427,8 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nati
             if int(m.get("uid", 0)) != 0 or int(m.get("gid", 0)) != 0:
                 raise SystemExit("add_file: uid/gid devem ser 0")
             files.append((p, s, mode, 0, 0))
+            if cai:
+                newdirs.append((posixpath.dirname(p), posixpath.dirname(posixpath.dirname(p))))   # (diretório novo, pai-modelo que já existe no original)
     paths = [f[0] for f in files] + [r[0] for r in removes]
     if len(set(paths)) != len(paths):
         raise SystemExit("caminhos duplicados entre add_file/remove_app")
@@ -432,6 +446,9 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nati
     with open(os.path.join(work, "files.tsv"), "w") as f:
         for p, s, mode, u, g in files:
             f.write(f"{p}\t{s}\t{mode}\t{u}\t{g}\n")
+    with open(os.path.join(work, "mkdirs.tsv"), "w") as f:      # diretorios novos (so config/app/.app, ADR-028): caminho<TAB>pai-modelo
+        for dpath, model in newdirs:
+            f.write(f"{dpath}\t{model}\n")
     with open(os.path.join(work, "replace_binary.tsv"), "w") as f:      # vazio por padrão; inject.sh recusa se não estiver vazio (sem ADR)
         for r in rsb:
             f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\t{r['kind']}\t{r['new_sha']}\t{r['src_sha']}\t{r['approval_id']}\t{r['approval_sha']}\n")

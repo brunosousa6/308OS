@@ -385,6 +385,17 @@ if recipe_path:
             if o.get("optional") and o.get("id") not in optional:
                 continue
             p = ip(o["to"])
+            if not p.startswith("/etc/"):
+                # ADR-028: unico add_file fora de /etc/ = CanAllInOne original (perfil 1.1, SHA-256 fixo); qualquer outro caminho e violacao
+                sys.path.insert(0, os.environ["SCRIPT_DIR"])
+                import recipe_guard_09 as RG
+                lab_cai = next((x.get("value") for x in d.get("operations", []) if x.get("op") == "set_prop" and x.get("key") == "ro.308os.rom"), None)
+                pr = RG.cai_problems(o, RG.PROFILES["1.1"]) if o.get("to") == RG.CAI_DST else [f"add_file fora de /etc/: {o.get('to')}"]
+                if lab_cai != RG.PROFILES["1.1"]["label"]:
+                    pr = pr + [f"add_file {o.get('to')} só na receita {RG.PROFILES['1.1']['label']} (ro.308os.rom={lab_cai!r})"]
+                if pr:
+                    violations.append("add_file não admitido: " + "; ".join(pr)); continue
+                added_ok.add(os.path.dirname(p))              # diretório novo (config/app/.app); o pai-modelo só muda de tamanho/nlink (size_ok)
             (mod_ok if p in to else added_ok).add(p)
             want_hash[p] = str(o.get("sha256", "")).lower()
         elif k == "remove_app":

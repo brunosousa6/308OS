@@ -19,6 +19,7 @@ for _s in ("rom", "rom/ota", "."):
     sys.path.insert(0, str(ROOT / _s))
 import make_recipe_100 as mr100  # noqa: E402
 import make_recipe_110 as mr110  # noqa: E402
+import inject_plan as ip  # noqa: E402
 import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 import stage_09  # noqa: E402
@@ -38,6 +39,13 @@ class P110(NXTmp):
         super().setUp()
         shutil.copytree(ROOT / "rom/overlay100", self.r / "rom/overlay100")
         shutil.copytree(ROOT / "rom/overlay110", self.r / "rom/overlay110")
+        # ADR-028: o APK real fica fora do Git; aqui um fixture sintetico e o SHA-256 esperado trocado por mock SO neste processo de teste
+        self.cai = b"FIXTURE-SINTETICO-nao-e-o-CanAllInOne-real"
+        (self.r / G.CAI_SRC).parent.mkdir(parents=True, exist_ok=True)
+        (self.r / G.CAI_SRC).write_bytes(self.cai)
+        pcai = mock.patch.object(G, "CAI_SHA", sha(self.cai))
+        pcai.start()
+        self.addCleanup(pcai.stop)
         for p in (mock.patch.object(G, "ROOT_DIR", str(self.r)), mock.patch.object(stage_09, "ROOT", str(self.r)), mock.patch.object(stage_09, "SIZE", 1)):
             p.start()
             self.addCleanup(p.stop)
@@ -63,6 +71,17 @@ class TestPerfis110(unittest.TestCase):
             src = (ROOT / f).read_text(encoding="utf-8")
             for h in (G.ORIG_SHA, G.BASE_GOCSDK_SHA, NX.NEW_SHA, NX.ORIG30.hex(), NX.PATCH30.hex()):
                 self.assertNotIn(h, src, f)
+
+    def test_canallinone_constantes_fixas_e_sem_copia(self):
+        self.assertEqual(G.CAI_SHA, "5d5eb076a125f1b5d172e458a1929074b26870635fb74ba1c296fc809e7087a1")
+        self.assertEqual((G.CAI_DST, G.CAI_SRC), ("system/config/app/.app/CanAllInOne.apk", "backups/canallinone_26.10.30A/CanAllInOne.apk"))
+        self.assertEqual(G.CAI_META, {"mode": "0644", "uid": 0, "gid": 0})
+        self.assertNotIn(G.CAI_SHA, (ROOT / "rom/make_recipe_110.py").read_text(encoding="utf-8"))          # fonte unica: recipe_guard_09
+        gi = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("backups/", gi)                                                                         # origem fora do Git
+        real = ROOT / G.CAI_SRC
+        if real.is_file():                                                                                    # sem depender dele: so confere se existir
+            self.assertEqual(sha(real.read_bytes()), G.CAI_SHA)
 
     def test_perfil_desconhecido_aborta(self):
         with self.assertRaises(SystemExit):
@@ -93,7 +112,8 @@ class TestMakeRecipe110(P110):
                          ("308os-7.1-1.1.0-conectada", BD, "system_308os-7.1-1.1.0-conectada.img", "1.1.0"))
         self.assertEqual(r110["derived_from"], {"recipe": "rom/308os-7.1-1.0.0-native.json", "label": "7.1-1.0.0-native"})
         # mesmas ops, na mesma ordem; com o MESMO apk, add_app e identica (na producao muda so src/sha/vc/versao do APK novo)
-        self.assertEqual([o["op"] for o in r110["operations"]], [o["op"] for o in r100["operations"]])
+        self.assertEqual([o["op"] for o in r110["operations"]], [o["op"] for o in r100["operations"]] + ["add_file"])       # + CanAllInOne (ADR-028)
+        self.assertEqual(r110["operations"][-1]["to"], G.CAI_DST)
         self.assertEqual(r110["operations"][0], r100["operations"][0])
         # flags (arquivo de recursos): so src e sha256 diferem
         a100, a110 = r100["operations"][1], r110["operations"][1]
@@ -110,7 +130,7 @@ class TestMakeRecipe110(P110):
 
     def test_imagem_110_nao_carrega_flags_100_nem_09(self):
         r = self.r110()
-        af = [o for o in r["operations"] if o["op"] == "add_file"]
+        af = [o for o in r["operations"] if o["op"] == "add_file" and o["to"] != G.CAI_DST]
         self.assertEqual(len(af), 1)
         self.assertEqual(af[0]["src"], FLAGS_110)
         raw = (ROOT / af[0]["src"]).read_bytes()
@@ -216,6 +236,138 @@ class TestNegativos110(P110):
         self.assertEqual(G.main(["check", str(f), "build", "--profile", "1.1"]), 2)
         with self.assertRaises(SystemExit):
             G.main(["check", str(f), "build_nativeexp", APPROVAL_REL, "--profile", "9.9"])
+
+
+class TestCanAllInOne110(P110):
+    """ADR-028: receita 1.1 aceita SO o CanAllInOne.apk original em system/config/app/.app/ com SHA-256 fixo, e SO no perfil 1.1."""
+
+    def cai_op(self, r):
+        return [o for o in r["operations"] if o["op"] == "add_file" and o["to"] == G.CAI_DST][0]
+
+    def refused(self, mutate, frag="", profile="1.1"):
+        r = copy.deepcopy(self.r110())
+        mutate(r)
+        bad = self.g(r, profile=profile)
+        self.assertTrue(bad, frag)
+        self.assertTrue(any(frag in m for m in bad), (frag, bad))
+
+    def test_positivo_perfil_110_com_hash_certo(self):
+        r = self.r110()
+        op = self.cai_op(r)
+        self.assertEqual((op["src"], op["sha256"], op["meta"]), (G.CAI_SRC, sha(self.cai), {"mode": "0644", "uid": 0, "gid": 0}))
+        self.assertEqual(sum(1 for o in r["operations"] if o["op"] == "add_file"), 2)                        # flags + CanAllInOne
+        self.assertEqual(self.g(r), [])
+        self.assertEqual(self.g(r, ctx="generate"), [])
+
+    def test_destino_diferente_recusado(self):
+        for dst in ("system/config/app/.app/Outro.apk", "system/config/app/CanAllInOne.apk", "system/config/app/.app/canallinone.apk",
+                    "system/config/app/.app/CanAllInOne.APK", "system/app/CanAllInOne/CanAllInOne.apk", "system/config/app/x/CanAllInOne.apk",
+                    "system/bin/CanAllInOne.apk", "/system/config/app/.app/CanAllInOne.apk", "system/config/app/.app/CanAllInOne.apk ",
+                    "system\\config\\app\\.app\\CanAllInOne.apk"):
+            self.refused(lambda r, d=dst: self.cai_op(r).update(to=d), "add_file só pode gravar")
+
+    def test_path_traversal_recusado(self):
+        for dst in ("system/config/app/.app/../.app/CanAllInOne.apk", "system/config/app/.app/../../app/.app/CanAllInOne.apk",
+                    "system/etc/../config/app/.app/CanAllInOne.apk", "system/config/app/.app/../CanAllInOne.apk",
+                    "system/config/app/.app/CanAllInOne.apk/../../../../bin/sh", "../system/config/app/.app/CanAllInOne.apk"):
+            self.refused(lambda r, d=dst: self.cai_op(r).update(to=d), "add_file só pode gravar")
+
+    def test_mesmo_caminho_outro_hash_recusado(self):
+        self.refused(lambda r: self.cai_op(r).update(sha256="ab" * 32), "sha256 deve ser")
+        self.refused(lambda r: self.cai_op(r).update(sha256=sha(self.cai).upper()), "sha256 deve ser")
+        self.refused(lambda r: self.cai_op(r).pop("sha256"), "sha256 deve ser")
+        self.refused(lambda r: self.cai_op(r).update(sha256="a7f72eb844e668e9f6409333cb720b84e0d62237a5cdd1d92ec5d02702ea39fe"), "sha256 deve ser")  # APK de fabrica 22.12.29A
+
+    def test_src_meta_e_flags_recusados(self):
+        self.refused(lambda r: self.cai_op(r).update(src="backups/outro/CanAllInOne.apk"), "src deve ser")
+        self.refused(lambda r: self.cai_op(r).update(src="../CanAllInOne.apk"), "src deve ser")
+        self.refused(lambda r: self.cai_op(r).update(meta={"mode": "0777", "uid": 0, "gid": 0}), "meta deve ser")
+        self.refused(lambda r: self.cai_op(r).update(meta={"mode": "0644", "uid": 1000, "gid": 1000}), "meta deve ser")
+        self.refused(lambda r: self.cai_op(r).update(optional=True, id="x"), "opcional")
+
+    def test_exatamente_uma_entrada_no_perfil_110(self):
+        self.refused(lambda r: r["operations"].append(copy.deepcopy(self.cai_op(r))), "exatamente 1 add_file")
+        self.refused(lambda r: r["operations"].remove(self.cai_op(r)), "exatamente 1 add_file")
+
+    def test_outro_add_file_fora_de_etc_continua_recusado(self):
+        for dst in ("system/bin/sh", "system/app/x.apk", "system/lib/libc.so", "system/config/app/AppConfig.xml", "system/config/app/.app/x.apk"):
+            self.refused(lambda r, d=dst: r["operations"].append(dict(self.cai_op(r), to=d)), "add_file só pode gravar")
+            self.refused(lambda r, d=dst: r["operations"].append({"op": "add_file", "to": d, "src": FLAGS_110, "sha256": "00" * 32}), "add_file só pode gravar")
+
+    def test_perfis_09_e_10_recusam_a_entrada(self):
+        r100 = mr100.recipe_100(AA_ARGS, APPROVAL_REL)
+        op = copy.deepcopy(self.cai_op(self.r110()))
+        r100["operations"].append(op)
+        self.assertEqual(G.guard(mr100.recipe_100(AA_ARGS, APPROVAL_REL), "build_nativeexp", root=str(self.r), approval=APPROVAL_REL, profile="1.0"), [])  # 1.0 sem a entrada: ok (identica)
+        bad = G.guard(r100, "build_nativeexp", root=str(self.r), approval=APPROVAL_REL, profile="1.0")
+        self.assertTrue(any("só existe no perfil 1.1.0" in m for m in bad), bad)
+        r90 = copy.deepcopy(r100)
+        bad = G.guard(r90, "build_nativeexp", root=str(self.r), approval=APPROVAL_REL, profile="0.9")
+        self.assertTrue(any("só existe no perfil 1.1.0" in m for m in bad), bad)
+        r110 = self.r110()                                                                                    # receita 1.1 inteira sob 1.0 e 0.9: recusada
+        self.assertTrue(any("só existe no perfil 1.1.0" in m for m in G.guard(r110, "build_nativeexp", root=str(self.r), approval=APPROVAL_REL, profile="1.0")))
+        self.assertTrue(G.guard(r110, "build_nativeexp", root=str(self.r), approval=APPROVAL_REL, profile="0.9"))
+
+    def test_apk_ausente_ou_hash_diferente_aborta_o_build(self):
+        (self.r / G.CAI_SRC).write_bytes(self.cai + b"!")
+        with self.assertRaises(SystemExit) as c:
+            self.r110()
+        self.assertIn("SHA-256", str(c.exception))
+        (self.r / G.CAI_SRC).unlink()
+        with self.assertRaises(SystemExit) as c:
+            self.r110()
+        self.assertIn("ausente", str(c.exception))
+        out = self.r / "saida_110.json"
+        with self.assertRaises(SystemExit):
+            mr110.main(["--shell-apk", AA_ARGS, "--out", "saida_110.json"])
+        self.assertFalse(out.exists())                                                                         # nada escrito quando o build para
+        (self.r / G.CAI_SRC).write_bytes(self.cai)
+        self.assertEqual(self.g(self.r110()), [])
+
+    def _plan(self, rec, work="w"):
+        ab = copy.deepcopy(rec)
+        ab["operations"][0]["src"] = str(self.apk)
+        ab["operations"][0]["sha256"] = sha(self.apk.read_bytes())
+        f = self.r / "p110.json"
+        f.write_text(json.dumps(ab), encoding="utf-8")
+        return ip.plan(str(f), str(self.r), str(self.r / work), (), False, APPROVAL_REL)
+
+    def test_plano_do_inject_aceita_so_a_entrada_certa(self):
+        r = self._plan(self.r110())
+        self.assertEqual([f[0] for f in r["files"]], ["etc/308os_rom_features.json", "config/app/.app/CanAllInOne.apk"])
+        self.assertEqual([f[2:] for f in r["files"]][1], ("0644", 0, 0))
+        self.assertEqual((self.r / "w" / "mkdirs.tsv").read_text(), "config/app/.app\tconfig/app\n")
+        # plano sem a entrada: mkdirs.tsv vazio (perfis 0.9/1.0 inalterados)
+        r100 = mr100.recipe_100(AA_ARGS, APPROVAL_REL)
+        self._plan(r100, "w100")
+        self.assertEqual((self.r / "w100" / "mkdirs.tsv").read_text(), "")
+
+    def test_plano_do_inject_recusa_desvios(self):
+        def refuses(mutate, frag):
+            rec = copy.deepcopy(self.r110())
+            mutate(rec)
+            with self.assertRaises(SystemExit) as c:
+                self._plan(rec)
+            self.assertIn(frag, str(c.exception))
+        refuses(lambda r: self.cai_op(r).update(sha256="ab" * 32), "CanAllInOne")
+        refuses(lambda r: self.cai_op(r).update(to="system/config/app/.app/Outro.apk"), "fora de system/etc")
+        refuses(lambda r: self.cai_op(r).update(to="system/config/app/.app/../.app/CanAllInOne.apk"), "")
+        refuses(lambda r: [o.update(value="7.1-1.0.0-native") for o in r["operations"] if o.get("key") == "ro.308os.rom"], "só na receita 7.1-1.1.0-conectada")
+        refuses(lambda r: self.cai_op(r).update(meta={"mode": "0644", "uid": 1000, "gid": 1000}), "meta deve ser")
+        stale = self.r110()
+        (self.r / G.CAI_SRC).write_bytes(self.cai + b"!")                                                      # arquivo mudou depois da receita
+        with self.assertRaises(SystemExit):
+            self._plan(stale)
+
+    def test_scripts_so_liberam_o_caminho_fixo(self):
+        sh = (ROOT / "rom/inject.sh").read_text(encoding="utf-8")
+        ck = (ROOT / "rom/check_images.sh").read_text(encoding="utf-8")
+        self.assertIn("mkdirs.tsv", sh)
+        self.assertIn("diretório novo", sh)
+        self.assertIn("cai_problems", ck)                                                                      # check_images chama a guarda unica
+        self.assertIn("add_file fora de /etc/", ck)
+        self.assertNotIn("5d5eb076", sh + ck)                                                                  # hash mora so em recipe_guard_09 (fonte unica)
+        self.assertNotIn("system/config/app/.app/CanAllInOne.apk", ck)
 
 
 class TestScripts110(unittest.TestCase):

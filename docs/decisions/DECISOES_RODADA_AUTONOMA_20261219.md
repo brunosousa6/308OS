@@ -15,3 +15,4 @@ Formato: o que · por quê · como desfazer. "Bruno" = decidido pelo usuário; "
 - ADR-023 a ADR-027 copiados do pacote REV02 para docs/decisions/ · eram citados pelos cards e não estavam no repositório · apagar as cópias.
 - APK TESTE vc107 = mesmo applicationId, mesma assinatura e mesmo versionCode do normal, com tudo ligado só no build · permite `adb install -r` nos dois sentidos · instalar o normal por cima.
 - C21 fechado como FEITO_TESTE sem porte · os 3 commits já estão na base ou não têm chamador no motor USB · reabrir se o app passar a gravar posição (#1454)
+- C44(b) imagem com root:root 0644 em vez de system:system · inject_plan exige uid/gid 0 e o update_config.sh faz chown system:system + chmod 777 no boot · mudar a regra do inject_plan

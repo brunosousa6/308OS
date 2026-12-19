@@ -9,7 +9,7 @@ Usada por rom/make_recipe_09.py (constantes), rom/build_09.sh (`check <receita> 
   python3 rom/recipe_guard_09.py negative                            # controle negativo de PLANO (sem imagem); exit 0 só se TODOS abortarem
 
 Regras (docs/esteira/308OS_ROM09_NATIVE_INTEGRATION_20261215/.../06_ROM09_BUILDER.md): base = system.img ORIGINAL da NWD; ops só add_app,
-add_file (system/etc/), set_prop; NENHUM remove_app (com.nwd.audioset/setting.service/kernel e demais protegidos ficam); APK do shell
+add_file (system/etc/; perfil 1.1: + 1 CanAllInOne original, ADR-028), set_prop; NENHUM remove_app (com.nwd.audioset/setting.service/kernel e demais protegidos ficam); APK do shell
 vc >= 50 com o assinante já instalado; variante lab NUNCA constrói nem entra em staging; replace_system_binary só aparece na variante
 native e, mesmo assim, o inject.sh a recusa (exit 3) até existir ADR que autorize escrita (INJECT_ENABLE_REPLACE_BINARY nunca é ligado aqui).
 """
@@ -44,6 +44,14 @@ LAB_GOCSDK = "firmware/lab/rom09/gocsdk_xr829.dualpass"
 LAB_GOCSDK_PREFIX = "firmware/lab/"
 LAB_GOCSDK_SHA = "13d8414120ec3929aa8a1d6e72da619e7cd2d10f023e246d987d75c9668d20db"       # artefato de laboratório (não provado)
 FLAGS_DST = "system/etc/308os_rom_features.json"
+# C44(b), ADR-028 (decisao do Bruno 19/12/2026): a receita 1.1 (e SO ela) carrega UM add_file fora de system/etc/: o CanAllInOne.apk ORIGINAL
+# (26.10.30A) em system/config/app/.app/, pasta que o update_config.sh copia para /nwdappconfig/app no boot. Caminho, origem e SHA-256 FIXOS aqui
+# (fonte unica; make_recipe_110.py, inject_plan.py e check_images.sh leem estas constantes). Origem fora do Git (backups/ e ignorado).
+CAI_DST = "system/config/app/.app/CanAllInOne.apk"
+CAI_SRC = "backups/canallinone_26.10.30A/CanAllInOne.apk"
+CAI_SHA = "5d5eb076a125f1b5d172e458a1929074b26870635fb74ba1c296fc809e7087a1"
+CAI_META = {"mode": "0644", "uid": 0, "gid": 0}      # na imagem root:root 0644 (inject_plan so aceita uid/gid 0); no boot o update_config.sh faz chmod 777/chown system:system
+CAI_PROFILE_VERSION = "1.1.0"
 NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
 ALLOWED_OPS = ("add_app", "add_file", "set_prop", "replace_system_binary")
 ALLOWED_PROPS = ("persist.nwd.launcher.default", "ro.308os.rom")
@@ -123,6 +131,24 @@ def lab_artifact_problems(o):
     nf = posixpath.normpath(str(o.get("new_file", "")).replace("\\", "/")).lower().lstrip("/")
     if nf.startswith(LAB_GOCSDK_PREFIX) or ("/" + LAB_GOCSDK_PREFIX) in ("/" + nf):
         bad.append(f"replace_system_binary: new_file sob {LAB_GOCSDK_PREFIX} (artefato de laboratório): {o.get('new_file')!r}")
+    return bad
+
+
+def cai_problems(o, P):
+    """Motivos para recusar um add_file do CanAllInOne original (ADR-028). Vazio = aceito: SO perfil 1.1, destino/origem/SHA-256/meta EXATOS."""
+    bad = []
+    if P["version"] != CAI_PROFILE_VERSION:
+        bad.append(f"add_file {CAI_DST} só existe no perfil {CAI_PROFILE_VERSION} (perfil {P['version']} recusa)")
+    if o.get("to") != CAI_DST:
+        bad.append(f"add_file CanAllInOne: destino deve ser exatamente {CAI_DST}: {o.get('to')!r}")
+    if str(o.get("sha256", "")) != CAI_SHA:
+        bad.append(f"add_file {CAI_DST}: sha256 deve ser o do CanAllInOne 26.10.30A original {CAI_SHA[:8]}…")
+    if o.get("src") != CAI_SRC:
+        bad.append(f"add_file {CAI_DST}: src deve ser exatamente {CAI_SRC}: {o.get('src')!r}")
+    if o.get("meta") != CAI_META:
+        bad.append(f"add_file {CAI_DST}: meta deve ser {CAI_META}: {o.get('meta')!r}")
+    if o.get("optional") or o.get("lab_only") or o.get("install") is False:
+        bad.append(f"add_file {CAI_DST}: não pode ser opcional/lab")
     return bad
 
 
@@ -209,14 +235,20 @@ def guard(d, ctx, root=None, approval=None, profile=None):
         if "emu" in str(a.get("src", "")).lower():
             bad.append("add_app aponta APK da variante emu")
     for o in ops:
-        if o.get("op") == "add_file" and str(o.get("to", "")).replace("\\", "/") != FLAGS_DST:
-            bad.append(f"add_file só pode gravar {FLAGS_DST} (flags somente leitura): {o.get('to')}")
+        if o.get("op") == "add_file":
+            if o.get("to") == CAI_DST:
+                bad += cai_problems(o, P)
+            elif str(o.get("to", "")).replace("\\", "/") != FLAGS_DST:
+                bad.append(f"add_file só pode gravar {FLAGS_DST} (flags somente leitura)"
+                           + (f" ou {CAI_DST} (só no perfil 1.1, com o SHA-256 fixo)" if P["version"] == CAI_PROFILE_VERSION else "") + f": {o.get('to')}")
         if o.get("op") == "set_prop":
             if o.get("key") not in ALLOWED_PROPS:
                 bad.append(f"set_prop fora da allowlist: {o.get('key')}")
             elif o.get("key") == "ro.308os.rom" and o.get("value") not in (LABELS["compat"], LABELS["native"], LABELS["nativeexp"]) + ((LABELS["lab"],) if gen else ()) \
                     and o.get("value") != P["label"]:
                 bad.append(f"rótulo ro.308os.rom não permitido: {o.get('value')!r}")
+    if P["version"] == CAI_PROFILE_VERSION and sum(1 for o in ops if o.get("op") == "add_file" and o.get("to") == CAI_DST) != 1:
+        bad.append(f"perfil {P['version']}: a receita deve ter exatamente 1 add_file {CAI_DST} (CanAllInOne original, ADR-028)")
     if ctx == "stage" and not bad and [o for o in ops if o.get("op") == "set_prop" and o.get("value") == LABELS["native"]]:
         bad.append(STAGE_ONLY_COMPAT)
     return bad

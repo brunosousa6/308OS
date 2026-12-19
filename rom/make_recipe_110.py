@@ -5,6 +5,9 @@ e a MESMA da 1.0, herdada intacta da receita 1.0 ja validada.
 
 Uso: python rom/make_recipe_110.py --shell-apk <apk dentro do projeto> --out <receita.json> [--approval-manifest rom/rom09_nativeexp_approval.json]
 
+ADR-028: alem das flags, a receita 1.1 leva UM add_file com o CanAllInOne.apk ORIGINAL (backups/canallinone_26.10.30A/, fora do Git,
+SHA-256 fixo em recipe_guard_09.CAI_SHA) em system/config/app/.app/; arquivo ausente ou hash diferente aborta o build.
+
 Reusa SEM copiar: o APK e medido/validado por make_recipe_100.recipe_100 (que roda a guarda 0.9 com o perfil 1.0), a identificacao 1.1 vem de
 recipe_guard_09.PROFILES["1.1"] (fonte unica) e as flags vem de rom/overlay110/conectada/308os_rom_features.json (espelho do overlay100/native
 com rom=7.1-1.1.0-conectada). --out e obrigatorio e nunca sobrescreve. Receita final validada pela guarda 0.9 com o perfil 1.1.
@@ -42,6 +45,25 @@ def _use_flags_110(r):
     ops[0].update({"src": FLAGS_110, "sha256": mr.hashlib.sha256(raw).hexdigest()})
 
 
+def _add_canallinone(r):
+    """ADR-028: acrescenta UM add_file com o CanAllInOne.apk ORIGINAL (26.10.30A) em system/config/app/.app/. Origem lida em tempo de build
+    (fora do Git); SHA-256 fixo (G.CAI_SHA) conferido ANTES de usar. Ausente ou diferente = SystemExit (o build para). Nada e copiado."""
+    src = os.path.join(mr.ROOT, G.CAI_SRC)
+    if not os.path.isfile(src) or os.path.islink(src):
+        raise SystemExit(f"CanAllInOne original ausente: {G.CAI_SRC} (esperado fora do Git; build 1.1 abortado, ADR-028)")
+    got = mr.hashlib.sha256()
+    with open(src, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            got.update(b)
+    if got.hexdigest() != G.CAI_SHA:
+        raise SystemExit(f"{G.CAI_SRC}: SHA-256 {got.hexdigest()[:12]}… difere do fixo {G.CAI_SHA[:12]}… (ADR-028): build 1.1 abortado")
+    r["operations"].append({
+        "op": "add_file", "src": G.CAI_SRC, "to": G.CAI_DST, "sha256": G.CAI_SHA, "meta": dict(G.CAI_META),
+        "evidence": "docs/field/CANALLINONE_26_10_30A_20261218.md (Parte 2, b); update_config.sh:53 copia system/config/app para /nwdappconfig no boot",
+        "risk": "medio: +27 MB no system.img; no boot o update_config.sh faz chmod 777/chown system:system; aceitacao pelo PackageManager NAO verificada (ensaio de campo)",
+        "reversal": "regravar a 1.0.0, a 0.9 ou o original: o arquivo some junto com a imagem; ou receita 1.1 sem esta op (ADR-028)"})
+
+
 def _use_identity_110(r):
     """Identificacao 1.1: rotulo, nome, build_dir, output, versao, origem e textos. As ops ficam como vieram da receita 1.0 validada."""
     prop = D._prop(r)
@@ -75,6 +97,7 @@ def recipe_110(shell_apk, approval_manifest=D.APPROVAL_09):
     r = mr100.recipe_100(shell_apk, approval_manifest)           # valida APK/aprovacao/guarda 1.0: a receita 1.0 inteira ja e aceita
     _use_identity_110(r)
     _use_flags_110(r)
+    _add_canallinone(r)
     bad = G.guard(r, "build_nativeexp", root=mr.ROOT, approval=approval_manifest, profile=PROFILE) + problems_110(r)
     if bad:
         raise SystemExit("receita 1.1.0 reprovada pela guarda: " + "; ".join(bad))

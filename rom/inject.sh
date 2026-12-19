@@ -10,7 +10,7 @@
 # propriedades (set_prop) e o SHA-256 esperado do insumo (campo "image.orig_sha256").
 # Nunca altera o original, nunca grava em dispositivo de bloco, nunca usa adb, nunca monta (só debugfs em CÓPIA da imagem).
 # DRY_RUN=1: valida receita e original, imprime os comandos debugfs e termina SEM criar a cópia (ADR-017).
-# Ops da receita: add_app, set_prop, remove_app (mode=disable: move o .apk p/ /.308os-removed; nada é apagado), add_file (só /etc/).
+# Ops da receita: add_app, set_prop, remove_app (mode=disable: move o .apk p/ /.308os-removed; nada é apagado), add_file (só /etc/; perfil 1.1: + config/app/.app/CanAllInOne.apk com SHA-256 fixo, ADR-028).
 # Diferenças em relação a rom/inject_alpha.sh (não alterado):
 #   * restaura o xattr security.selinux nos inodes novos (rm+write de build.prop o perdia; novos arquivos nasciam sem rótulo);
 #   * modo do diretório calculado com o bit de tipo correto (040000|permissões);
@@ -201,13 +201,31 @@ if [ -s "$WORK/removes.tsv" ]; then
   done < "$WORK/removes.tsv"
 fi
 NF=0
+# mkdirs.tsv (ADR-028; só config/app/.app do CanAllInOne original, 1.1): diretório novo na CÓPIA com modo/uid/gid/rótulo SELinux do pai-modelo
+# que JÁ existe no original (config/app). Diretório já existente no original = recusa (nada é sobrescrito); pai-modelo ausente = recusa.
+NEWDIRS=" "
+if [ -s "$WORK/mkdirs.tsv" ]; then
+  while IFS=$'\t' read -r ND NMODEL; do
+    safe_name "$ND" && safe_name "$NMODEL" || { echo "caminho de diretório novo inválido: $ND / $NMODEL" >&2; exit 3; }
+    if meta "$ORIG" "/$ND" >/dev/null 2>&1; then echo "diretório novo /$ND já existe no original" >&2; exit 3; fi
+    NM="$(meta "$ORIG" "/$NMODEL")" || { echo "diretório-modelo /$NMODEL ausente no original" >&2; exit 3; }
+    read -r NDMODE NDUID NDGID <<<"$NM"; NDCTX="$(selinux "$ORIG" "/$NMODEL")"
+    [ -n "$NDCTX" ] || { echo "rótulo SELinux de /$NMODEL ausente; abortando" >&2; exit 3; }
+    printf '%s\0' "$NDCTX" > "$WORK/ctx.nd"; NDMODE_FULL="0$(printf '%o' $((040000 | 8#$NDMODE)))"
+    printf 'mkdir /%s\nset_inode_field /%s mode %s\nset_inode_field /%s uid %s\nset_inode_field /%s gid %s\nea_set -f %s /%s security.selinux\n' \
+      "$ND" "$ND" "$NDMODE_FULL" "$ND" "$NDUID" "$ND" "$NDGID" "$WORK/ctx.nd" "$ND" >> "$WORK/cmds.extra"
+    NEWDIRS="$NEWDIRS$ND|$NMODEL "
+    echo "mkdir /$ND (modo/dono/rótulo de /$NMODEL; diretório novo)"
+  done < "$WORK/mkdirs.tsv"
+fi
 if [ -s "$WORK/files.tsv" ]; then
   while IFS=$'\t' read -r FP FSRC FMODE FU FG; do
-    NF=$((NF+1)); FDIR="$(dirname "$FP")"
+    NF=$((NF+1)); FDIR="$(dirname "$FP")"; MDIR="$FDIR"
+    case "$NEWDIRS" in *" $FDIR|"*) MDIR="$(printf '%s' "$NEWDIRS" | tr ' ' '\n' | awk -F'|' -v d="$FDIR" '$1==d {print $2; exit}')";; esac   # pasta nova: o modelo de rótulo vem do pai-modelo
     [ -f "$FSRC" ] || { echo "add_file /$FP: origem inexistente: $FSRC" >&2; exit 3; }
     cp -- "$FSRC" "$WORK/file.$NF"    # o debugfs lê esta cópia
     if meta "$ORIG" "/$FP" >/dev/null 2>&1; then MODEL="/$FP"; REPL=1
-    else MODEL="$(debugfs -R "ls -p /$FDIR" "$ORIG" 2>/dev/null | awk -F/ -v d="/$FDIR/" '$3 ~ /^100/ && $6 !~ /^[.]/ {print d $6; exit}')"; REPL=0; fi
+    else MODEL="$(debugfs -R "ls -p /$MDIR" "$ORIG" 2>/dev/null | awk -F/ -v d="/$MDIR/" '$3 ~ /^100/ && $6 !~ /^[.]/ {print d $6; exit}')"; REPL=0; fi
     [ -n "$MODEL" ] || { echo "add_file /$FP: sem arquivo-modelo para o rótulo SELinux" >&2; exit 3; }
     FCTX="$(selinux "$ORIG" "$MODEL")"; [ -n "$FCTX" ] || { echo "add_file /$FP: rótulo do modelo $MODEL ausente" >&2; exit 3; }
     printf '%s\0' "$FCTX" > "$WORK/ctx.f$NF"; FMODE_FULL="0$(printf '%o' $((0100000 | 8#$FMODE)))"
@@ -330,6 +348,13 @@ if [ -s "$WORK/removes.tsv" ]; then
     if meta "$OUT.part" "/$RP" >/dev/null 2>&1; then echo "remove_app: /$RP ainda existe" >&2; exit 4; fi
     [ "$(meta "$OUT.part" "$REMOVED_ROOT/$RP")" = "$(meta "$ORIG" "/$RP")" ] || { echo "remove_app: metadado de $RP mudou ao mover" >&2; exit 4; }
   done < "$WORK/removes.tsv"
+fi
+if [ -s "$WORK/mkdirs.tsv" ]; then
+  while IFS=$'\t' read -r ND NMODEL; do
+    debugfs -R "stat /$ND" "$OUT.part" 2>/dev/null | grep -q 'Type: directory' || { echo "/$ND não é diretório na candidata" >&2; exit 4; }
+    expect_meta "$OUT.part" "/$ND" "$(meta "$ORIG" "/$NMODEL")"      # debugfs stat mostra só as permissões: iguais às do pai-modelo
+    [ "$(selinux "$OUT.part" "/$ND")" = "$(selinux "$ORIG" "/$NMODEL")" ] || { echo "rótulo do diretório novo /$ND errado" >&2; exit 4; }
+  done < "$WORK/mkdirs.tsv"
 fi
 NF=0
 if [ -s "$WORK/files.tsv" ]; then
