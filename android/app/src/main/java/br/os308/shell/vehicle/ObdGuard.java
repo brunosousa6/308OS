@@ -9,7 +9,8 @@ import java.util.Set;
  * Lista fechada de comandos permitidos ao adaptador ELM327 (ADR-004, somente leitura): AT de inicialização,
  * modo 01 dos PIDs que o {@link Obd2Decoder} conhece, os mapas de PIDs suportados (0100/0120/0140) e o modo 03
  * (LER códigos de falha). Todo o resto (04 APAGAR DTC, 08, 2F, 3B, 22, 10, 09/07/0A fora da chave ampliada, qualquer escrita, PIDs
- * proprietários) é recusado.
+ * proprietários) é recusado. Os 4 pedidos da BSI (ADR-026: 21 80, 35 C0 00 00 n 11, 21 C9, 21 C0) NÃO entram aqui: têm guarda
+ * própria ({@link BsiGuard}) e esta continua recusando todos eles.
  * Fórmulas SAE J1979: confirmado. Comportamento em hardware: NÃO VERIFICADO.
  */
 public final class ObdGuard {

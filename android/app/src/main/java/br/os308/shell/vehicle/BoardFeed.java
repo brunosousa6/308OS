@@ -112,6 +112,36 @@ public final class BoardFeed {
     /** Tanque calculado (C36): faixa de nível, conferência com o painel e a pergunta "abasteceu?". */
     public TankFeed tank() { return tank; }
 
+    /** C38: leitor da BSI. Sem cabo PSA DIAG (F20/C37 pendente) o enlace é {@link BsiReader#NO_CABLE}: nada é enviado. */
+    private final BsiReader bsi = new BsiReader(BsiReader.NO_CABLE, VehicleProfile.get().tankL());
+    public BsiReader bsi() { return bsi; }
+
+    /** Carro parado: velocidade real, ao vivo e conhecida (desconhecida/simulada = não parado). */
+    private boolean bsiParked() {
+        BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED);
+        return BsiReader.isParked(sp.state == BoardModel.State.LIVE, sp.isSimulated(), sp.value);
+    }
+
+    /**
+     * C38: uma tentativa de leitura da BSI ({@code POWER_ON} no 1º snapshot parado da viagem; {@code SCREEN_OPEN} ao abrir o
+     * Painel). Chave desligada ou sem cabo: nada é enviado e o estado diz por quê. Com enlace real a leitura roda fora da thread principal.
+     */
+    public void bsiTry(BsiReader.Trigger t) {
+        final boolean on = store != null && store.bsiEnabled();
+        if (!on || !bsi.hasCable() || !bsiParked() || !bsi.canAttempt(t)) { bsi.attempt(t, on, this::bsiParked); return; }   // sem I/O: rápido
+        if (!bsiBusy.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            try { bsi.attempt(t, true, this::bsiParked); } finally { bsiBusy.set(false); }
+        }, "bsi-read").start();
+    }
+    private final java.util.concurrent.atomic.AtomicBoolean bsiBusy = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Aplica a leitura da BSI (nível em litros) ao tanque; leitura ausente/incoerente não muda nada. */
+    private void feedBsiTank() {
+        BsiReader.Reading r = bsi.takeFreshReading();
+        if (r != null && r.fuelLiters != null) tank.onBsiLiters(r.fuelLiters);
+    }
+
     /** Preço por litro do último abastecimento COM preço; null = nenhum (custo da viagem fica "—"). */
     Double lastPricePerL() {
         if (fuelLog == null) return null;
@@ -253,6 +283,8 @@ public final class BoardFeed {
         if (CanLatencyProbe.on) CanLatencyProbe.get().onModelEnd(MonoClock.ELAPSED.nowMs());   // P2-03: fim do modelo (sonda desligada = 1 leitura de boolean)
         feedMyTrips(now, mono, s, obd, can);
         feedTank();
+        bsiTry(BsiReader.Trigger.POWER_ON);   // C38: uma vez ao ligar, só parado e só com a chave ligada (desligada = nada)
+        feedBsiTank();
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;
             SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
@@ -344,6 +376,9 @@ public final class BoardFeed {
 
         /** Conferência com a autonomia do painel: só confere (o cálculo nunca é corrigido em silêncio). */
         public synchronized void onCheck(Double rangeKm, Double recentL100) { check = estimator.check(rangeKm, recentL100); }
+
+        /** Nível lido da BSI (C38), litros exibidos já conferidos; fora da faixa do tanque é recusado e nada muda. */
+        public synchronized boolean onBsiLiters(double liters) { return estimator.measured(liters); }
 
         /** Um toque (C36): "Enchi" e "Coloquei X litros" alimentam o nível junto com o registro de abastecimento. */
         public synchronized void filled() { estimator.full(); }

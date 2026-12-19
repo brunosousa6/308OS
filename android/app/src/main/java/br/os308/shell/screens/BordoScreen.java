@@ -186,6 +186,7 @@ public final class BordoScreen extends Screen {
     }
 
     @Override public void onShow() {
+        BoardFeed.get().bsiTry(br.os308.shell.vehicle.BsiReader.Trigger.SCREEN_OPEN);   // C38: uma leitura ao abrir a tela (parado, chave ligada)
         BoardFeed.get().refresh();
         refresh();
         gauge.sweep();
