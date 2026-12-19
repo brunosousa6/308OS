@@ -131,6 +131,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private View topBarView, bottomBarView;   // escondidas na tela cheia do mapa
     private String currentKey = "home";
     private TextView clock, outside, simBadge, notifCount, brand;
+    private br.os308.shell.widget.PhoneStatusBar phoneBar;
     private ImageView logo;
     private boolean nightApplied;
     private final DriveMode drive = new DriveMode();   // modo condução (onda 4b); só UI, nunca toca a ré/câmera
@@ -144,6 +145,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             now.setTime(System.currentTimeMillis());
             clock.setText(clockFmt.format(now));
             if (prefs.isNight() != nightApplied) recreate();   // modo automático dia/noite
+            if (phoneBar != null) phoneBar.refresh();   // C17: a idade do dado do celular avança
             handler.postDelayed(this, 15_000);
         }
     };
@@ -290,6 +292,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         bar.addView(clock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
         LinearLayout right = ui.row();
+        phoneBar = new br.os308.shell.widget.PhoneStatusBar(ui, prefs);   // C17: bateria do celular e "celular esquecido" (ponte desligada = invisível)
+        right.addView(phoneBar.view());
         outside = ui.text("— °C", 20, pal.text, false);
         outside.setPadding(0, 0, ui.dp(10), 0);
         right.addView(outside);
@@ -786,6 +790,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         // temp. externa: só o CAN a traz; vem do modelo único (fusão por sinal), nunca do snapshot cru da fonte ativa (OBD-II)
         br.os308.shell.vehicle.BoardModel.Reading ot = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.OUTSIDE);
         boolean outsideLive = ot.state == br.os308.shell.vehicle.BoardModel.State.LIVE && ot.value != null;
+        if (phoneBar != null) phoneBar.onVehicle(br.os308.shell.vehicle.VehicleApi.get().bodyOr(s));   // C17
         Ui.setTextIfChanged(outside, tempText(outsideLive ? Float.valueOf(ot.value.floatValue()) : null));
         if (theme.isCockpitV2()) outside.setVisibility(outsideLive ? View.VISIBLE : View.GONE);   // V2: temperatura só com dado válido (nada de "— °C" fixo)
         simBadge.setVisibility(s.simulated ? View.VISIBLE : View.GONE);

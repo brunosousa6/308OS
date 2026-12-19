@@ -107,6 +107,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - C14: cartão do WhatsApp na Home V3 (slot de Minha viagem): parado mostra o texto; andando, velocidade velha (>3 s) ou simulada mostra só nome e N novas; ré nada; chamada tem prioridade. MessageInbox.announceSeq aditivo.
 - C15: Ouvir com TextToSpeech do sistema (sem lib/rede), chave "Ler a mensagem em voz alta" desligada; sem voz pt-BR o botão vira Abrir no Android Auto; foco de áudio transitório devolvido (fim, erro, interrupção, cão de guarda 45 s); ré interrompe a fala.
 - C16: até 2 frases prontas só parado (id de resposta vale 1 vez; "Enviada ao celular" só quando o pacote sai); Responder por voz abre o Android Auto e manda KEYCODE_VOICE_ASSIST pela rota do motor (sem mexer no aaengine).
+- C17: bateria do celular na barra de cima ("Celular 64% · carga · 3 min", atenua > 5 min, some > 1 h). Aviso de celular esquecido ao desligar o ACC travado por PhoneStatusModel.ACC_OFF_PROVEN=false (ACC=0 não provado; F08); no APK TESTE fica ligado.
 
 ### 2026-12-19 — Esteira 1.1.0 REV02: rodada offline (sem central, sem adb, sem rede)
 - Item 1: F18 **REPROVADO** na matriz de campo (18/12; `c30/gfx.txt`: 20 trocas, 642 qd, 51 janky, p99 61 ms > 32 ms). C30 FEITO_CAMPO para as 10 telas medidas (Início, Carro, Mídia, Apps, 6 abas de Ajustes) em `docs/ui/1.1.0/TELAS.md`; 34/36 linhas do livro ficam pendentes do F18 (visita 2). Ajustes·Viagens (p99 38 ms) e C33 real (p99 34 ms) também passaram de 32 ms.

@@ -21,3 +21,4 @@ Formato: o que · por quê · como desfazer. "Bruno" = decidido pelo usuário; "
 - C41 abre envio real só para o trio por exceção nominal (RealModeGate.tripButtonPermission) e identidade NWD por versionCode + certificado · D6 autoriza só o provado em campo · VehicleCommandCatalog.DEFAULT volta a SIMULATOR_VERIFIED e remover tripButtonPermission
 - C14 só no layout V3 (Clássico sem cartão) · slot existente de Minha viagem · portar para o Clássico se pedido
 - C15 com TextToSpeech do sistema (D2 em aberto) · única voz sem biblioteca nem rede · trocar o motor de voz em MessageSpeaker
+- C17 aviso de celular esquecido ligado só no APK TESTE · ACC=0 não foi provado em campo e o Bruno avalia no carro · constante ACC_OFF_PROVEN volta a false

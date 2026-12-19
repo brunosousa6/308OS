@@ -62,6 +62,16 @@ public final class PhoneLinkService extends Service {
         }
     }
 
+    private static PhoneStatusModel status;
+
+    /** Bateria do celular em memória (C17). Vazia com a função desligada ou o enlace caído. */
+    public static PhoneStatusModel status() {
+        synchronized (LOCK) {
+            if (status == null) status = new PhoneStatusModel();
+            return status;
+        }
+    }
+
     /** O motor da ponte, se o serviço estiver de pé (null com a função desligada). */
     public static LinkDriver driver() {
         synchronized (LOCK) { return driver; }
@@ -82,7 +92,10 @@ public final class PhoneLinkService extends Service {
         synchronized (LOCK) {
             if (controller != null) controller.setEnabled(false);
             if (driver != null) driver.stop();
+            if (status != null) status.clear();
         }
+        br.os308.shell.link.MessageSpeaker speaker = br.os308.shell.link.MessageSpeaker.peek();
+        if (speaker != null) speaker.release();   // C15: ponte desligada solta o motor de voz
         app.stopService(i);
     }
 
@@ -100,6 +113,8 @@ public final class PhoneLinkService extends Service {
                 if (inbox == null) inbox = new MessageInbox();
                 driver = new LinkDriver(controller, MonoClock.ELAPSED, new FilePinStore(new File(app.getFilesDir(), "link")),
                         new WifiNet(app), inbox, DEVICE_NAME);
+                if (status == null) status = new PhoneStatusModel();
+                driver.attachStatus(status);
             }
             controller.setEnabled(true);
         }
