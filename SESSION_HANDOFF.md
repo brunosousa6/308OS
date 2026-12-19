@@ -1,3 +1,9 @@
+## 2026-12-19 — Rodada offline REV02 concluída (LER PRIMEIRO)
+- Feitos: F18 REPROVADO/C30 FEITO_CAMPO (28e912e), C31 corrigido (546da70), C21 BLOQUEADO sem fonte OHU/rede (a692aef), C46 gatilho `FD 04 02 20 26` (2c5cd17), C44 parte 2 (f78c851), C45 referência só leitura (a26799b), vc106 (64d410d), roteiro da visita 2.
+- APKs não instalados: `backups/apk/106_launcher_af59e6f541c2.apk` e `106_launcher_LAB_phonestatus_9de494439370.apk`.
+- Decisões pendentes do Bruno: plano (b) do C44 (ADR + guarda/inject/check_images; dono system:system 0777); reclonar Open Headunit (C21); whitelist do Spotify via `whitelist_packagename` (C46, exige ADR de escrita).
+- Próximo: visita 2 seguindo `docs/field/ROTEIRO_VISITA_2.md`.
+
 ## 2026-12-18 noite — vc105 LAB INSTALADO, volta gravada (LER PRIMEIRO)
 - Central: APK `1.1.0-onda2-lab` vc105 em /data sobre a ROM 1.0.0-native. Backup pré: `backups/app_20261218_pre_vc105/`.
 - Medições F18 e achados em STATUS (2026-12-18 noite). C31 reprova (p99 61 ms nas 20 trocas); Mídia tocando redesenha ~7 qps.
