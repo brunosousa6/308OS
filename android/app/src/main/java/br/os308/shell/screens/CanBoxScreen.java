@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
@@ -21,6 +22,7 @@ import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.CanLearnSession;
 import br.os308.shell.vehicle.MonoClock;
+import br.os308.shell.vehicle.NwdCanScreenTrigger;
 import br.os308.shell.vehicle.NwdCarMerger;
 import br.os308.shell.vehicle.NwdTripLog;
 import br.os308.shell.vehicle.PanelClockCheck;
@@ -85,6 +87,10 @@ public final class CanBoxScreen extends Screen {
     private TextView learnState, learnObs, learnStartBtn, learnConfirmBtn;
     private boolean learnPrimary;   // último estilo do botão iniciar/cancelar (só reaplica na transição)
 
+    // C46: eventos que fazem a NWD abrir a tela CAN (tecla 0x20 / aviso 0x3F); só exibição
+    private TextView trigCount, trigList;
+    private long trigVersion = -1;   // versão da lista já pintada: só remonta o texto quando chega evento (sem alocar no 1 Hz)
+
     public CanBoxScreen(MainActivity h, Ui ui) {
         super(h, ui);
         applyBookSwitch(h.prefs().canBoxEnabled());   // chave gravada: o livro é alimentado desde o boot (igual ao C39 ligado)
@@ -120,6 +126,7 @@ public final class CanBoxScreen extends Screen {
         List<RaiseFrameBook.Entry> es = book.entries();
         root.addView(buildClockCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));
         root.addView(buildLearnCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C40: roteiro de aprendizado
+        root.addView(buildTriggerCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C46: eventos que abrem a tela CAN da NWD
         for (int i = 0; i < RaiseFrameBook.catalogSize() && i < es.size(); i++) {
             root.addView(buildCard(es.get(i)), ui.margins(ui.matchW(), 6, 8, 0, 0));
         }
@@ -132,7 +139,7 @@ public final class CanBoxScreen extends Screen {
         root.addView(totals, ui.margins(ui.matchW(), 8, 0, 0, 0));
 
         TextView foot = ui.label("Um cartão por tipo de quadro FD da caixa Raise (FD len tipo payload ck; ck = soma len..payload, "
-                + "formato confirmado em campo 2026-12-06). Ao vivo o leitor existente entrega só 0x33/0x34/0x35; o 0x7D vai ao "
+                + "formato confirmado em campo 2026-12-06). Ao vivo o leitor existente entrega só 0x33/0x34/0x35 aos cartões (C46: 0x02/0x20 e 0x3F alimentam só o cartão de eventos); o 0x7D vai ao "
                 + "árbitro de velocidade e o 0x36/0x38 chega em parte pelo CarInfo. Tipos ignorados (0x37, 0x38, 0x3A, 0x3B, "
                 + "0x3D, 0x3F) e não catalogados aparecem em hexadecimal quando houver quadro (captura de campo ou replay do "
                 + "flavor eval, sempre rotulado SIMULADO). Quadro com soma errada é contado, nunca exibido. Nada desta tela "
@@ -191,7 +198,10 @@ public final class CanBoxScreen extends Screen {
 
     /** Aplica a chave ao livro da observação. Estático (mesmo padrão de {@code Motion.setLight}) para o Ajustes aplicar
      *  na hora da troca — ligar começa a gravar e desligar PARA imediatamente — sem o Ajustes referenciar a ponte. */
-    static void applyBookSwitch(boolean on) { RaiseObservation.get().setBookEnabled(on); }
+    static void applyBookSwitch(boolean on) {
+        RaiseObservation.get().setBookEnabled(on);
+        NwdCanScreenTrigger.Log.shared().setEnabled(on);   // C46: mesma chave; desligada não guarda nem um evento
+    }
 
     /** Monta o cartão do tipo (uma vez); a posição na lista é a ordem do livro: catálogo fixo, depois não catalogados. */
     private View buildCard(RaiseFrameBook.Entry e) {
@@ -251,6 +261,7 @@ public final class CanBoxScreen extends Screen {
         }
         updateClock(es, now);   // C42: relógio do painel (verificação + último 0xA6 visto)
         if (host.prefs().canBoxEnabled()) learnTick(es);   // C40: desligada a chave, a sessão congela
+        updateTriggers();   // C46
         boolean granted = NwdTripLog.granted(host);
         boolean running = NwdTripLog.running();
         String s;
@@ -326,6 +337,47 @@ public final class CanBoxScreen extends Screen {
                     + (a6.changes == 1 ? " vez" : " vezes");
         }
         Ui.setTextIfChanged(clockSent, sent);
+    }
+
+    // ------------------------------------------------------------------ C46: eventos que abrem a tela CAN da NWD (só exibição)
+
+    /**
+     * Cartão "Eventos da tela CAN da NWD" (C46 item 2): últimos {@value NwdCanScreenTrigger#KEEP} quadros que fazem a NWD
+     * abrir {@code com.nwd.can.setting} — tecla 0x20 (confirmado em log; origem física PROVÁVEL = haste do computador de
+     * bordo) e aviso do painel 0x3F (provável, só pelo código da NWD). Hora e contador por evento. O app NÃO envia nada e
+     * não grava nada: lista só em memória, esvaziada ao desligar a chave "Caixa CAN".
+     */
+    private View buildTriggerCard() {
+        LinearLayout card = ui.card();
+        card.addView(ui.title("Eventos que abrem a tela CAN da NWD (C46)"));
+        TextView note = ui.label("Quadro 0x02 com dado 0x20 (FD 04 02 20 26) chega 4–8 ms antes de a NWD abrir a tela CAN; "
+                + "0x3F é o aviso do painel. Só observação: o app não envia nada. Roteiro: docs/field/C46_ROTEIRO_CAUSA.md.");
+        note.setTextSize(12);
+        card.addView(note, ui.matchW());
+        trigCount = ui.text("Nenhum evento ainda.", 15, ui.p.text, true);
+        card.addView(trigCount, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        trigList = ui.label("");
+        trigList.setTextSize(12);
+        card.addView(trigList, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        return card;
+    }
+
+    private void updateTriggers() {
+        if (trigCount == null) return;
+        NwdCanScreenTrigger.Log log = NwdCanScreenTrigger.Log.shared();
+        long v = log.version();
+        if (v == trigVersion) return;   // nada novo: sem texto, sem alocação
+        trigVersion = v;
+        List<NwdCanScreenTrigger.Event> ev = log.recent();
+        Ui.setTextIfChanged(trigCount, ev.isEmpty() ? "Nenhum evento ainda."
+                : "Tecla 0x20: " + log.keyCount() + " · Aviso 0x3F: " + log.warnCount());
+        StringBuilder b = new StringBuilder();
+        TimeZone tz = TimeZone.getDefault();
+        for (NwdCanScreenTrigger.Event e : ev) {
+            if (b.length() > 0) b.append('\n');
+            b.append(e.line(tz));
+        }
+        Ui.setTextIfChanged(trigList, b.toString());
     }
 
     // ------------------------------------------------------------------ C40: aprender um ajuste observando a NWD (nada é enviado)

@@ -357,6 +357,26 @@ public final class NwdTripLog {
                 return Result.SPEED;
             }
 
+            /**
+             * C46: tecla 0x20 / aviso 0x3F (os quadros que fazem a NWD abrir a tela CAN) para a lista da tela Caixa CAN. Só
+             * exibição: mesma linha que o leitor já leu, nada é enviado, nada é gravado em disco. Sem hora na linha ou
+             * linha anterior à sessão (backlog) é descartada, nunca vira "agora". Chave "Caixa CAN" desligada: no-op.
+             */
+            private void triggerLine(String l, long nowMono, long nowWall) {
+                NwdCanScreenTrigger.Log log = NwdCanScreenTrigger.Log.shared();
+                if (!log.enabled()) return;
+                try {
+                    String hex = NwdCanScreenTrigger.hexFromLog(l);
+                    if (hex == null || NwdCanScreenTrigger.classify(hex) == null) return;
+                    Long lineWall = parseWall(l, nowWall, tz);
+                    if (lineWall == null || preSessao(lineWall, startWall, nowMono - startMono)) return;
+                    if (lineWall > nowWall + PRE_SESSION_TOL_MS) return;
+                    log.onHex(hex, lineWall, simulated);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("308os.nwdtrip", "gatilho tela CAN: " + e);
+                }
+            }
+
             Result onLine(String l, long nowMono, long nowWall) {
                 if (sid == 0) return Result.REFUSED;   // sessão não ativada
                 if (Math.abs((nowWall - nowMono) - ref) > CLOCK_JUMP_MS) {
@@ -364,7 +384,11 @@ public final class NwdTripLog {
                     return Result.CLOCK_JUMP;   // hora civil saltou: reinicia a sessão (referências novas, backlog novo descartado)
                 }
                 NwdTripFrame f = NwdTripFrame.fromLog(l);
-                if (f == null) return speedLine(l, nowMono, nowWall);
+                if (f == null) {
+                    Result sr = speedLine(l, nowMono, nowWall);
+                    if (sr == Result.NOT_FRAME) triggerLine(l, nowMono, nowWall);
+                    return sr;
+                }
                 Long lineWall = parseWall(l, nowWall, tz);
                 if (preSessao(lineWall, startWall, nowMono - startMono)) {
                     preSession++;
