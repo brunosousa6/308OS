@@ -18,7 +18,15 @@ public final class VehicleCommandCatalog {
             + "firmware K2001N_LTDZ_S212101.20230220.092923; Raise peugeot_3008 (FD)";
     private static final String NAO_VERIFICADO = "NÃO VERIFICADO";
 
-    private static final VehicleCommandCatalog DEFAULT = build(CommandMaturity.SIMULATOR_VERIFIED);
+    /**
+     * Maturidade do trio no catálogo padrão: PARKED_PILOT_APPROVED por DECISÃO HUMANA D6 do Bruno (2026-12-19, "sim só para o provado em
+     * campo"). Evidência de campo: TX do próprio carro {@code FD048F33C6 / FD048F34C7 / FD048F35C8} (3 quadros em <= 1 ms, tag
+     * nwdapp_UartCommunication, 2026-12-06 10:33:32.960-.961) em {@code diagnostics/session_20261206_101445/raise_logcat.txt:16339-16341}
+     * (arquivo de campo fora do Git), com as respostas FD 0E 33 / FD 09 34 / FD 09 35 (+16 ms); citado em
+     * docs/decisions/ADR-018-consulta-ativa-tripinfo-proposta.md §2 e ADR-018-emenda-20261210.md. SÓ o trio sobe: as ideias e o
+     * TRIP_A_RESET ficam em IDEA (sem payload, sem execução). Promover maturidade NÃO abre o modo real: isso exige {@link RealModeGate}.
+     */
+    private static final VehicleCommandCatalog DEFAULT = build(CommandMaturity.PARKED_PILOT_APPROVED);
 
     private final Map<CommandId, CommandCapability> caps;
 
@@ -38,7 +46,7 @@ public final class VehicleCommandCatalog {
                 "ADR-018 §1.2/§1.5; captura de campo 2026-12-06 raise_logcat.txt:16339-16341 (TX do próprio carro); modelos/RAISE_ACTIVE_CONTRACT.json",
                 "Binder tx 5 ICanRemote4OuterFeature (escrita com soma de verificação); NWD escreve na UART da Raise (FD); sem segunda UART",
                 payload, "a NWD reescreve o último byte (soma dos bytes 1..len-2); quadro esperado na UART " + wire,
-                raisePreconditions(), "SIMULADOR (padrão); REAL desligado: exige build flag + permissão local + maturidade >= PARKED_PILOT_APPROVED",
+                raisePreconditions(), "SIMULADOR (padrão); REAL só com permissão local do botão D6 (chave de Ajustes + identidade do APK da NWD) ou ROM nativeexp, mais maturidade >= PARKED_PILOT_APPROVED",
                 1000, "RX FD len " + String.format(java.util.Locale.ROOT, "%02X", q.type()) + " ... no log da NWD (canapp_debug=1), janela de 1 s, associação só temporal"
                 + (q == RaiseTripQuery.TRIP_A ? "; 0x34 pode ser espontâneo (AMBIGUO)" : ""),
                 "idempotente (leitura); orçamento global <=3 quadros por 10 s; somente como trio", -1,

@@ -30,6 +30,7 @@ public class CommandWiringGuardTest {
         assertEquals("consulta Raise ligada fora de vehicle/command sem revisão deste teste", new ArrayList<String>(), found);
     }
 
+    /** C41: a tela só pode usar a fachada; construir executor/transporte ou chamar requestTrio fora do pacote segue proibido (teste 1). */
     @Test public void dentroDoPacoteNinguemDisparaRequestTrio() throws IOException {
         File dir = new File(mainSrc(), "br/os308/shell/vehicle/command");
         List<String> callers = new ArrayList<>();
@@ -39,6 +40,7 @@ public class CommandWiringGuardTest {
             while ((i = src.indexOf("requestTrio(", i + 1)) >= 0) {
                 String line = src.substring(src.lastIndexOf('\n', i) + 1, Math.max(i, src.indexOf('\n', i)));
                 if (line.contains("public synchronized QueryReport requestTrio(") || line.trim().startsWith("*")) continue;
+                if (f.getName().equals("TripQueryAction.java")) continue;   // C41/D6: ÚNICO chamador (fachada do botão, atrás da chave)
                 callers.add(f.getName());
             }
         }

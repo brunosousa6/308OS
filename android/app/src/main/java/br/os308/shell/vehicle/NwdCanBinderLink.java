@@ -130,6 +130,14 @@ public final class NwdCanBinderLink implements NwdCanLink {
     @Override public String stateDetail() { return detail; }
 
     /**
+     * C41: Binder ATUAL do CanService (null = sem sessão/serviço). Só entrega a referência já ligada; não liga, não inicia
+     * serviço e não envia nada. Consumido apenas pela consulta Trip (D6), que passa pela guarda NwdQueryGuard.
+     */
+    public IBinder serviceBinder() {
+        synchronized (lock) { return cur == null || state != State.CONNECTED ? null : cur.service; }
+    }
+
+    /**
      * Serviço caiu (binder morreu ou onServiceDisconnected) NA SESSÃO ATUAL; de outra sessão: ignorado. A inscrição de
      * portas morreu com o serviço. forget() e o sink são chamados FORA do lock: a thread de inscrição segura o monitor
      * da inscrição durante o transact, e a main thread entra no lock por servicePresent().

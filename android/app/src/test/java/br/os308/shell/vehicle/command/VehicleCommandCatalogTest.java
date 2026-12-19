@@ -21,20 +21,29 @@ import java.util.regex.Pattern;
 public class VehicleCommandCatalogTest {
     private final VehicleCommandCatalog cat = VehicleCommandCatalog.standard();
 
-    @Test public void consultasRaiseNoMaximoSimuladorVerificado() {
+    @Test public void soOTrioRaiseTemMaturidadeRealPorDecisaoD6() {
         for (CommandId id : new CommandId[] {CommandId.RAISE_TRIP_INSTANT_QUERY, CommandId.RAISE_TRIP_A_QUERY, CommandId.RAISE_TRIP_B_QUERY}) {
             CommandCapability c = cat.capability(id);
-            assertEquals(CommandMaturity.SIMULATOR_VERIFIED, c.maturity());
+            assertEquals(CommandMaturity.PARKED_PILOT_APPROVED, c.maturity());
             assertTrue(c.canSimulate());
-            assertFalse("nada real sem decisão humana de piloto", c.canRunReal());
+            assertTrue("D6: provado em campo (raise_logcat 2026-12-06)", c.canRunReal());
         }
     }
 
-    @Test public void nenhumComandoDoCatalogoPadraoAlcancaMaturidadeReal() {
-        for (CommandCapability c : cat.all()) {
-            assertFalse(c.contract().id.name(), c.maturity().atLeast(CommandMaturity.BENCH_VERIFIED));
-            assertFalse(c.contract().id.name(), c.canRunReal());
+    @Test public void nenhumOutroComandoDoCatalogoPodeSairReal() {
+        java.util.Set<CommandId> trio = java.util.EnumSet.of(CommandId.RAISE_TRIP_INSTANT_QUERY, CommandId.RAISE_TRIP_A_QUERY,
+                CommandId.RAISE_TRIP_B_QUERY);
+        int outros = 0;
+        for (CommandId id : CommandId.values()) {
+            CommandCapability c = cat.capability(id);
+            if (trio.contains(id)) continue;
+            outros++;
+            assertFalse(id.name(), c.canRunReal());
+            assertFalse(id.name(), c.canSimulate());
+            assertFalse(id.name(), c.maturity().atLeast(CommandMaturity.BENCH_VERIFIED));
+            assertNull(id.name() + ": sem payload, sem fila de bytes", id.raiseQuery());
         }
+        assertEquals("catálogo fechado: 7 ids, 3 do trio", 4, outros);
     }
 
     @Test public void ideiasNaoTemPayloadNemSimulacao() {

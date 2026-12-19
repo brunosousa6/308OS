@@ -65,7 +65,37 @@ public final class RealModeGate {
         }
     }
 
+    /**
+     * C41/D6: exceção NOMINAL do botão "Atualizar Trip e autonomia" (FD 04 8F 33/34/35). Vale só para o executor do trio: o único
+     * caminho real do app é {@link VehicleCommandExecutor#requestTrio()}, que não aceita byte nem comando do chamador; os demais
+     * comandos do catálogo não têm maturidade real (ver {@link VehicleCommandCatalog}) nem caminho de execução. Concedida só se a chave
+     * de Ajustes está ligada E a identidade do APK da NWD está verificada (TRUE); reavaliada a cada pergunta; erro = negada.
+     */
+    public static LocalPermission tripButtonPermission(BooleanSupplier switchOn, VehicleFacts facts) {
+        if (switchOn == null || facts == null) return DENIED;
+        return new TripButtonPermission(switchOn, facts);
+    }
+
+    private static final class TripButtonPermission implements LocalPermission {
+        private final BooleanSupplier switchOn;
+        private final VehicleFacts facts;
+
+        TripButtonPermission(BooleanSupplier switchOn, VehicleFacts facts) {
+            this.switchOn = switchOn;
+            this.facts = facts;
+        }
+
+        @Override public boolean explicitlyGranted() {
+            try {
+                return switchOn.getAsBoolean() && facts.nwdApkIdentityVerified() == Tri.TRUE;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+    }
+
     static boolean open(boolean buildFlag, LocalPermission p) {
-        return (buildFlag || p instanceof NativeExpTripQueryPermission) && p != null && p.explicitlyGranted();
+        return (buildFlag || p instanceof NativeExpTripQueryPermission || p instanceof TripButtonPermission)
+                && p != null && p.explicitlyGranted();
     }
 }

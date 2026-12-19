@@ -18,6 +18,7 @@ import java.util.TimeZone;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
+import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.CanLearnSession;
@@ -28,7 +29,9 @@ import br.os308.shell.vehicle.NwdTripLog;
 import br.os308.shell.vehicle.PanelClockCheck;
 import br.os308.shell.vehicle.RaiseFrameBook;
 import br.os308.shell.vehicle.RaiseObservation;
+import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.vehicle.command.TripQueryAction;
 
 /**
  * Caixa CAN ao vivo (C39): um cartão por tipo de quadro FD da caixa Raise — nome, valor, idade, quantas vezes mudou e grau de
@@ -87,6 +90,11 @@ public final class CanBoxScreen extends Screen {
     private TextView learnState, learnObs, learnStartBtn, learnConfirmBtn;
     private boolean learnPrimary;   // último estilo do botão iniciar/cancelar (só reaplica na transição)
 
+    // C41 (D6): botão "Atualizar Trip e autonomia" (3 pedidos FD 04 8F 33/34/35 pela fachada TripQueryAction); chave própria em Ajustes
+    private LinearLayout tripCard;
+    private TextView tripBtn, tripStatus, tripStopBtn;
+    private boolean tripBusy;
+
     // C46: eventos que fazem a NWD abrir a tela CAN (tecla 0x20 / aviso 0x3F); só exibição
     private TextView trigCount, trigList;
     private long trigVersion = -1;   // versão da lista já pintada: só remonta o texto quando chega evento (sem alocar no 1 Hz)
@@ -127,6 +135,7 @@ public final class CanBoxScreen extends Screen {
         root.addView(buildClockCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));
         root.addView(buildLearnCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C40: roteiro de aprendizado
         root.addView(buildTriggerCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C46: eventos que abrem a tela CAN da NWD
+        root.addView(buildTripQueryCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C41: botão de consulta da Trip (chave própria)
         for (int i = 0; i < RaiseFrameBook.catalogSize() && i < es.size(); i++) {
             root.addView(buildCard(es.get(i)), ui.margins(ui.matchW(), 6, 8, 0, 0));
         }
@@ -240,7 +249,70 @@ public final class CanBoxScreen extends Screen {
 
     @Override public void onShow() { applySwitch(); refresh(); }
 
-    @Override public void onVehicle(VehicleSnapshot s) { refresh(); }   // tique de ~1 Hz enquanto visível
+    @Override public void onVehicle(VehicleSnapshot s) {   // tique de ~1 Hz enquanto visível
+        if (host.prefs().tripQueryEnabled()) {   // C41: só alimenta as pré-condições com a chave ligada
+            br.os308.shell.vehicle.CallMonitor.start(host.getApplicationContext());   // só leitura; idempotente (estado de chamada)
+            TripQueryAction a = tripAction();
+            a.observe(s);
+            a.observeBinder(VehicleApi.get().nwdCanBinder() != null);
+        }
+        refresh();
+    }
+
+    // ------------------------------------------------------------------ C41: botão "Atualizar Trip e autonomia" (D6)
+
+    /** Fachada única do processo; a chave é lida de novo a cada decisão (sem capturar a Activity). */
+    private TripQueryAction tripAction() {
+        final android.content.Context app = host.getApplicationContext();
+        return TripQueryAction.shared(app, () -> new Prefs(app).tripQueryEnabled(), () -> VehicleApi.get().nwdCanBinder());
+    }
+
+    private View buildTripQueryCard() {
+        tripCard = ui.card();
+        tripCard.addView(ui.title("Atualizar Trip e autonomia (C41)"));
+        TextView note = ui.label("Pede à caixa os 3 quadros de Trip (0x33 autonomia, 0x34 Trip A, 0x35 Trip B) pelo serviço da NWD: "
+                + "FD 04 8F 33 / 34 / 35. Só com o carro parado, dois toques para confirmar, uma tentativa, no máximo 3 quadros por 10 s. "
+                + "Sem resposta no log: \"enviado, sem confirmação\". Não existe campo para digitar bytes.");
+        note.setTextSize(12);
+        tripCard.addView(note, ui.matchW());
+        tripBtn = ui.button("Atualizar Trip e autonomia", false, v -> onTripTap());
+        tripCard.addView(tripBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        tripStatus = ui.label("");
+        tripCard.addView(tripStatus, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        tripStopBtn = ui.button("Parar consultas (até reiniciar o app)", false, v -> {
+            tripAction().emergencyStop();
+            Ui.setTextIfChanged(tripStatus, "Parada de emergência: nenhuma consulta sai até reiniciar o app.");
+        });
+        tripCard.addView(tripStopBtn, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        tripCard.setVisibility(View.GONE);   // chave desligada de fábrica
+        return tripCard;
+    }
+
+    private void onTripTap() {
+        if (tripBusy || !host.prefs().tripQueryEnabled()) return;
+        final TripQueryAction a = tripAction();
+        if (!a.confirm()) {
+            Ui.setTextIfChanged(tripStatus, "Carro parado? Toque de novo em até 5 s para confirmar.");
+            return;
+        }
+        tripBusy = true;
+        tripBtn.setEnabled(false);
+        Ui.setTextIfChanged(tripStatus, "Consultando...");
+        new Thread(() -> {   // Binder fora da thread de UI
+            final TripQueryAction.Outcome o = a.requestAndWait();
+            host.runOnUiThread(() -> {
+                tripBusy = false;
+                tripBtn.setEnabled(true);
+                Ui.setTextIfChanged(tripStatus, o.text);
+            });
+        }, "trip-query").start();
+    }
+
+    private void updateTripQuery() {
+        if (tripCard == null) return;
+        boolean on = host.prefs().tripQueryEnabled();
+        tripCard.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
 
     private void refresh() {
         applySwitch();   // a chave pode ter mudado em Ajustes (a view é construída uma vez)
@@ -262,6 +334,7 @@ public final class CanBoxScreen extends Screen {
         updateClock(es, now);   // C42: relógio do painel (verificação + último 0xA6 visto)
         if (host.prefs().canBoxEnabled()) learnTick(es);   // C40: desligada a chave, a sessão congela
         updateTriggers();   // C46
+        updateTripQuery();   // C41
         boolean granted = NwdTripLog.granted(host);
         boolean running = NwdTripLog.running();
         String s;

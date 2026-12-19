@@ -80,6 +80,12 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     /** Liga o canal (Android). Chamado uma vez pela VehicleApi quando há Context. */
     public void attach(NwdCanLink l) { this.link = l; }
 
+    /** C41: Binder atual do CanService quando o elo é o real e está CONECTADO; senão null (nunca liga nada). */
+    public android.os.IBinder serviceBinder() {
+        NwdCanLink l = link;
+        return l instanceof NwdCanBinderLink ? ((NwdCanBinderLink) l).serviceBinder() : null;
+    }
+
     /** Liga o canal de broadcasts (Android): ré, faróis e aviso de portas, somente leitura. */
     public void attachBroadcast(NwdBroadcastLink b) { this.blink = b; }
 

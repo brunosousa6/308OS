@@ -64,7 +64,10 @@ public class CommandStatusFactoryTest {
     }
 
     @Test public void catalogoFechadoEmSimuladoENuncaHabilitaReal() {
-        for (CommandCapability c : f.catalog().all()) assertFalse(c.canRunReal());
+        // C41/D6: o trio tem maturidade de piloto, mas ESTA fachada é só simulada (modeLabel/realBuildFlag); real só pelo TripQueryAction
+        for (CommandCapability c : f.catalog().all()) assertEquals(c.contract().id.raiseQuery() != null, c.canRunReal());
+        assertEquals("SIMULADO", f.modeLabel());
+        assertFalse(f.realBuildFlag());
         for (CommandCapability c : f.catalog().all()) {
             List<CommandPreconditions.Block> b = f.blockersIfReal(c.contract().id);
             assertFalse(c.contract().id + " sem bloqueios", b.isEmpty());

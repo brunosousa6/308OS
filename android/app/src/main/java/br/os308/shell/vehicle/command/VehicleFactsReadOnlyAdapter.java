@@ -76,7 +76,39 @@ public final class VehicleFactsReadOnlyAdapter implements VehicleFacts {
         return e.held || (e.ageMs >= 0 && e.ageMs <= maxAgeMs);
     }
 
-    @Override public Tri nwdApkIdentityVerified() { return Tri.UNKNOWN; }
+    /** Fonte da identidade do APK da NWD (C41/D6). Sem fonte: UNKNOWN (falha fechada), como antes. */
+    public interface IdentitySource {
+        Tri identity();
+    }
+
+    private static final long IDENTITY_CACHE_MS = 30_000L;
+    private volatile IdentitySource identitySource;
+    private Tri identityCached = Tri.UNKNOWN;
+    private long identityAtMs = Long.MIN_VALUE;
+
+    public void setIdentitySource(IdentitySource s) {
+        identitySource = s;
+        synchronized (this) { identityAtMs = Long.MIN_VALUE; }
+    }
+
+    /** Leitura do PackageManager com cache curto (só leitura); erro ou ausência de fonte = UNKNOWN, nunca TRUE. */
+    @Override public Tri nwdApkIdentityVerified() {
+        IdentitySource s = identitySource;
+        if (s == null) return Tri.UNKNOWN;
+        synchronized (this) {
+            long now = clock.nowMs();
+            if (identityAtMs != Long.MIN_VALUE && now - identityAtMs >= 0 && now - identityAtMs < IDENTITY_CACHE_MS) return identityCached;
+            Tri v;
+            try {
+                v = s.identity();
+            } catch (RuntimeException e) {
+                v = Tri.UNKNOWN;
+            }
+            identityCached = v == null ? Tri.UNKNOWN : v;
+            identityAtMs = now;
+            return identityCached;
+        }
+    }
 
     @Override public synchronized Tri binderConnected() {
         if (binder == null || !fresh(binderAtMs, EXTERNAL_MAX_AGE_MS)) return Tri.UNKNOWN;

@@ -170,6 +170,9 @@ public final class VehicleApi {
     public VehicleProvider active() { return active; }
     public VehicleSnapshot last() { return last; }
 
+    /** C41: Binder atual do CanService da NWD (null = sem conexão). Só leitura da referência; usado pela consulta Trip (D6). */
+    public android.os.IBinder nwdCanBinder() { return nwdCan.serviceBinder(); }
+
     /** Fonte manual do painel debug/eval; null no launcher (nunca registrada fora do flavor eval). */
     public ManualSimSource manual() { return manual; }
 
