@@ -21,3 +21,4 @@ F21,"Caixa CAN: ao vivo, aprender, consultar, relógio",Parado,Comando aprendido
 F22,Escuta do CAN de conforto,Parado,Quadro 0x161 acompanha o ponteiro,NAO_EXECUTADO,,
 F15,Ponte desligada por 1 dia,Uso normal,Comportamento idêntico à 1.0,NAO_EXECUTADO,,
 F16,Internet do celular com a ponte ligada,Parado,"Android Auto, OBD e Bluetooth sem queda nova em 60 min",NAO_EXECUTADO,,
+F23,"ROM 1.1 sai com o CanAllInOne 26.10.30A (C44)","Depois do C28; parado","2 boots: com.nwd.can.setting segue v.26.10.30A sem download e {1-81-98} igual; logcat -s update_config",NAO_EXECUTADO,,
