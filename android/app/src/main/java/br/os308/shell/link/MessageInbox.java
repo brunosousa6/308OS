@@ -59,8 +59,15 @@ public final class MessageInbox {
         while (chats.size() > MAX_CHATS) chats.remove(chats.keySet().iterator().next());
         boolean same = old != null && old.lines.size() == lines.size() && old.last().text.equals(c.last().text)
                 && old.last().sender.equals(c.last().sender);
-        return same || c.silent ? null : c;
+        if (same || c.silent) return null;
+        announceSeq++;
+        return c;
     }
+
+    private long announceSeq;
+
+    /** Sobe a cada mensagem nova anunciável (não repetida, não silenciada). C14/C15 comparam com o último valor visto. */
+    public synchronized long announceSeq() { return announceSeq; }
 
     private static List<Line> lines(KdePacket p, String title) {
         List<Line> r = new ArrayList<>();

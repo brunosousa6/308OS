@@ -16,6 +16,8 @@ import br.os308.shell.widget.CallCard;
 import br.os308.shell.widget.CallCardModel;
 import br.os308.shell.widget.CockpitVehicleStage;
 import br.os308.shell.widget.EcoLeafView;
+import br.os308.shell.widget.MessageCard;
+import br.os308.shell.widget.MessageCardModel;
 import br.os308.shell.widget.SpeedArcView;
 
 /**
@@ -59,6 +61,7 @@ final class CockpitV3Layout {
     final AaHomeCard aaCard;
     final CallCard callCard;
     final View tripCard;
+    final MessageCard msgCard;
     final Cell tnKmpl, tnKm, tnLiters, tnDur, tnCost;
     final TextView tnSource;
     private final View tnValues;
@@ -82,7 +85,7 @@ final class CockpitV3Layout {
         }
     }
 
-    CockpitV3Layout(Ui ui, ThemeSpec th, Nav nav, AaHomeCard.Actions aa, CallCard.Actions call) {
+    CockpitV3Layout(Ui ui, ThemeSpec th, Nav nav, AaHomeCard.Actions aa, CallCard.Actions call, MessageCard.Actions msg) {
         this.ui = ui;
         Palette p = ui.p;
         root = ui.row();
@@ -205,6 +208,11 @@ final class CockpitV3Layout {
         trip.addView(tnSource, ui.matchW());
         tripCard = trip;
         right.addView(trip, ui.margins(ui.vweight(H_TRIP), 0, GAP_DP, 0, 0));
+        // C14: o cartão do WhatsApp ocupa o MESMO espaço de "Minha viagem" (mesmo peso e margem); um dos dois fica sempre GONE,
+        // então a coluna e o mini-player do Android Auto nunca mudam de lugar nem de tamanho.
+        msgCard = new MessageCard(ui, msg);
+        msgCard.view().setVisibility(View.GONE);
+        right.addView(msgCard.view(), ui.margins(ui.vweight(H_TRIP), 0, GAP_DP, 0, 0));
         root.addView(right, Ui.weight(W_RIGHT));
 
         bindTrip(null);
@@ -247,6 +255,17 @@ final class CockpitV3Layout {
         callCard.show(m);
         setVisible(callCard.view(), m.visible());
         setVisible(aaCard.view(), !m.visible());
+    }
+
+    /**
+     * C14: decide quem fica no slot de "Minha viagem": o cartão do WhatsApp (modelo visível) ou a viagem. Chamada com chamada
+     * em curso passa HIDDEN (a chamada tem prioridade). A troca de visibilidade só acontece quando muda.
+     */
+    void bindMessage(MessageCardModel.Ui m) {
+        if (m == null) m = MessageCardModel.Ui.HIDDEN;
+        msgCard.show(m);
+        setVisible(msgCard.view(), m.visible);
+        setVisible(tripCard, !m.visible);
     }
 
     private static void setVisible(View v, boolean on) {

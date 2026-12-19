@@ -19,3 +19,4 @@ Formato: o que · por quê · como desfazer. "Bruno" = decidido pelo usuário; "
 - Commits por card com arquivos compartilhados (Prefs, SettingsScreen, MainActivity, Manifest) no último card que os toca · cards rodaram em paralelo nos mesmos arquivos · commits intermediários podem não compilar sozinhos; o HEAD final compila e passa
 - C12 com 1 thread de enlace + threads curtas (não 1 thread só) · PhoneLink.run bloqueia e impediria o relógio de 60 s · voltar a 1 thread se o PhoneLink ganhar leitura não bloqueante
 - C41 abre envio real só para o trio por exceção nominal (RealModeGate.tripButtonPermission) e identidade NWD por versionCode + certificado · D6 autoriza só o provado em campo · VehicleCommandCatalog.DEFAULT volta a SIMULATOR_VERIFIED e remover tripButtonPermission
+- C14 só no layout V3 (Clássico sem cartão) · slot existente de Minha viagem · portar para o Clássico se pedido
