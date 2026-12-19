@@ -53,7 +53,7 @@ O que existe de `peugeot.raise` decompilada é da versão **v.26.01.27A** (a ins
 Prova da versão: SHA-256 do `CanProtocalUtil.java` = `bc63af71a3a437ab…` e do `peugeot_3008/raise/CanManager.java`
 = `8bc602fe93a45519…`, **idênticos** aos citados no P2_14 §14 para o APK `351d63fc…` (v.26.01.27A). O
 `peugeot/raise/CanManager.java` local hash `85b6689fed2e4e9c…` difere do `8f7a5808c0aa695e` do P2_14 (outra
-execução do jadx; mesmas classes). **Tudo abaixo vale para a v.26.01.27A; a v26.10.30 ativa segue NÃO LIDA (§E).**
+execução do jadx; mesmas classes). **Tudo abaixo foi lido na v.26.01.27A; em 2026-12-19 o `requestTripSetting` foi relido na v26.10.30A ativa e é igual (§G).**
 
 O que a relida mostrou (C no código; execução/emissão em barramento N):
 
@@ -102,13 +102,38 @@ Estes hex alimentam os testes do `CanLearnSessionTest` como fixtures declarados 
 
 ## E. Pendências
 
-1. **v26.10.30 (ativa) sem leitura:** decompilar `canapp_v26/CanAllInOne.apk` (a saída jadx local parou em
-   `CarInfo.java`) e RELER a `peugeot.raise` da versão instalada em 15/12 — repetir a tabela §C.1 e conferir se o
-   `requestTripSetting` mudou desde a v.26.01.27A. Esta sessão não rodou jadx nem usou rede (regra do card).
+1. ~~**v26.10.30 (ativa) sem leitura**~~ — **RESOLVIDA em 2026-12-19 (§G):** a `peugeot.raise` da v26.10.30A
+   (APK `5d5eb076…`, coletado da central) foi decompilada fora do repo e o `requestTripSetting` é o mesmo da
+   v.26.01.27A (tabela §C.1 vale para a versão ativa).
 2. **Campo (§B):** rodar o roteiro C40 para os 4 ajustes com captura de logcat no PC; separar TX/RX por tag;
    preencher a tabela. Zerar Trip A com Trip B preservada (critério do C18 §C) se um comando aparecer.
-3. **Roteamento:** confirmar em leitura o valor atual de `can_carversion_key` e a rota para `peugeot.raise`
-   (o campo 15/12 mostrou o 0xA6 saindo; a entrada `…_all_m` do doc C18 é o perfil ativo).
+3. ~~**Roteamento**~~ — **RESOLVIDA em 2026-12-19 (§G):** `can_carversion_key` lido na central em 18/12 é
+   `carversion_peugeot_308_2012_12_15_all_host_m` (não `…_all_m`) e roteia para `peugeot.raise`.
+
+## G. Classe ativa com o modelo `{1-81-98}` (C44 parte 2 (c)/(d), 2026-12-19, offline)
+
+Fonte: coleta de 18/12 em `backups/canallinone_26.10.30A/` (fora do Git) e o APK ativo
+`CanAllInOne.apk` SHA-256 `5d5eb076a125f1b5d172e458a1929074b26870635fb74ba1c296fc809e7087a1` (v.26.10.30A, vc 26103024).
+Detalhes e linhas em `docs/field/CANALLINONE_26_10_30A_20261218.md` ("Parte 2 (c)").
+
+- **Classe ativa: `com.nwd.can.service.impl.carcase.peugeot.raise.CanManager` (C).** Não é `peugeot_3008.raise`.
+  Evidência: `settings_system.txt:57` (`can_config_app_cartype_json.canManagerClassName`, `canProviderKey=canprovider_raise_fd`,
+  `carTypeCmd=5`, `carVersionKey=carversion_peugeot_308_2012_12_15_all_host_m`, `carversionName=Mid`); `settings_system.txt:52,82,98`;
+  tabela do próprio APK `res/xml/config_factory_carbands_info.xml:6432-6435` (`caryear_peugeot_308_2012_2018_keep_host` →
+  `peugeot.raise.CanManager`, `carTypeCmd=@integer/hex5`).
+- `peugeot_3008.raise` só roteia outros modelos na v26.10.30A (`config_factory_carbands_info.xml:6671`, Peugeot MPV; `:7048`).
+  Seu `CanManager.requestTripSetting` continua vazio (`peugeot_3008/raise/CanManager.java:406`, jadx do APK ativo): não é a
+  classe da central do Bruno.
+- **`requestTripSetting` da v26.10.30A (C, código):** `peugeot/raise/CanProtocalUtil.java:955-972` — `generateNullProtocal(6, (byte) -126)`
+  (0x82); `mSettingType` 2 → d0 `0x41`, 3 → `0x22`, 7 → `mPage`; **qualquer outro (1, 4, 5, 6) retorna sem enviar**. Idêntico à
+  v.26.01.27A (§C.1): zerar Trip A pela tela da NWD continua sem TX se o botão for `bt_page1_reset` (tipo 1); qual página é a
+  Trip A segue **N** (a medir no carro, sessão do C40).
+- **`{1-81-98}` não identifica o modelo.** `1` = provider `raise` (`AppUtil.getProviderNumber`); `81-98` são dois bytes de chaves
+  de estado (`AppUtil.getCanStateString`: `81` = câmera direita + sinal de vídeo 1; `98` = radar de ré 0x80 + trilha 0x10 + linha-guia
+  0x08 [P]). Muda se esses ajustes mudarem. Para identificar a classe, usar `can_carversion_key` / `canManagerClassName`, não o
+  sufixo `{…}`.
+- O decompilado não foi copiado para o repo (fica no scratchpad da sessão); para repetir: `tools/bin/jadx` + `apktool d -s` sobre o APK
+  acima, saída fora do Git. Sem mudança de código nem de teste nesta parte.
 
 ## F. Regras respeitadas (não mudaram)
 
