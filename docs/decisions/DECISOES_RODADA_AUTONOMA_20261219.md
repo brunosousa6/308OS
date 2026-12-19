@@ -1,0 +1,16 @@
+# Decisões — rodada autônoma 1.1.0 REV02 (2026-12-19)
+
+Formato: o que · por quê · como desfazer. "Bruno" = decidido pelo usuário; "Claude" = decidido na rodada.
+
+## Do Bruno (19/12)
+- D1 = sim: permissão INTERNET para a ponte com o celular (ADR-023) · a ponte KDE Connect usa a rede local · remover a permissão do manifesto e desligar a ponte.
+- D3 = sim: radares com a base Pardal, ODbL, atribuição na tela (ADR-025) · base offline aberta · apagar a base do cartão; função desligada de fábrica.
+- D5 = sim, só código: leitura da BSI pela ADR-026, lista fechada, só parado · sem cabo PSA DIAG a função fica desligada · desligar em Ajustes.
+- D6 = sim, só o provado em campo: botão "Atualizar Trip e autonomia" com FD 04 8F 33/34/35 (ADR-027) · comando aprendido só depois da sessão do C40 · desligar em Ajustes.
+- C44(b) = sim: receita 1.1 aceita só o CanAllInOne.apk original em system/config/app/.app/, SHA-256 5d5eb076… fixo · tirar a entrada da receita.
+- D4 = adiar: troca de assinatura só como plano e roteiro.
+- C21: clonar o Open Headunit em C:\308OS_ext\open-headunit (rede liberada só para isso).
+
+## Da rodada (Claude)
+- ADR-023 a ADR-027 copiados do pacote REV02 para docs/decisions/ · eram citados pelos cards e não estavam no repositório · apagar as cópias.
+- APK TESTE vc107 = mesmo applicationId, mesma assinatura e mesmo versionCode do normal, com tudo ligado só no build · permite `adb install -r` nos dois sentidos · instalar o normal por cima.
