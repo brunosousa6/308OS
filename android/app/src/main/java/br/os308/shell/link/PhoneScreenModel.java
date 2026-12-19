@@ -58,6 +58,20 @@ public final class PhoneScreenModel {
         return out;
     }
 
+    // ---- voz em português (C15): resultado da medição do motor de voz do Android ----
+
+    /** Frase da tela Celular para a medição do motor de voz (D2: sem pt-BR, o botão vira "Abrir no Android Auto"). */
+    public static String voiceText(MessageSpeaker.Voice v) {
+        switch (v) {
+            case INICIANDO: return "Voz em português: medindo...";
+            case PRONTA: return "Voz em português: disponível. O botão Ouvir lê a mensagem.";
+            case SO_IDIOMA_GERAL: return "Voz em português: só o idioma geral, sem o Brasil. O botão Ouvir lê assim mesmo.";
+            case SEM_PTBR: return "Voz em português: indisponível nesta central. O botão Ouvir vira Abrir no Android Auto.";
+            case SEM_MOTOR: return "Voz: esta central não tem motor de voz. O botão Ouvir vira Abrir no Android Auto.";
+            default: return "Voz em português: ainda não medida. Ligue a chave Celular (ponte).";
+        }
+    }
+
     // ---- pareamento só com o carro parado ----
 
     public enum PairGate { PODE, DESLIGADA, EM_MOVIMENTO, SEM_WIFI, JA_PAREADO, EM_CURSO }

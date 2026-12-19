@@ -17,6 +17,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.link.FilePinStore;
 import br.os308.shell.link.LinkController;
 import br.os308.shell.link.LinkDriver;
+import br.os308.shell.link.MessageSpeaker;
 import br.os308.shell.link.PhoneLinkService;
 import br.os308.shell.link.PhoneScreenModel;
 import br.os308.shell.vehicle.VehicleSnapshot;
@@ -31,7 +32,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  * <p>Não verificado no carro: o pareamento com um celular real (F05/F06).
  */
 public final class PhoneScreen extends Screen {
-    private TextView master, headline, detail, code, pair, test, forget, note, testNote;
+    private TextView master, headline, detail, code, pair, test, forget, note, testNote, voiceNote;
     private final List<EditText> replyFields = new ArrayList<>();
     private boolean moving = true;          // até o primeiro snapshot, assume em movimento (lado seguro)
     private boolean forgetArmed;
@@ -87,6 +88,8 @@ public final class PhoneScreen extends Screen {
         right.addView(ui.title("Opções"));
         right.addView(optionToggle("Mostrar o texto só com o carro parado", PhoneScreenModel.KEY_TEXT_PARKED, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(optionToggle("Ler a mensagem em voz alta", PhoneScreenModel.KEY_VOICE, false), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        voiceNote = ui.label("");   // C15: resultado da medição do motor de voz
+        right.addView(voiceNote, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(optionToggle("Avisar se o celular ficou no carro", PhoneScreenModel.KEY_FORGOTTEN_ALERT, false), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.title("Respostas prontas (até 4)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         List<String> replies = PhoneScreenModel.replies(host.prefs());
@@ -190,6 +193,11 @@ public final class PhoneScreen extends Screen {
         if (forgetArmed && android.os.SystemClock.elapsedRealtime() - forgetArmedAt > 4000) forgetArmed = false;
         if (!forgetArmed) Ui.setTextIfChanged(forget, "Esquecer celular");
         for (EditText e : replyFields) e.setEnabled(!moving);
+        if (voiceNote != null) {   // C15: o motor de voz só é criado com a ponte ligada
+            MessageSpeaker sp = on ? MessageSpeaker.get(host) : MessageSpeaker.peek();
+            if (sp != null && on) sp.probe();
+            Ui.setTextIfChanged(voiceNote, PhoneScreenModel.voiceText(sp == null || !on ? MessageSpeaker.Voice.NAO_MEDIDA : sp.voice()));
+        }
         LinkDriver d = PhoneLinkService.driver();
         if (d != null && d.testResult() != 0 && android.os.SystemClock.elapsedRealtime() - testShownAt < 8000) {
             testNote.setText(d.testResult() == 1 ? "Enviado ao celular." : "Não foi possível enviar ao celular.");
