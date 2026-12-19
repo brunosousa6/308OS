@@ -15,6 +15,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <!-- Ponte com o celular (ADR-023, decisão D1 de 19/12/2026): sockets TCP/UDP na rede local (Wi-Fi/hotspot) para o protocolo
+         do KDE Connect. Só abre rede com a chave "Celular (ponte)" ligada (desligada de fábrica) e o celular pareado; sem servidor,
+         sem nuvem. Nenhuma outra permissão nova (sem WAKE_LOCK, sem ACCESS_NETWORK_STATE, sem boot). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Quadros de viagem da NWD no logcat (tag CAN). Só vale se concedida por adb (pm grant); desligado por padrão. -->
     <uses-permission android:name="android.permission.READ_LOGS" tools:ignore="ProtectedPermissions" />
 
@@ -59,6 +64,12 @@
              só o próprio app e root/system (am broadcast -n). Nenhuma permissão nova. -->
         <receiver
             android:name=".PrepareUpdateReceiver"
+            android:exported="false" />
+
+        <!-- Ponte com o celular (C12, ADR-023): serviço comum, não exportado, sem primeiro plano. Só é iniciado com a chave
+             "Celular (ponte)" ligada (desligada de fábrica); sem a chave ele se encerra sozinho. -->
+        <service
+            android:name=".link.PhoneLinkService"
             android:exported="false" />
 
         <service
