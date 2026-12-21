@@ -74,17 +74,89 @@ public final class DashGauge extends View {
         return Math.max(0f, Math.min(1f, v / max));
     }
 
-    /** Duração da transição entre leituras (~1 Hz): termina sozinha, sem animação contínua. */
-    private static final long ANIM_MS = 600;
-    private float speedFrom, rpmFrom, speedShown, rpmShown;
-    private long animStart, sweepAt;
+    /** Duração da transição entre leituras (~1 Hz). Curta: com o carro andando a leitura muda a cada segundo. */
+    private static final long ANIM_MS = 300;
     private static final long SWEEP_MS = 1400;
+    private final Anim anim = new Anim();
+
+    /**
+     * Estado do movimento dos arcos, sem Android (testado na JVM): diz quando é preciso desenhar e quando há quadro
+     * seguinte. Variação pequena (abaixo de 2% da escala: tremor da marcha lenta) pula direto, em um único quadro.
+     */
+    static final class Anim {
+        static final float STEP = 0.02f;
+        float speedShown, rpmShown;
+        private float speedFrom, rpmFrom, speedTo, rpmTo;
+        private long animStart, sweepStart;
+        private boolean moving, sweeping;
+
+        /** Nova leitura (null = sem leitura, arco em zero). Pede um único redesenho; o laço, se houver, sai de {@link #needsFrame}. */
+        void set(Float speed, Float rpm, long now) {
+            float s = speed == null ? 0f : speed, r = rpm == null ? 0f : rpm;
+            boolean small = Math.abs(s - speedShown) < SPEED_MAX * STEP && Math.abs(r - rpmShown) < RPM_MAX * STEP;
+            if (speed == null) speedShown = speedFrom = 0f;   // leitura perdida: some na hora
+            if (rpm == null) rpmShown = rpmFrom = 0f;
+            speedTo = s;
+            rpmTo = r;
+            if (moving) return;   // já animando: só troca o alvo, sem reiniciar o relógio
+            if (small || (s == speedShown && r == rpmShown)) {
+                speedShown = s;
+                rpmShown = r;
+                return;
+            }
+            speedFrom = speedShown;
+            rpmFrom = rpmShown;
+            animStart = now;
+            moving = true;
+        }
+
+        void sweep(long now) {
+            sweepStart = now;
+            sweeping = true;
+        }
+
+        /** Avança até {@code now}; devolve a fração da varredura de partida (0 fora dela). */
+        float frame(long now) {
+            if (moving) {
+                float t = (now - animStart) / (float) ANIM_MS;
+                speedShown = ease(speedFrom, speedTo, t);
+                rpmShown = ease(rpmFrom, rpmTo, t);
+                if (t >= 1f) moving = false;
+            }
+            if (!sweeping) return 0f;
+            long e = now - sweepStart;
+            if (e >= SWEEP_MS) sweeping = false;
+            return DashGauge.sweepAt(e);
+        }
+
+        boolean needsFrame() { return moving || sweeping; }
+
+        /** Encerra qualquer movimento já no valor final. */
+        void stop() {
+            speedShown = speedTo;
+            rpmShown = rpmTo;
+            moving = sweeping = false;
+        }
+    }
 
     /** Varredura de partida dos ponteiros (só os arcos; os números seguem a leitura). Termina sozinha. */
     public void sweep() {
         if (br.os308.shell.core.Motion.light()) return;
-        sweepAt = android.os.SystemClock.uptimeMillis();
+        anim.sweep(android.os.SystemClock.uptimeMillis());
         invalidate();
+    }
+
+    /** Tela escondida: nenhum quadro pendente, arcos no valor final. */
+    public void stop() {
+        if (!anim.needsFrame()) return;
+        anim.stop();
+        invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stop();
+        super.onDetachedFromWindow();
     }
 
     /** 0→1→0 ao longo da varredura; 0 fora dela. Pura: usada nos testes. */
@@ -109,9 +181,7 @@ public final class DashGauge extends View {
     public void setValues(Float speedKmh, Float rpmValue, String noteText) {
         String n = noteText == null ? "" : noteText;
         if (same(speed, speedKmh, 0.5f) && same(rpm, rpmValue, 10f) && n.equals(note)) return;
-        speedFrom = speed == null ? 0f : speedShown;
-        rpmFrom = rpm == null ? 0f : rpmShown;
-        animStart = android.os.SystemClock.uptimeMillis();
+        anim.set(speedKmh, rpmValue, android.os.SystemClock.uptimeMillis());
         speed = speedKmh;
         rpm = rpmValue;
         note = n;
@@ -133,12 +203,8 @@ public final class DashGauge extends View {
     protected void onDraw(Canvas c) {
         float s = Math.min(getWidth(), getHeight());
         if (s <= 0) return;
-        float t = (android.os.SystemClock.uptimeMillis() - animStart) / (float) ANIM_MS;
-        speedShown = speed == null ? 0f : ease(speedFrom, speed, t);
-        rpmShown = rpm == null ? 0f : ease(rpmFrom, rpm, t);
-        float sw0 = sweepAt == 0 ? 0f : sweepAt(android.os.SystemClock.uptimeMillis() - sweepAt);
-        if (sw0 == 0f && sweepAt != 0 && android.os.SystemClock.uptimeMillis() - sweepAt >= SWEEP_MS) sweepAt = 0;
-        if (t < 1f || sweepAt != 0) postInvalidateOnAnimation();
+        float sw0 = anim.frame(android.os.SystemClock.uptimeMillis());
+        if (anim.needsFrame()) postInvalidateOnAnimation();
         float cx = getWidth() / 2f, cy = getHeight() / 2f + s * 0.04f;
         float sw = s * 0.055f, rOut = s / 2f - sw;
         float rIn = rOut - sw * 2.1f, swIn = sw * 0.45f;
@@ -148,7 +214,7 @@ public final class DashGauge extends View {
         arc.setStrokeWidth(sw);
         outer.set(cx - rOut, cy - rOut, cx + rOut, cy + rOut);
         c.drawArc(outer, START, SWEEP, false, track);
-        float fs = Math.max(sw0, Math.max(0f, Math.min(1f, speedShown / SPEED_MAX)));
+        float fs = Math.max(sw0, Math.max(0f, Math.min(1f, anim.speedShown / SPEED_MAX)));
         if (fs > 0f) {
             halo.setStrokeWidth(sw * 1.75f);
             c.drawArc(outer, START, SWEEP * fs, false, halo);
@@ -178,7 +244,7 @@ public final class DashGauge extends View {
         c.drawArc(inner, START, SWEEP, false, rpmTrack);
         float redStart = SWEEP * (RPM_RED / RPM_MAX);
         c.drawArc(inner, START + redStart, SWEEP - redStart, false, redZone);
-        float fr = Math.max(sw0, Math.max(0f, Math.min(1f, rpmShown / RPM_MAX)));
+        float fr = Math.max(sw0, Math.max(0f, Math.min(1f, anim.rpmShown / RPM_MAX)));
         if (fr > 0f) {
             rpmArc.setColor(rpm == null ? accent : rpm >= RPM_RED ? bad : rpm >= RPM_RED - 1000 ? warn : accent);
             c.drawArc(inner, START, SWEEP * fr, false, rpmArc);
