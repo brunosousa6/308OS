@@ -94,6 +94,19 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     private final Motion.Switcher switcher = new Motion.Switcher();   // C31: PREPARAR -> ANIMAR -> FINALIZAR
     private final Motion.FrameGauge gauge = new Motion.FrameGauge();   // C31: pior quadro recente (Choreographer, só durante a animação)
     private boolean gaugeOn;
+    /** F18: quem fica montado no conteúdo (GONE) e quem é retirado. */
+    private final br.os308.shell.core.ScreenDeck<View> deck = new br.os308.shell.core.ScreenDeck<>(new br.os308.shell.core.ScreenDeck.Port<View>() {
+        @Override public int count() { return content.getChildCount(); }
+        @Override public View childAt(int i) { return content.getChildAt(i); }
+        @Override public void add(View v) {
+            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            content.addView(v, Ui.fill());
+        }
+        @Override public void remove(View v) { content.removeView(v); }
+        @Override public void setVisible(View v, boolean visible) { v.setVisibility(visible ? View.VISIBLE : View.GONE); }
+        @Override public void toFront(View v) { content.bringChildToFront(v); }
+        @Override public void clean(View v) { Motion.reset(v); }
+    });
     private final Choreographer.FrameCallback frameCb = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             gauge.onFrame(frameTimeNanos, SystemClock.uptimeMillis());
@@ -526,17 +539,13 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
         @Override public void prepare() {
             v = next.view();   // build() lazy: inflação aqui, nunca dentro da animação
-            if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+            deck.bring(v, key);   // F18: aba já visitada só volta a ficar visível (e por cima)
             if (animated) {
-                content.addView(v, Ui.fill());   // cruzamento: a antiga segue presa por baixo até o fim
-                leaving = old;
+                leaving = old;   // cruzamento: a antiga segue visível por baixo até o fim
             } else {
                 // primeira tela, mesma tela, modo leve, Android Auto ativo ou quadro lento: troca seca
-                if (old != null) Motion.reset(old);
-                else if (current != null) Motion.reset(v);   // mesma tela: cancela a animação em curso (termina opaca, em zero)
-                content.removeAllViews();
-                content.addView(v, Ui.fill());
-                Motion.reset(v);
+                leaving = null;
+                deck.retireOthers(v);
             }
             current = next;
             currentKey = key;
@@ -589,12 +598,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         Choreographer.getInstance().removeFrameCallback(frameCb);
     }
 
-    /** Encerra o cruzamento de `expected`: retira a tela antiga do conteúdo e a deixa limpa (opaca, em zero) para a próxima entrada. */
+    /** Encerra o cruzamento de `expected`: tira de cena a tela antiga e a deixa limpa (opaca, em zero) para a próxima entrada. */
     private void endCrossfade(View expected) {
         if (expected == null || leaving != expected) return;   // já saiu ou outro cruzamento já a substituiu
         leaving = null;
-        content.removeView(expected);
-        Motion.reset(expected);
+        deck.retire(expected);   // F18: aba fica montada (GONE); as demais saem do conteúdo
     }
 
     /** Modo condução ativo agora (consultado por painéis e telas). */
