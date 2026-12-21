@@ -22,7 +22,8 @@ Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
 | 5 | Android Auto com ligação de teste | passo 5 (5b, 5c, 5d) | parado, passageiro opera | 17 |
 | 6 | Haste e Spotify | passo 6b e 6d | parado | 7 |
 | 7 | F19 tanque, "Enchi" — **só se abastecer** | passo 2, F19 | posto, motor desligado | 10 |
-| | **Total** (sem o F19) | | | **57** |
+| | **Total** dos passos 1 a 6 (sem o F19) | | | **52** |
+| | Com o início (5) e o fim (5) | | | **62** |
 
 **Fora desta visita:** C40 (zerar a Trip A, passo 3) fica para depois do F04 e do F19. Zerar a Trip A não tem desfazer. Por isso o 3B aqui é só a consulta 1 (não há "antes e depois").
 
@@ -47,7 +48,7 @@ Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
 ## 4 — F17 apagar histórico (passo 2, F17)
 
 - Marcadas → desfazer; um mês → desfazer; tudo → desfazer. A viagem atual não pode sumir.
-- **Não apagar antes de usar os botões novos da vc109** (custo desde 19/12 e marca de parcial do 13/12): o desfazer devolve tudo, mas confira a contagem nas fotos.
+- Só começar com o `<D>/app_inicio.tar` feito e conferido (md5 central = PC). Conferir a contagem nas fotos.
 - Coletar: `<D>/f17/`.
 
 ## 5 — Android Auto com ligação de teste (passo 5)
@@ -76,4 +77,9 @@ Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
 
 ## Cabo PSA DIAG (C37) — só quando o cabo estiver pronto (a partir de 22/12)
 
-Fora desta visita. Procedimento completo, com a modificação do cabo e o teste no multímetro, em `docs/field/C37_CABO_PSA_DIAG.md`.
+Fora desta visita. Mesmo texto no card C37 (`docs/esteira/308OS_ROM_1_1_0_CONECTADA_REV02_20261217/308OS_ROM_1_1_0_CONECTADA/CARDS/C37.md`).
+
+1. **Modificar o cabo (no conector macho, o que vai no carro):** fio do pino 6 para o pino 3; fio do pino 14 para o pino 8. Só se os terminais 3 e 8 existirem no macho. A fita parece ter só 9 vias: conferir antes de soltar qualquer fio.
+2. **Multímetro (cabo fora do carro e do ELM):** carro 3 → ELM 6; carro 8 → ELM 14; carro 4, 5, 7 e 16 direto no mesmo pino do ELM; carro 6 e 14 isolados; carro 16 sem continuidade com 4 e com 5. Qualquer falha: não ligar no carro.
+3. **Leitura:** carro parado, ignição ligada, **motor desligado**. `python tools/c37_bsi_leitura.py` (só leitura; log em `diagnostics/`, fora do Git). O script ainda não está no repositório.
+4. Trazer o log para o PC. O enlace real no app só é feito depois desse log.
