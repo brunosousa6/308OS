@@ -1,23 +1,24 @@
 # ROTEIRO_VISITA_2B — continuação da visita 2, vc108 TESTE (plano curto)
 
 Escrito em 21/12/2026. **Atualização 18:3x:** a visita começou às 18:08 (`diagnostics/drive_20261221_1808/`). Já feitos: backup, 6d (regras lidas) e 3B na vc108, que **recusou** com "ACC desconhecido ou dado vencido" (motor ligado). Às 18:2x a **vc109 TESTE foi instalada** (ver `docs/field/ENTREGA_VC109.md`). O que falta está na seção "Com a vc109" abaixo.
-O app na central já é o **vc108 TESTE** (`1.1.0-onda2-teste`, `backups/apk/108_launcher_TESTE_fae59c6249e1.apk`, SHA-256 `fae59c6249e1233d658279bb49f54fb4865d5ca750aea0e5c8b853f40fb3f598`). **Nada é instalado nesta visita.** Não há vc108 NORMAL.
+O app na central já é o **vc108 TESTE** (`1.1.0-onda2-teste`, `backups/apk/108_launcher_TESTE_fae59c6249e1.apk`, SHA-256 `fae59c6249e1233d658279bb49f54fb4865d5ca750aea0e5c8b853f40fb3f598`). Na visita a vc109 TESTE foi instalada por cima (ver o topo).
 Detalhes de cada passo: `docs/field/ROTEIRO_VISITA_2.md` (os números abaixo apontam para lá). Regras da visita: as mesmas de lá (seção "Regras da visita"), trocando vc107 por vc108.
 Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
 
 ## Com a vc109 (próxima parada)
 
-1. **3B de novo:** Carro › Caixa CAN, "Atualizar Trip e autonomia" (2 toques), com o motor ligado e o carro parado. Esperado: envia os 3 quadros ou recusa por outro motivo. Anotar o texto e fotografar o painel.
-2. **Botões novos de Ajustes › Viagens**, na ordem da `ENTREGA_VC109.md`: corrigir o custo (2 toques), usar o preço do último abastecimento e marcar 13/12 como parcial. Fotografar antes e depois.
-3. **F18:** 20 trocas de aba com o carro parado. O PC mede (bloco `vc109_20trocas`).
-4. **Aba Carro:** 15 s sem tocar; o PC mede os quadros (antes eram ~43/s).
-5. Depois: CAN TYPE SET (1), F21 (2), F17 (4), AA (5), haste (6), como abaixo.
+1. **Foto do CAN TYPE SET** (passo 1 abaixo), se ainda não foi feita.
+2. **3B de novo:** Carro › Caixa CAN, "Atualizar Trip e autonomia" (2 toques), com o motor ligado e o carro parado. Esperado: envia os 3 quadros ou recusa por outro motivo. Anotar o texto e fotografar o painel.
+3. **Botões novos de Ajustes › Viagens**, na ordem da `ENTREGA_VC109.md`: corrigir o custo (2 toques), usar o preço do último abastecimento e marcar 13/12 como parcial. Fotografar antes e depois.
+4. **F18 parado:** 20 trocas de aba. O PC mede (bloco `vc109_20trocas_parado`). Andando já foi medido (p99 53–65 ms).
+5. **Aba Carro:** andando já medido (~8 quadros/s, p99 21 ms).
+6. Depois: F21 (2), F17 (4), AA (5), haste (6b), como abaixo.
 
 ## Antes de começar (5 min · parado)
 
 1. Runbook, passos 0 e 1: `pwsh scripts/01_connect.ps1 -Ip <ip>`. Na última visita o IP era `10.90.252.34` (o hotspot mudou de faixa).
 2. Pasta nova `<D>` = `diagnostics/drive_<AAAAMMDD_HHMM>/` e logger: `pwsh scripts/15_field_logger.ps1 -Serial <ip:5555> -SessionDir <D> -MaxMB 50`.
-3. Conferir `versionName 1.1.0-onda2-teste`, `versionCode 108`, 1 processo `br.os308.shell`. Backup `<D>/app_inicio.tar`.
+3. Conferir `versionName 1.1.0-onda2-teste`, `versionCode 109`, 1 processo `br.os308.shell`. Backup `<D>/app_inicio.tar`.
 
 ## Ordem
 
@@ -80,7 +81,7 @@ Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
 ## Fim (5 min)
 
 1. Parar o logger. `<D>/app_fim.tar`. `ps`: 1 processo.
-2. Devolver como estava: AA desconectado, volume e fonte de áudio, aba Início. O app continua no vc108 TESTE.
+2. Devolver como estava: AA desconectado, volume e fonte de áudio, aba Início. O app fica na vc109 TESTE (NORMAL por `adb install -r`, se o dono quiser).
 3. Registrar no `STATUS.md`. Resultado de campo só o dono marca.
 
 ## Cabo PSA DIAG (C37) — só quando o cabo estiver pronto (a partir de 22/12)

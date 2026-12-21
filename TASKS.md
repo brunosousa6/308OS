@@ -4,11 +4,12 @@
 Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
 - [x] Preço do combustível: o abastecimento novo passa a valer no lugar do preço digitado antes; botão "Usar o preço do último abastecimento" em Ajustes › Viagens.
 - [x] Tanque: 60 L conferido em fontes públicas; sem mudança.
-- [x] F18: abas montadas (aeefe8e). Falta o aceite no carro (p99 ≤ 32 ms); Início andando p99 48 ms.
+- [ ] F18: abas montadas (aeefe8e), mas andando ainda dá p99 53–65 ms. Próximo: aliviar o `onShow` (Início) e o custo de desenho; framestats em `diagnostics/drive_20261221_1808/f18/`.
 - [x] Início: "Portas: sem dados" cabe (954ee7b, visto na central).
-- [x] Tela Carro: o mostrador reiniciava a animação a cada leitura (4efce4b). Remedir no carro.
+- [ ] Início: conferir se "Portas e porta-malas fechados" também corta no mesmo campo.
+- [x] Tela Carro: causa provável = o mostrador reiniciava a animação a cada leitura (4efce4b). Andando, vc109: ~8 quadros/s, p99 21 ms (antes ~43/s).
 - [x] OBD `partial`: vem de 0110/012F com NO DATA (1371cac). Decidir se NO DATA de PID fora do bitmap conta como partial.
-- [ ] Velocidade: proposta no STATUS (CAN mantido enquanto o vínculo vive; OBD p50 1,2 s atrasado). Decisão do Bruno.
+- [ ] Velocidade: proposta no STATUS (CAN enquanto chegam quadros; OBD relê a velocidade só a cada 2,3 s). Decisão do Bruno.
 - [x] Combustível no lançamento (f6f779d). Não visto em tela.
 - [x] vc109 NORMAL e TESTE; TESTE instalado na central (21/12). Falta: 3B de novo, botões de Ajustes › Viagens, F18 parado (`ROTEIRO_VISITA_2B.md`).
 - [x] C37: script, card e roteiro; BSI com n contador (127d777). Falta o log do carro.
