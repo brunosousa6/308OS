@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-21 tarde — Offline: lançamento marcado como tanque cheio por engano
+- Bruno confirmou: os 20 L de 13/12 foram parciais, mas estão gravados como tanque cheio. O trecho até 19/12 dava 2,6 km/L e sujava o "real km/L" e o R$/km de Ajustes.
+- A calibração em uso (`ve_factor` 1,098) **não** foi afetada: veio de 3 comparações com o computador de bordo; o app já rejeitava esse trecho.
+- Ajustes › Viagens passa a avisar quando a conta não fecha e lista os lançamentos anteriores ao último tanque cheio, com um toque para trocar entre cheio e parcial. O último lançamento não entra, porque o nível do tanque parte dele. **Não instalado.**
+- Depois da correção, o próximo tanque cheio dá o primeiro consumo real medido.
+
 ### 2026-12-21 tarde — Offline: correção do custo das viagens já gravadas
 - Aprovado pelo Bruno. Ajustes › Viagens ganha "Corrigir o custo de N viagens desde o abastecimento", com os valores antes e depois. Dois toques confirmam; "Desfazer a correção do custo" fica disponível mesmo após reiniciar o app.
 - Regras (`TripReprice`): só viagem encerrada, real, iniciada depois do último abastecimento com preço, com preço digitado único. Viagem com preço misto fica de fora. Litros, km e tempos não mudam. Sem cópia do banco confirmada, nada é alterado.

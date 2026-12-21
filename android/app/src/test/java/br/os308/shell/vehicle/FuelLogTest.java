@@ -139,4 +139,24 @@ public class FuelLogTest {
         FuelLog l = log(new MapStore(), e(0, 20, 1000, false, null, 0.0, 0.0), e(5, 30, 1400, true, null, 10.0, 300.0));
         assertTrue(l.intervals().isEmpty());                       // o tanque cheio inicial é só o ponto de partida
     }
+
+    /** Campo 13/12 e 19/12: 20 L parciais marcados como tanque cheio davam 2,6 km/L. */
+    @Test public void corrigirTanqueCheioErradoTiraOTrechoImpossivel() {
+        MapStore s = new MapStore();
+        FuelLog l = log(s, e(0, 20, 127607, true, 6.69, 21.838, 123.05), e(6, 47.28, 127732, true, 4.7899, 36.853, 224.63));
+        assertEquals(2.64, l.suspicious().realKmPerL, 0.01);
+        assertNull("trecho incoerente nunca calibra", l.calibration().factor);
+        long first = l.entries().get(0).atMs, last = l.last().atMs;
+        assertEquals(1, l.fixable().size());
+        assertFalse("o último não muda por aqui: o nível do tanque parte dele", l.setFull(last, false));
+        assertTrue(l.setFull(first, false));
+        assertNull(l.suspicious());
+        assertNull(l.calibration().realKmPerL);
+        FuelLog again = new FuelLog(s);   // persistiu, e só a marca mudou
+        assertFalse(again.entries().get(0).full);
+        assertEquals(20, again.entries().get(0).liters, 0);
+        assertEquals(6.69, again.entries().get(0).pricePerL, 0);
+        assertTrue("dá para voltar atrás", l.setFull(first, true));
+        assertNotNull(l.suspicious());
+    }
 }

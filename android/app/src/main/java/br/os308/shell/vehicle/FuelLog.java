@@ -164,6 +164,37 @@ public final class FuelLog {
         return true;
     }
 
+    /**
+     * Lançamentos cuja marca "tanque cheio" pode ser corrigida: só os que têm um tanque cheio DEPOIS. O nível do tanque parte do
+     * último cheio, então mudar os anteriores não mexe nele; para o último existe {@link #removeLast}.
+     */
+    public synchronized List<Entry> fixable() {
+        int lastFull = -1;
+        for (int i = 0; i < entries.size(); i++) if (entries.get(i).full) lastFull = i;
+        return lastFull <= 0 ? new ArrayList<Entry>() : new ArrayList<>(entries.subList(0, lastFull));
+    }
+
+    /** Corrige a marca "tanque cheio" de um lançamento de {@link #fixable}; litros, preço e contadores ficam como estavam. */
+    public synchronized boolean setFull(long atMs, boolean full) {
+        for (Entry f : fixable()) {
+            if (f.atMs != atMs || f.full == full) continue;
+            entries.set(entries.indexOf(f), new Entry(f.atMs, f.liters, f.odometerKm, full, f.pricePerL, f.ethanolPct, f.meterFuelL, f.meterKm));
+            persist();
+            return true;
+        }
+        return false;
+    }
+
+    /** Trecho mais recente que não fecha com a estimativa ou com um consumo possível; null = nenhum. */
+    public synchronized Interval suspicious() {
+        List<Interval> all = intervals();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            String r = all.get(i).reason;
+            if (r != null && r.contains("incoerente")) return all.get(i);
+        }
+        return null;
+    }
+
     /** Substitui tudo (importação já validada); sem entradas inválidas. */
     public synchronized void replaceAll(List<Entry> list) {
         entries.clear();

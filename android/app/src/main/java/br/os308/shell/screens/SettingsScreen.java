@@ -47,6 +47,7 @@ public final class SettingsScreen extends Screen {
     private LinearLayout soundCategory;
     private String selectedCategory = "appearance";
     private TextView[] categoryButtons;
+    private LinearLayout fuelFixBox;
     private TextView tripPriceText, tripPriceFromFuel, repriceBtn, repriceUndoBtn, tripIdleText;
     private boolean repriceArmed, repriceBusy;
 
@@ -770,6 +771,8 @@ public final class SettingsScreen extends Screen {
         }), ui.margins(ui.matchW(), 0, 8, 0, 0));
         fuelSummary = ui.label("");
         right.addView(fuelSummary, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        fuelFixBox = ui.col();
+        right.addView(fuelFixBox, ui.margins(ui.matchW(), 0, 4, 0, 0));
         applyVe = ui.button("", false, v -> applyCalibration());
         right.addView(applyVe, ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Voltar a VE ao padrão (sem calibração)", false, v -> {
@@ -812,6 +815,17 @@ public final class SettingsScreen extends Screen {
         }
     }
 
+    private static String day(long ms) { return new java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).format(new java.util.Date(ms)); }
+
+    static String suspiciousText(FuelLog.Interval i) {
+        return "Atenção: de " + day(i.from.atMs) + " a " + day(i.to.atMs) + " a conta dá " + pt(i.realKmPerL, 1)
+                + " km/L e não fecha. Confira se o tanque estava cheio nas duas vezes.";
+    }
+
+    static String entryText(FuelLog.Entry e) {
+        return day(e.atMs) + " · " + pt(e.liters, 1) + " L · " + (e.full ? "tanque cheio (tocar = parcial)" : "parcial (tocar = tanque cheio)");
+    }
+
     private void applyCalibration() {
         FuelLog log = BoardFeed.get().fuelLog();
         FuelLog.Calibration c = log == null ? null : log.calibration();
@@ -826,6 +840,7 @@ public final class SettingsScreen extends Screen {
         if (fuelSummary == null) return;
         fuelTitle.setText(fuelSectionTitle(host.prefs().tankEnabled()));   // desligado: sem promessa de tanque no título
         FuelLog log = BoardFeed.get().fuelLog();
+        fuelFixBox.removeAllViews();
         if (log == null) { fuelSummary.setText("Registro indisponível"); applyVe.setVisibility(View.GONE); return; }
         FuelLog.Calibration c = log.calibration();
         StringBuilder sb = new StringBuilder();
@@ -843,7 +858,14 @@ public final class SettingsScreen extends Screen {
                 .append(Math.round(VehicleProfile.get().num("calibration.min_interval_km"))).append(" km) com a estimativa por MAP ligada.");
         else sb.append("\nCalibração sugerida: ").append(pt(c.factor, 2)).append(c.clamped ? " (limitada; bruto " + pt(c.rawFactor, 2) + ")" : "")
                 .append(" · ").append(c.validIntervals).append(" trecho(s) válido(s)");
+        FuelLog.Interval bad = log.suspicious();
+        if (bad != null) sb.append("\n").append(suspiciousText(bad));
         fuelSummary.setText(sb.toString());
+        java.util.List<FuelLog.Entry> fix = log.fixable();
+        for (int i = fix.size() - 1; i >= Math.max(0, fix.size() - 3); i--) {   // os 3 mais recentes bastam para corrigir um engano
+            final FuelLog.Entry e = fix.get(i);
+            fuelFixBox.addView(ui.button(entryText(e), false, v -> { log.setFull(e.atMs, !e.full); refreshFuelSummary(); }), ui.margins(ui.matchW(), 0, 0, 0, 8));
+        }
         applyVe.setVisibility(c.factor == null ? View.GONE : View.VISIBLE);
         if (c.factor != null) applyVe.setText("Aplicar fator da VE " + pt(c.factor, 2));
     }

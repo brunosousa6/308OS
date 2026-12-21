@@ -12,7 +12,7 @@ Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
 - [ ] Formulário de abastecimento: mostrar e gravar o combustível (o lançamento de 19/12 saiu como gasolina).
 - [ ] Gerar a vc109 em TESTE e NORMAL.
 - [x] Custo das viagens desde 19/12: aprovado pelo Bruno; botão em Ajustes › Viagens, com cópia do banco antes e desfazer. Falta usar no carro.
-- [ ] Calibração: avisar quando a conta entre abastecimentos não fecha e permitir corrigir um lançamento (13/12, 20 L, marcado como tanque cheio: confirmar com o Bruno).
+- [x] Calibração: aviso quando a conta entre abastecimentos não fecha e botão para corrigir a marca de tanque cheio. Bruno confirmou: 13/12 (20 L) foi parcial. Falta usar no carro.
 
 ## Release 1.0.0 (REV02 + REV03 corretivo)
 
