@@ -758,12 +758,12 @@ public final class HistoryScreen extends Screen {
         return t;
     });
 
-    /** Assinatura de reconstrução: id, distância, litros e fechamento (qualquer um muda a linha exibida). */
+    /** Assinatura de reconstrução: id, distância, litros, preço e fechamento (qualquer um muda a linha exibida). */
     private static String sig(List<MyTrip> list, String prefix) {
         StringBuilder sig = new StringBuilder(prefix).append(list.size());
         for (MyTrip t : list) {
             sig.append(t.id.hashCode()).append(':').append(Math.round(t.distKm * 10)).append(':').append(Math.round(t.fuelL() * 100))
-               .append(':').append(t.closed ? t.endMs : 0).append(';');
+               .append(':').append(t.pricePerL == null ? 0 : Math.round(t.pricePerL * 10000)).append(':').append(t.closed ? t.endMs : 0).append(';');
         }
         return sig.toString();
     }

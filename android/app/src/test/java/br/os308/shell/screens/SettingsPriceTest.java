@@ -34,4 +34,12 @@ public class SettingsPriceTest {
         assertNull(SettingsScreen.useFuelPriceText(4.7899, 0));
         assertTrue(SettingsScreen.useFuelPriceText(4.7899, 6.65).contains("4,79"));
     }
+
+    @Test
+    public void botaoDeCorrecaoMostraQuantidadeEValores() {
+        assertNull(SettingsScreen.repriceText(0, 0, 0, false));
+        String t = SettingsScreen.repriceText(9, 43.20, 31.11, false);
+        assertTrue(t, t.contains("9 viagens") && t.contains("43,20") && t.contains("31,11"));
+        assertTrue(SettingsScreen.repriceText(9, 43.20, 31.11, true).startsWith("Toque de novo"));
+    }
 }

@@ -11,7 +11,8 @@ Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
 - [ ] Velocidade: OBD atrasado em relação ao CAN na freada (12:42:46, CAN 16 e OBD 26 km/h). Propor a fonte; trocar só depois de validar no carro.
 - [ ] Formulário de abastecimento: mostrar e gravar o combustível (o lançamento de 19/12 saiu como gasolina).
 - [ ] Gerar a vc109 em TESTE e NORMAL.
-- [ ] Decisão do Bruno: corrigir ou não o custo das 9 viagens calculadas a R$ 6,65 desde 19/12.
+- [x] Custo das viagens desde 19/12: aprovado pelo Bruno; botão em Ajustes › Viagens, com cópia do banco antes e desfazer. Falta usar no carro.
+- [ ] Calibração: avisar quando a conta entre abastecimentos não fecha e permitir corrigir um lançamento (13/12, 20 L, marcado como tanque cheio: confirmar com o Bruno).
 
 ## Release 1.0.0 (REV02 + REV03 corretivo)
 

@@ -94,6 +94,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-21 tarde — Offline: correção do custo das viagens já gravadas
+- Aprovado pelo Bruno. Ajustes › Viagens ganha "Corrigir o custo de N viagens desde o abastecimento", com os valores antes e depois. Dois toques confirmam; "Desfazer a correção do custo" fica disponível mesmo após reiniciar o app.
+- Regras (`TripReprice`): só viagem encerrada, real, iniciada depois do último abastecimento com preço, com preço digitado único. Viagem com preço misto fica de fora. Litros, km e tempos não mudam. Sem cópia do banco confirmada, nada é alterado.
+- Conferido no backup de hoje: 8 viagens encerradas, 4,383 L, de R$ 29,15 para R$ 21,00. A nona estava aberta no backup; entra quando encerrar, se o preço não mudar no meio dela.
+- Testes: 3008, 0 falhas. Tela não vista em emulador nem no carro. **Não instalado.**
+
 ### 2026-12-21 tarde — Offline: preço do combustível corrigido no código; tanque conferido
 - Relato do Bruno: abasteceu, informou o preço e trocou o combustível, e o custo seguiu com o preço antigo. **Confirmado** no backup de hoje: abastecimento de 19/12 08:20 com 47,28 L a R$ 4,7899, e `mytrip_price_l` = 6,65.
 - Causa: `MyTripService.tripPrice` dava sempre preferência ao preço digitado, mesmo com abastecimento mais novo. O 6,65 já era usado em 30 viagens antes do abastecimento.

@@ -47,7 +47,8 @@ public final class SettingsScreen extends Screen {
     private LinearLayout soundCategory;
     private String selectedCategory = "appearance";
     private TextView[] categoryButtons;
-    private TextView tripPriceText, tripPriceFromFuel, tripIdleText;
+    private TextView tripPriceText, tripPriceFromFuel, repriceBtn, repriceUndoBtn, tripIdleText;
+    private boolean repriceArmed, repriceBusy;
 
     private AskPanel askPanel;
 
@@ -420,6 +421,10 @@ public final class SettingsScreen extends Screen {
         right.addView(priceRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
         tripPriceFromFuel = ui.button("", false, v -> { MyTripService.get().setUserPrice(0); updateTripSettings(); });
         right.addView(tripPriceFromFuel, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        repriceBtn = ui.button("", false, v -> onReprice());
+        repriceUndoBtn = ui.button("Desfazer a correção do custo", false, v -> runReprice(() -> MyTripService.get().undoReprice()));
+        right.addView(repriceBtn, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        right.addView(repriceUndoBtn, ui.margins(ui.matchW(), 0, 0, 0, 8));
         LinearLayout idleRow = ui.row();
         idleRow.addView(ui.text("Fim sem ignição", 17, ui.p.text, true), Ui.weight(1));
         idleRow.addView(ui.button("−", false, v -> adjustIdleMinutes(-1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 4, 0));
@@ -438,6 +443,7 @@ public final class SettingsScreen extends Screen {
         String use = useFuelPriceText(last, svc.userPrice());
         tripPriceFromFuel.setVisibility(use == null ? View.GONE : View.VISIBLE);
         if (use != null) tripPriceFromFuel.setText(use);
+        refreshReprice();
         tripIdleText.setText("Encerra após " + svc.idleMinutes() + " min sem ignição");
     }
 
@@ -445,6 +451,67 @@ public final class SettingsScreen extends Screen {
     static String priceStatusText(Double tripPrice, boolean userDefined) {
         if (tripPrice == null) return "Sem preço cadastrado · custos indisponíveis. Toque em + ou − para informar o valor.";
         return "R$ " + BoardModel.formatDec(tripPrice, 2) + (userDefined ? " · personalizado" : " · último abastecimento");
+    }
+
+    /** Último abastecimento com preço; null = nenhum. */
+    private static FuelLog.Entry lastPricedFueling() {
+        FuelLog log = BoardFeed.get().fuelLog();
+        if (log == null) return null;
+        java.util.List<FuelLog.Entry> es = log.entries();
+        for (int i = es.size() - 1; i >= 0; i--) if (es.get(i).pricePerL != null) return es.get(i);
+        return null;
+    }
+
+    /** Texto do botão de correção; null (escondido) quando não há viagem a corrigir. */
+    static String repriceText(int trips, double before, double after, boolean armed) {
+        if (trips <= 0) return null;
+        String sums = "R$ " + BoardModel.formatDec(before, 2) + " para R$ " + BoardModel.formatDec(after, 2);
+        return armed ? "Toque de novo para confirmar: " + sums : "Corrigir o custo de " + trips + (trips == 1 ? " viagem" : " viagens") + " desde o abastecimento (" + sums + ")";
+    }
+
+    /** Conta as viagens fora da thread principal e mostra os botões que se aplicam. */
+    private void refreshReprice() {
+        final FuelLog.Entry e = lastPricedFueling();
+        final boolean armed = repriceArmed;
+        new Thread(() -> {
+            final br.os308.shell.vehicle.TripReprice.Plan p = e == null ? null : MyTripService.get().repricePlan(e.atMs, e.pricePerL);
+            final boolean undo = MyTripService.get().canUndoReprice();
+            host.runOnUiThread(() -> {
+                String t = p == null ? null : repriceText(p.size(), p.costBefore, p.costAfter, armed);
+                repriceBtn.setVisibility(t == null ? View.GONE : View.VISIBLE);
+                if (t != null) repriceBtn.setText(t);
+                repriceUndoBtn.setVisibility(undo ? View.VISIBLE : View.GONE);
+            });
+        }, "trip-reprice-read").start();
+    }
+
+    /** Primeiro toque arma por 5 s; o segundo corrige. */
+    private void onReprice() {
+        final FuelLog.Entry e = lastPricedFueling();
+        if (e == null || repriceBusy) return;
+        if (!repriceArmed) {
+            repriceArmed = true;
+            refreshReprice();
+            repriceBtn.postDelayed(() -> { if (repriceArmed) { repriceArmed = false; refreshReprice(); } }, 5000);
+            return;
+        }
+        repriceArmed = false;
+        runReprice(() -> MyTripService.get().applyReprice(host.getApplicationContext(), e.atMs, e.pricePerL));
+    }
+
+    private void runReprice(final java.util.concurrent.Callable<String> job) {
+        if (repriceBusy) return;
+        repriceBusy = true;
+        new Thread(() -> {
+            String m;
+            try { m = job.call(); } catch (Exception ex) { m = "Falha ao corrigir: " + ex.getClass().getSimpleName(); }
+            final String msg = m;
+            host.runOnUiThread(() -> {
+                repriceBusy = false;
+                Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+                refreshReprice();
+            });
+        }, "trip-reprice").start();
     }
 
     /** Botão que volta ao preço do último abastecimento; null (escondido) sem preço digitado por cima ou sem abastecimento com preço. */

@@ -1,7 +1,8 @@
 ## 2026-12-21 tarde — vc109 em preparo, offline (LER PRIMEIRO)
 - Fila aprovada no topo do `TASKS.md`. Feito: preço do combustível (código e testes) e checagem do tanque (60 L, mantido). Próximo: F18, telas montadas.
 - Logger da central parado; PC não foi desligado (o Bruno cancelou).
-- Depois de instalar a vc109: Ajustes › Viagens › "Usar o preço do último abastecimento".
+- Depois de instalar a vc109, com o carro parado, em Ajustes › Viagens: primeiro "Corrigir o custo de N viagens…" (2 toques), depois "Usar o preço do último abastecimento".
+- Os botões novos ainda não foram vistos em tela: conferir no emulador antes de entregar a vc109.
 
 ## 2026-12-21 12:40 — Visita 2 em andamento, vc108 TESTE INSTALADO (LER PRIMEIRO)
 - Central em **10.90.252.34:5555** (o hotspot mudou de faixa). ROM 1.0.0-native, app **vc108 `1.1.0-onda2-teste`** em /data. Backups: `backups/app_20261221_pre_vc107/` e `backups/app_20261221_pre_vc108/`.

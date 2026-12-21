@@ -290,6 +290,41 @@ public final class MyTripService {
         if (pricePerL != null && pricePerL >= 0.5 && pricePerL <= 30) setUserPrice(0);
     }
 
+    // ---- correção do custo de viagens encerradas (TripReprice). Tudo aqui lê/grava o banco: chamar fora da thread principal.
+
+    public TripReprice.Plan repricePlan(long sinceMs, double newPrice) {
+        TripRepository r = repo;
+        return TripReprice.plan(r == null ? new java.util.ArrayList<MyTrip>() : r.listClosed(), sinceMs, newPrice);
+    }
+
+    public synchronized boolean canUndoReprice() { return prefs != null && !prefs.getString(TripReprice.KEY_UNDO, "").isEmpty(); }
+
+    private synchronized void putUndo(String v) { if (prefs != null) prefs.putString(TripReprice.KEY_UNDO, v); }
+
+    private synchronized String undoText() { return prefs == null ? "" : prefs.getString(TripReprice.KEY_UNDO, ""); }
+
+    /** Cópia do banco, registro para desfazer e só então a correção. Sem cópia confirmada nada muda. @return texto para a tela. */
+    public String applyReprice(Context c, long sinceMs, double newPrice) {
+        TripRepository r = repo;
+        if (r == null) return "Viagens indisponíveis. Nada foi alterado.";
+        TripReprice.Plan p = repricePlan(sinceMs, newPrice);
+        if (p.size() == 0) return "Nenhuma viagem para corrigir.";
+        if (!(";" + backupForUpdate(c, 8000) + ";").contains(";trip_backup=ok;")) return "Cópia de segurança falhou. Nada foi alterado.";
+        putUndo(TripReprice.encodeUndo(p, newPrice));
+        int ok = TripReprice.commitAll(r, p.after);
+        if (ok == 0) putUndo("");
+        return ok == p.size() ? "Custo corrigido em " + ok + " viagem(ns)." : "Corrigidas " + ok + " de " + p.size() + ". Tente de novo.";
+    }
+
+    public String undoReprice() {
+        TripRepository r = repo;
+        if (r == null) return "Viagens indisponíveis. Nada foi alterado.";
+        List<MyTrip> back = TripReprice.planUndo(undoText(), r);
+        int ok = TripReprice.commitAll(r, back);
+        if (ok == back.size()) putUndo("");
+        return ok == back.size() ? "Custo anterior de volta em " + ok + " viagem(ns)." : "Desfeitas " + ok + " de " + back.size() + ". Tente de novo.";
+    }
+
     /** Testes: troca o armazenamento; devolve o anterior para restaurar. */
     synchronized KeyValueStore.Writable swapPrefs(KeyValueStore.Writable p) {
         KeyValueStore.Writable old = prefs;
