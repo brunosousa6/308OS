@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-21 18:5x — Fim da sessão (PC desligado a pedido)
+- Central offline no adb desde ~18:45; logger encerrado. Ajustes › Viagens visto na vc109 (seletor, aviso, botões). Achados: formulário vinha em Gasolina com o tanque em Etanol (corrigido em c3d37bb, sem APK); botão sem texto na área de lançamentos (a investigar).
+- Testes: JVM completa exit 0; Python 1159, única falha era a BASE congelada (movida em f14646b); lint exit 0.
+- F18 (alívio do onShow) interrompido no ramo `wip/f18-onshow`.
+
 ### 2026-12-21 noite — Visita 2B: vc109 TESTE instalada com o carro andando
 - Central em `10.90.252.34:5555`. Pasta `diagnostics/drive_20261221_1808/`, com logger, `app_inicio.tar` e `app_pre_vc109.tar` (md5 central = PC).
 - 6d: `whitelist_packagename=null`, limite 1, kill 1; `BackgroundManager.ini` lido, nada alterado.

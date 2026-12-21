@@ -1,3 +1,10 @@
+## 2026-12-21 18:5x — PC desligado a pedido do Bruno (LER PRIMEIRO)
+- A central caiu do adb (offline) por volta de 18:45; logger encerrado. Último log: `diagnostics/drive_20261221_1808/logcat/`.
+- Na central: **vc109 TESTE**. Em `main` depois da vc109 (ainda sem APK): c3d37bb, formulário com o combustível do tanque.
+- F18, alívio do `onShow`/desenho: **interrompido**, no ramo `wip/f18-onshow` (não compilado, não testado). Revisar, testar e levar ao main.
+- Vistos na central (Ajustes › Viagens, `f18/viagens_*.png`): seletor de combustível, aviso de conta que não fecha, botão do 13/12, "Usar o preço do último abastecimento (R$ 4,79)". Há um botão **sem texto** na lista de lançamentos/calibração: investigar (`viagens_3.png`).
+- Pendente: pergunta do C37 (pedir 1–2 blocos depois do FF?), retestar o 3B parado, botões de Ajustes › Viagens com o Bruno.
+
 ## 2026-12-21 noite — Visita 2B, vc109 TESTE INSTALADO (LER PRIMEIRO)
 - Central em `10.90.252.34:5555`, app **vc109 `1.1.0-onda2-teste`**. Pasta `diagnostics/drive_20261221_1808/`; o logger roda em segundo plano nesta sessão. Backups `app_inicio.tar` e `app_pre_vc109.tar`.
 - Bruno autorizou adb, instalar, manipular a tela e medir com o carro andando (21/12). Ajustes e o botão da Trip são recusados pelo app em movimento: não burlar.
