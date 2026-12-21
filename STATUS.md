@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-18 · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · na central segue **1.0.0-rc1 vc103** (embutido na ROM 1.0) · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-21 · visita 2 em andamento · na central: **vc107 TESTE** sobre a ROM 1.0 · F18 segue REPROVADO · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,21 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-21 12:25 — Visita 2: vc107 TESTE instalado e F18 andando
+- Instalado com o carro em movimento, por autorização expressa do Bruno. Script 14: exit 0, 105 → 107. Um processo `br.os308.shell` + `:aa`. **[K2001N]**
+- Backup antes: `backups/app_20261221_pre_vc107/app_bkp.tar`, md5 `910cc3c8…` igual central/PC; `mytrips.db` íntegro (88 viagens, 346 segmentos).
+- O Android Auto estava ativo e foi encerrado para a instalação; reconectou sozinho (handshake 12:21:08). OBD `ok` às 12:21:02, com duas passagens curtas por `partial` (~8 s cada).
+- F18 andando, Início 30 s: 205 quadros, 32 janky, p50 8 / p90 18 / p99 **30 ms** — dentro do limite.
+- F18 andando, 20 trocas terminando na Mídia: 707 quadros, 89 janky, p50 8 / p90 20 / p95 32 / p99 **81 ms** — **REPROVADO** (limite 32). Terminou opaca na Mídia; 0 "layouts durante a animacao" nas últimas 8.000 linhas. 20 toques em 36 s, por `input tap`, com AA conectado e minimizado; não comparável direto aos 61 ms de 18/12.
+- Nenhum FATAL/ANR novo no log.
+
+### 2026-12-21 12:18 — Visita 2: central conectada, só coleta passiva
+- Conexão em 10.90.252.34:5555 (o hotspot mudou de faixa; o IP antigo não respondeu). Modelo `t3-k2001-nwd`, API 25, root. **[K2001N]**
+- Lido: ROM `7.1-1.0.0-native`, app vc105 `1.1.0-onda2-lab` em /data (vc103 em /system), processos `br.os308.shell` e `:aa`, CanAllInOne 26.10.30A, /data com 34% de uso, 3 dias ligada.
+- Retrato `inicio` (72.072 linhas) e logger contínuo em `diagnostics/drive_20261221_1218/`. OBD `ok` às 12:10:42. Três SIGSEGV de `spp_socket_thre` no buffer são de 17/12; nenhum FATAL/ANR mais novo nele.
+- vc107 ainda não instalado neste ponto. Ensaio `-DryRun` do TESTE: exit 0, só checagens locais. SHA-256 dos dois APKs conferidos no PC.
+- Desvio: a leitura de versão, processos e tela foi por `adb` direto, fora da guarda (só leitura).
 
 ### 2026-12-19 — Rodada autônoma 1.1.0 REV02
 - **Rodada autônoma concluída.** Placar do backlog REV02 (47 cards): FEITO_TESTE 36 · FEITO_CAMPO 1 (C30) · BLOQUEADO 4 (C44, C26, C37, C43) · A_FAZER do Bruno 6 (C01, C02, C05, C10, C28 e campo). Nesta rodada: C46 item 2, C44(b), C21, C22, C23, C11–C17, C38, C41, C27, C26 (plano).
