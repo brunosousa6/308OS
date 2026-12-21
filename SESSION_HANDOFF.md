@@ -1,3 +1,8 @@
+## 2026-12-21 tarde — vc109 em preparo, offline (LER PRIMEIRO)
+- Fila aprovada no topo do `TASKS.md`. Feito: preço do combustível (código e testes) e checagem do tanque (60 L, mantido). Próximo: F18, telas montadas.
+- Logger da central parado; PC não foi desligado (o Bruno cancelou).
+- Depois de instalar a vc109: Ajustes › Viagens › "Usar o preço do último abastecimento".
+
 ## 2026-12-21 12:40 — Visita 2 em andamento, vc108 TESTE INSTALADO (LER PRIMEIRO)
 - Central em **10.90.252.34:5555** (o hotspot mudou de faixa). ROM 1.0.0-native, app **vc108 `1.1.0-onda2-teste`** em /data. Backups: `backups/app_20261221_pre_vc107/` e `backups/app_20261221_pre_vc108/`.
 - Bruno autorizou instalar, manipular a tela e medir com ele dirigindo (21/12). Ajustes e o botão da Trip são recusados pelo app em movimento: não burlar.

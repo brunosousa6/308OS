@@ -27,4 +27,11 @@ public class SettingsPriceTest {
         assertEquals(0.5, SettingsScreen.adjustedPrice(0.5, -0.10), 1e-9);
         assertEquals(30.0, SettingsScreen.adjustedPrice(30.0, 0.10), 1e-9);
     }
+
+    @Test
+    public void botaoDoAbastecimentoSoQuandoHaPrecoDigitadoPorCima() {
+        assertNull(SettingsScreen.useFuelPriceText(null, 6.65));
+        assertNull(SettingsScreen.useFuelPriceText(4.7899, 0));
+        assertTrue(SettingsScreen.useFuelPriceText(4.7899, 6.65).contains("4,79"));
+    }
 }

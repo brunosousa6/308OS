@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-21 tarde — Offline: preço do combustível corrigido no código; tanque conferido
+- Relato do Bruno: abasteceu, informou o preço e trocou o combustível, e o custo seguiu com o preço antigo. **Confirmado** no backup de hoje: abastecimento de 19/12 08:20 com 47,28 L a R$ 4,7899, e `mytrip_price_l` = 6,65.
+- Causa: `MyTripService.tripPrice` dava sempre preferência ao preço digitado, mesmo com abastecimento mais novo. O 6,65 já era usado em 30 viagens antes do abastecimento.
+- Efeito: 9 viagens desde então, 6,50 L, somam R$ 43,20; a R$ 4,7899 seriam cerca de R$ 31,11. O combustível do cálculo está certo (etanol 100%); só o preço ficou velho.
+- Correção: lançamento com preço apaga o digitado antes; ajuste manual posterior volta a valer. Botão novo em Ajustes › Viagens para voltar ao preço do abastecimento. **Não instalado**; entra na vc109.
+- O valor 6,65 já gravado na central não se corrige sozinho: usar o botão após instalar.
+- Tanque: o perfil usa 60 L. Fontes públicas (ficha do 308 Active 1.6 2015 e do Active 2015 argentino) dão 60 L; os 53 L encontrados são de versões europeias diesel e 1.2. **Provável**, sem o manual oficial. Mantido.
+- Testes: `testEvalDebugUnitTest` 3004, 0 falhas (2 novos nesta correção).
+
 ### 2026-12-21 12:40 — Visita 2: vc108 TESTE instalado; causa dos quadros lentos delimitada
 - **vc108** `1.1.0-onda2-teste` (`backups/apk/108_launcher_TESTE_fae59c6249e1.apk`) instalado andando, por autorização do Bruno: exit 0, 107 → 108. Backup `backups/app_20261221_pre_vc108/`, md5 `bba49fac…` igual. AA e OBD voltaram sozinhos.
 - Mudança: a pílula do dock salta em vez de deslizar quando a troca é direta (AA ativo, quadro lento) ou o carro está andando (`Motion.setCalm`).

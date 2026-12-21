@@ -282,6 +282,21 @@ public final class MyTripService {
         if (prefs != null) prefs.putString(KEY_PRICE, p >= 0.5 && p <= 30 ? String.format(Locale.US, "%.2f", p) : "");
     }
 
+    /**
+     * Abastecimento lançado: com preço válido, ele passa a valer no lugar do preço digitado antes (o mais novo vence; um ajuste
+     * manual posterior volta a valer). Sem preço no lançamento, nada muda.
+     */
+    public synchronized void onFueling(Double pricePerL) {
+        if (pricePerL != null && pricePerL >= 0.5 && pricePerL <= 30) setUserPrice(0);
+    }
+
+    /** Testes: troca o armazenamento; devolve o anterior para restaurar. */
+    synchronized KeyValueStore.Writable swapPrefs(KeyValueStore.Writable p) {
+        KeyValueStore.Writable old = prefs;
+        prefs = p;
+        return old;
+    }
+
     private static double parse(String s) {
         try {
             return s == null || s.isEmpty() ? 0 : Double.parseDouble(s);

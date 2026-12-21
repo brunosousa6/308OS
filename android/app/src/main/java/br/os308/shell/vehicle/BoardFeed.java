@@ -143,7 +143,7 @@ public final class BoardFeed {
     }
 
     /** Preço por litro do último abastecimento COM preço; null = nenhum (custo da viagem fica "—"). */
-    Double lastPricePerL() {
+    public Double lastPricePerL() {
         if (fuelLog == null) return null;
         java.util.List<FuelLog.Entry> es = fuelLog.entries();
         for (int i = es.size() - 1; i >= 0; i--) if (es.get(i).pricePerL != null) return es.get(i).pricePerL;
@@ -200,6 +200,7 @@ public final class BoardFeed {
                 m.fuelBaseL(), m.km()), simulatedSource);
         if (r == FuelLog.AddResult.OK) {   // C36: um toque lança o registro E o nível ("Enchi" / "Coloquei X litros")
             if (full) tank.filled(); else tank.added(liters);
+            MyTripService.get().onFueling(pricePerL);   // o preço do lançamento vale no custo daqui em diante
             saveTrip();
         }
         return r;

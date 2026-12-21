@@ -47,7 +47,7 @@ public final class SettingsScreen extends Screen {
     private LinearLayout soundCategory;
     private String selectedCategory = "appearance";
     private TextView[] categoryButtons;
-    private TextView tripPriceText, tripIdleText;
+    private TextView tripPriceText, tripPriceFromFuel, tripIdleText;
 
     private AskPanel askPanel;
 
@@ -418,6 +418,8 @@ public final class SettingsScreen extends Screen {
         tripPriceText = ui.label("");
         right.addView(tripPriceText, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(priceRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        tripPriceFromFuel = ui.button("", false, v -> { MyTripService.get().setUserPrice(0); updateTripSettings(); });
+        right.addView(tripPriceFromFuel, ui.margins(ui.matchW(), 0, 0, 0, 8));
         LinearLayout idleRow = ui.row();
         idleRow.addView(ui.text("Fim sem ignição", 17, ui.p.text, true), Ui.weight(1));
         idleRow.addView(ui.button("−", false, v -> adjustIdleMinutes(-1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 4, 0));
@@ -431,10 +433,11 @@ public final class SettingsScreen extends Screen {
     private void updateTripSettings() {
         if (tripPriceText == null || tripIdleText == null) return;
         MyTripService svc = MyTripService.get();
-        java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
-        Double last = null;
-        for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
+        Double last = BoardFeed.get().lastPricePerL();
         tripPriceText.setText(priceStatusText(svc.tripPrice(last), svc.userPrice() > 0));
+        String use = useFuelPriceText(last, svc.userPrice());
+        tripPriceFromFuel.setVisibility(use == null ? View.GONE : View.VISIBLE);
+        if (use != null) tripPriceFromFuel.setText(use);
         tripIdleText.setText("Encerra após " + svc.idleMinutes() + " min sem ignição");
     }
 
@@ -442,6 +445,12 @@ public final class SettingsScreen extends Screen {
     static String priceStatusText(Double tripPrice, boolean userDefined) {
         if (tripPrice == null) return "Sem preço cadastrado · custos indisponíveis. Toque em + ou − para informar o valor.";
         return "R$ " + BoardModel.formatDec(tripPrice, 2) + (userDefined ? " · personalizado" : " · último abastecimento");
+    }
+
+    /** Botão que volta ao preço do último abastecimento; null (escondido) sem preço digitado por cima ou sem abastecimento com preço. */
+    static String useFuelPriceText(Double lastFuelPrice, double userPrice) {
+        if (lastFuelPrice == null || userPrice <= 0) return null;
+        return "Usar o preço do último abastecimento (R$ " + BoardModel.formatDec(lastFuelPrice, 2) + ")";
     }
 
     /** Novo preço a partir da base vigente ± delta (limites 0,50–30); null quando não há base (pedir o valor ao usuário). */
@@ -453,10 +462,7 @@ public final class SettingsScreen extends Screen {
 
     private void adjustTripPrice(double delta) {
         MyTripService svc = MyTripService.get();
-        java.util.List<FuelLog.Entry> entries = BoardFeed.get().fuelLog().entries();
-        Double last = null;
-        for (int i = entries.size() - 1; i >= 0; i--) if (entries.get(i).pricePerL != null) { last = entries.get(i).pricePerL; break; }
-        Double value = adjustedPrice(svc.tripPrice(last), delta);
+        Double value = adjustedPrice(svc.tripPrice(BoardFeed.get().lastPricePerL()), delta);
         if (value == null) { askTripPrice(); return; }
         svc.setUserPrice(value);
         updateTripSettings();
@@ -693,7 +699,7 @@ public final class SettingsScreen extends Screen {
         right.addView(ui.button("Registrar abastecimento", true, v -> registerFueling()), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Desfazer último lançamento", false, v -> {
             FuelLog log = BoardFeed.get().fuelLog();
-            if (log != null && log.removeLast()) refreshFuelSummary();
+            if (log != null && log.removeLast()) { refreshFuelSummary(); updateTripSettings(); }
         }), ui.margins(ui.matchW(), 0, 8, 0, 0));
         fuelSummary = ui.label("");
         right.addView(fuelSummary, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -735,6 +741,7 @@ public final class SettingsScreen extends Screen {
             fuelOdo.setText("");
             fuelPrice.setText("");
             refreshFuelSummary();
+            updateTripSettings();
         }
     }
 

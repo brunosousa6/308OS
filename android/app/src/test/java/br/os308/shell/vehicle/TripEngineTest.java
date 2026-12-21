@@ -353,6 +353,34 @@ public class TripEngineTest {
         assertEquals("a tela de Configurações segue com a assinatura e o padrão antigo", MyTripService.DEFAULT_PRICE, s.pricePerL(null), 0);
     }
 
+    /** Campo 2026-12-21: preço digitado 6,65 seguia valendo depois de abastecer a 4,7899. */
+    @Test
+    public void abastecimentoNovoSubstituiPrecoDigitadoAntes() {
+        final java.util.Map<String, String> m = new java.util.HashMap<>();
+        br.os308.shell.core.KeyValueStore.Writable st = new br.os308.shell.core.KeyValueStore.Writable() {
+            @Override public String getString(String k, String d) { return m.containsKey(k) ? m.get(k) : d; }
+            @Override public int getInt(String k, int d) { return d; }
+            @Override public boolean getBool(String k, boolean d) { return d; }
+            @Override public void putString(String k, String v) { m.put(k, v); }
+            @Override public void putInt(String k, int v) { }
+            @Override public void putBool(String k, boolean v) { }
+        };
+        MyTripService s = MyTripService.get();
+        br.os308.shell.core.KeyValueStore.Writable old = s.swapPrefs(st);
+        try {
+            s.setUserPrice(6.65);
+            s.onFueling(null);
+            assertEquals("lançamento sem preço não muda nada", 6.65, s.tripPrice(6.69), 0);
+            s.onFueling(4.7899);
+            assertEquals(4.7899, s.tripPrice(4.7899), 0);
+            assertEquals("abastecimento", s.tripPriceSource(4.7899));
+            s.setUserPrice(5.00);
+            assertEquals("ajuste manual posterior vence", 5.00, s.tripPrice(4.7899), 0);
+        } finally {
+            s.swapPrefs(old);
+        }
+    }
+
     @Test
     public void trocaDePrecoNoMeioReprecificaSoOQueFoiConsumidoDepois() {
         Rig r = new Rig();

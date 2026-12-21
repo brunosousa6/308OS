@@ -1,5 +1,18 @@
 # TASKS — backlog do 308 OS
 
+## AGORA (2026-12-21) — vc109, trabalho offline aprovado pelo Bruno
+Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
+- [x] Preço do combustível: o abastecimento novo passa a valer no lugar do preço digitado antes; botão "Usar o preço do último abastecimento" em Ajustes › Viagens.
+- [x] Tanque: 60 L conferido em fontes públicas; sem mudança.
+- [ ] F18: manter as telas montadas e alternar a visibilidade; conferir no emulador. Aceite só no carro (p99 ≤ 32 ms).
+- [ ] Início: texto cortado "Aberturas: sem dad…".
+- [ ] Tela Carro: descobrir por que redesenha ~43 vezes por segundo sem toque.
+- [ ] OBD: duas passagens por `partial` logo após cada início (log de 21/12).
+- [ ] Velocidade: OBD atrasado em relação ao CAN na freada (12:42:46, CAN 16 e OBD 26 km/h). Propor a fonte; trocar só depois de validar no carro.
+- [ ] Formulário de abastecimento: mostrar e gravar o combustível (o lançamento de 19/12 saiu como gasolina).
+- [ ] Gerar a vc109 em TESTE e NORMAL.
+- [ ] Decisão do Bruno: corrigir ou não o custo das 9 viagens calculadas a R$ 6,65 desde 19/12.
+
 ## Release 1.0.0 (REV02 + REV03 corretivo)
 
 Backlog de fechamento: [docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv](docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv).
