@@ -253,7 +253,7 @@ public final class CanBoxScreen extends Screen {
         if (host.prefs().tripQueryEnabled()) {   // C41: só alimenta as pré-condições com a chave ligada
             br.os308.shell.vehicle.CallMonitor.start(host.getApplicationContext());   // só leitura; idempotente (estado de chamada)
             TripQueryAction a = tripAction();
-            a.observe(s);
+            a.observe(s, VehicleApi.get().lastObd());
             a.observeBinder(VehicleApi.get().nwdCanBinder() != null);
         }
         refresh();

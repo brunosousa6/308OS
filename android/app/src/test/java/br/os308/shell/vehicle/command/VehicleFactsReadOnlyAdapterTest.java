@@ -41,6 +41,21 @@ public class VehicleFactsReadOnlyAdapterTest {
         assertEquals(Tri.UNKNOWN, a.reverseGear());
     }
 
+    @Test public void obdEmParaleloDecideParadoQuandoCanVencido() {
+        VehicleSnapshot can = real();
+        can.stale.add("speed_kmh");
+        VehicleSnapshot obd = real();
+        obd.signals.put("speed_kmh", speed(0f, SignalBank.State.LIVE, 100, 3000));
+        a.observe(can, obd);
+        assertEquals(Tri.TRUE, a.stationary());
+        obd.simulated = true;
+        assertEquals(Tri.UNKNOWN, a.stationary());
+        obd.simulated = false;
+        can.stale.clear();
+        can.carSignals.put("speed_kmh", speed(20f, SignalBank.State.LIVE, 100, 3000));
+        assertEquals("fontes que discordam", Tri.UNKNOWN, a.stationary());
+    }
+
     @Test public void semSnapshotTudoDesconhecido() {
         assertAllCarFactsUnknown();
         assertEquals(Tri.UNKNOWN, a.simulatedMode());

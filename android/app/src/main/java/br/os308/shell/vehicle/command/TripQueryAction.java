@@ -124,6 +124,9 @@ public final class TripQueryAction {
     /** Alimenta as pré-condições (carro parado, ré, ACC) com o snapshot que a tela já recebe. */
     public void observe(VehicleSnapshot s) { facts.observe(s); }
 
+    /** Idem, com o OBD-II lido em paralelo (velocidade para "carro parado" quando a fonte ativa é o CAN). */
+    public void observe(VehicleSnapshot s, VehicleSnapshot obd) { facts.observe(s, obd); }
+
     /** Informa se o Binder do CanService está vivo (caixa presente). */
     public void observeBinder(boolean connected) { facts.observeBinder(connected); }
 

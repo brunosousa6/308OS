@@ -22,6 +22,8 @@ public final class VehicleSnapshot {
     public Boolean reverse, parkingBrake;
     /** Ignição/ACC; só preenchido por provedores que o conhecem (Digital Twin). */
     public Boolean accOn;
+    /** Último ACC do CAN com o vínculo vivo (estado por evento, pode ser antigo); só as pré-condições do C41 leem. */
+    public Boolean accHeld;
     public Integer dtcCount;
     /** OBD-II completo (2026-12-01; só provedor OBD com adaptador real; null = não lido/não suportado). */
     public Float mapKpa, timingAdvanceDeg, fuelTrimShortPct, fuelTrimLongPct, engineRuntimeS, milDistanceKm,

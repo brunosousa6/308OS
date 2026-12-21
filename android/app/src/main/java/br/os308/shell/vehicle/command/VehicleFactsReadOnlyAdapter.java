@@ -26,7 +26,7 @@ public final class VehicleFactsReadOnlyAdapter implements VehicleFacts {
     private static final String SPEED = "speed_kmh";
 
     private final MonoClock clock;
-    private VehicleSnapshot snap;
+    private VehicleSnapshot snap, obdSnap;
     private long snapAtMs;
     private Boolean binder, phone;
     private long binderAtMs, phoneAtMs;
@@ -34,8 +34,12 @@ public final class VehicleFactsReadOnlyAdapter implements VehicleFacts {
     public VehicleFactsReadOnlyAdapter(MonoClock clock) { this.clock = clock; }
 
     /** Guarda o último snapshot e o instante (monotônico) em que o app o recebeu. */
-    public synchronized void observe(VehicleSnapshot s) {
+    public synchronized void observe(VehicleSnapshot s) { observe(s, null); }
+
+    /** Idem, com o snapshot do OBD-II lido em paralelo (usado só para a velocidade em {@link #stationary()}). */
+    public synchronized void observe(VehicleSnapshot s, VehicleSnapshot obd) {
         snap = s;
+        obdSnap = obd;
         snapAtMs = clock.nowMs();
     }
 
@@ -117,7 +121,9 @@ public final class VehicleFactsReadOnlyAdapter implements VehicleFacts {
 
     @Override public synchronized Tri accOnFresh() {
         VehicleSnapshot s = realFresh();
-        if (s == null || s.accOn == null || absent(s, "acc_on")) return Tri.UNKNOWN;
+        if (s == null) return Tri.UNKNOWN;
+        if (s.accHeld != null) return s.accHeld ? Tri.TRUE : Tri.FALSE;   // estado por evento, fonte viva
+        if (s.accOn == null || absent(s, "acc_on")) return Tri.UNKNOWN;
         if (!evidenceOk(s, "acc_on", ACC_MAX_AGE_MS)) return Tri.UNKNOWN;
         return s.accOn ? Tri.TRUE : Tri.FALSE;
     }
@@ -125,9 +131,15 @@ public final class VehicleFactsReadOnlyAdapter implements VehicleFacts {
     /** Parado só com velocidade LIVE e dentro do limite do próprio sinal; fontes LIVE que discordam = UNKNOWN. */
     @Override public synchronized Tri stationary() {
         VehicleSnapshot s = realFresh();
-        if (s == null || absent(s, SPEED)) return Tri.UNKNOWN;
-        Tri can = speedOf(s.carSignals.get(SPEED));
-        Tri obd = speedOf(s.signals.get(SPEED));
+        if (s == null) return Tri.UNKNOWN;
+        Tri can = Tri.UNKNOWN, obd = Tri.UNKNOWN;
+        if (!absent(s, SPEED)) {
+            can = speedOf(s.carSignals.get(SPEED));
+            obd = speedOf(s.signals.get(SPEED));
+        }
+        // fonte ativa = CAN: o OBD vem à parte; parado, a velocidade do CAN vence em 3 s porque só muda por evento
+        VehicleSnapshot o = obdSnap;
+        if (obd == Tri.UNKNOWN && o != null && !o.simulated && !absent(o, SPEED)) obd = speedOf(o.signals.get(SPEED));
         if (can == Tri.UNKNOWN) return obd;
         if (obd == Tri.UNKNOWN || obd == can) return can;
         return Tri.UNKNOWN;

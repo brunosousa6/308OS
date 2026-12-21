@@ -20,6 +20,32 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 /** Provedor nwd_can: honestidade (ausente/falha/sem dado/desatualizado/indisponível), nunca simulado, nunca inventa. */
 public class NwdCanProviderTest {
 
+    @Test
+    public void accMantidoEnquantoVinculoVivoMesmoSemQuadroNovo() {
+        FakeLink l = new FakeLink();
+        NwdCanProvider p = active(l);
+        l.sink.onCarInfo(frame(1000));
+        long t = 1000 + 5 * 60_000L;                         // 5 min sem nenhum quadro (carro parado)
+        VehicleSnapshot s = p.read(t, t);
+        assertEquals(Boolean.TRUE, s.accHeld);
+        assertNull("viagem e telas seguem vendo ACC vencido", s.accOn);
+        assertTrue(s.stale.contains("acc_on"));
+        assertTrue("o resto segue vencido", s.stale.contains("rpm"));
+        br.os308.shell.vehicle.command.VehicleFactsReadOnlyAdapter a =
+                new br.os308.shell.vehicle.command.VehicleFactsReadOnlyAdapter(new MonoClock() {
+                    @Override public long nowMs() { return 0; }
+                });
+        a.observe(s);
+        assertEquals(br.os308.shell.vehicle.command.Tri.TRUE, a.accOnFresh());
+        s.simulated = true;
+        assertEquals(br.os308.shell.vehicle.command.Tri.UNKNOWN, a.accOnFresh());
+        l.st = NwdCanLink.State.DISCONNECTED;                // fonte morta
+        s = p.read(t + 1, t + 1);
+        assertNull(s.accHeld);
+        a.observe(s);
+        assertEquals(br.os308.shell.vehicle.command.Tri.UNKNOWN, a.accOnFresh());
+    }
+
     static final class FakeLink implements NwdCanLink {
         boolean present = true;
         State st = State.IDLE;

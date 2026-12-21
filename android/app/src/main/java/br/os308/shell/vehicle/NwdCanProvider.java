@@ -280,6 +280,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
             speedSignal(s, monoMs);
             applyBoard(s, monoMs);
             applyEvidence(s, monoMs, true);
+            holdAcc(s, monoMs, st);
             return s;
         }
         // Valor POR CAMPO: último valor válido entre os dois objetos CarInfo alternados (NwdCarMerger), nunca só o último quadro
@@ -312,6 +313,7 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
         if (odo != null && odo > 0f) s.odometerKm = odo;
         mark(s, "odometer_km", NwdCarMerger.ODO, s.odometerKm != null);
         applyEvidence(s, monoMs, true);
+        holdAcc(s, monoMs, st);
         return s;
     }
 
@@ -470,6 +472,19 @@ public final class NwdCanProvider implements VehicleProvider, ManagedProvider, N
     }
 
     /** Sem valor atual: desatualizado se o campo já teve valor válido (agora antigo), senão indisponível (sentinela/nunca recebido). */
+    /**
+     * ACC é estado por evento: o serviço só publica na mudança, então com o carro parado pode não chegar quadro nenhum e o
+     * último valor passaria de {@link #STALE_MS} (campo 2026-12-21: C41 recusado com o motor ligado). Vale enquanto o
+     * vínculo com o serviço está CONECTADO (queda limpa o merger). Vai só em {@link VehicleSnapshot#accHeld} (pré-condição
+     * do C41): {@code accOn}, {@code stale} e a viagem continuam como antes.
+     */
+    private void holdAcc(VehicleSnapshot s, long monoMs, NwdCanLink.State st) {
+        if (st != NwdCanLink.State.CONNECTED) return;
+        NwdCarMerger.Obs o = merger.observeAt(NwdCarMerger.ACC, monoMs);
+        if (!(o.value instanceof Boolean) || o.unconfirmed) return;
+        s.accHeld = (Boolean) o.value;
+    }
+
     private void mark(VehicleSnapshot s, String id, int field, boolean has) {
         if (has) return;
         (merger.has(field) ? s.stale : s.unavailable).add(id);
