@@ -1,9 +1,10 @@
-## 2026-12-21 12:25 — Visita 2 em andamento, vc107 TESTE INSTALADO (LER PRIMEIRO)
-- Central em **10.90.252.34:5555** (o hotspot mudou de faixa). ROM 1.0.0-native, app **vc107 `1.1.0-onda2-teste`** em /data. Backup: `backups/app_20261221_pre_vc107/app_bkp.tar`.
-- Bruno autorizou, dirigindo, instalação, manipulação e medição (21/12).
-- F18 andando: Início passa (p99 30 ms); 20 trocas de aba **reprovam** (p99 81 ms). C31 não resolveu a troca com o AA conectado.
-- Logger do PC em `diagnostics/drive_20261221_1218/logcat/`; medições em `f18/gfx.txt` da mesma pasta.
-- Próximo: com o carro parado, passos 1a, 1b, F17, F21, 3B, 3, 4, 5 do `docs/field/ROTEIRO_VISITA_2.md`; investigar os quadros lentos da troca.
+## 2026-12-21 12:40 — Visita 2 em andamento, vc108 TESTE INSTALADO (LER PRIMEIRO)
+- Central em **10.90.252.34:5555** (o hotspot mudou de faixa). ROM 1.0.0-native, app **vc108 `1.1.0-onda2-teste`** em /data. Backups: `backups/app_20261221_pre_vc107/` e `backups/app_20261221_pre_vc108/`.
+- Bruno autorizou instalar, manipular a tela e medir com ele dirigindo (21/12). Ajustes e o botão da Trip são recusados pelo app em movimento: não burlar.
+- F18 segue REPROVADO: 20 trocas p99 44–48 ms no vc108 (42–81 no vc107). Causa provável: primeiro desenho da tela nova. Próxima tentativa: manter as telas presas ao conteúdo e alternar a visibilidade (cuidar de onShow/onHide e memória).
+- vc107 NORMAL não volta por cima do vc108 (versionCode menor); não há vc108 NORMAL.
+- Logger em `diagnostics/drive_20261221_1218/logcat/`; medições em `f18/gfx.txt`.
+- Falta, com o carro parado: passos 1a, 1b, F17, F21, 3B, 3, 4, 5 do `docs/field/ROTEIRO_VISITA_2.md`.
 
 ## 2026-12-19 noite — Rodada autônoma REV02 concluída (LER PRIMEIRO)
 - APKs vc107 não instalados: NORMAL `backups/apk/107_launcher_36dfae0246c2.apk`, TESTE `107_launcher_TESTE_2bf83ca18ee4.apk` (`-Pteste308=true`). Entrega `docs/field/ENTREGA_VC107.md`; roteiro `docs/field/ROTEIRO_VISITA_2.md`.

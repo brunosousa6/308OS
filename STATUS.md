@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-21 · visita 2 em andamento · na central: **vc107 TESTE** sobre a ROM 1.0 · F18 segue REPROVADO · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-21 · visita 2 em andamento · na central: **vc108 TESTE** sobre a ROM 1.0 · F18 segue REPROVADO · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-21 12:40 — Visita 2: vc108 TESTE instalado; causa dos quadros lentos delimitada
+- **vc108** `1.1.0-onda2-teste` (`backups/apk/108_launcher_TESTE_fae59c6249e1.apk`) instalado andando, por autorização do Bruno: exit 0, 107 → 108. Backup `backups/app_20261221_pre_vc108/`, md5 `bba49fac…` igual. AA e OBD voltaram sozinhos.
+- Mudança: a pílula do dock salta em vez de deslizar quando a troca é direta (AA ativo, quadro lento) ou o carro está andando (`Motion.setCalm`).
+- 20 trocas, andando, AA conectado e minimizado, p99 por rodada: vc107 **81, 42, 44 ms** · vc108 **48, 44 ms**. Janky: vc107 12,6/12,7/13,7% · vc108 10,4/6,7%. **O p99 não melhorou; F18 segue REPROVADO** (limite 32). A queda de janky tem só 2 rodadas: indício, não prova.
+- Diagnóstico por `framestats` (vc107, 69 quadros > 32 ms, médias): layout 2,6 ms · desenho 13,6 ms · GPU 15,9 ms · espera 10,1 ms. Com o AA ativo a troca já é direta, sem cruzamento; os lentos se concentram nos 2–3 primeiros quadros após o toque. **Provável**: primeiro desenho da tela nova, regravada por inteiro a cada `removeAllViews`/`addView`. Não verificado: manter as telas presas e alternar a visibilidade.
+- Telas paradas, 15 s, andando (vc107): Carro p99 25 ms (655 quadros, ~43 por segundo) · Mídia e Apps com 2–3 quadros, sem travada grave.
+- vc107: PSS 64 MB; OBD `ok` sem oscilar de 12:21:45 até pelo menos 12:33. Logo após cada início há 2 passagens por `partial`.
+- Testes: `testEvalDebugUnitTest` completo OK; Python 1159, 1 falha esperada (caminho congelado `version.properties`), corrigida ao avançar a `BASE`. PowerShell não rodou (nenhum script mudou).
 
 ### 2026-12-21 12:25 — Visita 2: vc107 TESTE instalado e F18 andando
 - Instalado com o carro em movimento, por autorização expressa do Bruno. Script 14: exit 0, 105 → 107. Um processo `br.os308.shell` + `:aa`. **[K2001N]**
