@@ -1,5 +1,7 @@
 package br.os308.shell.vehicle;
 
+import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -16,7 +18,8 @@ import br.os308.shell.fuel.BsiMeasures;
  *     CADA pedido; andando no meio = aborta;</li>
  * <li>no máximo uma leitura ao ligar e uma ao abrir a tela, por viagem ({@link #newTrip});</li>
  * <li>sempre devolve o ELM ao protocolo do motor e confere o OBD ({@link Link#restoreEngine}); se não voltar, o leitor trava;</li>
- * <li>nível pela tabela que a BSI informa; sem tabela, tamanho diferente ou valores que brigam: sem leitura (BsiMeasures).</li>
+ * <li>nível pela tabela que a BSI informa; sem tabela, tamanho diferente ou valores que brigam: sem leitura (BsiMeasures);</li>
+ * <li>a tabela vem em blocos ({@code n} = contador desde 01); qualquer bloco ruim ou falta de fim = sem tabela, nunca parcial.</li>
  * </ul>
  * NÃO VERIFICADO neste carro: endereços, formato das respostas (61 LID dados / 75 tabela), larguras do bloco C0, unidades de
  * óleo e revisão. Depende de F20/C37. Nome/número/texto nunca existem aqui; nada é registrado em log.
@@ -163,15 +166,16 @@ public final class BsiReader {
         return link.exchange(ok);
     }
 
-    /** Tamanho pedido da tabela (n). NÃO VERIFICADO: o F20/C37 confirma o valor real; dentro da faixa fechada da guarda. */
-    static final int TABLE_N = 0x40;
+    /** Teto de blocos da tabela (o mesmo da guarda e do MAX_TABLE de tools/c37_bsi_leitura.py). */
+    static final int TABLE_MAX_BLOCKS = BsiGuard.TABLE_N_MAX;
+    /** Bytes de cabeçalho em cada bloco, depois do 75 (suposto: eco da raiz C0). NÃO VERIFICADO: o log do C37 decide. */
+    static final int TABLE_BLOCK_HEADER = 1;
 
     private Reading readAll(BooleanSupplier parked) {
         byte[] id = body(send(BsiGuard.IDENT), "6180");
         if (id == null || id.length == 0) return null;
-        if (!stillParked(parked)) return null;
-        byte[] table = body(send(BsiGuard.tableRequest(TABLE_N)), "75");
-        if (table == null || table.length == 0) return null;   // sem tabela da BSI: sem leitura
+        byte[] table = readTable(parked);
+        if (table == null) return null;   // sem tabela inteira da BSI: sem leitura
         if (!stillParked(parked)) return null;
         byte[] c9 = body(send(BsiGuard.MEASURES), "61C9");
         if (!stillParked(parked)) return null;
@@ -186,6 +190,41 @@ public final class BsiReader {
             days = asInt(m.get(BsiMeasures.SERVICE_DAYS));
         }
         return new Reading(fuel, oil, c0 == null ? null : battery(BsiMeasures.indexesOf(0xC0, table), c0), km, days);
+    }
+
+    /**
+     * Pede os blocos n = 01, 02... até o bloco final (PSA-RE: "n from 01 until the answer byte 3 is FF"). O carro é
+     * conferido antes de CADA bloco. null = andou, resposta ausente/negativa, bloco sem dados, teto sem bloco final ou
+     * tabela vazia.
+     */
+    private byte[] readTable(BooleanSupplier parked) {
+        ByteArrayOutputStream table = new ByteArrayOutputStream();
+        for (int n = 1; n <= TABLE_MAX_BLOCKS; n++) {
+            if (!stillParked(parked)) return null;
+            byte[] block = body(send(BsiGuard.tableRequest(n)), "75");
+            if (block == null || block.length <= TABLE_BLOCK_HEADER) return null;
+            if (isLastBlock(block)) return table.size() == 0 ? null : table.toByteArray();
+            byte[] chunk = tableChunk(block);
+            table.write(chunk, 0, chunk.length);
+        }
+        return null;
+    }
+
+    /**
+     * Dados de um bloco da tabela ({@code block} = resposta sem o 75). O formato do bloco é NÃO VERIFICADO: aqui se supõe
+     * {@link #TABLE_BLOCK_HEADER} byte de cabeçalho e o resto como continuação da tabela. O log do carro (C37) decide.
+     */
+    static byte[] tableChunk(byte[] block) {
+        return Arrays.copyOfRange(block, TABLE_BLOCK_HEADER, block.length);
+    }
+
+    /**
+     * Bloco final: o byte 3 da resposta (contando o 75) é FF, a mesma leitura de tools/c37_bsi_leitura.py. Os dados do
+     * bloco final NÃO entram na tabela. NÃO VERIFICADO: com o cabeçalho suposto, um separador FF que caia no começo de
+     * um bloco não se distingue do fim; o último registro fica então sem FF e é recusado. O log do carro (C37) decide.
+     */
+    static boolean isLastBlock(byte[] block) {
+        return block.length > 1 && (block[1] & 0xFF) == 0xFF;
     }
 
     private boolean stillParked(BooleanSupplier parked) {

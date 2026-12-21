@@ -22,14 +22,18 @@ import br.os308.shell.vehicle.ObdGuard;
  * decodificação pela tabela. As respostas abaixo são SINTÉTICAS (montadas pela descrição pública), não captura do carro.
  */
 public class BsiReaderGuardTest {
-    private static final String TABLE_REQ = "35C000004011";
+    private static final String TABLE_REQ = "35C000000111";
+    private static final String TABLE_REQ_2 = "35C000000211";
+    private static final String LAST_BLOCK = "75C0FF";
 
     /** Enlace falso: grava o que a guarda deixou sair e devolve respostas sintéticas. */
     private static final class FakeLink implements BsiReader.Link {
         boolean cable = true, restoreOk = true, throwOnExchange;
         final List<String> sent = new ArrayList<>();
         int restores, cableChecks;
-        String ident = "6180" + "01020304", table, c9, c0;
+        String ident = "6180" + "01020304", c9, c0;
+        /** Resposta de cada bloco: blocks[0] = n 01. Sem entrada = sem resposta. */
+        String[] blocks = {};
         Runnable onExchange;
 
         @Override public boolean cablePresent() { cableChecks++; return cable; }
@@ -40,7 +44,9 @@ public class BsiReaderGuardTest {
             if (BsiGuard.IDENT.equals(r)) return ident;
             if (BsiGuard.MEASURES.equals(r)) return c9;
             if (BsiGuard.ELECTRIC.equals(r)) return c0;
-            return r.startsWith("35") ? table : null;
+            if (!r.startsWith("35")) return null;
+            int n = Integer.parseInt(r.substring(8, 10), 16);
+            return n <= blocks.length ? blocks[n - 1] : null;
         }
         @Override public boolean restoreEngine() { restores++; return restoreOk; }
     }
@@ -52,6 +58,21 @@ public class BsiReaderGuardTest {
         StringBuilder s = new StringBuilder();
         for (byte x : b) s.append(String.format(Locale.ROOT, "%02X", x & 0xFF));
         return s.toString();
+    }
+
+    private static String block(byte... data) { return "75C0" + hex(data); }
+
+    /** A tabela sintética cortada nas posições dadas, um bloco por pedaço, mais o bloco final. */
+    private static String[] split(byte[] table, int... cuts) {
+        String[] o = new String[cuts.length + 2];
+        int from = 0;
+        for (int i = 0; i <= cuts.length; i++) {
+            int to = i < cuts.length ? cuts[i] : table.length;
+            o[i] = block(Arrays.copyOfRange(table, from, to));
+            from = to;
+        }
+        o[cuts.length + 1] = LAST_BLOCK;
+        return o;
     }
 
     private static String c9(int measured, int average, int shown) {
@@ -68,7 +89,7 @@ public class BsiReaderGuardTest {
 
     private static FakeLink good() {
         FakeLink l = new FakeLink();
-        l.table = "75" + hex(TABLE);
+        l.blocks = split(TABLE);
         l.c9 = c9(3120, 3000, 3050);
         l.c0 = "61C0" + "7B";   // 12,3 V
         return l;
@@ -83,8 +104,9 @@ public class BsiReaderGuardTest {
         assertEquals("2180", BsiGuard.check("21 80"));
         assertEquals("21C9", BsiGuard.check("21 c9"));
         assertEquals("21C0", BsiGuard.check("21C0"));
-        assertEquals(TABLE_REQ, BsiGuard.check("35 C0 00 00 40 11"));
-        assertEquals(TABLE_REQ, BsiGuard.tableRequest(0x40));
+        assertEquals(TABLE_REQ, BsiGuard.check("35 C0 00 00 01 11"));
+        assertEquals(TABLE_REQ, BsiGuard.tableRequest(1));
+        assertEquals(TABLE_REQ_2, BsiGuard.tableRequest(2));
     }
 
     @Test public void todosOsServicosDeEscritaEAcionamentoSaoRecusados() {
@@ -110,16 +132,15 @@ public class BsiReaderGuardTest {
     }
 
     @Test public void formasDeTabelaForaDaListaSaoRecusadas() {
-        String[] bad = {"35C0000011", "35C00000001 1".replace(" ", ""), "35C000000011", "35C000008111", "35C000004012", "35C100004011",
-                "35C001004011", "35C000004011FF", "34C000004011", "36C000004011", "37", "3500000000", "35C00000ZZ11", "35C00000 4011\r2E0001"};
+        String[] bad = {"35C0000011", "35C00000001 1".replace(" ", ""), "35C000000011", "35C000002111", "35C000004011", "35C000008011", "35C000000112", "35C100000111",
+                "35C001000111", "35C000000111FF", "34C000000111", "36C000000111", "35B000000111", "35D000000111", "37", "3500000000", "35C00000ZZ11", "35C00000 0111\r2E0001"};
         for (String b : bad) {
             try { BsiGuard.check(b); fail("passou: " + b); } catch (ObdException.Blocked expected) { /* ok */ }
         }
-        for (int n : new int[] {0, 0x81, 0xFF, -1}) {
+        for (int n : new int[] {0, 0x21, 0x40, 0x80, 0xFF, -1}) {
             try { BsiGuard.tableRequest(n); fail("n fora da faixa passou: " + n); } catch (ObdException.Blocked expected) { /* ok */ }
         }
-        assertEquals("35C000000111", BsiGuard.tableRequest(1));
-        assertEquals("35C000008011", BsiGuard.tableRequest(0x80));
+        assertEquals("35C000002011", BsiGuard.tableRequest(0x20));
     }
 
     @Test public void comandosEncadeadosEControleSaoRecusados() {
@@ -215,8 +236,8 @@ public class BsiReaderGuardTest {
             }
         };
         r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
-        assertEquals(13 * 4, r.refusedCount());
-        for (String s : l.sent) assertTrue("saiu fora da lista: " + s, Arrays.asList("2180", TABLE_REQ, "21C9", "21C0").contains(s));
+        assertEquals(13 * 5, r.refusedCount());
+        for (String s : l.sent) assertTrue("saiu fora da lista: " + s, Arrays.asList("2180", TABLE_REQ, TABLE_REQ_2, "21C9", "21C0").contains(s));
     }
 
     @Test public void foraDeSessaoNadaSai() {
@@ -232,9 +253,9 @@ public class BsiReaderGuardTest {
         FakeLink l = good();
         BsiReader r = reader(l);
         assertEquals(BsiReader.State.DONE, r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED));
-        assertEquals(Arrays.asList("2180", TABLE_REQ, "21C9", "21C0"), l.sent);
+        assertEquals(Arrays.asList("2180", TABLE_REQ, TABLE_REQ_2, "21C9", "21C0"), l.sent);
         assertEquals(1, l.restores);
-        assertEquals(4, r.sentCount());
+        assertEquals(5, r.sentCount());
         assertEquals(0, r.refusedCount());
     }
 
@@ -243,16 +264,16 @@ public class BsiReaderGuardTest {
         BsiReader r = reader(l);
         r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
         r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
-        assertEquals(4, l.sent.size());
+        assertEquals(5, l.sent.size());
         r.attempt(BsiReader.Trigger.SCREEN_OPEN, true, PARKED);
         r.attempt(BsiReader.Trigger.SCREEN_OPEN, true, PARKED);
-        assertEquals(8, l.sent.size());
+        assertEquals(10, l.sent.size());
         assertFalse(r.canAttempt(BsiReader.Trigger.POWER_ON));
         assertFalse(r.canAttempt(BsiReader.Trigger.SCREEN_OPEN));
         r.newTrip();
         assertTrue(r.canAttempt(BsiReader.Trigger.POWER_ON));
         r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
-        assertEquals(12, l.sent.size());
+        assertEquals(15, l.sent.size());
         assertEquals(3, l.restores);
     }
 
@@ -296,12 +317,12 @@ public class BsiReaderGuardTest {
 
     @Test public void semTabelaOuTabelaCortadaNaoHaLeitura() {
         FakeLink l = good();
-        l.table = null;
+        l.blocks = new String[0];
         BsiReader r = reader(l);
         assertEquals(BsiReader.State.FAILED, r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED));
         assertNull(r.takeFreshReading());
         FakeLink l2 = good();
-        l2.table = "75" + hex(new byte[] {9, 27, 30});   // registro sem FF final
+        l2.blocks = split(new byte[] {9, 27, 30});   // registro sem FF final
         BsiReader r2 = reader(l2);
         r2.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
         assertNull(r2.reading().fuelLiters);
@@ -330,9 +351,79 @@ public class BsiReaderGuardTest {
         assertNull(r3.reading().fuelLiters);
     }
 
+    // ================= tabela em blocos =================
+
+    @Test public void registroPartidoEntreBlocosDaOMesmoResultado() {
+        FakeLink l = good();
+        l.blocks = split(TABLE, 1, 6);   // corta os registros do C0 e do C9 no meio
+        BsiReader r = reader(l);
+        assertEquals(BsiReader.State.DONE, r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED));
+        assertEquals(Arrays.asList("2180", TABLE_REQ, TABLE_REQ_2, "35C000000311", "35C000000411", "21C9", "21C0"), l.sent);
+        BsiReader.Reading x = r.reading();
+        assertEquals(30.5, x.fuelLiters, 0.001);
+        assertEquals(80, (int) x.oilLevelRaw);
+        assertEquals(12.3, x.batteryVolts, 0.001);
+        assertEquals(1500, (int) x.serviceKmRaw);
+        assertEquals(200, (int) x.serviceDaysRaw);
+    }
+
+    @Test public void fimPeloByte3ParaDePedir() {
+        FakeLink l = good();
+        l.blocks = new String[] {block(TABLE), "75C0FF0000", block(TABLE)};
+        BsiReader r = reader(l);
+        assertEquals(BsiReader.State.DONE, r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED));
+        assertEquals(Arrays.asList("2180", TABLE_REQ, TABLE_REQ_2, "21C9", "21C0"), l.sent);
+    }
+
+    /** Falha na tabela: sem leitura, nada de 21 C9 / 21 C0, ELM devolvido. */
+    private static void semTabela(String caso, int pedidos, String... blocks) {
+        FakeLink l = good();
+        l.blocks = blocks;
+        BsiReader r = reader(l);
+        assertEquals(caso, BsiReader.State.FAILED, r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED));
+        assertNull(caso, r.reading());
+        assertEquals(caso, 1 + pedidos, l.sent.size());
+        assertFalse(caso, l.sent.contains("21C9") || l.sent.contains("21C0"));
+        assertEquals(caso, 1, l.restores);
+    }
+
+    @Test public void tetoSemBlocoFinalNaoViraTabela() {
+        String[] endless = new String[0x40];
+        Arrays.fill(endless, block(TABLE));
+        semTabela("teto", 0x20, endless);
+    }
+
+    @Test public void blocoRuimNoMeioNaoViraTabelaParcial() {
+        for (String bad : new String[] {"7F3531", "7F3578", null, "", "NO DATA", "75", "75C0", "75C0Z0"}) {
+            semTabela("bloco=" + bad, 2, block(TABLE), bad, LAST_BLOCK);
+        }
+        semTabela("fim já no primeiro bloco", 1, LAST_BLOCK);
+    }
+
+    @Test public void andouEntreBlocosAbortaSemPedirMais() {
+        FakeLink l = good();
+        l.blocks = split(TABLE, 1, 6);
+        final boolean[] parked = {true};
+        l.onExchange = () -> parked[0] = !l.sent.contains(TABLE_REQ_2);   // "anda" durante o bloco 2
+        BsiReader r = reader(l);
+        assertEquals(BsiReader.State.FAILED, r.attempt(BsiReader.Trigger.POWER_ON, true, () -> parked[0]));
+        assertEquals(Arrays.asList("2180", TABLE_REQ, TABLE_REQ_2), l.sent);
+        assertEquals(1, r.abortedMovingCount());
+        assertEquals(1, l.restores);
+    }
+
+    @Test public void separadorNoComecoDeUmBlocoNaoInventaValor() {
+        FakeLink l = good();
+        l.blocks = split(TABLE, 11);   // o FF que fecha o C9 cai no byte 3 do bloco 2: tratado como fim
+        BsiReader r = reader(l);
+        r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
+        assertNull(r.reading().fuelLiters);
+        assertNull(r.reading().oilLevelRaw);
+    }
+
     @Test public void bateriaSoQuandoOC0TemSoOIndice21() {
         FakeLink l = good();
-        l.table = "75" + hex(new byte[] {0, 21, 22, (byte) 0xFF, 9, 27, 30, 43, 44, 46, 48, 65, (byte) 0xFF});   // C0 com índice sem largura verificada
+        l.blocks = split(new byte[] {0, 21, 22, (byte) 0xFF, 9, 27, 30, 43, 44, 46, 48, 65, (byte) 0xFF});   // C0 com índice sem largura verificada
         BsiReader r = reader(l);
         r.attempt(BsiReader.Trigger.POWER_ON, true, PARKED);
         assertNull(r.reading().batteryVolts);

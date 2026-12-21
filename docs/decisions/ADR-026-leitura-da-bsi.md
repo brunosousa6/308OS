@@ -11,7 +11,7 @@ Estado: **proposta** (D5) · 2026-12-17
 | Pedido | O que é | Situação |
 |---|---|---|
 | `21 80` | Identificação da BSI | Documentado |
-| `35 C0 00 00 n 11` | Tabela que diz a posição de cada valor | Documentado; serviço novo no projeto |
+| `35 C0 00 00 n 11` | Tabela que diz a posição de cada valor. n = contador de 01 até o byte 3 da resposta ser FF (PSA-RE 67f7581); formato do bloco NÃO VERIFICADO | Documentado; serviço novo no projeto |
 | `21 C9` | Medidas: tanque, óleo, água, revisão | Documentado |
 | `21 C0` | Estado elétrico, com tensão da bateria | Documentado |
 
