@@ -36,6 +36,7 @@ public final class SettingsScreen extends Screen {
     private EditText home, work;
     private EditText fuelLiters, fuelOdo, fuelPrice;
     private boolean fuelFull = true;
+    private br.os308.shell.widget.FuelPicker fuelPick;
     private TextView fuelTitle, fuelSummary, backupInfo, applyVe;
     private TextView moving;
     private LinearLayout sourceBox, btBox;
@@ -764,6 +765,11 @@ public final class SettingsScreen extends Screen {
             ui.setPrimary(full, fuelFull);
         });
         right.addView(full, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        FuelLog saved = BoardFeed.get().fuelLog();
+        fuelPick = new br.os308.shell.widget.FuelPicker(ui, br.os308.shell.vehicle.FuelChoice.forEntry(
+                saved == null ? null : saved.entries(), host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.fuelGasoline())));
+        right.addView(ui.label("Combustível abastecido"), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(fuelPick.view, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(ui.button("Registrar abastecimento", true, v -> registerFueling()), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(ui.button("Desfazer último lançamento", false, v -> {
             FuelLog log = BoardFeed.get().fuelLog();
@@ -795,7 +801,7 @@ public final class SettingsScreen extends Screen {
             return;
         }
         boolean sim = VehicleApi.get().active().isSimulated();   // fonte simulada ativa: nunca vira histórico real
-        FuelLog.AddResult r = BoardFeed.get().recordFueling(l, o, fuelFull, pr, host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.fuelGasoline()),
+        FuelLog.AddResult r = BoardFeed.get().recordFueling(l, o, fuelFull, pr, fuelPick.pct(),
                 System.currentTimeMillis(), sim);
         String msg;
         switch (r) {
@@ -823,7 +829,7 @@ public final class SettingsScreen extends Screen {
     }
 
     static String entryText(FuelLog.Entry e) {
-        return day(e.atMs) + " · " + pt(e.liters, 1) + " L · " + (e.full ? "tanque cheio (tocar = parcial)" : "parcial (tocar = tanque cheio)");
+        return day(e.atMs) + " · " + pt(e.liters, 1) + " L · " + br.os308.shell.vehicle.FuelChoice.name(e.ethanolPct) + " · " + (e.full ? "tanque cheio (tocar = parcial)" : "parcial (tocar = tanque cheio)");
     }
 
     private void applyCalibration() {
@@ -974,7 +980,7 @@ public final class SettingsScreen extends Screen {
     }
 
     @Override
-    public void onShow() { if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); updateTripSettings(); }
+    public void onShow() { int fuelNext = br.os308.shell.vehicle.FuelChoice.takePending(); if (fuelNext >= 0 && fuelPick != null) fuelPick.select(fuelNext); if (sourceBox == null) return; buildSourceButtons(); refreshSourceButtons(); refreshObdStatus(); refreshFuelSummary(); updateTripSettings(); }
 
     @Override
     public void onHide() { if (askPanel != null) askPanel.dismiss(); }   // C35: o painel nunca sobrevive à tela

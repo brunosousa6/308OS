@@ -181,6 +181,7 @@ public final class BordoScreen extends Screen {
 
     @Override public void onHide() {
         menu.dismiss();
+        if (gauge != null) gauge.stop();   // tela escondida: nada de animação pendente
         if (refuelDialog != null && refuelDialog.isShowing()) refuelDialog.dismiss();   // C36: a pergunta volta se sobrar detecção
         refuelAsking = false;
     }
@@ -262,17 +263,26 @@ public final class BordoScreen extends Screen {
      *  onde UM toque registra o abastecimento E atualiza o nível. */
     private void askRefueled(br.os308.shell.vehicle.BoardFeed.TankFeed tank) {
         refuelAsking = true;
+        br.os308.shell.vehicle.FuelLog log = BoardFeed.get().fuelLog();
+        final br.os308.shell.widget.FuelPicker fuel = new br.os308.shell.widget.FuelPicker(ui,
+                br.os308.shell.vehicle.FuelChoice.forTank(host.prefs().getInt(BoardFeed.KEY_FUEL, -1),
+                        log == null ? null : log.entries()));
+        fuel.view.setPadding(ui.dp(20), 0, ui.dp(20), 0);
         refuelDialog = new android.app.AlertDialog.Builder(host)
                 .setTitle("Você abasteceu?")
-                .setMessage("A autonomia do painel subiu mais de 50 km com o carro parado.")
+                .setMessage("A autonomia do painel subiu mais de 50 km com o carro parado. Qual combustível?")
+                .setView(fuel.view)
                 .setPositiveButton("Enchi o tanque", (d, w) -> {
                     refuelAsking = false;
                     tank.answerRefuel(true);
+                    host.prefs().putInt(BoardFeed.KEY_FUEL, fuel.pct());   // só o combustível atual: sem litros não há lançamento
+                    BoardFeed.get().applyEngine(host.prefs());
                     refresh();
                 })
                 .setNeutralButton("Coloquei litros", (d, w) -> {
                     refuelAsking = false;
                     tank.answerRefuel(false);
+                    br.os308.shell.vehicle.FuelChoice.handOff(fuel.pct());   // o formulário abre já com a escolha
                     host.show("settings");   // registra lá: um toque lança o registro E o nível
                 })
                 .setNegativeButton("Não", (d, w) -> {
