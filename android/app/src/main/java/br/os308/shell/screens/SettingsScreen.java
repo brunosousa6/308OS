@@ -766,8 +766,9 @@ public final class SettingsScreen extends Screen {
         });
         right.addView(full, ui.margins(ui.matchW(), 0, 8, 0, 0));
         FuelLog saved = BoardFeed.get().fuelLog();
-        fuelPick = new br.os308.shell.widget.FuelPicker(ui, br.os308.shell.vehicle.FuelChoice.forEntry(
-                saved == null ? null : saved.entries(), host.prefs().getInt(BoardFeed.KEY_FUEL, BoardFeed.fuelGasoline())));
+        // campo 21/12: o padrão era o último lançamento (gasolina, errado) com o tanque em etanol; vale o ajuste do tanque
+        fuelPick = new br.os308.shell.widget.FuelPicker(ui, br.os308.shell.vehicle.FuelChoice.forTank(
+                host.prefs().getInt(BoardFeed.KEY_FUEL, -1), saved == null ? null : saved.entries()));
         right.addView(ui.label("Combustível abastecido"), ui.margins(ui.matchW(), 0, 8, 0, 0));
         right.addView(fuelPick.view, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(ui.button("Registrar abastecimento", true, v -> registerFueling()), ui.margins(ui.matchW(), 0, 8, 0, 0));
