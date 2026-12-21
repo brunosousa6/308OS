@@ -496,6 +496,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (current != null) current.onHide();
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
         boolean direct = Motion.directSwitch(Motion.light(), aa != null && aa.sessionLive(), gauge.recentMs(SystemClock.uptimeMillis()));
+        Motion.setCalm(direct || drive.active());   // a pílula do dock acompanha a decisão da tela
         boolean animate = old != null && !direct;   // primeira tela e mesma tela: sempre troca direta
         handler.removeCallbacks(animEnd);
         boolean animated = switcher.switchTo(new SwitchHost(next, key, old, dir, drive.active(), animate), animate);

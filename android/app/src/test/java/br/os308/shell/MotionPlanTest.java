@@ -27,6 +27,14 @@ public class MotionPlanTest {
     }
 
     @Test
+    public void pilulaSaltaQuandoATrocaEDiretaOuDirigindo() {
+        assertFalse(Motion.Plan.touch(false, true).animated);
+        assertFalse(Motion.Plan.touch(true, false).animated);
+        assertTrue(Motion.Plan.touch(false, false).animated);
+        assertEquals(Motion.Time.TOUCH, Motion.Plan.touch(false, false).duration);
+    }
+
+    @Test
     public void entradaNormalDeslizaEm160() {
         Motion.Plan p = Motion.Plan.enter(false, false);
         assertTrue(p.animated);

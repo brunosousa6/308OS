@@ -13,6 +13,8 @@ import android.view.animation.DecelerateInterpolator;
  */
 public final class Motion {
     private static volatile boolean light;
+    /** Pílulas saltam em vez de deslizar: a última troca foi direta (Android Auto, quadro lento) ou o carro está andando. */
+    private static volatile boolean calm;
     private static final DecelerateInterpolator OUT = new DecelerateInterpolator(2.4f);
 
     private Motion() {}
@@ -66,6 +68,9 @@ public final class Motion {
         public static Plan touch(boolean light) {
             return light ? new Plan(false, false, 0) : new Plan(true, true, Time.TOUCH);
         }
+
+        /** Toque com a central ocupada: troca direta ou carro andando também saltam, para não somar quadros à troca. */
+        public static Plan touch(boolean light, boolean calm) { return touch(light || calm); }
 
         /** Cartão (cascata): leve nada; nos demais modos sobe em 220 ms. */
         public static Plan card(boolean light) {
@@ -189,6 +194,9 @@ public final class Motion {
 
     public static boolean light() { return light; }
 
+    /** Definido a cada troca de tela, antes de posicionar a pílula (campo F18, 2026-12-21). */
+    public static void setCalm(boolean c) { calm = c; }
+
     /** Sentido da entrada: +1 vem da direita, -1 da esquerda, 0 só aparece. Aba desconhecida (-1) não desloca. */
     public static int direction(int fromTab, int toTab) {
         return fromTab < 0 || toTab < 0 ? 0 : Integer.compare(toTab, fromTab);
@@ -255,7 +263,7 @@ public final class Motion {
     }
 
     public static void slideTo(View v, float x) {
-        Plan p = Plan.touch(light);
+        Plan p = Plan.touch(light, calm);
         v.animate().cancel();
         if (!p.animated || v.getWidth() == 0) v.setTranslationX(x);
         else v.animate().translationX(x).setStartDelay(0).setDuration(p.duration).setInterpolator(OUT);
