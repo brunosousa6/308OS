@@ -4,6 +4,7 @@
 - F18 segue REPROVADO: 20 trocas p99 44–48 ms no vc108 (42–81 no vc107). Causa provável: primeiro desenho da tela nova. Próxima tentativa: manter as telas presas ao conteúdo e alternar a visibilidade (cuidar de onShow/onHide e memória).
 - vc107 NORMAL não volta por cima do vc108 (versionCode menor); não há vc108 NORMAL.
 - Logger em `diagnostics/drive_20261221_1218/logcat/`; medições em `f18/gfx.txt`.
+- PC desligado a pedido do Bruno em 21/12, com o carro andando: logger encerrado. Botão da Trip (3B) NÃO executado; `canapp_debug` já estava em 1. Ao voltar: reconectar e reabrir o logger.
 - Falta, com o carro parado: passos 1a, 1b, F17, F21, 3B, 3, 4, 5 do `docs/field/ROTEIRO_VISITA_2.md`.
 
 ## 2026-12-19 noite — Rodada autônoma REV02 concluída (LER PRIMEIRO)
