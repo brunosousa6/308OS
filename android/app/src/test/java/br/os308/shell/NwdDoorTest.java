@@ -261,6 +261,8 @@ public class NwdDoorTest {
         assertEquals("Aberturas fechadas", VehicleBodyState.closedLabel(all.hoodMonitored(), false));
         assertEquals("Aberturas verificadas", VehicleBodyState.closedLabel(all.hoodMonitored(), true));
         assertEquals("Aberturas fechadas", VehicleBodyState.closedTitleShort(true));
+        assertEquals("Portas: sem dados", VehicleBodyState.unknownTitleShort(true));
+        assertEquals("Portas: parcial", VehicleBodyState.unknownTitleShort(false));
         assertEquals("", VehicleBodyState.closedNote(true));
     }
 

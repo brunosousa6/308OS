@@ -962,7 +962,7 @@ public final class HomeScreen extends Screen {
             alertSubDirty |= Ui.setTextIfChanged(alertSub, note.isEmpty() ? tail : note + " · " + tail);   // ressalva primeiro: o corte (elipse) fica no fim
         } else {                           // nunca "tudo certo" sem evidência
             boolean all = body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK;
-            Ui.setTextIfChanged(alert, all ? "Aberturas: sem dados" : "Aberturas: parte sem dados");
+            Ui.setTextIfChanged(alert, VehicleBodyState.unknownTitleShort(all));
             alert.setTextColor(ui.p.textDim);
             alertSubDirty |= Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
         }

@@ -161,6 +161,10 @@ public final class VehicleBodyState {
     }
 
     /** Título curto (cabe em 1 linha a 18sp em 1024x600): o capô fica na nota {@link #closedNote(boolean)}. */
+    public static String unknownTitleShort(boolean all) {
+        return all ? "Portas: sem dados" : "Portas: parcial";   // 18 sp em 1024x600: "Aberturas: sem dados" era cortado
+    }
+
     public static String closedTitleShort(boolean hoodMonitored) {
         return hoodMonitored ? "Aberturas fechadas" : "Portas e porta-malas fechados";
     }
