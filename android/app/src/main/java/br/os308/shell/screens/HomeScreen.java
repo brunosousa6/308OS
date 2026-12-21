@@ -72,6 +72,12 @@ public final class HomeScreen extends Screen {
     private float wNav = 0.8f, wMedia = 1.4f, wAa = 0.7f;
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable usbAttach = () -> {
+        hurInstalled = null;   // consulta de novo, já fora do quadro da troca
+        UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
+        updateAutoState();
+    };
+    private Boolean hurInstalled;   // cache da consulta ao PackageManager (F18)
     private final Runnable autoStateTick = this::updateAutoState;
     private boolean shown;
     private br.os308.shell.projection.EmbeddedAaProjection watched;   // backend em que o ouvinte abaixo está registrado
@@ -90,11 +96,16 @@ public final class HomeScreen extends Screen {
 
     public HomeScreen(MainActivity h, Ui ui) { super(h, ui); }
 
+    private final Motion.FirstShow entrance = new Motion.FirstShow();
+    private final Motion.Unchanged shortcutsDrawn = new Motion.Unchanged();
+
     @Override public String title() { return "Início"; }
 
     @Override
     protected View build() {
         v2 = ui.theme.isCockpitV2();
+        entrance.reset();
+        shortcutsDrawn.reset();
         return v2 ? buildV3() : buildClassic();
     }
 
@@ -704,19 +715,21 @@ public final class HomeScreen extends Screen {
     /** Recria a faixa de atalhos a partir da preferência (apps desinstalados são ignorados). */
     private void refreshShortcuts() {
         if (strip == null) return;   // V3 não tem faixa de atalhos
+        java.util.List<String> ids = host.prefs().shortcuts();
+        if (!shortcutsDrawn.changed(new java.util.ArrayList<>(ids))) return;   // F18: reexibição não consulta o PackageManager
         strip.removeAllViews();
         int cap = Integer.MAX_VALUE;
         int n = 0;
-        java.util.List<String> ids = host.prefs().shortcuts();
         android.content.pm.PackageManager pm = host.getPackageManager();
         int added = 0;
+        boolean missing = false;
         for (String id : ids) {
             if (added >= cap) break;
             String label;
             View.OnClickListener go;
             final String target = br.os308.shell.core.Shortcuts.target(id);
             if (br.os308.shell.core.Shortcuts.isApp(id)) {
-                try { label = pm.getApplicationLabel(pm.getApplicationInfo(target, 0)).toString(); } catch (Exception e) { continue; }
+                try { label = pm.getApplicationLabel(pm.getApplicationInfo(target, 0)).toString(); } catch (Exception e) { missing = true; continue; }
                 go = v -> Apps.launch(host, target);
             } else {
                 label = br.os308.shell.core.Shortcuts.screenLabel(target);
@@ -732,6 +745,7 @@ public final class HomeScreen extends Screen {
             added++;
         }
         strip.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        if (missing) shortcutsDrawn.reset();
     }
 
     /**
@@ -775,6 +789,11 @@ public final class HomeScreen extends Screen {
         return pkgLabel;
     }
 
+    private boolean hurInstalled() {
+        if (hurInstalled == null) hurInstalled = Apps.installed(host, Apps.HUR);
+        return hurInstalled;
+    }
+
     private void updateAutoState() {
         if (aaCard == null || !shown) return;
         updateSource();   // antes do refresh: o estado do AA que chega agora já é desenhado no modo certo
@@ -782,7 +801,7 @@ public final class HomeScreen extends Screen {
         aaCard.bind(emb);
         aaCard.setNotice(host.aaBlockNote());   // AA-01: motivo visível do bloqueio por ré/suspensão
         aaCard.refresh(emb != null ? UsbPhone.embeddedSubtitle(emb.state(), emb.detail(), UsbPresence.get(host).mode())
-                : UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+                : UsbPhone.subtitle(hurInstalled(), UsbPresence.get(host).mode()));
         if (v3 == null) applyAaWeights(aaCard.liveShown());   // V3: espaço do AA PERMANENTE (nada muda de tamanho quando o telefone conecta)
         updateNav(emb);
         updateCall(emb);
@@ -833,8 +852,10 @@ public final class HomeScreen extends Screen {
         alertSampleAtMono = 0;   // UX-05: a primeira amostra do alerta entra já ao voltar para a Home
         refreshShortcuts();
         hero.onShow();
-        Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
-        if (!host.driveActive()) Motion.cascade(cards, ui.dp(22));   // modo condução: sem animação de entrada
+        if (entrance.take(host.driveActive())) {   // só na primeira exibição (F18) e nunca no modo condução
+            Motion.enter(hero, -1, ui.dp(220));   // o carro entra deslizando
+            Motion.cascade(cards, ui.dp(22));
+        }
         shown = true;
         msgOnShow();
         ecoDisplay.reset();
@@ -845,12 +866,10 @@ public final class HomeScreen extends Screen {
             aaCard.setDemo(demo() ? br.os308.shell.core.DemoState.media() : null);
             br.os308.shell.media.MediaHub.get(host).addListener(mediaListener);   // entrega o estado atual já (main thread)
         }
-        UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB; sem openDevice/permissão
+        uiHandler.postDelayed(usbAttach, Motion.AFTER_SWITCH_MS);   // F18: IPC fora do quadro da troca
         watched = br.os308.shell.projection.ProjectionHub.get(host, host.prefs()).activeEmbedded();
         if (watched != null) { watched.addListener(aaListener); watched.addInfoListener(infoTick); }   // cartão acompanha estado, mídia e navegação; removidos em onHide
-        updateAutoState();
-        VehicleSnapshot s = VehicleApi.get().last();
-        if (s != null) onVehicle(s);
+        updateAutoState();   // o snapshot atual vem do MainActivity logo depois do onShow
     }
 
     @Override
@@ -858,6 +877,7 @@ public final class HomeScreen extends Screen {
         if (music != null) music.detach();
         hero.onHide();
         Motion.reset(hero);
+        if (cards != null) for (int i = 0; i < cards.getChildCount(); i++) Motion.reset(cards.getChildAt(i));   // cascata interrompida não segue escondida
         if (floor != null) floor.setSpeed(null);
         if (arc != null) arc.setSpeed(null);
         tripNowAtMono = 0;
@@ -871,6 +891,7 @@ public final class HomeScreen extends Screen {
             srcMode = br.os308.shell.media.HomeMediaCardMode.Mode.AA;   // volta ao AA fora do primeiro plano (sem estado velho na próxima entrada)
             v3.stage.settle();
         }
+        uiHandler.removeCallbacks(usbAttach);
         UsbPresence.get(host).detach(usbListener);
         shown = false;
         uiHandler.removeCallbacks(msgTick);

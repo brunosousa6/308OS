@@ -54,6 +54,7 @@ public final class BordoScreen extends Screen {
 
     @Override
     protected View build() {
+        entrance.reset();
         LinearLayout root = ui.col();
 
         LinearLayout head = ui.row();
@@ -186,11 +187,13 @@ public final class BordoScreen extends Screen {
         refuelAsking = false;
     }
 
+    private final br.os308.shell.core.Motion.FirstShow entrance = new br.os308.shell.core.Motion.FirstShow();
+
     @Override public void onShow() {
         BoardFeed.get().bsiTry(br.os308.shell.vehicle.BsiReader.Trigger.SCREEN_OPEN);   // C38: uma leitura ao abrir a tela (parado, chave ligada)
         BoardFeed.get().refresh();
-        refresh();
-        gauge.sweep();
+        if (br.os308.shell.vehicle.VehicleApi.get().last() == null) refresh();   // com snapshot, o MainActivity chama onVehicle em seguida
+        if (entrance.take(host.driveActive())) gauge.sweep();   // F18: só na primeira exibição, nunca dirigindo
     }
 
     @Override public void onVehicle(VehicleSnapshot s) { refresh(); }

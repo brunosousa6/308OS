@@ -190,6 +190,41 @@ public final class Motion {
         }
     }
 
+    /** Espera para trabalho que pode ficar para depois do cruzamento (F18): maior que a entrada e a saída de tela. */
+    public static final long AFTER_SWITCH_MS = 220;
+
+    /** Animação de entrada só na primeira exibição de cada montagem da tela (F18); dirigindo, nenhuma. Puro. */
+    public static final class FirstShow {
+        private boolean shown;
+        /** build(): views novas voltam a ter primeira exibição. */
+        public void reset() { shown = false; }
+        public boolean take(boolean driving) {
+            boolean first = !shown;
+            shown = true;
+            return first && !driving;
+        }
+    }
+
+    /** Guarda o último valor desenhado: reexibição sem mudança não remonta views (F18). Puro. */
+    public static final class Unchanged {
+        private Object last;
+        public void reset() { last = null; }
+        /** true quando {@code v} difere do anterior (e passa a ser o anterior). {@code v} não pode ser mutado depois. */
+        public boolean changed(Object v) {
+            if (v.equals(last)) return false;
+            last = v;
+            return true;
+        }
+    }
+
+    /**
+     * Altura que o conteúdo terá depois do próximo layout, quando a barra de abas aparece ou some na mesma troca (F18):
+     * medir a tela nova já nessa altura evita refazer o layout no primeiro quadro animado.
+     */
+    public static int heightAfterBar(int height, boolean barBefore, boolean barAfter, int barSpace) {
+        return barBefore == barAfter ? height : barAfter ? height - barSpace : height + barSpace;
+    }
+
     public static void setLight(boolean l) { light = l; }
 
     public static boolean light() { return light; }

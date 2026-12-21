@@ -31,6 +31,7 @@ public final class AppsScreen extends Screen {
     private boolean loaded;
     private TextView autoSub;
     private final UsbPresence.Listener usbListener = m -> updateAuto();
+    private final Runnable usbAttach = () -> UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB (atalho Android Auto)
 
     public AppsScreen(MainActivity h, Ui ui) { super(h, ui); }
 
@@ -52,7 +53,7 @@ public final class AppsScreen extends Screen {
 
     @Override
     public void onShow() {
-        UsbPresence.get(host).attach(usbListener);   // leitura passiva da lista USB (atalho Android Auto)
+        grid.postDelayed(usbAttach, br.os308.shell.core.Motion.AFTER_SWITCH_MS);   // F18: IPC fora do quadro da troca
         if (loaded) return;
         loaded = true;
         final PackageManager pm = host.getPackageManager();
@@ -154,5 +155,8 @@ public final class AppsScreen extends Screen {
         if (autoSub != null) autoSub.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
     }
 
-    @Override public void onHide() { UsbPresence.get(host).detach(usbListener); }
+    @Override public void onHide() {
+        grid.removeCallbacks(usbAttach);
+        UsbPresence.get(host).detach(usbListener);
+    }
 }
