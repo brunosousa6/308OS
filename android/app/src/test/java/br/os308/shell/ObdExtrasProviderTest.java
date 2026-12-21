@@ -51,6 +51,20 @@ public class ObdExtrasProviderTest {
         assertTrue(p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));   // NO DATA de PID não declarado não é falha
     }
 
+    @Test public void pidAindaNaoPedidoNaoContaEPedidoSemRespostaContinuaPartial() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
+        p.snapshot(0);                                       // 1a passada: parte dos PIDs ainda não foi pedida
+        assertFalse(f.sent.contains("0152"));
+        assertEquals("ok", p.lastInfo().status);
+        assertTrue(p.lastInfo().pidsFailed.isEmpty());
+        f.answers.put("010C", "NO DATA");                    // pedido e sem resposta: falha real
+        p.snapshot(0);
+        assertEquals("partial", p.lastInfo().status);
+        assertTrue(p.lastInfo().pidsFailed.containsKey("010C"));
+    }
+
     @Test public void timeoutIsoladoNaoAbortaAPassada() {
         FakeMono clk = new FakeMono();
         CarSim f = car(clk);
