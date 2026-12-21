@@ -81,5 +81,5 @@ Fora desta visita. Mesmo texto no card C37 (`docs/esteira/308OS_ROM_1_1_0_CONECT
 
 1. **Modificar o cabo (no conector macho, o que vai no carro):** fio do pino 6 para o pino 3; fio do pino 14 para o pino 8. Só se os terminais 3 e 8 existirem no macho. A fita parece ter só 9 vias: conferir antes de soltar qualquer fio.
 2. **Multímetro (cabo fora do carro e do ELM):** carro 3 → ELM 6; carro 8 → ELM 14; carro 4, 5, 7 e 16 direto no mesmo pino do ELM; carro 6 e 14 isolados; carro 16 sem continuidade com 4 e com 5. Qualquer falha: não ligar no carro.
-3. **Leitura:** carro parado, ignição ligada, **motor desligado**. `python tools/c37_bsi_leitura.py` (só leitura; log em `diagnostics/`, fora do Git). O script ainda não está no repositório.
+3. **Leitura:** carro parado, ignição ligada, **motor desligado**. `py tools/c37_bsi_leitura.py --port COMx` (só leitura; precisa de `pyserial`; log em `diagnostics/c37/`, fora do Git).
 4. Trazer o log para o PC. O enlace real no app só é feito depois desse log.
