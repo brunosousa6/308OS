@@ -1,9 +1,17 @@
 # ROTEIRO_VISITA_2B — continuação da visita 2, vc108 TESTE (plano curto)
 
-Escrito em 21/12/2026, offline. Vale só depois de "central ligada em <IP>" e com o dono presente.
+Escrito em 21/12/2026. **Atualização 18:3x:** a visita começou às 18:08 (`diagnostics/drive_20261221_1808/`). Já feitos: backup, 6d (regras lidas) e 3B na vc108, que **recusou** com "ACC desconhecido ou dado vencido" (motor ligado). Às 18:2x a **vc109 TESTE foi instalada** (ver `docs/field/ENTREGA_VC109.md`). O que falta está na seção "Com a vc109" abaixo.
 O app na central já é o **vc108 TESTE** (`1.1.0-onda2-teste`, `backups/apk/108_launcher_TESTE_fae59c6249e1.apk`, SHA-256 `fae59c6249e1233d658279bb49f54fb4865d5ca750aea0e5c8b853f40fb3f598`). **Nada é instalado nesta visita.** Não há vc108 NORMAL.
 Detalhes de cada passo: `docs/field/ROTEIRO_VISITA_2.md` (os números abaixo apontam para lá). Regras da visita: as mesmas de lá (seção "Regras da visita"), trocando vc107 por vc108.
 Classes: **[C]** confirmado · **[P]** provável · **[N]** não verificado.
+
+## Com a vc109 (próxima parada)
+
+1. **3B de novo:** Carro › Caixa CAN, "Atualizar Trip e autonomia" (2 toques), com o motor ligado e o carro parado. Esperado: envia os 3 quadros ou recusa por outro motivo. Anotar o texto e fotografar o painel.
+2. **Botões novos de Ajustes › Viagens**, na ordem da `ENTREGA_VC109.md`: corrigir o custo (2 toques), usar o preço do último abastecimento e marcar 13/12 como parcial. Fotografar antes e depois.
+3. **F18:** 20 trocas de aba com o carro parado. O PC mede (bloco `vc109_20trocas`).
+4. **Aba Carro:** 15 s sem tocar; o PC mede os quadros (antes eram ~43/s).
+5. Depois: CAN TYPE SET (1), F21 (2), F17 (4), AA (5), haste (6), como abaixo.
 
 ## Antes de começar (5 min · parado)
 

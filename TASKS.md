@@ -4,13 +4,15 @@
 Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
 - [x] Preço do combustível: o abastecimento novo passa a valer no lugar do preço digitado antes; botão "Usar o preço do último abastecimento" em Ajustes › Viagens.
 - [x] Tanque: 60 L conferido em fontes públicas; sem mudança.
-- [ ] F18: manter as telas montadas e alternar a visibilidade; conferir no emulador. Aceite só no carro (p99 ≤ 32 ms).
-- [ ] Início: texto cortado "Aberturas: sem dad…".
-- [ ] Tela Carro: descobrir por que redesenha ~43 vezes por segundo sem toque.
-- [ ] OBD: duas passagens por `partial` logo após cada início (log de 21/12).
-- [ ] Velocidade: OBD atrasado em relação ao CAN na freada (12:42:46, CAN 16 e OBD 26 km/h). Propor a fonte; trocar só depois de validar no carro.
-- [ ] Formulário de abastecimento: mostrar e gravar o combustível (o lançamento de 19/12 saiu como gasolina).
-- [ ] Gerar a vc109 em TESTE e NORMAL.
+- [x] F18: abas montadas (aeefe8e). Falta o aceite no carro (p99 ≤ 32 ms); Início andando p99 48 ms.
+- [x] Início: "Portas: sem dados" cabe (954ee7b, visto na central).
+- [x] Tela Carro: o mostrador reiniciava a animação a cada leitura (4efce4b). Remedir no carro.
+- [x] OBD `partial`: vem de 0110/012F com NO DATA (1371cac). Decidir se NO DATA de PID fora do bitmap conta como partial.
+- [ ] Velocidade: proposta no STATUS (CAN mantido enquanto o vínculo vive; OBD p50 1,2 s atrasado). Decisão do Bruno.
+- [x] Combustível no lançamento (f6f779d). Não visto em tela.
+- [x] vc109 NORMAL e TESTE; TESTE instalado na central (21/12). Falta: 3B de novo, botões de Ajustes › Viagens, F18 parado (`ROTEIRO_VISITA_2B.md`).
+- [x] C37: script, card e roteiro; BSI com n contador (127d777). Falta o log do carro.
+- [ ] C41: retestar o botão da Trip parado, com motor ligado (ACC corrigido em 4ef9555).
 - [x] Custo das viagens desde 19/12: aprovado pelo Bruno; botão em Ajustes › Viagens, com cópia do banco antes e desfazer. Falta usar no carro.
 - [x] Calibração: aviso quando a conta entre abastecimentos não fecha e botão para corrigir a marca de tanque cheio. Bruno confirmou: 13/12 (20 L) foi parcial. Falta usar no carro.
 

@@ -94,6 +94,17 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-21 noite — Visita 2B: vc109 TESTE instalada com o carro andando
+- Central em `10.90.252.34:5555`. Pasta `diagnostics/drive_20261221_1808/`, com logger, `app_inicio.tar` e `app_pre_vc109.tar` (md5 central = PC).
+- 6d: `whitelist_packagename=null`, limite 1, kill 1; `BackgroundManager.ini` lido, nada alterado.
+- 3B (vc108, parado, motor ligado): **recusado** com "ACC_FRESH_ON: ACC desconhecido ou dado vencido". Nada foi enviado ao CAN. Causa [P]: o ACC chega só por evento e vencia em 30 s. Corrigido em 4ef9555 (ACC mantido enquanto o vínculo CAN vive). Falta retestar parado.
+- vc109 (NORMAL `76cfa6e00de7`, TESTE `63955b4e81d7`, mesma assinatura da vc108): JVM completa exit 0. **TESTE instalado às 18:2x** pelo script 14 (108 → 109, exit 0). Entrega: `docs/field/ENTREGA_VC109.md`.
+- Itens da vc109: F18 com as abas montadas (aeefe8e), mostrador da tela Carro (4efce4b), combustível no lançamento (f6f779d), "Portas: sem dados" cabe (954ee7b, visto na central [C]), C41/ACC (4ef9555), BSI com n contador (127d777). OBD `partial`: vem de `0110`/`012F` com NO DATA, não de PID não pedido (1371cac, só teste).
+- Início andando, vc109: 241 quadros em 20 s, p99 48 ms, 56 janky. F18 segue REPROVADO até as 20 trocas no carro.
+- Velocidade CAN × OBD (69 pares do log): OBD atrasado, p50 1,2 s e p90 5,0 s. Proposta, sem mudar nada: CAN como fonte, mantido enquanto o vínculo vive; OBD só com o CAN caído.
+- C37: cabo PSA DIAG recebido. Card e roteiro com a modificação (6→3, 14→8) e o multímetro. Script `tools/c37_bsi_leitura.py`, com log em `diagnostics/c37/`.
+- Emulador `os308_t3_71` ficou "offline" no adb: os botões novos ficam para a central, parada.
+
 ### 2026-12-21 tarde — Offline: lançamento marcado como tanque cheio por engano
 - Bruno confirmou: os 20 L de 13/12 foram parciais, mas estão gravados como tanque cheio. O trecho até 19/12 dava 2,6 km/L e sujava o "real km/L" e o R$/km de Ajustes.
 - A calibração em uso (`ve_factor` 1,098) **não** foi afetada: veio de 3 comparações com o computador de bordo; o app já rejeitava esse trecho.

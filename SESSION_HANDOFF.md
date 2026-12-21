@@ -1,3 +1,9 @@
+## 2026-12-21 noite — Visita 2B, vc109 TESTE INSTALADO (LER PRIMEIRO)
+- Central em `10.90.252.34:5555`, app **vc109 `1.1.0-onda2-teste`**. Pasta `diagnostics/drive_20261221_1808/`; o logger roda em segundo plano nesta sessão. Backups `app_inicio.tar` e `app_pre_vc109.tar`.
+- Bruno autorizou adb, instalar e testar na central com o carro andando (21/12). Não trocar de tela com ele dirigindo.
+- Próxima parada: `docs/field/ROTEIRO_VISITA_2B.md`, seção "Com a vc109" (3B de novo, botões de Ajustes › Viagens, F18 parado, aba Carro).
+- Entrega e retorno: `docs/field/ENTREGA_VC109.md`. Decisões pendentes: fonte da velocidade (STATUS) e NO DATA fora do bitmap no OBD.
+
 ## 2026-12-21 tarde — vc109 em preparo, offline (LER PRIMEIRO)
 - Fila aprovada no topo do `TASKS.md`. Feito: preço do combustível (código e testes) e checagem do tanque (60 L, mantido). Próximo: F18, telas montadas.
 - Logger da central parado; PC não foi desligado (o Bruno cancelou).
