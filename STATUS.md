@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-21 · visita 2 em andamento · na central: **vc108 TESTE** sobre a ROM 1.0 · F18 segue REPROVADO · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-22 · na central: **vc113 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-22 08:12–08:36 — Visita com o carro andando: vc110 a vc113 TESTE
+- Na central: **vc113 TESTE** (`1.1.0-onda2-teste`, commit 2272fe9), instalada com autorização do Bruno. Pasta `diagnostics/drive_20261222_0812/`, com backup antes da vc110, da vc111, da vc112 e da vc113 e no fim (`app_fim.tar`).
+- **F18 encerrado por decisão do Bruno** ("tá bom essa velocidade"). A meta de 32 ms não foi atingida: 20 trocas andando, p99 57 e 46 ms na vc109; 57 e 57 ms na vc110 (a primeira rodada após instalar deu 81). O alívio do `onShow` não reduziu o p99.
+- **OBD duas vezes mais rápido (vc113) [K2001N]:** `ATST19` no lugar de `ATSTC8` depois do primeiro dado. Por PID, p50 de 413–550 ms para ~200–250 ms; velocidade relida a cada 1,1 s (antes 2,4 s; p90 2,9 para 2,3 s). Em 68 s, 266 comandos, nenhuma falha de PID que já respondia. Três falhas em até 100 leituras voltam ao tempo normal. Ligado só no TESTE (`obd_fast_timing`); falta validar em viagem mais longa e partida a frio.
+- Descartado no carro: `010C1` (aceito, sem ganho; vc111), `ATAT1` e `ATAT2` (sem ganho; ensaio da vc112). O adaptador informa protocolo `A5` (KWP), não CAN.
+- Início: "Portas e porta-mala…" cortado virou "Portas e mala: ok". Ajustes › Viagens: o botão sem texto era o de calibração, que a troca de categoria reexibia. Corrigidos na vc110; **ainda não vistos em tela** (Ajustes não abre andando; após reiniciar, as portas ficam "sem dados" até o primeiro evento).
+- `partial` do OBD oscila a cada ~12 s por causa de 0110, 012F, 0142 e 0146 (NO DATA). Sem mudança: decisão pendente.
+- Incidente: um `atrace` do PC ficou preso no kernel de 08:24 a 08:30 e ocupou um núcleo. Saiu ao esvaziar o buffer de trace. **Não usar `atrace` nesta central.** As propriedades voláteis `debug.atrace.*` somem ao reiniciar. A medição da vc111 foi feita com ele rodando; a vc110, antes.
+- Testes: JVM completa exit 0 em cada versão instalada.
 
 ### 2026-12-21 18:5x — Fim da sessão (PC desligado a pedido)
 - Central offline no adb desde ~18:45; logger encerrado. Ajustes › Viagens visto na vc109 (seletor, aviso, botões). Achados: formulário vinha em Gasolina com o tanque em Etanol (corrigido em c3d37bb, sem APK); botão sem texto na área de lançamentos (a investigar).

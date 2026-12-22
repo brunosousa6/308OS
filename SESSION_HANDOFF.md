@@ -1,3 +1,10 @@
+## 2026-12-22 08:36 — vc113 TESTE INSTALADA, carro desligado (LER PRIMEIRO)
+- Central `10.90.252.34:5555`, **vc113 TESTE**, `backups/apk/113_launcher_TESTE_*.apk`. Não há vc110–113 NORMAL.
+- F18 (transição) **concluído** por decisão do Bruno; não retomar.
+- OBD rápido (`ATST19`) ligado no TESTE: conferir em viagem longa e partida a frio (`python diagnostics/drive_20261222_0812/obdlat.py HH:MM`, log `tempo do adaptador`). Se ficar estável, ligar no NORMAL.
+- Parado, na próxima visita: conferir "Portas e mala: ok" e Ajustes › Viagens sem botão vazio; depois os botões de custo, preço e 13/12 parcial, 3B e a foto do CAN TYPE SET (`ROTEIRO_VISITA_2B.md`).
+- Não usar `atrace` na central (prendeu um núcleo por 6 min).
+
 ## 2026-12-21 18:5x — PC desligado a pedido do Bruno (LER PRIMEIRO)
 - A central caiu do adb (offline) por volta de 18:45; logger encerrado. Último log: `diagnostics/drive_20261221_1808/logcat/`.
 - Na central: **vc109 TESTE**. Em `main` depois da vc109 (ainda sem APK): c3d37bb, formulário com o combustível do tanque.
