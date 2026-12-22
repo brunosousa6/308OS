@@ -75,19 +75,6 @@ public final class ObdGuard {
 
     public static String cmdFor(int pid) { return String.format(Locale.ROOT, "01%02X", pid); }
 
-    /**
-     * Forma "uma resposta" do ELM327 (ex.: 010C1): o dígito final é instrução para o ADAPTADOR, que devolve o prompt na 1ª resposta;
-     * o quadro que vai ao carro é o mesmo 010C. Só para PIDs de leitura contínua já permitidos (nunca 0100/0120..., AT ou outros modos).
-     */
-    static String oneReply(String norm) {
-        for (int p : POLL_PIDS) if (cmdFor(p).equals(norm)) return norm + "1";
-        return null;
-    }
-
-    static boolean isOneReply(String norm) {
-        return norm.length() == 5 && norm.endsWith("1") && oneReply(norm.substring(0, 4)) != null;
-    }
-
     /** Valida e normaliza (maiúsculas, sem espaços). Lança {@link ObdException.Blocked} se não permitido. */
     public static String check(String cmd) { return check(cmd, false); }
 

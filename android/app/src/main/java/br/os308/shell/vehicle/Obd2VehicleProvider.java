@@ -756,6 +756,14 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicBoolean BENCH_DONE = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Só no APK TESTE, com adaptador Bluetooth real, uma vez por processo. */
+    private void timingBench() {
+        if (!br.os308.shell.core.Prefs.FACTORY_ON || !(transport instanceof BluetoothTransport) || !BENCH_DONE.compareAndSet(false, true)) return;
+        for (String l : ObdTimingBench.run(session, transport, () -> cancelledByCall() || callNow())) android.util.Log.i(LOG_TAG, "ensaio de tempo " + l);
+    }
+
     /** Depois do 1º DATA da conexão: ATDPN uma vez (até {@link #PROTO_MAX_TRIES} se vier "A0"/lixo) e grava a confirmação. */
     private void identifyProtocol() {
         ObdProtocolMemory m = protoMem;
@@ -773,6 +781,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             connProtoId = id;
             protoConfirmations++;
             m.confirm(id);
+            timingBench();
         } else if (++protoTries >= PROTO_MAX_TRIES) {
             protoChecked = true;   // desiste nesta conexão (sem confirmar nada)
         }
@@ -930,9 +939,6 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Experimental (R3): ATAT1 no lugar de ATAT0 no init. Desligada por padrão; comportamento em clone no 308: NÃO VERIFICADO. */
     public static final String KEY_ADAPTIVE_TIMING_TRIAL = "obd_adaptive_timing_trial";
 
-    /** Leitura rápida: pede uma resposta por PID ao ELM (010C1). Ligada só no APK TESTE até o resultado de campo. */
-    public static final String KEY_ONE_REPLY = "obd_one_reply";
-
     /** Chaves: obd_transport (tcp|bt), obd_bt_addr, obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. */
     public static Obd2VehicleProvider fromPrefs(KeyValueStore prefs) {
         Obd2VehicleProvider p = fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
@@ -941,8 +947,6 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         p.attachOwnership(ObdOwnership.get());   // dono único entre processos/flavors (O-08)
         if (p.transport != null)   // só marca a flag (sem E/S); vale no próximo init. Padrão false = ATAT0
             p.transport.setAdaptiveTimingTrial(prefs.getBool(KEY_ADAPTIVE_TIMING_TRIAL, false));
-        if (p.transport instanceof BluetoothTransport)
-            p.transport.setOneReply(prefs.getBool(KEY_ONE_REPLY, br.os308.shell.core.Prefs.FACTORY_ON));
         p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
         if (p.transport instanceof BluetoothTransport)   // protocolo confirmado por adaptador (só leitura do ATDPN; fixo = chave experimental)
             p.attachProtocolMemory(new ObdProtocolMemory(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null,

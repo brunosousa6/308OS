@@ -41,14 +41,19 @@ public abstract class ElmTransport {
     private volatile boolean adaptiveTimingTrial;
     public final void setAdaptiveTimingTrial(boolean on) { adaptiveTimingTrial = on; }
     public final boolean isAdaptiveTimingTrial() { return adaptiveTimingTrial; }
-    /** Pedir "uma resposta" ao ELM (010C1) nos PIDs de leitura contínua. Desligado por padrão; só o provedor liga (chave "obd_one_reply"). */
-    private volatile boolean oneReply;
-    public final void setOneReply(boolean on) { oneReply = on; }
-    public final boolean isOneReply() { return oneReply; }
+
+    /** Só durante {@link ObdTimingBench}: aceita os ajustes de tempo do adaptador da lista fechada dele. */
+    private volatile boolean timingBench;
+    final void setTimingBench(boolean on) { timingBench = on; }
+
+    /** Guarda única de tudo que sai: lista fechada da {@link ObdGuard}, mais a do ensaio enquanto ele roda. */
+    final String checked(String cmd) {
+        if (timingBench && ObdTimingBench.COMMANDS.contains(cmd)) return cmd;
+        return ObdGuard.check(cmd, extendedDiag, fixedProto, adaptiveTimingTrial);
+    }
 
     public final String sendLine(String cmd) {
-        String one = oneReply && cmd != null && ObdGuard.isOneReply(cmd) ? cmd : null;
-        String norm = one != null ? one : ObdGuard.check(cmd, extendedDiag, fixedProto, adaptiveTimingTrial);
+        String norm = checked(cmd);
         drain();
         writeRaw((norm + "\r").getBytes(StandardCharsets.US_ASCII));
         return norm;
