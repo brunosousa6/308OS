@@ -47,9 +47,14 @@ public abstract class ElmTransport {
     public final void setFastTiming(boolean on) { fastTiming = on; }
     public final boolean isFastTiming() { return fastTiming; }
 
+    /** Leitura do ABS ({@link AbsProbe}, ADR-029): ligada só durante a leitura pedida, com o carro parado. */
+    private volatile boolean absProbe;
+    final void setAbsProbe(boolean on) { absProbe = on; }
+
     /** Guarda única de tudo que sai: lista fechada da {@link ObdGuard}, mais {@link ObdFastTiming#FAST_CMD} com a chave ligada. */
     final String checked(String cmd) {
         if (fastTiming && ObdFastTiming.FAST_CMD.equals(cmd)) return cmd;
+        if (absProbe && AbsProbe.COMMANDS.contains(cmd)) return cmd;
         return ObdGuard.check(cmd, extendedDiag, fixedProto, adaptiveTimingTrial);
     }
 

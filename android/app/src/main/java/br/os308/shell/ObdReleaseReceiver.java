@@ -19,6 +19,8 @@ import br.os308.shell.vehicle.VehicleApi;
  */
 public final class ObdReleaseReceiver extends BroadcastReceiver {
     public static final String ACTION_RELEASE = "br.os308.shell.action.OBD_RELEASE";
+    /** Lê os códigos do ABS assim que o carro estiver parado (ADR-029; só leitura). */
+    public static final String ACTION_ABS_READ = "br.os308.shell.action.ABS_READ";
     public static final String ACTION_RESUME = "br.os308.shell.action.OBD_RESUME";
 
     /**
@@ -38,6 +40,11 @@ public final class ObdReleaseReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         final String action = intent == null ? null : intent.getAction();
+        if (ACTION_ABS_READ.equals(action)) {
+            br.os308.shell.vehicle.AbsProbe.request(android.os.SystemClock.elapsedRealtime());
+            setResultData("abs=pedido");
+            return;
+        }
         final boolean release = ACTION_RELEASE.equals(action);
         if (!release && !ACTION_RESUME.equals(action)) return;
         final br.os308.shell.vehicle.ObdOwnership owner = br.os308.shell.vehicle.ObdOwnership.get();

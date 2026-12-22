@@ -1,3 +1,11 @@
+## 2026-12-22 18:22 — ABS: NENHUM código lido ainda, vc116 TESTE instalada (LER PRIMEIRO)
+- Pedido do Bruno: luz do ABS acesa, achar a roda e depois fazer a tela de diagnóstico. Código: `AbsProbe` (ADR-029), `tools/abs_leitura.py` (notebook; o pareamento com o ELM falhou).
+- Pedir a leitura: `am broadcast -n br.os308.shell/.ObdReleaseReceiver -a br.os308.shell.action.ABS_READ`. Resultado no logcat: `abs RESULTADO`. O pedido some se o app reiniciar.
+- Tentativas: 18:15 (vc114) o clone emendou `SEARCHING... UNABLE TO CONNECT` depois do OK; 18:19 (vc115) a escuta não registrou quadros nem encerrou; vc116 não disparou.
+- **Corrigir antes da próxima visita:** a trava exige velocidade CAN = 0, mas depois de reiniciar o app com o carro parado a caixa não publica velocidade (`can=- gate=sem`). Por isso a vc116 ficou parada sem ler.
+- Hipótese (não provada): este ELM não alcança o CAN do ABS em 6/14; seria preciso cabo para 3/8 ou scanner PSA.
+- Testes: só as suítes OBD/ELM/BSI/ABS; a suíte completa não rodou. Backup: `backups/app_20261222_pre_vc114/`. Log: `diagnostics/abs/`.
+
 ## 2026-12-22 08:36 — vc113 TESTE INSTALADA, carro desligado (LER PRIMEIRO)
 - Central `10.90.252.34:5555`, **vc113 TESTE**, `backups/apk/113_launcher_TESTE_*.apk`. Não há vc110–113 NORMAL.
 - F18 (transição) **concluído** por decisão do Bruno; não retomar.

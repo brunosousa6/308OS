@@ -756,6 +756,34 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
+    private static final long ABS_PARKED_MS = 3000;   // campo 22/12: o zero da caixa CAN aparece antes de o carro firmar
+    private long absParkedSince;
+
+    /** Leitura do ABS pedida pelo usuário (ADR-029). true = rodou e fechou o socket: a reconexão refaz o init completo (volta ao KWP). */
+    private boolean absProbe() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!AbsProbe.pending(now) || !canParked()) { absParkedSince = 0; return false; }
+        if (absParkedSince == 0) absParkedSince = now;
+        if (now - absParkedSince < ABS_PARKED_MS) return false;
+        for (int i = 0; i < 2; i++) {
+            Obd2Decoder.Value v = ElmSession.decodeReply(session.send("010D"));
+            if (v == null || v.value != 0f) { absParkedSince = 0; return false; }
+        }
+        try {
+            for (String l : AbsProbe.run(session, transport, () -> canParked() && !cancelledByCall() && !callNow()))
+                android.util.Log.i(LOG_TAG, "abs " + l);
+        } finally {
+            closeForReopen();
+        }
+        return true;
+    }
+
+    /** Velocidade da caixa CAN fresca e igual a zero (desconhecida ou velha = não parado). */
+    private static boolean canParked() {
+        SpeedArbiter.Result r = RaiseSpeedHub.get().evaluate(android.os.SystemClock.elapsedRealtime());
+        return r != null && r.can != null && r.can == 0f;
+    }
+
     private final ObdFastTiming fastTiming = new ObdFastTiming();
     private boolean timingRestorePending;   // volta ao tempo normal ainda não confirmada pelo adaptador
 
@@ -1621,6 +1649,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
         fixedBusFailure = false;
         if (dataCount > 0 && !protoChecked && !replay) identifyProtocol();
+        if (dataCount > 0 && !replay && absProbe()) return;
         SignalBank.Sig mon = bank.get("monitor_status");
         boolean hasCodes = false;
         if (mon != null && mon.value != null && mon.state(now) != SignalBank.State.UNAVAILABLE) {

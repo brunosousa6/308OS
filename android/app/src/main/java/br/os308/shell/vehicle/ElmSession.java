@@ -240,6 +240,39 @@ public final class ElmSession {
     }
 
     /**
+     * Escuta passiva do CAN (ATMA; só com a guarda do {@link AbsProbe}): devolve o texto cru. Encerra com um espaço e,
+     * se o clone ignorar (campo 22/12), com CR; na pior hipótese o CR repete a própria escuta, que não transmite.
+     */
+    String listen(long ms) {
+        if (state != State.IDLE) throw new ObdException.Timeout("escuta: adaptador ocupado");
+        long t0 = clock.nowMs();
+        transport.sendLine(AbsProbe.LISTEN);
+        state = State.WAITING_PROMPT;
+        StringBuilder buf = new StringBuilder();
+        int stops = 0;
+        long deadline = t0 + ms;
+        while (!endsWithPrompt(buf)) {
+            long rem = deadline - clock.nowMs();
+            if (rem <= 0) {
+                if (stops == 3) {
+                    state = State.DESYNCHRONIZED;
+                    emit(AbsProbe.LISTEN, "TIMEOUT", t0, buf);
+                    throw new ObdException.Timeout("escuta: sem '>' ao encerrar; ouvido [" + buf.toString().replace('\r', '|') + "]");
+                }
+                transport.writeRaw(new byte[]{(byte) (stops++ == 0 ? ' ' : '\r')});
+                deadline = clock.nowMs() + 1000;
+                continue;
+            }
+            byte[] chunk = transport.read(Math.min(rem, 200));
+            if (buf.length() >= MAX_BUF && chunk.length > 0) buf.setLength(MAX_BUF / 2);   // barramento cheio: guarda o começo
+            buf.append(new String(chunk, StandardCharsets.US_ASCII));
+        }
+        state = State.IDLE;
+        emit(AbsProbe.LISTEN, "LISTEN", t0, buf);
+        return buf.toString();
+    }
+
+    /**
      * Ressincronização: SÓ lê (nenhum byte é escrito) até aparecer o '>' ou o prazo acabar. O que chegar é a resposta
      * tardia do comando anterior e é descartado. true = prompt visto (IDLE).
      */

@@ -94,6 +94,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-22 17:55–18:22 — Luz do ABS: sonda criada, nenhum código lido
+- vc114, vc115 e vc116 TESTE instaladas com o carro andando (autorizado). A vc116 ficou na central; motor lido normalmente depois de cada instalação.
+- **A roda com defeito continua desconhecida.** Duas tentativas falharam e a terceira não disparou por erro da trava de velocidade (`can=-` após reiniciar parado). Detalhes no handoff.
+- Suítes OBD/ELM/BSI/ABS passaram; suíte completa não rodou.
+
 ### 2026-12-22 08:12–08:36 — Visita com o carro andando: vc110 a vc113 TESTE
 - Na central: **vc113 TESTE** (`1.1.0-onda2-teste`, commit 2272fe9), instalada com autorização do Bruno. Pasta `diagnostics/drive_20261222_0812/`, com backup antes da vc110, da vc111, da vc112 e da vc113 e no fim (`app_fim.tar`).
 - **F18 encerrado por decisão do Bruno** ("tá bom essa velocidade"). A meta de 32 ms não foi atingida: 20 trocas andando, p99 57 e 46 ms na vc109; 57 e 57 ms na vc110 (a primeira rodada após instalar deu 81). O alívio do `onShow` não reduziu o p99.
