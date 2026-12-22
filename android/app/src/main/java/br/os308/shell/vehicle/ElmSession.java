@@ -102,6 +102,8 @@ public final class ElmSession {
     public void resetLink() {
         state = State.IDLE;
         adapterVerified = false;
+        oneReplyOk.clear();
+        oneReplyFails = 0;
     }
 
     /** Observador de cada comando (diagnóstico em campo): status DATA/OK/.../TIMEOUT, latência e resposta crua. */
@@ -172,11 +174,41 @@ public final class ElmSession {
         return null;
     }
 
-    public Reply send(String cmd) { return send(cmd, timeoutMs, retries); }
+    /**
+     * "Uma resposta" (010C1), medido em 22/12: AT responde em ~42 ms e todo PID só devolve o '>' após ~392 ms, com ou sem dado
+     * (o adaptador espera mais respostas). Só vale para PID que já respondeu DATA em UMA linha na forma normal desta conexão;
+     * {@link #ONE_REPLY_MAX_FAILS} falhas seguidas desligam até a próxima conexão, e cada falha é refeita na forma normal.
+     */
+    static final int ONE_REPLY_MAX_FAILS = 2;
+    private final java.util.Set<String> oneReplyOk = new java.util.HashSet<>();
+    private int oneReplyFails;
+    boolean oneReplyDisabled() { return oneReplyFails >= ONE_REPLY_MAX_FAILS; }
+
+    public Reply send(String cmd) {
+        String norm = ObdGuard.check(cmd, transport.isExtendedDiag(), transport.isFixedProto(), transport.isAdaptiveTimingTrial());
+        if (transport.isOneReply() && !oneReplyDisabled() && oneReplyOk.contains(norm)) {
+            Reply r = null;
+            try {
+                r = exchange(norm, ObdGuard.oneReply(norm), timeoutMs, 0);
+            } catch (ObdException.Timeout ex) {
+                if (ex.isNothingSent()) throw ex;
+            }
+            if (r != null && "DATA".equals(r.status)) { oneReplyFails = 0; return r; }
+            oneReplyFails++;
+        }
+        Reply r = send(norm, timeoutMs, retries);
+        if ("DATA".equals(r.status) && r.lines.size() == 1 && ObdGuard.oneReply(norm) != null) oneReplyOk.add(norm);
+        return r;
+    }
 
     public Reply send(String cmd, long tmoMs, int nRetries) {
         String norm = ObdGuard.check(cmd, transport.isExtendedDiag(), transport.isFixedProto(),
                 transport.isAdaptiveTimingTrial()); // guarda antes de qualquer E/S
+        return exchange(norm, norm, tmoMs, nRetries);
+    }
+
+    /** Uma transação: {@code wire} é o que vai ao adaptador; {@code norm}, o comando lógico (parse da resposta). */
+    private Reply exchange(String norm, String wire, long tmoMs, int nRetries) {
         int attempts = 1 + nRetries;
         String last = "sem resposta";
         for (int n = 0; n < attempts; n++) {
@@ -191,7 +223,7 @@ public final class ElmSession {
                 }
             }
             long t0 = clock.nowMs();
-            transport.sendLine(norm);
+            transport.sendLine(wire);
             state = State.WAITING_RESPONSE;
             StringBuilder buf = new StringBuilder();
             long deadline = t0 + tmoMs;
@@ -217,7 +249,7 @@ public final class ElmSession {
             }
             if (!complete) {
                 last = buf.length() > 0 ? "prompt '>' nao recebido" : "sem resposta";
-                emit(norm, "TIMEOUT", t0, buf);
+                emit(wire, "TIMEOUT", t0, buf);
                 if (!strictPrompt) {                // replay: sem fluxo de bytes; reenvia como o toolkit Python
                     state = State.IDLE;
                     if (n < attempts - 1) continue;
@@ -233,7 +265,7 @@ public final class ElmSession {
                     : parseReply(buf.toString(), norm);
             reply.searched = searching;
             reply.latencyMs = clock.nowMs() - t0;
-            emit(norm, reply.status, t0, buf);
+            emit(wire, reply.status, t0, buf);
             if ("STOPPED".equals(reply.status) && n < attempts - 1) continue;
             return reply;
         }
