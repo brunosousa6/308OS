@@ -411,6 +411,17 @@ public final class SettingsScreen extends Screen {
         }
     }
 
+    /**
+     * Botão que só aparece em certas condições. {@link CategoryLayout} mostra ou esconde os filhos diretos ao trocar de categoria;
+     * dentro de uma caixa própria, a visibilidade do botão não é sobrescrita (campo 21/12: botão sem texto em Viagens).
+     */
+    private LinearLayout optional(View button, int top, int bottom) {
+        LinearLayout box = ui.col();
+        button.setVisibility(View.GONE);
+        box.addView(button, ui.margins(ui.matchW(), 0, top, 0, bottom));
+        return box;
+    }
+
     /** Preferências da Minha viagem ficam em Ajustes → Viagens, sem alterar a persistência existente. */
     private void buildTripSettings(LinearLayout right) {
         right.addView(ui.title("Viagens"), ui.margins(ui.matchW(), 0, 16, 0, 0));
@@ -422,11 +433,11 @@ public final class SettingsScreen extends Screen {
         right.addView(tripPriceText, ui.margins(ui.matchW(), 0, 4, 0, 0));
         right.addView(priceRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
         tripPriceFromFuel = ui.button("", false, v -> { MyTripService.get().setUserPrice(0); updateTripSettings(); });
-        right.addView(tripPriceFromFuel, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        right.addView(optional(tripPriceFromFuel, 0, 8), ui.matchW());
         repriceBtn = ui.button("", false, v -> onReprice());
         repriceUndoBtn = ui.button("Desfazer a correção do custo", false, v -> runReprice(() -> MyTripService.get().undoReprice()));
-        right.addView(repriceBtn, ui.margins(ui.matchW(), 0, 0, 0, 8));
-        right.addView(repriceUndoBtn, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        right.addView(optional(repriceBtn, 0, 8), ui.matchW());
+        right.addView(optional(repriceUndoBtn, 0, 8), ui.matchW());
         LinearLayout idleRow = ui.row();
         idleRow.addView(ui.text("Fim sem ignição", 17, ui.p.text, true), Ui.weight(1));
         idleRow.addView(ui.button("−", false, v -> adjustIdleMinutes(-1)), ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)), 4, 0, 4, 0));
@@ -781,7 +792,7 @@ public final class SettingsScreen extends Screen {
         fuelFixBox = ui.col();
         right.addView(fuelFixBox, ui.margins(ui.matchW(), 0, 4, 0, 0));
         applyVe = ui.button("", false, v -> applyCalibration());
-        right.addView(applyVe, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(optional(applyVe, 8, 0), ui.matchW());
         right.addView(ui.button("Voltar a VE ao padrão (sem calibração)", false, v -> {
             BoardFeed.get().applyVeFactor(host.prefs(), null);
             refreshFuelSummary();

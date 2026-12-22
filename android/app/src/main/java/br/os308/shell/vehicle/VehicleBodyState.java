@@ -166,7 +166,7 @@ public final class VehicleBodyState {
     }
 
     public static String closedTitleShort(boolean hoodMonitored) {
-        return hoodMonitored ? "Aberturas fechadas" : "Portas e porta-malas fechados";
+        return hoodMonitored ? "Aberturas fechadas" : "Portas e mala: ok";   // 18 sp ao lado do aviso dos faróis: o texto longo era cortado
     }
 
     /** Nota que acompanha o título curto; vazia quando o capô é monitorado. Vai ANTES de outro texto na linha (truncamento). */

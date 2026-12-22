@@ -532,6 +532,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         private final int dir;
         private final boolean driving, animated;
         private View v;
+        private int pinnedFrom;   // altura de layout original da tela antiga, quando fixada
+        private boolean pinned;
 
         SwitchHost(Screen next, String key, View old, int dir, boolean driving, boolean animated) {
             this.next = next; this.key = key; this.old = old; this.dir = dir; this.driving = driving; this.animated = animated;
@@ -550,11 +552,22 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             current = next;
             currentKey = key;
             placePill();
+            boolean barBefore = segments.getVisibility() == View.VISIBLE;
             segments.bind(key, MainActivity.this::show);
+            boolean barAfter = segments.getVisibility() == View.VISIBLE;
+            // F18: a barra de abas muda a altura do conteúdo. A antiga (só sumindo) mantém a dela, para não ser remedida.
+            if (animated && barBefore != barAfter && old.getHeight() > 0) {
+                pinnedFrom = old.getLayoutParams().height;
+                old.getLayoutParams().height = old.getHeight();   // sem requestLayout: o da barra já está pendente
+                pinned = true;
+            }
             next.onShow();
             VehicleSnapshot s = VehicleApi.get().last();
             if (s != null) next.onVehicle(s);
-            if (animated) layoutNow(v);   // measure/layout da nova ANTES do primeiro quadro animado
+            if (animated) {   // measure/layout da nova ANTES do primeiro quadro animado, já na altura final
+                ViewGroup.MarginLayoutParams bar = (ViewGroup.MarginLayoutParams) segments.getLayoutParams();
+                layoutNow(v, Motion.heightAfterBar(content.getHeight(), barBefore, barAfter, bar.height + bar.topMargin + bar.bottomMargin));
+            }
         }
 
         @Override public void layerOn() {
@@ -573,14 +586,15 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         }
 
         @Override public void finish() {
+            if (pinned) { old.getLayoutParams().height = pinnedFrom; pinned = false; }
             if (animated) endCrossfade(old);   // retira a antiga e a deixa limpa; a nova segue (cancelamento) ou termina em animEnd
         }
     }
 
     /** Mede e posiciona a tela nova dentro do conteúdo (respeitando o padding), para o primeiro quadro animado não pagar o layout. */
-    private void layoutNow(View v) {
+    private void layoutNow(View v, int contentHeight) {
         int w = content.getWidth() - content.getPaddingLeft() - content.getPaddingRight();
-        int h = content.getHeight() - content.getPaddingTop() - content.getPaddingBottom();
+        int h = contentHeight - content.getPaddingTop() - content.getPaddingBottom();
         if (w <= 0 || h <= 0) return;
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         v.layout(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingLeft() + w, content.getPaddingTop() + h);
@@ -1083,7 +1097,11 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         BrandPack.get().addListener(this);
         onNotificationsChanged();
         handler.post(clockTick);
-        if (current != null) current.onShow();
+        if (current != null) {
+            current.onShow();
+            VehicleSnapshot last = VehicleApi.get().last();   // Início e Carro não se ligam sozinhos no onShow (F18)
+            if (last != null) current.onVehicle(last);
+        }
         labIntent(getIntent());
         getIntent().removeExtra("sim");
         getIntent().removeExtra("screen");

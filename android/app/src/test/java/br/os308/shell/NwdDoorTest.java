@@ -250,7 +250,7 @@ public class NwdDoorTest {
         assertFalse(b.hoodMonitored());
         assertEquals("Portas e porta-malas fechados (capô não monitorado)", VehicleBodyState.closedLabel(b.hoodMonitored(), false));
         assertEquals("Portas e porta-malas verificados (capô não monitorado)", VehicleBodyState.closedLabel(b.hoodMonitored(), true));
-        assertEquals("Portas e porta-malas fechados", VehicleBodyState.closedTitleShort(false));
+        assertEquals("Portas e mala: ok", VehicleBodyState.closedTitleShort(false));
         assertEquals("Capô não monitorado", VehicleBodyState.closedNote(false));
 
         VehicleBodyState.Builder seis = VehicleBodyState.builder();
