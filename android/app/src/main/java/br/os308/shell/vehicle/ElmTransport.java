@@ -42,13 +42,14 @@ public abstract class ElmTransport {
     public final void setAdaptiveTimingTrial(boolean on) { adaptiveTimingTrial = on; }
     public final boolean isAdaptiveTimingTrial() { return adaptiveTimingTrial; }
 
-    /** Só durante {@link ObdTimingBench}: aceita os ajustes de tempo do adaptador da lista fechada dele. */
-    private volatile boolean timingBench;
-    final void setTimingBench(boolean on) { timingBench = on; }
+    /** Espera curta do adaptador ({@link ObdFastTiming}): desligada por padrão; só o provedor liga (chave "obd_fast_timing"). */
+    private volatile boolean fastTiming;
+    public final void setFastTiming(boolean on) { fastTiming = on; }
+    public final boolean isFastTiming() { return fastTiming; }
 
-    /** Guarda única de tudo que sai: lista fechada da {@link ObdGuard}, mais a do ensaio enquanto ele roda. */
+    /** Guarda única de tudo que sai: lista fechada da {@link ObdGuard}, mais {@link ObdFastTiming#FAST_CMD} com a chave ligada. */
     final String checked(String cmd) {
-        if (timingBench && ObdTimingBench.COMMANDS.contains(cmd)) return cmd;
+        if (fastTiming && ObdFastTiming.FAST_CMD.equals(cmd)) return cmd;
         return ObdGuard.check(cmd, extendedDiag, fixedProto, adaptiveTimingTrial);
     }
 

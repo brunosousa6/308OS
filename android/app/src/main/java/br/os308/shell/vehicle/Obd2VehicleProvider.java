@@ -756,12 +756,20 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
-    private static final java.util.concurrent.atomic.AtomicBoolean BENCH_DONE = new java.util.concurrent.atomic.AtomicBoolean();
+    private final ObdFastTiming fastTiming = new ObdFastTiming();
+    private boolean timingRestorePending;   // volta ao tempo normal ainda não confirmada pelo adaptador
 
-    /** Só no APK TESTE, com adaptador Bluetooth real, uma vez por processo. */
-    private void timingBench() {
-        if (!br.os308.shell.core.Prefs.FACTORY_ON || !(transport instanceof BluetoothTransport) || !BENCH_DONE.compareAndSet(false, true)) return;
-        for (String l : ObdTimingBench.run(session, transport, () -> cancelledByCall() || callNow())) android.util.Log.i(LOG_TAG, "ensaio de tempo " + l);
+    /** Troca o tempo de espera do adaptador; sem OK, segue como estava. */
+    private void setAdapterTiming(boolean fast) {
+        String cmd = fast ? ObdFastTiming.FAST_CMD : ObdFastTiming.NORMAL_CMD;
+        try {
+            ElmSession.Reply r = session.send(cmd);
+            if (fast && "OK".equals(r.status)) fastTiming.started();
+            if (!fast && "OK".equals(r.status)) timingRestorePending = false;
+            android.util.Log.i(LOG_TAG, "tempo do adaptador: " + cmd + " " + r.status + (fast ? "" : " (falhas com a espera curta)"));
+        } catch (ObdException.Timeout ex) {
+            android.util.Log.w(LOG_TAG, "tempo do adaptador: " + cmd + " sem resposta");
+        }
     }
 
     /** Depois do 1º DATA da conexão: ATDPN uma vez (até {@link #PROTO_MAX_TRIES} se vier "A0"/lixo) e grava a confirmação. */
@@ -781,7 +789,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             connProtoId = id;
             protoConfirmations++;
             m.confirm(id);
-            timingBench();
+            if (transport.isFastTiming() && fastTiming.mayStart()) setAdapterTiming(true);
         } else if (++protoTries >= PROTO_MAX_TRIES) {
             protoChecked = true;   // desiste nesta conexão (sem confirmar nada)
         }
@@ -939,6 +947,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Experimental (R3): ATAT1 no lugar de ATAT0 no init. Desligada por padrão; comportamento em clone no 308: NÃO VERIFICADO. */
     public static final String KEY_ADAPTIVE_TIMING_TRIAL = "obd_adaptive_timing_trial";
 
+    /** Espera curta do adaptador ({@link ObdFastTiming}). Ligada só no APK TESTE até validar em mais viagens. */
+    public static final String KEY_FAST_TIMING = "obd_fast_timing";
+
     /** Chaves: obd_transport (tcp|bt), obd_bt_addr, obd_tcp_enabled (padrão false), obd_tcp_host, obd_tcp_port. */
     public static Obd2VehicleProvider fromPrefs(KeyValueStore prefs) {
         Obd2VehicleProvider p = fromConfig(prefs.getString(KEY_TRANSPORT, TRANSPORT_TCP), prefs.getString(KEY_BT_ADDR, ""),
@@ -947,6 +958,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         p.attachOwnership(ObdOwnership.get());   // dono único entre processos/flavors (O-08)
         if (p.transport != null)   // só marca a flag (sem E/S); vale no próximo init. Padrão false = ATAT0
             p.transport.setAdaptiveTimingTrial(prefs.getBool(KEY_ADAPTIVE_TIMING_TRIAL, false));
+        if (p.transport instanceof BluetoothTransport)
+            p.transport.setFastTiming(prefs.getBool(KEY_FAST_TIMING, br.os308.shell.core.Prefs.FACTORY_ON));
         p.attachExtendedDiag(new ExtendedDiag(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null));
         if (p.transport instanceof BluetoothTransport)   // protocolo confirmado por adaptador (só leitura do ATDPN; fixo = chave experimental)
             p.attachProtocolMemory(new ObdProtocolMemory(prefs, prefs instanceof KeyValueStore.Writable ? (KeyValueStore.Writable) prefs : null,
@@ -1212,6 +1225,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         protoChecked = false;
         protoTries = 0;
         connProtoId = null;
+        fastTiming.newConnection();
+        timingRestorePending = false;
         fixedBusFailure = false;
         if (ext != null) ext.newConnection();
     }
@@ -1245,6 +1260,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             android.util.Log.w(LOG_TAG, "reinit com protocolo fixo: voltando ao automatico, confianca zerada");
         }
         try {
+            fastTiming.adapterReset();
+            timingRestorePending = false;
             session.init(atzWhileDesync, null);
             desyncSince = SignalBank.NEVER;
             if (!session.adapterVerified())
@@ -1354,6 +1371,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                             break;
                         }
                         failed.put(key, "TIMEOUT");
+                        if (fastTiming.onResult(key, false)) timingRestorePending = true;   // enviado após a próxima resposta (sessão sincronizada)
                         detail = ex.getMessage();
                         cause = ObdCause.ADAPTER_TIMEOUT;
                         metrics.record(key, ObdPidMetrics.Outcome.TIMEOUT, clock.nowMs() - c0, clock.nowMs());
@@ -1368,6 +1386,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                     desyncSince = SignalBank.NEVER;     // a sessão devolveu o '>' (sincronizada)
                     long tr = clock.nowMs();       // carimbo = instante da RESPOSTA, não do disparo da passada
                     Obd2Decoder.Value v = replyDecoder.decode(reply);
+                    if (fastTiming.onResult(key, "DATA".equals(reply.status))) timingRestorePending = true;
+                    if (timingRestorePending) setAdapterTiming(false);
                     if (v != null) {
                         metrics.record(key, ObdPidMetrics.Outcome.DATA, tr - c0, tr);
                         bank.valid(v.signal, v.value, lv, tr, SignalBank.Origin.OBD);
