@@ -28,6 +28,7 @@ public class FactoryDefaultsTest {
         return new boolean[] {
             Prefs.tankEnabled(s), Prefs.canBoxEnabled(s), Prefs.diaryHomeEnabled(s), Prefs.tripQueryEnabled(s),
             Prefs.radarEnabled(s), Prefs.phoneLinkEnabled(s), Prefs.bsiEnabled(s),
+            Prefs.drivingEnabled(s), br.os308.shell.kit.KitHub.enabled(s),
             PhoneScreenModel.voice(s), PhoneScreenModel.forgottenAlert(s)
         };
     }
@@ -64,7 +65,7 @@ public class FactoryDefaultsTest {
     /** Toda constante Prefs.KEY_*_ENABLED nova precisa entrar em defaults() acima (e no interruptor). */
     @Test public void nenhumaChaveEnabledForaDaLista() throws Exception {
         Set<String> conhecidas = new HashSet<>(Arrays.asList("tank_enabled", "canbox_enabled", "diary_home_enabled",
-                "trip_query_enabled", "radar_enabled", "phonelink_enabled", "bsi_enabled"));
+                "trip_query_enabled", "radar_enabled", "phonelink_enabled", "bsi_enabled", "driving_enabled"));
         for (Field f : Prefs.class.getDeclaredFields()) {
             if (!Modifier.isStatic(f.getModifiers()) || !f.getName().startsWith("KEY_") || !f.getName().endsWith("_ENABLED")) continue;
             f.setAccessible(true);

@@ -1,3 +1,8 @@
+## 2026-12-23 17:20 — vc118 TESTE compilada, NÃO instalada (LER PRIMEIRO)
+- Na central segue a vc117 TESTE. APK novo em `backups/apk/118_launcher_TESTE_f349386c3d8a.apk`, mesma assinatura.
+- Próximo: `docs/field/ROTEIRO_VC118.md` (backup, instalar parado, roteiro). O kit não tem peças: só a tela vazia e o interruptor.
+- Código do K09 em diante não começou no `main`.
+
 ## 2026-12-23 08:04 — ABS: roda NÃO identificada; adaptador não alcança a rede (LER PRIMEIRO)
 - Central `10.90.252.34:5555`, **vc117 TESTE** (`backups/apk/117_launcher_TESTE_aa4098a31969.apk`), backup `backups/app_20261223_pre_vc117/`.
 - A trava da sonda foi corrigida (ADR-029, revisão 23/12) e a leitura rodou em duas paradas, 08:02:12 e 08:03:04: `0100` a 500 kbps nos pinos 6/14 = `CAN ERROR`; escuta vazia e sem `>`. O ABS não chegou a ser perguntado.

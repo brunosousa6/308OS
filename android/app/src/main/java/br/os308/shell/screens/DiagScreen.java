@@ -47,12 +47,20 @@ public final class DiagScreen extends Screen {
      * Cartões do menu, na ordem de exibição: {rota, título, subtítulo}. A Caixa CAN só entra com a chave ligada (PURO, JVM).
      * Subtítulos só descrevem a tela; nenhum número ou estado é afirmado aqui.
      */
-    public static List<String[]> menu(boolean canBoxEnabled) {
+    public static List<String[]> menu(boolean canBoxEnabled) { return menu(canBoxEnabled, false, false); }
+
+    /** Idem, com Desempenho/Saúde do motor (K03/K05) e Kit do carro (K08), cada um só com a sua chave ligada. */
+    public static List<String[]> menu(boolean canBoxEnabled, boolean drivingEnabled, boolean kitEnabled) {
         List<String[]> m = new ArrayList<>();
         m.add(new String[] {"calib", "Calibração", "Consumo do OBD contra o abastecimento"});
         m.add(new String[] {"blackbox", "Caixa-preta", "Incidentes e exportação"});
         if (canBoxEnabled) m.add(new String[] {"canbox", "Caixa CAN", "Um cartão por tipo de quadro, ao vivo"});
         m.add(new String[] {"elechealth", "Elétrica", "Tensão e bateria, só leitura"});
+        if (drivingEnabled) {
+            m.add(new String[] {"enginehealth", "Saúde do motor", "Cada viagem comparada com as anteriores"});
+            m.add(new String[] {"perf", "Desempenho", "Tempos medidos, para ver parado"});
+        }
+        if (kitEnabled) m.add(new String[] {"kit", "Kit do carro", "Módulos, sinais e comparação"});
         m.add(new String[] {"wheelctl", "Volante", "Botões do volante, só leitura"});
         m.add(new String[] {PAGE_OBD, "OBD", "Camadas, trava do dono único e exportação"});
         m.add(new String[] {PAGE_SYSTEM, "Sistema", "Veículo, sinais, alertas, fontes e central"});
@@ -65,7 +73,7 @@ public final class DiagScreen extends Screen {
     private int page = PG_MENU;
     private View menuPage, obdPage, sysPage;
     private LinearLayout menuGrid;
-    private boolean menuCanBox;   // estado da chave na última montagem do menu
+    private boolean menuCanBox, menuDriving, menuKit;   // estado das chaves na última montagem do menu
     private boolean menuBuilt;
 
     private VehicleInteractiveView top;
@@ -118,11 +126,14 @@ public final class DiagScreen extends Screen {
     /** Remonta os cartões conforme a chave da Caixa CAN (lida a cada abertura da tela, não só na construção). */
     private void rebuildMenu() {
         boolean canBox = host.prefs().canBoxEnabled();
-        if (menuBuilt && canBox == menuCanBox) return;
+        boolean driving = host.prefs().drivingEnabled(), kit = br.os308.shell.kit.KitHub.enabled(host.prefs());
+        if (menuBuilt && canBox == menuCanBox && driving == menuDriving && kit == menuKit) return;
+        menuDriving = driving;
+        menuKit = kit;
         menuBuilt = true;
         menuCanBox = canBox;
         menuGrid.removeAllViews();
-        List<String[]> items = menu(canBox);
+        List<String[]> items = menu(canBox, driving, kit);
         for (int from = 0; from < items.size(); from += CARDS_PER_ROW) {
             LinearLayout row = ui.row();
             for (int k = 0; k < CARDS_PER_ROW; k++) {

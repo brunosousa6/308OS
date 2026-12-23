@@ -220,7 +220,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     private long lastPassMs;
     private final ObdPidMetrics metrics = new ObdPidMetrics();
     /** Respostas REAIS dos bitmaps 0100/0120/0140 desta conexão (só evidência para {@link PidCapability}; nenhum comando novo). */
-    private final PidCapability.Bitmaps bitmaps = new PidCapability.Bitmaps();
+    final PidCapability.Bitmaps bitmaps = new PidCapability.Bitmaps();
 
     /** Fonte do estado de chamada (HFP). A mitigação age com {@link #setSuspendOnCall(boolean)} ligada (padrão: LIGADA; sem fonte, nada muda). */
     public interface CallStateSource {
@@ -1346,6 +1346,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             String status = "ok", detail = null;
             ObdCause cause = ObdCause.UNKNOWN;
             int dataCount = 0, attempts = 0;
+            boolean absentNoData = false;   // NO DATA de PID fora do mapa do carro: não é falha, mas também não é dado
             callAbort = false;
             try {
                 ensureReady();
@@ -1431,7 +1432,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
                         scheduler.onDecoderError(pid);
                         continue;
                     }
-                    failed.put(key, reply.status);
+                    // o que o carro não anuncia no mapa não é falha; segue nas métricas e no agendador
+                    if ("NO DATA".equals(reply.status) && bitmaps.of(pid) == PidCapability.Bitmap.NOT_ADVERTISED) absentNoData = true;
+                    else failed.put(key, reply.status);
                     if (fixedActive && ObdProtocol.isBusFailure(reply)) fixedBusFailure = true;
                     metrics.record(key, ObdPidMetrics.outcomeOf(reply.status), tr - c0, tr);
                     if (sig != null) bank.miss(sig, lv, tr, "NO DATA".equals(reply.status) ? SignalBank.Q_NO_DATA : SignalBank.Q_ERROR,
@@ -1479,7 +1482,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             if (dataCount > 0) connFailures = 0;
             if (restartDetector != null && dataCount > 0) restartDetector.onObdData();
             if (dataCount > 0) quietPasses = 0; else if (attempts > 0) quietPasses++;
-            if (status.equals("ok") && !failed.isEmpty()) status = dataCount == 0 ? "no_data" : "partial";
+            if (status.equals("ok") && (!failed.isEmpty() || (absentNoData && dataCount == 0)))
+                status = dataCount == 0 ? "no_data" : "partial";   // sem dado nenhum nunca vira "ok"
             if (!replay && ready && !callAbort) {
                 try {
                     if (dataCount > 0) reopenStreak = 0;       // houve DADO: a próxima reabertura volta a esperar 15 s

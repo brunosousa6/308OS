@@ -26,7 +26,7 @@ public class SegmentBarCalibrationTest {
     }
 
     @Test public void membrosAntigosDoMaisContinuamNoMesmoLugar() {
-        for (String key : new String[] {"obd", "charts", "maint", "diag", "bordoraw", "rom", "parking"}) {
+        for (String key : new String[] {"obd", "charts", "maint", "diag", "bordoraw", "rom", "parking", "perf", "kit"}) {
             assertEquals(key, CAR, SegmentBar.groupOf(key));
             assertEquals(key, 4, SegmentBar.indexIn(CAR, key));
         }

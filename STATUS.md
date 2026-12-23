@@ -94,6 +94,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 
 ## Diário
 
+### 2026-12-23 17:05 — Kit do carro: vc118 pronta para a visita das 17:40, ainda não instalada
+- Pacote de 23 cards. **Entraram na vc118:** K02 (dado que o carro não anuncia deixa de contar como falha do OBD), K03–K05 (Desempenho, marcha estimada, Saúde do motor), K06–K08 (escuta, leitura dos pacotes e tela do Kit do carro) e K18 (firmware REV04 em `esp32/`).
+- **Não entraram:** K09 a K17. O K09 muda a leitura do carro em `VehicleApi` e sem o leitor não há como provar no carro.
+- Nada foi visto em tela. O kit passou só em teste na JVM; não há peça no carro.
+- As chaves `driving_enabled` e `kit_enabled` nascem ligadas no TESTE e desligadas no NORMAL.
+- A frenagem de 100 a 0 tem medidor próprio no `DrivingFeed`: o `SprintTimer` do pacote só aceita medida subindo.
+- A conferir no carro: se a borboleta passa de 70%. Sem isso, nenhuma arrancada é guardada.
+- Roteiro: `docs/field/ROTEIRO_VC118.md`.
+
 ### 2026-12-23 07:46–08:04 — Luz do ABS: sonda rodou, adaptador não alcança a rede; roda não identificada
 - vc116 nunca lia: a trava exigia velocidade CAN recente, e a caixa se cala com o carro parado. Corrigido na vc117 TESTE (aa11d7d), instalada com o carro parado.
 - Duas leituras em duas paradas: `CAN ERROR` no pedido de controle em 6/14 e escuta vazia. O ABS não foi perguntado. Próximo passo físico: cabo 3→6 e 8→14 (C37) ou scanner PSA.

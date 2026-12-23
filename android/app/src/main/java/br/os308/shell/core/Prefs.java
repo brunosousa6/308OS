@@ -97,6 +97,10 @@ public final class Prefs implements KeyValueStore.Writable {
 
     /** Radares offline com a base Pardal (C22/C23, D3): desligado de fábrica. Chave gravada: radar_enabled. */
     public static final String KEY_RADAR_ENABLED = "radar_enabled";
+    /** Desempenho, marcha estimada e saúde do motor (K03–K05): só leitura do OBD já existente. Chave gravada: driving_enabled. */
+    public static final String KEY_DRIVING_ENABLED = "driving_enabled";
+    public boolean drivingEnabled() { return drivingEnabled(this); }
+    public static boolean drivingEnabled(KeyValueStore s) { return s.getBool(KEY_DRIVING_ENABLED, FACTORY_ON); }
     public boolean radarEnabled() { return radarEnabled(this); }
     public void setRadarEnabled(boolean v) { setRadarEnabled(this, v); }
     public static boolean radarEnabled(KeyValueStore s) { return s.getBool(KEY_RADAR_ENABLED, FACTORY_ON); }

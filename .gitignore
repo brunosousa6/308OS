@@ -95,3 +95,8 @@ radares.meta
 radares/
 radar_out/
 308os/
+
+# Kit do carro (K18): segredo da rede, quadros brutos (podem conter o chassi) e build
+esp32/**/segredo.h
+esp32/**/quadros*.txt
+esp32/**/build/

@@ -4,6 +4,12 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-23 · versionCode 118 (kit do carro, primeira parte)
+- OBD: `NO DATA` de dado que o carro não anuncia deixa de marcar a leitura como parcial (K02).
+- Desempenho, marcha estimada e Saúde do motor, só com o que o OBD já lê (K03–K05). Escuta e tela do Kit do carro (K06–K08). Desligados de fábrica no NORMAL, ligados no TESTE.
+- NORMAL `backups/apk/118_launcher_0da5414cb14d.apk` (sha256 `0da5414cb14d011d3f7535c79a918b064f91124e98b15d652d1eb874725d8b0f`). Não instalado.
+- TESTE `backups/apk/118_launcher_TESTE_f349386c3d8a.apk` (sha256 `f349386c3d8a90af2b253cbeb0de345ed0b77d39e063d5711d2c1a16c2f395d9`). Não instalado.
+
 ## [1.1.0-onda2] — 2026-12-19 · versionCode 107 (rodada autônoma)
 - Novos, desligados de fábrica no NORMAL: radares Pardal (C22/C23), ponte com o celular e WhatsApp (C11–C17), leitura da BSI sem cabo (C38), botão Atualizar Trip e autonomia (C41, só FD 04 8F 33/34/35), eventos 0x20/0x3F na Caixa CAN (C46).
 - NORMAL `backups/apk/107_launcher_36dfae0246c2.apk` (sha256 `36dfae0246c245dcfe5aed1b31789271ca412efdc8e916cd2cba0412d43226a3`).

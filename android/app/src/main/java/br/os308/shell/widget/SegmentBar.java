@@ -55,7 +55,8 @@ public final class SegmentBar extends FrameLayout {
     private static boolean isCarMore(String key) {
         return "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
                 || "bordoraw".equals(key) || "rom".equals(key) || "parking".equals(key)
-                || "calib".equals(key) || "blackbox".equals(key);   // C06: calibração e caixa-preta ficam no grupo Mais
+                || "calib".equals(key) || "blackbox".equals(key)
+                || "perf".equals(key) || "kit".equals(key);   // C06: calibração e caixa-preta ficam no grupo Mais
     }
 
     /** Mostra o grupo da tela `key`; devolve false (e some) se ela não tem abas. */

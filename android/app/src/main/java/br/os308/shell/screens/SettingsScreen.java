@@ -283,6 +283,51 @@ public final class SettingsScreen extends Screen {
         left.addView(rds, ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Lê a base preparada no PC (tools/radar_pack.py) em 308os/radares do cartão; a central não baixa nada. "
                 + "Sem a base, nada aparece. A data e a quantidade ficam na tela Navegar. " + br.os308.shell.radar.RadarStore.ATTRIBUTION + "."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // K03–K05: medidas de condução e saúde do motor, só com o que o OBD já lê
+        left.addView(ui.title("Desempenho e saúde do motor"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView drv = ui.button("", host.prefs().drivingEnabled(), null);
+        Runnable drvPaint = () -> {
+            boolean on = host.prefs().drivingEnabled();
+            drv.setText("Medir desempenho e saúde do motor: " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(drv, on);
+        };
+        drv.setOnClickListener(v -> {
+            boolean on = !host.prefs().drivingEnabled();
+            host.prefs().putBool(br.os308.shell.core.Prefs.KEY_DRIVING_ENABLED, on);
+            if (on) br.os308.shell.vehicle.DrivingFeed.get().attach(host.getApplicationContext());
+            drvPaint.run();
+        });
+        drvPaint.run();
+        left.addView(drv, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Usa só o que o OBD já lê. Os resultados ficam em Carro > Mais > Diagnóstico. Desligar vale na próxima "
+                + "abertura do app."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // K07: escuta do kit (módulos ESP32); desligado = nenhum soquete e nenhuma thread
+        left.addView(ui.title("Kit do carro"), ui.margins(ui.matchW(), 0, 16, 0, 0));
+        TextView kit = ui.button("", br.os308.shell.kit.KitHub.enabled(host.prefs()), null);
+        Runnable kitPaint = () -> {
+            boolean on = br.os308.shell.kit.KitHub.enabled(host.prefs());
+            kit.setText("Kit do carro: " + (on ? "ligado" : "desligado"));
+            ui.setPrimary(kit, on);
+        };
+        kit.setOnClickListener(v -> {
+            host.prefs().putBool(br.os308.shell.kit.KitHub.KEY_ENABLED, !br.os308.shell.kit.KitHub.enabled(host.prefs()));
+            br.os308.shell.kit.KitHub.get(host.getApplicationContext()).refresh();
+            kitPaint.run();
+        });
+        kitPaint.run();
+        left.addView(kit, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        android.widget.EditText kitHost = new android.widget.EditText(ui.ctx());
+        kitHost.setSingleLine(true);
+        kitHost.setTextColor(ui.p.text);
+        kitHost.setHintTextColor(ui.p.textDim);
+        kitHost.setHint("Endereço do leitor (vazio = procurar na rede)");
+        kitHost.setText(host.prefs().getString(br.os308.shell.kit.KitHub.KEY_HOST, ""));
+        left.addView(kitHost, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.button("Gravar endereço do leitor", false, v -> {
+            host.prefs().putString(br.os308.shell.kit.KitHub.KEY_HOST, kitHost.getText().toString().trim());
+            br.os308.shell.kit.KitHub.get(host.getApplicationContext()).refresh();
+        }), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        left.addView(ui.label("Só escuta os módulos do kit na rede do carro. Nada é enviado ao carro."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         // C38 (chave desligada de fábrica, contrato 1.1.0 REV02, D5, só código): leitura da BSI pela tomada de diagnóstico
         left.addView(ui.title("Leitura da BSI"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView bss = ui.button("", host.prefs().bsiEnabled(), null);

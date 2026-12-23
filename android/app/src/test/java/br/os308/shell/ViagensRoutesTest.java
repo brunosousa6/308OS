@@ -99,4 +99,11 @@ public class ViagensRoutesTest {
         assertEquals(DiagScreen.PAGE_OBD, m.get(5)[0]);
         assertEquals(DiagScreen.PAGE_SYSTEM, m.get(6)[0]);
     }
+
+    @Test public void menuDoDiagnosticoComDesempenhoEKitLigados() {
+        List<String[]> m = DiagScreen.menu(false, true, true);
+        String[] rotas = {"calib", "blackbox", "elechealth", "enginehealth", "perf", "kit", "wheelctl", DiagScreen.PAGE_OBD, DiagScreen.PAGE_SYSTEM};
+        assertEquals(rotas.length, m.size());
+        for (int i = 0; i < rotas.length; i++) assertEquals(rotas[i], m.get(i)[0]);
+    }
 }
