@@ -756,21 +756,20 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         }
     }
 
-    private static final long ABS_PARKED_MS = 3000;   // campo 22/12: o zero da caixa CAN aparece antes de o carro firmar
-    private long absParkedSince;
+    private long absParkedSince;   // primeiro 010D = 0 seguido, sem CAN acima de zero depois dele
 
     /** Leitura do ABS pedida pelo usuário (ADR-029). true = rodou e fechou o socket: a reconexão refaz o init completo (volta ao KWP). */
     private boolean absProbe() {
         long now = android.os.SystemClock.elapsedRealtime();
-        if (!AbsProbe.pending(now) || !canParked()) { absParkedSince = 0; return false; }
-        if (absParkedSince == 0) absParkedSince = now;
-        if (now - absParkedSince < ABS_PARKED_MS) return false;
-        for (int i = 0; i < 2; i++) {
-            Obd2Decoder.Value v = ElmSession.decodeReply(session.send("010D"));
-            if (v == null || v.value != 0f) { absParkedSince = 0; return false; }
-        }
+        if (!AbsProbe.pending(now)) { absParkedSince = 0; return false; }
+        Obd2Decoder.Value v = ElmSession.decodeReply(session.send("010D"));
+        if (v == null || v.value != 0f) { absParkedSince = 0; return false; }
+        if (absParkedSince == 0 || canMovingAt() >= absParkedSince) absParkedSince = now;
+        final long since = absParkedSince;
+        if (!AbsProbe.mayStart(since, canMovingAt(), android.os.SystemClock.elapsedRealtime())) return false;
+        absParkedSince = 0;
         try {
-            for (String l : AbsProbe.run(session, transport, () -> canParked() && !cancelledByCall() && !callNow()))
+            for (String l : AbsProbe.run(session, transport, () -> canMovingAt() < since && !cancelledByCall() && !callNow()))
                 android.util.Log.i(LOG_TAG, "abs " + l);
         } finally {
             closeForReopen();
@@ -778,11 +777,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         return true;
     }
 
-    /** Velocidade da caixa CAN fresca e igual a zero (desconhecida ou velha = não parado). */
-    private static boolean canParked() {
-        SpeedArbiter.Result r = RaiseSpeedHub.get().evaluate(android.os.SystemClock.elapsedRealtime());
-        return r != null && r.can != null && r.can == 0f;
-    }
+    private static long canMovingAt() { return RaiseSpeedHub.get().arbiter().movingAt(); }
 
     private final ObdFastTiming fastTiming = new ObdFastTiming();
     private boolean timingRestorePending;   // volta ao tempo normal ainda não confirmada pelo adaptador

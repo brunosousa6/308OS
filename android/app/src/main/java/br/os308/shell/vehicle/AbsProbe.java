@@ -17,7 +17,7 @@ import java.util.function.BooleanSupplier;
  */
 public final class AbsProbe {
     static final String IDENT = "2180", READ_ALL = "17FF00", LISTEN = "ATMA";
-    static final long REQUEST_TTL_MS = 60 * 60_000L, LISTEN_MS = 1500;
+    static final long REQUEST_TTL_MS = 60 * 60_000L, LISTEN_MS = 1500, PARKED_MS = 3000, CAN_ALIVE_MS = 10 * 60_000L;
     private static final String[] ABS = {"6AD", "68D"}, BSI = {"752", "652"};
     static final Set<String> COMMANDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("ATSP6", "ATSP8", LISTEN,
             "ATSH6AD", "ATCRA68D", "ATFCSH6AD", "ATSH752", "ATCRA652", "ATFCSH752", "ATFCSD300000", "ATFCSM1", IDENT, READ_ALL)));
@@ -34,6 +34,14 @@ public final class AbsProbe {
         return at != Long.MIN_VALUE && nowMono - at >= 0 && nowMono - at < REQUEST_TTL_MS;
     }
 
+    /**
+     * Parado: 010D = 0 desde {@code zeroSince} por {@link #PARKED_MS}, sem CAN acima de zero depois disso. Exige ter visto o CAN
+     * acusar movimento há pouco: é ele que interrompe a leitura na arrancada, então CAN mudo desde sempre = não começa.
+     */
+    static boolean mayStart(long zeroSince, long canMovingAt, long now) {
+        return canMovingAt != Long.MIN_VALUE && canMovingAt < zeroSince && now - canMovingAt <= CAN_ALIVE_MS && now - zeroSince >= PARKED_MS;
+    }
+
     /** {@code parked} é conferido antes de CADA comando; falso interrompe sem enviar mais nada e o pedido fica para a próxima parada. */
     static List<String> run(ElmSession s, ElmTransport t, BooleanSupplier parked) {
         List<String> out = new ArrayList<>();
@@ -42,6 +50,8 @@ public final class AbsProbe {
         t.setAbsProbe(true);
         try {
             boolean bus = false;
+            if (accepted(send(s, "ATSP6", parked)))                    // OBD padrão, já liberado: diz se alguém confirma quadros em 6/14
+                out.add("controle 0100 a 500 kbps: " + send(s, "0100", parked).lines);
             for (String c : new String[]{"ATSP6", "ATSP8"}) {          // CAN de 11 bits a 500 e a 250 kbps: só escuta
                 if (!accepted(send(s, c, parked))) { out.add("adaptador recusou " + c); continue; }
                 if (!parked.getAsBoolean()) throw new Moving();
@@ -63,7 +73,7 @@ public final class AbsProbe {
             requestedAt = asked;
             out.add("interrompido: carro em movimento; tenta de novo na próxima parada");
         } catch (ObdException.Timeout ex) {
-            out.add("RESULTADO interrompido: " + ex.getMessage());
+            out.add("RESULTADO interrompido, sem conclusão sobre o ABS: " + ex.getMessage());
         } finally {
             t.setAbsProbe(false);
         }

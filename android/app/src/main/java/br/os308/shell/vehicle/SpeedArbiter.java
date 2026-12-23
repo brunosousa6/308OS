@@ -56,6 +56,7 @@ public final class SpeedArbiter {
     private float canKmh, prevKmh;
     private long canAt = Long.MIN_VALUE, prevAt = Long.MIN_VALUE;
     private boolean canRange, canJump;
+    private long movingAt = Long.MIN_VALUE;
 
     /** Nova amostra CAN (valor e instante monotônico da publicação). Amostra fora de ordem é ignorada. */
     public synchronized void offerCan(float kmh, long atMs) {
@@ -64,6 +65,7 @@ public final class SpeedArbiter {
         prevAt = canAt;
         canKmh = kmh;
         canAt = atMs;
+        if (!(kmh <= 0f)) movingAt = atMs;
         canRange = kmh >= 0f && kmh <= MAX_KMH && !Float.isNaN(kmh);
         canJump = true;
         if (prevAt != Long.MIN_VALUE) {
@@ -73,9 +75,15 @@ public final class SpeedArbiter {
     }
 
     public synchronized void reset() {
-        canAt = prevAt = Long.MIN_VALUE;
+        canAt = prevAt = movingAt = Long.MIN_VALUE;
         canKmh = prevKmh = 0f;
     }
+
+    /**
+     * Instante da última amostra CAN acima de zero (MIN_VALUE = nenhuma). A caixa se cala com o carro parado, então o silêncio não
+     * vira zero; na arrancada ela publica antes do 010D (53 de 53 arrancadas, 21 a 23/12).
+     */
+    public synchronized long movingAt() { return movingAt; }
 
     static boolean agree(float a, float b) { return Math.abs(a - b) <= Math.max(AGREE_ABS_KMH, AGREE_REL * Math.max(a, b)); }
 

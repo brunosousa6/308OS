@@ -55,7 +55,7 @@ public class AbsProbeTest {
     }
 
     private static boolean asked(Fake f) {
-        for (String c : f.sent) if (!c.startsWith("AT")) return true;
+        for (String c : f.sent) if (!c.startsWith("AT") && !c.equals("0100")) return true;
         return false;
     }
 
@@ -104,7 +104,7 @@ public class AbsProbeTest {
     }
 
     @Test public void andandoInterrompeEMantemOPedido() {
-        for (int n = 0; n < 8; n++) {
+        for (int n = 0; n < 10; n++) {
             Fake f = new Fake();
             int[] left = {n};
             AbsProbe.request(5);
@@ -115,6 +115,19 @@ public class AbsProbeTest {
         AbsProbe.request(5);
         run(new Fake());
         assertFalse(AbsProbe.pending(6));
+    }
+
+    @Test public void soComecaComObdEmZeroECanCaladoDepoisDeTerAcusadoMovimento() {
+        SpeedArbiter a = new SpeedArbiter();
+        assertFalse("nunca recebeu CAN", AbsProbe.mayStart(10_000, a.movingAt(), 20_000));
+        a.offerCan(0f, 8_000);
+        assertFalse("CAN só com zero", AbsProbe.mayStart(10_000, a.movingAt(), 20_000));
+        a.offerCan(4f, 9_000);
+        assertFalse(AbsProbe.mayStart(10_000, a.movingAt(), 12_999));
+        assertTrue("silêncio da caixa depois do 4", AbsProbe.mayStart(10_000, a.movingAt(), 13_000));
+        a.offerCan(1f, 12_000);
+        assertFalse("arrancou", AbsProbe.mayStart(10_000, a.movingAt(), 13_000));
+        assertFalse("CAN mudo há tempo demais", AbsProbe.mayStart(700_000, a.movingAt(), 720_000));
     }
 
     @Test public void foraDaLeituraEComandosDeEscritaSeguemRecusados() {
