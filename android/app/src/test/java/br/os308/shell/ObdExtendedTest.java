@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
+import br.os308.shell.vehicle.ElmSession;
 import br.os308.shell.vehicle.Obd2Decoder;
 import br.os308.shell.vehicle.ObdException;
 import br.os308.shell.vehicle.ObdGuard;
@@ -44,6 +45,16 @@ public class ObdExtendedTest {
         assertEquals(3, Obd2Decoder.dtcCount(0x83));
         assertFalse(Obd2Decoder.milOn(0x00));
         assertEquals(0, Obd2Decoder.dtcCount(0x00));
+    }
+
+    /** Linha real do carro (23/12 17:44:08, após reconectar): o clone põe um "OK" entre SEARCHING... e o dado. */
+    @Test public void mapaComOkDaBuscaDeProtocoloEhLido() {
+        ElmSession.Reply r = ElmSession.parseReply("SEARCHING...\rOK\r4100BE3EB811\r\r>", "0100");
+        assertEquals("DATA", r.status);
+        Set<Integer> s = Obd2Decoder.supported(0x00, String.join(" ", r.lines));
+        assertTrue(s.contains(0x0C));
+        assertTrue(s.contains(0x20));
+        assertFalse(s.contains(0x10));
     }
 
     @Test public void pidsSuportadosPeloBitmap() {

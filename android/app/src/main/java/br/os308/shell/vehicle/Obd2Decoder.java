@@ -34,6 +34,7 @@ public final class Obd2Decoder {
         int n = 0;
         for (String t : raw) {
             if (t.endsWith(":")) continue;                       // prefixo de quadro CAN ("0:", "1:")
+            if (t.equalsIgnoreCase("OK")) continue;              // o clone emenda "OK" na busca de protocolo, antes do dado
             if (t.length() == 2) {
                 try { b[n++] = Integer.parseInt(t, 16); } catch (NumberFormatException e) { return new int[0]; }
             } else if (t.length() > 2 && t.length() % 2 == 0 && t.matches("[0-9A-Fa-f]+")) {

@@ -43,6 +43,8 @@ public final class TyresScreen extends Screen {
     private final Double[] lastMissing = new Double[WHEELS.length];
     private TextView head, plan, sim, editTitle, sensor, pairButton, useButton, message;
     private EditText target;
+    private View editor;
+    private TextView editLocked;
     private TyreBook.Wheel editing = TyreBook.Wheel.DE;
     private TyreText.Pairing pairing;
     private String offered;
@@ -92,7 +94,12 @@ public final class TyresScreen extends Screen {
         }
         body.addView(grid, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f));
 
+        LinearLayout side = ui.col();
+        editLocked = ui.label("Edição disponível com o veículo parado");
+        editLocked.setVisibility(View.GONE);
+        side.addView(editLocked, ui.matchW());
         LinearLayout panel = ui.card();
+        editor = panel;
         editTitle = ui.text("", 18, ui.p.text, true);
         panel.addView(editTitle);
         // o campo fica no alto para não sumir sob o teclado
@@ -120,7 +127,8 @@ public final class TyresScreen extends Screen {
         panel.addView(useButton, ui.margins(ui.matchW(), 0, 6, 0, 0));
         panel.addView(ui.button("Esquecer sensor", false, v -> forget()), ui.margins(ui.matchW(), 0, 6, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
-        sv.addView(panel);
+        side.addView(panel, ui.matchW());
+        sv.addView(side);
         body.addView(sv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
 
         root.addView(body, Ui.vweight(1));
@@ -210,8 +218,22 @@ public final class TyresScreen extends Screen {
         refresh();
     }
 
+    /** Dirigindo: some só a edição; as quatro rodas seguem visíveis. O pareamento em curso continua (a tampinha fala com a roda girando). */
+    private void lockEditor(boolean lock) {
+        int v = lock ? View.GONE : View.VISIBLE;
+        if (editor.getVisibility() == v) return;
+        if (lock && target.hasFocus()) {
+            ((android.view.inputmethod.InputMethodManager) ui.ctx().getSystemService(android.content.Context.INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(target.getWindowToken(), 0);
+            target.clearFocus();
+        }
+        editor.setVisibility(v);
+        editLocked.setVisibility(lock ? View.VISIBLE : View.GONE);
+    }
+
     private void refresh() {
         if (head == null) return;
+        lockEditor(host.driveActive() && host.prefs().driveBlockConfig());
         KitHub hub = KitHub.peek();
         boolean running = hub != null && hub.running();
         long now = MonoClock.ELAPSED.nowMs();
