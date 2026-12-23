@@ -2,7 +2,7 @@
 - Central `10.90.252.34:5555`, **vc117 TESTE** (`backups/apk/117_launcher_TESTE_aa4098a31969.apk`), backup `backups/app_20261223_pre_vc117/`.
 - A trava da sonda foi corrigida (ADR-029, revisão 23/12) e a leitura rodou em duas paradas, 08:02:12 e 08:03:04: `0100` a 500 kbps nos pinos 6/14 = `CAN ERROR`; escuta vazia e sem `>`. O ABS não chegou a ser perguntado.
 - **Não insistir no app com este cabo.** Falta o cabo do C37 (3→6, 8→14; `docs/field/ROTEIRO_VISITA_2B.md`) ou um scanner PSA. Não separado: rede ausente em 6/14 ou CAN defeituoso no clone do ELM. Antes de usar o cabo, rever a exigência de ouvir quadros.
-- O OBD do motor voltou sozinho depois de cada leitura. Log: `diagnostics/drive_20261223_0746/logcat.txt` (gravador em segundo plano nesta sessão; serve para conferir o `ATST19` em viagem).
+- O OBD do motor voltou sozinho depois de cada leitura. Log: `diagnostics/drive_20261223_0746/logcat.txt` (gravador encerrado às 08:09 a pedido do Bruno; de 08:04 a 08:09, 1196 respostas do OBD sem TIMEOUT nem erro com `ATST19`).
 
 ## 2026-12-22 18:22 — ABS: NENHUM código lido ainda, vc116 TESTE instalada (LER PRIMEIRO)
 - Pedido do Bruno: luz do ABS acesa, achar a roda e depois fazer a tela de diagnóstico. Código: `AbsProbe` (ADR-029), `tools/abs_leitura.py` (notebook; o pareamento com o ELM falhou).
