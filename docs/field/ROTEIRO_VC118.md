@@ -49,6 +49,9 @@ Visto na central em 23/12, das 17:42 às 18:05, com o Bruno dirigindo. Telas abe
 | Correção longa | 43,0% a 43,8% o tempo todo, parecido com os dias 21 a 23. A tela Mais já avisa "mistura muito corrigida, verificar". |
 | vc119 | Instalada às 18:09 com o carro parado. Na reconexão, o mesmo "OK" veio na resposta e o status foi direto a `ok`: K02 visto no carro. |
 | Calibração do consumo | Às 17:58:28 alguém tocou "Desfazer" na tela Calibração: o fator foi de 1,098 a 1,000 (versão 2). Desde então os litros são estimados cerca de 9% menores e a folha fica cinza, com "estimado", que é a regra para consumo sem calibração. Não foi refeita: depende do Bruno. |
+| Fluidez | Antes, em `interpret-only`: 12 trocas de aba parado, 63% de quadros lentos, mediana de 18 ms. A vc119 foi compilada em `speed` às 18:11 (conferido no `dumpsys`), mas a visita acabou sem uma parada longa o bastante para medir o ganho. |
+| Fim da visita | Central saiu da rede por volta das 18:15, com o motor desligado. Às 18:15:06 houve um `partial` com o carro sem responder ao `0100` (`UNABLE TO CONNECT`): sem o mapa, o `NO DATA` conta como antes. |
+| Não visto | Ajustes › Viagens e Avançado; uma viagem em Saúde do motor depois de religar; marchas aprendidas no fim. |
 | Estabilidade | Nenhum crash ou ANR do app. |
 
 O intent HOME não troca de aba quando o app já está na frente; para voltar ao Início, tocar na aba.

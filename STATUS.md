@@ -100,7 +100,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **K02 falhava no primeiro minuto de cada conexão** (um "OK" no meio da resposta do `0100`). Corrigido na vc119 com a linha real do carro no teste.
 - A borboleta chega a 85,1%: o limiar de 70% da arrancada serve.
 - Pneus: na vc119 a edição some andando.
-- A central instala apps em `interpret-only`. Medida antes de compilar, 12 trocas de aba parado: 63% de quadros lentos, mediana de 18 ms. A vc119 será compilada em `speed` e medida de novo.
+- A central instala apps em `interpret-only`. Medida antes de compilar, 12 trocas de aba parado: 63% de quadros lentos, mediana de 18 ms. A vc119 foi compilada em `speed` às 18:11 (conferido no `dumpsys`), mas a visita acabou sem uma parada longa o bastante para medir o ganho.
 - K08: a troca de um módulo já autorizado passa a ser oferecida, só com o autorizado calado. Está no código, ainda fora da vc119.
 - vc119: suíte JVM completa, lint e NORMAL sem falha.
 
