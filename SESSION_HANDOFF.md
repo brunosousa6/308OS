@@ -1,4 +1,11 @@
-## 2026-12-23 17:20 — vc118 TESTE compilada, NÃO instalada (LER PRIMEIRO)
+## 2026-12-23 18:09 — vc119 TESTE na central (instalada às 18:09) (LER PRIMEIRO)
+- Central `10.90.252.34:5555`. Resultados em `docs/field/ROTEIRO_VC118.md`. Conferir a versão com `dumpsys package br.os308.shell`.
+- Volta: `adb install -r -d backups/apk/118_launcher_TESTE_611ba248b507.apk`; depois de instalar, mandar o intent HOME.
+- Falta: uma viagem em Saúde do motor depois de desligar e religar; "Portas e mala: ok" (a CAN não mandou as aberturas); os botões de Ajustes › Viagens.
+- A calibração do consumo foi desfeita na tela às 17:58 (fator 1,098 para 1,000); perguntar ao Bruno se foi de propósito.
+- K09, K10, K11, K14, K15 e K16 não começaram.
+
+## 2026-12-23 17:20 — vc118 TESTE compilada, NÃO instalada
 - Na central segue a vc117 TESTE. APK novo em `backups/apk/118_launcher_TESTE_611ba248b507.apk`, mesma assinatura.
 - Próximo: `docs/field/ROTEIRO_VC118.md` (backup, instalar parado, roteiro). O kit não tem peças: só a tela vazia e o interruptor.
 - A vc118 foi refeita às 17:29: inclui Freios, Pneus e Ar (K12, K13, K17) e a correção da folha ECO. K09, K10, K11, K14, K15 e K16 não começaram.

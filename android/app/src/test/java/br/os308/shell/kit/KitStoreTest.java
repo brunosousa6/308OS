@@ -59,6 +59,20 @@ public class KitStoreTest {
         assertEquals(2, k.node("can").packets);
     }
 
+    @Test public void trocaSoEhOferecidaComOAutorizadoCalado() {
+        KitStore k = store();
+        k.accept(can(1, 1, "\"kmh\":10"), "", 1000);
+        String outro = can(7, 1, "\"kmh\":99").replace("a1b2c3", "d4e5f6");
+        assertEquals(KitStore.Result.NOT_ALLOWED, k.accept(outro, "", 1100));
+        assertNull("autorizado no ar", k.offers().get("can"));
+        long calado = 1000 + KitStore.OFFLINE_MS + 1;
+        assertEquals("oferecer não é aceitar", KitStore.Result.NOT_ALLOWED, k.accept(outro, "", calado));
+        assertEquals("d4e5f6", k.offers().get("can"));
+        assertEquals("a1b2c3", k.allowedId("can"));
+        k.accept(can(1, 2, "\"kmh\":11"), "", calado + 10);
+        assertNull("o autorizado voltou", k.offers().get("can"));
+    }
+
     @Test public void soEntraQuemFoiAutorizado() {
         KitStore k = new KitStore(false);
         assertEquals(KitStore.Result.NOT_ALLOWED, k.accept(can(1, 1, "\"kmh\":10"), "", 0));

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-23 · na central: **vc117 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-23 · na central: **vc119 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-23 18:12 — vc119 instalada no carro às 18:09
+- vc118 TESTE instalada às 17:42:57, dados mantidos, sem crash. Resultados em `docs/field/ROTEIRO_VC118.md`.
+- **Folha ECO vista no carro com cor e movimento.** A central estava com `animator_duration_scale=0.0`, que desliga toda animação; mudado para 1.0.
+- **K02 falhava no primeiro minuto de cada conexão** (um "OK" no meio da resposta do `0100`). Corrigido na vc119 com a linha real do carro no teste.
+- A borboleta chega a 85,1%: o limiar de 70% da arrancada serve.
+- Pneus: na vc119 a edição some andando.
+- A central instala apps em `interpret-only`. Medida antes de compilar, 12 trocas de aba parado: 63% de quadros lentos, mediana de 18 ms. A vc119 será compilada em `speed` e medida de novo.
+- K08: a troca de um módulo já autorizado passa a ser oferecida, só com o autorizado calado. Está no código, ainda fora da vc119.
+- vc119: suíte JVM completa, lint e NORMAL sem falha.
 
 ### 2026-12-23 17:05 — Kit do carro: vc118 pronta para a visita das 17:40, ainda não instalada
 - Pacote de 23 cards. **Entraram na vc118:** K02 (dado que o carro não anuncia deixa de contar como falha do OBD), K03–K05 (Desempenho, marcha estimada, Saúde do motor), K06–K08 (escuta, leitura dos pacotes e tela do Kit do carro) e K18 (firmware REV04 em `esp32/`).

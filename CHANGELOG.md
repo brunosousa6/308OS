@@ -4,13 +4,19 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-23 · versionCode 119
+- OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.
+- Pneus: a edição some no modo condução; as quatro rodas continuam visíveis.
+- NORMAL `backups/apk/119_launcher_ada8f9d694c5.apk` (sha256 `ada8f9d694c5d8cd4178cdff25050f44b154b2b9aaef2cc4ae5d9d2bb06f05fa`). Não instalado.
+- TESTE `backups/apk/119_launcher_TESTE_5d73e678c655.apk` (sha256 `5d73e678c655f357fbd6892ac5c8b62f56f74f6af41b1f83092887195f67815f`).
+
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 118 (kit do carro, primeira parte)
 - OBD: `NO DATA` de dado que o carro não anuncia deixa de marcar a leitura como parcial (K02).
 - Desempenho, marcha estimada e Saúde do motor, só com o que o OBD já lê (K03–K05). Escuta e tela do Kit do carro (K06–K08). Desligados de fábrica no NORMAL, ligados no TESTE.
 - Telas Freios, Pneus e Ar do kit (K12, K13, K17), só com a chave do kit ligada.
 - Folha ECO: ganha cor também em viagem com lacuna de OBD, se a cobertura for a mesma exigida pela média semanal (70%), com o aviso "parcial". A animação começa 0,7 s depois de a folha aparecer (antes, 4 s).
 - NORMAL `backups/apk/118_launcher_1888ea3fb7a9.apk` (sha256 `1888ea3fb7a916696e8d0cf13969d57203a742346b30c1c45b63ea0990232c07`). Não instalado.
-- TESTE `backups/apk/118_launcher_TESTE_611ba248b507.apk` (sha256 `611ba248b507d8290cbb246200141713ab2197b538b9729abe679d4df9081296`). Não instalado.
+- TESTE `backups/apk/118_launcher_TESTE_611ba248b507.apk` (sha256 `611ba248b507d8290cbb246200141713ab2197b538b9729abe679d4df9081296`). Instalado em 23/12 às 17:42.
 
 ## [1.1.0-onda2] — 2026-12-19 · versionCode 107 (rodada autônoma)
 - Novos, desligados de fábrica no NORMAL: radares Pardal (C22/C23), ponte com o celular e WhatsApp (C11–C17), leitura da BSI sem cabo (C38), botão Atualizar Trip e autonomia (C41, só FD 04 8F 33/34/35), eventos 0x20/0x3F na Caixa CAN (C46).

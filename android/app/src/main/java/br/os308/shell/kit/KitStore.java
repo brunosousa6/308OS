@@ -53,7 +53,7 @@ public final class KitStore {
     private final Map<KitSignal, Cell> cells = new EnumMap<>(KitSignal.class);
     private final Map<String, Node> nodes = new LinkedHashMap<>();
     private final Map<String, String> allowed = new LinkedHashMap<>();
-    /** Módulos ouvidos e ainda não autorizados: módulo -> id (só para a tela oferecer). */
+    /** Aparelhos ouvidos sem autorização, com o autorizado ausente ou calado: módulo -> id (só para a tela oferecer). */
     private final Map<String, String> offers = new LinkedHashMap<>();
     private final Map<String, KitPacket.Tyre> tyres = new LinkedHashMap<>();
     private final Map<String, Long> tyreAt = new LinkedHashMap<>();
@@ -95,9 +95,10 @@ public final class KitStore {
     public synchronized Result accept(KitPacket p, String address, long nowMs) {
         if (p.simulated && !acceptSim) return count(Result.SIM_REFUSED);
         if (!p.id.equals(allowed.get(p.node))) {
-            if (allowed.get(p.node) == null) offers.put(p.node, p.id);
+            if (!online(p.node, nowMs)) offers.put(p.node, p.id);   // com o autorizado no ar, outro aparelho não é oferecido
             return count(Result.NOT_ALLOWED);
         }
+        offers.remove(p.node);
         Node n = nodes.get(p.node);
         if (n == null) { n = new Node(p.node, p.id); n.boot = p.boot; nodes.put(p.node, n); }
         if (p.boot != n.boot) {              // religou: nada do que ele disse antes vale
