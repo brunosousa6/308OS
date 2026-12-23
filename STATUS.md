@@ -101,7 +101,9 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - As chaves `driving_enabled` e `kit_enabled` nascem ligadas no TESTE e desligadas no NORMAL.
 - A frenagem de 100 a 0 tem medidor próprio no `DrivingFeed`: o `SprintTimer` do pacote só aceita medida subindo.
 - A conferir no carro: se a borboleta passa de 70%. Sem isso, nenhuma arrancada é guardada.
-- Depois do APK entraram no `main` as telas Freios (K12), Pneus (K13) e Ar (K17), só com a chave do kit ligada: vão na próxima versão. Suíte JVM: 3167 testes, 0 falhas.
+- A vc118 foi refeita às 17:29 com as telas Freios (K12), Pneus (K13) e Ar (K17) e com a correção da folha ECO.
+- Folha ECO sem cor (relato do Bruno): bastavam mais de 3 s sem OBD para a viagem inteira ficar cinza. Das 9 viagens com calibração desde 20/12, 8 passaram disso. Agora vale a cobertura mínima da média semanal, 70%, com o aviso "parcial".
+- Folha que não animava: a primeira brisa só vinha 4 s depois de a tela abrir e se perdia se outra animação estivesse em curso. Agora vem em 0,7 s. Falta ver na central.
 - Roteiro: `docs/field/ROTEIRO_VC118.md`.
 
 ### 2026-12-23 07:46–08:04 — Luz do ABS: sonda rodou, adaptador não alcança a rede; roda não identificada

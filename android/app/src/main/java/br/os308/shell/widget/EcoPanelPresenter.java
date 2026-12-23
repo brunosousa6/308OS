@@ -113,10 +113,11 @@ public final class EcoPanelPresenter {
             default:
                 break;
         }
-        boolean low = cur != null && cur.confidence == TripStats.Confidence.LOW;
+        boolean partial = comparable(cur);
+        boolean low = cur != null && cur.confidence == TripStats.Confidence.LOW && !partial;
         String pct = Math.round(Math.abs(r.deltaPct)) + "% ";
         // dado vencido: o estado e o número NÃO somem (nada de zero inventado), só a origem avisa que é o último dado conhecido
-        String origin = sim + base + (low ? " · estimado" : "") + (cur != null && cur.stale ? " · último dado (vencido)" : "");
+        String origin = sim + base + (low ? " · estimado" : partial ? " · parcial" : "") + (cur != null && cur.stale ? " · último dado (vencido)" : "");
         int key = valueKey(r.deltaPct);
         String mag = dec(Math.abs(r.deltaPct));
         switch (r.state) {
@@ -130,6 +131,16 @@ public final class EcoPanelPresenter {
                 return new Model(Shape.HALF, low ? Tone.NEUTRAL : Tone.NORMAL, "NA REFERÊNCIA", delta(r.deltaPct),
                         "na sua média semanal (±" + (int) EcoWeekly.BAND_PCT + "%)", origin, "Na sua média", 0);
         }
+    }
+
+    /**
+     * Viagem com lacuna de combustível, mas de fonte confiável (medida ou calibrada) e com a MESMA cobertura mínima que a média semanal
+     * exige: compara igual com igual, então a folha ganha cor (a origem diz "parcial"). Antes, 4 s sem OBD a deixavam cinza até o fim.
+     */
+    static boolean comparable(TripStats.Current c) {
+        double min = br.os308.shell.vehicle.EcoPolicy.DEFAULT.minCoverage;
+        return c != null && c.confidence == TripStats.Confidence.LOW && (c.calibrated || c.basis == MyTrip.FuelBasis.MEASURED)
+                && c.coverageTime >= min && c.coverageDistance >= min;
     }
 
     /** "Aguardando 2 km" (falta de km), "Parado com motor ligado" / "Consumo parado: X L/h" (marcha lenta) ou o motivo real. */

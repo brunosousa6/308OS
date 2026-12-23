@@ -132,6 +132,30 @@ public class EcoLeafRuleTest {
         assertEquals(EcoPanelPresenter.Shape.ALERT, mw.shape);
     }
 
+    /** Viagem medida com parte sem combustível conhecido. */
+    private static TripStats.Current withGap(double coveredKm, double gapKm, double kmPerL, long gapMs) {
+        MyTrip t = trip(coveredKm, kmPerL, TEN_MIN);
+        t.distKm = coveredKm + gapKm;
+        t.fuelKnownMs = TEN_MIN - gapMs;
+        t.fuelGapMs = gapMs;
+        t.fuelGapKm = gapKm;
+        return cur(t);
+    }
+
+    @Test public void lacunaCurtaNaoApagaACorEDizParcial() {
+        TripStats.Current c = withGap(5, 0.1, 10.84, 28_000L);
+        assertEquals(TripStats.Confidence.LOW, c.confidence);
+        EcoPanelPresenter.Model m = show(EcoWeekly.evaluate(c, ref(false), false), c, false);
+        assertEquals(EcoPanelPresenter.Tone.GOOD, m.tone);
+        assertTrue(m.origin, m.origin.contains("parcial"));
+    }
+
+    @Test public void coberturaAbaixoDaExigidaPelaMediaSegueSemCor() {
+        TripStats.Current c = withGap(5, 0.1, 10.84, 4 * 60_000L);   // 60% do tempo
+        EcoPanelPresenter.Model m = show(EcoWeekly.evaluate(c, ref(false), false), c, false);
+        assertEquals(EcoPanelPresenter.Tone.NEUTRAL, m.tone);
+    }
+
     @Test public void primeiraViagemSemReferenciaFormandoSuaMedia() {
         // sem nenhum histórico (ref nula) e com ref vazia (0 dia, 0 km): mesmo resultado
         TripStats.Current c = cur(trip(5, 10.0, TEN_MIN));

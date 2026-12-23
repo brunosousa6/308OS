@@ -3,13 +3,14 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
-- Telas Freios, Pneus e Ar do kit (K12, K13, K17), só com a chave do kit ligada.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 118 (kit do carro, primeira parte)
 - OBD: `NO DATA` de dado que o carro não anuncia deixa de marcar a leitura como parcial (K02).
 - Desempenho, marcha estimada e Saúde do motor, só com o que o OBD já lê (K03–K05). Escuta e tela do Kit do carro (K06–K08). Desligados de fábrica no NORMAL, ligados no TESTE.
-- NORMAL `backups/apk/118_launcher_0da5414cb14d.apk` (sha256 `0da5414cb14d011d3f7535c79a918b064f91124e98b15d652d1eb874725d8b0f`). Não instalado.
-- TESTE `backups/apk/118_launcher_TESTE_f349386c3d8a.apk` (sha256 `f349386c3d8a90af2b253cbeb0de345ed0b77d39e063d5711d2c1a16c2f395d9`). Não instalado.
+- Telas Freios, Pneus e Ar do kit (K12, K13, K17), só com a chave do kit ligada.
+- Folha ECO: ganha cor também em viagem com lacuna de OBD, se a cobertura for a mesma exigida pela média semanal (70%), com o aviso "parcial". A animação começa 0,7 s depois de a folha aparecer (antes, 4 s).
+- NORMAL `backups/apk/118_launcher_1888ea3fb7a9.apk` (sha256 `1888ea3fb7a916696e8d0cf13969d57203a742346b30c1c45b63ea0990232c07`). Não instalado.
+- TESTE `backups/apk/118_launcher_TESTE_611ba248b507.apk` (sha256 `611ba248b507d8290cbb246200141713ab2197b538b9729abe679d4df9081296`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-19 · versionCode 107 (rodada autônoma)
 - Novos, desligados de fábrica no NORMAL: radares Pardal (C22/C23), ponte com o celular e WhatsApp (C11–C17), leitura da BSI sem cabo (C38), botão Atualizar Trip e autonomia (C41, só FD 04 8F 33/34/35), eventos 0x20/0x3F na Caixa CAN (C46).

@@ -1,7 +1,7 @@
 ## 2026-12-23 17:20 — vc118 TESTE compilada, NÃO instalada (LER PRIMEIRO)
-- Na central segue a vc117 TESTE. APK novo em `backups/apk/118_launcher_TESTE_f349386c3d8a.apk`, mesma assinatura.
+- Na central segue a vc117 TESTE. APK novo em `backups/apk/118_launcher_TESTE_611ba248b507.apk`, mesma assinatura.
 - Próximo: `docs/field/ROTEIRO_VC118.md` (backup, instalar parado, roteiro). O kit não tem peças: só a tela vazia e o interruptor.
-- No `main`, depois da vc118 e sem APK: Freios, Pneus e Ar (K12, K13, K17). K09, K10, K11, K14, K15 e K16 não começaram.
+- A vc118 foi refeita às 17:29: inclui Freios, Pneus e Ar (K12, K13, K17) e a correção da folha ECO. K09, K10, K11, K14, K15 e K16 não começaram.
 
 ## 2026-12-23 08:04 — ABS: roda NÃO identificada; adaptador não alcança a rede (LER PRIMEIRO)
 - Central `10.90.252.34:5555`, **vc117 TESTE** (`backups/apk/117_launcher_TESTE_aa4098a31969.apk`), backup `backups/app_20261223_pre_vc117/`.

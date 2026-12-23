@@ -5,7 +5,7 @@ Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC1
 - [ ] K01: ver em tela, na central, os dois itens abaixo (Portas e mala; botão sem texto).
 - [x] K02 a K08 e K18: código e testes. Falta o carro.
 - [ ] K09: ligar um sinal por vez (muda `VehicleApi` e `BoardFeed`). Depois K10 e K11.
-- [x] K12, K13 e K17: telas de freios, pneus e ar, com testes (fora da vc118). Faltam o aviso de pneus no Início, ver em tela e as peças. K14 a K16 depois do K09.
+- [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças. K14 a K16 depois do K09.
 - [ ] K08: trocar um módulo já autorizado não aparece como oferta na tela (o `KitStore` só oferece quando não há nenhum autorizado).
 
 ## AGORA (2026-12-21) — vc109, trabalho offline aprovado pelo Bruno

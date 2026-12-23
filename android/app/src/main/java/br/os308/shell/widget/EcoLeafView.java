@@ -88,7 +88,11 @@ public final class EcoLeafView extends View {
     private final Runnable nextBreeze = new Runnable() {
         @Override public void run() {
             if (!shown) return;
-            if (!anim.isRunning() && !Motion.light() && animationsEnabled()) wind.start();
+            if (anim.isRunning()) {   // crescendo ou em pulso: tenta logo depois, em vez de perder a vez
+                postDelayed(this, EcoLeafMotion.BREEZE_RETRY_MS);
+                return;
+            }
+            if (!Motion.light() && animationsEnabled()) wind.start();
             postDelayed(this, EcoLeafMotion.BREEZE_EVERY_MS);
         }
     };
@@ -377,7 +381,7 @@ public final class EcoLeafView extends View {
         removeCallbacks(nextBreeze);
         if (visible) {
             growIfPending();
-            postDelayed(nextBreeze, EcoLeafMotion.BREEZE_EVERY_MS / 2);
+            postDelayed(nextBreeze, EcoLeafMotion.BREEZE_FIRST_MS);
         } else {
             wind.cancel();
             anim.cancel();

@@ -9,6 +9,8 @@ final class EcoLeafMotion {
     static final long GROW_MS = 900L;
     /** Duração da brisa e intervalo entre duas brisas: entre elas a folha não pede nenhum quadro. */
     static final long BREEZE_MS = 1_600L, BREEZE_EVERY_MS = 8_000L;
+    /** Primeira brisa ao aparecer (depois da troca de tela) e nova tentativa quando outra animação da folha está em curso. */
+    static final long BREEZE_FIRST_MS = 700L, BREEZE_RETRY_MS = 1_000L;
     /** Intervalo mínimo entre quadros da brisa (~30 fps): a central decodifica o vídeo do Android Auto ao mesmo tempo. */
     static final long BREEZE_FRAME_MS = 30L;
     /** Amplitude máxima do balanço, em graus. */

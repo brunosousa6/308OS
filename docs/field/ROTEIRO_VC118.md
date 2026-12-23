@@ -18,7 +18,10 @@ Volta: `adb install -r -d backups/apk/117_launcher_TESTE_aa4098a31969.apk`. O `-
 - [ ] Desligar e ligar o "Kit do carro": o app segue normal.
 - [ ] Motor ligado: o OBD não acusa falha por dado que o carro não tem (K02).
 
+- [ ] Início: abrir outra tela e voltar; a folha balança em cerca de 1 s. Se não, ler `settings get global animator_duration_scale` (0 desliga toda animação).
+
 ## Andando, em uso normal
+- Folha ECO: depois de 2 km ganha cor (verde, amarelo ou vermelho) e não volta a cinza por uma falha curta do OBD.
 - Não olhar nem tocar na tela: os dados ficam gravados.
 - "Desempenho" mostra só "disponível com o carro parado".
 - O logcat registra borboleta, rotação e velocidade. A pergunta é se a borboleta deste carro passa de 70%: sem isso, nenhuma arrancada é guardada.
