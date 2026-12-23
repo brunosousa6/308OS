@@ -47,6 +47,11 @@ public final class KitHub {
     private final TyreBook tyres = new TyreBook();
     private volatile Link link;
     private String host = "";
+    /** Pneus (K13): pareamento e pressão-alvo persistidos; último instante andando. */
+    static final String KEY_TYRE_SENSOR = "kit_tyre_sensor_", KEY_TYRE_PSI = "kit_tyre_psi_", KEY_TYRE_MOVED = "kit_tyre_moved";
+    private final double[] tyreTargets = new double[TyreBook.Wheel.values().length];
+    private long movedAt = Long.MIN_VALUE, speedAt = Long.MIN_VALUE, movedWall, movedSaved;
+    private boolean fast, tyresSim;
 
     public static boolean enabled(KeyValueStore s) { return s.getBool(KEY_ENABLED, Prefs.FACTORY_ON); }
 
@@ -71,6 +76,7 @@ public final class KitHub {
             if (id != null && !id.isEmpty()) store.allow(node, id);
         }
         for (KitSignal s : KitSignal.values()) gate.restore(s, prefs.getString(KEY_ON_PREFIX + s.key, ""));
+        restoreTyres();
     }
 
     /** Relê a chave e o endereço e sobe ou desce. Idempotente; não espera a thread, então não trava a tela. */
@@ -100,8 +106,94 @@ public final class KitHub {
 
     /** Pacote de uma escuta já fechada é descartado, para não repor dado depois de desligar. */
     private synchronized void receive(Link from, String text, String address, long nowMs) {
-        if (from == link) store.accept(text, address, nowMs);
+        if (from == link && store.accept(text, address, nowMs) == KitStore.Result.ACCEPTED) feedTyres(nowMs);
     }
+
+    private void restoreTyres() {
+        for (TyreBook.Wheel w : TyreBook.Wheel.values()) {
+            String sensor = prefs.getString(KEY_TYRE_SENSOR + w.name(), "");
+            if (sensor != null && !sensor.isEmpty()) tyres.pair(w, sensor);
+            try {
+                double psi = Double.parseDouble(prefs.getString(KEY_TYRE_PSI + w.name(), ""));
+                if (tyres.target(w, psi)) tyreTargets[w.ordinal()] = psi;
+            } catch (RuntimeException none) { /* sem alvo: não julga */ }
+        }
+        try { movedWall = movedSaved = Long.parseLong(prefs.getString(KEY_TYRE_MOVED, "")); }
+        catch (RuntimeException none) { movedWall = 0; }
+    }
+
+    private void feedTyres(long nowMs) {
+        for (KitSignal s : new KitSignal[] {KitSignal.KMH, KitSignal.K_KMH}) {
+            KitStore.Reading r = store.read(s, nowMs);
+            if (r.value != null) { noteSpeed(r.value, r.simulated); break; }
+        }
+        KitStore.Node can = store.node("can");
+        for (KitPacket.Tyre t : store.tyres()) {
+            long at = store.tyreAt(t.id);
+            if (at == Long.MIN_VALUE) continue;
+            if (can != null && can.simulated) tyresSim = true;
+            double wallDays = (System.currentTimeMillis() - (nowMs - at)) / 86_400_000.0;
+            tyres.onReading(t, at, parkedMs(at, nowMs), wallDays);
+        }
+    }
+
+    /** Velocidade vista agora (kit ou app). Simulado não grava hora no aparelho. */
+    public synchronized void noteSpeed(double kmh, boolean simulated) {
+        speedAt = clock.nowMs();
+        fast = kmh > 0;
+        if (!fast) return;
+        movedAt = speedAt;
+        if (simulated) return;
+        movedWall = System.currentTimeMillis();
+        if (Math.abs(movedWall - movedSaved) >= 60_000) {
+            movedSaved = movedWall;
+            prefs.putString(KEY_TYRE_MOVED, Long.toString(movedWall));
+        }
+    }
+
+    /** null = não sei (sem velocidade há mais de 10 s). */
+    public synchronized Boolean moving(long nowMs) {
+        if (movedAt != Long.MIN_VALUE && nowMs - movedAt <= 3_000) return true;   // duas fontes: andando vence o zero
+        if (speedAt == Long.MIN_VALUE || nowMs - speedAt > 10_000) return null;
+        return fast;
+    }
+
+    /** Instante (relógio do kit) da última vez andando; MIN_VALUE = não visto neste processo. */
+    public synchronized long movedAt() { return movedAt; }
+
+    /** Há quanto tempo o carro estava parado no instante {@code atMs}; -1 = não sei. */
+    public synchronized long parkedMs(long atMs, long nowMs) {
+        long p = parkedSince(atMs, nowMs);
+        // "frio" só com velocidade conhecida agora: o carro pode ter andado sem ninguém ver
+        return p >= TyreBook.COLD_AFTER_MS && moving(nowMs) == null ? -1 : p;
+    }
+
+    private long parkedSince(long atMs, long nowMs) {
+        if (movedAt != Long.MIN_VALUE) return Math.max(0, atMs - movedAt);
+        long parked = System.currentTimeMillis() - movedWall;
+        if (movedWall <= 0 || parked < 0 || atMs == Long.MIN_VALUE) return -1;
+        return Math.max(0, parked - (nowMs - atMs));
+    }
+
+    /** Pareia (id null = esquece) e persiste; false = o sensor já está em outra roda. */
+    public synchronized boolean pairTyre(TyreBook.Wheel w, String sensorId) {
+        if (!tyres.pair(w, sensorId)) return false;
+        prefs.putString(KEY_TYRE_SENSOR + w.name(), sensorId == null ? "" : sensorId);
+        return true;
+    }
+
+    /** Pressão certa (psi), persistida; false = fora de 15 a 60. */
+    public synchronized boolean tyreTarget(TyreBook.Wheel w, double psi) {
+        if (!tyres.target(w, psi)) return false;
+        tyreTargets[w.ordinal()] = psi;
+        prefs.putString(KEY_TYRE_PSI + w.name(), Double.toString(psi));
+        return true;
+    }
+
+    /** 0 = não informada. */
+    public synchronized double tyreTarget(TyreBook.Wheel w) { return tyreTargets[w.ordinal()]; }
+
+    public synchronized boolean tyresSimulated() { return tyresSim; }
 
     private void stop() {
         link.close();

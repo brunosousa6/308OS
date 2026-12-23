@@ -101,6 +101,7 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - As chaves `driving_enabled` e `kit_enabled` nascem ligadas no TESTE e desligadas no NORMAL.
 - A frenagem de 100 a 0 tem medidor próprio no `DrivingFeed`: o `SprintTimer` do pacote só aceita medida subindo.
 - A conferir no carro: se a borboleta passa de 70%. Sem isso, nenhuma arrancada é guardada.
+- Depois do APK entraram no `main` as telas Freios (K12), Pneus (K13) e Ar (K17), só com a chave do kit ligada: vão na próxima versão. Suíte JVM: 3167 testes, 0 falhas.
 - Roteiro: `docs/field/ROTEIRO_VC118.md`.
 
 ### 2026-12-23 07:46–08:04 — Luz do ABS: sonda rodou, adaptador não alcança a rede; roda não identificada

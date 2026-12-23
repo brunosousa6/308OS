@@ -280,6 +280,9 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         screens.put("elechealth", new br.os308.shell.screens.diag.ElectricHealthScreen(this, ui)); // T09: tensão, só leitura    // indicadores de manutenção
         screens.put("enginehealth", new br.os308.shell.screens.diag.EngineHealthScreen(this, ui));   // K05
         screens.put("perf", new br.os308.shell.screens.PerformanceScreen(this, ui));                 // K03/K04
+        screens.put("brakes", new br.os308.shell.screens.diag.BrakesScreen(this, ui));               // K12
+        screens.put("climate", new br.os308.shell.screens.diag.ClimateScreen(this, ui));             // K17
+        screens.put("tyres", new br.os308.shell.screens.TyresScreen(this, ui));                      // K13
         screens.put("kit", new br.os308.shell.screens.KitScreen(this, ui));                          // K08
         screens.put("bordoraw", new BoardScreen(this, ui));   // dados brutos da caixa CAN (NWD), somente leitura
         screens.put("canbox", new br.os308.shell.screens.CanBoxScreen(this, ui));   // C39: um cartão por tipo de quadro da caixa CAN, ao vivo
@@ -463,7 +466,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             if (tabItems.containsKey("nav")) return "nav";
             return tabItems.containsKey("home") ? "home" : null;
         }
-        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) || "wheelctl".equals(key) || "blackbox".equals(key) || "tripxray".equals(key) || "elechealth".equals(key) || "enginehealth".equals(key) || "perf".equals(key) || "kit".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
+        String parent = "eq".equals(key) || "radio".equals(key) || "bluetooth".equals(key) || "player".equals(key) ? "music" : "diag".equals(key) || "rom".equals(key) || "cmdstatus".equals(key) || "wheelctl".equals(key) || "blackbox".equals(key) || "tripxray".equals(key) || "elechealth".equals(key) || "enginehealth".equals(key) || "perf".equals(key) || "kit".equals(key) || "brakes".equals(key) || "climate".equals(key) || "tyres".equals(key) ? "trip" : "profiles".equals(key) ? "home" : "navapps".equals(key) || "splitmedia".equals(key) ? "nav" : "parking".equals(key) ? "trip"
                 : "bordo".equals(key) || "bordoraw".equals(key) || "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "tripab".equals(key)
                         || "calib".equals(key) || "canbox".equals(key) ? "trip" : null;   // C06: calib herda a aba Carro; C39: caixa CAN idem
         return parent != null && tabItems.containsKey(parent) ? parent : null;
@@ -814,6 +817,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
+        br.os308.shell.screens.TyresScreen.noteSpeed(s);   // K13: sem kit criado, não faz nada
         // BoardFeed (modelo, viagem, gráficos) é alimentado pela própria VehicleApi, independente desta Activity (pausa/Android Auto)
         // temp. externa: só o CAN a traz; vem do modelo único (fusão por sinal), nunca do snapshot cru da fonte ativa (OBD-II)
         br.os308.shell.vehicle.BoardModel.Reading ot = br.os308.shell.vehicle.BoardFeed.get().model().reading(br.os308.shell.vehicle.BoardModel.Metric.OUTSIDE);

@@ -102,7 +102,7 @@ public class ViagensRoutesTest {
 
     @Test public void menuDoDiagnosticoComDesempenhoEKitLigados() {
         List<String[]> m = DiagScreen.menu(false, true, true);
-        String[] rotas = {"calib", "blackbox", "elechealth", "enginehealth", "perf", "kit", "wheelctl", DiagScreen.PAGE_OBD, DiagScreen.PAGE_SYSTEM};
+        String[] rotas = {"calib", "blackbox", "elechealth", "enginehealth", "perf", "kit", "brakes", "tyres", "climate", "wheelctl", DiagScreen.PAGE_OBD, DiagScreen.PAGE_SYSTEM};
         assertEquals(rotas.length, m.size());
         for (int i = 0; i < rotas.length; i++) assertEquals(rotas[i], m.get(i)[0]);
     }

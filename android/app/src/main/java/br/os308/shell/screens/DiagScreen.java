@@ -60,7 +60,12 @@ public final class DiagScreen extends Screen {
             m.add(new String[] {"enginehealth", "Saúde do motor", "Cada viagem comparada com as anteriores"});
             m.add(new String[] {"perf", "Desempenho", "Tempos medidos, para ver parado"});
         }
-        if (kitEnabled) m.add(new String[] {"kit", "Kit do carro", "Módulos, sinais e comparação"});
+        if (kitEnabled) {
+            m.add(new String[] {"kit", "Kit do carro", "Módulos, sinais e comparação"});
+            m.add(new String[] {"brakes", "Freios", "O que o kit ouve dos freios"});
+            m.add(new String[] {"tyres", "Pneus", "Pressão e temperatura das tampinhas"});
+            m.add(new String[] {"climate", "Ar", "Temperatura da cabine e das saídas"});
+        }
         m.add(new String[] {"wheelctl", "Volante", "Botões do volante, só leitura"});
         m.add(new String[] {PAGE_OBD, "OBD", "Camadas, trava do dono único e exportação"});
         m.add(new String[] {PAGE_SYSTEM, "Sistema", "Veículo, sinais, alertas, fontes e central"});

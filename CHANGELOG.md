@@ -3,6 +3,7 @@
 > Formato *Keep a Changelog*. Ao gerar um APK para a central: fechar `[Não lançado]` com versão, data e SHA-256 (ver `docs/RELEASE.md`).
 
 ## [Não lançado]
+- Telas Freios, Pneus e Ar do kit (K12, K13, K17), só com a chave do kit ligada.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 118 (kit do carro, primeira parte)
 - OBD: `NO DATA` de dado que o carro não anuncia deixa de marcar a leitura como parcial (K02).
