@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-22 · na central: **vc113 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-23 · na central: **vc117 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-23 07:46–08:04 — Luz do ABS: sonda rodou, adaptador não alcança a rede; roda não identificada
+- vc116 nunca lia: a trava exigia velocidade CAN recente, e a caixa se cala com o carro parado. Corrigido na vc117 TESTE (aa11d7d), instalada com o carro parado.
+- Duas leituras em duas paradas: `CAN ERROR` no pedido de controle em 6/14 e escuta vazia. O ABS não foi perguntado. Próximo passo físico: cabo 3→6 e 8→14 (C37) ou scanner PSA.
+- Testes: Android eval completo OK; PowerShell 264/264; Python 1164 com 1 falha (caminhos congelados), resolvida ao mover a BASE para aa11d7d e conferida só nesse teste.
 
 ### 2026-12-22 17:55–18:22 — Luz do ABS: sonda criada, nenhum código lido
 - vc114, vc115 e vc116 TESTE instaladas com o carro andando (autorizado). A vc116 ficou na central; motor lido normalmente depois de cada instalação.
