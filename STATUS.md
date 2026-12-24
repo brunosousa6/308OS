@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-23 · na central: **vc119 TESTE** sobre a ROM 1.0 · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-24 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido na **vc120**, pronta e não instalada) · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -29,11 +29,11 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1110 OK, 10 ignorados (BASE frozen-paths `98a5d71`) · Windows · 2026-12-16 (vc102) |
-| Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-16 |
-| Testes Android JVM | 2647 ✅ eval (2026-12-17, esteira C29) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1164 OK, 8 ignorados (BASE frozen-paths `40bec47`) · Windows · 2026-12-24 (vc120) |
+| Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
+| Testes Android JVM | 3222 ✅ eval (2026-12-24, vc120) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **candidata 1.0.0-rc1 vc102** (`a037cf421536`, commit 98a5d71, não instalada) |
+| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `b90a9b1b398b` e TESTE `1025aa3f22b7`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-24 — vc120 pronta: kit offline, conserto de Viagens e revisão visual
+- **Defeito na vc119 (a que está na central):** tocar em "Minha viagem" no Início fecha o app (`chartHas[-1]` em `HistoryScreen`). Reproduzido duas vezes no emulador, corrigido e com teste; na build nova o mesmo toque abre os gráficos.
+- **Kit:** K09, K10, K11, K14, K15 e K16 com código e teste (FEITO_TESTE); K19 com documentação. Nada provado no carro. K10 e K15 desligados nos dois APKs.
+- **Visual:** auditoria de 43 telas da vc119 e revisão por pacotes. Conferido no emulador com dado simulado, sem fechamento.
+- **Não visto:** aviso de porta em duas linhas no Início, aviso do K15, Android Auto com celular, legibilidade e fluidez na central.
+- **Testes:** Android 3222, Python 1164 (8 ignorados), PowerShell 264, lint sem erro novo. O teste de gravação da caixa-preta estourava 45 s porque o disco do PC levava 58 ms por `fsync`; o prazo subiu e a exigência é a mesma.
+- **Decisão do Bruno:** trocar a aba Caixa CAN por Motor e fazer Mais abrir o Diagnóstico?
 
 ### 2026-12-23 18:12 — vc119 instalada no carro às 18:09
 - vc118 TESTE instalada às 17:42:57, dados mantidos, sem crash. Resultados em `docs/field/ROTEIRO_VC118.md`.

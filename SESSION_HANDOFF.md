@@ -1,4 +1,12 @@
-## 2026-12-23 18:09 — vc119 TESTE na central (instalada às 18:09) (LER PRIMEIRO)
+## 2026-12-24 — vc120 pronta, NÃO instalada (LER PRIMEIRO)
+- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_1025aa3f22b7.apk`, mesma assinatura.
+- Próxima visita: `docs/RUNBOOK_CENTRAL.md`; guardar backup antes, instalar parado, abrir Viagens pelo cartão, olhar as telas novas a 70 cm e medir a fluidez.
+- Kit: K09, K10, K11, K14, K15 e K16 só com simulador. As peças ainda não existem. Lista em `NEXT_CONNECTION.md`; decisões no ADR-030.
+- Limites conhecidos: sem as aberturas da NWD, a porta do kit fica em "comparando"; se a NWD não publicar ACC=0 ao desligar, `KIT_STALE` pode disparar a cada desligamento.
+- Perguntar ao Bruno: fator de consumo desfeito em 23/12 às 17:58; troca da aba Caixa CAN por Motor.
+- Capturas: o flavor eval aceita `--es screen <chave>` e `--es sim "base,speed=62"` no emulador; o APK precisa sair sem `lib/` para instalar no AVD x86_64.
+
+## 2026-12-23 18:09 — vc119 TESTE na central (instalada às 18:09)
 - Central `10.90.252.34:5555`. Resultados em `docs/field/ROTEIRO_VC118.md`. Conferir a versão com `dumpsys package br.os308.shell`.
 - Volta: `adb install -r -d backups/apk/118_launcher_TESTE_611ba248b507.apk`; depois de instalar, mandar o intent HOME.
 - Falta: uma viagem em Saúde do motor depois de desligar e religar; "Portas e mala: ok" (a CAN não mandou as aberturas); os botões de Ajustes › Viagens.

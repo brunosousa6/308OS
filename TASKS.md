@@ -1,11 +1,15 @@
 # TASKS — backlog do 308 OS
 
-## AGORA (2026-12-23) — Kit do carro, vc118
+## AGORA (2026-12-24) — Kit do carro, vc120
 Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC118.md`.
 - [ ] K01: ver em tela, na central, os dois itens abaixo (Portas e mala; botão sem texto).
 - [x] K02 a K08 e K18: código e testes. Falta o carro.
-- [ ] K09: ligar um sinal por vez (muda `VehicleApi` e `BoardFeed`). Depois K10 e K11.
-- [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças. K14 a K16 depois do K09.
+- [x] K09, K10, K11, K14, K15, K16 e K19: código, testes e documentação. Faltam as peças e o carro.
+- [x] Viagens não fecha mais ao abrir pelo Início (vc120).
+- [x] Revisão visual de todas as telas, vista no emulador.
+- [ ] Instalar a vc120 TESTE na central e conferir legibilidade e fluidez.
+- [ ] Decisão do Bruno: aba Caixa CAN vira Motor e Mais abre o Diagnóstico.
+- [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças.
 - [x] K08: trocar um módulo já autorizado é oferecido quando o autorizado está calado (código e teste; entra na próxima versão).
 
 ## AGORA (2026-12-21) — vc109, trabalho offline aprovado pelo Bruno
