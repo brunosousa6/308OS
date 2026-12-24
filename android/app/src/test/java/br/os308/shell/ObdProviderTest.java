@@ -336,7 +336,7 @@ public class ObdProviderTest {
         assertNull(Obd2VehicleProvider.fromConfig(true, null, 35000).transport());
         Obd2VehicleProvider p = Obd2VehicleProvider.fromConfig(true, "203.0.113.1", 0);
         assertTrue(p.transport() instanceof TcpTransport);
-        assertEquals("tcp:203.0.113.1:35000", p.transport().describe()); // porta inválida -> padrão
+        assertEquals("porta inválida -> padrão; endereço nunca aparece", "tcp:35000", p.transport().describe());
         assertFalse(((TcpTransport) p.transport()).isSimulated());
         assertFalse(p.isSimulated());
     }

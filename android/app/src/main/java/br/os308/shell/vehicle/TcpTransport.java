@@ -33,7 +33,8 @@ public final class TcpTransport extends ElmTransport {
 
     @Override public boolean isSimulated() { return false; }
     @Override public String kind() { return "tcp"; }
-    @Override public String describe() { return "tcp:" + host + ":" + port; }
+    /** Sem o endereço: este texto vai para o log e para a tela. */
+    @Override public String describe() { return "tcp:" + port; }
     public boolean isConnected() { return sock != null; }
 
     private static void assertBackground() {
@@ -51,7 +52,9 @@ public final class TcpTransport extends ElmTransport {
             sock = s;
         } catch (IOException | RuntimeException ex) { // RuntimeException cobre SecurityException (sem INTERNET)
             try { s.close(); } catch (IOException ignored) { /* nada */ }
-            throw new ObdException.Transport("nao foi possivel conectar a " + host + ":" + port + ": " + ex, ex);
+            // a mensagem de ex traz o IP: fica a causa classificada, sem o texto e sem a exceção original
+            ObdCause why = new ObdException.Transport("nao foi possivel conectar: " + ex, ex).obdCause();
+            throw new ObdException.Transport("nao foi possivel conectar pelo TCP na porta " + port + " (" + ex.getClass().getSimpleName() + ")", why);
         }
     }
 

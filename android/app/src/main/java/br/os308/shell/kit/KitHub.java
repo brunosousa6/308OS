@@ -1,16 +1,24 @@
 package br.os308.shell.kit;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
 import br.os308.shell.BuildConfig;
 import br.os308.shell.core.KeyValueStore;
 import br.os308.shell.core.Prefs;
+import br.os308.shell.diagnostics.DiagnosticsHub;
+import br.os308.shell.diagnostics.IncidentTrigger;
 import br.os308.shell.vehicle.MonoClock;
+import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.SignalBank;
+import br.os308.shell.vehicle.TcpTransport;
+import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * Dono do kit no processo: {@link KitStore}, {@link KitGate}, {@link TyreBook} e a escuta ({@link KitLink}). Com a chave
@@ -42,6 +50,27 @@ public final class KitHub {
         }
     };
 
+    /** K10: o que o hub precisa do Android para trocar a rota do OBD; nos testes é falso. Tudo na thread da tela. */
+    interface Obd {
+        void reload();
+        void postTick(Runnable tick, long ms);
+        void cancelTick(Runnable tick);
+    }
+
+    /** K11: para onde vão os incidentes; nos testes é uma lista. */
+    interface Incidents {
+        void fire(IncidentTrigger trigger, String payload);
+    }
+
+    private static Obd android() {
+        final Handler main = new Handler(Looper.getMainLooper());
+        return new Obd() {
+            @Override public void reload() { VehicleApi.get().reloadObd(); }
+            @Override public void postTick(Runnable tick, long ms) { main.postDelayed(tick, ms); }
+            @Override public void cancelTick(Runnable tick) { main.removeCallbacks(tick); }
+        };
+    }
+
     private static KitHub instance;
 
     private final KeyValueStore.Writable prefs;
@@ -63,6 +92,7 @@ public final class KitHub {
     public static synchronized KitHub get(Context c) {
         if (instance == null) {
             instance = new KitHub(new Prefs(c.getApplicationContext()), UDP, MonoClock.ELAPSED, BuildConfig.SIM_PANEL);
+            instance.obd = android();
         }
         return instance;
     }
@@ -82,10 +112,16 @@ public final class KitHub {
         }
         for (KitSignal s : KitSignal.values()) gate.restore(s, prefs.getString(KEY_ON_PREFIX + s.key, ""));
         restoreTyres();
+        reloadPending = restoreObdPrefs(prefs);   // K10: processo novo começa no Bluetooth
     }
 
     /** Relê a chave e o endereço e sobe ou desce. Idempotente; não espera a thread, então não trava a tela. */
-    public synchronized void refresh() {
+    public void refresh() {
+        applySettings();
+        tick();   // fora do monitor: pode recarregar o OBD
+    }
+
+    private synchronized void applySettings() {
         boolean on = enabled(prefs);
         String wanted = prefs.getString(KEY_HOST, "");
         wanted = wanted == null ? "" : wanted.trim();
@@ -203,6 +239,7 @@ public final class KitHub {
     private void stop() {
         link.close();
         link = null;
+        Arrays.fill(armed, false);                  // desligar não é módulo calado
         for (String node : NODES) {                 // desautorizar e autorizar de novo apaga o que era do módulo
             String id = store.allowedId(node);
             if (id != null) { store.allow(node, null); store.allow(node, id); }
@@ -241,6 +278,7 @@ public final class KitHub {
      */
     public VehicleSnapshot merge(VehicleSnapshot can, VehicleSnapshot obd, long nowMs, long obdNowMs) {
         if (!running()) return can;
+        noteAcc(can, obd, nowMs);
         observe(can, obd, nowMs, obdNowMs);
         KitOverlay.apply(can, gate, store, nowMs);
         return can;
@@ -257,6 +295,8 @@ public final class KitHub {
             if (!gate.observe(s, ref, nowMs)) continue;
             prefs.putString(KEY_ON_PREFIX + s.key, "");
             lastDrop = new Drop(s, kit, ref, nowMs);
+            incidents.fire(IncidentTrigger.KIT_DIVERGED,   // observe() só diz true na queda: já é a borda
+                    payload(s.net == KitSignal.Net.AR ? "ar" : "can", s.key, kit, ref));
         }
     }
 
@@ -390,6 +430,160 @@ public final class KitHub {
         String clean = id == null || id.isEmpty() ? null : id;
         prefs.putString(KEY_ID_PREFIX + node, clean == null ? "" : clean);
         store.allow(node, clean);
+        for (int i = 0; i < NODES.length; i++) if (NODES[i].equals(node)) armed[i] = false;
+    }
+
+    // ---- K10: motor pelo leitor (TCP, como um ELM327). Endereço só vai para as preferências, nunca para log ou tela.
+
+    /** Chave "Ler o motor pelo leitor"; desligada de fábrica em todas as versões. */
+    public static final String KEY_OBD_READER = "kit_obd_reader";
+    /** Marca = endereço que o kit escreveu (vazia: as preferências são do Bruno); o resto é o que ele tinha antes. */
+    static final String KEY_OBD_MARK = "kit_obd_mark", KEY_PREV_TRANSPORT = "kit_obd_prev_transport",
+            KEY_PREV_ENABLED = "kit_obd_prev_enabled", KEY_PREV_HOST = "kit_obd_prev_host", KEY_PREV_PORT = "kit_obd_prev_port";
+    private static final String TCP_ENABLED = "obd_tcp_enabled", TCP_HOST = "obd_tcp_host", TCP_PORT = "obd_tcp_port";
+    private static final long TICK_MS = 1_000;
+
+    private final ObdRoute route = new ObdRoute();
+    private final Runnable ticker = this::tick;
+    Obd obd = new Obd() {
+        @Override public void reload() { }
+        @Override public void postTick(Runnable tick, long ms) { }
+        @Override public void cancelTick(Runnable tick) { }
+    };
+    private boolean reloadPending;
+
+    public static boolean obdReader(KeyValueStore s) { return s.getBool(KEY_OBD_READER, false); }
+
+    /** Na thread da tela. Desligar volta ao Bluetooth aqui mesmo. */
+    public void setObdReader(boolean on) {
+        prefs.putBool(KEY_OBD_READER, on);
+        tick();
+    }
+
+    public synchronized boolean obdViaReader() {
+        return route.via() == ObdRoute.Via.READER && Obd2VehicleProvider.TRANSPORT_TCP.equals(
+                prefs.getString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP));
+    }
+
+    /**
+     * Antes de o OBD ser montado, num processo novo: desfaz a rota que ficou gravada, mesmo com o kit desligado. Com o hub já
+     * vivo não faz nada (a rota é dele; {@code onCreate} também roda em recreate()).
+     */
+    public static synchronized void restoreObd(KeyValueStore.Writable prefs) {
+        if (instance == null) restoreObdPrefs(prefs);
+    }
+
+    /** A cada segundo com o kit no ar, na thread da tela. A recarga fica fora do monitor: VehicleApi chama merge(). */
+    void tick() {
+        boolean reload, on;
+        synchronized (this) {
+            long now = clock.nowMs();
+            reload = routeStep(now) | reloadPending;
+            reloadPending = false;
+            watchSilence(now);
+            on = link != null;
+        }
+        obd.cancelTick(ticker);
+        if (on) obd.postTick(ticker, TICK_MS);
+        if (reload) obd.reload();
+    }
+
+    /** true = as preferências do OBD mudaram. */
+    private boolean routeStep(long now) {
+        boolean enabled = link != null && obdReader(prefs);
+        KitStore.Node can = store.node("can");
+        String lineK = null, address = "";
+        // o status não vence sozinho: módulo calado ou simulado não diz nada
+        if (enabled && can != null && !can.simulated && store.online("can", now) && !can.address.isEmpty()) {
+            lineK = store.status("can", "k");
+            address = can.address;
+        }
+        route.tick(enabled, lineK, now);
+        if (route.via() != ObdRoute.Via.READER) return restoreObdPrefs(prefs);
+        if (lineK == null || address.equals(prefs.getString(KEY_OBD_MARK, ""))) return false;
+        useReader(address);
+        return true;
+    }
+
+    private void useReader(String address) {
+        String transport = prefs.getString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP);
+        if (prefs.getString(KEY_OBD_MARK, "").isEmpty()) {
+            prefs.putString(KEY_PREV_TRANSPORT, transport);
+            prefs.putBool(KEY_PREV_ENABLED, prefs.getBool(TCP_ENABLED, false));
+            prefs.putString(KEY_PREV_HOST, prefs.getString(TCP_HOST, ""));
+            prefs.putInt(KEY_PREV_PORT, prefs.getInt(TCP_PORT, TcpTransport.DEFAULT_PORT));
+        } else if (!Obd2VehicleProvider.TRANSPORT_TCP.equals(transport)) {
+            prefs.putString(KEY_PREV_TRANSPORT, transport);   // escolha nova em Ajustes; os campos TCP salvos continuam
+        }
+        prefs.putString(KEY_OBD_MARK, address);
+        prefs.putString(TCP_HOST, address);
+        prefs.putBool(TCP_ENABLED, true);
+        prefs.putInt(TCP_PORT, TcpTransport.DEFAULT_PORT);
+        prefs.putString(Obd2VehicleProvider.KEY_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP);
+    }
+
+    /** Devolve o que o Bruno tinha. O endereço Bluetooth nunca é tocado. */
+    private static boolean restoreObdPrefs(KeyValueStore.Writable prefs) {
+        String mark = prefs.getString(KEY_OBD_MARK, "");
+        if (mark.isEmpty()) return false;
+        // Sem conferir o endereço: energia cortada entre duas gravações deixaria o OBD preso no TCP.
+        // Adaptador Bluetooth escolhido em Ajustes com a rota no leitor fica como está
+        if (Obd2VehicleProvider.TRANSPORT_TCP.equals(prefs.getString(Obd2VehicleProvider.KEY_TRANSPORT,
+                Obd2VehicleProvider.TRANSPORT_TCP))) {
+            prefs.putString(Obd2VehicleProvider.KEY_TRANSPORT,
+                    prefs.getString(KEY_PREV_TRANSPORT, Obd2VehicleProvider.TRANSPORT_TCP));
+        }
+        prefs.putBool(TCP_ENABLED, prefs.getBool(KEY_PREV_ENABLED, false));
+        prefs.putInt(TCP_PORT, prefs.getInt(KEY_PREV_PORT, TcpTransport.DEFAULT_PORT));
+        prefs.putString(TCP_HOST, prefs.getString(KEY_PREV_HOST, ""));
+        prefs.putString(KEY_OBD_MARK, "");
+        return true;
+    }
+
+    // ---- K11: kit na caixa-preta
+
+    private static final long SILENT_MS = KitStore.OFFLINE_MS, CAR_ON_FRESH_MS = 10_000, CONFIRM_MS = 2_000;
+    Incidents incidents = (trigger, payload) -> DiagnosticsHub.trigger(trigger, "kit", payload);
+    private final boolean[] armed = new boolean[NODES.length];
+    private long carOnAt = Long.MIN_VALUE;
+
+    /** ACC real do CAN é estado por evento: {@code accHeld} vale com o vínculo vivo, {@code accOn} vence parado. */
+    private static Boolean acc(VehicleSnapshot v) {
+        if (v == null || v.simulated) return null;
+        return v.accHeld != null ? v.accHeld : v.accOn;
+    }
+
+    private synchronized void noteAcc(VehicleSnapshot can, VehicleSnapshot obdSnapshot, long nowMs) {
+        Boolean on = acc(can) != null ? acc(can) : acc(obdSnapshot);
+        carOnAt = Boolean.TRUE.equals(on) ? nowMs : Long.MIN_VALUE;
+    }
+
+    /** Uma vez por queda: arma com o módulo no ar e o carro ligado; rearma quando ele volta. */
+    private void watchSilence(long now) {
+        boolean carOn = carOnAt != Long.MIN_VALUE && now - carOnAt <= CAR_ON_FRESH_MS;
+        for (int i = 0; i < NODES.length; i++) {
+            KitStore.Node n = link == null ? null : store.node(NODES[i]);
+            if (n == null || n.simulated) {
+                armed[i] = false;
+            } else if (now - n.lastAt < SILENT_MS) {
+                armed[i] = carOn;
+            } else if (!carOn) {
+                armed[i] = false;
+            } else if (armed[i] && carOnAt - n.lastAt >= CONFIRM_MS) {   // ACC visto ligado já com o módulo calado
+                armed[i] = false;
+                incidents.fire(IncidentTrigger.KIT_STALE, payload(NODES[i], null, null, null));
+            }
+        }
+    }
+
+    /** Sem endereço, rede, id ou pacote. Uma casa decimal: dízimas seriam lidas como telefone pelo redator. */
+    private static String payload(String node, String signal, Double kit, Double reference) {
+        return "modulo=" + node + "; sinal=" + (signal == null ? "-" : signal) + "; kit=" + number(kit)
+                + "; ref=" + number(reference);
+    }
+
+    private static String number(Double v) {
+        return v == null ? "-" : String.format(Locale.US, Math.abs(v) >= 1000 ? "%.0f" : "%.1f", v);
     }
 
     /** Motivo curto da última falha de rede; vazio = sem falha ou desligado. */

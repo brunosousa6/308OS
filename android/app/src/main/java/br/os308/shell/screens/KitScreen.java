@@ -12,6 +12,7 @@ import java.util.Map;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.adas.RearHub;
 import br.os308.shell.kit.KitCompare;
 import br.os308.shell.kit.KitGate;
 import br.os308.shell.kit.KitHub;
@@ -38,7 +39,7 @@ public final class KitScreen extends Screen {
     private final TextView[] offers = new TextView[KitView.NODES.length];
     private final String[] offerIds = new String[KitView.NODES.length];
     private final String[] confirm = new String[KitView.NODES.length];
-    private TextView head, sim, error;
+    private TextView head, sim, error, reader, readerNow, front;
     /** K09: botão por sinal, resposta curta e prazo do segundo toque ("conferi no painel"). */
     private static final long PANEL_MS = 30_000;
     private final TextView[] useButtons = new TextView[signals.length];
@@ -59,6 +60,10 @@ public final class KitScreen extends Screen {
         root.addView(sim);
         error = ui.label("");
         root.addView(error, ui.matchW());
+        reader = ui.button("", false, v -> toggleReader());   // K10
+        root.addView(reader, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        readerNow = ui.label("");
+        root.addView(readerNow, ui.matchW());
         for (int i = 0; i < KitView.NODES.length; i++) {
             final int n = i;
             nodeRows[i] = ui.label("");
@@ -81,6 +86,9 @@ public final class KitScreen extends Screen {
                 root.addView(useButtons[i], ui.margins(ui.matchW(), 4, 0, 0, 0));
             }
         }
+        root.addView(ui.title("Radar da frente (só conta, não avisa)"), ui.margins(ui.matchW(), 10, 0, 0, 0));   // K16
+        front = ui.text("", 15, ui.p.text, false);
+        root.addView(front, ui.margins(ui.matchW(), 4, 0, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(root);
         return sv;
@@ -95,6 +103,13 @@ public final class KitScreen extends Screen {
         handler.removeCallbacks(tick);
         for (int i = 0; i < confirm.length; i++) confirm[i] = null;
         for (int i = 0; i < signals.length; i++) { notes[i] = null; panelAt[i] = 0; }
+    }
+
+    private void toggleReader() {
+        boolean on = !KitHub.obdReader(host.prefs());
+        if (KitHub.enabled(host.prefs())) KitHub.get(host.getApplicationContext()).setObdReader(on);
+        else host.prefs().putBool(KitHub.KEY_OBD_READER, on);   // kit desligado: vale quando ligar
+        refresh();
     }
 
     private void authorize(int n) {
@@ -146,6 +161,12 @@ public final class KitScreen extends Screen {
             }
         }
         set(head, KitView.header(enabled, online));
+        set(front, RearHub.frontText(host.prefs()));
+
+        boolean useReader = KitHub.obdReader(host.prefs());
+        set(reader, "Ler o motor pelo leitor: " + (useReader ? "ligado" : "desligado"));
+        set(readerNow, hub != null && hub.obdViaReader() ? "Motor agora pelo leitor."
+                : useReader ? "Motor pela fonte de sempre: o leitor assume quando a linha K responder firme." : "");
         String err = hub == null ? null : hub.lastError();
         set(error, err == null || err.isEmpty() ? "" : "Falha na escuta do kit");   // o texto cru pode trazer IP
 
