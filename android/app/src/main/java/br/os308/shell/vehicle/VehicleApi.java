@@ -74,7 +74,7 @@ public final class VehicleApi {
         lastStepAt = MonoClock.SYSTEM.nowMs();
         long now = System.currentTimeMillis();
         CanLatencyProbe.get().poll(lastStepAt, now, MonoClock.ELAPSED.nowMs());   // CAN-01: só mede (flag a cada 10 s)
-        VehicleSnapshot s = active != null ? active.read(now) : null;
+        VehicleSnapshot s = active == null ? null : active == nwdCan ? readCan(now) : active.read(now);
         syncCan();
         // OBD-II em paralelo (2026-12-01): com adaptador configurado e outra fonte ativa (ex.: NWD CAN), o OBD é lido
         // também, para o computador de bordo combinar por sinal (rpm/temp. motor do OBD; velocidade/odômetro/externa do CAN).
@@ -82,7 +82,7 @@ public final class VehicleApi {
         if (obd != null && obd != active && obd.status() == VehicleProvider.Status.AVAILABLE) lastObd = obd.read(now);
         else if (obd != active) lastObd = null;
         // CAN em paralelo quando a fonte escolhida é o OBD-II (a ativa já é lida acima quando é o CAN)
-        if (canOn && active != nwdCan) lastCan = nwdCan.read(now);
+        if (canOn && active != nwdCan) lastCan = readCan(now);
         else if (active != nwdCan) lastCan = null;
         // fonte sem resposta: notifica "sem dados" em vez de deixar a UI congelada no último valor (honestidade)
         if (s == null && active != null) s = VehicleSnapshot.noData(active.id(), active.isSimulated(), now);
@@ -91,6 +91,16 @@ public final class VehicleApi {
             BoardFeed.get().onVehicle(s);                    // antes das telas; não depende de Activity nem de tela aberta
             for (Listener l : listeners) l.onVehicle(s);
         }
+    }
+
+    /**
+     * Leitura ÚNICA do NWD CAN no app (K09). Com o kit do carro no ar, compara primeiro e só depois sobrepõe os sinais que o
+     * Bruno ligou; sem kit, o snapshot sai como veio. O kit usa ELAPSED e o OBD usa SYSTEM: cada idade no seu relógio.
+     */
+    private VehicleSnapshot readCan(long now) {
+        VehicleSnapshot c = nwdCan.read(now);
+        br.os308.shell.kit.KitHub hub = br.os308.shell.kit.KitHub.peek();
+        return hub == null ? c : hub.merge(c, lastObd(), MonoClock.ELAPSED.nowMs(), MonoClock.SYSTEM.nowMs());
     }
 
     /**
@@ -116,13 +126,13 @@ public final class VehicleApi {
         if (!running) return null;
         long now = System.currentTimeMillis();
         if (active == nwdCan) {
-            VehicleSnapshot c = nwdCan.read(now);
+            VehicleSnapshot c = readCan(now);
             if (c == null) return last;
             last = c;
             return c;
         }
         if (canOn) {
-            lastCan = nwdCan.read(now);
+            lastCan = readCan(now);
             return bodyOf(false, true, last, lastCan, now);
         }
         return null;

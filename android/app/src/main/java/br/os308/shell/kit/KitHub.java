@@ -6,6 +6,11 @@ import br.os308.shell.BuildConfig;
 import br.os308.shell.core.KeyValueStore;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.vehicle.MonoClock;
+import br.os308.shell.vehicle.SignalBank;
+import br.os308.shell.vehicle.VehicleSnapshot;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
 
 /**
  * Dono do kit no processo: {@link KitStore}, {@link KitGate}, {@link TyreBook} e a escuta ({@link KitLink}). Com a chave
@@ -205,6 +210,174 @@ public final class KitHub {
     }
 
     public boolean running() { return link != null; }
+
+    // ---- K09: comparar, sobrepor e ligar um sinal por vez
+
+    /** Referência de velocidade e rotação só vale se for de agora. */
+    static final long REF_FRESH_MS = 2_000;
+    private static final long OBSERVE_MS = 1_000, TANK_MS = 60_000;
+    private long observedAt = Long.MIN_VALUE;
+    private volatile Drop lastDrop;
+
+    /** Sinal ligado que divergiu e voltou sozinho para a sombra, com os valores do momento. */
+    public static final class Drop {
+        public final KitSignal signal;
+        public final Double kit, reference;
+        public final long atMs;
+        Drop(KitSignal signal, Double kit, Double reference, long atMs) {
+            this.signal = signal;
+            this.kit = kit;
+            this.reference = reference;
+            this.atMs = atMs;
+        }
+    }
+
+    /** Última queda sozinha neste processo; null = nenhuma. */
+    public Drop lastDrop() { return lastDrop; }
+
+    /**
+     * Chamado em TODA leitura do CAN, com o snapshot recém-montado. A comparação vem ANTES da sobreposição: depois dela o kit
+     * seria comparado com ele mesmo. Escuta desligada: devolve o mesmo objeto, intocado.
+     */
+    public VehicleSnapshot merge(VehicleSnapshot can, VehicleSnapshot obd, long nowMs, long obdNowMs) {
+        if (!running()) return can;
+        observe(can, obd, nowMs, obdNowMs);
+        KitOverlay.apply(can, gate, store, nowMs);
+        return can;
+    }
+
+    /** No máximo uma vez por segundo, mesmo com leituras a 4 Hz e avisos de ré. */
+    private synchronized void observe(VehicleSnapshot can, VehicleSnapshot obd, long nowMs, long obdNowMs) {
+        if (observedAt != Long.MIN_VALUE && nowMs - observedAt < OBSERVE_MS) return;
+        observedAt = nowMs;
+        for (KitSignal s : KitSignal.values()) {
+            if (s.net == KitSignal.Net.K || s.target == null) continue;
+            Double ref = reference(s, can, obd, obdNowMs);
+            Double kit = store.read(s, nowMs).value;
+            if (!gate.observe(s, ref, nowMs)) continue;
+            prefs.putString(KEY_ON_PREFIX + s.key, "");
+            lastDrop = new Drop(s, kit, ref, nowMs);
+        }
+    }
+
+    /**
+     * Valor da fonte de hoje para comparar, ou null se ausente, vencido, simulado ou vindo do próprio kit. Velocidade e
+     * rotação: OBD com menos de 2 s; na falta, CAN com observação nova. Os outros: CAN e depois OBD. Porta e ré chegam só na
+     * mudança e a NWD as mantém: para sim/não, valor mantido vale (sem isso as trocas nunca seriam contadas).
+     */
+    public static Double reference(KitSignal s, VehicleSnapshot can, VehicleSnapshot obd, long obdNowMs) {
+        return today(s, can != null && can.simulated ? null : can, obd != null && obd.simulated ? null : obd, obdNowMs);
+    }
+
+    /** Mesma regra, só para a TELA: aceita fonte simulada (quem mostra marca SIMULADO). Nunca usar para comparar. */
+    public static Double today(KitSignal s, VehicleSnapshot can, VehicleSnapshot obd, long obdNowMs) {
+        boolean motion = s.target != null && (s.target.equals("speed_kmh") || s.target.equals("rpm"));
+        Double first = motion ? fromObd(s, obd, obdNowMs) : fromCan(s, can);
+        return first != null ? first : motion ? fromCan(s, can) : fromObd(s, obd, obdNowMs);
+    }
+
+    private static Double fromObd(KitSignal s, VehicleSnapshot obd, long obdNowMs) {
+        Double v = usable(s, obd);
+        VehicleSnapshot.Signal g = v == null ? null : obd.signals.get(s.target);
+        if (g == null || g.state != SignalBank.State.LIVE) return null;
+        long age = obdNowMs - g.lastValidAtElapsed;      // a idade gravada no sinal está parada desde a montagem
+        long limit = s.target.equals("speed_kmh") || s.target.equals("rpm") ? REF_FRESH_MS : g.limitMs;
+        return age < 0 || age >= limit ? null : v;
+    }
+
+    private static Double fromCan(KitSignal s, VehicleSnapshot can) {
+        Double v = usable(s, can);
+        if (v == null) return null;
+        if (s.target.equals("speed_kmh")) {
+            VehicleSnapshot.Signal g = can.carSignals.get(s.target);
+            return g != null && g.state == SignalBank.State.LIVE && g.ageMs >= 0 && g.ageMs < REF_FRESH_MS ? v : null;
+        }
+        VehicleSnapshot.Evidence e = can.evidence.get(s.target);
+        if (s.target.equals("rpm")) return e != null && !e.held && e.ageMs >= 0 && e.ageMs < REF_FRESH_MS ? v : null;
+        return e != null && e.held && !s.bool() ? null : v;
+    }
+
+    private static Double usable(KitSignal s, VehicleSnapshot v) {
+        String id = s.target;
+        if (v == null || id == null || v.stale.contains(id) || v.unavailable.contains(id) || v.noData.contains(id)
+                || v.noData.contains(VehicleSnapshot.ALL_SIGNALS)) return null;
+        VehicleSnapshot.Evidence e = v.evidence.get(id);
+        return e != null && KitOverlay.ORIGIN.equals(e.origin) ? null : field(v, id);
+    }
+
+    /** Campo do snapshot pelo id do sinal; null = sem valor ou sem campo. */
+    public static Double field(VehicleSnapshot v, String id) {
+        switch (id) {
+            case "speed_kmh": return num(v.speedKmh);
+            case "rpm": return num(v.rpm);
+            case "reverse": return flag(v.reverse);
+            case "fuel_level_pct": return num(v.fuelLevelPct);
+            case "range_km": return num(v.rangeKm);
+            case "odometer_km": return num(v.odometerKm);
+            case "outside_temp_c": return num(v.outsideTempC);
+            case "coolant_temp_c": return num(v.coolantTempC);
+            case "instant_consumption_l100": return num(v.instantConsumptionL100);
+            case "doors.front_left": return flag(v.doors.frontLeft);
+            case "doors.front_right": return flag(v.doors.frontRight);
+            case "doors.rear_left": return flag(v.doors.rearLeft);
+            case "doors.rear_right": return flag(v.doors.rearRight);
+            case "doors.trunk": return flag(v.doors.trunk);
+            case "battery_v": return num(v.batteryV);
+            case "intake_temp_c": return num(v.intakeTempC);
+            case "engine_load_pct": return num(v.engineLoadPct);
+            case "fuel_trim_short_pct": return num(v.fuelTrimShortPct);
+            case "fuel_trim_long_pct": return num(v.fuelTrimLongPct);
+            case "map_kpa": return num(v.mapKpa);
+            case "timing_advance_deg": return num(v.timingAdvanceDeg);
+            case "throttle_pct": return num(v.throttlePct);
+            default: return null;
+        }
+    }
+
+    private static Double num(Float f) { return f == null ? null : (double) f; }
+
+    private static Double flag(Boolean b) { return b == null ? null : b ? 1.0 : 0.0; }
+
+    /** Pedido do Bruno, com o carro parado (quem chama confere). Só grava se o {@link KitGate} aceitar. */
+    public synchronized KitGate.Answer turnOn(KitSignal s, boolean seenOnPanel, long nowMs) {
+        if (!running()) return KitGate.Answer.NEEDS_MORE_DATA;
+        KitGate.Answer a = gate.turnOn(s, seenOnPanel, nowMs);
+        if (a == KitGate.Answer.OK) prefs.putString(KEY_ON_PREFIX + s.key, "ON");
+        return a;
+    }
+
+    public synchronized void turnOff(KitSignal s) {
+        gate.turnOff(s);
+        prefs.putString(KEY_ON_PREFIX + s.key, "");
+    }
+
+    private final ArrayDeque<double[]> tankWindow = new ArrayDeque<>();   // {instante, litros}
+    private KitSignal tankSource;
+    private long tankSince = Long.MIN_VALUE, tankSentAt = Long.MIN_VALUE;
+
+    /**
+     * Litros para o tanque calculado, ou null se não é hora. Mediana de 60 s completos (o combustível balança), no máximo uma
+     * vez por minuto. Com o sinal em litros ligado, o percentual nunca entra, nem quando faltam os litros.
+     */
+    public synchronized Double tankLiters(long nowMs, double capacityL) {
+        KitSignal src = !running() ? null : gate.mode(KitSignal.TANQUE_L) == KitGate.Mode.ON ? KitSignal.TANQUE_L
+                : gate.mode(KitSignal.TANQUE_PCT) == KitGate.Mode.ON ? KitSignal.TANQUE_PCT : null;
+        Double v = src == null ? null : gate.value(src, nowMs);
+        if (v == null || src != tankSource) { tankWindow.clear(); tankSince = Long.MIN_VALUE; }
+        tankSource = src;
+        if (v == null) return null;
+        if (tankSince == Long.MIN_VALUE) tankSince = nowMs;
+        if (tankWindow.isEmpty() || nowMs - tankWindow.peekLast()[0] >= OBSERVE_MS)
+            tankWindow.addLast(new double[] {nowMs, src == KitSignal.TANQUE_L ? v : v / 100 * capacityL});
+        while (nowMs - tankWindow.peekFirst()[0] > TANK_MS) tankWindow.removeFirst();
+        if (nowMs - tankSince < TANK_MS || (tankSentAt != Long.MIN_VALUE && nowMs - tankSentAt < TANK_MS)) return null;
+        tankSentAt = nowMs;
+        double[] l = new double[tankWindow.size()];
+        int i = 0;
+        for (double[] p : tankWindow) l[i++] = p[1];
+        Arrays.sort(l);
+        return l.length % 2 == 1 ? l[l.length / 2] : (l[l.length / 2 - 1] + l[l.length / 2]) / 2;
+    }
 
     public KitStore store() { return store; }
 

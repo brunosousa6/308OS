@@ -122,6 +122,19 @@ public final class BoardFeed {
         return BsiReader.isParked(sp.state == BoardModel.State.LIVE, sp.isSimulated(), sp.value);
     }
 
+    /** K09: null = velocidade desconhecida, vencida ou simulada (não autoriza nada); senão, parado ou andando. */
+    public Boolean parked() {
+        BoardModel.Reading sp = model.reading(BoardModel.Metric.SPEED);
+        return sp.state != BoardModel.State.LIVE || sp.isSimulated() || sp.value == null ? null : (Boolean) bsiParked();
+    }
+
+    /** K09: nível do tanque pelo kit (mediana de 60 s, no máximo 1 vez por minuto); nada com o sinal em sombra. */
+    private void feedKitTank(long mono) {
+        br.os308.shell.kit.KitHub hub = br.os308.shell.kit.KitHub.peek();
+        Double liters = hub == null ? null : hub.tankLiters(mono, VehicleProfile.get().tankL());
+        if (liters != null) tank.onBsiLiters(liters);
+    }
+
     /**
      * C38: uma tentativa de leitura da BSI ({@code POWER_ON} no 1º snapshot parado da viagem; {@code SCREEN_OPEN} ao abrir o
      * Painel). Chave desligada ou sem cabo: nada é enviado e o estado diz por quê. Com enlace real a leitura roda fora da thread principal.
@@ -286,6 +299,7 @@ public final class BoardFeed {
         feedTank();
         bsiTry(BsiReader.Trigger.POWER_ON);   // C38: uma vez ao ligar, só parado e só com a chave ligada (desligada = nada)
         feedBsiTank();
+        feedKitTank(mono);
         if (chartAt == Long.MIN_VALUE || now < chartAt || now - chartAt >= CHART_MS) {
             chartAt = now;
             SensorCharts.get().feed(now, model, s, obd, can);   // séries dos gráficos: só dado real e LIVE
