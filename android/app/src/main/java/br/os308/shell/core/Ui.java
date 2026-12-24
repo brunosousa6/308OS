@@ -10,8 +10,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import br.os308.shell.widget.Icon;
 
 /**
  * Kit de UI programático (sem AndroidX, sem inflar XML) — leve para o T3/2 GB.
@@ -142,9 +145,144 @@ public final class Ui {
 
     /** Reaplica o destaque (ativo/inativo) de um botão já criado por {@link #button}. */
     public void setPrimary(TextView b, boolean primary) {
-        b.setTextColor(primary ? p.accentText : p.text);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
-                primary ? round(p.accent, Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2), null));
+        b.setTextColor(primary ? onPrimary() : p.text);
+        b.setBackground(ripple(primary ? primaryBg(Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2)));
+    }
+
+    private static RippleDrawable ripple(GradientDrawable g) { return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null); }
+
+    // ---- Base visual de 2026-12: destaque tonal e peças comuns. Tudo sai da paleta do tema (editável), sem cor fixa.
+
+    /**
+     * Fundo de destaque. No escuro, o azul do tema puxado para o fundo, com leve brilho em cima: o azul cheio ofuscava à noite e
+     * disputava com os dados. No claro, a cor cheia do tema. O texto por cima é sempre {@link #onPrimary}.
+     */
+    public GradientDrawable primaryBg(int radiusDp) {
+        if (!p.dark) return round(p.accent, radiusDp);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {primaryTop(p), primaryLow(p)});
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    static int primaryTop(Palette p) { return Palette.over(Palette.withAlpha(p.accent, 0x99), p.bgBottom); }
+
+    static int primaryLow(Palette p) { return Palette.over(Palette.withAlpha(p.accent, 0x80), p.bgBottom); }
+
+    /** Texto e ícone sobre {@link #primaryBg}: o do tema com mais contraste no ponto mais claro do fundo. */
+    public int onPrimary() { return onPrimary(p); }
+
+    static int onPrimary(Palette p) {
+        if (!p.dark) return p.accentText;
+        int top = primaryTop(p);
+        return ThemeSpec.contrast(p.text, top) >= ThemeSpec.contrast(p.accentText, top) ? p.text : p.accentText;
+    }
+
+    /** Título de seção: barra curta na cor de destaque e texto. */
+    public LinearLayout section(CharSequence s) {
+        LinearLayout r = row();
+        View bar = new View(c);
+        bar.setBackground(round(p.accent, 2));
+        r.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(18)));
+        r.addView(text(s, 18, p.text, true), margins(wrap(), 10, 0, 0, 0));
+        return r;
+    }
+
+    /** Selo de estado: texto na cor do estado sobre a mesma cor bem fraca. */
+    public TextView pill(CharSequence s, int color) {
+        TextView t = text(s, 14, color, true);
+        t.setPadding(dp(10), dp(5), dp(10), dp(5));
+        setPill(t, color);
+        return t;
+    }
+
+    public void setPill(TextView t, int color) {
+        if (Integer.valueOf(color).equals(t.getTag())) return;    // chamado a 1-4 Hz: só refaz o fundo quando a cor muda
+        t.setTag(color);
+        t.setTextColor(color);
+        t.setBackground(round(Palette.withAlpha(color, 0x26), 14));
+    }
+
+    /** Ícone dentro de um quadrado arredondado com a cor bem fraca. */
+    public ImageView iconBadge(Icon.Kind kind, int color, int sizeDp) {
+        ImageView v = new ImageView(c);
+        v.setImageDrawable(new Icon(kind, color));
+        int pad = dp(sizeDp * 0.24f);
+        v.setPadding(pad, pad, pad, pad);
+        v.setBackground(round(Palette.withAlpha(color, 0x26), sizeDp / 4));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return v;
+    }
+
+    /** Cartão de menu: ícone, título e uma linha de explicação. O cartão inteiro é o alvo de toque. */
+    public LinearLayout tile(Icon.Kind kind, CharSequence title, CharSequence hint, View.OnClickListener l) {
+        LinearLayout t = col();
+        t.setBackground(ripple(cardBg(p.surface)));
+        t.setPadding(dp(16), dp(14), dp(16), dp(12));
+        LinearLayout head = row();
+        head.addView(iconBadge(kind, p.accent, 40));
+        TextView name = text(title, 19, p.text, true);
+        name.setMaxLines(2);
+        head.addView(name, margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), 12, 0, 0, 0));
+        t.addView(head, matchW());
+        TextView sub = label(hint);
+        sub.setMaxLines(2);
+        t.addView(sub, margins(matchW(), 0, 10, 0, 0));
+        t.setContentDescription(title + ". " + hint);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(l);
+        press(t);
+        return t;
+    }
+
+    /** Linha de dado: nome e nota à esquerda, valor à direita. */
+    public static final class DataRow {
+        public final LinearLayout view;
+        public final TextView name, note, value;
+        DataRow(LinearLayout view, TextView name, TextView note, TextView value) {
+            this.view = view;
+            this.name = name;
+            this.note = note;
+            this.value = value;
+        }
+    }
+
+    public DataRow dataRow(CharSequence name) {
+        LinearLayout r = row();
+        r.setMinimumHeight(dp(UiTokens.TOUCH_MIN));
+        r.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout left = col();
+        TextView n = text(name, UiTokens.FONT_BODY, p.text, false), note = label("");
+        note.setVisibility(View.GONE);
+        left.addView(n, matchW());
+        left.addView(note, margins(matchW(), 0, 2, 0, 0));
+        r.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView v = text("—", 20, p.text, true);
+        r.addView(v, margins(wrap(), 12, 0, 0, 0));
+        return new DataRow(r, n, note, v);
+    }
+
+    /** Fio entre linhas de um cartão. */
+    public View divider() {
+        View v = new View(c);
+        v.setBackgroundColor(Palette.withAlpha(p.textDim, 0x26));
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+        return v;
+    }
+
+    /** Tela ou cartão ainda sem dado: diz o que falta. Nunca um número. */
+    public LinearLayout empty(Icon.Kind kind, CharSequence title, CharSequence hint) {
+        LinearLayout e = col();
+        e.setGravity(Gravity.CENTER);
+        e.setPadding(dp(24), dp(20), dp(24), dp(20));
+        e.addView(iconBadge(kind, p.textDim, 64));
+        TextView t = text(title, 20, p.text, true), h = text(hint, 16, p.textDim, false);
+        t.setGravity(Gravity.CENTER);
+        h.setGravity(Gravity.CENTER);
+        e.addView(t, margins(matchW(), 0, 14, 0, 0));
+        e.addView(h, margins(matchW(), 0, 6, 0, 0));
+        return e;
     }
 
     public TextView chip(CharSequence s, int fg, int bg) {

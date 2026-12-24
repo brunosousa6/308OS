@@ -29,6 +29,7 @@ import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleBodyState;
 import br.os308.shell.vehicle.VehicleProvider;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.VehicleInteractiveView;
 
 /**
@@ -112,7 +113,7 @@ public final class DiagScreen extends Screen {
         LinearLayout col = ui.col();
         menuGrid = ui.col();
         col.addView(menuGrid, ui.matchW());
-        col.addView(ui.title("Atalhos"), ui.margins(ui.matchW(), 0, 14, 0, 6));
+        col.addView(ui.section("Atalhos"), ui.margins(ui.matchW(), 0, 14, 0, 6));
         LinearLayout acts = ui.row();
         acts.addView(ui.button("Estacionamento", false, v -> host.show("parking")), Ui.weight(1));
         acts.addView(ui.button("ROM e serviços", false, v -> host.show("rom")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
@@ -151,18 +152,25 @@ public final class DiagScreen extends Screen {
     }
 
     private View menuCard(final String[] item) {
-        LinearLayout c = ui.col();
-        c.setBackground(ui.cardBg(ui.p.surface));
-        c.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
-        c.setClickable(true);
-        c.setFocusable(true);
-        c.addView(ui.text(item[1], 22, ui.p.text, true));
-        TextView hint = ui.label(item[2]);
-        hint.setTextSize(14);
-        c.addView(hint, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        c.setContentDescription(item[1] + ". " + item[2]);
-        c.setOnClickListener(v -> open(item[0]));
-        return c;
+        return ui.tile(iconOf(item[0]), item[1], item[2], v -> open(item[0]));
+    }
+
+    private static Icon.Kind iconOf(String route) {
+        switch (route) {
+            case "enginehealth": return Icon.Kind.ENGINE;
+            case "perf": return Icon.Kind.TIMER;
+            case "kit": return Icon.Kind.CHIP;
+            case "brakes": return Icon.Kind.BRAKE;
+            case "tyres": return Icon.Kind.TYRE;
+            case "climate": return Icon.Kind.FAN;
+            case "wheelctl": return Icon.Kind.WHEEL;
+            case "calib": return Icon.Kind.FUEL;
+            case "blackbox": return Icon.Kind.BOX;
+            case "elechealth": return Icon.Kind.BATTERY;
+            case "canbox": return Icon.Kind.CAR;
+            case PAGE_OBD: return Icon.Kind.GAUGE;
+            default: return Icon.Kind.DIAG;
+        }
     }
 
     private void open(String route) {
