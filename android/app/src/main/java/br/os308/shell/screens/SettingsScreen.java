@@ -328,6 +328,24 @@ public final class SettingsScreen extends Screen {
             br.os308.shell.kit.KitHub.get(host.getApplicationContext()).refresh();
         }), ui.margins(ui.matchW(), 0, 8, 0, 0));
         left.addView(ui.label("Só escuta os módulos do kit na rede do carro. Nada é enviado ao carro."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        // K15: aviso de carro chegando por trás; desligado de fábrica nas duas versões
+        TextView rear = ui.button("", br.os308.shell.adas.RearHub.enabled(host.prefs()), null);
+        Runnable rearPaint = () -> {
+            boolean on = br.os308.shell.adas.RearHub.enabled(host.prefs());
+            br.os308.shell.kit.KitHub hub = br.os308.shell.kit.KitHub.peek();
+            boolean live = hub != null && hub.running() && hub.store().rearTargets(br.os308.shell.vehicle.MonoClock.ELAPSED.nowMs(),
+                    br.os308.shell.adas.RearWatch.MAX_AGE_MS) != null;
+            rear.setText("Aviso de carro chegando por trás: " + (on ? "ligado" : "desligado")
+                    + (on && !live ? " · " + br.os308.shell.adas.RearHub.NO_SIGNAL : ""));
+            ui.setPrimary(rear, on);
+        };
+        rear.setOnClickListener(v -> {
+            host.prefs().putBool(br.os308.shell.adas.RearHub.KEY_ENABLED, !br.os308.shell.adas.RearHub.enabled(host.prefs()));
+            rearPaint.run();
+        });
+        rearPaint.run();
+        left.addView(rear, ui.margins(ui.matchW(), 0, 12, 0, 0));
+        left.addView(ui.label("Ajuda, não substitui o espelho. Não vê quem anda parado ao seu lado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
         // C38 (chave desligada de fábrica, contrato 1.1.0 REV02, D5, só código): leitura da BSI pela tomada de diagnóstico
         left.addView(ui.title("Leitura da BSI"), ui.margins(ui.matchW(), 0, 16, 0, 0));
         TextView bss = ui.button("", host.prefs().bsiEnabled(), null);

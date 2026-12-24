@@ -14,11 +14,13 @@ import android.widget.TextView;
 import java.util.Locale;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.adas.RearHub;
 import br.os308.shell.core.OverlayPolicy;
 import br.os308.shell.core.Ui;
 import br.os308.shell.radar.RadarAlertPolicy;
 import br.os308.shell.radar.RadarHub;
 import br.os308.shell.widget.RadarChip;
+import br.os308.shell.widget.RearChip;
 import br.os308.shell.vehicle.AlertHistory;
 import br.os308.shell.vehicle.VehicleAlertController;
 import br.os308.shell.vehicle.VehicleAlertController.Reason;
@@ -63,6 +65,7 @@ public final class AlertOverlay {
     private int gen;                          // invalida saídas animadas obsoletas
     private final RadarChip radarChip;
     private final RadarHub radarHub;
+    private final RearHub rearHub;        // K15: desligado de fábrica nas duas versões
     private RadarAlertPolicy.Alert radarAlert = RadarAlertPolicy.NONE;
     private VehicleBodyState lastDisplay, lastBody;
     private VehicleAlertController.UiContext lastCtx;
@@ -147,6 +150,9 @@ public final class AlertOverlay {
             radarAlert = alert;
             paintRadar();
         });
+        // K15: faixas nas bordas, no mesmo encaixe do RadarChip (sem janela de sistema, sem capturar toque)
+        final RearChip rearChip = new RearChip(ui, root);
+        rearHub = new RearHub(host, host.prefs(), rearChip::show);
         root.addView(layer, Ui.fill());
     }
 
@@ -168,11 +174,13 @@ public final class AlertOverlay {
         awaitFresh = true;           // só reavalia com snapshot fresco (VehicleApi.refreshNow() o entrega em seguida)
         shownVersion = -1;
         radarHub.setVisible(true);   // C23: só liga algo com radar_enabled
+        rearHub.setVisible(true);
     }
 
     public void onPause() {
         long now = System.currentTimeMillis();
         resumed = false;
+        rearHub.setVisible(false);
         radarHub.setVisible(false);  // GPS do radar desligado e aviso apagado com o Shell fora de vista
         handler.removeCallbacks(tick);
         handler.removeCallbacks(doorRun);
