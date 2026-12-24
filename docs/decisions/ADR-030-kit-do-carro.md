@@ -21,3 +21,13 @@ Estado: **proposta, vira aceita com o K09 em campo** · 2026-12-23
 **Consequências.** Mais uma thread e um soquete, só com a chave ligada. `VehicleApi`, `BoardFeed` e `Prefs` mudam de propósito: a `BASE` do teste de congelamento anda.
 
 **Revisitar quando** o G06 mostrar quais sinais conferem, ou se a rede B ficar muda para sempre (aí o segundo módulo CAN pode sair).
+
+## O que a execução definiu (2026-12-24, código e testes; nada provado no carro)
+- `VehicleApi.readCan` é a única leitura do CAN. A comparação roda uma vez por segundo, antes da sobreposição, em `KitHub.merge`.
+- Referência de velocidade e rotação: OBD com menos de 2 s; na falta, CAN com observação nova. O relógio do OBD é outro, então a idade é recalculada na hora.
+- Porta e ré chegam da NWD só na mudança e ficam mantidas. Para sim/não, o valor mantido vale como referência; sem isso, as três trocas nunca seriam contadas.
+- Limite conhecido: se a NWD não mandar uma abertura (como em 23/12), a porta do kit fica sempre em "comparando" e não pode ser ligada. O critério não foi afrouxado.
+- Ligar exige o carro parado, com velocidade conhecida. Desligar é aceito sempre.
+- Tanque: mediana de 60 s, no máximo uma vez por minuto. Com os litros ligados, o percentual nunca entra.
+- Aviso traseiro (K15): desligado de fábrica nas duas versões. Som só com o pisca do lado, uma vez por episódio, e calado em ligação.
+- Radar da frente (K16): só conta. O total é gravado entre sessões, e o simulado não entra nele.

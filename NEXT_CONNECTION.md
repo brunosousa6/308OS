@@ -5,6 +5,19 @@
 > `pm disable com.nwd.audioset/.home_horizontalActivity` (só a tela; serviços ficam). Conferir som ao ligar, FM, BT, AA e a
 > tecla TONE/EQ; qualquer perda → `pm enable com.nwd.audioset/.home_horizontalActivity`.
 
+## Kit do carro: o que testar quando as peças chegarem (2026-12-24)
+
+Nada abaixo foi provado no carro. Critério completo em `docs/308OS_KIT_DO_CARRO_20261223/308OS_KIT_DO_CARRO_20261223/TESTES/MATRIZ_CAMPO.csv`; a resposta do Bruno é que muda o resultado.
+
+1. **Sem peça nenhuma:** G01 desempenho, G02 marcha estimada, G03 saúde do motor em dez viagens, G04 nada piorou em relação à versão anterior.
+2. **Leitor na mesa (G05):** aparece em até 5 s; fora da tomada, "fora do ar" em até 5 s.
+3. **Primeira escuta no carro (G06):** volta de 20 minutos com o kit ligado e nenhum sinal em uso. Anotar o erro de velocidade, rotação e portas. Só depois tocar em "Usar este sinal", parado.
+4. **Motor pelo leitor (G07):** 30 minutos com o ELM desligado; conferir a volta ao Bluetooth.
+5. **Freios (G08), pneus (G09) e sensor de ré (G10):** comparar com scanner da oficina, calibrador e caixa de papelão a 100, 60 e 30 cm. Confirmar que os sensores vão da esquerda para a direita.
+6. **Radar de trás (G11):** 5 horas com passageiro contando, sem som nas 2 primeiras. Conferir também o toque no Android Auto por baixo das faixas.
+7. **Radar da frente (G12):** 10 horas de contagem; depois decidir D4.
+8. **Ar (G13):** diferença de até 1 °C para um termômetro ao lado.
+
 # NEXT_CONNECTION — roteiro da próxima conexão com a central
 
 > **Shell-first (2026-11-27):** cada etapa física é um gate autorizado separadamente: **H1** ler (§1–2, §4, §4b) · **H2** backup (§3) ·
