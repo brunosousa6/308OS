@@ -1447,7 +1447,7 @@ public final class HistoryScreen extends Screen {
             chartBox.removeAllViews();
             chartBox.addView(want, Ui.fill());
         }
-        int n = 1;
+        int n = 0;   // o Diário já entra na contagem do laço
         for (int idx : CHART_ORDER) {
             boolean has = idx == CHART_DAILY || chartHas[idx];
             chartChip[idx + 1].setVisibility(has ? View.VISIBLE : View.GONE);
