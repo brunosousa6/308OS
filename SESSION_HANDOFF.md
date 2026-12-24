@@ -1,5 +1,5 @@
 ## 2026-12-24 — vc120 pronta, NÃO instalada (LER PRIMEIRO)
-- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_1025aa3f22b7.apk`, mesma assinatura.
+- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_627e3ca82600.apk`, mesma assinatura.
 - Próxima visita: `docs/RUNBOOK_CENTRAL.md`; guardar backup antes, instalar parado, abrir Viagens pelo cartão, olhar as telas novas a 70 cm e medir a fluidez.
 - Kit: K09, K10, K11, K14, K15 e K16 só com simulador. As peças ainda não existem. Lista em `NEXT_CONNECTION.md`; decisões no ADR-030.
 - Limites conhecidos: sem as aberturas da NWD, a porta do kit fica em "comparando"; se a NWD não publicar ACC=0 ao desligar, `KIT_STALE` pode disparar a cada desligamento.

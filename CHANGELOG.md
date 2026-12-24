@@ -10,8 +10,8 @@
 - O endereço do adaptador Wi-Fi deixou de aparecer na descrição e no erro de conexão.
 - Visual: todas as telas revistas com peças comuns (interruptor, escolha, campo, selo, linha de dado, estado vazio e bloco recolhido). Laranja só para alerta; texto técnico recolhido.
 - Elétrica, Saúde do motor, Freios, Pneus, Ar, Volante e Raio-X ganham as abas do Carro; antes não tinham saída na tela. Atalho para Diagnóstico na aba Mais.
-- NORMAL `backups/apk/120_launcher_b90a9b1b398b.apk` (sha256 `b90a9b1b398b4d8c43adbb6c261d4d16652e52a4a3a477cac727b3fa3b994572`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_1025aa3f22b7.apk` (sha256 `1025aa3f22b728bef5d655dda5d805e07d716911e301c7ae94e889714746a713`). Não instalado.
+- NORMAL `backups/apk/120_launcher_aa46dc95606e.apk` (sha256 `aa46dc95606e8b783a4426141d43ff115cb2076b998f788a097482216f5b352f`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_627e3ca82600.apk` (sha256 `627e3ca826003b9502b4ecfa113de55476a754dcd79afa152d8744d2ead59c07`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.
