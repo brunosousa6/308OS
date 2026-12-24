@@ -36,10 +36,12 @@ public final class CalibrationScreen extends Screen {
 
     @Override
     protected View build() {
-        LinearLayout body = ui.card();
+        LinearLayout body = ui.col();
         panel = new CalibrationPanel(host, ui);
-        body.addView(panel.build());
-        body.addView(applyControls(), ui.margins(ui.matchW(), 0, ui.dp(12), 0, 0));
+        LinearLayout live = ui.card();
+        live.addView(panel.build());
+        body.addView(live, ui.matchW());
+        body.addView(applyControls(), ui.margins(ui.matchW(), 0, 10, 0, 0));
         ScrollView scroll = new ScrollView(ui.ctx());
         scroll.setFillViewport(true);
         scroll.addView(body);
@@ -48,10 +50,10 @@ public final class CalibrationScreen extends Screen {
 
     /** C09: aplicar o candidato com confirmação antes/depois e desfazer para o fator da versão anterior. */
     private View applyControls() {
-        LinearLayout box = ui.col();
-        box.addView(ui.title("Aplicar o fator"));
+        LinearLayout box = ui.card();
+        box.addView(ui.section("Aplicar o fator"));
         applyLine = ui.label("");
-        box.addView(applyLine);
+        box.addView(applyLine, ui.margins(ui.matchW(), 0, 6, 0, 0));
         applyButton = ui.button("Aplicar fator", false, v -> confirmApply());
         box.addView(applyButton, ui.margins(ui.matchW(), 0, 8, 0, 8));
         undoButton = ui.button("Desfazer", false, v -> confirmUndo());

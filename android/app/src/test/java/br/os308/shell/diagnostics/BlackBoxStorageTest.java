@@ -101,7 +101,8 @@ public class BlackBoxStorageTest {
                 }));
             }
             start.countDown();
-            for (Future<?> task : tasks) task.get(45, TimeUnit.SECONDS);
+            // 2000 fsync: com o disco do PC ocupado são ~58 ms cada (medido em 24/12/2026). O teste cobra perda, não velocidade.
+            for (Future<?> task : tasks) task.get(300, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
             assertTrue(pool.awaitTermination(45, TimeUnit.SECONDS));

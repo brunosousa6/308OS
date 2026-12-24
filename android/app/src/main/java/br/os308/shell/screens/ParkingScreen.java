@@ -5,11 +5,13 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.kit.KitGate;
 import br.os308.shell.kit.KitHub;
 import br.os308.shell.kit.KitSignal;
@@ -33,14 +35,15 @@ import java.util.Arrays;
  */
 public final class ParkingScreen extends Screen {
     private VehicleInteractiveView car;
-    private TextView front, rear, note, source, sim, legend, distance, side;
-    private LinearLayout distanceBox;
+    private TextView note, source, sim, legend, distance, side;
+    /** Um selo por setor, na ordem de {@link Sector}: frente (0-3) e traseira (4-7). */
+    private final TextView[] sectors = new TextView[8];
 
     private static final KitSignal[] RE = {KitSignal.RE_1, KitSignal.RE_2, KitSignal.RE_3, KitSignal.RE_4};
     /** 700 ms de validade + este passo < 1 s até a tela dizer "sem leitura". */
     private static final long TICK_MS = 200;
-    private static final String LEGEND = "Anéis acesos = nível de proximidade (longe, médio, perto, crítico). Tracejado = desconhecido: "
-            + "sem dado NÃO significa livre. Não são metros: não há fonte validada de distância.";
+    private static final String LEGEND = "Anéis = proximidade (longe a crítico), não metros. Tracejado = desconhecido: "
+            + "sem dado NÃO significa livre.";
 
     /** O que o kit diz agora. {@code cm[i]} null = sem leitura utilizável; {@code use[i]} = o kit manda neste setor. */
     private final Double[] cm = new Double[RE.length];
@@ -75,35 +78,48 @@ public final class ParkingScreen extends Screen {
         root.addView(left, ui.margins(Ui.weight(0.9f), 0, 0, 12, 0));
 
         LinearLayout info = ui.card();
+        info.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        LinearLayout body = ui.col();
         LinearLayout head = ui.row();
-        head.addView(ui.title("Sensores de estacionamento"), Ui.weight(1));
+        head.addView(ui.section("Sensores de estacionamento"), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         sim = ui.chip(ui.theme.text("sim_label").toUpperCase(java.util.Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
+        ui.scaleText(sim, UiTokens.FONT_NOTE);
+        sim.setVisibility(View.GONE);
         head.addView(sim);
-        info.addView(head, ui.matchW());
-        distanceBox = ui.col();
-        distance = ui.text("", 48, ui.p.text, true);
-        distanceBox.addView(distance, ui.matchW());
-        side = ui.text("", 20, ui.p.text, true);
-        distanceBox.addView(side, ui.matchW());
-        distanceBox.setVisibility(View.GONE);
-        info.addView(distanceBox, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        info.addView(ui.label("Frente (esquerda → direita)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        front = ui.text("", 19, ui.p.text, true);
-        info.addView(front, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        info.addView(ui.label("Traseira (esquerda → direita)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        rear = ui.text("", 19, ui.p.text, true);
-        info.addView(rear, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        note = ui.text("", 16, ui.p.warn, true);
-        info.addView(note, ui.margins(ui.matchW(), 0, 14, 0, 0));
+        body.addView(head, ui.matchW());
+        distance = ui.big("—", 34);
+        body.addView(distance, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        side = ui.text("Sem distância", 22, ui.p.text, true);
+        body.addView(side, ui.matchW());
+        sectorRow(body, "Frente (esquerda → direita)", 0);
+        sectorRow(body, "Traseira (esquerda → direita)", 4);
+        note = ui.text("", 15, ui.p.textDim, true);
+        body.addView(note, ui.margins(ui.matchW(), 0, 8, 0, 0));
         legend = ui.label(LEGEND);
-        info.addView(legend, ui.margins(ui.matchW(), 0, 14, 0, 0));
+        body.addView(legend, ui.margins(ui.matchW(), 0, 8, 0, 0));
         source = ui.label("");
-        info.addView(source, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        View fill = new View(ui.ctx());
-        info.addView(fill, Ui.vweight(1));
-        info.addView(ui.button("Voltar ao Carro", false, v -> host.show("trip")), ui.matchW());
+        body.addView(source, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(body);
+        info.addView(sv, Ui.vweight(1));
+        TextView back = ui.button("Voltar ao Carro", false, v -> host.show("trip"));
+        back.setMinHeight(ui.dp(48));
+        info.addView(back, ui.margins(ui.matchW(), 0, 6, 0, 0));
         root.addView(info, Ui.weight(1));
         return root;
+    }
+
+    private void sectorRow(LinearLayout parent, String title, int from) {
+        parent.addView(ui.label(title), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout r = ui.row();
+        for (int i = 0; i < 4; i++) {
+            TextView t = ui.pill("desconhecido", ui.p.textDim);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
+            sectors[from + i] = t;
+            r.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1), i == 0 ? 0 : 4, 0, 0, 0));
+        }
+        parent.addView(r, ui.margins(ui.matchW(), 0, 4, 0, 0));
     }
 
     private static String name(Level l) {
@@ -117,13 +133,14 @@ public final class ParkingScreen extends Screen {
         }
     }
 
-    private static String line(VehicleBodyState b, int from) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 4; i++) {
-            if (i > 0) sb.append("  ·  ");
-            sb.append(name(b.sensor(Sector.values()[from + i])));
+    private int color(Level l) {
+        switch (l) {
+            case NONE: return ui.p.ok;
+            case FAR: case MID: return ui.p.accent;
+            case NEAR: return ui.p.warn;
+            case CRITICAL: return ui.p.bad;
+            default: return ui.p.textDim;
         }
-        return sb.toString();
     }
 
     @Override
@@ -214,15 +231,15 @@ public final class ParkingScreen extends Screen {
             }
             b = over.build();
             DistanceText d = DistanceText.of(cm);
-            set(distance, d.value);
-            set(side, d.detail);
-            side.setVisibility(d.detail.isEmpty() ? View.GONE : View.VISIBLE);
-        }
-        distanceBox.setVisibility(active ? View.VISIBLE : View.GONE);
+            showDistance(d.value, d.detail);
+        } else showDistance("—", "Sem distância");   // o último número não pode ficar na tela
         legend.setVisibility(active ? View.GONE : View.VISIBLE);   // dá lugar ao número em 600 px de altura
         car.setBodyState(b);
-        set(front, line(b, 0));
-        set(rear, line(b, 4));
+        for (Sector sec : Sector.values()) {
+            Level l = b.sensor(sec);
+            set(sectors[sec.ordinal()], name(l));
+            ui.setPill(sectors[sec.ordinal()], color(l));
+        }
         boolean any = b.anySensorKnown();
         boolean allKnown = true;
         for (Sector sec : Sector.values()) if (b.sensor(sec) == Level.UNKNOWN) allKnown = false;
@@ -236,8 +253,15 @@ public final class ParkingScreen extends Screen {
         set(source, "Fonte: " + src + (active ? "  ·  distância: kit" : "") + (simulated ? "  ·  DADOS SIMULADOS" : ""));
     }
 
+    /** Número grande só para a medida; frases saem menores para caber no cartão. */
+    private void showDistance(String value, String detail) {
+        if (Ui.setTextIfChanged(distance, value)) ui.scaleText(distance, value.endsWith("cm") ? UiTokens.FONT_HERO : 34);
+        set(side, detail);
+        side.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
     private static void set(TextView v, String text) {
-        if (!text.contentEquals(v.getText())) v.setText(text);
+        Ui.setTextIfChanged(v, text);
     }
 
     /** Menor distância e lado, sem Android (testável na JVM). */

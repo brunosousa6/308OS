@@ -51,6 +51,7 @@ import br.os308.shell.vehicle.TripRepository;
 import br.os308.shell.vehicle.TripStats;
 import br.os308.shell.vehicle.TripSummaries;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.TripPresenter;
 
 /**
@@ -128,14 +129,15 @@ public final class HistoryScreen extends Screen {
     private int sub = PAGE_CURRENT, period;
     private String detailId;
 
-    private final TextView[] pageBtn = new TextView[PAGES.length], perBtn = new TextView[3], winBtn = new TextView[4];
-    private TextView undoBtn, exportBtn, status, realBtn, simBtn, simStrip;
+    private Ui.Choice pageSel, perSel, winSel, simSel, unitSel;
+    private TextView undoBtn, exportBtn, status, simStrip;
     private LinearLayout winRow;
     private FrameLayout content;
     private View curPanel, listPanel, sumPanel, chartsPanel, detailPanel;
     // viagem atual
     private final TextView[] cur = new TextView[8];
-    private TextView curStatus, curQuality, endBtn, curNote;
+    private TextView curStatus, curQuality, endBtn;
+    private View curEmpty, curBig, curRest;
     // lista (histórico + ordenação)
     private LinearLayout histBox;
     private TextView histInfo;
@@ -156,9 +158,9 @@ public final class HistoryScreen extends Screen {
     private final boolean[] chartHas = new boolean[6];
     private final TextView[] chartChip = new TextView[CHART_ORDER.length];   // posição de CHART_ORDER (índice + 1)
     private FrameLayout chartBox;
-    private LinearLayout chartPick, unitRow;
+    private LinearLayout chartPick;
     private DailyConsumptionChart dayChart;
-    private TextView unitKmL, unitL100, pointDetail, chartNote;
+    private TextView pointDetail, chartNote;
     private int chartSel = CHART_DAILY;
     // detalhe de uma viagem
     private final TextView[] det = new TextView[8];
@@ -232,23 +234,14 @@ public final class HistoryScreen extends Screen {
         return lp;
     }
 
-    /** Divisor vertical entre os grupos do topo (período | modo). */
-    private View groupGap() {
-        View d = new View(ui.ctx());
-        d.setBackgroundColor(ui.p.line);
-        return d;
-    }
-
-    private LinearLayout.LayoutParams gapLp() {
-        return ui.margins(new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), ui.dp(30)), 8, 0, 14, 0);
-    }
-
     private LinearLayout tile(String label, String unit, TextView[] out, int i) {
         LinearLayout t = ui.col();
         t.setBackground(ui.round(Palette.withAlpha(ui.p.text, 14), 12));
         t.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         t.addView(ui.label(label + (unit.isEmpty() ? "" : " (" + unit + ")")));
-        out[i] = ui.text("—", 32, ui.p.text, true);
+        // na Viagem atual, distância, duração e consumo são os protagonistas
+        float size = out != cur ? 32 : i == 0 || i == 1 || i == 4 ? 48 : 28;
+        out[i] = ui.text("—", size, ui.p.text, true);
         t.addView(out[i]);
         return t;
     }
@@ -278,36 +271,32 @@ public final class HistoryScreen extends Screen {
         LinearLayout root = ui.col();
         LinearLayout top = ui.row();
         top.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < PAGES.length; i++) {
-            final int s = i;
-            pageBtn[i] = seg(PAGES[i], v -> setSub(s));
-            top.addView(pageBtn[i], btnLp(i == 0 ? 160 : i == 1 ? 100 : i == 2 ? 120 : 130));
-        }
+        pageSel = ui.choice(PAGES, sub, this::setSub);
+        top.addView(pageSel.view, new LinearLayout.LayoutParams(ui.dp(580), LinearLayout.LayoutParams.WRAP_CONTENT));
         top.addView(new View(ui.ctx()), Ui.weight(1f));
         undoBtn = seg("Desfazer", v -> undoPurge());
         undoBtn.setVisibility(View.GONE);   // aparece por 30 s depois de apagar histórico (C29)
         top.addView(undoBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(140), ui.dp(48)), 0, 0, 8, 0));
         exportBtn = seg("Exportar CSV", v -> export());
         top.addView(exportBtn, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(48)));
-        root.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)));
+        root.addView(top, ui.matchW());
 
         winRow = ui.row();   // período e modo: só valem para Resumo e Gráficos (a lista é o histórico inteiro)
         winRow.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < WINS.length; i++) {
-            final int w = i;
-            winBtn[i] = seg(TripCostModel.windowLabel(WINS[i]), v -> { win = WINS[w]; detailId = null; applyUi(); pollTripStats(); });
-            winRow.addView(winBtn[i], btnLp(i == 1 || i == 2 ? 100 : 84));
-        }
-        winRow.addView(groupGap(), gapLp());
-        realBtn = seg("Real", v -> { sim = false; detailId = null; applyUi(); pollTripStats(); });
-        simBtn = seg("Simulado", v -> { sim = true; detailId = null; applyUi(); pollTripStats(); });
-        winRow.addView(realBtn, btnLp(80));
-        winRow.addView(simBtn, btnLp(112));
-        simStrip = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
+        String[] wins = new String[WINS.length];
+        for (int i = 0; i < WINS.length; i++) wins[i] = TripCostModel.windowLabel(WINS[i]);
+        winSel = ui.choice(wins, -1, w -> { win = WINS[w]; detailId = null; applyUi(); pollTripStats(); });
+        winRow.addView(winSel.view, new LinearLayout.LayoutParams(ui.dp(360), LinearLayout.LayoutParams.WRAP_CONTENT));
+        simSel = ui.choice(new String[] {"Real", "Simulado"}, -1, i -> { sim = i == 1; detailId = null; applyUi(); pollTripStats(); });
+        winRow.addView(simSel.view, ui.margins(new LinearLayout.LayoutParams(ui.dp(230), LinearLayout.LayoutParams.WRAP_CONTENT), 10, 0, 0, 0));
+        simStrip = ui.simPill();
         simStrip.setVisibility(View.GONE);
-        winRow.addView(simStrip, ui.wrap());
+        winRow.addView(simStrip, ui.margins(ui.wrap(), 8, 0, 0, 0));
         winRow.addView(new View(ui.ctx()), Ui.weight(1f));
-        root.addView(winRow, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 2, 0, 0));
+        unitSel = ui.choice(new String[] {"km/L", "L/100 km"}, -1,   // a unidade só vale para o gráfico diário
+                i -> setUnit(i == 0 ? DailyConsumptionModel.Unit.KMPL : DailyConsumptionModel.Unit.L100));
+        winRow.addView(unitSel.view, new LinearLayout.LayoutParams(ui.dp(220), LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(winRow, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         status = ui.label("");
         status.setTextSize(16);
@@ -315,41 +304,48 @@ public final class HistoryScreen extends Screen {
         root.addView(status, ui.margins(ui.matchW(), 4, 2, 0, 2));
 
         content = new FrameLayout(ui.ctx());
-        curPanel = scroll(buildCurrent());
+        curPanel = buildCurrent();
         listPanel = buildList();
         sumPanel = scroll(buildSummary());
         chartsPanel = buildCharts();
-        detailPanel = scroll(buildDetail());
+        detailPanel = buildDetail();
         for (View v : new View[] {curPanel, listPanel, sumPanel, chartsPanel, detailPanel}) content.addView(v, Ui.fill());
-        root.addView(content, Ui.vweight(1));
+        root.addView(content, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
         applyUi();
         return root;
     }
 
     private View buildCurrent() {
-        LinearLayout p = ui.card();
-        p.addView(selectedTilesRow(cur, 0, 1, 4), ui.matchW());
+        LinearLayout card = ui.card();
+        LinearLayout p = ui.col();
+        curEmpty = ui.empty(Icon.Kind.ROUTE, "Nenhuma viagem em andamento", "A viagem começa quando a ignição é ligada.");
+        p.addView(curEmpty, ui.matchW());
+        curBig = selectedTilesRow(cur, 0, 1, 4);
+        p.addView(curBig, ui.matchW());
         curStatus = ui.text("", 16, ui.p.text, true);
         p.addView(curStatus, ui.margins(ui.matchW(), 0, 10, 0, 0));
-        curQuality = ui.text("", 18, ui.p.text, true);
+        LinearLayout rest = ui.col();
+        curQuality = ui.text("", 16, ui.p.text, false);
         curQuality.setMaxLines(3);
-        p.addView(curQuality, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        TextView detailHeading = ui.text("Detalhes da viagem", 18, ui.p.text, true);
-        p.addView(detailHeading, ui.margins(ui.matchW(), 0, 10, 0, 0));
-        p.addView(selectedTilesRow(cur, 2, 3, 5, 6), ui.matchW());
-        p.addView(selectedTilesRow(cur, 7), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        rest.addView(curQuality, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        LinearLayout head = ui.row();
+        head.addView(ui.section("Detalhes da viagem"), Ui.weight(1f));
         endBtn = seg("Encerrar Minha viagem", v -> {
             MyTripRecorder r = MyTripService.get().recorder();
             if (r != null) r.finish(System.currentTimeMillis());
             refreshCurrent();
         });
-        p.addView(endBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(260), ui.dp(48)), 0, 8, 0, 0));
-        curNote = ui.label("A viagem começa com a ignição ligada e termina com a ignição desligada (ou a queda de energia da central, "
+        head.addView(endBtn, new LinearLayout.LayoutParams(ui.dp(260), ui.dp(48)));
+        rest.addView(head, ui.margins(ui.matchW(), 0, 8, 0, 8));
+        rest.addView(selectedTilesRow(cur, 2, 3, 5, 6, 7), ui.matchW());
+        curRest = rest;
+        p.addView(rest, ui.matchW());
+        p.addView(ui.details("Como a viagem é gravada", () -> ui.label(
+                "A viagem começa com a ignição ligada e termina com a ignição desligada (ou a queda de energia da central, "
                 + "que fecha a viagem no último checkpoint). Parar no trânsito ou perder o OBD NÃO encerra. "
-                + "Consumo = km com dado ÷ litros desses km (nunca média de instantâneos).");
-        curNote.setTextSize(12);
-        p.addView(curNote, ui.margins(ui.matchW(), 6, 0, 0, 0));
-        return p;
+                + "Consumo = km com dado ÷ litros desses km (nunca média de instantâneos).")), ui.matchW());
+        card.addView(scroll(p), Ui.vweight(1));
+        return card;
     }
 
     /** Lista = o antigo Histórico: purga C29 + linhas com km/L, litros, custo, cobertura e confiança, ordenáveis. */
@@ -410,14 +406,15 @@ public final class HistoryScreen extends Screen {
             cardValue[i] = ui.text(TripCostModel.DASH, 34, ui.p.text, true);
             cardValue[i].setMaxLines(1);
             cardSub[i] = ui.label("");
-            cardSub[i].setTextSize(13);
+            cardSub[i].setTextSize(14);
             cardSub[i].setMaxLines(3);
             t.addView(cardLabel[i]);
             t.addView(cardValue[i]);
             t.addView(cardSub[i]);
             row.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
         }
-        p.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(120)));
+        row.setMinimumHeight(ui.dp(120));
+        p.addView(row, ui.matchW());
         diary = ui.text("", 15, ui.p.text, false);   // C24: diário do mês, antes das notas do período
         diary.setLineSpacing(0, 1.15f);
         p.addView(diary, ui.margins(ui.matchW(), 0, 12, 0, 4));
@@ -425,7 +422,7 @@ public final class HistoryScreen extends Screen {
         notes.setLineSpacing(0, 1.15f);
         p.addView(notes, ui.margins(ui.matchW(), 0, 12, 0, 8));
         // últimos 7 dias: os KPIs da antiga guia "Diário" (o gráfico das 7 barras ficou na página Gráficos)
-        p.addView(ui.title("Últimos 7 dias"), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        p.addView(ui.section("Últimos 7 dias"), ui.margins(ui.matchW(), 0, 4, 0, 8));
         LinearLayout kpi = ui.row();
         for (int i = 0; i < 5; i++) {
             LinearLayout t = ui.col();
@@ -437,27 +434,23 @@ public final class HistoryScreen extends Screen {
             wkValue[i] = ui.text(TripCostModel.DASH, 22, ui.p.text, true);
             wkValue[i].setMaxLines(1);
             wkSub[i] = ui.label("");
-            wkSub[i].setTextSize(13);
+            wkSub[i].setTextSize(14);
             wkSub[i].setMaxLines(2);
             t.addView(wkLabel[i]);
             t.addView(wkValue[i]);
             t.addView(wkSub[i]);
             kpi.addView(t, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f), 0, 0, i == 4 ? 0 : 8, 0));
         }
-        p.addView(kpi, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(84)));
+        kpi.setMinimumHeight(ui.dp(84));
+        p.addView(kpi, ui.matchW());
         weekTrend = ui.text("", 15, ui.p.text, false);
         weekTrend.setMaxLines(2);
         weekTrend.setMinLines(1);
         p.addView(weekTrend, ui.margins(ui.matchW(), 4, 2, 0, 0));
         // por dia/semana/mês (ex-subaba "Resumos"): período próprio, separado da janela Hoje|7|30|Tudo
-        LinearLayout perRow = ui.row();
-        String[] pn = {"Dia", "Semana", "Mês"};
-        for (int i = 0; i < 3; i++) {
-            final int pd = i;
-            perBtn[i] = seg(pn[i], v -> { period = pd; sumSig = ""; sumVerKey = ""; applyUi(); refreshSummaries(); });
-            perRow.addView(perBtn[i], btnLp(90));
-        }
-        p.addView(perRow, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 6, 0, 0));
+        perSel = ui.choice(new String[] {"Dia", "Semana", "Mês"}, period,
+                i -> { period = i; sumSig = ""; sumVerKey = ""; applyUi(); refreshSummaries(); });
+        p.addView(perSel.view, ui.margins(new LinearLayout.LayoutParams(ui.dp(300), LinearLayout.LayoutParams.WRAP_CONTENT), 0, 8, 0, 8));
         sumBox = ui.col();
         p.addView(sumBox, ui.matchW());
         return p;   // o painel inteiro rola (sumPanel é um ScrollView)
@@ -466,13 +459,6 @@ public final class HistoryScreen extends Screen {
     /** Gráficos = o diário de 7 barras + os 6 gráficos da antiga tela de custos; toque mostra a barra, deslize muda o período. */
     private View buildCharts() {
         LinearLayout p = ui.col();
-        unitRow = ui.row();   // a unidade só vale para o gráfico diário
-        unitKmL = seg("km/L", v -> setUnit(DailyConsumptionModel.Unit.KMPL));
-        unitL100 = seg("L/100 km", v -> setUnit(DailyConsumptionModel.Unit.L100));
-        unitRow.addView(unitKmL, btnLp(72));
-        unitRow.addView(unitL100, btnLp(106));
-        unitRow.addView(new View(ui.ctx()), Ui.weight(1f));
-        p.addView(unitRow, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 2, 0, 0));
         dayChart = new DailyConsumptionChart(ui.ctx());
         dayChart.setOnSelect((i, bar) -> Ui.setTextIfChanged(pointDetail, bar.detail));   // o diário já respondia ao toque
         for (int i = 0; i < charts.length; i++) {
@@ -488,7 +474,7 @@ public final class HistoryScreen extends Screen {
         pointDetail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.addView(pointDetail, ui.margins(ui.matchW(), 0, 6, 0, 0));
         chartNote = ui.label("");
-        chartNote.setTextSize(13);
+        chartNote.setTextSize(14);
         chartNote.setSingleLine(true);
         chartNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.addView(chartNote, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -507,7 +493,8 @@ public final class HistoryScreen extends Screen {
     }
 
     private View buildDetail() {
-        LinearLayout p = ui.card();
+        LinearLayout card = ui.card();   // cabeçalho fixo; só o conteúdo rola
+        LinearLayout p = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(seg("← Voltar", v -> { detailId = null; applyUi(); }), new LinearLayout.LayoutParams(ui.dp(130), ui.dp(48)));
@@ -515,11 +502,11 @@ public final class HistoryScreen extends Screen {
         head.addView(detTitle, ui.margins(Ui.weight(1f), 12, 0, 0, 0));
         delBtn = seg("Excluir viagem", v -> confirmDelete());   // ex-tela "Viagens e Custos": exclusão confirmada
         head.addView(delBtn, new LinearLayout.LayoutParams(ui.dp(170), ui.dp(48)));
-        p.addView(head, ui.matchW());
+        card.addView(head, ui.matchW());
         p.addView(tilesRow(det, 0), ui.margins(ui.matchW(), 0, 8, 0, 0));
         p.addView(tilesRow(det, 4), ui.margins(ui.matchW(), 0, 6, 0, 0));
         detInfo = ui.label("");
-        detInfo.setTextSize(12);
+        detInfo.setTextSize(14);
         p.addView(detInfo, ui.margins(ui.matchW(), 6, 0, 0, 0));
         detExtra = ui.label("");   // linhas do detalhe da antiga tela de custos (R$/km, preço, cobertura, parâmetros, calibração, OEM)
         detExtra.setTextSize(14);
@@ -528,13 +515,14 @@ public final class HistoryScreen extends Screen {
         chart.setOnSelect((index, info) -> Ui.setTextIfChanged(segInfo, info));   // C34: o toque no trecho responde aqui
         p.addView(chart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)), 0, 6, 0, 0));
         segInfo = ui.label(SEG_HINT);
-        segInfo.setTextSize(12);
+        segInfo.setTextSize(14);
         p.addView(segInfo, ui.margins(ui.matchW(), 0, 4, 0, 0));
         detChartNote = ui.label("Consumo por trecho de 1 km, ESTIMADO pelo OBD (vazão de ar). Barra cheia = cobertura completa; hachurada = parcial; "
                 + "tracejado vazio = sem dado.");
         detChartNote.setTextSize(UiTokens.FONT_NOTE);
         p.addView(detChartNote, ui.matchW());
-        return p;
+        card.addView(scroll(p), Ui.vweight(1));
+        return card;
     }
 
     // ---------------------------------------------------------------- navegação
@@ -547,14 +535,13 @@ public final class HistoryScreen extends Screen {
     }
 
     private void applyUi() {
-        for (int i = 0; i < PAGES.length; i++) ui.setPrimary(pageBtn[i], sub == i && detailId == null);
-        for (int i = 0; i < 3; i++) ui.setPrimary(perBtn[i], period == i);
-        for (int i = 0; i < WINS.length; i++) ui.setPrimary(winBtn[i], WINS[i] == win);
-        ui.setPrimary(realBtn, !sim);
-        ui.setPrimary(simBtn, sim);
+        pageSel.set(detailId == null ? sub : -1);
+        perSel.set(period);
+        for (int i = 0; i < WINS.length; i++) if (WINS[i] == win) winSel.set(i);
+        simSel.set(sim ? 1 : 0);
         simStrip.setVisibility(sim ? View.VISIBLE : View.GONE);
-        ui.setPrimary(unitKmL, unit == DailyConsumptionModel.Unit.KMPL);
-        ui.setPrimary(unitL100, unit == DailyConsumptionModel.Unit.L100);
+        unitSel.set(unit == DailyConsumptionModel.Unit.KMPL ? 0 : 1);
+        unitSel.view.setVisibility(sub == PAGE_CHARTS && chartSel == CHART_DAILY ? View.VISIBLE : View.GONE);
         boolean statsPages = sub == PAGE_SUM || sub == PAGE_CHARTS;
         winRow.setVisibility(statsPages && detailId == null ? View.VISIBLE : View.GONE);
         curPanel.setVisibility(sub == PAGE_CURRENT && detailId == null ? View.VISIBLE : View.GONE);
@@ -619,6 +606,7 @@ public final class HistoryScreen extends Screen {
                 status.setTextColor(ui.p.textDim);
             }
         }
+        status.setVisibility(status.length() == 0 ? View.GONE : View.VISIBLE);
         if (detailId != null) return;
         if (sub == PAGE_CURRENT) refreshCurrent();
         else if (sub == PAGE_LIST) refreshHistory();
@@ -723,6 +711,9 @@ public final class HistoryScreen extends Screen {
         MyTrip t = rec == null ? null : rec.current();
 
         endBtn.setVisibility(t != null ? View.VISIBLE : View.INVISIBLE);
+        curEmpty.setVisibility(t == null ? View.VISIBLE : View.GONE);
+        curBig.setVisibility(t == null ? View.GONE : View.VISIBLE);
+        curRest.setVisibility(t == null ? View.GONE : View.VISIBLE);
         if (t == null) {
             for (TextView v : cur) Ui.setTextIfChanged(v, "—");
             MyTrip last = rec == null ? null : rec.lastClosed();
@@ -797,6 +788,7 @@ public final class HistoryScreen extends Screen {
     private void refreshHistory() {
         final TripRepository repo = MyTripService.get().repo();
         if (repo == null) {
+            histInfo.setVisibility(View.VISIBLE);
             histInfo.setText("Histórico indisponível: armazenamento de viagens não iniciado.");
             histInfo.setTextColor(ui.p.warn);
             histBox.removeAllViews();
@@ -829,6 +821,11 @@ public final class HistoryScreen extends Screen {
         if (wErr != null) info += " · ATENÇÃO: última gravação falhou (" + wErr + "), viagem atual pode não estar salva";
         histInfo.setText(info);
         histBox.removeAllViews();
+        // só diz "nenhuma viagem" quando a leitura e a gravação não falharam; erro continua no texto acima
+        boolean none = list.isEmpty() && rErr == null && wErr == null;
+        histInfo.setVisibility(none ? View.GONE : View.VISIBLE);
+        if (none) histBox.addView(ui.empty(Icon.Kind.ROUTE, "Nenhuma viagem gravada ainda",
+                "A viagem começa com a ignição ligada e termina com a ignição desligada."), ui.matchW());
         for (MyTrip t : sorted(list, sortKey, desc)) histBox.addView(histRow(t), ui.margins(ui.matchW(), 0, 0, 0, 6));
     }
 
@@ -1091,7 +1088,7 @@ public final class HistoryScreen extends Screen {
         delCopies.setTextColor(ui.p.text);
         body.addView(delCopies, ui.matchW());
         final TextView feedback = ui.label("Confirme segurando o botão por 1,5 s.");
-        feedback.setTextSize(13);
+        feedback.setTextSize(14);
         feedback.setMaxLines(2);
         body.addView(feedback, ui.margins(ui.matchW(), 4, 0, 0, 6));
         final TextView confirm = ui.button("Segure 1,5 s para apagar", false, null);
@@ -1265,14 +1262,14 @@ public final class HistoryScreen extends Screen {
             TextView l2 = ui.label("Consumo " + (c == null ? "—" : BoardModel.formatDec(c, 1) + " km/L est.") + "  ·  " + (b.fuelL > 0 ? BoardModel.formatDec(b.fuelL, 1) + " L" : "— L")
                     + "  ·  " + (b.cost() == null ? "custo —" : "~R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? " parcial (+viagens sem custo)" : ""))
                     + (b.incomplete ? "  ·  (!) cobertura incompleta em alguma viagem" : b.partial ? "  ·  parcial em alguma viagem" + (b.anyLegacy ? " (inclui legado)" : "") : ""));
-            l2.setTextSize(13);
-            l2.setTextColor(b.incomplete || b.partial ? ui.p.warn : ui.p.textDim);
+            l2.setTextSize(14);
+            l2.setTextColor(ui.p.textDim);
             row.addView(l2, ui.matchW());
             sumBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
         }
         TextView foot = ui.label("Consumo do período = soma dos km cobertos ÷ soma dos litros (não é média dos km/L das viagens). "
                 + "\"+\" no custo = há viagens sem custo (litros parciais ou sem preço), não somadas.");
-        foot.setTextSize(11);
+        foot.setTextSize(14);
         sumBox.addView(foot, ui.margins(ui.matchW(), 4, 0, 0, 0));
     }
 
@@ -1458,7 +1455,7 @@ public final class HistoryScreen extends Screen {
             if (has) n++;
         }
         chartPick.setVisibility(n > 1 ? View.VISIBLE : View.GONE);   // um único gráfico: sem seletor
-        unitRow.setVisibility(chartSel == CHART_DAILY ? View.VISIBLE : View.GONE);
+        unitSel.view.setVisibility(sub == PAGE_CHARTS && chartSel == CHART_DAILY ? View.VISIBLE : View.GONE);
         Ui.setTextIfChanged(chartNote, chartSel == CHART_DAILY ? DAILY_NOTE
                 : "Sem barra/linha = sem dado, não zero. Últimos " + TripCostModel.MAX_POINTS + " pontos. Deslize muda o período.");
         Ui.setTextIfChanged(pointDetail, chartSel == CHART_DAILY ? DAILY_HINT : TAP_HINT);

@@ -57,24 +57,24 @@ public final class TripAbScreen extends Screen {
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setBackground(ui.cardBg(ui.p.surface));
             card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-            TextView label = ui.text(labels[i], 18, ui.p.textDim, true);
+            TextView label = ui.text(labels[i], 20, ui.p.textDim, true);
             card.addView(label, ui.matchW());
             LinearLayout vr = ui.row();
             vr.setGravity(Gravity.BOTTOM);
-            values[i] = ui.text("—", 40, ui.p.text, true);
+            values[i] = ui.text("—", 56, ui.p.text, true);
             vr.addView(values[i]);
             units[i] = ui.label("");
             units[i].setTextSize(20);
-            units[i].setPadding(ui.dp(8), 0, 0, ui.dp(6));
+            units[i].setPadding(ui.dp(8), 0, 0, ui.dp(10));
             vr.addView(units[i]);
             card.addView(vr, ui.matchW());
-            details[i] = ui.text("sem dado", 16, ui.p.textDim, false);   // C10: estado/idade/grau; "Peugeot original (Raise) • restaurado há N min (idade aproximada) • provável" ~4 linhas a 16 sp
+            details[i] = ui.text("sem dado", 17, ui.p.textDim, false);   // C10: estado/idade/grau; "Peugeot original (Raise) • restaurado há N min (idade aproximada) • provável" ~4 linhas a 17 sp
             details[i].setMaxLines(4);
             details[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
-            card.addView(details[i], ui.matchW());
+            card.addView(details[i], ui.margins(ui.matchW(), 0, 12, 0, 0));
             metrics.addView(card, ui.margins(Ui.weight(1f), i == 0 ? 0 : 8, 0, i == 2 ? 0 : 8, 0));
         }
-        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)));   // 170 dp (era 190): rótulo 22 + valor 43 + 4 linhas de 16 sp (~76) + margens = ~165 dp
+        root.addView(metrics, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));   // cartões usam a altura toda
 
         TextView note = ui.label("Valores vencidos ou restaurados mostram a idade. Simulado vem sempre identificado.");
         note.setTextSize(14);
@@ -101,7 +101,7 @@ public final class TripAbScreen extends Screen {
         }
         Ui.setTextIfChanged(source, "Origem: Peugeot original (Raise) · somente leitura"
                 + (r.anyFd() || r.validated() ? " · formato confirmado em campo" : " · EXPERIMENTAL"));
-        source.setTextColor(r.anyFd() || r.validated() ? ui.p.textDim : ui.p.warn);
+        source.setTextColor(ui.p.textDim);   // "EXPERIMENTAL" é qualificador, não alerta
         for (int i = 0; i < items.length; i++) {
             RaiseTrip.Item item = items[i];
             boolean old = RaiseNote.isOld(item);
@@ -113,7 +113,7 @@ public final class TripAbScreen extends Screen {
             Ui.setTextIfChanged(units[i], unit);
             values[i].setTextColor(item.state == BoardModel.State.LIVE ? ui.p.text : old || item.simulated ? ui.p.warn : ui.p.textDim);
             Ui.setTextIfChanged(details[i], RaiseNote.itemLabel(item));
-            details[i].setTextColor(item.simulated || old || item.experimental ? ui.p.warn : ui.p.textDim);
+            details[i].setTextColor(item.simulated || old ? ui.p.warn : ui.p.textDim);
         }
     }
 }

@@ -1,6 +1,5 @@
 package br.os308.shell.widget;
 
-import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -13,7 +12,7 @@ import br.os308.shell.core.Palette;
 import br.os308.shell.core.Ui;
 
 /**
- * Indicador de rolagem para listas longas: barra sempre visível + degradê na borda inferior + selo "mais ▾" enquanto houver
+ * Indicador de rolagem para listas longas: barra sempre visível + degradê na borda inferior + seta enquanto houver
  * conteúdo abaixo. Some sozinho quando o fim é alcançado ou o conteúdo cabe. Só reage a layout/rolagem (nunca por frame).
  */
 public final class ScrollHint {
@@ -29,14 +28,15 @@ public final class ScrollHint {
 
         final View fade = new View(ui.ctx());
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {Color.TRANSPARENT, Palette.withAlpha(ui.p.text, 46)}));
+                new int[] {Palette.withAlpha(ui.p.bgBottom, 0), Palette.withAlpha(ui.p.bgBottom, 230)}));
         fade.setClickable(false);
         box.addView(fade, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, ui.dp(40), Gravity.BOTTOM));
-        final TextView more = ui.chip("mais ▾", ui.p.text, ui.p.surface);
-        more.setTextSize(13);
+        // só a seta: o selo "mais" ficava por cima da última linha
+        final TextView more = ui.text("▾", 18, ui.p.textDim, true);
+        more.setContentDescription("há mais conteúdo abaixo");
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        mlp.bottomMargin = ui.dp(6);
+        mlp.bottomMargin = 0;
         box.addView(more, mlp);
         final Runnable upd = () -> {
             int v = sv.canScrollVertically(1) ? View.VISIBLE : View.GONE;

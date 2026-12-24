@@ -20,6 +20,8 @@ import br.os308.shell.vehicle.BoardFeed;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.DrivingFeed;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.ScrollHint;
 
 /**
  * Desempenho (K03): resultados de 0 a 60, 0 a 100, 60 a 100 e frenagem 100 a 0, somente leitura.
@@ -39,8 +41,13 @@ public final class PerformanceScreen extends Screen {
     private final TextView[] lastInfo = new TextView[KINDS.length];
     private final TextView[] bestTime = new TextView[KINDS.length];
     private final TextView[] bestInfo = new TextView[KINDS.length];
+    private final TextView[] lastRough = new TextView[KINDS.length];
+    private final TextView[] bestRough = new TextView[KINDS.length];
+    private View empty, dataScroll;
+    private LinearLayout data;
     private LinearLayout content;
-    private TextView blocked, history, gear;
+    private View blocked;
+    private TextView history, gear;
     private long lastRefreshMs;
 
     public PerformanceScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -51,45 +58,59 @@ public final class PerformanceScreen extends Screen {
     protected View build() {
         LinearLayout root = ui.col();
 
-        blocked = ui.text("disponível com o carro parado", 24, ui.p.textDim, false);
-        blocked.setGravity(Gravity.CENTER);
+        blocked = ui.empty(Icon.Kind.TIMER, "Disponível com o carro parado", "Pare o carro para ver os tempos medidos.");
         root.addView(blocked, Ui.vweight(1));
 
         content = ui.col();
-        content.addView(ui.text("Desempenho", 24, ui.p.text, true), ui.margins(ui.matchW(), 0, 0, 0, 8));
+        LinearLayout head = ui.row();
+        head.addView(ui.section("Desempenho"), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        gear = ui.pill("", ui.p.textDim);
+        head.addView(gear, ui.wrap());
+        content.addView(head, ui.margins(ui.matchW(), 0, 0, 0, 8));
 
+        empty = ui.empty(Icon.Kind.TIMER, "Nenhuma medida ainda",
+                "Os tempos de 0 a 60, 0 a 100, 60 a 100 e a frenagem de 100 a 0 aparecem aqui, com o carro parado, "
+                        + "depois de medidos. Precisa de leitura de velocidade.");
+        content.addView(empty, Ui.vweight(1));
+
+        data = ui.col();
         LinearLayout cards = ui.row();
         cards.setGravity(Gravity.NO_GRAVITY);
         for (int i = 0; i < KINDS.length; i++) {
             LinearLayout card = ui.card();
-            card.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+            card.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
             card.addView(ui.text(NAMES[i], 17, ui.p.text, true), ui.matchW());
             card.addView(small("Última"), ui.margins(ui.matchW(), 0, 8, 0, 0));
-            lastTime[i] = ui.text("", 16, ui.p.text, true);
-            card.addView(lastTime[i], ui.margins(ui.matchW(), 0, 4, 0, 0));
+            lastTime[i] = ui.big("—", 40);
+            card.addView(lastTime[i], ui.margins(ui.matchW(), 0, 2, 0, 0));
             lastInfo[i] = small("");
             card.addView(lastInfo[i], ui.margins(ui.matchW(), 0, 2, 0, 0));
-            card.addView(small("Melhor"), ui.margins(ui.matchW(), 0, 10, 0, 0));
-            bestTime[i] = ui.text("", 16, ui.p.text, true);
-            card.addView(bestTime[i], ui.margins(ui.matchW(), 0, 4, 0, 0));
+            lastRough[i] = ui.pill("medida grosseira", ui.p.textDim);
+            card.addView(lastRough[i], ui.margins(ui.wrap(), 0, 4, 0, 0));
+            card.addView(ui.divider(), ui.margins(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1))), 0, 8, 0, 8));
+            card.addView(small("Melhor"), ui.matchW());
+            bestTime[i] = ui.big("—", 28);
+            card.addView(bestTime[i], ui.margins(ui.matchW(), 0, 2, 0, 0));
             bestInfo[i] = small("");
             card.addView(bestInfo[i], ui.margins(ui.matchW(), 0, 2, 0, 0));
+            bestRough[i] = ui.pill("medida grosseira", ui.p.textDim);
+            card.addView(bestRough[i], ui.margins(ui.wrap(), 0, 4, 0, 0));
             cards.addView(card, ui.margins(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.MATCH_PARENT, 1), i == 0 ? 0 : 8, 0, 0, 0));
         }
-        content.addView(cards, ui.matchW());
+        data.addView(cards, ui.matchW());
 
         LinearLayout box = ui.card();
         box.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         box.addView(small("Histórico recente"), ui.matchW());
-        history = ui.text("", 14, ui.p.text, false);
+        history = ui.text("", 15, ui.p.text, false);
         box.addView(history, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        data.addView(box, ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView scroll = new ScrollView(ui.ctx());
-        scroll.addView(box);
-        content.addView(scroll, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
-
-        gear = ui.text("", 16, ui.p.text, true);
-        content.addView(gear, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        scroll.addView(data);
+        dataScroll = ScrollHint.wrap(ui, scroll);
+        content.addView(dataScroll, Ui.vweight(1));
 
         root.addView(content, Ui.vweight(1));
         update(true);
@@ -100,7 +121,7 @@ public final class PerformanceScreen extends Screen {
 
     @Override public void onVehicle(VehicleSnapshot s) { update(false); }
 
-    private TextView small(String s) { return ui.text(s, 13, ui.p.textDim, false); }
+    private TextView small(String s) { return ui.text(s, 14, ui.p.textDim, false); }
 
     /** Alterna a trava na hora; os textos são refeitos no máximo 1x/s. */
     private void update(boolean force) {
@@ -131,10 +152,13 @@ public final class PerformanceScreen extends Screen {
     private void render() {
         DrivingFeed feed = DrivingFeed.get();
         StringBuilder all = new StringBuilder();
+        boolean any = false;
         for (int i = 0; i < KINDS.length; i++) {
             List<DrivingFeed.Run> runs = feed.runs(KINDS[i]);
-            fill(lastTime[i], lastInfo[i], runs.isEmpty() ? null : runs.get(0));
-            fill(bestTime[i], bestInfo[i], feed.best(KINDS[i]));
+            DrivingFeed.Run best = feed.best(KINDS[i]);
+            any |= !runs.isEmpty() || best != null;
+            fill(lastTime[i], lastInfo[i], lastRough[i], runs.isEmpty() ? null : runs.get(0));
+            fill(bestTime[i], bestInfo[i], bestRough[i], best);
             if (i > 0) all.append('\n');
             all.append(NAMES[i]).append(": ");
             if (runs.isEmpty()) all.append(NONE);
@@ -144,18 +168,21 @@ public final class PerformanceScreen extends Screen {
                 all.append(dec(r.seconds)).append(" s (").append(date.format(new Date(r.atWallMs))).append(')');
             }
         }
+        empty.setVisibility(any ? View.GONE : View.VISIBLE);
+        dataScroll.setVisibility(any ? View.VISIBLE : View.GONE);
         Ui.setTextIfChanged(history, all.toString());
         Ui.setTextIfChanged(gear, "Marcha estimada: " + feed.gearText());
     }
 
-    private void fill(TextView time, TextView info, DrivingFeed.Run r) {
+    private void fill(TextView time, TextView info, TextView rough, DrivingFeed.Run r) {
+        rough.setVisibility(r != null && r.rough ? View.VISIBLE : View.GONE);
         if (r == null) {
-            Ui.setTextIfChanged(time, NONE);
-            Ui.setTextIfChanged(info, "");
+            Ui.setTextIfChanged(time, "—");
+            Ui.setTextIfChanged(info, NONE);
             return;
         }
-        Ui.setTextIfChanged(time, dec(r.seconds) + " s\n(entre " + dec(r.minSeconds) + " e " + dec(r.maxSeconds) + ")");
-        Ui.setTextIfChanged(info, date.format(new Date(r.atWallMs)) + (r.rough ? "\nmedida grosseira" : ""));
+        Ui.setTextIfChanged(time, dec(r.seconds) + " s");
+        Ui.setTextIfChanged(info, "entre " + dec(r.minSeconds) + " e " + dec(r.maxSeconds) + "\n" + date.format(new Date(r.atWallMs)));
     }
 
     private static String dec(double v) { return String.format(PT_BR, "%.1f", v); }

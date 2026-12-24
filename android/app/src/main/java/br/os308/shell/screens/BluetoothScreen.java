@@ -32,6 +32,7 @@ import br.os308.shell.core.Apps;
 import br.os308.shell.core.Profiles;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.media.BtAutoReconnect;
 import br.os308.shell.media.BtDevicePrefs;
 import br.os308.shell.media.BtPresence;
@@ -53,15 +54,15 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.AskPanel;
 
 /**
- * Conexões (R09-06, sucede o Bluetooth próprio do ADR-013): três colunas, Dispositivos | Conexões ativas | Diagnóstico, no estilo
- * Cockpit V3. Telefone (HFP), mídia (A2DP), OBD (SPP) e Android Auto têm estado INDEPENDENTE, derivado do
+ * Conexões (R09-06, sucede o Bluetooth próprio do ADR-013): no alto, o telefone conectado (chamada/discador), a música e os
+ * pareados; OBD, Android Auto e o diagnóstico técnico ficam recolhidos ({@code Ui.details}, criado no primeiro toque). Telefone (HFP), mídia (A2DP), OBD (SPP) e Android Auto têm estado INDEPENDENTE, derivado do
  * {@link ConnectionDashboardPresenter} via {@link ConnectionDashboardFeed}; textos e botões vêm do {@link ConnectionsViewModel}
  * (botão negado = desabilitado com o motivo legível). O rádio BT continua sendo o da central (pilha GOC); os comandos de
  * conectar/desconectar/discar/atender/desligar passam pelo NwdMediaGuard. Nunca desconecta instância SPP por índice, nunca reinicia
  * o daemon nem executa qualquer ação de recuperação: "Recuperar Bluetooth" fica visível e desabilitado (método não comprovado).
  *
  * <p>Observação: o presenter só vê o que acontece enquanto esta tela amostra (1 Hz via onVehicle + 3 s para a NWD); a heurística
- * SPP_STUCK é PROVÁVEL e não observa a tela fechada. O discador (única UI de telefone do app) ocupa a coluna central sob demanda.
+ * SPP_STUCK é PROVÁVEL e não observa a tela fechada. O discador (única UI de telefone do app) cobre a tela sob demanda.
  */
 public final class BluetoothScreen extends Screen implements NwdMediaControl.Listener {
     private static final long POLL_MS = 3000;
@@ -80,9 +81,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private final EnumMap<ConnectionRole, CardViews> cards = new EnumMap<>(ConnectionRole.class);
     private ConnectionsViewModel vm;
 
-    private TextView now, nowSub, number, msg, callBtn, hangBtn, autoBtn, autoSt;
+    private TextView now, nowSub, number, msg, callBtn, hangBtn;
+    private Ui.ToggleRow autoRow;
     private TextView btChip, simChip, answerBtn, hangupBtn, recoverReason, alertLine, blackboxBtn;
-    private LinearLayout list, diagBox;
+    private LinearLayout list, diagBox;   // diagBox/recoverReason: nulos até abrir o bloco técnico
     private View connPane, dialPane;
     private final StringBuilder dial = new StringBuilder();
     private boolean shown;
@@ -110,199 +112,216 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
 
     private NwdMediaControl ctl() { return MediaHub.get(host).control(); }
 
-    /** Views persistentes de um cartão da coluna central (nada é recriado a cada amostra). */
+    /** Views persistentes de um cartão de conexão (nada é recriado a cada amostra). */
     private static final class CardViews {
         TextView state, detail;
-        Tone tone;
     }
 
     // ===================== construção =====================
 
     @Override
     protected View build() {
-        LinearLayout cols = ui.row();
-        cols.setGravity(Gravity.NO_GRAVITY);
-        cols.addView(buildLeft(), ui.margins(Ui.weight(0.28f), 0, 0, 6, 0));
-        cols.addView(buildCenter(), ui.margins(Ui.weight(0.42f), 3, 0, 3, 0));
-        cols.addView(buildRight(), ui.margins(Ui.weight(0.30f), 6, 0, 0, 0));
-        return cols;
+        btns.clear();
+        cards.clear();
+        diagViews.clear();
+        diagBox = null;
+        recoverReason = null;
+
+        LinearLayout root = ui.col();
+        FrameLayout frame = new FrameLayout(ui.ctx());
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(buildPage());
+        connPane = sv;
+        frame.addView(sv, Ui.fill());
+        dialPane = buildDial();
+        dialPane.setVisibility(View.GONE);
+        frame.addView(dialPane, new FrameLayout.LayoutParams(ui.dp(560), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL));
+        root.addView(frame, Ui.vweight(1f));
+        // fora da rolagem: os resultados ("Digite um número.", respostas da NWD) aparecem também com o discador aberto
+        msg = ui.text("", 15, ui.p.accent, true);
+        msg.setMaxLines(2);
+        msg.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        msg.setVisibility(View.GONE);
+        root.addView(msg, ui.margins(ui.matchW(), 4, 4, 4, 0));
+        return root;
     }
 
-    private LinearLayout buildLeft() {
-        LinearLayout left = ui.card();
-        left.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+    private void say(CharSequence s) {
+        if (msg == null) return;
+        msg.setText(s);
+        msg.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private LinearLayout buildPage() {
+        LinearLayout page = ui.col();
+
+        // UX-05: espelho do alerta da Home (modelo compartilhado): motivo atual ou o último, com atalho para a caixa-preta
+        LinearLayout alert = ui.row();
+        alertLine = ui.label("");
+        alertLine.setMaxLines(2);
+        alertLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        alertLine.setVisibility(View.GONE);
+        alert.addView(alertLine, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 4, 0, 8, 6));
+        blackboxBtn = act("Ver na BlackBox", false, v -> host.show("blackbox"));
+        blackboxBtn.setVisibility(View.GONE);
+        alert.addView(blackboxBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(48)), 0, 0, 0, 6));
+        page.addView(alert, ui.matchW());
+
+        LinearLayout cols = ui.row();
+        cols.setGravity(Gravity.NO_GRAVITY);
+        LinearLayout left = ui.col();
+        left.addView(buildPhone(), ui.matchW());
+        left.addView(buildCard(ConnectionRole.MEDIA, "Música"), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        cols.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f), 0, 0, 8, 0));
+        cols.addView(buildPaired(), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        page.addView(cols, ui.matchW());
+
+        page.addView(ui.details("OBD, Android Auto e diagnóstico técnico", this::buildTechnical), ui.matchW());
+        return page;
+    }
+
+    private LinearLayout buildPhone() {
+        LinearLayout c = ui.card();
+        CardViews v = new CardViews();
         LinearLayout hd = ui.row();
-        hd.addView(heading("DISPOSITIVOS"), Ui.weight(1f));
-        simChip = ui.chip(ConnectionsViewModel.SIMULATED_BANNER, ui.p.accentText, ui.p.warn);
+        hd.addView(ui.section("Telefone"), Ui.weight(1f));
+        simChip = ui.pill(ConnectionsViewModel.SIMULATED_BANNER, ui.p.warn);
         simChip.setVisibility(View.GONE);
         hd.addView(simChip, ui.margins(ui.wrap(), 0, 0, 6, 0));
-        btChip = ui.chip("Bluetooth: sem leitura", ui.p.text, ui.p.surface2);
-        btChip.setSingleLine(true);
-        hd.addView(btChip, ui.wrap());
-        left.addView(hd, ui.matchW());
-        now = ui.text("—", 18, ui.p.text, true);
+        v.state = ui.pill("—", ui.p.textDim);
+        hd.addView(v.state, ui.wrap());
+        c.addView(hd, ui.matchW());
+        now = ui.text("—", 22, ui.p.text, true);
         now.setSingleLine(true);
         now.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        left.addView(now, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        c.addView(now, ui.margins(ui.matchW(), 0, 8, 0, 0));
         nowSub = ui.label("");
         nowSub.setMaxLines(2);
-        left.addView(nowSub, ui.matchW());
-        left.addView(ui.text("Aparelhos pareados", 14, ui.p.text, true), ui.margins(ui.matchW(), 0, 8, 0, 4));
-        ScrollView sv = new ScrollView(ui.ctx());
+        c.addView(nowSub, ui.matchW());
+        v.detail = detailView();
+        c.addView(v.detail, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        LinearLayout row = ui.row();
+        addBtn(row, Id.PHONE_DIAL, "Discador", true, v1 -> showDial(true), ui.dp(UiTokens.TOUCH_PRIMARY));
+        addBtn(row, Id.PHONE_DISCONNECT, "Desconectar", false, v1 -> onDisconnect(), ui.dp(UiTokens.TOUCH_PRIMARY));
+        answerBtn = act("Atender", true, v1 -> ctl().btAnswer());
+        hangupBtn = act("Desligar", false, v1 -> ctl().btHangup());
+        answerBtn.setVisibility(View.GONE);
+        hangupBtn.setVisibility(View.GONE);
+        row.addView(answerBtn, rowLp(ui.dp(UiTokens.TOUCH_PRIMARY)));
+        row.addView(hangupBtn, rowLp(ui.dp(UiTokens.TOUCH_PRIMARY)));
+        c.addView(row, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        btChip = ui.pill("Bluetooth: sem leitura", ui.p.textDim);
+        c.addView(btChip, ui.margins(ui.wrap(), 0, 8, 0, 0));
+        cards.put(ConnectionRole.PHONE, v);
+        return c;
+    }
+
+    private LinearLayout buildPaired() {
+        LinearLayout c = ui.card();
+        c.addView(ui.section("Aparelhos pareados"), ui.matchW());
         list = ui.col();
-        sv.addView(list);
-        left.addView(sv, Ui.vweight(1));
-        TextView hint = ui.label("Parear/despareamento real: Bluetooth da central (NWD). \"Esquecer\" só tira do 308 OS.");
-        hint.setMaxLines(3);
-        left.addView(hint, ui.margins(ui.matchW(), 0, 4, 0, 4));
-        left.addView(act("Parear: abrir Bluetooth da central", false, v -> {
-            if (!Apps.launch(host, Apps.NWD_PHONE)) msg.setText("Não foi possível abrir o Bluetooth da central.");
-        }), ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 0, 0, 4));
-        autoSt = ui.label("");
-        autoSt.setMaxLines(2);
-        left.addView(autoSt, ui.matchW());
-        autoBtn = act("", false, v -> {
+        c.addView(list, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        c.addView(act("Parear: abrir Bluetooth da central", false, v -> {
+            if (!Apps.launch(host, Apps.NWD_PHONE)) say("Não foi possível abrir o Bluetooth da central.");
+        }), ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(UiTokens.TOUCH_PRIMARY)), 0, 4, 0, 4));
+        autoRow = ui.toggleRow("Reconexão automática", "", bt().autoReconnect(), v -> {
             BtDevicePrefs p = bt();
             p.setAutoReconnect(!p.autoReconnect());
             if (p.autoReconnect()) BtAutoReconnect.get().restart();
             updateAuto();
         });
-        left.addView(autoBtn, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 4, 0, 0));
-        msg = ui.text("", 13, ui.p.accent, true);
-        msg.setMaxLines(2);
-        msg.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        left.addView(msg, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        return left;
+        c.addView(autoRow.view, ui.matchW());
+        TextView hint = ui.label("Parear/despareamento real: Bluetooth da central (NWD). \"Esquecer\" só tira do 308 OS.");
+        c.addView(hint, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        return c;
     }
 
-    private View buildCenter() {
-        FrameLayout frame = new FrameLayout(ui.ctx());
-        LinearLayout card = ui.card();
-        card.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
-        card.addView(heading("CONEXÕES ATIVAS"), ui.margins(ui.matchW(), 4, 0, 0, 2));
-        ScrollView sv = new ScrollView(ui.ctx());   // só rede de segurança: nas alturas esperadas não rola
-        LinearLayout col = ui.col();
-        col.addView(buildCard(ConnectionRole.PHONE, "Telefone"), ui.matchW());
-        col.addView(buildCard(ConnectionRole.MEDIA, "Mídia Bluetooth"), ui.margins(ui.matchW(), 0, ConnectionsMetrics.CARD_GAP_DP, 0, 0));
-        col.addView(buildCard(ConnectionRole.OBD, "OBD2 (ELM327, SPP)"), ui.margins(ui.matchW(), 0, ConnectionsMetrics.CARD_GAP_DP, 0, 0));
-        col.addView(buildCard(ConnectionRole.AA, "Android Auto (USB)"), ui.margins(ui.matchW(), 0, ConnectionsMetrics.CARD_GAP_DP, 0, 0));
-        sv.addView(col);
-        card.addView(sv, Ui.vweight(1f));
-        connPane = card;
-        frame.addView(card, Ui.fill());
-        dialPane = buildDial();
-        dialPane.setVisibility(View.GONE);
-        frame.addView(dialPane, Ui.fill());
-        return frame;
+    private TextView detailView() {
+        TextView t = ui.label("");
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setVisibility(View.GONE);
+        return t;
     }
 
-    /** Cartões de um botão só (Mídia, Android Auto) ficam em UMA faixa: texto à esquerda, botão à direita (~56 dp). */
+    /** Cartão de uma conexão: nome e selo de estado, texto secundário e as ações. Música e Android Auto têm um botão só. */
     private View buildCard(ConnectionRole role, String title) {
-        LinearLayout c = ui.col();
-        c.setBackground(ui.cardBg(ui.p.surface2));
-        c.setPadding(ui.dp(8), ui.dp(ConnectionsMetrics.CARD_PAD_V_DP), ui.dp(8), ui.dp(ConnectionsMetrics.CARD_PAD_V_DP));
+        LinearLayout c = ui.card();
         CardViews v = new CardViews();
         LinearLayout head = ui.row();
-        TextView t = ui.text(title, 15, ui.p.text, true);
-        t.setSingleLine(true);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        head.addView(t, Ui.weight(1f));
-        v.state = ui.chip("—", ui.p.text, ui.p.surface);
+        head.addView(ui.section(title), Ui.weight(1f));
+        v.state = ui.pill("—", ui.p.textDim);
         v.state.setSingleLine(true);
-        v.state.setEllipsize(android.text.TextUtils.TruncateAt.END);
         head.addView(v.state, ui.margins(ui.wrap(), 6, 0, 0, 0));
-        v.detail = ui.label("");
-        v.detail.setMaxLines(role == ConnectionRole.OBD ? 2 : 1);   // o texto de OBD preso ocupa 2 linhas
-        v.detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        v.detail.setVisibility(View.GONE);
+        v.detail = detailView();
         LinearLayout row = ui.row();
-        boolean single = role == ConnectionRole.MEDIA || role == ConnectionRole.AA;
+        int btnH = ui.dp(ConnectionsMetrics.BUTTON_DP);
         switch (role) {
-            case PHONE:
-                addBtn(row, Id.PHONE_DISCONNECT, "Desconectar", false, v1 -> onDisconnect());
-                addBtn(row, Id.PHONE_DIAL, "Discador", false, v1 -> showDial(true));
-                answerBtn = act("Atender", true, v1 -> ctl().btAnswer());
-                hangupBtn = act("Desligar", false, v1 -> ctl().btHangup());
-                answerBtn.setVisibility(View.GONE);
-                hangupBtn.setVisibility(View.GONE);
-                row.addView(answerBtn, rowLp(1f));
-                row.addView(hangupBtn, rowLp(1f));
-                break;
             case MEDIA:
                 addBtn(row, Id.MEDIA_OPEN, "Música BT", false, v1 -> {
                     ctl().btMusicPlay();   // fonte 0 + tirar mudo do A2DP + tocar (campo 2026-12-01)
                     host.show("music");
-                });
+                }, ui.dp(UiTokens.TOUCH_PRIMARY));
                 break;
             case OBD:
-                addBtn(row, Id.OBD_CONNECT, "Conectar", true, v1 -> onObdConnect());
-                addBtn(row, Id.OBD_PAUSE, "Pausar", false, v1 -> onObdPause());
-                addBtn(row, Id.OBD_DIAG, "Diagnóstico", false, v1 -> host.show("obd"));
+                addBtn(row, Id.OBD_CONNECT, "Conectar", true, v1 -> onObdConnect(), btnH);
+                addBtn(row, Id.OBD_PAUSE, "Pausar", false, v1 -> onObdPause(), btnH);
+                addBtn(row, Id.OBD_DIAG, "Diagnóstico", false, v1 -> host.show("obd"), btnH);
                 break;
             default:
-                addBtn(row, Id.AA_OPEN, "Abrir", false, v1 -> onAaOpen());
+                addBtn(row, Id.AA_OPEN, "Abrir", false, v1 -> onAaOpen(), btnH);
         }
-        if (single) {
+        if (role == ConnectionRole.OBD) {
+            c.addView(head, ui.matchW());
+            c.addView(v.detail, ui.margins(ui.matchW(), 0, 4, 0, 0));
+            c.addView(row, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        } else {
             LinearLayout text = ui.col();
             text.addView(head, ui.matchW());
-            text.addView(v.detail, ui.margins(ui.matchW(), 0, 2, 0, 0));
+            text.addView(v.detail, ui.margins(ui.matchW(), 0, 4, 0, 0));
             LinearLayout strip = ui.row();
-            strip.addView(text, Ui.weight(1f));
-            row.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(ConnectionsMetrics.BUTTON_DP)));
-            strip.addView(row, ui.margins(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(ConnectionsMetrics.BUTTON_DP)), 6, 0, 0, 0));
+            strip.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            strip.addView(row, ui.margins(new LinearLayout.LayoutParams(ui.dp(150), LinearLayout.LayoutParams.WRAP_CONTENT), 8, 0, 0, 0));
             c.addView(strip, ui.matchW());
-        } else {
-            c.addView(head, ui.matchW());
-            c.addView(v.detail, ui.margins(ui.matchW(), 0, 2, 0, 0));
-            c.addView(row, ui.margins(ui.matchW(), 0, 3, 0, 0));
         }
         cards.put(role, v);
         return c;
     }
 
-    private View buildRight() {
-        LinearLayout right = ui.card();
-        right.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
-        LinearLayout hd = ui.row();   // C15: atalho Registrar falha (discreto, 48 dp) no painel de diagnóstico
-        hd.addView(heading("DIAGNÓSTICO"), Ui.weight(1f));
-        hd.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 0, 0, 6, 0));
-        right.addView(hd, ui.matchW());
-        // UX-05: espelho do alerta da Home (modelo compartilhado): motivo atual ou o último, com atalho para a caixa-preta
-        alertLine = ui.label("");
-        alertLine.setMaxLines(2);
-        alertLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        alertLine.setVisibility(View.GONE);
-        right.addView(alertLine, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        blackboxBtn = act("Ver na BlackBox", false, v -> host.show("blackbox"));
-        blackboxBtn.setVisibility(View.GONE);
-        right.addView(blackboxBtn, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 0, 0, 6));
+    /** Bloco técnico (criado no primeiro toque): OBD/SPP, Android Auto, estado por camada e recuperação (desabilitada). */
+    private View buildTechnical() {
+        LinearLayout box = ui.col();
+        box.addView(buildCard(ConnectionRole.OBD, "OBD2 (ELM327, SPP)"), ui.matchW());
+        box.addView(buildCard(ConnectionRole.AA, "Android Auto (USB)"), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout diag = ui.card();
+        LinearLayout hd = ui.row();   // C15: atalho Registrar falha no painel de diagnóstico
+        hd.addView(ui.section("Diagnóstico"), Ui.weight(1f));
+        hd.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.wrap());
+        diag.addView(hd, ui.matchW());
         diagBox = ui.col();
-        ScrollView sv = new ScrollView(ui.ctx());
-        sv.addView(diagBox);
-        right.addView(sv, ui.margins(Ui.vweight(1f), 0, 4, 0, 4));
-        TextView rec = act(ConnectionsViewModel.RECOVER_LABEL, false, v -> msg.setText("Recuperação indisponível: método não comprovado."));
+        diag.addView(diagBox, ui.margins(ui.matchW(), 0, 8, 0, 4));
+        TextView rec = act(ConnectionsViewModel.RECOVER_LABEL, false, v -> say("Recuperação indisponível: método não comprovado."));
         btns.put(Id.BT_RECOVER, rec);
-        right.addView(rec, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        diag.addView(rec, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
         recoverReason = ui.label("");
-        recoverReason.setMaxLines(3);
-        right.addView(recoverReason, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        TextView note = ui.label("Recuperação depende da condição segura e de método comprovado.");
-        note.setMaxLines(3);
-        right.addView(note, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        return right;
+        diag.addView(recoverReason, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        diag.addView(ui.label("Recuperação depende da condição segura e de método comprovado."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        box.addView(diag, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        render();
+        return box;
     }
 
     private View buildDial() {
         LinearLayout pane = ui.card();
         pane.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         LinearLayout numRow = ui.row();
-        numRow.addView(act("‹ Conexões", false, v -> showDial(false)), new LinearLayout.LayoutParams(ui.dp(120), ui.dp(48)));
+        numRow.addView(act("‹ Conexões", false, v -> showDial(false)), new LinearLayout.LayoutParams(ui.dp(140), ui.dp(UiTokens.TOUCH_PRIMARY)));
         number = ui.text("", 28, ui.p.text, true);
         number.setGravity(Gravity.CENTER);
         number.setSingleLine(true);
         numRow.addView(number, Ui.weight(1));
         numRow.addView(act("⌫", false, v -> { if (dial.length() > 0) dial.setLength(dial.length() - 1); showNumber(); }),
-                new LinearLayout.LayoutParams(ui.dp(64), ui.dp(48)));
+                new LinearLayout.LayoutParams(ui.dp(72), ui.dp(UiTokens.TOUCH_PRIMARY)));
         pane.addView(numRow, ui.matchW());
         String[][] keys = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"*", "0", "#"}};
         for (String[] row : keys) {
@@ -312,7 +331,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
                 TextView b = act(k, false, v -> { if (dial.length() < 20) dial.append(k); showNumber(); });
                 b.setTextSize(22);
                 if ("0".equals(k)) b.setOnLongClickListener(v -> { if (dial.length() < 20) dial.append('+'); showNumber(); return true; });
-                r.addView(b, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(50), 1f), i == 0 ? 0 : 4, 0, i == 2 ? 0 : 4, 0));
+                r.addView(b, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(48), 1f), i == 0 ? 0 : 4, 0, i == 2 ? 0 : 4, 0));
             }
             pane.addView(r, ui.margins(ui.matchW(), 0, ConnectionsMetrics.CARD_GAP_DP, 0, 0));
         }
@@ -325,31 +344,25 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         return pane;
     }
 
-    private TextView heading(String s) {
-        TextView t = ui.text(s, 13, ui.p.textDim, true);
-        t.setSingleLine(true);
-        return t;
-    }
-
-    /** Botão compacto (alvo mínimo 48 dp, texto 14 sp): o {@code ui.button} padrão tem 64 dp e não cabe em três colunas. */
+    /** Botão compacto (alvo mínimo 48 dp): o {@code ui.button} padrão tem 64 dp. */
     private TextView act(CharSequence label, boolean primary, View.OnClickListener l) {
         TextView b = ui.button(label, primary, l);
         b.setMinHeight(ui.dp(48));
         b.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), ui.dp(4));
-        ui.scaleText(b, 14);
+        ui.scaleText(b, 15);
         b.setSingleLine(true);
         b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return b;
     }
 
-    private LinearLayout.LayoutParams rowLp(float w) {
-        return ui.margins(new LinearLayout.LayoutParams(0, ui.dp(ConnectionsMetrics.BUTTON_DP), w), 2, 0, 2, 0);
+    private LinearLayout.LayoutParams rowLp(int heightPx) {
+        return ui.margins(new LinearLayout.LayoutParams(0, heightPx, 1f), 2, 0, 2, 0);
     }
 
-    private void addBtn(LinearLayout row, Id id, String label, boolean primary, View.OnClickListener l) {
+    private void addBtn(LinearLayout row, Id id, String label, boolean primary, View.OnClickListener l, int heightPx) {
         TextView b = act(label, primary, l);
         btns.put(id, b);
-        row.addView(b, rowLp(1f));
+        row.addView(b, rowLp(heightPx));
     }
 
     // ===================== ações =====================
@@ -363,7 +376,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
 
     private void callOrAnswer() {
         if (ctl().btInCall()) { ctl().btAnswer(); return; }
-        if (dial.length() == 0) { msg.setText("Digite um número."); return; }
+        if (dial.length() == 0) { say("Digite um número."); return; }
         ctl().btDial(dial.toString());
     }
 
@@ -385,7 +398,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         if (b.confirmText == null) { doDisconnect(); return; }
         askPanel().ask("Desconectar o telefone", b.confirmText, "Desconectar", "Cancelar", null, false, () -> {
             boolean ok = feed.presenter().snapshot(mono(), null, null, true).decision(Action.PHONE_DISCONNECT).allowed;
-            if (ok) doDisconnect(); else msg.setText("Desconexão negada.");
+            if (ok) doDisconnect(); else say("Desconexão negada.");
         });
     }
 
@@ -416,7 +429,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private void onObdConnect() {
         Button b = buttonVm(Id.OBD_CONNECT);
         if (b == null || !b.enabled) return;
-        msg.setText("OBD: retomando a conexão…");
+        say("OBD: retomando a conexão…");
         feed.presenter().onObdManualRetry(mono());   // com o latch "preso (provável)" vencido (10 min), renova a janela: uma tentativa por toque
         IO.execute(() -> {
             VehicleApi api = VehicleApi.peek();
@@ -429,7 +442,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private void onObdPause() {
         Button b = buttonVm(Id.OBD_PAUSE);
         if (b == null || !b.enabled) return;
-        msg.setText("OBD: liberando o SPP…");
+        say("OBD: liberando o SPP…");
         IO.execute(() -> {
             VehicleApi api = VehicleApi.peek();
             if (api != null) api.setObdReleased(true);
@@ -471,7 +484,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     }
 
     @Override public void onOutcome(NwdMediaOutcome o) {
-        if (msg != null && o != null) msg.setText(o.label + (o.detail == null || o.detail.isEmpty() ? "" : " — " + o.detail));
+        if (o != null) say(o.label + (o.detail == null || o.detail.isEmpty() ? "" : " — " + o.detail));
         if (shown) h.postDelayed(readStatusRun, 1200);   // conexão/chamada mudam alguns segundos depois; onHide cancela
     }
 
@@ -621,10 +634,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
             e.getValue().setEnabled(b.enabled);
             e.getValue().setAlpha(b.enabled ? 1f : 0.45f);
         }
-        Ui.setTextIfChanged(recoverReason, vm.recover.reason == null ? "" : vm.recover.reason);
+        if (recoverReason != null) Ui.setTextIfChanged(recoverReason, vm.recover.reason == null ? "" : vm.recover.reason);
         answerBtn.setVisibility(inCall ? View.VISIBLE : View.GONE);
         hangupBtn.setVisibility(inCall ? View.VISIBLE : View.GONE);
-        bindDiagnostics(vm.diagnostics);
+        if (diagBox != null) bindDiagnostics(vm.diagnostics);
         bindAlert();
     }
 
@@ -667,14 +680,9 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     }
 
     private void bindCard(Card c, CardViews v) {
-        if (c == null || v == null) return;
-        String st = c.simulated ? c.stateLabel + " · SIMULADO" : c.stateLabel;
-        if (Ui.setTextIfChanged(v.state, st) || v.tone != c.tone) {
-            v.tone = c.tone;
-            boolean neutral = c.tone == Tone.NEUTRAL;
-            v.state.setTextColor(neutral ? ui.p.textDim : ui.p.accentText);
-            v.state.setBackground(ui.round(neutral ? ui.p.surface : toneColor(c.tone), 20));
-        }
+        if (c == null || v == null) return;   // OBD e Android Auto só existem depois de abrir o bloco técnico
+        Ui.setTextIfChanged(v.state, c.simulated ? c.stateLabel + " · SIMULADO" : c.stateLabel);
+        ui.setPill(v.state, toneColor(c.tone));
         Ui.setTextIfChanged(v.detail, c.secondary);
         v.detail.setVisibility(c.secondary.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -684,8 +692,8 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     private void bindDiagnostics(List<Row> rows) {
         while (diagViews.size() < rows.size()) {
             LinearLayout r = ui.row();
-            TextView l = ui.text("", 13, ui.p.textDim, false);
-            TextView val = ui.text("", 13, ui.p.text, true);
+            TextView l = ui.text("", 15, ui.p.textDim, false);
+            TextView val = ui.text("", 15, ui.p.text, true);
             val.setGravity(Gravity.END);
             l.setSingleLine(true);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -711,11 +719,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
     }
 
     private void updateAuto() {
-        if (autoBtn == null) return;
+        if (autoRow == null) return;
         boolean on = bt().autoReconnect();
-        autoBtn.setText(on ? "Reconexão: ligada" : "Reconexão: desligada");
-        ui.setPrimary(autoBtn, on);
-        autoSt.setText(on ? BtAutoReconnect.get().status() : "Reconexão automática desligada.");
+        autoRow.set(on);
+        autoRow.note(on ? BtAutoReconnect.get().status() : "Reconexão automática desligada.");
     }
 
     private void fillPaired(String connected) {
@@ -732,7 +739,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
             Profiles.Profile owner = host.prefs().profiles().findByPhone(e.address);
             LinearLayout row = ui.row();
             TextView b = act((on ? "● " : "") + e.name + (owner != null ? "  ·  " + owner.name : ""), on, v -> {
-                if (on) msg.setText("Já conectado.");
+                if (on) say("Já conectado.");
                 else {
                     BtAutoReconnect.get().onUserConnect();
                     feed.onPhoneConnectRequested(mono());
@@ -744,10 +751,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
             row.addView(b, Ui.weight(1));
             row.addView(act("Esquecer", false, v -> {
                 bt().forget(e.address);
-                msg.setText("\"" + e.name + "\" esquecido no 308 OS (o pareamento continua na central).");
+                say("\"" + e.name + "\" esquecido no 308 OS (o pareamento continua na central).");
                 fillPaired(connected);
-            }), ui.margins(new LinearLayout.LayoutParams(ui.dp(84), LinearLayout.LayoutParams.MATCH_PARENT), 4, 0, 0, 0));
-            list.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(52)), 0, 0, 0, 4));
+            }), ui.margins(new LinearLayout.LayoutParams(ui.dp(96), LinearLayout.LayoutParams.MATCH_PARENT), 4, 0, 0, 0));
+            list.addView(row, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(UiTokens.TOUCH_PRIMARY)), 0, 0, 0, 4));
         }
         if (hidden > 0) {
             final int n = hidden;

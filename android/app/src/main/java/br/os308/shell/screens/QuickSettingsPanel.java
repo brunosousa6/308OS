@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -31,7 +32,6 @@ public final class QuickSettingsPanel extends Screen {
     @Override
     protected View build() {
         LinearLayout root = ui.col();
-        root.setBackgroundColor(ui.p.bg);
         root.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
         root.addView(ui.title("Configurações rápidas"));
 
@@ -56,23 +56,27 @@ public final class QuickSettingsPanel extends Screen {
         root.addView(r2, ui.margins(ui.matchW(), 0, 10, 0, 0));
 
         // Modo condução: sempre acessível aqui (escape se a velocidade estiver errada); padrão automático
-        final TextView dm = ui.button("", host.prefs().driveMode() != DriveMode.OFF, null);
+        final int[] modes = {DriveMode.AUTO, DriveMode.ON, DriveMode.OFF};
+        final Ui.Choice[] dm = new Ui.Choice[1];
+        final TextView dmNote = ui.label("");
         final Runnable dmPaint = () -> {
-            int m = host.prefs().driveMode();
-            String t = "Modo condução: " + DriveMode.modeLabel(m) + (host.driveActive() ? " (ativo)" : "");
-            dm.setText(t);
-            ui.setPrimary(dm, m != DriveMode.OFF);
+            int m = DriveMode.sanitizeMode(host.prefs().driveMode());
+            for (int i = 0; i < modes.length; i++) if (modes[i] == m) dm[0].set(i);
+            dmNote.setText((m == DriveMode.AUTO ? "Automático liga acima de 8 km/h" : "") + (host.driveActive() ? (m == DriveMode.AUTO ? " · ativo" : "Ativo") : ""));
+            dmNote.setVisibility(dmNote.length() == 0 ? View.GONE : View.VISIBLE);
         };
-        dm.setOnClickListener(v -> {
-            host.prefs().setDriveMode(DriveMode.nextMode(host.prefs().driveMode()));
+        dm[0] = ui.choice(new String[] {"Automático", "Ligado", "Desligado"}, -1, i -> {
+            host.prefs().setDriveMode(modes[i]);
             host.refreshDriveMode();
             dmPaint.run();
         });
         dmPaint.run();
-        root.addView(dm, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        root.addView(ui.section("Modo condução"), ui.margins(ui.matchW(), 0, 12, 0, 6));
+        root.addView(dm[0].view, ui.matchW());
+        root.addView(dmNote, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         final AudioManager am = (AudioManager) host.getSystemService(Context.AUDIO_SERVICE);
-        root.addView(ui.label("Volume de mídia" + (allowed ? "" : " (somente leitura)")), ui.margins(ui.matchW(), 0, 18, 0, 0));
+        root.addView(ui.label("Volume de mídia" + (allowed ? "" : " (somente leitura)")), ui.margins(ui.matchW(), 0, 10, 0, 0));
         SeekBar vol = new SeekBar(ui.ctx());
         vol.setMax(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         vol.setProgress(am.getStreamVolume(AudioManager.STREAM_MUSIC));
@@ -80,7 +84,7 @@ public final class QuickSettingsPanel extends Screen {
         vol.setOnSeekBarChangeListener(simple(port::setMusicVolume));
         root.addView(vol, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(56)));
 
-        root.addView(ui.label("Brilho" + (allowed ? "" : " (somente leitura)")), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        root.addView(ui.label("Brilho" + (allowed ? "" : " (somente leitura)")), ui.margins(ui.matchW(), 0, 8, 0, 0));
         SeekBar br = new SeekBar(ui.ctx());
         br.setMax(255);
         int cur = 160;
@@ -93,7 +97,11 @@ public final class QuickSettingsPanel extends Screen {
             root.addView(ui.button("Permitir ajuste de brilho do sistema", false, v -> Apps.start(host,
                     new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + host.getPackageName())))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
-        return root;
+        ScrollView scroll = new ScrollView(ui.ctx());   // com o aviso do eval e o botão de permissão, a soma passa de 600 px
+        scroll.setBackgroundColor(ui.p.bg);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        return scroll;
     }
 
     private interface BoolSink { void set(boolean on); }
@@ -128,13 +136,12 @@ public final class QuickSettingsPanel extends Screen {
     private View toggle(String label, boolean initial, boolean enabled, BoolSink sink) {
         final boolean[] state = {initial};
         final TextView b = ui.button(label + (initial ? " ✓" : "") + (enabled ? "" : " (bloqueado)"), initial, null);
-        if (!enabled) { b.setEnabled(false); b.setAlpha(0.5f); return b; }   // sem listener: nada a acionar
+        if (!enabled) { b.setEnabled(false); return b; }   // sem listener: nada a acionar
         b.setOnClickListener(v -> {
             state[0] = !state[0];
             sink.set(state[0]);
             b.setText(label + (state[0] ? " ✓" : ""));
-            b.setTextColor(state[0] ? ui.p.accentText : ui.p.text);
-            b.setBackground(ui.round(state[0] ? ui.p.accent : ui.p.surface2, 14));
+            ui.setPrimary(b, state[0]);
         });
         return b;
     }

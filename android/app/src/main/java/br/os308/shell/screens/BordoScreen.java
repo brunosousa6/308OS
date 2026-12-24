@@ -34,7 +34,7 @@ public final class BordoScreen extends Screen {
 
     /** C32 (F18): letras do Painel lido dirigindo — o teste DrivingLegibilityTest varra; manter em sincronia com os
      *  tamanhos usados abaixo. nota >= UiTokens.DRIVE_FONT_NOTE; texto/botão >= UiTokens.DRIVE_FONT_TEXT. */
-    public static final int[] DRIVE_NOTE_SP = {14, 15, 18};          // fonte ativa, origens, escala 0/30, chip SIMULADO, rótulos dos cartões, unidade dos cartões, "km/L"
+    public static final int[] DRIVE_NOTE_SP = {14, 15, 18};          // fonte ativa (selo), origens, escala 0/30, chip SIMULADO, rótulos dos cartões, unidade dos cartões, "km/L"
     public static final int[] DRIVE_TEXT_SP = {17, 28, 30, 38};      // botões do cabeçalho, "Agora", valores dos cartões, média da viagem
 
     private final MetricCard[] tiles = new MetricCard[TILES.length];
@@ -57,25 +57,25 @@ public final class BordoScreen extends Screen {
         entrance.reset();
         LinearLayout root = ui.col();
 
+        // botões no alto da coluna do mostrador e fonte no pé dela: a coluna dos cartões fica com a altura toda
         LinearLayout head = ui.row();
-        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout foot = ui.row();
                 simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
         ui.scaleText(simChip, UiTokens.DRIVE_FONT_NOTE);   // C32: selo lido de relance, 13 -> 14 sp
         simChip.setVisibility(View.GONE);
-        head.addView(simChip, ui.margins(ui.wrap(), 12, 0, 0, 0));
-        source = ui.label("");
-        source.setTextSize(14);
-        source.setGravity(Gravity.END);
-        head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
-        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), ui.margins(new LinearLayout.LayoutParams(ui.dp(176), ui.dp(UiTokens.DRIVE_TOUCH)), 12, 0, 0, 0));   // C32: 48 -> 56 dp; 150 -> 176 dp para a letra de 17 sp não cortar
+        foot.addView(simChip, ui.margins(ui.wrap(), 0, 0, 8, 0));
+        source = ui.pill("", ui.p.textDim);
+        source.setSingleLine(true);
+        source.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        foot.addView(source, ui.wrap());
+        head.addView(footButton("Dados brutos", v -> host.show("bordoraw")), new LinearLayout.LayoutParams(ui.dp(176), ui.dp(UiTokens.DRIVE_TOUCH)));   // C32: 56 dp; 176 dp para a letra de 17 sp não cortar
         head.addView(footButton("Opções", v -> {
             // popup NÃO focável: o PopupMenu do framework tirava o foco da Activity e as barras do Android invadiam o topo
             menu.show(ui, v, new String[] {"Reiniciar percurso do painel"}, new Runnable[] {() -> {
                 BoardFeed.get().resetTrip();
                 refresh();
             }});
-        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(64)), 8, 0, 0, 0));
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(64)));
+        }), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(UiTokens.DRIVE_TOUCH)), 8, 0, 0, 0));
 
         LinearLayout body = ui.row();
         body.setGravity(Gravity.NO_GRAVITY);
@@ -83,12 +83,14 @@ public final class BordoScreen extends Screen {
         // esquerda: mostrador
         LinearLayout left = ui.col();   // mostrador direto sobre o fundo
         gauge = new DashGauge(ui.ctx(), ui.p);
-        left.addView(gauge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        left.addView(head, ui.matchW());
+        left.addView(gauge, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        left.addView(foot, ui.matchW());
         body.addView(left, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.46f), 0, 0, 6, 0));   // sem dados o painel não fica com meia tela escura: mostrador e cartões equilibrados
 
         // direita: consumo + cartões
         LinearLayout right = ui.col();
-        right.addView(buildConsumption(), ui.margins(Ui.vweight(1.3f), 0, 0, 0, 0));
+        right.addView(buildConsumption(), ui.matchW());   // altura do conteúdo: a escala nunca é cortada; o resto é dos cartões
         for (int row = 0; row < 2; row++) {
             LinearLayout line = ui.row();
             line.setGravity(Gravity.NO_GRAVITY);

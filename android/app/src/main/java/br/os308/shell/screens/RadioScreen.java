@@ -27,7 +27,9 @@ import br.os308.shell.widget.RadioDial;
 public final class RadioScreen extends Screen implements MediaHub.Listener {
     private TextView freqTv, unitTv, bandTv, status, sourceBtn, starBtn;
     private RadioDial dial;
-    private LinearLayout favRow, manage;
+    private LinearLayout favRow, manage, foot;
+    private String serviceError;   // falha ao iniciar o serviço da NWD: mantém "Ligar rádio" ao lado da mensagem
+    private Integer errorFreq;     // frequência em memória no instante da falha (o hub guarda a última conhecida)
     private TextView manageLabel;
     private RadioFavorites favs = new RadioFavorites();
     private String favSig = "";
@@ -52,7 +54,7 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
     protected View build() {
         LinearLayout root = ui.col();
 
-        LinearLayout top = ui.card();
+        LinearLayout top = ui.card();   // ocupa a altura que sobra (o dial cresce junto)
         top.setPadding(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(10));
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -64,7 +66,7 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout fr = ui.row();
         fr.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        freqTv = ui.text("—", 60, ui.p.text, true);
+        freqTv = ui.text("—", 68, ui.p.text, true);
         fr.addView(freqTv);
         unitTv = ui.label("MHz");
         unitTv.setTextSize(24);
@@ -83,18 +85,18 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
 
         dial = new RadioDial(ui.ctx(), ui.p);
         dial.setListener(f -> tune(f));
-        top.addView(dial, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(96)), 0, 8, 0, 0));
-        root.addView(top, ui.matchW());
+        top.addView(dial, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
+        root.addView(top, Ui.vweight(1));
 
         android.widget.HorizontalScrollView favScroll = new android.widget.HorizontalScrollView(ui.ctx());
         favScroll.setHorizontalScrollBarEnabled(false);
         favRow = ui.row();
         favScroll.addView(favRow);
-        root.addView(favScroll, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        root.addView(favScroll, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         manage = ui.row();
         manage.setGravity(Gravity.CENTER_VERTICAL);
-        manageLabel = ui.text("", 15, ui.p.accent, true);
+        manageLabel = ui.text("", 17, ui.p.accent, true);
         manage.addView(manageLabel, Ui.weight(1));
         manage.addView(ui.button("Renomear", false, v -> rename()), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
         manage.addView(ui.button("Remover", false, v -> removeSel()), ui.margins(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
@@ -102,12 +104,13 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         manage.addView(Ui.labelIcon(ui.button("▶", false, v -> moveSel(1)), "Mover para a direita"), ui.margins(new LinearLayout.LayoutParams(ui.dp(60), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
         manage.addView(ui.button("OK", true, v -> { selected = -1; refresh(); }), ui.margins(new LinearLayout.LayoutParams(ui.dp(70), ui.dp(UiTokens.TOUCH_PRIMARY)), 6, 0, 0, 0));
         manage.setVisibility(View.GONE);
-        root.addView(manage, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        root.addView(manage, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
-        LinearLayout foot = ui.row();
+        foot = ui.row();   // divide o lugar com a edição de favorita (as duas faixas juntas não cabem)
         foot.setGravity(Gravity.CENTER_VERTICAL);
         status = ui.label("");
-        status.setTextSize(13);
+        ui.scaleText(status, 16);
+        status.setMaxLines(3);
         foot.addView(status, Ui.weight(1));
         sourceBtn = ui.button("Ligar rádio", true, v -> ctl().selectSource(NwdMediaGuard.SOURCE_RADIO));
         foot.addView(sourceBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(170), ui.dp(56)), 8, 0, 0, 0));
@@ -115,7 +118,7 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         foot.addView(starBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(130), ui.dp(56)), 8, 0, 0, 0));
         foot.addView(ui.button("FM / AM", false, v -> ctl().radioChangeBand()), ui.margins(new LinearLayout.LayoutParams(ui.dp(130), ui.dp(56)), 8, 0, 0, 0));
         foot.addView(ui.button("Áudio", false, v -> host.show("eq")), ui.margins(new LinearLayout.LayoutParams(ui.dp(110), ui.dp(56)), 8, 0, 0, 0));
-        root.addView(foot, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        root.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
         return root;
     }
 
@@ -128,7 +131,11 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         return b;
     }
 
-    private void say(String s) { if (status != null) status.setText(s); }
+    private void say(String s) {
+        if (status == null) return;
+        status.setText(s);
+        status.setTextColor(s.equals(serviceError) ? ui.p.warn : ui.p.textDim);
+    }
 
     private void fine(int dir) {
         Integer f = hub().radioFrequency();
@@ -191,6 +198,9 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         favs = RadioFavorites.load(host.prefs());
         selected = -1;
         favSig = "";
+        serviceError = null;
+        errorFreq = null;
+        say("");
         hub().addListener(this);
         ensureRadioService();
         if (hub().radioIsSource() && hub().radioFrequency() == null) ctl().radioRequestFrequency();
@@ -213,7 +223,13 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
                 if (!RadioServiceStarter.isRunning(app)) err = "o serviço do rádio da NWD não iniciou";
             }
             final String msg = err == null ? "Serviço do rádio da NWD iniciado." : err + ". Toque em Ligar rádio ou use o rádio da NWD.";
-            host.runOnUiThread(() -> say(msg));
+            final boolean failed = err != null;
+            host.runOnUiThread(() -> {
+                serviceError = failed ? msg : null;
+                errorFreq = failed ? hub().radioFrequency() : null;
+                say(msg);
+                refresh();
+            });
         }, "radio-start").start();
     }
 
@@ -230,19 +246,22 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
         unitTv.setText(fm ? "MHz" : "kHz");
         bandTv.setText(!on ? "Rádio desligado — toque em Ligar rádio" : band == null ? "FM" : fm ? "FM" + (band + 1) : "AM" + (band - 2));
         freqTv.setTextColor(on ? ui.p.text : ui.p.textDim);
-        sourceBtn.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (serviceError != null && on && f != null && !f.equals(errorFreq)) { serviceError = null; say(""); }   // frequência nova: o serviço respondeu
+        sourceBtn.setVisibility(on && serviceError == null ? View.GONE : View.VISIBLE);
         dial.setState(on && fm ? f : null, favs.freqs());
         starBtn.setText(f != null && favs.contains(f) ? "★ Salva" : "★ Salvar");
         ui.setPrimary(starBtn, f != null && favs.contains(f));
-        manage.setVisibility(selected >= 0 && selected < favs.size() ? View.VISIBLE : View.GONE);
+        boolean editing = selected >= 0 && selected < favs.size();
+        manage.setVisibility(editing ? View.VISIBLE : View.GONE);
+        foot.setVisibility(editing ? View.GONE : View.VISIBLE);
         if (selected >= 0 && selected < favs.size()) manageLabel.setText("Editando " + RadioMath.fmText(favs.get(selected).freq) + " MHz");
         String sig = favs.format() + "#" + selected + "#" + (on && f != null && favs.contains(f) ? f : -1);
         if (sig.equals(favSig)) return;   // só remonta os botões quando algo mudou (não engolir toques longos)
         favSig = sig;
         favRow.removeAllViews();
         if (favs.size() == 0) {
-            TextView t = ui.label("Sem favoritas: sintonize e toque em ★ Salvar.");
-            favRow.addView(t, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(84)), 0, 0, 0, 0));
+            TextView t = ui.text("Sem favoritas: sintonize e toque em ★ Salvar.", 16, ui.p.textDim, false);
+            favRow.addView(t, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(72)), 4, 0, 0, 0));
             t.setGravity(Gravity.CENTER_VERTICAL);
         }
         for (int i = 0; i < favs.size(); i++) {
@@ -254,7 +273,7 @@ public final class RadioScreen extends Screen implements MediaHub.Listener {
             b.setOnLongClickListener(v -> { selected = idx; refresh(); return true; });
             b.setTextSize(18);
             b.setMinWidth(ui.dp(120));
-            favRow.addView(b, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(84)), i == 0 ? 0 : 4, 0, 4, 0));
+            favRow.addView(b, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ui.dp(72)), i == 0 ? 0 : 4, 0, 4, 0));
         }
     }
 }

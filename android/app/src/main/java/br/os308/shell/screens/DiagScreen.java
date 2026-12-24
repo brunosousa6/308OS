@@ -83,7 +83,7 @@ public final class DiagScreen extends Screen {
     private boolean menuBuilt;
 
     private VehicleInteractiveView top;
-    private TextView signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg, ownerDiag, raiseDiag;
+    private TextView obdSummary, ownerSummary, signalSummary, providerSummary, signals, alerts, providers, system, dump, logBtn, defaultsBtn, obdDiag, obdMsg, ownerDiag, raiseDiag;
     private boolean showDefaults;
 
     public DiagScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -193,30 +193,59 @@ public final class DiagScreen extends Screen {
 
     /** Página OBD: camadas, anel de requisições, trava do dono único, Raise em observação e exportação (ex-card direito do Diagnóstico). */
     private View buildObd() {
-        LinearLayout info = ui.card();
+        LinearLayout page = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(back(), new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)));
         head.addView(ui.button("Motor (OBD-II)", false, v -> host.show("obd")), ui.margins(new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)), 10, 0, 0, 0));
-        info.addView(head, ui.matchW());
-        info.addView(ui.title("OBD-II (camadas · anel de requisições)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        obdDiag = ui.label("");
-        info.addView(obdDiag, ui.margins(ui.matchW(), 0, 6, 0, 6));
-        info.addView(ui.title("Trava OBD (dono único · fail-closed)"));
-        ownerDiag = ui.label("");
-        info.addView(ownerDiag, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        info.addView(ui.title("Raise (observação) · EXPERIMENTAL"));
-        raiseDiag = ui.label("");
-        raiseDiag.setTextSize(11);
-        info.addView(raiseDiag, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        LinearLayout oacts = ui.row();
-        oacts.addView(ui.button("Exportar OBD (JSON)", false, v -> exportObd()), Ui.weight(1));
-        info.addView(oacts, ui.matchW());
+        page.addView(head, ui.matchW());
+        obdSummary = ui.body("—");
+        fold(block(page, "Adaptador OBD", obdSummary), "Detalhes técnicos (camadas e anel)", () -> {
+            obdDiag = tech();
+            refreshObd();
+            return obdDiag;
+        });
+        ownerSummary = ui.body("—");
+        fold(block(page, "Acesso ao adaptador", ownerSummary), "Detalhes técnicos (trava)", () -> {
+            ownerDiag = tech();
+            refreshOwner();
+            return ownerDiag;
+        });
+        TextView raiseSummary = ui.body("Só observação, experimental: não alimenta o painel nem as viagens.");
+        fold(block(page, "Caixa CAN em observação", raiseSummary), "Detalhes técnicos (sinais observados)", () -> {
+            raiseDiag = tech();
+            refreshRaise();
+            return raiseDiag;
+        });
+        LinearLayout export = ui.card();
+        export.addView(ui.button("Exportar OBD (JSON)", false, v -> exportObd()), ui.matchW());
         obdMsg = ui.label("");
-        info.addView(obdMsg, ui.margins(ui.matchW(), 0, 4, 0, 12));
+        export.addView(obdMsg, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        page.addView(export, ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
-        sv.addView(info);
+        sv.addView(page);
         return sv;
+    }
+
+    /** Texto técnico monoespaçado. */
+    private TextView tech() {
+        TextView t = ui.text("", br.os308.shell.core.UiTokens.FONT_NOTE, ui.p.textDim, false);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        return t;
+    }
+
+    /** Cartão com título de seção e o conteúdo, empilhado na coluna da página. */
+    private LinearLayout block(LinearLayout page, String title, View body) {
+        LinearLayout card = ui.card();
+        card.addView(ui.section(title), ui.matchW());
+        card.addView(body, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        page.addView(card, ui.margins(ui.matchW(), 0, page.getChildCount() == 0 ? 0 : 8, 0, 0));
+        return card;
+    }
+
+    /** Bloco técnico recolhido no pé do cartão. */
+    private void fold(LinearLayout card, String summary, Ui.Build content) {
+        card.addView(ui.details(summary, content), ui.matchW());
     }
 
     /** Página Sistema: veículo 2D, sinais, alertas, fontes, CarInfo bruto e Central (o restante do antigo Diagnóstico). */
@@ -225,22 +254,38 @@ public final class DiagScreen extends Screen {
         root.setGravity(Gravity.NO_GRAVITY);
         LinearLayout car = ui.card();
         car.addView(back(), new LinearLayout.LayoutParams(ui.dp(190), ui.dp(48)));
-        car.addView(ui.title("Veículo"), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        car.addView(ui.section("Veículo"), ui.margins(ui.matchW(), 0, 10, 0, 0));
         top = new VehicleInteractiveView(ui.ctx(), ui.p);
         car.addView(top, Ui.vweight(1));
         root.addView(car, ui.margins(Ui.weight(0.7f), 0, 0, 12, 0));
 
-        LinearLayout info = ui.card();
-        info.addView(ui.title("Sinais (valor · qualidade · origem)"));
-        signals = ui.label("");
-        info.addView(signals, ui.margins(ui.matchW(), 0, 4, 0, 12));
-        info.addView(ui.title("Alertas"));
+        LinearLayout info = ui.col();
         alerts = ui.body("—");
-        info.addView(alerts, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        info.addView(ui.title("Fontes de dados (308 Vehicle API)"));
-        providers = ui.label("");
-        info.addView(providers, ui.margins(ui.matchW(), 0, 6, 0, 12));
-        info.addView(ui.title("CarInfo bruto (dado REAL da caixa CAN)"), ui.margins(ui.matchW(), 0, 14, 0, 0));
+        block(info, "Alertas", alerts);
+        signalSummary = ui.body("—");
+        fold(block(info, "Sinais do veículo", signalSummary), "Sinais um a um (valor · qualidade · origem)", () -> {
+            signals = tech();
+            refreshNow();
+            return signals;
+        });
+        providerSummary = ui.body("—");
+        LinearLayout sources = block(info, "Fonte dos dados", providerSummary);
+        fold(sources, "Todas as fontes (308 Vehicle API)", () -> {
+            providers = tech();
+            refreshNow();
+            return providers;
+        });
+        fold(sources, "CarInfo bruto (dado REAL da caixa CAN)", this::buildDump);
+        system = tech();
+        block(info, "Central", system);
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(info);
+        root.addView(sv, Ui.weight(1.3f));
+        return root;
+    }
+
+    private View buildDump() {
+        LinearLayout raw = ui.col();
         LinearLayout dacts = ui.row();
         defaultsBtn = ui.button("Mostrar campos padrão", false, v -> { showDefaults = !showDefaults; refreshDump(); });
         logBtn = ui.button("", false, v -> {
@@ -250,17 +295,11 @@ public final class DiagScreen extends Screen {
         });
         dacts.addView(defaultsBtn, Ui.weight(1));
         dacts.addView(logBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        info.addView(dacts, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        dump = ui.label("");
-        dump.setTextSize(11);
-        info.addView(dump, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        info.addView(ui.title("Central"), ui.margins(ui.matchW(), 0, 14, 0, 0));
-        system = ui.label("");
-        info.addView(system, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        ScrollView sv = new ScrollView(ui.ctx());
-        sv.addView(info);
-        root.addView(sv, Ui.weight(1.3f));
-        return root;
+        raw.addView(dacts, ui.matchW());
+        dump = tech();
+        raw.addView(dump, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        refreshDump();
+        return raw;
     }
 
     private static Obd2VehicleProvider obdProvider() {
@@ -270,22 +309,33 @@ public final class DiagScreen extends Screen {
 
     /** Trava de dono do OBD/viagem (estado, causa, tentativas, última falha). Fora do gate do transporte: aparece mesmo sem adaptador. Só leitura. */
     private void refreshOwner() {
-        ownerDiag.setText(br.os308.shell.vehicle.ObdOwnership.get().diagnostics().text());
+        br.os308.shell.vehicle.ObdOwnership.Diag d = br.os308.shell.vehicle.ObdOwnership.get().diagnostics();
+        boolean owner = d.state == br.os308.shell.vehicle.ObdOwnership.State.OWNER;
+        Ui.setTextIfChanged(ownerSummary, d.suspended ? "Liberado para atualização" : !d.tried ? "Ainda não verificado"
+                : owner ? "Este app controla o OBD e as viagens" : "Bloqueado: outro processo ou mecanismo impede o uso do OBD");
+        ownerSummary.setTextColor(d.tried && !owner && !d.suspended ? ui.p.warn : ui.p.text);
+        if (ownerDiag != null) Ui.setTextIfChanged(ownerDiag, d.text());
     }
 
     /** Sinais da ponte em modo observação (EXPERIMENTAL; nada disto alimenta o cockpit). */
     private void refreshRaise() {
-        raiseDiag.setText(br.os308.shell.vehicle.RaiseObservation.get().diagText());
+        if (raiseDiag != null) Ui.setTextIfChanged(raiseDiag, br.os308.shell.vehicle.RaiseObservation.get().diagText());
     }
 
     /** Camadas (conectado != ao vivo) e resumo do anel, com as perdas declaradas. Nada de E/S; o JSON só é montado no botão. */
     private void refreshObd() {
         Obd2VehicleProvider o = obdProvider();
         if (o == null || o.transport() == null) {
-            obdDiag.setText("OBD-II sem adaptador configurado (nenhuma camada ativa).");
+            Ui.setTextIfChanged(obdSummary, "Nenhum adaptador OBD configurado.");
+            if (obdDiag != null) Ui.setTextIfChanged(obdDiag, "OBD-II sem adaptador configurado (nenhuma camada ativa).");
             return;
         }
         ObdLayers l = o.layers();
+        Ui.setTextIfChanged(obdSummary, (l.live ? "Ao vivo · leituras válidas: " + l.validPids
+                : l.elmResponding ? "Adaptador responde, sem dado ao vivo do motor"
+                : l.transportOpen ? "Ligação aberta, adaptador sem resposta" : "Adaptador não conectado")
+                + (o.isSimulated() ? " · SIMULADO" : ""));
+        if (obdDiag == null) return;
         ObdRequestLog rl = o.requestLog();
         StringBuilder b = new StringBuilder();
         b.append("Camada: ").append(l.level()).append(" · protocolo ").append(l.protocolId == null ? "não confirmado" : l.protocolId)
@@ -299,7 +349,7 @@ public final class DiagScreen extends Screen {
         Boolean cov = o.scheduler().speedCovered();
         if (cov != null) b.append(" · velocidade ").append(cov ? "do CAN (010D reduzido)" : "do OBD (010D ativo)");
         if (o.isSimulated()) b.append(" · SIMULADO");
-        obdDiag.setText(b.toString());
+        Ui.setTextIfChanged(obdDiag, b.toString());
     }
 
     /** Grava o JSON limitado e mascarado em getExternalFilesDir/obd (sem permissão nova). Fora da UI thread. */
@@ -330,13 +380,22 @@ public final class DiagScreen extends Screen {
 
     private static String num(Float f, int d, String unit) { return f == null ? "—" : Ui.fmt(f, d) + (unit.isEmpty() ? "" : " " + unit); }
 
-    private static void line(StringBuilder b, VehicleSnapshot s, String name, String id, String value, boolean has) {
+    private int signalsKnown, signalsTotal;
+
+    private void count(boolean fresh) {
+        signalsTotal++;
+        if (fresh) signalsKnown++;
+    }
+
+    private void line(StringBuilder b, VehicleSnapshot s, String name, String id, String value, boolean has) {
+        count("válido".equals(DataHealth.qualityOf(s, id, has)));
         b.append(name).append(": ").append(value).append(" · ").append(DataHealth.qualityOf(s, id, has)).append('\n');
     }
 
     /** Grandeza do motor/viagem pelo modelo único: valor (só ao vivo), unidade e origem/idade da MESMA leitura. */
-    private static void rline(StringBuilder b, String name, BoardModel.Reading r) {
+    private void rline(StringBuilder b, String name, BoardModel.Reading r) {
         boolean live = r.state == BoardModel.State.LIVE && r.value != null;
+        count(live);
         b.append(name).append(": ").append(live ? r.display() + " " + r.metric.unit : "—").append(" · ").append(r.label()).append('\n');
     }
 
@@ -349,13 +408,14 @@ public final class DiagScreen extends Screen {
     private void refreshDump() {
         VehicleApi api = VehicleApi.get();
         NwdCanProvider p = api.nwdCan();
-        defaultsBtn.setText(showDefaults ? "Ocultar campos padrão" : "Mostrar campos padrão");
+        if (dump == null) return;
+        Ui.setTextIfChanged(defaultsBtn, showDefaults ? "Ocultar campos padrão" : "Mostrar campos padrão");
         boolean log = api.carInfoLogEnabled();
-        logBtn.setText(BuildConfig.SIM_PANEL ? "Log 308os.carinfo: ligado (eval)" : log ? "Log 308os.carinfo: LIGADO" : "Log 308os.carinfo: desligado");
+        Ui.setTextIfChanged(logBtn, BuildConfig.SIM_PANEL ? "Log 308os.carinfo: ligado (eval)" : log ? "Log 308os.carinfo: LIGADO" : "Log 308os.carinfo: desligado");
         StringBuilder b = new StringBuilder();
         if (!api.nwdCanRunning()) b.append("Fonte nwd_can inativa: sem quadros novos (escolha a fonte em Ajustes).\n");
         b.append(p.merger().dump(System.currentTimeMillis(), showDefaults));
-        dump.setText(b.toString());
+        Ui.setTextIfChanged(dump, b.toString());
     }
 
     /** Ao abrir, volta ao menu e remonta os cartões conforme a chave da Caixa CAN. */
@@ -381,6 +441,7 @@ public final class DiagScreen extends Screen {
             return;
         }
         refreshDump();
+        signalsKnown = signalsTotal = 0;
         // carroceria (portas/ré/luzes/sensores): snapshot do CAN mesmo com o OBD-II ativo; motor/viagem: modelo único (BoardModel)
         VehicleSnapshot b = VehicleApi.get().bodyOr(s);
         top.setBodyState(VehicleBodyState.fromSnapshot(b));
@@ -414,7 +475,9 @@ public final class DiagScreen extends Screen {
             if (b.parking.rear[i] != null) known++;
         }
         g.append("Sensores de estacionamento: ").append(known).append(" de 8 setores com dado (níveis; sem dado ≠ livre)");
-        signals.setText(g.toString());
+        if (signals != null) Ui.setTextIfChanged(signals, g.toString());
+        Ui.setTextIfChanged(signalSummary, signalsKnown + " de " + signalsTotal + " sinais com dado agora"
+                + (s.simulated || b.simulated ? " · SIMULADO" : ""));
 
         StringBuilder a = new StringBuilder();
         for (VehicleSnapshot.Alert al : s.alerts) a.append(al.level == VehicleSnapshot.Alert.Level.CRITICAL ? "⛔ " : "⚠ ").append(al.text).append('\n');
@@ -424,22 +487,27 @@ public final class DiagScreen extends Screen {
             String hb = DataHealth.describe(b);
             if (!hb.isEmpty()) health = health.isEmpty() ? hb : health + "\n" + hb;
         }
-        if (!health.isEmpty()) a.append("ℹ ").append(health.replace("\n", "\nℹ ")).append('\n');
+        if (s.noData.contains(VehicleSnapshot.ALL_SIGNALS) || b.noData.contains(VehicleSnapshot.ALL_SIGNALS)) a.append("ℹ Sem dados do veículo.\n");
+        else if (!health.isEmpty()) a.append("ℹ Há sinais sem dado ou desatualizados; veja os detalhes da fonte.\n");
         if (a.length() == 0) a.append("Nenhum alerta nos sinais recebidos (não é garantia de ausência de falhas).");
         a.append("\nCódigos de falha (DTC): ").append(s.dtcCount == null ? "— (sem dado)" : s.dtcCount);
-        alerts.setText(a.toString().trim());
+        Ui.setTextIfChanged(alerts, a.toString().trim());
         StringBuilder p = new StringBuilder();
         for (VehicleProvider vp : VehicleApi.get().providers()) {
             p.append(VehicleApi.get().active() == vp ? "● " : "○ ").append(vp.description()).append("  [").append(vp.status()).append("]\n");
         }
         VehicleProvider act = VehicleApi.get().active();
         if (VehicleApi.get().nwdCanRunning()) p.append('\n').append(VehicleApi.get().nwdCan().detail(System.currentTimeMillis()));   // também em paralelo ao OBD-II
-        providers.setText(p.toString().trim());
+        if (!health.isEmpty()) p.append('\n').append(health);   // ids crus dos sinais: só no bloco técnico
+        if (providers != null) Ui.setTextIfChanged(providers, p.toString().trim());
+        String source = act.description();
+        int cut = source.indexOf(" — ");
+        Ui.setTextIfChanged(providerSummary, "Em uso: " + (cut > 0 ? source.substring(0, cut) : source));
         ActivityManager am = (ActivityManager) host.getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
         Runtime rt = Runtime.getRuntime();
-        system.setText(Build.MODEL + " · " + Build.DEVICE + " · " + Build.HARDWARE + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") · "
+        Ui.setTextIfChanged(system, Build.MODEL + " · " + Build.DEVICE + " · " + Build.HARDWARE + "\nAndroid " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") · "
                 + Build.SUPPORTED_ABIS[0] + "\nRAM livre: " + (mi.availMem >> 20) + " / " + (mi.totalMem >> 20) + " MiB" + (mi.lowMemory ? " (BAIXA)" : "")
                 + "\nHeap do 308 OS: " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " / " + (rt.maxMemory() >> 20) + " MiB · classe de memória " + am.getMemoryClass() + " MiB"
                 + "\nLigada há " + (SystemClock.elapsedRealtime() / 60000) + " min");

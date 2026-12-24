@@ -19,6 +19,7 @@ import br.os308.shell.kit.KitSignal;
 import br.os308.shell.kit.KitStore;
 import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.MonoClock;
+import br.os308.shell.widget.Icon;
 
 /**
  * "Ar" (K17): só medir. Cabine, umidade, duas saídas, diferença cabine-saída e 30 minutos de curva. Nenhum comando e nenhum
@@ -44,6 +45,7 @@ public final class ClimateScreen extends Screen {
     private final TextView[] value = new TextView[TILES.length];
     private final float[] buf = new float[ClimateLog.SLOTS];
     private TextView status, sim;
+    private LinearLayout chartCard, emptyState;
     private ChartView chart;
 
     public ClimateScreen(MainActivity h, Ui ui) { super(h, ui); }
@@ -57,38 +59,42 @@ public final class ClimateScreen extends Screen {
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(ui.text("Ar-condicionado · só medição", 22, ui.p.text, true), Ui.weight(1));
-        sim = ui.chip("SIMULADO", 0xFF1A1A1A, ui.p.warn);
+        sim = ui.simPill();
         sim.setVisibility(View.GONE);
         head.addView(sim);
         root.addView(head, ui.matchW());
 
         LinearLayout tiles = ui.row();
+        tiles.setGravity(Gravity.NO_GRAVITY);
         for (int i = 0; i < TILES.length; i++) {
             LinearLayout tile = ui.card();
-            tile.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+            tile.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
             tile.addView(ui.label(TILES[i]), ui.matchW());
-            value[i] = ui.text("—", 22, ui.p.text, true);
+            value[i] = ui.big("—", i == TILES.length - 1 ? 30 : 36);
             value[i].setSingleLine(true);
-            tile.addView(value[i], ui.matchW());
-            tiles.addView(tile, ui.margins(Ui.weight(i == TILES.length - 1 ? 1.5f : 1), i == 0 ? 0 : 6, 0, 0, 0));
+            tile.addView(value[i], ui.margins(ui.matchW(), 0, 6, 0, 0));
+            tiles.addView(tile, ui.margins(Ui.weight(i == TILES.length - 1 ? 1.5f : 1), i == 0 ? 0 : 8, 0, 0, 0));
         }
-        root.addView(tiles, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        root.addView(tiles, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         status = ui.text("", 18, ui.p.text, true);
-        root.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 6));
+        root.addView(status, ui.margins(ui.matchW(), 0, 8, 0, 8));
 
-        LinearLayout card = ui.card();
-        card.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
-        int[] colors = {0xFFF2A33A, 0xFF2EA8FF, 0xFF37D39A};
+        chartCard = ui.card();
+        chartCard.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        int[] colors = {ui.p.text, ui.p.accent, ui.p.ok};   // laranja fica só para alerta
         LinearLayout legend = ui.row();
         for (int i = 0; i < NAMES.length; i++) {
             legend.addView(ui.text("■ " + NAMES[i] + " (°C)", 14, colors[i], true), ui.margins(
                     new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT), 0, 0, 16, 0));
         }
-        card.addView(legend, ui.matchW());
+        chartCard.addView(legend, ui.matchW());
         chart = new ChartView(ui.ctx(), ui, colors);
-        card.addView(chart, Ui.vweight(1));
-        root.addView(card, Ui.vweight(1));
+        chartCard.addView(chart, Ui.vweight(1));
+        root.addView(chartCard, ui.margins(Ui.vweight(1), 0, 8, 0, 0));
+        emptyState = ui.empty(Icon.Kind.FAN, "Sem o módulo do ar", "Ligue o módulo do ar e autorize-o em Kit do carro.");
+        emptyState.setVisibility(View.GONE);
+        root.addView(emptyState, Ui.vweight(1));
         return root;
     }
 
@@ -128,10 +134,11 @@ public final class ClimateScreen extends Screen {
         KitStore.Reading cabin = read(hub, KitSignal.CABINE_C, now), humidity = read(hub, KitSignal.CABINE_UR, now),
                 out1 = read(hub, KitSignal.SAIDA_1, now), out2 = read(hub, KitSignal.SAIDA_2, now);
         set(value[0], temp(cabin));
-        set(value[1], humidity != null && humidity.live() ? Math.round(humidity.value) + " %" : "sem dado");
+        set(value[1], humidity != null && humidity.live() ? Math.round(humidity.value) + " %" : "—");
         set(value[2], temp(out1));
         set(value[3], temp(out2));
-        set(value[4], diff(cabin, out1) + " | " + diff(cabin, out2) + " °C");
+        String d1 = diff(cabin, out1), d2 = diff(cabin, out2);
+        set(value[4], "—".equals(d1) && "—".equals(d2) ? "—" : d1 + " | " + d2 + " °C");
 
         // módulo falando com sensor em falha não é "sem módulo"
         boolean module = live(cabin) || live(humidity) || live(out1) || live(out2)
@@ -149,8 +156,13 @@ public final class ClimateScreen extends Screen {
             text = phrase == null ? "" : phrase;
         }
         set(status, text);
-        status.setTextColor(module ? ui.p.text : ui.p.warn);
+        int statusColor = module ? ui.p.text : ui.p.textDim;
+        if (status.getCurrentTextColor() != statusColor) status.setTextColor(statusColor);
         chart.set(LOG, now, buf);
+        boolean nothing = !module && chart.valid == 0;   // com histórico, a curva fica mesmo com o módulo fora
+        chartCard.setVisibility(nothing ? View.GONE : View.VISIBLE);
+        emptyState.setVisibility(nothing ? View.VISIBLE : View.GONE);
+        status.setVisibility(nothing || text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private static KitStore.Reading read(KitHub hub, KitSignal s, long now) {
@@ -160,7 +172,7 @@ public final class ClimateScreen extends Screen {
     private static boolean live(KitStore.Reading r) { return r != null && r.live(); }
 
     private static String temp(KitStore.Reading r) {
-        return live(r) ? BoardModel.formatDec(r.value.floatValue(), 1) + " °C" : "sem dado";
+        return live(r) ? BoardModel.formatDec(r.value.floatValue(), 1) + " °C" : "—";
     }
 
     private static String diff(KitStore.Reading cabin, KitStore.Reading out) {
@@ -183,7 +195,7 @@ public final class ClimateScreen extends Screen {
         ChartView(Context c, Ui ui, int[] colors) {
             super(c);
             pad = ui.dp(6);
-            textPx = ui.dp(12);
+            textPx = ui.dp(14);
             for (int s = 0; s < line.length; s++) {
                 line[s] = new Paint(Paint.ANTI_ALIAS_FLAG);
                 line[s].setColor(colors[s]);

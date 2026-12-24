@@ -31,7 +31,8 @@ public final class CalibrationPanel {
 
     private final MainActivity host;
     private final Ui ui;
-    private TextView kmLine, l100Line, litersLine, windowLine, barLine, baseLine, factorNowLine, candidateLine, stateLine, before, after;
+    private Ui.DataRow kmLine, l100Line, litersLine, windowLine, barLine, baseLine, factorNowLine, candidateLine, stateLine;
+    private TextView before, after;
     private final View[] cells = new View[Model.JANELAS_NECESSARIAS];
 
     public CalibrationPanel(MainActivity host, Ui ui) {
@@ -39,21 +40,16 @@ public final class CalibrationPanel {
         this.ui = ui;
     }
 
-    /** Monta as linhas uma vez e guarda os TextViews; o painel já sai preenchido. */
+    /** Monta as linhas uma vez e guarda as peças; o painel já sai preenchido. */
     public View build() {
         LinearLayout root = ui.col();
-        root.addView(ui.title("Calibração do consumo"));
-        root.addView(ui.label("Fonte: OEM Trip A (referência do painel, não medição)"));
-        kmLine = ui.label("");
-        l100Line = ui.label("");
-        litersLine = ui.label("");
-        windowLine = ui.label("");
-        barLine = ui.label("");
-        root.addView(kmLine);
-        root.addView(l100Line);
-        root.addView(litersLine);
-        root.addView(windowLine);
-        root.addView(barLine);
+        root.addView(ui.section("Calibração do consumo"));
+        root.addView(ui.label("Fonte: OEM Trip A (referência do painel, não medição)"), ui.margins(ui.matchW(), 0, 6, 0, 4));
+        kmLine = line(root);
+        l100Line = line(root);
+        litersLine = line(root);
+        windowLine = line(root);
+        barLine = line(root);
         LinearLayout cellsRow = ui.row();
         for (int i = 0; i < cells.length; i++) {
             View cell = new View(ui.ctx());
@@ -63,20 +59,19 @@ public final class CalibrationPanel {
             cellsRow.addView(cell, lp);
             cells[i] = cell;
         }
-        root.addView(cellsRow, ui.matchW());
-        baseLine = ui.label("");
-        factorNowLine = ui.label("");
-        candidateLine = ui.label("");
-        stateLine = ui.label("");
-        root.addView(baseLine);
-        root.addView(factorNowLine);
-        root.addView(candidateLine);
-        root.addView(stateLine);
+        root.addView(cellsRow, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        baseLine = line(root);
+        factorNowLine = line(root);
+        candidateLine = line(root);
+        stateLine = line(root);
 
-        TextView autoZero = ui.button("Autozerar Trip A\n" + AUTO_RESET_DISABLED, false, null);
+        root.addView(ui.section("Zerar a Trip A"), ui.margins(ui.matchW(), 0, 16, 0, 8));
+        TextView autoZero = ui.button("Autozerar Trip A", false, null);
         autoZero.setEnabled(false);
-        autoZero.setAlpha(0.65f);
-        root.addView(autoZero);
+        root.addView(autoZero, ui.matchW());
+        // na tela vai só a frase, sem a constante crua que abre AUTO_RESET_DISABLED
+        root.addView(ui.label("Indisponível: " + AUTO_RESET_DISABLED.substring(AUTO_RESET_DISABLED.indexOf(": ") + 2)),
+                ui.margins(ui.matchW(), 0, 4, 0, 10));
 
         before = ui.label(beforeSnapshot);
         after = ui.label(afterSnapshot);
@@ -85,31 +80,53 @@ public final class CalibrationPanel {
             before.setText(beforeSnapshot);
             afterSnapshot = "Depois: —";
             after.setText(afterSnapshot);
-        }));
-        root.addView(ui.label("Roteiro: com o veículo parado, segure a haste por mais de 2 s com Trip A selecionada. O app não envia comando."));
+        }), ui.matchW());
+        root.addView(ui.label("Roteiro: com o veículo parado, segure a haste por mais de 2 s com Trip A selecionada. O app não envia comando."),
+                ui.margins(ui.matchW(), 0, 6, 0, 10));
         root.addView(ui.button("Registrar snapshot depois", false, v -> {
             afterSnapshot = "Depois: " + snapshot();
             after.setText(afterSnapshot);
-        }));
-        root.addView(before);
-        root.addView(after);
+        }), ui.matchW());
+        root.addView(before, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        root.addView(after, ui.margins(ui.matchW(), 0, 4, 0, 0));
         refresh();
         return root;
+    }
+
+    /** Linha de leitura (não é alvo de toque: mais baixa que o padrão). */
+    private Ui.DataRow line(LinearLayout root) {
+        Ui.DataRow r = ui.dataRow("");
+        r.view.setMinimumHeight(ui.dp(36));
+        r.view.setPadding(0, ui.dp(4), 0, ui.dp(4));
+        root.addView(r.view, ui.matchW());
+        root.addView(ui.divider());
+        return r;
+    }
+
+    /** Separa a frase do modelo ("Nome: valor · motivo") em nome, valor e nota. */
+    private static void show(Ui.DataRow r, String text) {
+        int colon = text.indexOf(": ");
+        String rest = text.substring(colon + 2);
+        int dot = rest.indexOf(" · ");
+        Ui.setTextIfChanged(r.name, text.substring(0, colon));
+        Ui.setTextIfChanged(r.value, dot < 0 ? rest : rest.substring(0, dot));
+        if (dot >= 0) Ui.setTextIfChanged(r.note, rest.substring(dot + 3));
+        r.note.setVisibility(dot < 0 ? View.GONE : View.VISIBLE);
     }
 
     /** Recalcula o modelo e religa os textos: nada de "—" sem motivo visível, nada de redesenho sem mudança. */
     public void refresh() {
         Model m = model();
-        Ui.setTextIfChanged(kmLine, m.linhaKm());
-        Ui.setTextIfChanged(l100Line, m.linhaL100());
-        Ui.setTextIfChanged(litersLine, m.linhaLitros());
-        Ui.setTextIfChanged(windowLine, m.linhaJanela());
-        Ui.setTextIfChanged(barLine, m.linhaBarra());
-        Ui.setTextIfChanged(baseLine, m.linhaBase());
-        Ui.setTextIfChanged(factorNowLine, "Fator atual: " + Model.f3(BoardFeed.veFactor(host.prefs())));
-        Ui.setTextIfChanged(candidateLine, m.linhaFator());
+        show(kmLine, m.linhaKm());
+        show(l100Line, m.linhaL100());
+        show(litersLine, m.linhaLitros());
+        show(windowLine, m.linhaJanela());
+        show(barLine, m.linhaBarra());
+        show(baseLine, m.linhaBase());
+        show(factorNowLine, "Fator atual: " + Model.f3(BoardFeed.veFactor(host.prefs())));
+        show(candidateLine, m.linhaFator());
         int version = CalibrationLedger.version(host.prefs());
-        Ui.setTextIfChanged(stateLine, version == 0 ? "Estado: ainda não calibrado" : "Estado: aplicado v" + version);
+        show(stateLine, version == 0 ? "Estado: ainda não calibrado" : "Estado: aplicado v" + version);
         Ui.setTextIfChanged(before, beforeSnapshot);   // snapshots compartilhados com a outra tela que embute o painel
         Ui.setTextIfChanged(after, afterSnapshot);
         int filled = Math.min(m.janelasValidas, Model.JANELAS_NECESSARIAS);

@@ -27,14 +27,14 @@ public final class SourcePane {
             card.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
             LinearLayout head = ui.row();
             head.addView(ui.text(src[i].label, 19, ui.p.text, true), ui.wrap());
-            use[i] = ui.text("EM USO", 12, ui.p.accentText, true);
-            use[i].setBackground(ui.round(ui.p.accent, 20));
+            use[i] = ui.text("EM USO", 14, ui.onPrimary(), true);
+            use[i].setBackground(ui.primaryBg(20));
             use[i].setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3));
             use[i].setVisibility(View.GONE);
             head.addView(use[i], ui.margins(ui.wrap(), 10, 0, 0, 0));
             View sp = new View(ui.ctx());
             head.addView(sp, Ui.weight(1));
-            badge[i] = ui.text("", 13, ui.p.text, true);
+            badge[i] = ui.text("", 14, ui.p.text, true);
             badge[i].setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4));
             head.addView(badge[i], ui.wrap());
             card.addView(head, ui.matchW());

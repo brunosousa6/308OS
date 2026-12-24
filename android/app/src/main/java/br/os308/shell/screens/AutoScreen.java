@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.AaSurfaceView;
 import br.os308.shell.widget.AaModeGate;
 import br.os308.shell.widget.AaTripColumn;
+import br.os308.shell.widget.ScrollHint;
 
 /**
  * 308 Connect — estado da projeção por backend (indisponível · Open Headunit · receptor externo HUR · simulado).
@@ -45,7 +47,8 @@ public final class AutoScreen extends Screen {
     private static final String CLOSING_NOTE = "O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia.";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<TextView> selectors = new ArrayList<>();
-    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt, raiseBtn, ohuNote, closingNote;
+    private String selectorShown;       // backend destacado hoje: só repinta quando muda
+    private TextView simChip, stateTxt, detailTxt, connectBtn, disconnectBtn, dropBtn, usbTxt, raiseBtn, ohuNote, closingNote, pickHint;
     private LinearLayout ohuRow;
     private AaSurfaceView aaView;      // motor embutido (ADR-016): só visível com a sessão pedindo Surface e modo dividido/tela cheia
     private TextView aaHome;           // botão flutuante "Minimizar": volta à Home sem derrubar a sessão
@@ -54,9 +57,7 @@ public final class AutoScreen extends Screen {
     private LinearLayout aaLayer;      // projeção (+ computador de bordo no dividido); opaca, cobre os cartões
     private FrameLayout aaBox;         // contêiner da SurfaceView: a geometria/recorte (AaViewport) é calculada sobre ele
     private AaTripColumn tripCol;
-    private LinearLayout liveRow, modeRow;
-    private final List<TextView> modeChips = new ArrayList<>();
-    private final List<TextView> nowChips = new ArrayList<>();   // mudar o modo AGORA (sessão viva)
+    private Ui.Choice modeChoice, nowChoice;   // ao conectar · AGORA (sessão viva)
     private TextView modeNow;
     private AaMode aaShown;            // modo hoje desenhado (null = sem projeção visível)
     private boolean aaWaitingLayout;
@@ -129,35 +130,21 @@ public final class AutoScreen extends Screen {
         stack.addView(aaFab, cl);
         LinearLayout main = ui.card();
         LinearLayout head = ui.row();
-        head.addView(ui.title("Android Auto"), Ui.weight(1));
+        head.addView(ui.title("Android Auto"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         simChip = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
         simChip.setVisibility(View.GONE);
         head.addView(simChip);
         main.addView(head, ui.matchW());
 
-        main.addView(ui.label("Projeção"), ui.margins(ui.matchW(), 0, 12, 0, 4));
-        // 5 seletores não cabem numa linha de ~570 px a 16 px: duas linhas (3 + 2)
-        LinearLayout sel = ui.row();
-        LinearLayout selWrap = ui.row();
-        int n = 0;
-        for (ProjectionBackend b : hub.backends()) {
-            TextView t = ui.button(b.label(), false, v -> {
-                hub.select(b.id());
-                ProjectionHub.remember(host.prefs(), b.id());
-                refresh();
-            });
-            t.setTag(b.id());
-            t.setTextSize(16);
-            selectors.add(t);
-            (n++ < 3 ? sel : selWrap).addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
-        }
-        main.addView(sel, ui.matchW());
-        main.addView(selWrap, ui.margins(ui.matchW(), 0, 8, 0, 0));
-
         stateTxt = ui.text("", 24, ui.p.text, true);
-        main.addView(stateTxt, ui.margins(ui.matchW(), 0, 16, 0, 0));
+        main.addView(stateTxt, ui.margins(ui.matchW(), 0, 14, 0, 0));
         detailTxt = ui.body("");
-        main.addView(detailTxt, ui.margins(ui.matchW(), 0, 6, 0, 12));
+        main.addView(detailTxt, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        usbTxt = ui.body("");   // leitura passiva da lista USB (sem abrir o aparelho); não diz se o HUR está em execução
+        main.addView(usbTxt, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        pickHint = ui.label("A escolha do receptor fica em Avançado, no fim deste cartão.");
+        pickHint.setVisibility(View.GONE);
+        main.addView(pickHint, ui.margins(ui.matchW(), 0, 6, 0, 0));
 
         LinearLayout actions = ui.row();
         connectBtn = ui.button("Conectar", true, v -> {
@@ -188,37 +175,17 @@ public final class AutoScreen extends Screen {
         actions.addView(connectBtn, Ui.weight(1));
         actions.addView(disconnectBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
         actions.addView(dropBtn, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        main.addView(actions, ui.matchW());
+        main.addView(actions, ui.margins(ui.matchW(), 0, 12, 0, 0));
 
-        // 0.6.0: modo do Android Auto (vale ao iniciar cada sessão; padrão Minimizado) + Dividir/Abrir com a sessão viva e minimizada
-        main.addView(ui.label("Ao conectar (vale na próxima sessão)"), ui.margins(ui.matchW(), 0, 10, 0, 4));
-        modeRow = ui.row();
-        String[][] modes = {{"Minimizado", AaMode.MINIMIZED.id}, {"Dividido", AaMode.SPLIT.id}, {"Tela cheia", AaMode.FULL.id}};
-        for (String[] m : modes) {
-            TextView t = ui.button(m[0], false, v -> { host.prefs().setAaMode(m[1]); host.prefs().applyAaMode(); refresh(); });
-            t.setTag(m[1]);
-            t.setTextSize(16);
-            t.setMinHeight(ui.dp(48));
-            modeChips.add(t);
-            modeRow.addView(t, ui.margins(Ui.weight(1), modeChips.size() == 1 ? 0 : 8, 0, 0, 0));
-        }
-        main.addView(modeRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)));
         // AA-01: "Agora (sessão atual)" (sessão viva): Minimizar / Dividir / Tela cheia, o modo atual destacado; o motivo de um bloqueio fica visível
         modeNow = ui.label("");
         modeNow.setVisibility(View.GONE);
         main.addView(modeNow, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        liveRow = ui.row();
-        String[][] nowModes = {{"Minimizar", AaMode.MINIMIZED.id}, {"Dividir", AaMode.SPLIT.id}, {"Tela cheia", AaMode.FULL.id}};
-        for (String[] nm : nowModes) {
-            TextView b = ui.button(nm[0], false, v -> host.setAaMode(AaMode.fromId(nm[1])));
-            b.setTag(nm[1]);
-            b.setTextSize(16);
-            b.setMinHeight(ui.dp(48));
-            nowChips.add(b);
-            liveRow.addView(b, ui.margins(Ui.weight(1), nowChips.size() == 1 ? 0 : 8, 0, 0, 0));
-        }
-        liveRow.setVisibility(View.GONE);
-        main.addView(liveRow, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)), 0, 4, 0, 0));
+        AaMode[] ids = {AaMode.MINIMIZED, AaMode.SPLIT, AaMode.FULL};
+        // o destaque vem só do refresh(), com o modo REAL: um pedido bloqueado não aparece como aceito
+        nowChoice = ui.choice(new String[] {"Minimizar", "Dividir", "Tela cheia"}, -1, i -> host.setAaMode(AaMode.fromId(ids[i].id)));
+        nowChoice.view.setVisibility(View.GONE);
+        main.addView(nowChoice.view, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         // Só com o Open Headunit ativo: comandos da API de automação dele (ADR-015, Etapa A)
         ohuRow = ui.row();
@@ -236,21 +203,53 @@ public final class AutoScreen extends Screen {
             }), ui.margins(Ui.weight(1), 10, 0, 0, 0));
         }
         main.addView(ohuRow, ui.margins(ui.matchW(), 0, 10, 0, 0));
-        closingNote = ui.label(CLOSING_NOTE);
-        main.addView(closingNote, ui.margins(ui.matchW(), 0, 14, 0, 0));
-        root.addView(main, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
+        // 0.6.0: modo do Android Auto (vale ao iniciar cada sessão; padrão Minimizado)
+        main.addView(ui.label("Ao conectar (vale na próxima sessão)"), ui.margins(ui.matchW(), 0, 12, 0, 4));
+        modeChoice = ui.choice(new String[] {"Minimizado", "Dividido", "Tela cheia"}, -1, i -> {
+            host.prefs().setAaMode(ids[i].id);
+            host.prefs().applyAaMode();
+            refresh();
+        });
+        main.addView(modeChoice.view, ui.matchW());
 
-        LinearLayout tips = ui.card();
-        tips.addView(ui.title("Conexão"));
-        tips.addView(ui.label("USB com fio: validado no carro em 2026-12-04 (motor embutido: vídeo, áudio, toque); sem fio é limitado e não verificado."),
-                ui.margins(ui.matchW(), 0, 6, 0, 0));
-        // Só com o Open Headunit ativo; fica na coluna da direita para o cartão principal caber em 1024x600 sem rolagem
+        // Avançado: criado já (o refresh() de 1 s mexe nele); details() só o anexa no primeiro toque
+        final LinearLayout adv = ui.col();
+        adv.addView(ui.label("Projeção"), ui.margins(ui.matchW(), 0, 0, 0, 4));
+        // 5 seletores não cabem numa linha de ~570 px a 16 px: duas linhas (3 + 2)
+        LinearLayout sel = ui.row();
+        LinearLayout selWrap = ui.row();
+        int n = 0;
+        selectors.clear();
+        selectorShown = null;
+        for (ProjectionBackend b : hub.backends()) {
+            TextView t = ui.button(b.label(), false, v -> {
+                hub.select(b.id());
+                ProjectionHub.remember(host.prefs(), b.id());
+                refresh();
+            });
+            t.setTag(b.id());
+            t.setTextSize(16);
+            selectors.add(t);
+            (n++ < 3 ? sel : selWrap).addView(t, ui.margins(Ui.weight(1), 0, 0, 8, 0));
+        }
+        adv.addView(sel, ui.matchW());
+        adv.addView(selWrap, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        adv.addView(ui.label("USB com fio: validado no carro em 2026-12-04 (motor embutido: vídeo, áudio, toque); sem fio é limitado e não verificado."),
+                ui.margins(ui.matchW(), 0, 12, 0, 0));
+        closingNote = ui.label(CLOSING_NOTE);
+        adv.addView(closingNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
         ohuNote = ui.label("Open Headunit: o Shell o comanda pela API de automação pública; vídeo e áudio ficam no app dele. "
                 + "Dia/Noite/Auto gravam o modo na configuração do OHU. Sem comando na API dele: início automático "
                 + "(só por configuração externa, desligada por padrão) e retorno ao 308 OS (use a Home; a sessão fica no serviço dele).");
-        tips.addView(ohuNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        usbTxt = ui.body("");   // leitura passiva da lista USB (sem abrir o aparelho); não diz se o HUR está em execução
-        tips.addView(usbTxt, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        adv.addView(ohuNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        main.addView(ui.details("Avançado", () -> adv), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        ScrollView mainScroll = new ScrollView(ui.ctx());
+        mainScroll.setFillViewport(true);
+        mainScroll.addView(main);
+        root.addView(ScrollHint.wrap(ui, mainScroll), ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
+
+        LinearLayout tips = ui.card();
+        tips.addView(ui.section("Conexão"));
         tips.addView(ui.button("Bluetooth (telefone NWD)", false, v -> Apps.launch(host, Apps.NWD_PHONE)), ui.margins(ui.matchW(), 0, 10, 0, 0));
         tips.addView(ui.button("Ajustes de Wi-Fi", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
         tips.addView(ui.button("Ajustes de Bluetooth", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
@@ -269,19 +268,21 @@ public final class AutoScreen extends Screen {
         }
     }
 
+    private static int modeIndex(AaMode m) { return m == AaMode.MINIMIZED ? 0 : m == AaMode.SPLIT ? 1 : m == AaMode.FULL ? 2 : -1; }
+
     private void refresh() {
         ProjectionBackend b = hub.active();
         ProjectionBackend.State s = b.state();
-        for (TextView t : selectors) {
-            boolean on = b.id().equals(t.getTag());
-            t.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
-            t.setTextColor(on ? ui.p.accentText : ui.p.text);
+        if (!b.id().equals(selectorShown)) {
+            selectorShown = b.id();
+            for (TextView t : selectors) ui.setPrimary(t, selectorShown.equals(t.getTag()));
         }
         simChip.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
         stateTxt.setText((b.simulated() ? "SIMULADO · " : "") + stateName(s));
         stateTxt.setTextColor(s == ProjectionBackend.State.CONNECTED ? ui.p.ok
                 : s == ProjectionBackend.State.FAILED ? ui.p.bad
-                : s == ProjectionBackend.State.UNAVAILABLE || s == ProjectionBackend.State.DISCONNECTED ? ui.p.warn : ui.p.text);
+                : ui.p.text);
+        pickHint.setVisibility(s == ProjectionBackend.State.UNAVAILABLE ? View.VISIBLE : View.GONE);
         detailTxt.setText(b.detail());
         boolean external = b.id().equals("external");
         boolean isOhu = b instanceof OpenHeadunitProjection;
@@ -295,12 +296,12 @@ public final class AutoScreen extends Screen {
         closingNote.setVisibility(isOhu ? View.GONE : View.VISIBLE);
         boolean canRaise = isOhu && s == ProjectionBackend.State.CONNECTED;
         raiseBtn.setEnabled(canRaise);
-        raiseBtn.setAlpha(canRaise ? 1 : 0.5f);
-        connectBtn.setEnabled(canConnect);
-        connectBtn.setAlpha(canConnect ? 1 : 0.5f);
+        if (connectBtn.isEnabled() != canConnect) {   // apagado e sem o azul: não parece ativo
+            connectBtn.setEnabled(canConnect);
+            ui.setPrimary(connectBtn, canConnect);
+        }
         boolean canDisc = s == ProjectionBackend.State.CONNECTING || s == ProjectionBackend.State.CONNECTED;
         disconnectBtn.setEnabled(canDisc);
-        disconnectBtn.setAlpha(canDisc ? 1 : 0.5f);
         dropBtn.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
         closingNote.setText(emb != null
                 ? "Motor Android Auto embutido, só USB. Validado no carro em 2026-12-04 (vídeo, áudio, toque). Roda no processo :aa e o vídeo aparece nesta tela."
@@ -308,22 +309,14 @@ public final class AutoScreen extends Screen {
         // projeção embutida: só existe Surface quando o motor a quer, o modo permite (dividido/tela cheia) e não há ré/chamada
         // (a ré esconde sem derrubar a sessão; a câmera tem prioridade sobre qualquer modo)
         AaModeController ctl = AaModeController.get();
-        for (TextView t : modeChips) {
-            boolean on = ctl.pref().id.equals(t.getTag());
-            t.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
-            t.setTextColor(on ? ui.p.accentText : ui.p.text);
-        }
+        modeChoice.set(modeIndex(ctl.pref()));
         boolean live = emb != null && emb.sessionLive();
-        liveRow.setVisibility(live ? View.VISIBLE : View.GONE);
+        nowChoice.view.setVisibility(live ? View.VISIBLE : View.GONE);
         String block = host.aaBlockNote();
         modeNow.setVisibility(live || block != null ? View.VISIBLE : View.GONE);
         modeNow.setText(AaModeGate.modeLine(ctl.mode(), ctl.pref()) + (block == null ? "" : "\n" + block));
         modeNow.setTextColor(block == null ? ui.p.textDim : ui.p.warn);
-        for (TextView t : nowChips) {
-            boolean on = ctl.mode().id.equals(t.getTag());   // modo REAL (um pedido bloqueado não o altera)
-            t.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
-            t.setTextColor(on ? ui.p.accentText : ui.p.text);
-        }
+        nowChoice.set(modeIndex(ctl.mode()));   // modo REAL (um pedido bloqueado não o altera)
         boolean showAa = emb != null && shown && ctl.surfaceAllowed(emb.wantsSurface(), emb.isSuspended());
         AaMode want = showAa ? ctl.mode() : null;
         aaView.bind(emb);

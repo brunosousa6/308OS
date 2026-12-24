@@ -16,6 +16,7 @@ import android.widget.Toast;
 import java.util.List;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Palette;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BoardFeed;
@@ -23,6 +24,7 @@ import br.os308.shell.vehicle.BoardModel;
 import br.os308.shell.vehicle.CarDiary;
 import br.os308.shell.vehicle.MaintenancePlan;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.Icon;
 
 /**
  * Indicadores de manutenção (óleo, filtro de ar, velas, correia, pneus, revisão). Esquerda: situação de cada item;
@@ -55,17 +57,17 @@ public final class MaintenanceScreen extends Screen {
         LinearLayout left = ui.card();
         left.addView(ui.text("Manutenção", 22, ui.p.text, true));
         odoTxt = ui.label("");
-        odoTxt.setTextSize(13);
+        odoTxt.setTextSize(14);
         left.addView(odoTxt, ui.margins(ui.matchW(), 0, 2, 0, 6));
         diary = ui.label("");   // C24: diário — o mais perto do vencimento por km e por data
-        diary.setTextSize(13);
+        diary.setTextSize(14);
         left.addView(diary, ui.margins(ui.matchW(), 0, 2, 0, 6));
         listBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(listBox);
         left.addView(sv, Ui.vweight(1));
         TextView note = ui.label(MaintenancePlan.NOTE);
-        note.setTextSize(11);
+        note.setTextSize(14);
         left.addView(note, ui.margins(ui.matchW(), 4, 0, 0, 0));
         root.addView(left, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
 
@@ -74,39 +76,54 @@ public final class MaintenanceScreen extends Screen {
         editTitle = ui.text("Escolha um item", 20, ui.p.text, true);
         right.addView(editTitle);
         LinearLayout form = ui.col();
-        lastKm = field("Hodômetro no último serviço (km)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        lastDate = field("Data do último serviço (dd/mm/aaaa)", InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
-        intKm = field("Intervalo (km), vazio = sem", InputType.TYPE_CLASS_NUMBER);
-        intMonths = field("Intervalo (meses), vazio = sem", InputType.TYPE_CLASS_NUMBER);
+        lastKm = field("Hodômetro no último serviço (km)", "km", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        lastDate = field("Data do último serviço (dd/mm/aaaa)", "dd/mm/aaaa", InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
+        intKm = field("Intervalo (km), vazio = sem", "vazio = sem", InputType.TYPE_CLASS_NUMBER);
+        intMonths = field("Intervalo (meses), vazio = sem", "vazio = sem", InputType.TYPE_CLASS_NUMBER);
         intMonths.setImeOptions(EditorInfo.IME_ACTION_DONE);   // último campo: o botão do teclado fecha o IME
-        for (EditText e : new EditText[] {lastKm, lastDate, intKm, intMonths}) form.addView(e, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        form.addView(ui.button("Feito agora (hoje e hodômetro atual)", false, v -> doneNow()), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        form.addView(ui.button("Voltar aos intervalos padrão", false, v -> resetDefaults()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        form.addView(pairRow("Último serviço (km)", lastKm, "Data do serviço", lastDate), ui.margins(ui.matchW(), 0, 6, 0, 0));
+        form.addView(pairRow("Intervalo (km)", intKm, "Intervalo (meses)", intMonths), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        form.addView(ui.button("Voltar aos intervalos padrão", false, v -> resetDefaults()), ui.margins(ui.matchW(), 0, 12, 0, 0));
         formScroll = new ScrollView(ui.ctx());
         formScroll.setClipToPadding(false);
         formScroll.setVerticalScrollBarEnabled(true);
         formScroll.setScrollbarFadingEnabled(false);   // barra sempre visível: indica que há mais campos abaixo
         formScroll.addView(form);
         right.addView(formScroll, Ui.vweight(1));
-        right.addView(ui.button("Salvar", true, v -> save()), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        LinearLayout foot = ui.row();   // fora da rolagem: as duas ações ficam sempre à vista
+        TextView done = ui.button("Feito agora", false, v -> doneNow());
+        done.setContentDescription("Feito agora (hoje e hodômetro atual)");
+        foot.addView(done, ui.margins(Ui.weight(1f), 0, 0, 8, 0));
+        foot.addView(ui.button("Salvar", true, v -> save()), Ui.weight(1f));
+        right.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
         root.addView(right, Ui.weight(1f));
         rootView = root;
         return root;
     }
 
-    private EditText field(String hint, int type) {
-        EditText e = new EditText(ui.ctx());
-        e.setHint(hint);
-        e.setContentDescription(hint);   // sonda vc42: campo vazio sem rótulo acessível
-        e.setSingleLine(true);
+    private EditText field(String description, String hint, int type) {
+        EditText e = ui.field(hint);
+        e.setContentDescription(description);   // sonda vc42: campo vazio sem rótulo acessível
         e.setInputType(type);
-        e.setTextColor(ui.p.text);
-        e.setHintTextColor(ui.p.textDim);
-        e.setTextSize(17);
-        e.setMinHeight(ui.dp(48));
         // ao focar, rola até o campo ficar visível (o IME reduz a janela com adjustResize)
         e.setOnFocusChangeListener((v, has) -> { if (has) v.post(() -> scrollToField(v)); });
         return e;
+    }
+
+    /** Dois campos lado a lado, cada um com o rótulo em cima (o campo preenchido perde a dica). */
+    private LinearLayout pairRow(String leftLabel, EditText left, String rightLabel, EditText right) {
+        LinearLayout row = ui.row();
+        row.setBaselineAligned(false);
+        row.addView(labelled(leftLabel, left), ui.margins(Ui.weight(1f), 0, 0, 8, 0));
+        row.addView(labelled(rightLabel, right), Ui.weight(1f));
+        return row;
+    }
+
+    private LinearLayout labelled(String name, EditText e) {
+        LinearLayout c = ui.col();
+        c.addView(ui.label(name));
+        c.addView(e, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        return c;
     }
 
     private void scrollToField(View f) {
@@ -180,22 +197,38 @@ public final class MaintenanceScreen extends Screen {
 
     private void addRow(MaintenancePlan.Status st) {
         MaintenancePlan.Item it = st.item;
-        LinearLayout row = ui.col();
-        row.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+        LinearLayout row = ui.row();
+        row.setMinimumHeight(ui.dp(72));
+        row.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
         boolean sel = it.id.equals(editing);
-        row.setBackground(ui.round(br.os308.shell.core.Palette.withAlpha(ui.p.text, sel ? 34 : 14), 12));
+        row.setBackground(ui.round(sel ? Palette.withAlpha(ui.p.accent, 0x40) : Palette.withAlpha(ui.p.text, 14), 12));
         row.setOnClickListener(v -> select(it.id));
         int col = st.level == MaintenancePlan.Level.DUE || st.level == MaintenancePlan.Level.INVALID ? ui.p.warn
                 : st.level == MaintenancePlan.Level.SOON ? ui.p.accent : st.level == MaintenancePlan.Level.OK ? ui.p.ok : ui.p.textDim;
-        row.addView(ui.text(it.label + "  ·  " + levelText(st.level), 17, col, true), ui.matchW());
-        row.addView(ui.text(st.text(), 14, ui.p.text, false), ui.matchW());
+        row.addView(ui.iconBadge(icon(it.id), col, 40));
+        LinearLayout body = ui.col();
+        LinearLayout head = ui.row();
+        head.addView(ui.text(it.label, 17, ui.p.text, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(ui.pill(levelText(st.level), col), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        body.addView(head, ui.matchW());
+        body.addView(ui.text(st.text(), 14, ui.p.text, false), ui.matchW());
         String last = (it.lastKm == null ? "km —" : BoardModel.formatDec(it.lastKm, 0) + " km") + " · " + MaintenancePlan.formatDate(it.lastMs);
         String iv = (it.intervalKm == null ? "—" : it.intervalKm + " km") + " / " + (it.intervalMonths == null ? "—" : it.intervalMonths + " meses")
                 + (it.defaults ? " (padrão do projeto, premissa)" : " (definido por você)");
-        TextView t = ui.label("Último: " + last + "  ·  Intervalo: " + iv);
-        t.setTextSize(11);
-        row.addView(t, ui.matchW());
+        body.addView(ui.label("Último: " + last + "  ·  Intervalo: " + iv), ui.matchW());
+        row.addView(body, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 10, 0, 0, 0));   // altura do conteúdo: preencher cortava a última linha
         listBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
+    }
+
+    private static Icon.Kind icon(String id) {
+        switch (id) {
+            case "oil": return Icon.Kind.ENGINE;
+            case "air_filter": return Icon.Kind.FAN;
+            case "spark_plugs": return Icon.Kind.BATTERY;
+            case "timing_belt": return Icon.Kind.WHEEL;
+            case "tires": return Icon.Kind.TYRE;
+            default: return Icon.Kind.WRENCH;
+        }
     }
 
     private static String levelText(MaintenancePlan.Level l) {

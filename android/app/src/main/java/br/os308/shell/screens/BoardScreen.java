@@ -23,16 +23,16 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  * nwd_can; com outra fonte ativa (inclusive simulada) as linhas ficam em "—" e a tela diz isso. Nenhum dado simulado aqui.
  */
 public final class BoardScreen extends Screen {
-    private static final int[] LEFT = {NwdCarMerger.SPEED, NwdCarMerger.RPM, NwdCarMerger.COOLANT, NwdCarMerger.WATER,
-            NwdCarMerger.OUTSIDE, NwdCarMerger.BATTERY, NwdCarMerger.INST_OIL, NwdCarMerger.AVG_OIL, NwdCarMerger.OIL_UNIT,
-            NwdCarMerger.FUEL};
+    private static final int[] LEFT = {NwdCarMerger.SPEED, NwdCarMerger.RPM, NwdCarMerger.COOLANT, NwdCarMerger.OUTSIDE,
+            NwdCarMerger.BATTERY, NwdCarMerger.INST_OIL, NwdCarMerger.AVG_OIL, NwdCarMerger.FUEL};
     private static final int[] RIGHT = {NwdCarMerger.ODO, NwdCarMerger.RANGE, NwdCarMerger.TRIP_A, NwdCarMerger.TRIP_B,
-            NwdCarMerger.AVG_SPEED, NwdCarMerger.SPEED_UNIT, NwdCarMerger.HANDBRAKE, NwdCarMerger.ACC, NwdCarMerger.BELT_D,
-            NwdCarMerger.BELT_P};
+            NwdCarMerger.AVG_SPEED, NwdCarMerger.ACC, NwdCarMerger.BELT_D, NwdCarMerger.BELT_P};
+    /** Campos brutos, ambíguos ou não confiáveis: ficam em "Detalhes técnicos". */
+    private static final int[] TECH = {NwdCarMerger.WATER, NwdCarMerger.OIL_UNIT, NwdCarMerger.SPEED_UNIT, NwdCarMerger.HANDBRAKE};
 
     private final TextView[] value = new TextView[NwdCarMerger.COUNT];
     private final TextView[] sub = new TextView[NwdCarMerger.COUNT];
-    private TextView status;
+    private TextView status, frames;
     /** Carroceria (CAN): linhas criadas na 1ª atualização (a lista de itens é fixa); só texto/cor mudam depois. */
     private LinearLayout bodyCard;
     private TextView bodyStatus;
@@ -47,7 +47,7 @@ public final class BoardScreen extends Screen {
         LinearLayout root = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(ui.chip("NÃO VALIDADO EM CAMPO", 0xFF1A1A1A, ui.p.warn));
+        head.addView(ui.pill("NÃO VALIDADO EM CAMPO", ui.p.textDim));
         status = ui.label("");
         head.addView(status, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         root.addView(head, ui.matchW());
@@ -59,41 +59,40 @@ public final class BoardScreen extends Screen {
         root.addView(cols, ui.matchW());
 
         bodyCard = ui.card();
-        bodyCard.addView(ui.title("Carroceria (CAN da NWD)"));
+        bodyCard.addView(ui.section("Carroceria (CAN da NWD)"));
         bodyStatus = ui.label("");
-        bodyStatus.setTextSize(12);
-        bodyCard.addView(bodyStatus, ui.matchW());
+        bodyCard.addView(bodyStatus, ui.margins(ui.matchW(), 0, 4, 0, 0));
         root.addView(bodyCard, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
-        TextView foot = ui.label("Dados lidos do CarInfo do serviço CAN da NWD (somente leitura). Valores \"bruto\": a NWD já os "
-                + "escalou (divisão inteira), mas o código não declara a unidade; nada é convertido aqui. Dois objetos CarInfo "
-                + "alternam: vale o último valor válido de cada campo. Fonte: docs/research/NWD_REVERSE_ENGINEERING.md §14.");
-        foot.setTextSize(12);
-        root.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        root.addView(ui.details("Detalhes técnicos", this::technical), ui.margins(ui.matchW(), 0, 8, 0, 0));
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(root);
         return sv;
     }
 
+    private View technical() {
+        LinearLayout box = ui.col();
+        box.addView(column("Campos brutos", TECH), ui.matchW());
+        frames = ui.label("");
+        box.addView(frames, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        TextView foot = ui.label("Portas só chegam na mudança: o estado vale enquanto a ligação com o serviço da NWD estiver viva; ao cair,"
+                + " volta a \"?\" até um novo evento.\n"
+                + "Dados lidos do CarInfo do serviço CAN da NWD (somente leitura). Valores \"bruto\": a NWD já os "
+                + "escalou (divisão inteira), mas o código não declara a unidade; nada é convertido aqui. Dois objetos CarInfo "
+                + "alternam: vale o último valor válido de cada campo. Fonte: docs/research/NWD_REVERSE_ENGINEERING.md §14.");
+        box.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        refresh(System.currentTimeMillis(), VehicleApi.get().last());
+        return box;
+    }
+
     private View column(String title, int[] ids) {
         LinearLayout card = ui.card();
-        card.addView(ui.title(title));
+        card.addView(ui.section(title));
         for (int id : ids) {
-            NwdCarMerger.Def d = NwdCarMerger.def(id);
-            LinearLayout line = ui.row();
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            TextView name = ui.label(d.label);
-            line.addView(name, Ui.weight(1.1f));
-            LinearLayout vcol = ui.col();
-            value[id] = ui.text("—", 18, ui.p.text, true);
-            value[id].setGravity(Gravity.END);
-            sub[id] = ui.label("");
-            sub[id].setTextSize(11);
-            sub[id].setGravity(Gravity.END);
-            vcol.addView(value[id], ui.matchW());
-            vcol.addView(sub[id], ui.matchW());
-            line.addView(vcol, Ui.weight(1f));
-            card.addView(line, ui.margins(ui.matchW(), 0, 5, 0, 0));
+            Ui.DataRow row = ui.dataRow(NwdCarMerger.def(id).label);
+            value[id] = row.value;
+            sub[id] = row.note;
+            card.addView(row.view, ui.matchW());
         }
         return card;
     }
@@ -124,19 +123,13 @@ public final class BoardScreen extends Screen {
         LinearLayout[] col = {ui.col(), ui.col()};
         int half = (items.size() + 1) / 2;
         for (int i = 0; i < items.size(); i++) {
-            LinearLayout line = ui.row();
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.addView(ui.label(items.get(i).label), Ui.weight(1f));
-            LinearLayout vcol = ui.col();
-            bodyValue[i] = ui.text("?", 18, ui.p.textDim, true);
-            bodyValue[i].setGravity(Gravity.END);
-            bodySub[i] = ui.label("");
-            bodySub[i].setTextSize(11);
-            bodySub[i].setGravity(Gravity.END);
-            vcol.addView(bodyValue[i], ui.matchW());
-            vcol.addView(bodySub[i], ui.matchW());
-            line.addView(vcol, Ui.weight(1.3f));
-            col[i < half ? 0 : 1].addView(line, ui.margins(ui.matchW(), 0, 5, 0, 0));
+            Ui.DataRow row = ui.dataRow(items.get(i).label);
+            bodyValue[i] = row.value;
+            bodyValue[i].setText("?");
+            bodyValue[i].setTextColor(ui.p.textDim);
+            bodySub[i] = row.note;
+            bodySub[i].setVisibility(View.VISIBLE);
+            col[i < half ? 0 : 1].addView(row.view, ui.matchW());
         }
         cols.addView(col[0], ui.margins(Ui.weight(1), 0, 0, 8, 0));
         cols.addView(col[1], ui.margins(Ui.weight(1), 8, 0, 0, 0));
@@ -152,9 +145,7 @@ public final class BoardScreen extends Screen {
         if (b == null) b = new VehicleSnapshot();
         java.util.List<BodyInfo.Item> items = BodyInfo.items(b);
         ensureBody(items);
-        bodyStatus.setText((b.simulated ? "SIMULADO · " : "") + "fonte: " + b.source
-                + ". Portas só chegam na mudança: o estado vale enquanto a ligação com o serviço da NWD estiver viva; ao cair,"
-                + " volta a \"?\" até um novo evento. \"?\" = sem evidência (não é fechada).");
+        bodyStatus.setText((b.simulated ? "SIMULADO · " : "") + "fonte: " + b.source + ". \"?\" = sem evidência (não é fechada).");
         for (int i = 0; i < items.size() && i < bodyValue.length; i++) {
             BodyInfo.Item it = items.get(i);
             bodyValue[i].setText(it.valueText);
@@ -177,9 +168,9 @@ public final class BoardScreen extends Screen {
             status.setText("Fonte ativa: " + api.active().id() + (api.active().isSimulated() ? " (SIMULADA)" : "")
                     + ". Esta tela só mostra dado real da caixa CAN: escolha a fonte nwd_can em Ajustes.");
         } else {
-            status.setText(p.description() + " · quadros A/B: " + m.frameCount(NwdCarMerger.ORG_CARCASE) + "/"
-                    + m.frameCount(NwdCarMerger.ORG_COMMON));
+            status.setText(p.description());
         }
+        if (frames != null) frames.setText("Quadros A/B: " + m.frameCount(NwdCarMerger.ORG_CARCASE) + "/" + m.frameCount(NwdCarMerger.ORG_COMMON));
         for (int id = 0; id < NwdCarMerger.COUNT; id++) {
             if (value[id] == null) continue;
             NwdCarMerger.Def d = NwdCarMerger.def(id);
@@ -187,7 +178,7 @@ public final class BoardScreen extends Screen {
             if (o == null || o.state == NwdCarMerger.ST_ABSENT) {
                 value[id].setText("—");
                 value[id].setTextColor(ui.p.textDim);
-                sub[id].setText(on ? "sem dado (ausente ou sentinela)" : "fonte nwd_can inativa");
+                sub[id].setText(on ? "sem dado (ausente ou sentinela)" : "");
             } else if (o.state == NwdCarMerger.ST_STALE) {
                 value[id].setText(text(d, id, o.value));
                 value[id].setTextColor(ui.p.textDim);
@@ -197,6 +188,7 @@ public final class BoardScreen extends Screen {
                 value[id].setTextColor(ui.p.text);
                 sub[id].setText("origem " + (o.origin == NwdCarMerger.ORG_CARCASE ? "A" : "B") + " · há " + NwdCarMerger.ageText(o.ageMs));
             }
+            sub[id].setVisibility(sub[id].length() == 0 ? View.GONE : View.VISIBLE);   // fonte inativa: dito uma vez, no alto
         }
     }
 }

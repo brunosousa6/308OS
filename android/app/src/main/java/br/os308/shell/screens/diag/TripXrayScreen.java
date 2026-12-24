@@ -1,6 +1,7 @@
 package br.os308.shell.screens.diag;
 
 import android.util.AtomicFile;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -21,6 +22,7 @@ import java.util.WeakHashMap;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.screens.TripAbScreen;
 import br.os308.shell.vehicle.CalibrationLedger;
 import br.os308.shell.vehicle.DailyEconomy;
@@ -40,12 +42,13 @@ public final class TripXrayScreen extends Screen {
     // MainActivity.show entrega o pedido sincronicamente a onShow, na thread da UI.
     private static final WeakHashMap<MainActivity, String> REQUESTS = new WeakHashMap<>();
     private final TripAbScreen tripAb;
-    private final TextView[] tabs = new TextView[3];
+    private Ui.Choice tabs;
     private final View[] pages = new View[3];
     private final TextView[] kpis = new TextView[5];
     private final TextView[] filters = new TextView[Tipo.values().length + 1];
     private TextView summary, detail, coverageLegend, status, axis, axisNote, csv, json, calibration;
-    private LinearLayout coverage;
+    private LinearLayout coverage, controls;
+    private boolean exportOn;
     private ScrollView overview;
     private TripXrayTimelineView timeline;
     private TripXrayModel model;
@@ -74,14 +77,8 @@ public final class TripXrayScreen extends Screen {
 
     @Override protected View build() {
         LinearLayout root = ui.col();
-        LinearLayout nav = ui.row();
-        String[] names = {"Viagem", "Calibração", "Trip A"};
-        for (int i = 0; i < names.length; i++) {
-            final int index = i;
-            tabs[i] = action(names[i], v -> selectTab(index));
-            addWeighted(nav, tabs[i]);
-        }
-        root.addView(nav, ui.matchW());
+        tabs = ui.choice(new String[] {"Viagem", "Calibração", "Trip A"}, -1, this::selectTab);
+        root.addView(tabs.view, ui.matchW());
 
         overview = new ScrollView(ui.ctx());
         LinearLayout body = ui.card();
@@ -89,21 +86,29 @@ public final class TripXrayScreen extends Screen {
         body.addView(summary, ui.matchW());
 
         boolean narrow = narrowLayout();   // UX-12: 800x480 — as colunas viram pilha dentro da rolagem
-        LinearLayout metrics = narrow ? ui.col() : ui.row();
+        LinearLayout metrics = ui.col();   // 3 + 2: cinco colunas não comportavam valores grandes
+        LinearLayout line = null;
         String[] labels = {"Distância", "Consumo est.", "Custo", "Tempo parado", "Delta semanal (km/L)"};
         for (int i = 0; i < labels.length; i++) {
             LinearLayout cell = ui.col();
-            cell.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
+            cell.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
             cell.setBackground(ui.cardBg(ui.p.surface2));
             cell.addView(ui.label(labels[i]), ui.matchW());
-            kpis[i] = ui.text("—", 19, ui.p.text, true);
+            kpis[i] = ui.text("—", 28, ui.p.text, true);
             cell.addView(kpis[i], ui.matchW());
             if (narrow) metrics.addView(cell, ui.margins(ui.matchW(), 0, 0, 0, 4));
-            else addWeighted(metrics, cell);
+            else {
+                if (i == 0 || i == 3) {
+                    line = ui.row();
+                    line.setGravity(Gravity.NO_GRAVITY);
+                    metrics.addView(line, ui.margins(ui.matchW(), 0, 0, 0, 4));
+                }
+                addWeighted(line, cell);
+            }
         }
         addBlock(body, metrics);
 
-        LinearLayout controls = narrow ? ui.col() : ui.row();
+        controls = narrow ? ui.col() : ui.row();
         axis = action("Por distância", v -> {
             time = !time;
             renderTimeline();
@@ -137,12 +142,17 @@ public final class TripXrayScreen extends Screen {
         coverageLegend = ui.label("");
         body.addView(coverageLegend, ui.matchW());
 
-        LinearLayout exports = ui.row();
-        csv = action("Exportar CSV", v -> export(false));
-        json = action("Exportar JSON", v -> export(true));
-        addWeighted(exports, csv);
-        addWeighted(exports, json);
-        addBlock(body, exports);
+        csv = null;
+        json = null;
+        body.addView(ui.details("Exportar viagem (CSV ou JSON)", () -> {
+            LinearLayout exports = ui.row();
+            csv = action("Exportar CSV", v -> export(false));
+            json = action("Exportar JSON", v -> export(true));
+            addWeighted(exports, csv);
+            addWeighted(exports, json);
+            setExportEnabled(exportOn);
+            return exports;
+        }), ui.matchW());
         status = ui.body("");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         body.addView(status, ui.matchW());
@@ -169,7 +179,7 @@ public final class TripXrayScreen extends Screen {
         TextView button = ui.button(text, false, click);
         ui.scaleText(button, 15);
         button.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        button.setMinHeight(ui.dp(48));
+        button.setMinHeight(ui.dp(UiTokens.TOUCH_PRIMARY));
         button.setMinWidth(ui.dp(48));
         return button;
     }
@@ -196,11 +206,8 @@ public final class TripXrayScreen extends Screen {
     private void selectTab(int index) {
         if (tab == 2 && index != 2) tripAb.onHide();
         tab = index;
-        for (int i = 0; i < tabs.length; i++) {
-            pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
-            tabs[i].setSelected(i == index);
-            ui.setPrimary(tabs[i], i == index);
-        }
+        tabs.set(index);
+        for (int i = 0; i < pages.length; i++) pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
         if (index == 1) renderCalibration();
         if (index == 2) tripAb.onShow();
     }
@@ -279,6 +286,7 @@ public final class TripXrayScreen extends Screen {
         kpis[3].setText(duration(model == null ? null : model.tempoParadoMs));
         Double delta = model == null ? null : model.deltaSemanalPct;
         kpis[4].setText(delta == null ? "—" : String.format(PT_BR, "%+.1f%%", delta));
+        controls.setVisibility(hasSegments ? View.VISIBLE : View.GONE);
         axis.setEnabled(hasSegments);
         for (TextView chip : filters) chip.setEnabled(hasSegments);
         setExportEnabled(hasSegments);
@@ -374,6 +382,8 @@ public final class TripXrayScreen extends Screen {
     }
 
     private void setExportEnabled(boolean enabled) {
+        exportOn = enabled;
+        if (csv == null) return;   // botões só existem depois de abrir o bloco de exportação
         csv.setEnabled(enabled);
         json.setEnabled(enabled);
     }

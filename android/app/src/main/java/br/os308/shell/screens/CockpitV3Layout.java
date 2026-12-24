@@ -41,8 +41,8 @@ final class CockpitV3Layout {
     /** C32 (F18): letras da tela de dirigir — o teste DrivingLegibilityTest varra estas listas; manter em sincronia com
      *  os tamanhos usados abaixo. nota = rótulo/unidade/origem/legenda (>= UiTokens.DRIVE_FONT_NOTE); texto = leitura
      *  principal e números (>= UiTokens.DRIVE_FONT_TEXT). Se não couber, corta palavra e o detalhe fica a um toque. */
-    public static final int[] DRIVE_NOTE_SP = {14, 14, 14, 14, 14, 14, 14, 16};   // unidade da célula, tag da velocidade, " km", legenda da autonomia, "ECO · nesta viagem", origem ECO, origem da viagem, "km/h"
-    public static final int[] DRIVE_TEXT_SP = {17, 17, 22, 23, 32, 72};           // "Minha viagem", "Detalhes ›", autonomia/células L-duração-custo, manchete ECO, células km/L e km, velocidade
+    public static final int[] DRIVE_NOTE_SP = {14, 14, 14, 14, 14, 14, 14, 14, 16};   // unidade e rótulo da célula, tag da velocidade, " km", legenda da autonomia, "ECO · nesta viagem", origem ECO, origem da viagem, "km/h"
+    public static final int[] DRIVE_TEXT_SP = {17, 17, 22, 23, 32, 76};           // "Minha viagem", "Detalhes ›", autonomia/células L-duração-custo, manchete ECO, células km/L e km, velocidade
     private static final float W_LEFT = 0.27f, W_CENTER = 0.40f, W_RIGHT = 0.33f;
     private static final float H_SPEED = 0.57f, H_ECO = 0.43f, H_AA = 0.52f, H_TRIP = 0.48f;
     private static final String NONE = "—";
@@ -67,21 +67,28 @@ final class CockpitV3Layout {
     private final View tnValues;
     private boolean tnDim;
 
-    /** Valor + unidade na mesma linha. */
+    /** Rótulo curto (opcional) sobre valor + unidade na mesma linha. */
     static final class Cell {
         final LinearLayout box;
         final TextView v, u;
 
-        Cell(Ui ui, int valueSp, String unit, Palette p) {
-            box = ui.row();
-            box.setGravity(Gravity.BOTTOM);
+        Cell(Ui ui, String caption, int valueSp, String unit, Palette p) {
+            box = ui.col();
+            if (caption != null) {
+                TextView c = ui.text(caption, UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
+                c.setSingleLine(true);
+                box.addView(c);
+            }
+            LinearLayout line = ui.row();
+            line.setGravity(Gravity.BOTTOM);
             v = ui.text(NONE, valueSp, p.text, true);
             v.setSingleLine(true);
             u = ui.text(unit, UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
             u.setSingleLine(true);
             u.setPadding(ui.dp(4), 0, 0, ui.dp(2));
-            box.addView(v);
-            box.addView(u);
+            line.addView(v);
+            line.addView(u);
+            box.addView(line);
         }
     }
 
@@ -102,7 +109,7 @@ final class CockpitV3Layout {
         gauge.addView(arc, Ui.fill());
         LinearLayout num = ui.col();
         num.setGravity(Gravity.CENTER_HORIZONTAL);
-        speedNum = ui.text(NONE, 72, p.text, true);
+        speedNum = ui.text(NONE, 76, p.text, true);
         speedNum.setSingleLine(true);
         // WRAP_CONTENT explícito: com o default MATCH_PARENT o setText não pede relayout e "23" cortava na largura do "3" (campo vc43)
         num.addView(speedNum, ui.wrap());
@@ -111,11 +118,12 @@ final class CockpitV3Layout {
         speedTag.setGravity(Gravity.CENTER_HORIZONTAL);
         speedTag.setSingleLine(true);
         speedTag.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        num.addView(speedTag, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        num.addView(speedTag, ui.margins(new LinearLayout.LayoutParams(ui.dp(130), LinearLayout.LayoutParams.WRAP_CONTENT), 0, 2, 0, 0));   // largura fixa entre as pontas do arco: "sem dado" não encolhe junto com o traço
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ui.dp(170), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         np.topMargin = ui.dp(-6);
         gauge.addView(num, np);
         speed.addView(gauge, Ui.vweight(1f));
+        speed.addView(ui.divider());   // separa o número protagonista da linha secundária
         // autonomia retida (vc42): continua visível como linha secundária do bloco de velocidade
         LinearLayout rr = ui.row();
         rr.setMinimumHeight(ui.dp(34));
@@ -182,25 +190,23 @@ final class CockpitV3Layout {
         trip.setOnClickListener(v -> nav.tripCost());
         TextView th0 = ui.text("Minha viagem", UiTokens.DRIVE_FONT_TEXT, p.text, true);
         th0.setSingleLine(true);
-        trip.addView(th0, ui.matchW());
+        TextView more = ui.text("Detalhes ›", UiTokens.DRIVE_FONT_TEXT, p.accent, true);
+        more.setSingleLine(true);
+        LinearLayout titleRow = ui.row();
+        titleRow.addView(th0, Ui.weight(1f));
+        titleRow.addView(more, ui.wrap());
+        trip.addView(titleRow, ui.matchW());
         LinearLayout vals = ui.col();
         vals.setGravity(Gravity.CENTER_VERTICAL);
         tnValues = vals;
-        tnKmpl = new Cell(ui, 32, " km/L", p);
-        tnKm = new Cell(ui, 32, " km", p);
-        tnLiters = new Cell(ui, 22, " L", p);
-        tnDur = new Cell(ui, 22, "", p);
-        tnCost = new Cell(ui, 22, "", p);
+        tnKmpl = new Cell(ui, "Consumo", 32, " km/L", p);
+        tnKm = new Cell(ui, "Distância", 32, " km", p);
+        tnLiters = new Cell(ui, "Combustível", 22, " L", p);
+        tnDur = new Cell(ui, "Duração", 22, "", p);
+        tnCost = new Cell(ui, null, 22, "", p);   // só com preço configurado; o "R$" já diz o que é
         vals.addView(row2(tnKmpl.box, tnKm.box), ui.matchW());
         vals.addView(row2(tnLiters.box, tnDur.box), ui.margins(ui.matchW(), 0, 4, 0, 0));
-        TextView more = ui.text("Detalhes ›", UiTokens.DRIVE_FONT_TEXT, p.accent, true);
-        more.setGravity(Gravity.END);
-        more.setSingleLine(true);
-        LinearLayout r3 = ui.row();
-        r3.addView(tnCost.box, Ui.weight(1f));
-        r3.addView(more, ui.wrap());
-        r3.setMinimumHeight(ui.dp(32));
-        vals.addView(r3, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        vals.addView(tnCost.box, ui.margins(ui.matchW(), 0, 4, 0, 0));
         trip.addView(vals, ui.margins(ui.vweight(1f), 0, 4, 0, 0));
         tnSource = ui.text("", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);   // C32: origem resumida; o detalhe fica a um toque (o cartão abre a viagem)
         tnSource.setSingleLine(true);
@@ -235,6 +241,7 @@ final class CockpitV3Layout {
         Ui.setTextIfChanged(tnLiters.v, m.litersEstimated && !NONE.equals(m.liters) ? "~" + m.liters : m.liters);
         Ui.setTextIfChanged(tnDur.v, m.duration);
         boolean hasCost = m.cost != null;
+        setVisible(tnCost.box, hasCost);
         Ui.setTextIfChanged(tnCost.v, hasCost ? m.cost : "");
         Ui.setTextIfChanged(tnCost.u, hasCost && m.costPartial ? " (parcial)" : "");
         String src;

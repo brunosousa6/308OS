@@ -53,7 +53,11 @@ import br.os308.shell.widget.VehicleInteractiveView;
  */
 public final class TripScreen extends Screen {
     private TextView speed, rpm, subtitle, inst, avg, range, trip, coolant, battery, avgSpeed, odo, source, health, events;
-    private TextView lights, engine, simChip, alertsNow, alertsHist;
+    private TextView simChip, alertsNow, alertsHist;
+    private Ui.DataRow rpmRow, coolantRow;
+    private LinearLayout lightsBox;
+    private final List<Ui.DataRow> lightViews = new ArrayList<>();
+    private TextView noData, notPublished, detailText;
     private VehicleInteractiveView car;
     private ProgressBar fuelBar;
     private TextView fuelTxt, fuelLbl;
@@ -93,7 +97,7 @@ public final class TripScreen extends Screen {
         box.addView(r);
         if (caption) {
             TextView cap = ui.label("");
-            cap.setTextSize(UiTokens.FONT_NOTE);   // C10: 11 -> 12 sp
+            cap.setTextSize(UiTokens.DRIVE_FONT_NOTE);
             cap.setMaxLines(3);   // origem + estado vêm primeiro; o grau (provável/não verificado) cabe sem cortar
             cap.setEllipsize(android.text.TextUtils.TruncateAt.END);
             box.addView(cap);
@@ -151,10 +155,10 @@ public final class TripScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             tabs[i] = ui.button(names[i], false, v -> selectTab(idx));
-            tabs[i].setMinHeight(ui.dp(48));
+            tabs[i].setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
             tabRow.addView(tabs[i], ui.margins(Ui.weight(1), 0, 0, i < 2 ? 8 : 0, 0));
         }
-        data.addView(tabRow, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(50)));
+        data.addView(tabRow, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(UiTokens.DRIVE_TOUCH)));
         FrameLayout body = new FrameLayout(ui.ctx());
         panels[0] = vehiclePanel();
         panels[1] = tripPanel();
@@ -162,7 +166,7 @@ public final class TripScreen extends Screen {
         for (View p : panels) body.addView(p, Ui.fill());
         data.addView(body, ui.margins(Ui.vweight(1), 0, 10, 0, 0));
         source = ui.label("");
-        source.setTextSize(13);
+        source.setTextSize(UiTokens.DRIVE_FONT_NOTE);
         data.addView(source, ui.margins(ui.matchW(), 0, 6, 0, 0));
         root.addView(data, Ui.weight(1.18f));
         selectTab(0);
@@ -186,49 +190,59 @@ public final class TripScreen extends Screen {
             int i = o.ordinal();
             if (i % 2 == 0) {
                 line = ui.row();
-                openGrid.addView(line, ui.margins(new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(58)), 0, 0, 0, 6));
+                line.setGravity(Gravity.NO_GRAVITY);
+                openGrid.addView(line, ui.margins(ui.matchW(), 0, 0, 0, 6));
             }
-            LinearLayout cell = ui.col();
-            cell.setGravity(Gravity.CENTER_VERTICAL);
-            cell.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-            TextView nm = ui.text(o.label, 13, ui.p.textDim, false);
-            nm.setSingleLine(true);
-            cell.addView(nm);
-            openTxt[i] = ui.text("—", 17, ui.p.textDim, true);
-            openTxt[i].setSingleLine(true);
-            cell.addView(openTxt[i]);
-            openBox[i] = cell;
-            cell.setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), 14));
-            line.addView(cell, ui.margins(Ui.weight(1), i % 2 == 0 ? 0 : 6, 0, 0, 0));
+            Ui.DataRow row = ui.dataRow(o.label);
+            row.view.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
+            row.view.setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), 14));
+            row.value.setTextSize(UiTokens.DRIVE_FONT_TEXT);
+            row.note.setTextSize(UiTokens.DRIVE_FONT_NOTE);
+            openTxt[i] = row.value;
+            openNote[i] = row.note;
+            openBox[i] = row.view;
+            line.addView(row.view, ui.margins(new LinearLayout.LayoutParams(0, ViewGroupLP.MATCH, 1), i % 2 == 0 ? 0 : 6, 0, 0, 0));
         }
-        body.addView(ui.title("Luzes e ré"));
-        lights = ui.text("—", 18, ui.p.text, false);
-        body.addView(lights, ui.margins(ui.matchW(), 0, 4, 0, 8));
-        body.addView(ui.title("Motor"));
-        engine = ui.text("—", 16, ui.p.text, false);
-        body.addView(engine, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        body.addView(ui.section("Luzes e ré"), ui.margins(ui.matchW(), 0, 4, 0, 4));
+        lightsBox = ui.col();
+        lightViews.clear();
+        body.addView(lightsBox, ui.matchW());
+        noData = ui.text("", UiTokens.DRIVE_FONT_TEXT, ui.p.textDim, false);
+        body.addView(noData, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        notPublished = ui.text("", UiTokens.DRIVE_FONT_NOTE, ui.p.textDim, false);
+        body.addView(notPublished, ui.margins(ui.matchW(), 0, 4, 0, 8));
+        body.addView(ui.section("Motor"), ui.margins(ui.matchW(), 0, 4, 0, 4));
+        rpmRow = engineRow(body, "Rotação");
+        coolantRow = engineRow(body, "Líquido");
         health = ui.text("", 14, ui.p.warn, true);
         health.setVisibility(View.GONE);
         body.addView(health, ui.margins(ui.matchW(), 0, 2, 0, 0));
         events = ui.label("");
-        events.setTextSize(13);
+        events.setTextSize(UiTokens.DRIVE_FONT_NOTE);
         events.setVisibility(View.GONE);
         body.addView(events, ui.margins(ui.matchW(), 0, 2, 0, 0));
+        detailText = null;
+        body.addView(ui.details("Origem e confiança", () -> {
+            detailText = ui.label("");
+            detailText.setTextSize(UiTokens.DRIVE_FONT_NOTE);
+            if (lastShown != null) detailText.setText(originDetails(lastShown));
+            return detailText;
+        }), ui.matchW());
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(body);
         p.addView(sv, ui.margins(Ui.vweight(1), 0, 0, 0, 6));
         LinearLayout actions = ui.row();
         TextView b1 = ui.button("Estacionamento", false, v -> host.show("parking"));
         TextView b2 = ui.button("Diagnóstico", false, v -> host.show("diag"));
-        b1.setMinHeight(ui.dp(52));
-        b2.setMinHeight(ui.dp(52));
+        b1.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        b2.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
         for (TextView b : new TextView[] {b1, b2}) {
-            b.setTextSize(15);
+            b.setTextSize(UiTokens.DRIVE_FONT_TEXT);
             b.setPadding(ui.dp(6), ui.dp(10), ui.dp(6), ui.dp(10));
         }
         actions.addView(b1, Ui.weight(1));
         actions.addView(b2, ui.margins(Ui.weight(1), 10, 0, 0, 0));
-        p.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(52)));
+        p.addView(actions, new LinearLayout.LayoutParams(ViewGroupLP.MATCH, ui.dp(UiTokens.DRIVE_TOUCH)));
         return p;
     }
 
@@ -263,20 +277,22 @@ public final class TripScreen extends Screen {
         fuelTxt = ui.text("  " + br.os308.shell.vehicle.SignalPresentation.TANK_NONE, 20, ui.p.text, true);
         fuelRow.addView(fuelTxt);
         data.addView(fuelRow, ui.margins(ui.matchW(), 0, 4, 0, 8));
-        View fill = new View(ui.ctx());
-        data.addView(fill, Ui.vweight(1));
         TextView b1 = ui.button("Zerar viagem", false, v -> {
             VehicleApi.get().resetTrip();                          // provider simulado
             BoardFeed.get().resetTrip();              // viagem local (estimada), exibida nesta aba
         });
-        b1.setMinHeight(ui.dp(52));
+        b1.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
         LinearLayout actions = ui.row();
         actions.addView(b1, Ui.weight(1));
         TextView xray = ui.button("Raio-X", true, v -> chooseXrayTrip());
-        xray.setMinHeight(ui.dp(52));
+        xray.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
         actions.addView(xray, ui.margins(Ui.weight(1), 8, 0, 0, 0));
-        data.addView(actions, ui.matchW());
-        return data;
+        LinearLayout panel = ui.col();
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(data);
+        panel.addView(sv, ui.margins(Ui.vweight(1), 0, 0, 0, 6));
+        panel.addView(actions, ui.matchW());
+        return panel;
     }
 
     /** Raio-X: escolhe a viagem no painel próprio (C35); a lista carrega em fundo e só entra se ele seguir aberto. */
@@ -356,13 +372,13 @@ public final class TripScreen extends Screen {
         tab = i;
         for (int k = 0; k < 3; k++) {
             panels[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
-            tabs[k].setBackground(ui.round(k == i ? ui.p.accent : ui.p.surface2, 14));
-            tabs[k].setTextColor(k == i ? ui.p.accentText : ui.p.text);
+            ui.setPrimary(tabs[k], k == i);
         }
         if (lastShown != null) onVehicle(lastShown);
     }
 
     private final TextView[] openTxt = new TextView[Opening.values().length];
+    private final TextView[] openNote = new TextView[Opening.values().length];
     private TextView openNone;
     private LinearLayout openGrid;
     private final View[] openBox = new View[Opening.values().length];
@@ -393,13 +409,12 @@ public final class TripScreen extends Screen {
     @Override
     public void onHide() { if (xrayAsk != null) xrayAsk.dismiss(); }   // C35: o painel nunca sobrevive à tela
 
-    private static String statusText(VehicleBodyState b, Opening o) {
-        Status st = b.effective(o);
-        if (st == Status.OPEN) return "ABERTA";
-        if (st == Status.CLOSED) return "fechada";
-        VehicleBodyState.Quality q = b.quality(o);
-        return q == VehicleBodyState.Quality.STALE ? "desconhecida (desatualizado)"
-                : q == VehicleBodyState.Quality.UNAVAILABLE ? "desconhecida (indisponível)" : "desconhecida (sem dado)";
+    private Ui.DataRow engineRow(LinearLayout parent, String name) {
+        Ui.DataRow r = ui.dataRow(name);
+        r.note.setTextSize(UiTokens.DRIVE_FONT_NOTE);
+        r.note.setVisibility(View.VISIBLE);
+        parent.addView(r.view, ui.matchW());
+        return r;
     }
 
     /** Valor só de leitura AO VIVO (vencida/sem fonte = null, que a tela mostra como "—"). */
@@ -407,29 +422,66 @@ public final class TripScreen extends Screen {
         return r.state == BoardModel.State.LIVE && r.value != null ? Float.valueOf(r.value.floatValue()) : null;
     }
 
-    /** "1850 rpm · OBD-II • ao vivo" / "— · sem fonte": valor e origem/idade da MESMA leitura (nunca inventa). */
-    private static String readingText(BoardModel.Reading r, int dec) {
+    private void bindEngine(Ui.DataRow row, BoardModel.Reading r) {
         Float v = liveF(r);
-        return (v == null ? "—" : Ui.fmt(v, dec) + " " + r.metric.unit) + " · " + r.label();
+        Ui.setTextIfChanged(row.value, v == null ? "—" : Ui.fmt(v, 0) + " " + r.metric.unit);
+        row.value.setTextColor(v == null ? ui.p.textDim : ui.p.text);
+        Ui.setTextIfChanged(row.note, r.label());   // origem e idade da MESMA leitura
     }
 
-    /** "1850 rpm · válido" / "— · desatualizado": valor só com dado atual, qualidade sempre explícita (nunca inventa). */
-    private static String engineValue(VehicleSnapshot s, String id, Float v, int dec, String unit) {
-        return (v == null ? "—" : Ui.fmt(v, dec) + " " + unit) + " · " + DataHealth.qualityOf(s, id, v != null);
-    }
-
-    /** Luzes, ré, freio e aviso de portas, cada uma com valor e confiança (confirmado/provável/não verificado/indisponível). */
-    private static String lightsWithConfidence(VehicleSnapshot s, VehicleBodyState b) {
-        StringBuilder sb = new StringBuilder();
-        for (BodyInfo.Row r : BodyInfo.lightRows(s, b)) {
-            if (sb.length() > 0) sb.append('\n');
-            sb.append(r.label).append(": ").append(r.value);
-            if (!r.note.isEmpty()) sb.append("  (").append(r.note).append(')');
+    /**
+     * Só o que tem valor vira linha; o resto é dito uma vez. A ressalva de confiança fica na linha (a origem técnica, em
+     * "Origem e confiança"). Desconhecido nunca vira "apagada"/"inativa".
+     */
+    private void bindLights(List<BodyInfo.Row> rows) {
+        StringBuilder none = new StringBuilder(), never = new StringBuilder();
+        int used = 0;
+        for (BodyInfo.Row r : rows) {
+            if (r.value.startsWith("indispon")) { join(never, r.label); continue; }
+            if (r.value.startsWith("desconhecid")) { join(none, r.label); continue; }
+            if (used == lightViews.size()) {
+                Ui.DataRow d = ui.dataRow("");
+                d.note.setTextSize(UiTokens.DRIVE_FONT_NOTE);
+                d.value.setMaxWidth(ui.dp(220));
+                lightViews.add(d);
+                lightsBox.addView(d.view, ui.matchW());
+            }
+            Ui.DataRow d = lightViews.get(used++);
+            d.view.setVisibility(View.VISIBLE);
+            Ui.setTextIfChanged(d.name, r.label);
+            Ui.setTextIfChanged(d.value, r.value);
+            boolean technical = r.note.isEmpty() || r.note.startsWith("origem ");
+            Ui.setTextIfChanged(d.note, technical ? "" : r.note);
+            d.note.setVisibility(technical ? View.GONE : View.VISIBLE);
         }
+        for (int i = used; i < lightViews.size(); i++) lightViews.get(i).view.setVisibility(View.GONE);
+        Ui.setTextIfChanged(noData, none.length() == 0 ? "" : "Sem dado: " + none);
+        noData.setVisibility(none.length() == 0 ? View.GONE : View.VISIBLE);
+        Ui.setTextIfChanged(notPublished, never.length() == 0 ? "" : "Indisponível na central: " + never);
+        notPublished.setVisibility(never.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private static void join(StringBuilder sb, String label) {
+        if (sb.length() > 0) sb.append(", ");
+        sb.append(label);
+    }
+
+    /** Lista técnica completa (só quando aberta): valor, confiança e origem de cada item. */
+    private static String originDetails(VehicleSnapshot s) {
+        VehicleSnapshot bs = VehicleApi.get().bodyOr(s);
+        VehicleBodyState b = VehicleBodyState.fromSnapshot(bs);
+        StringBuilder sb = new StringBuilder("Fonte ativa: ").append(s.source).append(s.simulated ? " (SIMULADO)" : "");
+        for (Opening o : Opening.values()) detail(sb, BodyInfo.openingRow(bs, b, o));
+        for (BodyInfo.Row r : BodyInfo.lightRows(bs, b)) detail(sb, r);
+        String h = DataHealth.describe(bs);
+        if (!h.isEmpty()) sb.append('\n').append(h);
         return sb.toString();
     }
 
-    private static String on(VehicleBodyState.OnOff v) { return v == VehicleBodyState.OnOff.ON ? "ligado" : v == VehicleBodyState.OnOff.OFF ? "apagado" : "desconhecido"; }
+    private static void detail(StringBuilder sb, BodyInfo.Row r) {
+        sb.append('\n').append(r.label).append(": ").append(r.value);
+        if (!r.note.isEmpty()) sb.append("  (").append(r.note).append(')');
+    }
 
     @Override
     public void onVehicle(VehicleSnapshot s) {
@@ -456,16 +508,33 @@ public final class TripScreen extends Screen {
             openGrid.setVisibility(anyKnown ? View.VISIBLE : View.GONE);
             for (Opening o : Opening.values()) {
                 Status st = b.effective(o);
+                int k = o.ordinal();
                 int col = st == Status.OPEN ? ui.p.warn : st == Status.CLOSED ? ui.p.ok : ui.p.textDim;
-                Ui.setTextIfChanged(openTxt[o.ordinal()], BodyInfo.openingText(b, o));   // capô: "não monitorado" (a central não o fornece)
-                openTxt[o.ordinal()].setTextColor(col);
-                ((android.graphics.drawable.GradientDrawable) openBox[o.ordinal()].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
+                String text = BodyInfo.openingText(b, o), why = "";   // capô: "não monitorado" (a central não o fornece)
+                if (text.startsWith("desconhecid")) {
+                    why = text.contains("desatualizado") ? "desatualizado" : text.contains("indisponível") ? "indisponível" : "";
+                    text = why.isEmpty() ? "sem dado" : "—";
+                }
+                Ui.setTextIfChanged(openTxt[k], text);
+                openTxt[k].setTextColor(col);
+                Ui.setTextIfChanged(openNote[k], why);
+                openNote[k].setVisibility(why.isEmpty() ? View.GONE : View.VISIBLE);
+                ((android.graphics.drawable.GradientDrawable) openBox[k].getBackground()).setColor(Palette.withAlpha(st == Status.OPEN ? ui.p.warn : ui.p.text, st == Status.OPEN ? 60 : 18));
             }
-            Ui.setTextIfChanged(lights, lightsWithConfidence(bs, b));
-            Ui.setTextIfChanged(engine, "Rotação: " + readingText(fused.reading(BoardModel.Metric.RPM), 0) + "\nLíquido: " + readingText(fused.reading(BoardModel.Metric.COOLANT), 0)
-                    + " · fonte ativa " + s.source + (s.simulated ? " (SIMULADO)" : ""));
-            String h = ObdPause.apply(DataHealth.describe(bs), s);   // OBD pausado por chamada não é erro
+            bindLights(BodyInfo.lightRows(bs, b));
+            bindEngine(rpmRow, fused.reading(BoardModel.Metric.RPM));
+            bindEngine(coolantRow, fused.reading(BoardModel.Metric.COOLANT));
+            if (detailText != null) Ui.setTextIfChanged(detailText, originDetails(s));
+            // "sem dado"/"indisponível" já foram ditos acima (a lista por sinal fica em "Origem e confiança"); aqui só o que é novo
+            StringBuilder news = new StringBuilder();
+            for (String l : ObdPause.apply(DataHealth.describe(bs), s).split("\n")) {
+                if (l.startsWith("SEM DAD") || l.startsWith("INDISPON") || l.isEmpty()) continue;
+                if (news.length() > 0) news.append('\n');
+                news.append(l);
+            }
+            String h = news.toString();
             Ui.setTextIfChanged(health, h);
+            health.setTextColor(h.startsWith("DESATUALIZADO") ? ui.p.warn : ui.p.textDim);
             health.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
             boolean twin = VehicleApi.get().active() instanceof TwinReplayProvider;
             Ui.setTextIfChanged(events, twin ? ((TwinReplayProvider) VehicleApi.get().active()).eventsLine() : "");

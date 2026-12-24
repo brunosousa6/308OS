@@ -9,6 +9,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import br.os308.shell.MainActivity;
+import br.os308.shell.core.Palette;
 import br.os308.shell.core.Greeting;
 import br.os308.shell.core.Profiles;
 import br.os308.shell.core.Screen;
@@ -65,7 +66,7 @@ public final class ProfilesScreen extends Screen {
 
         LinearLayout right = ui.card();
         right.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        right.addView(ui.title("Perfil ativo"), ui.matchW());
+        right.addView(ui.section("Perfil ativo"), ui.matchW());
         LinearLayout nameRow = ui.row();
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
         editName = field("Nome");
@@ -75,11 +76,11 @@ public final class ProfilesScreen extends Screen {
             say("Nome salvo.");
             refresh();
         }), ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(56)), 8, 0, 0, 0));
-        right.addView(nameRow, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        right.addView(nameRow, ui.margins(ui.matchW(), 0, 10, 0, 0));
 
-        right.addView(ui.text("Celular", 18, ui.p.text, true), ui.margins(ui.matchW(), 0, 14, 0, 0));
+        right.addView(ui.section("Celular"), ui.margins(ui.matchW(), 0, 14, 0, 0));
         phoneStatus = ui.label("");
-        right.addView(phoneStatus, ui.margins(ui.matchW(), 0, 2, 0, 6));
+        right.addView(phoneStatus, ui.margins(ui.matchW(), 0, 6, 0, 6));
         LinearLayout phoneRow = ui.row();
         phoneRow.addView(ui.button("Vincular celular conectado", false, v -> linkConnected()), ui.margins(Ui.weight(1), 0, 0, 4, 0));
         phoneRow.addView(ui.button("Desvincular", false, v -> {
@@ -96,6 +97,9 @@ public final class ProfilesScreen extends Screen {
         msg = ui.text("", 14, ui.p.accent, true);
         right.addView(msg, ui.matchW());
         TextView del = ui.button("Apagar este perfil (segure)", false, v -> say("Segure o botão para apagar o perfil."));
+        del.setBackground(ui.round(Palette.withAlpha(ui.p.text, 0x0A), 8));   // menos peso que as demais ações
+        del.setTextColor(ui.p.textDim);
+        ui.scaleText(del, 15);
         del.setOnLongClickListener(v -> {
             if (profiles().delete(profiles().active().id)) { say("Perfil apagado."); afterSwitch(); }
             else say("O último perfil não pode ser apagado.");
@@ -107,13 +111,8 @@ public final class ProfilesScreen extends Screen {
     }
 
     private EditText field(String hint) {
-        EditText e = new EditText(ui.ctx());
-        e.setHint(hint);
-        e.setSingleLine(true);
+        EditText e = ui.field(hint);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        e.setTextColor(ui.p.text);
-        e.setHintTextColor(ui.p.textDim);
-        e.setTextSize(18);
         return e;
     }
 

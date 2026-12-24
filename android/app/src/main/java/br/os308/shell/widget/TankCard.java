@@ -25,7 +25,7 @@ public final class TankCard {
     public TankCard(Ui ui) {
         this.ui = ui;
         view = ui.card();
-        view.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        view.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         view.addView(ui.label("Tanque"), ui.matchW());
         LinearLayout row = ui.row();
         row.setGravity(Gravity.BOTTOM);
@@ -51,7 +51,7 @@ public final class TankCard {
         if (l == null) {
             Ui.setTextIfChanged(valueTv, "—");
             valueTv.setTextColor(ui.p.textDim);
-            Ui.setTextIfChanged(originTv, "sem tanque cheio conhecido · registre um abastecimento completo em Ajustes");
+            Ui.setTextIfChanged(originTv, "sem tanque cheio conhecido · registre em Ajustes");
             originTv.setTextColor(ui.p.textDim);
             return;
         }

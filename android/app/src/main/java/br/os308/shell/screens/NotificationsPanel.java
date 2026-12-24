@@ -18,6 +18,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.media.MediaHub;
 import br.os308.shell.media.NotificationService;
 import br.os308.shell.vehicle.AlertHistory;
+import br.os308.shell.widget.Icon;
 
 /** Central de notificações (painel lateral). Lista simples; toque abre o app de origem. */
 public final class NotificationsPanel extends Screen implements NotificationService.Listener {
@@ -44,17 +45,17 @@ public final class NotificationsPanel extends Screen implements NotificationServ
     /** Histórico de alertas do veículo (origem e horário; uma entrada por evento, sem duplicação). */
     private void renderVehicleAlerts() {
         List<AlertHistory.Entry> es = AlertHistory.get().entries();
-        list.addView(ui.title("Alertas do veículo"));
+        list.addView(ui.section("Alertas do veículo"));
         if (es.isEmpty()) {
-            list.addView(ui.label("Nenhum alerta de abertura nesta sessão"), ui.margins(ui.matchW(), 0, 4, 0, 12));
+            list.addView(ui.label("Nenhum alerta de abertura nesta sessão"), ui.margins(ui.matchW(), 0, 8, 0, 16));
             return;
         }
         SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
         for (AlertHistory.Entry e : es) {
             LinearLayout c = ui.card();
             c.addView(ui.label(f.format(new Date(e.whenMs)) + " · " + e.source + (e.simulated ? " · SIMULADO" : "")));
-            c.addView(ui.text(e.text, 17, ui.p.warn, true));
-            list.addView(c, ui.margins(ui.matchW(), 0, 6, 0, 0));
+            c.addView(ui.text(e.text, 17, ui.p.warn, true), ui.margins(ui.matchW(), 0, 4, 0, 0));
+            list.addView(c, ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
         list.addView(ui.button("Limpar histórico", false, v -> { AlertHistory.get().clear(); render(); }), ui.margins(ui.matchW(), 0, 10, 0, 14));
     }
@@ -63,6 +64,7 @@ public final class NotificationsPanel extends Screen implements NotificationServ
         list.removeAllViews();
         lastCollapsed = NotificationPolicy.collapsed(host.driveActive(), host.prefs().driveHideNotif());
         renderVehicleAlerts();
+        list.addView(ui.section("Apps"), ui.margins(ui.matchW(), 0, 0, 0, 8));
         if (MediaHub.get(host).notificationState() == br.os308.shell.media.NotificationAccess.State.GRANTED_WAITING) {
             MediaHub.get(host).rebindListener();
             list.addView(ui.body("Acesso concedido. Conectando ao serviço de notificações…"));
@@ -78,7 +80,7 @@ public final class NotificationsPanel extends Screen implements NotificationServ
         }
         List<NotificationService.Item> items = NotificationService.items();
         if (items.isEmpty()) {
-            list.addView(ui.label("Nenhuma notificação"));
+            list.addView(ui.empty(Icon.Kind.BELL, "Nenhuma notificação", "Os avisos dos apps aparecem aqui."), ui.matchW());
             return;
         }
         if (lastCollapsed) {   // modo condução: só resumo por app, sem texto nem abrir apps; volta com o veículo parado
@@ -94,7 +96,7 @@ public final class NotificationsPanel extends Screen implements NotificationServ
         for (NotificationService.Item it : items) {
             LinearLayout c = ui.card();
             c.addView(ui.label(f.format(new Date(it.when)) + " · " + it.pkg));
-            c.addView(ui.text(NotificationPolicy.shortTitle(it.title), 17, ui.p.text, true));
+            c.addView(ui.text(NotificationPolicy.shortTitle(it.title), 17, ui.p.text, true), ui.margins(ui.matchW(), 0, 4, 0, 0));
             if (!it.text.isEmpty()) c.addView(ui.body(it.text));
             c.setClickable(true);
             c.setOnClickListener(v -> { host.closePanel(); Apps.launch(host, it.pkg); });

@@ -38,43 +38,54 @@ public final class CommandStatusScreen extends Screen {
     @Override public String title() { return "Comandos (simulado)"; }
 
     private TextView section(LinearLayout to, String name, int size) {
-        TextView t = ui.title(name);
-        t.setTextSize(20);
-        to.addView(t);
+        to.addView(ui.section(name), ui.margins(ui.matchW(), 0, 8, 0, 0));
         TextView body = ui.label("");
         body.setTextSize(size);
-        to.addView(body, ui.margins(ui.matchW(), 0, 6, 0, 16));
+        to.addView(body, ui.margins(ui.matchW(), 0, 6, 0, 8));
         return body;
-    }
-
-    private static View column(LinearLayout content, Ui ui) {
-        ScrollView sv = new ScrollView(ui.ctx());
-        sv.addView(content);
-        return br.os308.shell.widget.ScrollHint.wrap(ui, sv);   // texto técnico longo: barra + degradê + "mais" enquanto houver conteúdo abaixo
     }
 
     @Override
     protected View build() {
-        LinearLayout root = ui.row();
-        root.setGravity(Gravity.NO_GRAVITY);
-        LinearLayout left = ui.card();
-        TextView banner = ui.chip("SIMULADO: nada é transmitido ao carro", ui.p.bg, ui.p.warn);
-        left.addView(banner, ui.margins(ui.matchW(), 0, 0, 0, 12));
-        mode = section(left, "Modo", 16);
+        LinearLayout card = ui.card();
+        LinearLayout p = ui.col();
+        LinearLayout banner = ui.row();
+        banner.addView(ui.simPill());
+        banner.addView(ui.body("Nada é transmitido ao carro."), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        p.addView(banner, ui.matchW());
+        LinearLayout cols = ui.row();
+        cols.setGravity(Gravity.NO_GRAVITY);
+        cols.setBaselineAligned(false);
+        LinearLayout left = ui.col(), right = ui.col();
         factsView = section(left, "Estado do carro (só leitura)", 16);
-        left.addView(ui.button("Simular consulta (trio)", true, new View.OnClickListener() {
+        right.addView(ui.button("Simular consulta (trio)", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 commands.simulateTrio();
                 refresh();
             }
-        }), ui.margins(ui.matchW(), 0, 0, 0, 10));
-        result = section(left, "Última simulação", 16);
-        root.addView(column(left, ui), ui.margins(Ui.weight(1), 0, 0, 12, 0));
-        LinearLayout right = ui.card();
-        catalogView = section(right, "Catálogo fechado", 15);
-        root.addView(column(right, ui), Ui.weight(1));
+        }), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        result = section(right, "Última simulação", 16);
+        cols.addView(left, ui.margins(Ui.weight(1), 0, 0, 12, 0));
+        cols.addView(right, ui.margins(Ui.weight(1), 12, 0, 0, 0));
+        p.addView(cols, ui.matchW());
+        p.addView(ui.details("Modo de execução", () -> {
+            LinearLayout box = ui.col();
+            mode = section(box, "Modo", 16);
+            refresh();
+            return box;
+        }), ui.matchW());
+        p.addView(ui.details("Catálogo fechado (técnico)", () -> {
+            LinearLayout box = ui.col();
+            catalogView = section(box, "Catálogo fechado", 15);
+            refresh();
+            return box;
+        }), ui.matchW());
+        ScrollView sv = new ScrollView(ui.ctx());
+        sv.addView(p);
+        // texto técnico longo: barra + degradê + "mais" enquanto houver conteúdo abaixo
+        card.addView(br.os308.shell.widget.ScrollHint.wrap(ui, sv), Ui.vweight(1));
         refresh();
-        return root;
+        return card;
     }
 
     @Override public void onShow() { refresh(); }
@@ -85,11 +96,11 @@ public final class CommandStatusScreen extends Screen {
     }
 
     private void refresh() {
-        if (mode == null) return;
-        set(mode, modeText());
+        if (result == null) return;
         set(factsView, factsText());
         set(result, resultText());
-        set(catalogView, catalogText());
+        if (mode != null) set(mode, modeText());
+        if (catalogView != null) set(catalogView, catalogText());
     }
 
     private String modeText() {

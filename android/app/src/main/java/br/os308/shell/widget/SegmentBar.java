@@ -29,10 +29,10 @@ public final class SegmentBar extends FrameLayout {
     public SegmentBar(Context c, Ui ui) {
         super(c);
         this.ui = ui;
-        setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), 18));
+        setBackground(ui.round(Palette.withAlpha(ui.p.text, 18), ui.p.radiusDp));
         setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
         pill = new View(c);
-        pill.setBackground(ui.round(Palette.withAlpha(ui.p.glow, 90), 15));
+        pill.setBackground(ui.round(Palette.withAlpha(ui.p.glow, 90), Math.max(8, ui.p.radiusDp - 3)));
         addView(pill, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
         row = ui.row();
         addView(row, Ui.fill());
@@ -56,7 +56,9 @@ public final class SegmentBar extends FrameLayout {
         return "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
                 || "bordoraw".equals(key) || "rom".equals(key) || "parking".equals(key)
                 || "calib".equals(key) || "blackbox".equals(key)
-                || "perf".equals(key) || "kit".equals(key);   // C06: calibração e caixa-preta ficam no grupo Mais
+                || "perf".equals(key) || "kit".equals(key)
+                || "elechealth".equals(key) || "enginehealth".equals(key) || "brakes".equals(key) || "climate".equals(key)
+                || "tyres".equals(key) || "wheelctl".equals(key) || "tripxray".equals(key);   // sem as abas, estas telas não tinham saída   // C06: calibração e caixa-preta ficam no grupo Mais
     }
 
     /** Mostra o grupo da tela `key`; devolve false (e some) se ela não tem abas. */

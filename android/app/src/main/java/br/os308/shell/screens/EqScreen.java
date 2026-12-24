@@ -241,6 +241,8 @@ public final class EqScreen extends Screen implements StudioHost {
         lower.setGravity(Gravity.NO_GRAVITY);
         ScrollView refScroll = new ScrollView(ui.ctx());
         LinearLayout leftCol = ui.col();
+        // a cadeia técnica de áudio (PT2313 etc.) fica recolhida aqui, fora da página principal
+        leftCol.addView(ui.details("Cadeia técnica de áudio", () -> pane.buildChain()), ui.margins(ui.matchW(), 0, 0, 0, 8));
         leftCol.addView(buildMineCard(), ui.margins(ui.matchW(), 0, 0, 0, 8));
         leftCol.addView(buildReferenceCard());
         refScroll.addView(leftCol);
@@ -328,7 +330,7 @@ public final class EqScreen extends Screen implements StudioHost {
         c.addView(ui.text(NativeAudioStateRepository.PROFILE_NAME, 19, ui.p.text, true), ui.matchW());
         mineHead = ui.text("Lendo o som da central…", 14, ui.p.textDim, false);
         c.addView(mineHead, ui.margins(ui.matchW(), 0, 2, 0, 0));
-        mineNote = ui.text(NOTE_OFF, 14, ui.p.warn, false);
+        mineNote = ui.text(NOTE_OFF, 14, ui.p.textDim, false);
         c.addView(mineNote, ui.margins(ui.matchW(), 0, 3, 0, 6));
         NativeAudioStateRepository.Control[] ctl = NativeAudioStateRepository.Control.values();
         for (int i = 0; i < ctl.length; i++) {
@@ -676,14 +678,14 @@ public final class EqScreen extends Screen implements StudioHost {
         }
         c.addView(ui.text(profile.name(), 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         c.addView(ui.text("Orientação para configurar MANUALMENTE no app NWD. Não é preset nativo validado e o 308 OS não a aplica sozinho.",
-                14, ui.p.warn, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
-        c.addView(new RefCurveView(ui.ctx(), profile, ui.p.accent, ui.p.warn, ui.p.line, ui.p.textDim, ui.dp(13), ui.dp(2)),
+                14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 4, 0, 6));
+        c.addView(new RefCurveView(ui.ctx(), profile, ui.p.accent, ui.p.warn, ui.p.line, ui.p.textDim, ui.dp(14), ui.dp(2)),
                 new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(110)));
         c.addView(ui.text(profile.bandCount() + " pontos (Hz, dB):", 14, ui.p.textDim, true), ui.margins(ui.matchW(), 0, 6, 0, 0));
         c.addView(ui.text(profile.bandsList(6), 14, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 8));
         c.addView(ui.text("Configurar no app NWD:", 14, ui.p.text, true), ui.matchW());
         for (String line : profile.recommendationLines()) c.addView(ui.text("• " + line, 14, ui.p.text, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
-        c.addView(ui.text("Ajuste físico do amplificador:", 14, ui.p.warn, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        c.addView(ui.text("Ajuste físico do amplificador:", 14, ui.p.textDim, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
         for (String line : profile.hardwareLines()) c.addView(ui.text("• " + line, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 2, 0, 0));
         return c;
     }

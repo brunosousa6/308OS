@@ -1,6 +1,7 @@
 package br.os308.shell.screens;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -32,6 +33,7 @@ import br.os308.shell.vehicle.RaiseObservation;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.vehicle.command.TripQueryAction;
+import br.os308.shell.widget.Icon;
 
 /**
  * Caixa CAN ao vivo (C39): um cartão por tipo de quadro FD da caixa Raise — nome, valor, idade, quantas vezes mudou e grau de
@@ -79,7 +81,7 @@ public final class CanBoxScreen extends Screen {
     private final PanelClockCheck clock = new PanelClockCheck(PanelClockCheck.SYSTEM_WALL);
     private LinearLayout unknownBox, disabledBox;   // disabledBox: chave desligada, só o aviso
     private ScrollView liveBox;
-    private TextView source, totals;
+    private TextView source, sourceTech, totals;
     private TextView clockNow, clockStatus, clockBtn, clockSent;   // C42: cartão do relógio
     private boolean clockWarn;   // C42: último estilo do botão de ajuste (só reaplica na transição)
 
@@ -111,8 +113,8 @@ public final class CanBoxScreen extends Screen {
         LinearLayout root = ui.col();
         // Chave "Caixa CAN" (Ajustes) desligada de fábrica (contrato 1.1.0): a tela mostra SÓ o aviso
         disabledBox = ui.card();
-        TextView off = ui.text("Desligada. Ligue em Ajustes > Caixa CAN.", 16, ui.p.text, true);
-        disabledBox.addView(off, ui.matchW());
+        disabledBox.addView(ui.empty(Icon.Kind.CAR, "Desligada. Ligue em Ajustes > Caixa CAN.",
+                "Desligada, o leitor não grava nada."), ui.matchW());
         root.addView(disabledBox, ui.margins(ui.matchW(), 8, 0, 0, 0));
         liveBox = buildLive();
         root.addView(liveBox, ui.margins(Ui.vweight(1), 0, 0, 0, 0));
@@ -125,43 +127,51 @@ public final class CanBoxScreen extends Screen {
         LinearLayout root = ui.col();
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(ui.chip("SOMENTE LEITURA", 0xFF1A1A1A, ui.p.warn));
+        head.addView(ui.pill("SOMENTE LEITURA", ui.p.textDim));
         source = ui.label("");
+        source.setTextSize(15);
         head.addView(source, ui.margins(Ui.weight(1), 12, 0, 0, 0));
         root.addView(head, ui.matchW());
 
-        RaiseFrameBook book = RaiseObservation.get().book();
-        List<RaiseFrameBook.Entry> es = book.entries();
-        root.addView(buildClockCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));
-        root.addView(buildLearnCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C40: roteiro de aprendizado
-        root.addView(buildTriggerCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C46: eventos que abrem a tela CAN da NWD
-        root.addView(buildTripQueryCard(), ui.margins(ui.matchW(), 6, 8, 0, 0));   // C41: botão de consulta da Trip (chave própria)
-        for (int i = 0; i < RaiseFrameBook.catalogSize() && i < es.size(); i++) {
-            root.addView(buildCard(es.get(i)), ui.margins(ui.matchW(), 6, 8, 0, 0));
-        }
-
-        unknownBox = ui.col();
-        root.addView(unknownBox, ui.matchW());
-
         totals = ui.label("");
-        totals.setTextSize(12);
-        root.addView(totals, ui.margins(ui.matchW(), 8, 0, 0, 0));
-
-        TextView foot = ui.label("Um cartão por tipo de quadro FD da caixa Raise (FD len tipo payload ck; ck = soma len..payload, "
-                + "formato confirmado em campo 2026-12-06). Ao vivo o leitor existente entrega só 0x33/0x34/0x35 aos cartões (C46: 0x02/0x20 e 0x3F alimentam só o cartão de eventos); o 0x7D vai ao "
-                + "árbitro de velocidade e o 0x36/0x38 chega em parte pelo CarInfo. Tipos ignorados (0x37, 0x38, 0x3A, 0x3B, "
-                + "0x3D, 0x3F) e não catalogados aparecem em hexadecimal quando houver quadro (captura de campo ou replay do "
-                + "flavor eval, sempre rotulado SIMULADO). Quadro com soma errada é contado, nunca exibido. Nada desta tela "
-                + "alimenta o cockpit, o BoardModel ou o Trip A/B. Relógio (C42): verificação da hora do Android e último "
-                + "0xA6 visto — sem transmissão; envio e efeito no visor: docs/research/CAN_TRIPA_RELOGIO_TENSAO_20261216.md §D. "
-                + "Catálogo: 06_TANQUE_E_CAIXA_CAN.md (esteira 1.1.0 REV02); "
-                + "graus: docs/research/RAISE_CAPTURE_ANALYSIS.md.");
-        foot.setTextSize(12);
-        root.addView(foot, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        totals.setTextSize(15);
+        root.addView(totals, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        root.addView(ui.section("Painel e ajustes"), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        root.addView(buildClockCard(), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        root.addView(buildLearnCard(), ui.margins(ui.matchW(), 0, 8, 0, 0));   // C40: roteiro de aprendizado
+        root.addView(buildTriggerCard(), ui.margins(ui.matchW(), 0, 8, 0, 0));   // C46: eventos que abrem a tela CAN da NWD
+        root.addView(buildTripQueryCard(), ui.margins(ui.matchW(), 0, 8, 0, 0));   // C41: botão de consulta da Trip (chave própria)
+        root.addView(ui.details("Quadros ao vivo por tipo (técnico)", this::buildFrames), ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(root);
         return sv;
+    }
+
+    /** Cartões por tipo de quadro e notas técnicas: criados só quando o bloco é aberto. */
+    private View buildFrames() {
+        LinearLayout box = ui.col();
+        sourceTech = ui.label("");
+        box.addView(sourceTech, ui.matchW());
+        List<RaiseFrameBook.Entry> es = RaiseObservation.get().book().entries();
+        for (int i = 0; i < RaiseFrameBook.catalogSize() && i < es.size(); i++) {
+            box.addView(buildCard(es.get(i)), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        }
+        unknownBox = ui.col();
+        box.addView(unknownBox, ui.matchW());
+        TextView foot = ui.label("Um cartão por tipo de quadro FD da caixa Raise (FD len tipo payload ck; ck = soma len..payload, "
+                    + "formato confirmado em campo 2026-12-06). Ao vivo o leitor existente entrega só 0x33/0x34/0x35 aos cartões (C46: 0x02/0x20 e 0x3F alimentam só o cartão de eventos); o 0x7D vai ao "
+                    + "árbitro de velocidade e o 0x36/0x38 chega em parte pelo CarInfo. Tipos ignorados (0x37, 0x38, 0x3A, 0x3B, "
+                    + "0x3D, 0x3F) e não catalogados aparecem em hexadecimal quando houver quadro (captura de campo ou replay do "
+                    + "flavor eval, sempre rotulado SIMULADO). Quadro com soma errada é contado, nunca exibido. Nada desta tela "
+                    + "alimenta o cockpit, o BoardModel ou o Trip A/B. Relógio (C42): verificação da hora do Android e último "
+                    + "0xA6 visto — sem transmissão; envio e efeito no visor: docs/research/CAN_TRIPA_RELOGIO_TENSAO_20261216.md §D. "
+                    + "Catálogo: 06_TANQUE_E_CAIXA_CAN.md (esteira 1.1.0 REV02); "
+                    + "graus: docs/research/RAISE_CAPTURE_ANALYSIS.md.");
+        foot.setTextSize(br.os308.shell.core.UiTokens.FONT_NOTE);
+        box.addView(foot, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        refresh();
+        return box;
     }
 
     /**
@@ -172,26 +182,29 @@ public final class CanBoxScreen extends Screen {
      */
     private View buildClockCard() {
         LinearLayout card = ui.card();
-        card.addView(ui.title("Relógio do painel (quadro 0xA6)"));
+        card.addView(ui.section("Relógio do painel"));
         TextView note = ui.label("O 308 OS NÃO envia quadro nenhum: a própria NWD manda a hora do Android à caixa no 0xA6. "
                 + "Para o visor acertar, a hora do ANDROID é que precisa estar certa.");
-        note.setTextSize(12);
-        card.addView(note, ui.matchW());
+        note.setTextSize(14);
         clockNow = ui.label("Agora no Android: —");
-        card.addView(clockNow, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        card.addView(clockNow, ui.margins(ui.matchW(), 0, 8, 0, 0));
         clockStatus = ui.text("—", 15, ui.p.text, true);
-        card.addView(clockStatus, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        card.addView(clockStatus, ui.margins(ui.matchW(), 0, 4, 0, 0));
         clockBtn = ui.button("Ajustar data e hora do Android", false,
                 v -> Apps.start(host, new Intent(Settings.ACTION_DATE_SETTINGS)));
-        card.addView(clockBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
-        clockSent = ui.label("Último 0xA6 visto: —");
-        clockSent.setTextSize(12);
-        card.addView(clockSent, ui.margins(ui.matchW(), 8, 0, 0, 0));
-        TextView check = ui.label("Confire o visor superior: a hora ali deve acompanhar o último quadro acima. Se o visor "
-                + "NÃO mudar quando o quadro mudar, o efeito do 0xA6 no visor é NÃO SUPORTADO neste perfil — registre no "
-                + "livro de campo (aceite do C42).");
-        check.setTextSize(12);
-        card.addView(check, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        card.addView(clockBtn, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        card.addView(ui.details("Como conferir no visor (técnico)", () -> {
+            LinearLayout tech = ui.col();
+            clockSent = ui.label("Último 0xA6 visto: —");
+            tech.addView(clockSent, ui.matchW());
+            TextView check = ui.label("Confire o visor superior: a hora ali deve acompanhar o último quadro acima. Se o visor "
+                    + "NÃO mudar quando o quadro mudar, o efeito do 0xA6 no visor é NÃO SUPORTADO neste perfil — registre no "
+                    + "livro de campo (aceite do C42).");
+            tech.addView(check, ui.margins(ui.matchW(), 0, 6, 0, 0));
+            tech.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
+            refresh();
+            return tech;
+        }), ui.matchW());
         return card;
     }
 
@@ -216,10 +229,9 @@ public final class CanBoxScreen extends Screen {
     private View buildCard(RaiseFrameBook.Entry e) {
         List<String> labels = RaiseFrameBook.fieldLabels(e.type);
         LinearLayout card = ui.card();
-        card.addView(ui.title(String.format(Locale.ROOT, "0x%02X · %s", e.type, e.name)));
+        card.addView(ui.section(String.format(Locale.ROOT, "0x%02X · %s", e.type, e.name)));
         TextView note = ui.label(e.appNote);
-        note.setTextSize(12);
-        card.addView(note, ui.matchW());
+        note.setTextSize(14);
 
         TextView[] value = new TextView[labels.isEmpty() ? 1 : labels.size()];
         TextView[] sub = new TextView[value.length];
@@ -230,19 +242,21 @@ public final class CanBoxScreen extends Screen {
             TextView name = ui.label(names[i]);
             line.addView(name, Ui.weight(1f));
             LinearLayout vcol = ui.col();
-            value[i] = ui.text("—", labels.isEmpty() ? 16 : 18, ui.p.text, true);
+            value[i] = ui.text("—", labels.isEmpty() ? 16 : 24, ui.p.text, true);
+            if (labels.isEmpty()) value[i].setTypeface(Typeface.MONOSPACE);
             value[i].setGravity(Gravity.END);
             sub[i] = ui.label("");
-            sub[i].setTextSize(11);
+            sub[i].setTextSize(14);
             sub[i].setGravity(Gravity.END);
             vcol.addView(value[i], ui.matchW());
             vcol.addView(sub[i], ui.matchW());
             line.addView(vcol, Ui.weight(1.4f));
-            card.addView(line, ui.margins(ui.matchW(), 0, 5, 0, 0));
+            card.addView(line, ui.margins(ui.matchW(), 0, 6, 0, 0));
         }
         TextView footer = ui.label("");
-        footer.setTextSize(11);
-        card.addView(footer, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        footer.setTextSize(14);
+        card.addView(footer, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        card.addView(note, ui.margins(ui.matchW(), 0, 4, 0, 0));
         cards.add(new Card(value, sub, footer));
         return card;
     }
@@ -269,21 +283,24 @@ public final class CanBoxScreen extends Screen {
 
     private View buildTripQueryCard() {
         tripCard = ui.card();
-        tripCard.addView(ui.title("Atualizar Trip e autonomia (C41)"));
+        tripCard.addView(ui.section("Atualizar Trip e autonomia"));
         TextView note = ui.label("Pede à caixa os 3 quadros de Trip (0x33 autonomia, 0x34 Trip A, 0x35 Trip B) pelo serviço da NWD: "
                 + "FD 04 8F 33 / 34 / 35. Só com o carro parado, dois toques para confirmar, uma tentativa, no máximo 3 quadros por 10 s. "
                 + "Sem resposta no log: \"enviado, sem confirmação\". Não existe campo para digitar bytes.");
-        note.setTextSize(12);
-        tripCard.addView(note, ui.matchW());
+        note.setTextSize(14);
+        TextView warning = ui.label("Envia um pedido à caixa CAN. Só com o carro parado; dois toques para confirmar.");
+        warning.setTextSize(15);
+        tripCard.addView(warning, ui.margins(ui.matchW(), 0, 6, 0, 0));
         tripBtn = ui.button("Atualizar Trip e autonomia", false, v -> onTripTap());
-        tripCard.addView(tripBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        tripCard.addView(tripBtn, ui.margins(ui.matchW(), 0, 8, 0, 0));
         tripStatus = ui.label("");
-        tripCard.addView(tripStatus, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        tripCard.addView(tripStatus, ui.margins(ui.matchW(), 0, 6, 0, 0));
         tripStopBtn = ui.button("Parar consultas (até reiniciar o app)", false, v -> {
             tripAction().emergencyStop();
             Ui.setTextIfChanged(tripStatus, "Parada de emergência: nenhuma consulta sai até reiniciar o app.");
         });
-        tripCard.addView(tripStopBtn, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        tripCard.addView(tripStopBtn, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        tripCard.addView(ui.details("Como funciona (técnico)", () -> note), ui.matchW());
         tripCard.setVisibility(View.GONE);   // chave desligada de fábrica
         return tripCard;
     }
@@ -321,8 +338,8 @@ public final class CanBoxScreen extends Screen {
         RaiseFrameBook book = RaiseObservation.get().book();
         List<RaiseFrameBook.Entry> es = book.entries();
         // tipos fora do catálogo (captura/replay): o cartão nasce quando o quadro chega
-        while (cards.size() < es.size()) {
-            unknownBox.addView(buildCard(es.get(cards.size())), ui.margins(ui.matchW(), 6, 0, 0, 0));
+        while (unknownBox != null && cards.size() < es.size()) {
+            unknownBox.addView(buildCard(es.get(cards.size())), ui.margins(ui.matchW(), 0, 8, 0, 0));
         }
         int seenTypes = 0, refused = 0;
         for (int i = 0; i < es.size(); i++) {
@@ -337,26 +354,35 @@ public final class CanBoxScreen extends Screen {
         updateTripQuery();   // C41
         boolean granted = NwdTripLog.granted(host);
         boolean running = NwdTripLog.running();
-        String s;
+        String s, tech;
         if (!granted) {
-            s = "SEM FONTE AO VIVO: sem permissão de leitura de log (READ_LOGS). Nada chega; os cartões seguem em “—”.";
+            s = "Sem leitura ao vivo: o app não tem permissão para ler o registro da central.";
+            tech = "SEM FONTE AO VIVO: sem permissão de leitura de log (READ_LOGS). Nada chega; os cartões seguem em “—”.";
         } else if (!running) {
-            s = "SEM FONTE AO VIVO: leitor do log da NWD parado" + (book.downReason() != null ? " — " + book.downReason() : "")
+            s = "Sem leitura ao vivo: o leitor do registro da central está parado.";
+            tech = "SEM FONTE AO VIVO: leitor do log da NWD parado" + (book.downReason() != null ? " — " + book.downReason() : "")
                     + ". Ele liga com a permissão e o log da NWD ativo (canapp_debug).";
         } else {
-            s = "Ao vivo: leitor " + (NwdTripLog.logcatAlive() ? "rodando" : "reiniciando");
-            if (seenTypes == 0) s += " · nenhum quadro ainda (log da NWD desligado? modo raise da ROM off?)";
+            s = NwdTripLog.logcatAlive() ? "Ao vivo" : "Reiniciando a leitura";
+            tech = "Ao vivo: leitor " + (NwdTripLog.logcatAlive() ? "rodando" : "reiniciando");
+            if (seenTypes == 0) {
+                s += " · nenhum quadro ainda";
+                tech += " · nenhum quadro ainda (log da NWD desligado? modo raise da ROM off?)";
+            }
         }
-        Ui.setTextIfChanged(source, s);
-        Ui.setTextIfChanged(totals, "Tipos com quadro íntegro: " + seenTypes + " de " + es.size()
-                + " · soma errada (contada, nunca exibida): " + refused + " · linhas malformadas: " + book.malformed());
+        boolean simulated = false;
+        for (int i = 0; i < es.size(); i++) simulated |= es.get(i).seen && es.get(i).simulated;
+        Ui.setTextIfChanged(source, simulated ? "SIMULADO · " + s : s);
+        Ui.setTextIfChanged(totals, seenTypes + " de " + es.size() + " tipos de quadro recebidos");
+        if (sourceTech != null) Ui.setTextIfChanged(sourceTech, tech + "\nSoma errada (contada, nunca exibida): " + refused
+                + " · linhas malformadas: " + book.malformed());
     }
 
     private void updateCard(Card c, RaiseFrameBook.Entry e, long now) {
         boolean fresh = e.changedRecently(now, CHANGE_HIGHLIGHT_MS);
         if (e.fields.isEmpty()) {   // conteúdo desconhecido: o quadro inteiro em hexadecimal
             Ui.setTextIfChanged(c.value[0], e.seen ? e.hex : "—");
-            c.value[0].setTextColor(!e.seen ? ui.p.textDim : fresh ? ui.p.warn : ui.p.text);
+            c.value[0].setTextColor(!e.seen ? ui.p.textDim : fresh ? ui.p.accent : ui.p.text);
             Ui.setTextIfChanged(c.sub[0], e.seen ? "conteúdo desconhecido · grau desconhecido"
                     : "sem quadro; aparece aqui em hexadecimal quando chegar");
         } else {
@@ -365,7 +391,7 @@ public final class CanBoxScreen extends Screen {
                 String v = f.value == null ? "—" : Ui.fmt(f.value, i == 0 ? 1 : 0)
                         + (f.unit.isEmpty() ? " (unidade a confirmar)" : " " + f.unit);
                 Ui.setTextIfChanged(c.value[i], v);
-                c.value[i].setTextColor(f.value == null ? ui.p.textDim : fresh ? ui.p.warn : ui.p.text);
+                c.value[i].setTextColor(f.value == null ? ui.p.textDim : fresh ? ui.p.accent : ui.p.text);
                 String g = RaiseFrameBook.gradeText(f.grade);
                 Ui.setTextIfChanged(c.sub[i], f.value == null
                         ? "— · " + g + " · sem dado (sentinela, faixa ou layout não reconhecido)"
@@ -409,7 +435,7 @@ public final class CanBoxScreen extends Screen {
                     + " · há " + NwdCarMerger.ageText(a6.ageMs(now)) + " · mudou " + a6.changes
                     + (a6.changes == 1 ? " vez" : " vezes");
         }
-        Ui.setTextIfChanged(clockSent, sent);
+        if (clockSent != null) Ui.setTextIfChanged(clockSent, sent);
     }
 
     // ------------------------------------------------------------------ C46: eventos que abrem a tela CAN da NWD (só exibição)
@@ -422,16 +448,21 @@ public final class CanBoxScreen extends Screen {
      */
     private View buildTriggerCard() {
         LinearLayout card = ui.card();
-        card.addView(ui.title("Eventos que abrem a tela CAN da NWD (C46)"));
+        card.addView(ui.section("Eventos que abrem a tela CAN da central"));
         TextView note = ui.label("Quadro 0x02 com dado 0x20 (FD 04 02 20 26) chega 4–8 ms antes de a NWD abrir a tela CAN; "
                 + "0x3F é o aviso do painel. Só observação: o app não envia nada. Roteiro: docs/field/C46_ROTEIRO_CAUSA.md.");
-        note.setTextSize(12);
-        card.addView(note, ui.matchW());
+        note.setTextSize(14);
         trigCount = ui.text("Nenhum evento ainda.", 15, ui.p.text, true);
-        card.addView(trigCount, ui.margins(ui.matchW(), 6, 0, 0, 0));
-        trigList = ui.label("");
-        trigList.setTextSize(12);
-        card.addView(trigList, ui.margins(ui.matchW(), 4, 0, 0, 0));
+        card.addView(trigCount, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        card.addView(ui.details("Lista e detalhes técnicos", () -> {
+            LinearLayout tech = ui.col();
+            trigList = ui.label("");
+            tech.addView(trigList, ui.matchW());
+            tech.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
+            trigVersion = -1;
+            updateTriggers();
+            return tech;
+        }), ui.matchW());
         return card;
     }
 
@@ -443,7 +474,8 @@ public final class CanBoxScreen extends Screen {
         trigVersion = v;
         List<NwdCanScreenTrigger.Event> ev = log.recent();
         Ui.setTextIfChanged(trigCount, ev.isEmpty() ? "Nenhum evento ainda."
-                : "Tecla 0x20: " + log.keyCount() + " · Aviso 0x3F: " + log.warnCount());
+                : "Pela tecla: " + log.keyCount() + " · Por aviso do painel: " + log.warnCount());
+        if (trigList == null) return;
         StringBuilder b = new StringBuilder();
         TimeZone tz = TimeZone.getDefault();
         for (NwdCanScreenTrigger.Event e : ev) {
@@ -465,31 +497,38 @@ public final class CanBoxScreen extends Screen {
      */
     private View buildLearnCard() {
         LinearLayout card = ui.card();
-        card.addView(ui.title("Aprender um ajuste (C40)"));
+        card.addView(ui.section("Aprender um ajuste"));
+        TextView how = ui.label("Mude um ajuste na tela da central quando pedido e desfaça depois, 3 vezes. O app não envia nada.");
+        how.setTextSize(15);
+        card.addView(how, ui.margins(ui.matchW(), 0, 6, 0, 0));
         TextView note = ui.label("Roteiro: 10 s de silêncio, mude UM ajuste na tela da NWD, 10 s de silêncio, "
                 + "desfaça — 3 vezes. Comece por: zerar Trip A, unidade de consumo, luz de acompanhamento, idioma. "
                 + "O app NÃO envia quadro nenhum: só observa o que chega ao livro. Ao vivo ele lê o que a CAIXA "
                 + "manda (tag CAN); o que a NWD ENVIA sai na tag nwdapp_UartCommunication — para separar os "
                 + "sentidos de verdade, capture o log no PC no momento do ajuste.");
-        note.setTextSize(12);
-        card.addView(note, ui.matchW());
+        note.setTextSize(14);
         learnState = ui.text("Parado.", 15, ui.p.text, true);
-        card.addView(learnState, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        card.addView(learnState, ui.margins(ui.matchW(), 0, 8, 0, 0));
         learnStartBtn = ui.button("Iniciar roteiro (3 repetições)", true, v -> {
             CanLearnSession.Snapshot s = learn.snap();
             if (s.phase == CanLearnSession.Phase.IDLE || s.phase == CanLearnSession.Phase.DONE) learn.start();
             else learn.cancel();
             refresh();
         });
-        card.addView(learnStartBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        card.addView(learnStartBtn, ui.margins(ui.matchW(), 0, 8, 0, 0));
         learnConfirmBtn = ui.button("Mudei o ajuste — confirmar", false, v -> {
             if (!learn.confirmChange()) learn.confirmUndo();
             refresh();
         });
-        card.addView(learnConfirmBtn, ui.margins(ui.matchW(), 8, 0, 0, 0));
-        learnObs = ui.label("");
-        learnObs.setTextSize(12);
-        card.addView(learnObs, ui.margins(ui.matchW(), 6, 0, 0, 0));
+        card.addView(learnConfirmBtn, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        card.addView(ui.details("Registro e roteiro (técnico)", () -> {
+            LinearLayout tech = ui.col();
+            learnObs = ui.label("");
+            tech.addView(learnObs, ui.matchW());
+            tech.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
+            updateLearn(learn.snap());
+            return tech;
+        }), ui.matchW());
         return card;
     }
 
@@ -525,7 +564,7 @@ public final class CanBoxScreen extends Screen {
                 break;
             case CHANGE:
                 state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
-                        + " · MUDE UM ajuste na tela da NWD e confirme aqui.";
+                        + " · MUDE UM ajuste na tela da central e confirme aqui.";
                 break;
             case SILENCE_MID:
                 state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
@@ -533,7 +572,7 @@ public final class CanBoxScreen extends Screen {
                 break;
             case UNDO:
                 state = "Repetição " + s.repetition + " de " + CanLearnSession.REPETITIONS
-                        + " · DESFAÇA o ajuste na tela da NWD e confirme aqui.";
+                        + " · DESFAÇA o ajuste na tela da central e confirme aqui.";
                 break;
             case DONE:
                 state = verdictText(s);
@@ -555,7 +594,7 @@ public final class CanBoxScreen extends Screen {
         Ui.setTextIfChanged(learnConfirmBtn, s.phase == CanLearnSession.Phase.UNDO
                 ? "Desfizei o ajuste — confirmar" : "Mudei o ajuste — confirmar");
         learnConfirmBtn.setEnabled(manual);
-        Ui.setTextIfChanged(learnObs, obsText(s));
+        if (learnObs != null) Ui.setTextIfChanged(learnObs, obsText(s));
     }
 
     /** Veredito ao fim das 3 repetições (aceites do C40, texto honesto: nada é afirmado sem eco nos dois sentidos). */
@@ -568,11 +607,10 @@ public final class CanBoxScreen extends Screen {
                 return "Roteiro completo — sem eco nos dois sentidos, nada afirmado. Enviado visto nas "
                         + CanLearnSession.REPETITIONS + " sem eco: "
                         + (s.txAlwaysNoEcho.isEmpty() ? "nenhum quadro repetido" : joinHex(s.txAlwaysNoEcho))
-                        + " — conferir na captura do log no PC.";
+                        + " — conferir com a captura no computador.";
             default:
-                return "Roteiro completo — POR ESTA CAIXA NÃO DÁ: nada indo NWD → caixa chegou a esta tela ao "
-                        + "vivo (o envio da NWD não passa pela tag CAN). Antes de descartar de vez, capture o "
-                        + "log no PC no momento do ajuste (docs/research/RAISE_COMANDOS_APRENDIDOS.md).";
+                return "Roteiro completo — POR ESTA CAIXA NÃO DÁ: o que a central envia à caixa não chegou a esta tela. "
+                        + "Antes de descartar, faça a captura no computador no momento do ajuste.";
         }
     }
 

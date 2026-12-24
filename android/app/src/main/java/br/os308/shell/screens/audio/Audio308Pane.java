@@ -40,7 +40,8 @@ import br.os308.shell.widget.SoundStageView;
 
 /**
  * Tela principal "308 Audio" (1024x600, sem rolagem nas colunas): esquerda 30% (posição do som, loudness, grave pesado), centro 42%
- * (graves/agudos nativos e aba "DSP digital"), direita 28% (presets, perfil, confirmação) e rodapé com a cadeia da fonte e os selos.
+ * (graves/agudos nativos e aba "DSP digital"), direita 28% (presets, perfil, confirmação). A cadeia da fonte, os selos e a nota do
+ * volume ficam em {@link #buildChain}, recolhidos na página de proteção.
  *
  * <p>Honestidade por fonte: o ajuste nativo (tx 6) é UM só, global; o Bass Boost é o shelf do DSP digital e só está ativo com o DSP
  * provadamente no caminho (player local / mídia do Android Auto). Nada aqui é um segundo restaurador de boot: todo envio nativo vai por
@@ -110,7 +111,8 @@ public final class Audio308Pane {
     private LinearLayout root, nativeBox, dspBox;
     private FrameLayout centerFrame;
     private LinearLayout stageHolder, faderRow;
-    private TextView sourceText, blockChip, restoreBtn, tabNative, tabDsp, statusText, footChain, footSeals;
+    private TextView sourceText, blockChip, restoreBtn, statusText, footChain, footSeals;   // footChain/footSeals: nulos até abrir o bloco
+    private Ui.Choice tabs;
     private TextView loudBtn, heavyText, heavyMinus, heavyPlus, centerBtn, bbValue, bbState, hpfBtn, abBtn, noteText;
     private final TextView[] presetBtn = new TextView[Audio308Presets.NAMES.length];
     private String activePreset = null;
@@ -163,8 +165,7 @@ public final class Audio308Pane {
         cols.addView(buildLeft(), ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 30f), 0, 0, Audio308Metrics.GAP_DP, 0));
         cols.addView(buildCenter(), ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 42f), 0, 0, Audio308Metrics.GAP_DP, 0));
         cols.addView(buildRight(), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 28f));
-        root.addView(cols, ui.margins(Ui.vweight(1), 0, Audio308Metrics.GAP_DP / 2, 0, Audio308Metrics.GAP_DP / 2));
-        root.addView(buildFooter(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(cols, ui.margins(Ui.vweight(1), 0, Audio308Metrics.GAP_DP, 0, 0));
         return root;
     }
 
@@ -228,27 +229,20 @@ public final class Audio308Pane {
         LinearLayout hv = ui.row();
         heavyMinus = btn("−", false, v -> heavyStep(-1));
         heavyPlus = btn("+", false, v -> heavyStep(+1));
-        heavyText = ui.text("", 13, ui.p.textDim, false);
+        heavyText = ui.text("", 14, ui.p.textDim, false);
         heavyText.setMaxLines(3);
         heavyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hv.addView(heavyMinus, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(Audio308Metrics.BUTTON_DP)));
         hv.addView(heavyText, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 4, 0, 4, 0));
         hv.addView(heavyPlus, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(Audio308Metrics.BUTTON_DP)));
         c.addView(hv, ui.margins(ui.matchW(), 0, 0, 0, 2));
-        TextView vol = ui.text(Audio308Texts.VOLUME_NOTE, 13, ui.p.textDim, false);
-        vol.setMaxLines(2);
-        c.addView(vol, ui.matchW());
         return c;
     }
 
     private View buildCenter() {
         LinearLayout c = cardCol();
-        LinearLayout tabs = ui.row();
-        tabNative = btn(Audio308Texts.TAB_NATIVE, true, v -> selectTab(0));
-        tabDsp = btn(Audio308Texts.TAB_DSP, false, v -> selectTab(1));
-        tabs.addView(tabNative, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f), 0, 0, 6, 0));
-        tabs.addView(tabDsp, new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f));
-        c.addView(tabs, ui.matchW());
+        tabs = ui.choice(new String[] {Audio308Texts.TAB_NATIVE, Audio308Texts.TAB_DSP}, 0, this::selectTab);
+        c.addView(tabs.view, ui.matchW());
         centerFrame = new FrameLayout(ui.ctx());
         c.addView(centerFrame, ui.margins(Ui.vweight(1), 0, 6, 0, 0));
         nativeBox = ui.col();
@@ -257,7 +251,7 @@ public final class Audio308Pane {
         faderRow = new LinearLayout(ui.ctx());
         faderRow.setOrientation(LinearLayout.HORIZONTAL);
         nativeBox.addView(faderRow, ui.margins(Ui.vweight(1), 0, 4, 0, 0));
-        noteText = ui.text(Audio308Texts.NATIVE_NOTE, 13, ui.p.textDim, false);
+        noteText = ui.text(Audio308Texts.NATIVE_NOTE, 14, ui.p.textDim, false);
         noteText.setMaxLines(3);
         noteText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nativeBox.addView(noteText, ui.margins(ui.matchW(), 0, 2, 0, 0));
@@ -282,7 +276,7 @@ public final class Audio308Pane {
         step.addView(bbValue, new LinearLayout.LayoutParams(ui.dp(76), LinearLayout.LayoutParams.WRAP_CONTENT));
         step.addView(plus, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(Audio308Metrics.BUTTON_DP)));
         b.addView(step, ui.margins(ui.matchW(), 0, 0, 0, 4));
-        bbState = ui.text("", 13, ui.p.textDim, false);
+        bbState = ui.text("", 14, ui.p.textDim, false);
         bbState.setMaxLines(2);
         bbState.setEllipsize(android.text.TextUtils.TruncateAt.END);
         b.addView(bbState, ui.margins(ui.matchW(), 0, 0, 0, 6));
@@ -293,7 +287,7 @@ public final class Audio308Pane {
         ab.addView(abBtn, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f), 0, 0, 6, 0));
         ab.addView(btn("Estúdio 10 bandas", false, v -> nav.openStudio()), new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f));
         b.addView(ab, ui.matchW());
-        TextView n = ui.text(Audio308Texts.DSP_NOTE, 13, ui.p.textDim, false);
+        TextView n = ui.text(Audio308Texts.DSP_NOTE, 14, ui.p.textDim, false);
         n.setMaxLines(2);
         n.setEllipsize(android.text.TextUtils.TruncateAt.END);
         b.addView(n, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -312,12 +306,12 @@ public final class Audio308Pane {
             }
             c.addView(r, ui.margins(ui.matchW(), 0, row == 0 ? 0 : 6, 0, 0));
         }
-        statusText = ui.text("", 13, ui.p.textDim, false);
-        statusText.setMaxLines(7);
+        statusText = ui.text("", 14, ui.p.textDim, false);
+        statusText.setMaxLines(5);
         statusText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         c.addView(statusText, ui.margins(Ui.vweight(1), 0, 6, 0, 4));
         LinearLayout r2 = ui.row();
-        saveBtn = btn2(Audio308Texts.SAVE_PROFILE, false, v -> saveProfile());
+        saveBtn = btn2(Audio308Texts.SAVE_PROFILE, true, v -> saveProfile());
         confirmBtn = btn2(Audio308Texts.CONFIRM_HEARD, false, v -> confirmHeard());
         r2.addView(saveBtn, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f), 0, 0, 6, 0));
         r2.addView(confirmBtn, new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f));
@@ -325,21 +319,20 @@ public final class Audio308Pane {
         LinearLayout r3 = ui.row();
         undoBtn = btn2(Audio308Texts.UNDO, false, v -> undo());
         r3.addView(undoBtn, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f), 0, 0, 6, 0));
-        r3.addView(btn2(Audio308Texts.PROTECTION, true, v -> nav.openTools()), new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f));
+        r3.addView(btn2(Audio308Texts.PROTECTION, false, v -> nav.openTools()), new LinearLayout.LayoutParams(0, ui.dp(Audio308Metrics.BUTTON_DP), 1f));
         c.addView(r3, ui.matchW());
         return c;
     }
 
-    private View buildFooter() {
+    /** Cadeia técnica da fonte, selos e nota do volume (página de proteção, dentro de um bloco recolhido). */
+    public View buildChain() {
         LinearLayout f = cardCol();
-        footChain = ui.text("", 14, ui.p.text, true);
-        footChain.setSingleLine(true);
-        footChain.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        footSeals = ui.text("", 13, ui.p.textDim, false);
-        footSeals.setMaxLines(2);
-        footSeals.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        footChain = ui.text("", 15, ui.p.text, true);
+        footSeals = ui.text("", 14, ui.p.textDim, false);
         f.addView(footChain, ui.matchW());
-        f.addView(footSeals, ui.matchW());
+        f.addView(footSeals, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        f.addView(ui.text(Audio308Texts.VOLUME_NOTE, 14, ui.p.textDim, false), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        paint();
         return f;
     }
 
@@ -390,7 +383,7 @@ public final class Audio308Pane {
         inputs.sources = all == null ? new SourceStatus[0] : all;
         readState();                                           // reavalia o TTL do cache (sem I/O)
         if ((tick++ % SNAP_EVERY) == 0 && !sending) refreshAsync(false);
-        if (root.getVisibility() == View.VISIBLE) paint();
+        if (root.getVisibility() == View.VISIBLE || (footChain != null && footChain.isShown())) paint();
     }
 
     /** Resultado de um envio (ouvinte do NwdMediaControl, repassado pelo EqScreen). */
@@ -540,8 +533,10 @@ public final class Audio308Pane {
         boolean blocked = m.nativeBlock != null;
         blockChip.setVisibility(blocked ? View.VISIBLE : View.GONE);
         if (blocked) Ui.setTextIfChanged(blockChip, "Ajuste " + m.nativeBlock);
-        Ui.setTextIfChanged(footChain, m.footerChain);
-        Ui.setTextIfChanged(footSeals, m.footerSeals + (m.footerSeals.isEmpty() ? "" : "  ") + "(" + Audio308ViewModel.NATIVE_IS_GLOBAL + ")");
+        if (footChain != null) {
+            Ui.setTextIfChanged(footChain, m.footerChain);
+            Ui.setTextIfChanged(footSeals, m.footerSeals + (m.footerSeals.isEmpty() ? "" : "  ") + "(" + Audio308ViewModel.NATIVE_IS_GLOBAL + ")");
+        }
 
         ControlView bass = m.control(Id.BASS), treble = m.control(Id.TREBLE), bal = m.control(Id.BALANCE), fad = m.control(Id.FADER);
         float a = bass.enabled ? 1f : 0.5f;
@@ -616,8 +611,7 @@ public final class Audio308Pane {
         tab = k;
         nativeBox.setVisibility(k == 0 ? View.VISIBLE : View.GONE);
         dspBox.setVisibility(k == 1 ? View.VISIBLE : View.GONE);
-        ui.setPrimary(tabNative, k == 0);
-        ui.setPrimary(tabDsp, k == 1);
+        tabs.set(k);
     }
 
     // ================= montagem dos controles nativos (faixa lida) =================
@@ -637,7 +631,7 @@ public final class Audio308Pane {
             col.addView(faderVal[i]);
             faders[i] = null;
             if (toneMax < 1) {
-                col.addView(ui.text("faixa não lida", 13, ui.p.warn, false), Ui.vweight(1));
+                col.addView(ui.text("faixa não lida", 14, ui.p.warn, false), Ui.vweight(1));
             } else {
                 FaderView fv = new FaderView(ui.ctx(), ui.p, toneMax, vals[i] == null ? EqSceneCenter() : vals[i].intValue(), true);
                 fv.setListener(new FaderView.Listener() {
@@ -663,7 +657,7 @@ public final class Audio308Pane {
         }
         if (bfMax < 1) {
             stage = null;
-            stageHolder.addView(ui.text("faixa não lida (mcu_max_*)", 13, ui.p.warn, false));
+            stageHolder.addView(ui.text("faixa não lida (mcu_max_*)", 14, ui.p.warn, false));
         } else {
             int bal = cur.balance == null ? bfMax / 2 : cur.balance.intValue(), fad = cur.fader == null ? bfMax / 2 : cur.fader.intValue();
             stage = new SoundStageView(ui.ctx(), ui.p, bfMax, bal, fad, host.prefs().getBool("eq_flip_x", false), host.prefs().getBool("eq_flip_y", false));

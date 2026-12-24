@@ -3,6 +3,7 @@ package br.os308.shell.screens;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.List;
@@ -16,6 +17,7 @@ import br.os308.shell.vehicle.EngineInfo;
 import br.os308.shell.vehicle.ExtendedDiag;
 import br.os308.shell.vehicle.Obd2VehicleProvider;
 import br.os308.shell.vehicle.ObdEngineView;
+import br.os308.shell.vehicle.ObdLinkState;
 import br.os308.shell.vehicle.ObdMetrics;
 import br.os308.shell.vehicle.ObdPidMetrics;
 import br.os308.shell.vehicle.ObdProtocolMemory;
@@ -23,6 +25,8 @@ import br.os308.shell.vehicle.SensorCharts;
 import br.os308.shell.vehicle.VehicleApi;
 import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.EngineChartView;
+import br.os308.shell.widget.Icon;
+import br.os308.shell.widget.ScrollHint;
 
 /**
  * "Motor (OBD-II)": grade dos 16 PIDs do ObdScheduler (código do PID em cada cartão; 52/5C/1F "só se a ECU declarar suporte"),
@@ -66,10 +70,11 @@ public final class ObdScreen extends Screen {
         LinearLayout root = ui.row();
         root.setGravity(Gravity.NO_GRAVITY);
 
-        // C06: porta de entrada do grupo Mais — dois botões grandes (64 dp) no topo da primeira tela
+        // C06: porta de entrada do grupo Mais — dois atalhos discretos (48 dp) acima da grade; a contagem de PIDs ocultos fica no pé da grade
         LinearLayout top = ui.row();
-        top.addView(ui.button("Calibração do consumo", true, v -> host.show("calib")), Ui.weight(1));
-        top.addView(ui.button("Caixa-preta", true, v -> host.show("blackbox")), ui.margins(Ui.weight(1), 10, 0, 0, 0));
+        top.addView(shortcut(Icon.Kind.FUEL, "Calibração do consumo", "calib"), ui.wrap());
+        top.addView(shortcut(Icon.Kind.BOX, "Caixa-preta", "blackbox"), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        top.addView(shortcut(Icon.Kind.DIAG, "Diagnóstico", "diag"), ui.margins(ui.wrap(), 8, 0, 0, 0));
 
         // ---- grade dos 16 PIDs
         LinearLayout grid = ui.col();
@@ -84,40 +89,47 @@ public final class ObdScreen extends Screen {
                 cards[i] = card;
                 card.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
                 card.setGravity(Gravity.CENTER_VERTICAL);
-                LinearLayout h = ui.row();
-                TextView lb = small(it.label, 13);   // rótulo a 13 sp; PID em etiqueta menor ao lado (reticências no rótulo longo)
+                TextView lb = small(it.label, 14);   // rótulo na largura toda do cartão; PID discreto na linha do valor
                 labels[i] = lb;
                 lb.setSingleLine(true);
                 lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                lb.setPadding(0, 0, ui.dp(4), 0);   // o rótulo longo ("Nível combustível") não encosta na etiqueta do PID
-                h.addView(lb, Ui.weight(1));
-                TextView pid = ui.text("PID " + it.pid, 11, ui.p.accent, true);
-                pidTags[i] = pid;
-                pid.setSingleLine(true);
-                h.addView(pid);
-                card.addView(h, ui.matchW());
+                card.addView(lb, ui.matchW());
                 LinearLayout vr = ui.row();
                 vr.setGravity(Gravity.BOTTOM);
-                values[i] = ui.text("—", 28, ui.p.text, true);
+                values[i] = ui.text("—", 32, ui.p.text, true);
                 values[i].setSingleLine(true);
                 vr.addView(values[i]);
                 units[i] = small("", 14);
                 units[i].setPadding(ui.dp(4), 0, 0, ui.dp(3));
                 vr.addView(units[i]);
+                TextView pid = ui.text(it.pid, UiTokens.FONT_NOTE, ui.p.textDim, false);
+                pidTags[i] = pid;
+                pid.setSingleLine(true);
+                pid.setGravity(Gravity.END);
+                pid.setPadding(ui.dp(4), 0, 0, ui.dp(3));
+                vr.addView(pid, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
                 card.addView(vr, ui.matchW());
-                notes[i] = small(it.note, 13);   // C10: 10 -> 12 sp (estado de cada PID legível a 160 dpi), contraste >= 4,5:1
+                notes[i] = small(it.note, UiTokens.FONT_NOTE);   // C10: 10 -> 12 sp (estado de cada PID legível a 160 dpi), contraste >= 4,5:1
                 notes[i].setMaxLines(2);
                 notes[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
                 card.addView(notes[i], ui.matchW());
                 line.addView(card, ui.margins(Ui.weight(1), col == 0 ? 0 : 4, 0, col == COLS - 1 ? 0 : 4, 0));
             }
             gridRows[row] = line;
-            grid.addView(line, ui.margins(Ui.vweight(1), 0, row == 0 ? 0 : 8, 0, 0));
+            // altura pelo conteúdo + peso: sobra é dividida entre as linhas; com 16 PIDs a grade rola em vez de cortar o texto
+            grid.addView(line, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1), 0, row == 0 ? 0 : 8, 0, 0));
         }
-        hiddenInfo = small("", 13);
+        hiddenInfo = small("", UiTokens.FONT_NOTE);
         hiddenInfo.setVisibility(View.GONE);
         grid.addView(hiddenInfo, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        root.addView(grid, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
+        ScrollView gridScroll = new ScrollView(ui.ctx());
+        gridScroll.setFillViewport(true);
+        gridScroll.addView(grid);
+        LinearLayout left = ui.col();
+        left.addView(top, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        left.addView(ScrollHint.wrap(ui, gridScroll), Ui.vweight(1));
+        root.addView(left, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
 
         // ---- coluna da direita: adaptador, gráfico, diagnóstico
         LinearLayout right = ui.col();
@@ -135,7 +147,7 @@ public final class ObdScreen extends Screen {
         adRecent.setMaxLines(12);
         adRecent.setEllipsize(android.text.TextUtils.TruncateAt.END);
         adCaps = small("PIDs da ECU: —", UiTokens.FONT_NOTE);
-        adCaps.setMaxLines(6);   // contagens primeiro, lista de PIDs depois; 5 linhas no pior caso (ObdScreenFitC10Test); só então reticências
+        adCaps.setMaxLines(8);   // contagens primeiro, lista de PIDs depois; 5 linhas no pior caso (ObdScreenFitC10Test); só então reticências
         adCaps.setEllipsize(android.text.TextUtils.TruncateAt.END);
         adFixed = small("Protocolo fixo: desligado", UiTokens.FONT_NOTE);
         source = small("", UiTokens.FONT_NOTE);
@@ -144,7 +156,7 @@ public final class ObdScreen extends Screen {
         ad.addView(source, ui.matchW());
         ad.addView(adProto, ui.matchW());
         ad.addView(adRate, ui.matchW());
-        adDetailHint = small("Toque para detalhes técnicos", 13);
+        adDetailHint = small("Toque para detalhes técnicos", UiTokens.FONT_NOTE);
         ad.addView(adDetailHint, ui.matchW());
         adDetail = ui.col();
         adDetail.setVisibility(View.GONE);
@@ -169,16 +181,18 @@ public final class ObdScreen extends Screen {
         chart = new EngineChartView(ui.ctx(), ui);
         ch.addView(chart, Ui.vweight(1));
         chart.setMinimumHeight(ui.dp(40));
-        right.addView(ch, ui.margins(Ui.vweight(1f), 0, 8, 0, 0));
+        ch.setMinimumHeight(ui.dp(110));
+        right.addView(ch, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 0, 8, 0, 0));
 
         LinearLayout dg = rightCard();
-        dg.addView(ui.text("Diagnóstico (PID 01 / 21)", 15, ui.p.text, true), ui.matchW());
-        milLine = ui.text("", 13, ui.p.text, false);
+        dg.addView(ui.text("Luz de injeção e códigos", 15, ui.p.text, true), ui.matchW());
+        milLine = ui.text("", UiTokens.FONT_NOTE, ui.p.text, false);
         kmLine = small("", UiTokens.FONT_NOTE);
         codes = small("Códigos de falha: sem leitura", UiTokens.FONT_NOTE);
         codes.setMaxLines(2);
         codes.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        ext = small("", 11);   // diagnóstico ampliado + histórico de DTC: só aparece com a chave ligada (Ajustes)
+        ext = small("", UiTokens.FONT_NOTE);   // diagnóstico ampliado + histórico de DTC: só aparece com a chave ligada (Ajustes)
         ext.setMaxLines(4);
         ext.setEllipsize(android.text.TextUtils.TruncateAt.END);
         ext.setVisibility(View.GONE);
@@ -188,11 +202,28 @@ public final class ObdScreen extends Screen {
         dg.addView(ext, ui.matchW());
         dg.addView(small("Só leitura: o 308 OS não apaga códigos.", UiTokens.FONT_NOTE), ui.matchW());
         right.addView(dg, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        root.addView(right, Ui.weight(1));
-        LinearLayout outer = ui.col();   // C06: botões no topo, conteúdo antigo intacto abaixo
-        outer.addView(top, ui.margins(ui.matchW(), 0, 0, 0, 10));
-        outer.addView(root, Ui.vweight(1));
-        return outer;
+        // com os detalhes abertos a coluna passa da altura útil: rola, em vez de empurrar o diagnóstico para fora
+        ScrollView rightScroll = new ScrollView(ui.ctx());
+        rightScroll.setFillViewport(true);
+        rightScroll.addView(right);
+        root.addView(rightScroll, Ui.weight(1));
+        return root;
+    }
+
+    /** Atalho discreto: ícone e nome num cartão de 48 dp; não disputa com os dados. */
+    private View shortcut(Icon.Kind kind, String label, String route) {
+        LinearLayout b = ui.row();
+        b.setMinimumHeight(ui.dp(UiTokens.TOUCH_MIN));
+        b.setPadding(ui.dp(8), ui.dp(6), ui.dp(14), ui.dp(6));
+        b.setBackground(ui.cardBg(ui.p.surface2));
+        b.addView(ui.iconBadge(kind, ui.p.accent, 32));
+        b.addView(ui.text(label, 15, ui.p.text, true), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        b.setContentDescription(label);
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setOnClickListener(v -> host.show(route));
+        Ui.press(b);
+        return b;
     }
 
     /** Diagnóstico ampliado (experimental): resumo do último ciclo + últimos DTC do histórico persistido. Oculto com a chave desligada. */
@@ -250,7 +281,7 @@ public final class ObdScreen extends Screen {
         Ui.setTextIfChanged(milLine, "Luz de injeção (MIL): " + ObdEngineView.milText(d.milOn, paused) + "  ·  códigos armazenados: "
                 + ObdEngineView.dtcText(d.dtcCount, paused));
         milLine.setTextColor(!paused && Boolean.TRUE.equals(d.milOn) ? ui.p.warn : ui.p.text);
-        Ui.setTextIfChanged(kmLine, "Km com a MIL acesa (PID 21): " + ObdEngineView.milKmText(rows, paused));
+        Ui.setTextIfChanged(kmLine, "Km com a luz de injeção acesa: " + ObdEngineView.milKmText(rows, paused));
         Ui.setTextIfChanged(codes, paused || d.dtcCodes == null ? "Códigos de falha: sem leitura"
                 : d.dtcCodes.isEmpty() ? "Códigos de falha: nenhum" : "Códigos de falha: " + android.text.TextUtils.join("  ·  ", d.dtcCodes));
         codes.setTextColor(!paused && d.dtcCodes != null && !d.dtcCodes.isEmpty() ? ui.p.warn : ui.p.textDim);
@@ -271,6 +302,7 @@ public final class ObdScreen extends Screen {
     }
 
     private int shownGridCols = -1, shownDead = -1;
+    private final int[] slotVisibility = new int[N];
 
     /** Só os PIDs com suporte, em grade de 3 ou 4 colunas (a posição dos cartões muda; views são as mesmas, sem alocar). */
     private void bindGrid(List<ObdEngineView.Item> grid) {
@@ -279,16 +311,16 @@ public final class ObdScreen extends Screen {
         int cols = visible <= 9 ? 3 : COLS;
         int j = 0;
         boolean[] rowUsed = new boolean[gridRows.length];   // 4 booleans a ~2 Hz: fora do caminho de desenho
-        for (int slot = 0; slot < N; slot++) cards[slot].setVisibility(slot % COLS >= cols ? View.GONE : View.INVISIBLE);
+        for (int slot = 0; slot < N; slot++) slotVisibility[slot] = slot % COLS >= cols ? View.GONE : View.INVISIBLE;
         for (int i = 0; i < N; i++) {
             ObdEngineView.Item it = grid.get(i);
             if (dead(it)) continue;
             int slot = (j / cols) * COLS + j % cols;
             j++;
             rowUsed[slot / COLS] = true;
-            cards[slot].setVisibility(View.VISIBLE);
+            slotVisibility[slot] = View.VISIBLE;
             Ui.setTextIfChanged(labels[slot], it.label);
-            Ui.setTextIfChanged(pidTags[slot], "PID " + it.pid);
+            Ui.setTextIfChanged(pidTags[slot], it.pid);
             setIfChanged(values[slot], lastValue, slot, it.value);
             String note = it.note;
             boolean alert = it.tone == ObdMetrics.Tone.WARN;
@@ -299,8 +331,11 @@ public final class ObdScreen extends Screen {
             values[slot].setTextColor(alert ? ui.p.warn : it.live ? ui.p.text : ui.p.textDim);
             Ui.setTextIfChanged(units[slot], it.unit);
             setIfChanged(notes[slot], lastNote, slot, note);
+            notes[slot].setVisibility(note.isEmpty() ? View.GONE : View.VISIBLE);
             notes[slot].setTextColor(it.simulated || alert && !it.note.equals(note) ? ui.p.warn : ui.p.textDim);
         }
+        // visibilidade final aplicada uma vez: nada de piscar INVISIBLE/VISIBLE a cada tique
+        for (int slot = 0; slot < N; slot++) if (cards[slot].getVisibility() != slotVisibility[slot]) cards[slot].setVisibility(slotVisibility[slot]);
         for (int r = 0; r < gridRows.length; r++) gridRows[r].setVisibility(rowUsed[r] ? View.VISIBLE : View.GONE);
         if (deadN != shownDead) {
             shownDead = deadN;
@@ -323,7 +358,8 @@ public final class ObdScreen extends Screen {
         ObdEngineView.AdapterState st = info == null ? ObdEngineView.adapterState(null, null, false, false)
                 : ObdEngineView.adapterState(info.linkState, info.cause, info.adapterSynced, info.ecuResponding);
         Ui.setTextIfChanged(adState, st.text);
-        adState.setTextColor(st.good ? ui.p.ok : ui.p.warn);
+        // laranja só quando pede ação (bloqueado); desligado, conectando ou em espera são estados normais
+        adState.setTextColor(st.good ? ui.p.ok : info != null && info.linkState == ObdLinkState.BLOCKED ? ui.p.warn : ui.p.textDim);
         ObdProtocolMemory pm = p == null ? null : p.protocolMemory();
         boolean ecu = info != null && info.ecuResponding;
         String proto = ObdEngineView.protocolText(pm == null ? null : pm.proto(), pm == null ? 0 : pm.count(), ecu);

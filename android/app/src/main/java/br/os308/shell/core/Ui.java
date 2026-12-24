@@ -44,11 +44,15 @@ public final class Ui {
     }
 
     public TextView text(CharSequence s, float sp, int color, boolean bold) {
-        TextView t = new TextView(c);
+        return style(new TextView(c), s, sp, color, bold);
+    }
+
+    private TextView style(TextView t, CharSequence s, float sp, int color, boolean bold) {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * p.fontScale);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
+        t.setPadding(0, 0, 0, dp(2));   // sem a folga da fonte, a cedilha e a perna do g saíam cortadas em caixa justa
         if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
     }
@@ -74,7 +78,7 @@ public final class Ui {
 
     public TextView big(CharSequence s, float sp) {
         TextView t = text(s, sp, p.text, true);
-        t.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return t;
     }
 
@@ -117,7 +121,12 @@ public final class Ui {
 
     /** Botão grande (mín. 64 dp de altura) com feedback de toque leve. */
     public TextView button(CharSequence label, boolean primary, View.OnClickListener l) {
-        TextView b = text(label, 18, primary ? p.accentText : p.text, true);
+        TextView b = style(new TextView(c) {
+            @Override public void setEnabled(boolean on) {      // desabilitado tem de parecer desabilitado
+                super.setEnabled(on);
+                setAlpha(on ? 1f : 0.4f);
+            }
+        }, label, 18, p.text, true);
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(dp(UiTokens.BUTTON));
         b.setPadding(dp(20), dp(UiTokens.SPACE_SM + 2), dp(20), dp(UiTokens.SPACE_SM + 2));
@@ -184,7 +193,7 @@ public final class Ui {
         View bar = new View(c);
         bar.setBackground(round(p.accent, 2));
         r.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(18)));
-        r.addView(text(s, 18, p.text, true), margins(wrap(), 10, 0, 0, 0));
+        r.addView(text(s, UiTokens.FONT_CARD_TITLE, p.text, true), margins(wrap(), 10, 0, 0, 0));
         return r;
     }
 
@@ -271,6 +280,156 @@ public final class Ui {
         return v;
     }
 
+    /** Interruptor em linha: nome e nota à esquerda, chave à direita. A linha inteira é o alvo (56 dp). */
+    public static final class ToggleRow {
+        public final LinearLayout view;
+        public final TextView name, note;
+        private final Switch knob;
+        private boolean on;
+
+        ToggleRow(LinearLayout view, TextView name, TextView note, Switch knob) {
+            this.view = view;
+            this.name = name;
+            this.note = note;
+            this.knob = knob;
+        }
+
+        public boolean on() { return on; }
+
+        public void set(boolean v) {
+            on = v;
+            knob.set(v);
+            view.setContentDescription(name.getText() + ": " + (v ? "ligado" : "desligado"));
+        }
+
+        /** null ou vazio esconde a nota. */
+        public void note(CharSequence s) {
+            boolean has = s != null && s.length() > 0;
+            if (has) setTextIfChanged(note, s);
+            note.setVisibility(has ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Desenho da chave: trilho e bolinha, sem animação. */
+    private static final class Switch extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int track, trackOn, dot, dotOn;
+        private boolean on;
+
+        Switch(Context c, Palette p) {
+            super(c);
+            track = Palette.withAlpha(p.textDim, 0x40);
+            trackOn = p.accent;
+            dot = p.textDim;
+            dotOn = p.dark ? p.text : p.accentText;
+        }
+
+        void set(boolean v) { if (on != v) { on = v; invalidate(); } }
+
+        @Override protected void onDraw(android.graphics.Canvas k) {
+            float h = getHeight(), w = getWidth(), r = h / 2;
+            paint.setColor(on ? trackOn : track);
+            k.drawRoundRect(0, 0, w, h, r, r, paint);
+            paint.setColor(on ? dotOn : dot);
+            k.drawCircle(on ? w - r : r, r, r * 0.72f, paint);
+        }
+    }
+
+    /** Selo de dado simulado: sempre roxo, porque laranja é alerta. */
+    public TextView simPill() { return chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8); }
+
+    /** Quem chama muda a preferência e depois {@link ToggleRow#set}. */
+    public ToggleRow toggleRow(CharSequence name, CharSequence note, boolean on, View.OnClickListener l) {
+        DataRow d = dataRow(name);
+        d.view.removeView(d.value);
+        d.view.setMinimumHeight(dp(UiTokens.TOUCH_PRIMARY));
+        d.name.setPadding(0, 0, dp(12), dp(2));
+        Switch k = new Switch(c, p);
+        d.view.addView(k, new LinearLayout.LayoutParams(dp(52), dp(28)));
+        d.view.setClickable(true);
+        d.view.setFocusable(true);
+        d.view.setOnClickListener(l);
+        ToggleRow t = new ToggleRow(d.view, d.name, d.note, k);
+        t.note(note);
+        t.set(on);
+        return t;
+    }
+
+    public interface Pick { void pick(int index); }
+
+    /** Escolha de um entre poucos, em pílulas encostadas. */
+    public final class Choice {
+        public final LinearLayout view = row();
+        private final TextView[] items;
+        private int active = -1;
+
+        Choice(String[] labels, final Pick pick) {
+            view.setBackground(round(Palette.withAlpha(p.text, 18), Math.max(8, p.radiusDp - 4)));
+            view.setPadding(dp(4), dp(4), dp(4), dp(4));
+            items = new TextView[labels.length];
+            for (int i = 0; i < labels.length; i++) {
+                final int at = i;
+                items[i] = text(labels[i], UiTokens.FONT_BODY, p.textDim, true);
+                items[i].setGravity(Gravity.CENTER);
+                items[i].setPadding(dp(12), 0, dp(12), 0);
+                items[i].setOnClickListener(v -> pick.pick(at));
+                view.addView(items[i], new LinearLayout.LayoutParams(0, dp(UiTokens.TOUCH_MIN), 1));
+            }
+        }
+
+        /** -1 = nenhum. */
+        public void set(int index) {
+            if (index == active) return;
+            active = index;
+            for (int i = 0; i < items.length; i++) {
+                items[i].setTextColor(i == index ? onPrimary() : p.textDim);
+                items[i].setBackground(i == index ? primaryBg(Math.max(6, p.radiusDp - 8)) : null);
+                items[i].setSelected(i == index);
+            }
+        }
+    }
+
+    public Choice choice(String[] labels, int active, Pick pick) {
+        Choice k = new Choice(labels, pick);
+        k.set(active);
+        return k;
+    }
+
+    public interface Build { View build(); }
+
+    /** Bloco recolhido: o conteúdo técnico só é criado no primeiro toque. */
+    public LinearLayout details(final CharSequence summary, final Build content) {
+        final LinearLayout box = col();
+        final TextView head = text("▸  " + summary, UiTokens.FONT_BODY, p.textDim, true);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setMinHeight(dp(UiTokens.TOUCH_PRIMARY));
+        box.addView(head, matchW());
+        final View[] made = new View[1];
+        head.setOnClickListener(v -> {
+            boolean open = made[0] == null || made[0].getVisibility() != View.VISIBLE;
+            if (made[0] == null) box.addView(made[0] = content.build(), matchW());
+            made[0].setVisibility(open ? View.VISIBLE : View.GONE);
+            head.setText((open ? "▾  " : "▸  ") + summary);
+        });
+        return box;
+    }
+
+    /** Campo de texto com caixa visível e 56 dp. */
+    public android.widget.EditText field(CharSequence hint) {
+        android.widget.EditText e = new android.widget.EditText(c);
+        e.setSingleLine(true);
+        e.setHint(hint);
+        e.setTextColor(p.text);
+        e.setHintTextColor(p.textDim);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiTokens.FONT_BODY * p.fontScale);
+        GradientDrawable g = round(Palette.withAlpha(p.text, 0x12), Math.max(8, p.radiusDp - 6));
+        g.setStroke(Math.max(1, dp(1)), Palette.withAlpha(p.textDim, 0x66));
+        e.setBackground(g);
+        e.setMinHeight(dp(UiTokens.TOUCH_PRIMARY));
+        e.setPadding(dp(14), 0, dp(14), 0);
+        return e;
+    }
+
     /** Tela ou cartão ainda sem dado: diz o que falta. Nunca um número. */
     public LinearLayout empty(Icon.Kind kind, CharSequence title, CharSequence hint) {
         LinearLayout e = col();
@@ -286,7 +445,7 @@ public final class Ui {
     }
 
     public TextView chip(CharSequence s, int fg, int bg) {
-        TextView t = text(s, 13, fg, true);
+        TextView t = text(s, 14, fg, true);
         t.setPadding(dp(10), dp(4), dp(10), dp(4));
         t.setBackground(round(bg, 20));
         return t;

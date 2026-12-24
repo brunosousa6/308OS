@@ -126,7 +126,7 @@ public final class CockpitVehicleStage extends LinearLayout {
         LinearLayout at = ui.col();
         at.setGravity(Gravity.CENTER_VERTICAL);
         alert = ui.text("", 17, p.warn, true);
-        alert.setMaxLines(1);
+        alert.setMaxLines(2);   // "Porta do motorista aberta" não cabe numa linha ao lado dos faróis, e aviso não se corta
         alert.setEllipsize(android.text.TextUtils.TruncateAt.END);
         at.addView(alert, ui.matchW());
         alertSub = ui.label("");

@@ -32,7 +32,8 @@ import br.os308.shell.vehicle.VehicleSnapshot;
  * <p>Não verificado no carro: o pareamento com um celular real (F05/F06).
  */
 public final class PhoneScreen extends Screen {
-    private TextView master, headline, detail, code, pair, test, forget, note, testNote, voiceNote;
+    private TextView headline, detail, code, pair, test, forget, note, testNote;
+    private Ui.ToggleRow master, voice;
     private final List<EditText> replyFields = new ArrayList<>();
     private boolean moving = true;          // até o primeiro snapshot, assume em movimento (lado seguro)
     private boolean forgetArmed;
@@ -58,10 +59,7 @@ public final class PhoneScreen extends Screen {
 
         LinearLayout left = ui.col();
         left.addView(ui.title("Celular (ponte do WhatsApp)"));
-        master = ui.button("", false, v -> { setSwitch(host, !host.prefs().phoneLinkEnabled()); refresh(); });
-        left.addView(master, ui.margins(ui.matchW(), 0, 8, 0, 8));
-
-        LinearLayout card = ui.card();
+        LinearLayout card = ui.card();   // estado do pareamento no alto
         headline = ui.text("", 20, ui.p.text, true);
         detail = ui.body("");
         code = ui.text("", 52, ui.p.accent, true);
@@ -69,7 +67,13 @@ public final class PhoneScreen extends Screen {
         card.addView(headline, ui.matchW());
         card.addView(detail, ui.margins(ui.matchW(), 0, 6, 0, 6));
         card.addView(code, ui.matchW());
-        left.addView(card, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        left.addView(card, ui.margins(ui.matchW(), 0, 8, 0, 8));
+
+        master = ui.toggleRow("Celular (ponte)", null, host.prefs().phoneLinkEnabled(),
+                v -> { setSwitch(host, !host.prefs().phoneLinkEnabled()); refresh(); });
+        LinearLayout masterCard = ui.card();
+        masterCard.addView(master.view, ui.matchW());
+        left.addView(masterCard, ui.margins(ui.matchW(), 0, 0, 0, 8));
 
         LinearLayout actions = ui.row();
         pair = ui.button("", true, v -> onPair());
@@ -85,29 +89,26 @@ public final class PhoneScreen extends Screen {
         left.addView(note, ui.matchW());
 
         LinearLayout right = ui.col();
-        right.addView(ui.title("Opções"));
-        right.addView(optionToggle("Mostrar o texto só com o carro parado", PhoneScreenModel.KEY_TEXT_PARKED, true), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(optionToggle("Ler a mensagem em voz alta", PhoneScreenModel.KEY_VOICE, br.os308.shell.core.Prefs.FACTORY_ON), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        voiceNote = ui.label("");   // C15: resultado da medição do motor de voz
-        right.addView(voiceNote, ui.margins(ui.matchW(), 0, 4, 0, 0));
-        right.addView(optionToggle("Avisar se o celular ficou no carro", PhoneScreenModel.KEY_FORGOTTEN_ALERT, br.os308.shell.core.Prefs.FACTORY_ON), ui.margins(ui.matchW(), 0, 8, 0, 0));
-        right.addView(ui.title("Respostas prontas (até 4)"), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        right.addView(ui.section("Opções"));
+        LinearLayout options = ui.card();
+        options.addView(optionToggle("Mostrar o texto só com o carro parado", PhoneScreenModel.KEY_TEXT_PARKED, true).view, ui.matchW());
+        options.addView(ui.divider());
+        voice = optionToggle("Ler a mensagem em voz alta", PhoneScreenModel.KEY_VOICE, br.os308.shell.core.Prefs.FACTORY_ON);
+        options.addView(voice.view, ui.matchW());   // C15: a nota mostra o resultado da medição do motor de voz
+        options.addView(ui.divider());
+        options.addView(optionToggle("Avisar se o celular ficou no carro", PhoneScreenModel.KEY_FORGOTTEN_ALERT, br.os308.shell.core.Prefs.FACTORY_ON).view, ui.matchW());
+        right.addView(options, ui.margins(ui.matchW(), 0, 8, 0, 0));
+        right.addView(ui.section("Respostas prontas (até 4)"), ui.margins(ui.matchW(), 0, 12, 0, 4));
         List<String> replies = PhoneScreenModel.replies(host.prefs());
         for (int i = 0; i < PhoneScreenModel.MAX_REPLIES; i++) {
-            EditText e = new EditText(ui.ctx());
-            e.setHint("Resposta " + (i + 1) + " (em branco = não usar)");
+            EditText e = ui.field("Resposta " + (i + 1) + " (em branco = não usar)");
             e.setText(i < replies.size() ? replies.get(i) : "");
-            e.setSingleLine(true);
             e.setInputType(InputType.TYPE_CLASS_TEXT);
-            e.setTextColor(ui.p.text);
-            e.setHintTextColor(ui.p.textDim);
-            e.setTextSize(16);
             e.setOnFocusChangeListener((v, has) -> { if (!has) saveReplies(); });
             replyFields.add(e);
-            right.addView(e, ui.margins(ui.matchW(), 0, 2, 0, 0));
+            right.addView(e, ui.margins(ui.matchW(), 0, 6, 0, 0));
         }
-        right.addView(ui.title("Como preparar o celular"), ui.margins(ui.matchW(), 0, 12, 0, 0));
-        right.addView(ui.label(PhoneScreenModel.GUIDE), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        right.addView(ui.details("Como preparar o celular", () -> ui.label(PhoneScreenModel.GUIDE)), ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         columns.addView(left, ui.margins(Ui.weight(1), 0, 0, 10, 0));
         columns.addView(right, Ui.weight(1));
@@ -116,16 +117,13 @@ public final class PhoneScreen extends Screen {
         return scroll;
     }
 
-    private TextView optionToggle(String label, String key, boolean def) {
-        TextView b = ui.button("", host.prefs().getBool(key, def), null);
-        Runnable paint = () -> {
-            boolean on = host.prefs().getBool(key, def);
-            b.setText(label + ": " + (on ? "ligado" : "desligado"));
-            ui.setPrimary(b, on);
-        };
-        b.setOnClickListener(v -> { host.prefs().putBool(key, !host.prefs().getBool(key, def)); paint.run(); });
-        paint.run();
-        return b;
+    private Ui.ToggleRow optionToggle(String label, String key, boolean def) {
+        final Ui.ToggleRow[] row = new Ui.ToggleRow[1];
+        row[0] = ui.toggleRow(label, null, host.prefs().getBool(key, def), v -> {
+            host.prefs().putBool(key, !host.prefs().getBool(key, def));
+            row[0].set(host.prefs().getBool(key, def));
+        });
+        return row[0];
     }
 
     private void saveReplies() {
@@ -174,8 +172,7 @@ public final class PhoneScreen extends Screen {
         if (master == null) return;
         LinkController c = PhoneLinkService.controller();
         boolean on = host.prefs().phoneLinkEnabled();
-        master.setText("Celular (ponte): " + (on ? "ligada" : "desligada"));
-        ui.setPrimary(master, on);
+        master.set(on);
         Ui.setTextIfChanged(headline, PhoneScreenModel.headline(c));
         Ui.setTextIfChanged(detail, PhoneScreenModel.detail(c));
         String cd = PhoneScreenModel.codeText(c);
@@ -185,18 +182,19 @@ public final class PhoneScreen extends Screen {
         Ui.setTextIfChanged(pair, PhoneScreenModel.pairLabel(g));
         boolean canPair = g == PhoneScreenModel.PairGate.PODE;
         pair.setEnabled(canPair);
-        pair.setAlpha(canPair ? 1f : 0.55f);
         boolean connected = c.state() == LinkController.State.CONECTADO;
         test.setEnabled(connected);
-        test.setAlpha(connected ? 1f : 0.55f);
         forget.setEnabled(on || c.paired());
         if (forgetArmed && android.os.SystemClock.elapsedRealtime() - forgetArmedAt > 4000) forgetArmed = false;
         if (!forgetArmed) Ui.setTextIfChanged(forget, "Esquecer celular");
-        for (EditText e : replyFields) e.setEnabled(!moving);
-        if (voiceNote != null) {   // C15: o motor de voz só é criado com a ponte ligada
+        for (EditText e : replyFields) {
+            e.setEnabled(!moving);
+            e.setAlpha(moving ? 0.5f : 1f);
+        }
+        if (voice != null) {   // C15: o motor de voz só é criado com a ponte ligada
             MessageSpeaker sp = on ? MessageSpeaker.get(host) : MessageSpeaker.peek();
             if (sp != null && on) sp.probe();
-            Ui.setTextIfChanged(voiceNote, PhoneScreenModel.voiceText(sp == null || !on ? MessageSpeaker.Voice.NAO_MEDIDA : sp.voice()));
+            voice.note(PhoneScreenModel.voiceText(sp == null || !on ? MessageSpeaker.Voice.NAO_MEDIDA : sp.voice()));
         }
         LinkDriver d = PhoneLinkService.driver();
         if (d != null && d.testResult() != 0 && android.os.SystemClock.elapsedRealtime() - testShownAt < 8000) {

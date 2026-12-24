@@ -4,7 +4,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,6 +36,7 @@ import br.os308.shell.core.Ui;
 import br.os308.shell.diagnostics.BlackBoxStorage;
 import br.os308.shell.diagnostics.DiagnosticsHub;
 import br.os308.shell.widget.AskPanel;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.ScrollHint;
 
 /** Consulta local da coleta persistente. Todas as leituras e alterações de arquivos vão ao worker. */
@@ -64,6 +64,7 @@ public final class BlackBoxScreen extends Screen {
         TextView chip = Ui.labelIcon(ui.chip("⚠", ui.p.textDim, ui.p.surface2), "Registrar falha");
         Ui.minTouch(chip, ui.ctx());
         chip.setGravity(Gravity.CENTER);
+        ui.scaleText(chip, 16);
         chip.setFocusable(true);
         chip.setOnClickListener(v -> requestFailure(host,
                 message -> Toast.makeText(host, message, Toast.LENGTH_SHORT).show()));
@@ -84,39 +85,42 @@ public final class BlackBoxScreen extends Screen {
     }
 
     @Override protected View build() {
-        LinearLayout body = ui.card();
-        body.addView(ui.button("Registrar falha", true, v -> requestFailure(host, message -> {
+        LinearLayout side = ui.card();
+        side.addView(ui.section("Registro"), ui.matchW());
+        side.addView(ui.button("Registrar falha", true, v -> requestFailure(host, message -> {
             status.setText(message);
             load();
-        })), ui.matchW());
+        })), ui.margins(ui.matchW(), 0, 10, 0, 0));
         status = ui.label("");
-        body.addView(status, ui.matchW());
-        Switch consent = new Switch(host);
-        consent.setText("Permitir detalhes técnicos");
-        consent.setTextColor(ui.p.text);
-        // UX-12: o Switch segue o tema em claro e escuro (o azul padrão do sistema destoava nos dois modos)
-        int[][] tintStates = { { android.R.attr.state_checked }, new int[0] };
-        consent.setThumbTintList(new android.content.res.ColorStateList(tintStates,
-                new int[] { ui.p.accent, ui.p.textDim }));
-        consent.setTrackTintList(new android.content.res.ColorStateList(tintStates,
-                new int[] { ui.p.accent, ui.p.line }));
-        Ui.minTouch(consent, ui.ctx());
-        DiagnosticsHub hub = DiagnosticsHub.peek();
-        consent.setChecked(hub != null && hub.consent());
-        consent.setEnabled(hub != null);
-        consent.setOnCheckedChangeListener((button, enabled) -> {
-            if (hub != null) hub.setConsent(enabled);
+        status.setTextSize(15);
+        side.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        side.addView(ui.section("Coleta"), ui.margins(ui.matchW(), 0, 10, 0, 6));
+        final DiagnosticsHub hub = DiagnosticsHub.peek();
+        final Ui.ToggleRow[] consent = new Ui.ToggleRow[1];
+        consent[0] = ui.toggleRow("Permitir detalhes técnicos", null, hub != null && hub.consent(), v -> {
+            if (hub == null) return;
+            hub.setConsent(!consent[0].on());
+            consent[0].set(hub.consent());
         });
-        body.addView(consent, ui.matchW());
-        body.addView(ui.label("A coleta básica guarda horários e tipos de eventos. A opção inclui detalhes técnicos redigidos nos incidentes locais. "
-                + "A exportação contém horários, tipos e fontes. Áudio, vídeo, contatos e mensagens ficam fora da coleta."), ui.matchW());
+        consent[0].view.setEnabled(hub != null);
+        consent[0].view.setAlpha(hub != null ? 1f : 0.4f);
+        side.addView(consent[0].view, ui.matchW());
         usage = ui.label("");
-        body.addView(usage, ui.margins(ui.matchW(), 0, 10, 0, 8));
-        body.addView(ui.title("Incidentes"));
+        side.addView(usage, ui.margins(ui.matchW(), 0, 6, 0, 8));
+        side.addView(ui.label("A coleta básica guarda horários e tipos de eventos. A opção inclui detalhes técnicos redigidos nos incidentes locais. "
+                + "A exportação contém horários, tipos e fontes. Áudio, vídeo, contatos e mensagens ficam fora da coleta."), ui.matchW());
+
+        LinearLayout list = ui.card();
+        list.addView(ui.section("Incidentes"), ui.margins(ui.matchW(), 0, 0, 0, 6));
         rows = ui.col();
-        body.addView(rows, ui.matchW());
+        list.addView(rows, ui.matchW());
         detail = ui.col();
-        body.addView(detail, ui.matchW());
+        list.addView(detail, ui.matchW());
+
+        LinearLayout body = ui.row();
+        body.setGravity(Gravity.TOP);
+        body.addView(side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        body.addView(list, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f), 12, 0, 0, 0));
         ScrollView scroll = new ScrollView(ui.ctx());
         scroll.setFillViewport(true);
         scroll.addView(body);
@@ -159,7 +163,8 @@ public final class BlackBoxScreen extends Screen {
         if (entries.isEmpty()) {
             if (rows.getChildCount() == 0 || rows.getChildAt(0).getTag() != null) {
                 rows.removeAllViews();
-                rows.addView(ui.label("Nenhum incidente registrado."));
+                rows.addView(ui.empty(Icon.Kind.BOX, "Nenhum incidente registrado.",
+                        "Toque em Registrar falha quando algo der errado."), ui.matchW());
             }
         } else {
             for (int i = 0; i < entries.size(); i++) {
@@ -173,7 +178,7 @@ public final class BlackBoxScreen extends Screen {
                 } else {
                     row = (TextView) rows.getChildAt(i);
                 }
-                Ui.setTextIfChanged(row, date(entry.wall) + " · " + entry.trigger + " · " + entry.status
+                Ui.setTextIfChanged(row, date(entry.wall) + " · " + triggerName(entry.trigger) + " · " + statusName(entry.status)
                         + String.format(Locale.getDefault(), " · %.1f KiB", entry.bytes / 1024.0));
             }
             while (rows.getChildCount() > entries.size()) rows.removeViewAt(rows.getChildCount() - 1);
@@ -197,9 +202,13 @@ public final class BlackBoxScreen extends Screen {
                     load();
                     return;
                 }
-                detail.addView(ui.title(entry.trigger + " · " + entry.status));
-                detail.addView(ui.body("Provável correlação\n" + entry.correlation()
-                        + "\n\nLinha do tempo\n" + timeline), ui.matchW());
+                detail.addView(ui.section(triggerName(entry.trigger) + " · " + statusName(entry.status)), ui.margins(ui.matchW(), 0, 12, 0, 6));
+                detail.addView(ui.body("Provável correlação\n" + entry.correlation()), ui.matchW());
+                detail.addView(ui.details("Linha do tempo (técnico)", () -> {
+                    TextView t = ui.label("Gatilho " + entry.trigger + " · estado " + entry.status + "\n" + timeline);
+                    t.setTypeface(android.graphics.Typeface.MONOSPACE);
+                    return t;
+                }), ui.matchW());
                 LinearLayout actions = ui.row();
                 TextView export = ui.button("Exportar ZIP", false, v -> export(hub, id));
                 export.setEnabled(!"corrupt".equals(entry.status));
@@ -373,6 +382,31 @@ public final class BlackBoxScreen extends Screen {
                     .append(identifier(event.optString("type"), "EVENTO")).append('\n');
         }
         if (count > recent.size()) out.append("… ").append(count - recent.size()).append(" evento(s) omitido(s)\n");
+    }
+
+    private static String statusName(String status) {
+        switch (status) {
+            case "closed": return "encerrado";
+            case "open": return "em coleta";
+            case "corrupt": return "corrompido";
+            case "interrupted": return "interrompido";
+            default: return "estado desconhecido";
+        }
+    }
+
+    private static String triggerName(String trigger) {
+        switch (trigger) {
+            case "MANUAL": return "Falha registrada por você";
+            case "OBD_TIMEOUT": return "OBD sem resposta";
+            case "BT_DISCONNECTED": return "Bluetooth desconectado";
+            case "BT_STACK_RESTART": return "Bluetooth reiniciado";
+            case "AA_DISCONNECTED": return "Android Auto desconectado";
+            case "LOW_VOLTAGE": return "Tensão baixa";
+            case "HIGH_VOLTAGE": return "Tensão alta";
+            case "WHEEL_DOUBLE_TAP": return "Toque duplo no volante";
+            case "UNEXPECTED_REBOOT": return "Reinício inesperado";
+            default: return trigger;   // "Gatilho indisponível" e gatilhos novos aparecem como vieram
+        }
     }
 
     private static String date(long wall) {

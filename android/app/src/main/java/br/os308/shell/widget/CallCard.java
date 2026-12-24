@@ -245,7 +245,7 @@ public final class CallCard {
 
         PhotoView(Ui ui) {
             super(ui.ctx());
-            c1 = ui.p.surface2 | 0xFF000000;
+            c1 = br.os308.shell.core.Palette.over(ui.p.surface2, ui.p.bgBottom);
             c2 = blend(c1, ui.p.accent, 0.28f);
             cGlyph = ui.p.textDim;
             gp.setColor(cGlyph);

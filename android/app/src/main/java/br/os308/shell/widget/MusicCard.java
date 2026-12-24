@@ -33,7 +33,7 @@ public final class MusicCard implements MediaHub.Listener {
     private final MediaHub hub;
     private final boolean compact;   // cartão do Início: sem espaço para a fileira de rádio nem o atalho (anterior/próxima viram seek)
     private final LinearLayout radioBox;
-    private final TextView note, openNwd;
+    private final TextView note, openNwd, radioHint;
     private String nwdPkg;
     // últimos valores aplicados à UI: só toca nas Views quando algo mudou (evita requestLayout/invalidate a cada tick)
     private String lastTitle, lastArtist, lastApp, lastNote;
@@ -54,7 +54,7 @@ public final class MusicCard implements MediaHub.Listener {
         art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco — a barra de som (C33) desenha sobre ele
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
-        int s = ui.dp(large ? 120 : compact ? 52 : 88);   // 120 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
+        int s = ui.dp(large ? 104 : compact ? 52 : 88);   // 104 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
         top.addView(art, new LinearLayout.LayoutParams(s, s));
         LinearLayout meta = ui.col();
         meta.setPadding(ui.dp(16), 0, 0, 0);
@@ -78,8 +78,8 @@ public final class MusicCard implements MediaHub.Listener {
 
         LinearLayout ctr = ui.row();
         ctr.setGravity(Gravity.CENTER);
-        playIcon = new Icon(Icon.Kind.PLAY, ui.p.accentText);
-        pauseIcon = new Icon(Icon.Kind.PAUSE, ui.p.accentText);
+        playIcon = new Icon(Icon.Kind.PLAY, ui.onPrimary());
+        pauseIcon = new Icon(Icon.Kind.PAUSE, ui.onPrimary());
         musicIcon = new Icon(Icon.Kind.MUSIC, ui.p.textDim);
         ctr.addView(control(new Icon(Icon.Kind.PREV, ui.p.text), "Anterior", false, v -> hub.previous()), Ui.weight(1));
         playButton = (ImageView) control(playIcon, "Tocar ou pausar", true, v -> hub.playPause());
@@ -91,25 +91,28 @@ public final class MusicCard implements MediaHub.Listener {
         radioBox = ui.col();
         LinearLayout rr = ui.row();
         rr.setGravity(Gravity.CENTER);
-        rr.addView(radioBtn("‹ Pred", v -> hub.control().radioPrefab(false), null), ui.margins(Ui.weight(1), 0, 0, 4, 0));
-        rr.addView(radioBtn("‹ Sint", v -> hub.control().radioSeek(false), v -> { hub.control().radioSearch(false); return true; }),
-                ui.margins(Ui.weight(1), 0, 0, 4, 0));
-        rr.addView(radioBtn("Sint ›", v -> hub.control().radioSeek(true), v -> { hub.control().radioSearch(true); return true; }),
-                ui.margins(Ui.weight(1), 0, 0, 4, 0));
-        rr.addView(radioBtn("Pred ›", v -> hub.control().radioPrefab(true), null), ui.margins(Ui.weight(1), 0, 0, 4, 0));
-        rr.addView(radioBtn("Banda", v -> hub.control().radioChangeBand(), null), Ui.weight(1));
+        // por extenso só no cartão grande; na tela dividida não cabe
+        String preset = large ? "Predefinida" : "Pred", tune = large ? "Sintonia" : "Sint";
+        float wPreset = large ? 1.3f : 1f, wTune = large ? 1.1f : 1f, wBand = large ? 0.8f : 1f;
+        rr.addView(radioBtn("‹ " + preset, v -> hub.control().radioPrefab(false), null), ui.margins(Ui.weight(wPreset), 0, 0, 4, 0));
+        rr.addView(radioBtn("‹ " + tune, v -> hub.control().radioSeek(false), v -> { hub.control().radioSearch(false); return true; }),
+                ui.margins(Ui.weight(wTune), 0, 0, 4, 0));
+        rr.addView(radioBtn(tune + " ›", v -> hub.control().radioSeek(true), v -> { hub.control().radioSearch(true); return true; }),
+                ui.margins(Ui.weight(wTune), 0, 0, 4, 0));
+        rr.addView(radioBtn(preset + " ›", v -> hub.control().radioPrefab(true), null), ui.margins(Ui.weight(wPreset), 0, 0, 4, 0));
+        rr.addView(radioBtn("Banda", v -> hub.control().radioChangeBand(), null), Ui.weight(wBand));
         radioBox.addView(rr, ui.matchW());
-        if (large) radioBox.addView(ui.label("Sint: toque = passo; segurar = busca automática"), ui.margins(ui.matchW(), 0, 4, 0, 0));
+        radioHint = large ? ui.label("Sintonia: toque = passo; segurar = busca automática") : null;
         radioBox.setVisibility(View.GONE);
         view.addView(radioBox, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
-        note = ui.text("", 13, ui.p.textDim, false);
+        note = ui.text("", 14, ui.p.textDim, false);
         note.setSingleLine(true);
         note.setEllipsize(android.text.TextUtils.TruncateAt.END);
         note.setVisibility(View.GONE);
         view.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
 
-        openNwd = ui.text("Abrir app NWD", 14, ui.p.textDim, true);
+        openNwd = ui.text("Abrir app NWD", 17, ui.p.text, true);   // ativo: não pode parecer desabilitado
         openNwd.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         openNwd.setGravity(Gravity.CENTER);
         openNwd.setMinHeight(ui.dp(br.os308.shell.core.UiTokens.TOUCH_PRIMARY));
@@ -117,15 +120,22 @@ public final class MusicCard implements MediaHub.Listener {
         openNwd.setClickable(true);
         openNwd.setVisibility(View.GONE);
         openNwd.setOnClickListener(v -> { if (nwdPkg != null) br.os308.shell.core.Apps.launch(ui.ctx(), nwdPkg); });
-        view.addView(openNwd, ui.margins(ui.wrap(), 0, 6, 0, 0));
+        if (large) {   // dica e atalho na mesma linha: a altura poupada vai para os botões de rádio de 56 dp
+            LinearLayout foot = ui.row();
+            radioHint.setVisibility(View.GONE);
+            foot.addView(radioHint, Ui.weight(1));
+            foot.addView(openNwd, ui.margins(ui.wrap(), 8, 0, 0, 0));
+            view.addView(foot, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        } else view.addView(openNwd, ui.margins(ui.wrap(), 0, 6, 0, 0));
     }
 
     private interface LongClick { boolean on(View v); }
 
     private TextView radioBtn(String label, View.OnClickListener click, LongClick lc) {
         TextView b = ui.button(label, false, click);
-        b.setTextSize(14);
-        b.setMinHeight(ui.dp(48));
+        b.setTextSize(17);
+        b.setSingleLine(true);
+        b.setMinHeight(ui.dp(br.os308.shell.core.UiTokens.DRIVE_TOUCH));
         b.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6));
         if (lc != null) b.setOnLongClickListener(v -> lc.on(v));
         return b;
@@ -136,7 +146,7 @@ public final class MusicCard implements MediaHub.Listener {
         b.setImageDrawable(icon);
         b.setContentDescription(desc);
         b.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
-        b.setBackground(ui.round(primary ? ui.p.accent : ui.p.surface2, 16));
+        b.setBackground(primary ? ui.primaryBg(16) : ui.round(ui.p.surface2, 16));
         b.setClickable(true);
         b.setOnClickListener(l);
         return b;
@@ -173,7 +183,11 @@ public final class MusicCard implements MediaHub.Listener {
         boolean showOpen = np.nwdPackage != null && !compact;
         if (showOpen != openShown) { openNwd.setVisibility(showOpen ? View.VISIBLE : View.GONE); openShown = showOpen; }
         boolean showRadio = np.radioControls && !compact;
-        if (showRadio != radioShown) { radioBox.setVisibility(showRadio ? View.VISIBLE : View.GONE); radioShown = showRadio; }
+        if (showRadio != radioShown) {
+            radioBox.setVisibility(showRadio ? View.VISIBLE : View.GONE);
+            if (radioHint != null) radioHint.setVisibility(showRadio ? View.VISIBLE : View.GONE);
+            radioShown = showRadio;
+        }
         boolean showNote = np.note != null && !np.note.isEmpty();
         if (showNote != noteShown) { note.setVisibility(showNote ? View.VISIBLE : View.GONE); noteShown = showNote; }
         if (showNote && (!np.note.equals(lastNote) || np.noteWarn != lastNoteWarn || !lastNoteWarnSet)) {

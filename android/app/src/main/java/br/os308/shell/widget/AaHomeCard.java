@@ -195,8 +195,8 @@ public final class AaHomeCard {
         progressRow.addView(total, ui.wrap());
         playerGroup.addView(progressRow, ui.margins(ui.matchW(), 0, 6, 0, 0));
         LinearLayout ctl = ui.row();
-        iconPlay = new Icon(Icon.Kind.PLAY, ui.p.accentText);
-        iconPause = new Icon(Icon.Kind.PAUSE, ui.p.accentText);
+        iconPlay = new Icon(Icon.Kind.PLAY, ui.onPrimary());
+        iconPause = new Icon(Icon.Kind.PAUSE, ui.onPrimary());
         prevBtn = iconButton(new Icon(Icon.Kind.PREV, ui.p.text), "Anterior", KeyEvent.KEYCODE_MEDIA_PREVIOUS, false);
         playBtn = iconButton(iconPlay, "Tocar ou pausar", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true);
         nextBtn = iconButton(new Icon(Icon.Kind.NEXT, ui.p.text), "Próxima", KeyEvent.KEYCODE_MEDIA_NEXT, false);
@@ -605,7 +605,7 @@ public final class AaHomeCard {
         b.setImageDrawable(d);
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         b.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        b.setBackground(primary ? ui.round(ui.p.accent, Math.max(8, ui.p.radiusDp - 4)) : ui.cardBg(ui.p.surface2));
+        b.setBackground(primary ? ui.primaryBg(Math.max(8, ui.p.radiusDp - 4)) : ui.cardBg(ui.p.surface2));
         b.setContentDescription(desc);
         b.setClickable(true);
         b.setFocusable(true);
@@ -716,8 +716,8 @@ public final class AaHomeCard {
         CoverView(Ui ui) {
             super(ui.ctx());
             radius = ui.dp(Math.max(8, ui.p.radiusDp - 4));
-            c1 = ui.p.surface2 | 0xFF000000;
-            c2 = blend(ui.p.surface2 | 0xFF000000, ui.p.accent, 0.28f);
+            c1 = br.os308.shell.core.Palette.over(ui.p.surface2, ui.p.bgBottom);   // cor translúcida: forçar opaco virava branco
+            c2 = blend(c1, ui.p.accent, 0.28f);
             music = new Icon(Icon.Kind.MUSIC, ui.p.textDim);
             auto = new Icon(Icon.Kind.AUTO, ui.p.textDim);
             icon = music;

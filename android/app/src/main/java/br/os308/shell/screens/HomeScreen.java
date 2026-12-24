@@ -321,7 +321,15 @@ public final class HomeScreen extends Screen {
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
         // C15: atalho Registrar falha no painel de alertas do palco (o lugar reservado do layout Clássico, sem redesenhar a Home)
         android.view.ViewGroup stagePanel = (android.view.ViewGroup) v3.stage.lightsChip.getParent();
-        stagePanel.addView(br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui), ui.margins(ui.wrap(), 8, 0, 0, 0));
+        TextView failure = br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui);
+        failure.setText("Anotar\nfalha");   // ação com nome (só o "⚠" parecia alerta ativo); a descrição "Registrar falha" continua
+        failure.setSingleLine(false);
+        ui.scaleText(failure, UiTokens.DRIVE_FONT_NOTE);
+        failure.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
+        failure.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        failure.setMinWidth(ui.dp(UiTokens.DRIVE_TOUCH));
+        stagePanel.setPadding(ui.dp(12), ui.dp(8), ui.dp(8), ui.dp(8));   // devolve ao título das portas a largura que o rótulo ocupa
+        stagePanel.addView(failure, ui.margins(ui.wrap(), 8, 0, 0, 0));
         // UX-05: chip discreto de falha OBD/Bluetooth ao lado dos avisos existentes; toque abre Conexões
         stagePanel.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
         // C24 item 2: chip do diário (manutenção) ao lado dos avisos; toque abre Manutenção
@@ -438,12 +446,12 @@ public final class HomeScreen extends Screen {
         f.setBackground(ui.cardBg(ui.p.surface));
         f.setClipToOutline(true);
         f.addView(new MapDecorView(ui.ctx(), ui.p), Ui.fill());
-        TextView b = ui.text("Navegar", 22, ui.p.accentText, true);
+        TextView b = ui.text("Navegar", 22, ui.onPrimary(), true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(ui.round(ui.p.accent, 26));
+        b.setBackground(ui.primaryBg(26));
         b.setClickable(true);
         b.setOnClickListener(v -> host.show("nav"));
-        b.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.p.accentText), null, null, null);
+        b.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.onPrimary()), null, null, null);
         b.setCompoundDrawablePadding(ui.dp(10));
         b.setPadding(ui.dp(28), 0, ui.dp(28), 0);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ui.dp(52), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
@@ -956,10 +964,10 @@ public final class HomeScreen extends Screen {
         if (miniCar != null) miniCar.setBodyState(body);
         LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));
         Ui.setTextIfChanged(lightsChip, lc.text);
-        lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.p.accentText : ui.p.textDim);
+        lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.onPrimary() : ui.p.textDim);
         if (lightsTone != lc.tone) {   // Drawable novo só quando o tom muda (nada de alocação/redesenho a cada snapshot)
             lightsTone = lc.tone;
-            lightsChip.setBackground(ui.round(lc.tone == LightsChip.Tone.ON ? ui.p.accent : ui.p.surface2, 20));
+            lightsChip.setBackground(lc.tone == LightsChip.Tone.ON ? ui.primaryBg(20) : ui.round(ui.p.surface2, 20));
         }
         hero.setBodyState(body);
         String health = ObdPause.apply(DataHealth.describe(bs), bs);   // OBD pausado por chamada não vira erro
@@ -985,7 +993,9 @@ public final class HomeScreen extends Screen {
             boolean all = body.unknownMask() == VehicleBodyState.ALL_OPENINGS_MASK;
             Ui.setTextIfChanged(alert, VehicleBodyState.unknownTitleShort(all));
             alert.setTextColor(ui.p.textDim);
-            alertSubDirty |= Ui.setTextIfChanged(alertSub, doorsNote(body) + " · toque para detalhes");   // curto e SEMPRE explícito; o detalhe longo fica na tela Carro
+            String note = doorsNote(body);   // o título já diz "sem dados": embaixo só o que ele não diz
+            String why = note.endsWith("recente") ? "Sem leitura recente · " : note.endsWith("indisponível") ? "Indisponível · " : "";
+            alertSubDirty |= Ui.setTextIfChanged(alertSub, why + (why.isEmpty() ? "Toque para detalhes" : "toque para detalhes"));
         }
         if (alertSubDirty) refitAlertSub();   // UX-09: 2 linhas inteiras em qualquer escala de fonte
         // C24 item 2: "parado" = velocidade REAL ao vivo (não simulada) ≤ Consumption.STOPPED_KMH, como no resto do app

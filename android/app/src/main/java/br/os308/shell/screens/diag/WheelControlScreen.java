@@ -1,5 +1,6 @@
 package br.os308.shell.screens.diag;
 
+import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
@@ -18,6 +19,7 @@ import java.util.Map;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
+import br.os308.shell.core.UiTokens;
 import br.os308.shell.keys.KeyEventLog;
 import br.os308.shell.keys.KeyEventReceiver;
 import br.os308.shell.keys.WheelControl;
@@ -26,6 +28,7 @@ import br.os308.shell.keys.WheelEvent.Role;
 import br.os308.shell.keys.WheelProfileStore;
 import br.os308.shell.keys.WheelRouteCoordinator.Decision;
 import br.os308.shell.vehicle.VehicleSnapshot;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.ScrollHint;
 
 /**
@@ -52,7 +55,10 @@ public final class WheelControlScreen extends Screen {
 
     private LinearLayout root;
     private LinearLayout content;
-    private final TextView[] tabButtons = new TextView[4];
+    private Ui.Choice tabs;
+    private final TextView[] diagRows = new TextView[MAX_DIAG_ROWS];
+    private TextView diagSummary, diagStatus, diagTech;
+    private View diagEmpty;
     private WheelLearnPanel learn;
     private int tab = TAB_BUTTONS;
     private int sourceIdx;
@@ -70,18 +76,9 @@ public final class WheelControlScreen extends Screen {
     protected View build() {
         root = ui.col();
         root.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        LinearLayout tabs = ui.row();
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            final int idx = i;
-            TextView b = ui.button(TAB_NAMES[i], i == tab, v -> selectTab(idx));
-            ui.scaleText(b, 16);
-            b.setPadding(ui.dp(8), b.getPaddingTop(), ui.dp(8), b.getPaddingBottom());
-            tabButtons[i] = b;
-            tabs.addView(b, ui.margins(w(1), 0, 0, i == 3 ? 0 : 8, 0));
-        }
-        root.addView(tabs, ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, 0, 0, 8));
-        TextView seal = ui.chip("Longo e múltiplo aguardam homologação no carro (WH-22)", ui.p.bg, ui.p.warn);
-        seal.setTextSize(12);
+        tabs = ui.choice(TAB_NAMES, tab, this::selectTab);
+        root.addView(tabs.view, ui.margins(new LinearLayout.LayoutParams(-1, -2), 0, 0, 0, 8));
+        TextView seal = ui.pill("Toque longo e múltiplo ainda não foram testados no carro", ui.p.textDim);
         root.addView(seal, ui.margins(ui.wrap(), 0, 0, 0, 8));
         content = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
@@ -97,7 +94,7 @@ public final class WheelControlScreen extends Screen {
         if (tab == TAB_LEARN && learn != null) learn.onHide();
         tab = idx;
         restoreArmed = false;
-        for (int i = 0; i < tabButtons.length; i++) ui.setPrimary(tabButtons[i], i == tab);
+        tabs.set(tab);
         renderTab();
     }
 
@@ -114,7 +111,10 @@ public final class WheelControlScreen extends Screen {
 
     @Override public void onVehicle(VehicleSnapshot s) {
         if (content == null) return;
-        if (tab == TAB_DIAG) renderTab();   // decisões recentes a ~1 Hz
+        if (tab == TAB_DIAG) {   // decisões recentes a ~1 Hz, sem remontar a aba
+            if (diagSummary != null) bindDiag();
+            else if (store() != null) renderTab();    // o volante ainda não tinha inicializado
+        }
         else if (tab == TAB_LEARN) learn.onDrive(host.driveActive());   // UX/01: trava ao dirigir
     }
 
@@ -130,6 +130,7 @@ public final class WheelControlScreen extends Screen {
     private void renderTab() {
         if (content == null) return;
         content.removeAllViews();
+        diagSummary = null;
         WheelProfileStore st = store();
         if (st == null && tab != TAB_LEARN) {
             content.addView(ui.body("Volante não inicializado: sem perfil para exibir."));
@@ -160,19 +161,16 @@ public final class WheelControlScreen extends Screen {
         ensureDraft(st);
         LinearLayout src = ui.row();
         src.addView(ui.label("Fonte:"), ui.margins(ui.wrap(), 0, 0, 10, 0));
-        for (int i = 0; i < SOURCES.length; i++) {
-            final int idx = i;
-            TextView b = ui.button(SOURCE_NAMES[i], i == sourceIdx, v -> { sourceIdx = idx; renderTab(); });
-            ui.scaleText(b, 15);
-            src.addView(b, ui.margins(ui.wrap(), 0, 0, 8, 0));
-        }
+        src.addView(ui.choice(SOURCE_NAMES, sourceIdx, idx -> { sourceIdx = idx; renderTab(); }).view, w(1f));
         content.addView(src, ui.margins(ui.matchW(), 0, 0, 0, 8));
         if (SOURCES[sourceIdx] == Role.FM || SOURCES[sourceIdx] == Role.BT_NATIVE) {
-            content.addView(ui.label("Nesta fonte o rádio/Bluetooth nativo mantém as teclas (NATIVE_MEDIA_OWNER); o vínculo é só guardado."),
+            content.addView(ui.label("Nesta fonte o rádio/Bluetooth da central mantém as teclas; o vínculo fica só guardado."),
                     ui.margins(ui.matchW(), 0, 0, 0, 8));
         }
+        content.addView(ui.section("Teclas remapeáveis"), ui.margins(ui.matchW(), 0, 0, 0, 6));
         content.addView(headerRow(), ui.margins(ui.matchW(), 0, 0, 0, 4));
         for (LogicalKey k : EDIT_KEYS) content.addView(keyRow(k), ui.margins(ui.matchW(), 0, 0, 0, 6));
+        content.addView(ui.section("Teclas do sistema"), ui.margins(ui.matchW(), 0, 8, 0, 6));
         for (LogicalKey k : NATIVE_KEYS) content.addView(lockedRow(k), ui.margins(ui.matchW(), 0, 0, 0, 6));
 
         LinearLayout act = ui.row();
@@ -270,18 +268,18 @@ public final class WheelControlScreen extends Screen {
     // ---------------------------------------------------------------- Perfis
 
     private void renderProfiles(WheelProfileStore st) {
-        content.addView(ui.title("Versão atual: " + st.currentVersion()), ui.margins(ui.matchW(), 0, 0, 0, 6));
+        content.addView(ui.section("Versão atual: " + st.currentVersion()), ui.margins(ui.matchW(), 0, 0, 0, 6));
         content.addView(ui.label("Vínculos no perfil: " + st.current().bindings.size()), ui.margins(ui.matchW(), 0, 0, 0, 6));
         if (st.lastLoadError() != null) {
-            content.addView(ui.chip("Perfil salvo inválido, usando o original: " + st.lastLoadError(), ui.p.bg, ui.p.bad),
+            content.addView(ui.pill("Perfil salvo inválido, usando o original: " + st.lastLoadError(), ui.p.bad),
                     ui.margins(ui.wrap(), 0, 0, 0, 8));
         }
         if (dirty(st)) {
             content.addView(ui.label("Há alterações não salvas na aba Botões; voltar a uma versão as descarta."),
                     ui.margins(ui.matchW(), 0, 0, 0, 8));
         }
-        content.addView(ui.body("Histórico (até " + WheelProfileStore.MAX_HISTORY + " versões anteriores)"),
-                ui.margins(ui.matchW(), 0, 4, 0, 6));
+        content.addView(ui.section("Histórico (até " + WheelProfileStore.MAX_HISTORY + " versões anteriores)"),
+                ui.margins(ui.matchW(), 0, 8, 0, 6));
         List<Integer> hist = st.availableRollbackVersions();
         if (hist.isEmpty()) content.addView(ui.label("Nenhuma versão anterior."), ui.margins(ui.matchW(), 0, 0, 0, 8));
         for (Integer v : hist) {
@@ -299,6 +297,7 @@ public final class WheelControlScreen extends Screen {
             }), ui.wrap());
             content.addView(r, ui.margins(ui.matchW(), 0, 0, 0, 6));
         }
+        content.addView(ui.section("Restaurar"), ui.margins(ui.matchW(), 0, 12, 0, 0));
         TextView restore = ui.button(restoreArmed ? "Toque de novo para confirmar (5 s)" : "Restaurar original",
                 restoreArmed, v -> onRestoreTap());
         content.addView(restore, ui.margins(ui.wrap(), 0, 12, 0, 6));
@@ -327,9 +326,41 @@ public final class WheelControlScreen extends Screen {
 
     // ------------------------------------------------------------ Diagnóstico
 
+    /** Monta a aba uma vez por abertura; o tique de ~1 Hz só troca textos em {@link #bindDiag}. */
     private void renderDiag() {
-        content.addView(ui.label(DiagFormat.bridgeState(host.prefs().getBool("wheel_typed_bridge", true)) + " · "
+        diagRows[0] = null;   // as linhas técnicas só existem depois de abrir o bloco recolhido
+        content.addView(ui.section("Acionamentos recentes"), ui.margins(ui.matchW(), 0, 0, 0, 6));
+        LinearLayout head = ui.row();
+        diagSummary = ui.body("");
+        head.addView(diagSummary, w(1f));
+        head.addView(ui.button("Exportar JSON", false, v -> exportJson()), ui.margins(ui.wrap(), 12, 0, 0, 0));
+        content.addView(head, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        diagStatus = ui.label("");
+        content.addView(diagStatus, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        diagEmpty = ui.empty(Icon.Kind.WHEEL, "Nenhum acionamento do volante ainda.",
+                "Aparecem aqui quando um botão do volante for acionado.");
+        content.addView(diagEmpty, ui.matchW());
+        content.addView(ui.details("Detalhes técnicos", this::diagDetails), ui.matchW());
+        bindDiag();
+    }
+
+    private View diagDetails() {
+        LinearLayout box = ui.col();
+        box.addView(ui.label(DiagFormat.bridgeState(host.prefs().getBool("wheel_typed_bridge", true)) + " · "
                 + DiagFormat.WHEEL_TWO_TAPS_NOTE), ui.margins(ui.matchW(), 0, 0, 0, 8));
+        diagTech = ui.label("");
+        box.addView(diagTech, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        box.addView(ui.label("origem · tecla · gesto → destino · latência · motivo · provenance"), ui.margins(ui.matchW(), 0, 0, 0, 4));
+        for (int i = 0; i < MAX_DIAG_ROWS; i++) {
+            diagRows[i] = ui.text("", UiTokens.FONT_NOTE, ui.p.text, false);
+            diagRows[i].setTypeface(Typeface.MONOSPACE);
+            box.addView(diagRows[i], ui.margins(ui.matchW(), 0, 0, 0, 3));
+        }
+        bindDiag();
+        return box;
+    }
+
+    private void bindDiag() {
         List<Decision> all = WheelControl.recentDecisions();
         Map<String, Integer> drops = new LinkedHashMap<>();
         for (Decision d : all) {
@@ -339,24 +370,20 @@ public final class WheelControlScreen extends Screen {
             }
         }
         KeyEventLog log = KeyEventReceiver.log();
+        Ui.setTextIfChanged(diagSummary, all.size() == 1 ? "1 acionamento recente" : all.size() + " acionamentos recentes");
+        Ui.setTextIfChanged(diagStatus, statusText);
+        diagStatus.setVisibility(statusText.isEmpty() ? View.GONE : View.VISIBLE);
+        diagEmpty.setVisibility(all.isEmpty() ? View.VISIBLE : View.GONE);
+        if (diagRows[0] == null) return;
         StringBuilder c = new StringBuilder("Decisões: ").append(all.size()).append(" · descartes por motivo:");
         if (drops.isEmpty()) c.append(" nenhum");
         for (Map.Entry<String, Integer> e : drops.entrySet()) c.append(' ').append(e.getKey()).append('=').append(e.getValue());
         if (log != null) c.append(" · eventos: ").append(log.total()).append(" · descartados por taxa: ").append(log.rateDropped());
-        content.addView(ui.body(c.toString()), ui.margins(ui.matchW(), 0, 0, 0, 8));
-
-        TextView export = ui.button("Exportar JSON", false, v -> exportJson());
-        content.addView(export, ui.margins(ui.wrap(), 0, 0, 0, 8));
-        if (!statusText.isEmpty()) content.addView(ui.label(statusText), ui.margins(ui.matchW(), 0, 0, 0, 8));
-
-        if (all.isEmpty()) {
-            content.addView(ui.label("Nenhuma decisão de volante ainda."));
-            return;
-        }
-        content.addView(ui.label("origem · tecla · gesto → destino · latência · motivo · provenance"), ui.margins(ui.matchW(), 0, 0, 0, 4));
-        int from = Math.max(0, all.size() - MAX_DIAG_ROWS);
-        for (int i = all.size() - 1; i >= from; i--) {
-            content.addView(ui.body(row(all.get(i))), ui.margins(ui.matchW(), 0, 0, 0, 3));
+        Ui.setTextIfChanged(diagTech, c.toString());
+        for (int i = 0; i < MAX_DIAG_ROWS; i++) {
+            int at = all.size() - 1 - i;
+            diagRows[i].setVisibility(at >= 0 ? View.VISIBLE : View.GONE);
+            if (at >= 0) Ui.setTextIfChanged(diagRows[i], row(all.get(at)));
         }
     }
 
@@ -383,7 +410,7 @@ public final class WheelControlScreen extends Screen {
     private void exportJson() {
         final String json = toJson(WheelControl.recentDecisions());
         statusText = "Exportando…";
-        renderTab();
+        if (diagSummary != null) bindDiag();
         new Thread(() -> {
             String msg;
             try {
@@ -402,7 +429,7 @@ public final class WheelControlScreen extends Screen {
                 msg = "Falha na exportação: " + e.getMessage();
             }
             final String result = msg;
-            host.runOnUiThread(() -> { statusText = result; if (shown && tab == TAB_DIAG) renderTab(); });
+            host.runOnUiThread(() -> { statusText = result; if (shown && tab == TAB_DIAG && diagSummary != null) bindDiag(); });
         }, "308-exportar-volante").start();
     }
 }

@@ -26,8 +26,8 @@ public final class ChartsScreen extends Screen {
     private static final int[] WINDOWS = {60, 300, 900};
     private static final String[] WIN_NAMES = {"1 min", "5 min", "15 min"};
 
-    private final TextView[] kindBtn = new TextView[SensorCharts.Kind.values().length];
-    private final TextView[] winBtn = new TextView[WINDOWS.length];
+    private Ui.Choice kindSel, winSel;
+    private TextView simBadge;
     private final float[] buf = new float[SeriesBuffer.CAPACITY];
     private ChartView chart;
     private TextView title, info, note;
@@ -44,24 +44,15 @@ public final class ChartsScreen extends Screen {
         head.setGravity(Gravity.CENTER_VERTICAL);
         title = ui.text("Gráficos de sensores", 24, ui.p.text, true);
         head.addView(title, Ui.weight(1));
-        for (int i = 0; i < WINDOWS.length; i++) {
-            final int idx = i;
-            winBtn[i] = ui.button(WIN_NAMES[i], false, v -> { win = idx; refresh(); });
-            winBtn[i].setMinHeight(ui.dp(44));
-            head.addView(winBtn[i], ui.margins(new LinearLayout.LayoutParams(ui.dp(92), ui.dp(44)), 6, 0, 0, 0));
-        }
-        root.addView(head, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(48)));
+        simBadge = ui.simPill();
+        simBadge.setVisibility(View.GONE);
+        head.addView(simBadge, ui.margins(ui.wrap(), 8, 0, 8, 0));
+        winSel = ui.choice(WIN_NAMES, win, i -> { win = i; refresh(); });
+        head.addView(winSel.view, new LinearLayout.LayoutParams(ui.dp(330), LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(head, ui.matchW());
 
-        LinearLayout kinds = ui.row();
-        for (int i = 0; i < kindBtn.length; i++) {
-            final int idx = i;
-            kindBtn[i] = ui.button(SHORT[i], false, v -> { kind = idx; refresh(); });
-            kindBtn[i].setMinHeight(ui.dp(44));
-            kindBtn[i].setSingleLine(true);
-            kindBtn[i].setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
-            kinds.addView(kindBtn[i], ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, 0, 0));
-        }
-        root.addView(kinds, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(46)), 0, 4, 0, 6));
+        kindSel = ui.choice(SHORT, kind, i -> { kind = i; refresh(); });
+        root.addView(kindSel.view, ui.margins(ui.matchW(), 0, 6, 0, 6));
 
         LinearLayout card = ui.card();
         card.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
@@ -70,7 +61,7 @@ public final class ChartsScreen extends Screen {
         info = ui.text("", 15, ui.p.text, true);
         card.addView(info, ui.margins(ui.matchW(), 0, 6, 0, 0));
         note = ui.label("");
-        note.setTextSize(13);
+        note.setTextSize(14);
         card.addView(note, ui.matchW());
         root.addView(card, Ui.vweight(1));
         return root;
@@ -88,8 +79,8 @@ public final class ChartsScreen extends Screen {
 
     private void refresh() {
         lastRefreshMs = android.os.SystemClock.elapsedRealtime();
-        for (int i = 0; i < kindBtn.length; i++) styleBtn(kindBtn[i], i == kind);
-        for (int i = 0; i < winBtn.length; i++) styleBtn(winBtn[i], i == win);
+        kindSel.set(kind);
+        winSel.set(win);
         SensorCharts.Kind k = SensorCharts.Kind.values()[kind];
         SensorCharts sc = SensorCharts.get();
         long now = System.currentTimeMillis();
@@ -97,9 +88,10 @@ public final class ChartsScreen extends Screen {
         int valid = sc.series(k).window(now, count, buf);
         chart.set(buf, count, valid, k, WIN_NAMES[win], sc.simulatedSeen());
         title.setText(k.label + " (" + k.unit + ")");
+        simBadge.setVisibility(sc.simulatedSeen() ? View.VISIBLE : View.GONE);
         if (sc.simulatedSeen()) {
             info.setText("Fonte SIMULADA ativa: nada é gravado nos gráficos");
-            info.setTextColor(ui.p.warn);
+            info.setTextColor(ui.p.textDim);
         } else if (valid == 0) {
             info.setText("Sem dados nesta janela");
             info.setTextColor(ui.p.textDim);
@@ -108,15 +100,10 @@ public final class ChartsScreen extends Screen {
             String cur = Float.isNaN(last) ? "sem leitura agora" : "agora " + BoardModel.formatDec(last, k.decimals) + " " + k.unit;
             info.setText(cur + "  ·  mín " + BoardModel.formatDec(chart.min(), k.decimals) + "  ·  máx " + BoardModel.formatDec(chart.max(), k.decimals)
                     + "  ·  " + valid + " de " + count + " s com dado");
-            info.setTextColor(Float.isNaN(last) ? ui.p.warn : ui.p.text);
+            info.setTextColor(Float.isNaN(last) ? ui.p.textDim : ui.p.text);
         }
         note.setText((host.prefs().drivingEnabled() ? "Marcha estimada: " + br.os308.shell.vehicle.DrivingFeed.get().gearText() + ". " : "") + "Só dado real e atual; lacunas = sem leitura (nunca zero). A fonte é a mesma do restante do Shell (CAN/OBD-II). "
                 + "Histórico de até 15 min, apagado ao reiniciar.");
-    }
-
-    private void styleBtn(TextView b, boolean on) {
-        b.setBackground(ui.round(on ? ui.p.accent : ui.p.surface2, 14));
-        b.setTextColor(on ? ui.p.accentText : ui.p.text);
     }
 
     /** Gráfico de linha: lacunas (NaN) quebram a linha. Sem alocação em onDraw. */
@@ -133,7 +120,7 @@ public final class ChartsScreen extends Screen {
         ChartView(Context c, Ui ui) {
             super(c);
             pad = ui.dp(6);
-            textPx = ui.dp(12);
+            textPx = ui.dp(14);
             line.setColor(ui.p.accent);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(ui.dp(2));
