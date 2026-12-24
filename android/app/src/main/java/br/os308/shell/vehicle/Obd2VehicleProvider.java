@@ -1654,6 +1654,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
         if (mon != null && mon.value != null && mon.state(now) != SignalBank.State.UNAVAILABLE) {
             hasCodes = Obd2Decoder.dtcCount(mon.value.intValue()) > 0;
             if (!hasCodes) dtcCodes = new ArrayList<>();
+            else if (dtcCodes != null && dtcCodes.isEmpty()) dtcCodes = null;   // surgiu código: "nenhum" deixa de valer antes mesmo da lista
         }
         if (hasCodes && (lastDtcAt == SignalBank.NEVER || now - lastDtcAt >= DTC_EVERY_MS)) {
             lastDtcAt = now;

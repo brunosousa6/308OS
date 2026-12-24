@@ -356,7 +356,9 @@ public final class AaHomeCard {
         else if (s == AaMediaUi.State.NO_MEDIA) { title = "Nenhuma mídia"; sub = "Nada tocando no telefone"; }
         else if (s == AaMediaUi.State.CONNECTING) { title = "Conectando..."; sub = subtitle == null ? "" : subtitle; }
         else { title = "Desconectado"; sub = subtitle == null || subtitle.isEmpty() ? "Conecte o telefone por USB" : subtitle; }
-        if (idle && oneLineIdle && !sub.isEmpty()) { title += " · " + sub; sub = ""; }
+        if (idle && oneLineIdle && br.os308.shell.projection.UsbPhone.TXT_NOT_INSTALLED.equals(sub)) { title = "Receptor não instalado"; sub = ""; }
+        else if (s == AaMediaUi.State.CONNECTING && oneLineIdle) sub = "";   // o detalhe repetia "Conectando"
+        else if (idle && oneLineIdle && !sub.isEmpty()) { title += " · " + sub; sub = ""; }
         Ui.setTextIfChanged(titleTv, title);
         Ui.setTextIfChanged(subTv, sub);
         setVisible(subTv, !sub.isEmpty());

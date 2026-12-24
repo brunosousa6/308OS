@@ -66,6 +66,26 @@ public class ObdExtrasProviderTest {
         assertEquals(Arrays.asList("P0133", "P0300"), s.dtcCodes);
     }
 
+    /** Estava em zero, surgem 2 códigos e a lista não responde: o "nenhum" de antes não pode continuar. */
+    @Test public void codigoNovoSemListaApagaONenhumAnterior() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.answers.put("0101", "41 01 00 07 65 04");
+        f.answers.put("03", "NO DATA");
+        Obd2VehicleProvider p = prov(f, clk);
+        VehicleSnapshot s = null;
+        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);
+        assertTrue(s.dtcCodes.isEmpty());
+        f.answers.put("0101", "41 01 82 07 65 04");
+        int i = 8;
+        for (; i < 60 && !Integer.valueOf(2).equals(s.dtcCount); i++) s = p.snapshot(i * 1_000L);
+        assertEquals(Integer.valueOf(2), s.dtcCount);
+        assertNull(s.dtcCodes);
+        f.answers.put("03", "43 02 01 33 03 00");
+        for (int k = 0; k < 24; k++) s = p.snapshot((i + k) * 1_000L);
+        assertEquals(Arrays.asList("P0133", "P0300"), s.dtcCodes);
+    }
+
     /** O enlace cai: código antigo não continua na tela como atual. */
     @Test public void codigoVencidoSaiComOMonitor() {
         FakeMono clk = new FakeMono();
