@@ -29,11 +29,11 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1164 OK, 8 ignorados (BASE frozen-paths `40bec47`) · Windows · 2026-12-24 (vc120) |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1164 OK, 8 ignorados (BASE frozen-paths em `tests/test_fe_frozen_paths.py`) · Windows · 2026-12-24 (vc120) |
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
-| Testes Android JVM | 3222 ✅ eval (2026-12-24, vc120) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
+| Testes Android JVM | 3227 ✅ eval (2026-12-24, vc120 após a auditoria) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `46627296b362` e TESTE `d4fa0e0cfd0f`, não instaladas |
+| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `5b9ce0a438da` e TESTE `20e405776c64`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-24 · vc120: auditoria independente e correções
+- Auditor sem contexto anterior, em duas partes: telas no emulador (38, sem fechamento, memória 38–51 MB) e código de OBD, viagens e Caixa-preta. Nada crítico; cinco importantes, corrigidos. Lista no `CHANGELOG.md`.
+- Conferido no emulador: Início Cockpit e clássico (dia, noite, 120%), Freios com o kit simulado, Pneus de dia, Player. As correções de disco, socket e Caixa-preta foram conferidas no código e pela suíte, sem simular a falha.
+- JVM 3227, Python 1164, lint sem erro. APKs refeitos; não instalados.
 
 ### 2026-12-24 — vc120 pronta: kit offline, conserto de Viagens e revisão visual
 - **Defeito na vc119 (a que está na central):** tocar em "Minha viagem" no Início fecha o app (`chartHas[-1]` em `HistoryScreen`). Reproduzido duas vezes no emulador, corrigido e com teste; na build nova o mesmo toque abre os gráficos.

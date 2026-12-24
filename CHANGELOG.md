@@ -12,8 +12,11 @@
 - Elétrica, Saúde do motor, Freios, Pneus, Ar, Volante e Raio-X ganham as abas do Carro; antes não tinham saída na tela.
 - Abas do Carro: Painel, Veículo, Computador, **Motor**, **Mais**. "Mais" é o menu, com Manutenção e Gráficos na frente; a Caixa CAN foi para ele e só aparece com a chave ligada.
 - Texto claro e legível (4,5:1 ou mais) nos botões de destaque em Azul, Âmbar, Turquesa e Gelo. A escolha Dia/Noite some no Cockpit, onde não tinha efeito.
-- NORMAL `backups/apk/120_launcher_46627296b362.apk` (sha256 `46627296b362a56158d828a546ae7cd31a075e6abaf1efff0bbd64bb8b65e8ea`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_d4fa0e0cfd0f.apk` (sha256 `d4fa0e0cfd0f6c3f8158d6c5022ee0fe696fe79dd895b4ecd196b1249cc8bd03`). Não instalado.
+- **Auditoria independente:** nenhum achado crítico; cinco importantes, todos corrigidos. Depois de uma falha de escrita, apagar várias viagens volta a exigir a cópia. O aviso de histórico não salvo some quando a gravação volta. Lista de códigos sem resposta mostra "sem leitura", não "nenhum", e código vencido sai da tela. Freios sem verde antes de confirmar no carro.
+- Auditoria, menores: Manutenção e Perfis bloqueados em movimento; SIMULADO sempre roxo; cartões do Início clássico sem texto cortado em 100% e 120%; lista de viagens em blocos de 60; backup das configurações gravado inteiro antes de ganhar o nome final; coleta da Caixa-preta não para com uma exceção.
+- Limites conhecidos: retomar viagem com erro de leitura do banco pode sobrescrever trechos (raro); se o fechamento da viagem falhar ao gravar, ele não é reenviado; importar um backup ruim não tenta o anterior; a cópia antiga em texto só é apagada junto com as cópias de segurança; Telefone e Calibração continuam abrindo em movimento.
+- NORMAL `backups/apk/120_launcher_5b9ce0a438da.apk` (sha256 `5b9ce0a438da2a197998f5f0c510230d5aacf5b89e0245fa495fbd773a87d744`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_20e405776c64.apk` (sha256 `20e405776c64b6b474571e30f61e427e470ce33375f537d667ef4f95694e3384`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.
