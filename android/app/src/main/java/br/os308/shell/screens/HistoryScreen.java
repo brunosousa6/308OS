@@ -1434,14 +1434,17 @@ public final class HistoryScreen extends Screen {
         }
     }
 
+    /** Gráfico a mostrar: o Diário (-1, sem posição no vetor) vale sempre; escolhido sem dado cai no primeiro com dado ou no Diário. */
+    static int resolveChart(int wanted, boolean[] has) {
+        if (wanted <= CHART_DAILY || wanted >= has.length) return CHART_DAILY;
+        if (has[wanted]) return wanted;
+        for (int idx : CHART_ORDER) if (idx != CHART_DAILY && has[idx]) return idx;
+        return CHART_DAILY;
+    }
+
     /** Mostra o gráfico escolhido (Diário ou um dos 6; sem dado, cai no Diário). Chamado só ao carregar/trocar de gráfico. */
     private void layoutCharts() {
-        if (chartSel < CHART_DAILY || chartSel >= charts.length) chartSel = CHART_DAILY;
-        else if (!chartHas[chartSel]) {
-            int first = -1;
-            for (int idx : CHART_ORDER) if (idx != CHART_DAILY && chartHas[idx]) { first = idx; break; }
-            chartSel = first < 0 ? CHART_DAILY : first;   // escolhido sem dado: cai no primeiro com dado ou no Diário
-        }
+        chartSel = resolveChart(chartSel, chartHas);
         View want = chartSel == CHART_DAILY ? dayChart : charts[chartSel];
         if (chartBox.getChildCount() != 1 || chartBox.getChildAt(0) != want) {   // já na tela: não reanexa (evita recrescer a barra)
             chartBox.removeAllViews();
