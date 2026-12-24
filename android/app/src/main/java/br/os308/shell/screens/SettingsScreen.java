@@ -243,7 +243,7 @@ public final class SettingsScreen extends Screen {
         // K03–K05: medidas de condução e saúde do motor, só com o que o OBD já lê
         LinearLayout drive = left.card("advanced", "Desempenho e saúde do motor");
         toggle(drive, "Medir desempenho e saúde do motor",
-                "Usa só o que o OBD já lê. Os resultados ficam em Carro > Mais > Diagnóstico. Desligar vale na próxima abertura do app.",
+                "Usa só o que o OBD já lê. Os resultados ficam em Carro > Mais. Desligar vale na próxima abertura do app.",
                 () -> host.prefs().drivingEnabled(),
                 () -> {
                     boolean on = !host.prefs().drivingEnabled();

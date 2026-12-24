@@ -45,7 +45,7 @@ import br.os308.shell.widget.Icon;
  * é o leitor {@link NwdTripLog} que JÁ existe; nenhum logcat novo, nenhuma escrita, nenhuma transmissão.
  *
  * <p>Chave "Caixa CAN" em Ajustes, DESLIGADA de fábrica (contrato 1.1.0 REV02): desligada a tela mostra só o aviso
- * "Desligada. Ligue em Ajustes &gt; Caixa CAN." e o leitor não alimenta o livro (nada é gravado); ligada restaura os cartões.
+ * "Desligada. Ligue em Ajustes &gt; Avançado &gt; Caixa CAN." e o leitor não alimenta o livro (nada é gravado); ligada restaura os cartões.
  *
  * <p>C42 (Relógio do painel): cartão no topo com a verificação da hora do ANDROID ({@link PanelClockCheck}, relógio injetado,
  * sem referência no app hoje = "não verificado", NUNCA "hora certa") e o último quadro 0xA6 VISTO no log (envio NWD → caixa;
