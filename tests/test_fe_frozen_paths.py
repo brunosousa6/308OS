@@ -29,7 +29,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-22 (vc113): espera curta do ELM em ElmSession/ElmTransport (2272fe9), com volta automática.
 # movida em 2026-12-23 (vc118): chave driving_enabled em Prefs e bump de versão (376c3dc); VehicleApi e BoardFeed não mudaram.
 # movida em 2026-12-23 (vc119): só o bump de versão.
-BASE = "7ed8db4"
+# movida em 2026-12-24 (K09): VehicleApi.readCan e tanque do kit em BoardFeed (fa12159).
+BASE = "fa12159"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
