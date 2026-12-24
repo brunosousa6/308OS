@@ -9,9 +9,11 @@
 - Kit: um sinal por vez pode substituir a leitura de hoje, depois de comparado (K09). Motor pelo leitor (K10), desligado de fábrica nos dois APKs. Kit na Caixa-preta (K11). Distância e lado no estacionamento (K14). Aviso de carro chegando por trás (K15), desligado de fábrica nos dois APKs. Contagem do radar da frente, sem aviso (K16).
 - O endereço do adaptador Wi-Fi deixou de aparecer na descrição e no erro de conexão.
 - Visual: todas as telas revistas com peças comuns (interruptor, escolha, campo, selo, linha de dado, estado vazio e bloco recolhido). Laranja só para alerta; texto técnico recolhido.
-- Elétrica, Saúde do motor, Freios, Pneus, Ar, Volante e Raio-X ganham as abas do Carro; antes não tinham saída na tela. Atalho para Diagnóstico na aba Mais.
-- NORMAL `backups/apk/120_launcher_aa46dc95606e.apk` (sha256 `aa46dc95606e8b783a4426141d43ff115cb2076b998f788a097482216f5b352f`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_627e3ca82600.apk` (sha256 `627e3ca826003b9502b4ecfa113de55476a754dcd79afa152d8744d2ead59c07`). Não instalado.
+- Elétrica, Saúde do motor, Freios, Pneus, Ar, Volante e Raio-X ganham as abas do Carro; antes não tinham saída na tela.
+- Abas do Carro: Painel, Veículo, Computador, **Motor**, **Mais**. "Mais" é o menu, com Manutenção e Gráficos na frente; a Caixa CAN foi para ele e só aparece com a chave ligada.
+- Texto claro e legível (4,5:1 ou mais) nos botões de destaque em Azul, Âmbar, Turquesa e Gelo. A escolha Dia/Noite some no Cockpit, onde não tinha efeito.
+- NORMAL `backups/apk/120_launcher_46627296b362.apk` (sha256 `46627296b362a56158d828a546ae7cd31a075e6abaf1efff0bbd64bb8b65e8ea`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_d4fa0e0cfd0f.apk` (sha256 `d4fa0e0cfd0f6c3f8158d6c5022ee0fe696fe79dd895b4ecd196b1249cc8bd03`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.

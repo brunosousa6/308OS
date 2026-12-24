@@ -1,9 +1,9 @@
 ## 2026-12-24 — vc120 pronta, NÃO instalada (LER PRIMEIRO)
-- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_627e3ca82600.apk`, mesma assinatura.
+- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_d4fa0e0cfd0f.apk`, mesma assinatura.
 - Próxima visita: `docs/RUNBOOK_CENTRAL.md`; guardar backup antes, instalar parado, abrir Viagens pelo cartão, olhar as telas novas a 70 cm e medir a fluidez.
 - Kit: K09, K10, K11, K14, K15 e K16 só com simulador. As peças ainda não existem. Lista em `NEXT_CONNECTION.md`; decisões no ADR-030.
 - Limites conhecidos: sem as aberturas da NWD, a porta do kit fica em "comparando"; se a NWD não publicar ACC=0 ao desligar, `KIT_STALE` pode disparar a cada desligamento.
-- Perguntar ao Bruno: fator de consumo desfeito em 23/12 às 17:58; troca da aba Caixa CAN por Motor.
+- Perguntar ao Bruno: fator de consumo desfeito em 23/12 às 17:58. A troca da aba Caixa CAN por Motor já foi feita.
 - Capturas: o flavor eval aceita `--es screen <chave>` e `--es sim "base,speed=62"` no emulador; o APK precisa sair sem `lib/` para instalar no AVD x86_64.
 
 ## 2026-12-23 18:09 — vc119 TESTE na central (instalada às 18:09)

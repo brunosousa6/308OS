@@ -33,7 +33,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
 | Testes Android JVM | 3222 ✅ eval (2026-12-24, vc120) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `aa46dc95606e` e TESTE `627e3ca82600`, não instaladas |
+| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `46627296b362` e TESTE `d4fa0e0cfd0f`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -99,7 +99,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 - **Kit:** K09, K10, K11, K14, K15 e K16 com código e teste (FEITO_TESTE); K19 com documentação. Nada provado no carro. K10 e K15 desligados nos dois APKs.
 - **Visual:** auditoria de 43 telas da vc119 e revisão por pacotes. Conferido no emulador com dado simulado, sem fechamento.
 - **Conferido por toque:** 8 interruptores e 5 escolhas gravam o valor mostrado; "Usar este sinal" recusa sem velocidade real; aviso traseiro (K15) em âmbar, vermelho e radar mudo.
-- **Não visto:** tema clássico e claro, cores Âmbar, Turquesa e Gelo, escala de fonte diferente de 1,0, Android Auto com celular, um sinal do kit em uso de verdade, legibilidade e fluidez na central.
+- **Decisões delegadas pelo Bruno (mesmo dia):** aba Motor no lugar da Caixa CAN; "Mais" abre o menu do Diagnóstico; Dia/Noite escondido no Cockpit. O fator de consumo fica em 1,000 até ele dizer se desfez de propósito.
+- **Visto em parte:** Âmbar, Turquesa e Gelo no Início, Veículo e Ajustes; Clássico claro no Início, Mais, Motor e Ajustes; fonte 120% só no Cockpit Azul.
+- **Conhecido:** com fonte 120% no Início, "Autonomia · SIMULADO" corta a segunda linha.
+- **Não visto:** gráfico de barras de Viagens com dados, Android Auto com celular, um sinal do kit em uso de verdade, legibilidade e fluidez na central.
 - **Testes:** Android 3222, Python 1164 (8 ignorados), PowerShell 264, lint sem erro novo. O teste de gravação da caixa-preta estourava 45 s porque o disco do PC levava 58 ms por `fsync`; o prazo subiu e a exigência é a mesma.
 - **Decisão do Bruno:** trocar a aba Caixa CAN por Motor e fazer Mais abrir o Diagnóstico?
 
