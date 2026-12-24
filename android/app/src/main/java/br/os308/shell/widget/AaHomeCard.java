@@ -128,7 +128,7 @@ public final class AaHomeCard {
         headName.setSingleLine(true);
         headName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         head.addView(headName, ui.margins(ui.wrap(), 10, 0, 0, 0));
-        simChip = ui.chip("SIMULADO", ui.p.accentText, ui.p.warn);
+        simChip = ui.simPill();
         ui.scaleText(simChip, UiTokens.DRIVE_FONT_NOTE);   // C32: selo 13 -> 14 sp
         simChip.setVisibility(View.GONE);
         head.addView(simChip, ui.margins(ui.wrap(), 8, 0, 0, 0));

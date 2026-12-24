@@ -335,6 +335,9 @@ public final class Ui {
         }
     }
 
+    /** Texto de dado simulado, no mesmo roxo do selo e legível nos dois temas. */
+    public int simText() { return p.dark ? br.os308.shell.widget.MetricCard.SIM_ON_DARK : br.os308.shell.widget.MetricCard.SIM_ON_LIGHT; }
+
     /** Selo de dado simulado: sempre roxo, porque laranja é alerta. */
     public TextView simPill() { return chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8); }
 

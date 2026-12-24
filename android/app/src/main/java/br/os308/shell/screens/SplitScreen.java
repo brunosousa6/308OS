@@ -142,7 +142,7 @@ public final class SplitScreen extends Screen {
         m.addView(avg);
         avgLabel = ui.label("Consumo médio (km/L)");
         m.addView(avgLabel);
-        avgSource = ui.text("", 14, ui.p.warn, true);   // fonte/grau/frescor da média; 2 linhas se precisar, sem reduzir a fonte
+        avgSource = ui.text("", 14, ui.p.textDim, true);   // fonte/grau/frescor da média; 2 linhas se precisar, sem reduzir a fonte
         avgSource.setMaxLines(2); avgSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
         m.addView(avgSource);
         fuel = ui.text("—", 30, ui.p.text, true);

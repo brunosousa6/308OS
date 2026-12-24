@@ -276,7 +276,7 @@ public final class ObdScreen extends Screen {
         adSource = "Fonte: " + (cut > 0 ? desc.substring(0, cut) : desc);
         Ui.setTextIfChanged(source, sim ? "SIMULADO · " + adSource : "");
         source.setVisibility(sim ? View.VISIBLE : View.GONE);
-        source.setTextColor(ui.p.warn);
+        source.setTextColor(ui.simText());
 
         Ui.setTextIfChanged(milLine, "Luz de injeção (MIL): " + ObdEngineView.milText(d.milOn, paused) + "  ·  códigos armazenados: "
                 + ObdEngineView.dtcText(d.dtcCount, paused));
@@ -332,7 +332,7 @@ public final class ObdScreen extends Screen {
             Ui.setTextIfChanged(units[slot], it.unit);
             setIfChanged(notes[slot], lastNote, slot, note);
             notes[slot].setVisibility(note.isEmpty() ? View.GONE : View.VISIBLE);
-            notes[slot].setTextColor(it.simulated || alert && !it.note.equals(note) ? ui.p.warn : ui.p.textDim);
+            notes[slot].setTextColor(alert && !it.note.equals(note) ? ui.p.warn : it.simulated ? ui.simText() : ui.p.textDim);
         }
         // visibilidade final aplicada uma vez: nada de piscar INVISIBLE/VISIBLE a cada tique
         for (int slot = 0; slot < N; slot++) if (cards[slot].getVisibility() != slotVisibility[slot]) cards[slot].setVisibility(slotVisibility[slot]);

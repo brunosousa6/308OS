@@ -106,7 +106,6 @@ final class DailyConsumptionChart extends View {
         dimP.setColor(p.textDim);
         lblP.setColor(p.textDim);
         titleP.setColor(p.text);
-        refTxtP.setColor(p.warn);
     }
 
     private void refreshDescription() {
@@ -156,6 +155,7 @@ final class DailyConsumptionChart extends View {
         if (m == null || !laidOut) return;
         titleP.setTextAlign(Paint.Align.LEFT);
         c.drawText(m.title, pad, titleY, titleP);
+        refTxtP.setColor(m.hasRef ? palette.warn : palette.textDim);   // laranja só rotula a linha de média
         c.drawText(m.refText, w - pad, titleY, refTxtP);
         c.drawLine(plotL, plotBottom, plotR, plotBottom, axisP);
         for (int i = 0; i < N; i++) {
