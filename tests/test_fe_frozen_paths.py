@@ -31,7 +31,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-23 (vc119): só o bump de versão.
 # movida em 2026-12-24 (K09): VehicleApi.readCan e tanque do kit em BoardFeed (fa12159).
 # movida em 2026-12-24 (vc120): só o bump de versão.
-BASE = "40bec47"
+# movida em 2026-12-24 (auditoria da vc120): DriveMode bloqueia Manutenção e Perfis; BoardFeed não alimenta a lista antiga
+# depois da migração; SqliteTripRepository encerra o aviso de falha quando a escrita volta (7857f6f).
+BASE = "7857f6f"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
