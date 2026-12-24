@@ -93,7 +93,7 @@ public final class ElectricHealthScreen extends DiagReadScreen {
         volts = ui.big("—", 56);
         left.addView(volts, ui.matchW());
         status = ui.label("");
-        status.setTextSize(15);
+        ui.scaleText(status, 15);
         left.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 0));
         now.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         LinearLayout stats = ui.col();

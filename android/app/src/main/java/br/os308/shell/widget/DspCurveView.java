@@ -64,7 +64,7 @@ public final class DspCurveView extends View {
         zero.setColor(Palette.withAlpha(p.text, 90));
         zero.setStrokeWidth(Math.max(1f, 1.5f * d));
         label.setColor(p.textDim);
-        label.setTextSize(12 * d);
+        label.setTextSize(14 * d);
         label.setTextAlign(Paint.Align.CENTER);
         curve.setStyle(Paint.Style.STROKE);
         curve.setStrokeWidth(3 * d);
@@ -82,7 +82,7 @@ public final class DspCurveView extends View {
         ring.setColor(p.text);
         plot.setColor(Palette.withAlpha(p.text, 10));
         warnTxt.setColor(p.warn);
-        warnTxt.setTextSize(13 * d);
+        warnTxt.setTextSize(14 * d);
         warnTxt.setTextAlign(Paint.Align.LEFT);
     }
 

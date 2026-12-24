@@ -28,7 +28,7 @@ public final class BrakeStatus {
     }
 
     public enum State {
-        OK("ok"), DEFEITO("com defeito"), SEM_DADO("sem dado");
+        OK("sem aviso"), DEFEITO("com defeito"), SEM_DADO("sem dado");
 
         public final String label;
 
@@ -92,7 +92,7 @@ public final class BrakeStatus {
         for (State s : states.values()) {
             if (s == State.SEM_DADO) return "Há itens sem dado: não dá para dizer que está tudo certo.";
         }
-        return "Nenhum aviso nas leituras recebidas.";
+        return "Nenhum aviso recebido. Estes sinais ainda não foram confirmados neste carro.";
     }
 
     /** Há quanto tempo e em quantas viagens cada defeito aparece. Só dado real. Thread-safe. */

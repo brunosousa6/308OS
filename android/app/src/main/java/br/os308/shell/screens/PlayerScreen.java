@@ -155,6 +155,7 @@ public final class PlayerScreen extends Screen implements LocalPlayer.Listener {
         ColorStateList c = ColorStateList.valueOf(ui.p.accent);
         s.setProgressTintList(c);
         s.setThumbTintList(c);
+        s.setProgressBackgroundTintList(ColorStateList.valueOf(ui.p.textDim));   // no modo dia o trilho padrão sumia
     }
 
     private interface IntSink { void on(int p); }

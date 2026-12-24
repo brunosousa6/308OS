@@ -14,6 +14,12 @@ public class TyreBookTest {
 
     private void set() { assertTrue(b.pair(Wheel.DE, "aaaa")); assertTrue(b.target(Wheel.DE, 32)); }
 
+    @Test public void tendenciaSoApareceComQuedaDeVerdade() {
+        assertEquals("", TyreText.trend(null));
+        assertEquals("", TyreText.trend(-0.3));
+        assertEquals("\nperdendo 1,4 psi por semana", TyreText.trend(-1.4));
+    }
+
     @Test public void estados() {
         assertEquals(State.NO_SENSOR, b.state(Wheel.DE, false, 0));
         b.pair(Wheel.DE, "aaaa");

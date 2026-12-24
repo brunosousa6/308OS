@@ -54,7 +54,7 @@ public final class MusicCard implements MediaHub.Listener {
         art.setBackground(ui.round(ui.p.surface2, large ? 80 : 10));   // grande: disco — a barra de som (C33) desenha sobre ele
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setClipToOutline(true);
-        int s = ui.dp(large ? 104 : compact ? 52 : 88);   // 104 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
+        int s = ui.dp(large ? 104 : compact ? 52 * Math.max(1f, ui.p.fontScale) : 88);   // 104 dp: sobra altura para a fileira de rádio, a nota e o botão NWD (56 dp) a 1024x600
         top.addView(art, new LinearLayout.LayoutParams(s, s));
         LinearLayout meta = ui.col();
         meta.setPadding(ui.dp(16), 0, 0, 0);
@@ -65,7 +65,8 @@ public final class MusicCard implements MediaHub.Listener {
         artist.setSingleLine(true);
         app = ui.label("");
         meta.addView(title);
-        meta.addView(artist, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        meta.addView(artist, ui.margins(ui.matchW(), 0, compact ? 2 : 6, 0, 0));
+        if (compact) app.setVisibility(View.GONE);   // a origem não cabe em 52 dp e empurrava o artista para fora
         meta.addView(app, ui.margins(ui.matchW(), 0, 6, 0, 0));
         top.addView(meta, Ui.weight(1));
         view.addView(top, ui.matchW());

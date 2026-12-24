@@ -38,6 +38,9 @@ public final class MediaHub {
     /** Lado máximo (px) da capa entregue à UI; o cartão grande tem 160 dp (mdpi = 160 px). */
     static final int ART_MAX_PX = 256;
 
+    /** Rádio como fonte ativa, mas sem frequência lida: quem mostra não pode dizer "ouvindo". */
+    public static final String NO_FREQUENCY = "Frequência indisponível";
+
     public static final class NowPlaying {
         public String title, artist, album, app;
         public Bitmap art;
@@ -287,7 +290,7 @@ public final class MediaHub {
             case RADIO: {
                 String f = nwd.freqLabel();
                 out = f != null ? nwdNow(f, "", "Rádio (NWD)", true, Apps.NWD_RADIO)
-                        : nwdNow("Rádio (NWD)", "Frequência indisponível", "Rádio (NWD)", true, Apps.NWD_RADIO);
+                        : nwdNow("Rádio (NWD)", NO_FREQUENCY, "Rádio (NWD)", true, Apps.NWD_RADIO);
                 out.radioControls = true;
                 break;
             }

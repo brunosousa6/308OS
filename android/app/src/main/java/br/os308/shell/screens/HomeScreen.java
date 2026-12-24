@@ -69,7 +69,7 @@ public final class HomeScreen extends Screen {
     private java.util.List<br.os308.shell.vehicle.CalibrationLedger.Entry> ledger = new java.util.ArrayList<>();
     private int ledgerVer = -1;
     public static final String KEY_SINCE_L100 = "since_start_l100";   // preferência do bloco DESDE A PARTIDA (false = km/L)
-    private float wNav = 0.62f, wMedia = 1.4f, wAa = 0.88f;
+    private float wNav = 0.55f, wMedia = 1.46f, wAa = 0.92f;
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable usbAttach = () -> {
@@ -220,6 +220,7 @@ public final class HomeScreen extends Screen {
             View card = "nav".equals(id) ? (navCardView = navCard()) : "media".equals(id) ? music.view : autoCard();
             float w = "nav".equals(id) ? wNav : "media".equals(id) ? wMedia : wAa;
             LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
+            if ("nav".equals(id) && th.fontScale > 1.05f) { wNav = 0f; card.setVisibility(View.GONE); }   // fonte grande: a altura vai para mídia e Android Auto; o Mapa segue no dock
             right.addView(card, lp);
             first = false;
         }
@@ -227,7 +228,7 @@ public final class HomeScreen extends Screen {
         int tripHeight = ui.dp(92 * Math.max(1f, th.fontScale));
         right.addView(tripCard, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, tripHeight), 0, 10, 0, 0));
         strip = ui.row();   // atalhos configuráveis (Ajustes > Atalhos); lista vazia esconde a faixa
-        right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(68)), 0, 10, 0, 0));
+        right.addView(strip, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(60)), 0, 10, 0, 0));
         refreshShortcuts();
         root.addView(right, Ui.weight(1));
         applyLogo();
@@ -403,6 +404,7 @@ public final class HomeScreen extends Screen {
         Ui.setTextIfChanged(ecoHeadline, m.headline);
         if (!ecoColorSet || ecoColor != color) { ecoColor = color; ecoColorSet = true; ecoHeadline.setTextColor(color); }
         Ui.setTextIfChanged(ecoOrigin, m.origin);
+        ui.markSim(ecoOrigin, ui.p.textDim);
         ecoPanel.setContentDescription(m.description);
     }
 
@@ -539,6 +541,7 @@ public final class HomeScreen extends Screen {
      */
     private View autoCard() {
         aaCard = new br.os308.shell.widget.AaHomeCard(ui, aaActions());
+        aaCard.setOneLineIdle(true);
         return aaCard.view();
     }
 
@@ -707,7 +710,7 @@ public final class HomeScreen extends Screen {
      */
     private void applyAaWeights(boolean live) {
         setWeight(aaCard.view(), live ? 1.7f : wAa);
-        if (navCardView != null) { setWeight(navCardView, live ? 0f : wNav); navCardView.setVisibility(live ? View.GONE : View.VISIBLE); }
+        if (navCardView != null) { setWeight(navCardView, live ? 0f : wNav); navCardView.setVisibility(live || wNav == 0f ? View.GONE : View.VISIBLE); }
         if (music != null) { setWeight(music.view, live ? 0f : wMedia); music.view.setVisibility(live ? View.GONE : View.VISIBLE); }   // AA ao vivo: a mídia já está no cartão do AA (emulador aprovado)
     }
 
@@ -743,7 +746,7 @@ public final class HomeScreen extends Screen {
                 go = v -> host.show(target);
             }
             TextView b = ui.button(label, false, go);
-            ui.scaleText(b, label.length() > 9 ? 13 : 16);   // rótulo longo (ex.: Manutenção) cabe sem cortar
+            ui.scaleText(b, label.length() > 9 ? 14 : 16);   // rótulo longo (ex.: Manutenção) cabe sem cortar
             b.setMaxLines(2);
             b.setEllipsize(android.text.TextUtils.TruncateAt.END);
             b.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
@@ -946,6 +949,7 @@ public final class HomeScreen extends Screen {
             if (i == 0) speedShown = !"—".equals(hv);
             String shownTag = held && heroTagLast[i] != null ? br.os308.shell.vehicle.HeroProvenance.held(heroTagLast[i]) : tag;
             Ui.setTextIfChanged(mt[i], v2 ? (i == 0 ? compactTag(shownTag) : legend(i, compactTag(shownTag))) : shownTag);
+            ui.markSim(mt[i], ui.p.textDim);
         }
         bindTripCard(cur, rec);
         bindTripNow(board, cur, s.simulated);
@@ -963,7 +967,7 @@ public final class HomeScreen extends Screen {
         if (miniCar != null) miniCar.setBodyState(body);
         LightsChip lc = LightsChip.of(body, LightsChip.probable(bs));
         Ui.setTextIfChanged(lightsChip, lc.text);
-        lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.onPrimary() : ui.p.textDim);
+        lightsChip.setTextColor(lc.tone == LightsChip.Tone.ON ? ui.onPrimary() : ui.dimOnChip());
         if (lightsTone != lc.tone) {   // Drawable novo só quando o tom muda (nada de alocação/redesenho a cada snapshot)
             lightsTone = lc.tone;
             lightsChip.setBackground(lc.tone == LightsChip.Tone.ON ? ui.primaryBg(20) : ui.round(ui.p.surface2, 20));
@@ -1079,7 +1083,7 @@ public final class HomeScreen extends Screen {
         alertSub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, alertSubBasePx);   // recomeça sempre do corpo base do tema
         int w = alertSub.getWidth() - alertSub.getPaddingLeft() - alertSub.getPaddingRight();
         float spPx = ui.ctx().getResources().getDisplayMetrics().scaledDensity;
-        while (alertSub.getTextSize() > 10f * spPx && measuredLines(alertSub, cs, w) > 2) {
+        while (alertSub.getTextSize() > 14f * spPx && measuredLines(alertSub, cs, w) > 2) {
             alertSub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, alertSub.getTextSize() - spPx);
         }
     }

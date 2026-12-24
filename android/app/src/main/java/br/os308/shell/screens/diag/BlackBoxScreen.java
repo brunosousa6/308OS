@@ -61,7 +61,7 @@ public final class BlackBoxScreen extends Screen {
 
     /** Ícone com rótulo acessível e alvo de 48 dp para os atalhos. */
     public static TextView failureChip(MainActivity host, Ui ui) {
-        TextView chip = Ui.labelIcon(ui.chip("⚠", ui.p.textDim, ui.p.surface2), "Registrar falha");
+        TextView chip = Ui.labelIcon(ui.chip("⚠", ui.dimOnChip(), ui.p.surface2), "Registrar falha");
         Ui.minTouch(chip, ui.ctx());
         chip.setGravity(Gravity.CENTER);
         ui.scaleText(chip, 16);
@@ -92,7 +92,7 @@ public final class BlackBoxScreen extends Screen {
             load();
         })), ui.margins(ui.matchW(), 0, 10, 0, 0));
         status = ui.label("");
-        status.setTextSize(15);
+        ui.scaleText(status, 15);
         side.addView(status, ui.margins(ui.matchW(), 0, 6, 0, 0));
         side.addView(ui.section("Coleta"), ui.margins(ui.matchW(), 0, 10, 0, 6));
         final DiagnosticsHub hub = DiagnosticsHub.peek();
@@ -405,6 +405,13 @@ public final class BlackBoxScreen extends Screen {
             case "HIGH_VOLTAGE": return "Tensão alta";
             case "WHEEL_DOUBLE_TAP": return "Toque duplo no volante";
             case "UNEXPECTED_REBOOT": return "Reinício inesperado";
+            case "KIT_STALE": return "Módulo do kit parou de responder";
+            case "KIT_DIVERGED": return "Kit e leitura de hoje discordam";
+            case "CAN_AGE": return "Dados do carro (CAN) pararam";
+            case "OBD_AGE": return "Dados do OBD pararam";
+            case "SPP_STALE": return "Bluetooth do OBD sem dados";
+            case "AUDIO_BOOT_FAIL": return "Som não iniciou";
+            case "INTENT_GUARDED": return "Pedido externo recusado";
             default: return trigger;   // "Gatilho indisponível" e gatilhos novos aparecem como vieram
         }
     }

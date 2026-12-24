@@ -345,6 +345,21 @@ public final class Ui {
     /** Texto de dado simulado, no mesmo roxo do selo e legível nos dois temas. */
     public int simText() { return p.dark ? br.os308.shell.widget.MetricCard.SIM_ON_DARK : br.os308.shell.widget.MetricCard.SIM_ON_LIGHT; }
 
+    /** Linha que começa por SIMULADO fica roxa; as outras usam a cor normal. */
+    public void markSim(TextView t, int normal) {
+        int c = t.getText().toString().startsWith("SIMULADO") ? simText() : normal;
+        if (t.getCurrentTextColor() != c) t.setTextColor(c);
+    }
+
+    /** Texto discreto sobre um selo cinza: o secundário do tema clareado (ou escurecido) até 4,5:1. */
+    public int dimOnChip() { return dimOnChip(p); }
+
+    static int dimOnChip(Palette p) {
+        int bg = Palette.over(p.surface2, Palette.over(p.surface, p.dark ? p.bgTop : p.bgBottom)), c = p.textDim;
+        for (int a = 0x18; a <= 0xFF && ThemeSpec.contrast(c, bg) < 4.8; a += 0x18) c = Palette.over(Palette.withAlpha(p.text, a), p.textDim);
+        return c;
+    }
+
     /** Selo de dado simulado: sempre roxo, porque laranja é alerta. */
     public TextView simPill() { return chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8); }
 

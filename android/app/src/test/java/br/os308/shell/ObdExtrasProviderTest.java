@@ -51,6 +51,35 @@ public class ObdExtrasProviderTest {
         assertTrue(p.lastInfo().status.equals("ok") || p.lastInfo().status.equals("partial"));   // NO DATA de PID não declarado não é falha
     }
 
+    /** O carro anuncia 2 códigos e a lista vem NO DATA: é "sem leitura", nunca "nenhum"; a nova tentativa vem logo. */
+    @Test public void listaDeCodigosSemRespostaNaoViraNenhum() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        f.answers.put("03", "NO DATA");
+        Obd2VehicleProvider p = prov(f, clk);
+        VehicleSnapshot s = null;
+        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);
+        assertEquals(Integer.valueOf(2), s.dtcCount);
+        assertTrue("lista vazia afirmaria nenhum código", s.dtcCodes == null || !s.dtcCodes.isEmpty());
+        f.answers.put("03", "43 02 01 33 03 00");
+        for (int i = 8; i < 24; i++) s = p.snapshot(i * 1_000L);
+        assertEquals(Arrays.asList("P0133", "P0300"), s.dtcCodes);
+    }
+
+    /** O enlace cai: código antigo não continua na tela como atual. */
+    @Test public void codigoVencidoSaiComOMonitor() {
+        FakeMono clk = new FakeMono();
+        CarSim f = car(clk);
+        Obd2VehicleProvider p = prov(f, clk);
+        VehicleSnapshot s = null;
+        for (int i = 0; i < 8; i++) s = p.snapshot(i * 1_000L);
+        assertEquals(2, s.dtcCodes.size());
+        clk.advance(600_000);
+        for (String k : new java.util.ArrayList<>(f.answers.keySet())) if (!k.startsWith("AT")) f.answers.put(k, "NO DATA");
+        s = p.snapshot(700_000L);
+        assertTrue(s.dtcCodes == null || s.dtcCodes.isEmpty());
+    }
+
     @Test public void pidAindaNaoPedidoNaoContaEPedidoSemRespostaContinuaPartial() {
         FakeMono clk = new FakeMono();
         CarSim f = car(clk);

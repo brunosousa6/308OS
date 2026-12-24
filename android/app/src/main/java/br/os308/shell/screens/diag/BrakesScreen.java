@@ -146,7 +146,7 @@ public final class BrakesScreen extends Screen {
         BrakeStatus status = feed(ui.ctx());
         for (BrakeStatus.Item item : BrakeStatus.Item.values()) {
             BrakeStatus.State state = status.state(item);
-            int color = state == BrakeStatus.State.DEFEITO ? ui.p.bad : state == BrakeStatus.State.OK ? ui.p.ok : ui.p.textDim;
+            int color = state == BrakeStatus.State.DEFEITO ? ui.p.bad : ui.p.textDim;   // sem aviso é neutro: os sinais ainda não foram confirmados neste carro
             TextView row = rows[item.ordinal()];
             if (row != null) {
                 Ui.setTextIfChanged(row, state.label);

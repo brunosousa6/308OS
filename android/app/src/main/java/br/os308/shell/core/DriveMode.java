@@ -55,7 +55,7 @@ public final class DriveMode {
     /** Telas de configuração/edição (campos de texto, tema) bloqueadas com o modo ativo. */
     public static boolean screenBlocked(boolean active, boolean blockConfig, String key) {
         if (!active || !blockConfig || key == null) return false;
-        return "settings".equals(key) || "theme".equals(key) || "eq".equals(key) || "settings_appearance".equals(key)
+        return "settings".equals(key) || "maint".equals(key) || "profiles".equals(key) || "theme".equals(key) || "eq".equals(key) || "settings_appearance".equals(key)
                 || "settings_connections".equals(key) || "settings_trips".equals(key) || "settings_sound".equals(key)
                 || "settings_original".equals(key) || "settings_advanced".equals(key) || "sound_advanced".equals(key);
     }

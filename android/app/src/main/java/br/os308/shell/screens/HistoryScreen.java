@@ -222,7 +222,7 @@ public final class HistoryScreen extends Screen {
 
     private TextView seg(String label, View.OnClickListener l) {
         TextView b = ui.button(label, false, l);
-        b.setTextSize(16);
+        ui.scaleText(b, 16);
         b.setMinHeight(ui.dp(48));
         b.setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6));
         return b;
@@ -299,7 +299,7 @@ public final class HistoryScreen extends Screen {
         root.addView(winRow, ui.margins(ui.matchW(), 0, 4, 0, 0));
 
         status = ui.label("");
-        status.setTextSize(16);
+        ui.scaleText(status, 16);
         status.setMaxLines(2);
         root.addView(status, ui.margins(ui.matchW(), 4, 2, 0, 2));
 
@@ -352,7 +352,7 @@ public final class HistoryScreen extends Screen {
     private View buildList() {
         LinearLayout p = ui.card();
         histInfo = ui.label("");
-        histInfo.setTextSize(16);
+        ui.scaleText(histInfo, 16);
         p.addView(histInfo, ui.margins(ui.matchW(), 0, 0, 0, 6));
         // fileira de controles do apagar histórico (C29): fora do modo só "Selecionar"; dentro, os atalhos e "Sair"
         LinearLayout ctl = ui.row();
@@ -402,11 +402,11 @@ public final class HistoryScreen extends Screen {
             t.setBackground(ui.cardBg(ui.p.surface));
             t.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
             cardLabel[i] = ui.label("");
-            cardLabel[i].setTextSize(14);
+            ui.scaleText(cardLabel[i], 14);
             cardValue[i] = ui.text(TripCostModel.DASH, 34, ui.p.text, true);
             cardValue[i].setMaxLines(1);
             cardSub[i] = ui.label("");
-            cardSub[i].setTextSize(14);
+            ui.scaleText(cardSub[i], 14);
             cardSub[i].setMaxLines(3);
             t.addView(cardLabel[i]);
             t.addView(cardValue[i]);
@@ -429,12 +429,12 @@ public final class HistoryScreen extends Screen {
             t.setBackground(ui.cardBg(ui.p.surface));
             t.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
             wkLabel[i] = ui.label(WK_LABELS[i]);
-            wkLabel[i].setTextSize(14);
+            ui.scaleText(wkLabel[i], 14);
             wkLabel[i].setSingleLine(true);
             wkValue[i] = ui.text(TripCostModel.DASH, 22, ui.p.text, true);
             wkValue[i].setMaxLines(1);
             wkSub[i] = ui.label("");
-            wkSub[i].setTextSize(14);
+            ui.scaleText(wkSub[i], 14);
             wkSub[i].setMaxLines(2);
             t.addView(wkLabel[i]);
             t.addView(wkValue[i]);
@@ -474,7 +474,7 @@ public final class HistoryScreen extends Screen {
         pointDetail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.addView(pointDetail, ui.margins(ui.matchW(), 0, 6, 0, 0));
         chartNote = ui.label("");
-        chartNote.setTextSize(14);
+        ui.scaleText(chartNote, 14);
         chartNote.setSingleLine(true);
         chartNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
         p.addView(chartNote, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -506,20 +506,20 @@ public final class HistoryScreen extends Screen {
         p.addView(tilesRow(det, 0), ui.margins(ui.matchW(), 0, 8, 0, 0));
         p.addView(tilesRow(det, 4), ui.margins(ui.matchW(), 0, 6, 0, 0));
         detInfo = ui.label("");
-        detInfo.setTextSize(14);
+        ui.scaleText(detInfo, 14);
         p.addView(detInfo, ui.margins(ui.matchW(), 6, 0, 0, 0));
         detExtra = ui.label("");   // linhas do detalhe da antiga tela de custos (R$/km, preço, cobertura, parâmetros, calibração, OEM)
-        detExtra.setTextSize(14);
+        ui.scaleText(detExtra, 14);
         p.addView(detExtra, ui.margins(ui.matchW(), 0, 6, 0, 0));
         chart = new TripBarChart(ui.ctx(), ui);
         chart.setOnSelect((index, info) -> Ui.setTextIfChanged(segInfo, info));   // C34: o toque no trecho responde aqui
         p.addView(chart, ui.margins(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(170)), 0, 6, 0, 0));
         segInfo = ui.label(SEG_HINT);
-        segInfo.setTextSize(14);
+        ui.scaleText(segInfo, 14);
         p.addView(segInfo, ui.margins(ui.matchW(), 0, 4, 0, 0));
         detChartNote = ui.label("Consumo por trecho de 1 km, ESTIMADO pelo OBD (vazão de ar). Barra cheia = cobertura completa; hachurada = parcial; "
                 + "tracejado vazio = sem dado.");
-        detChartNote.setTextSize(UiTokens.FONT_NOTE);
+        ui.scaleText(detChartNote, UiTokens.FONT_NOTE);
         p.addView(detChartNote, ui.matchW());
         card.addView(scroll(p), Ui.vweight(1));
         return card;
@@ -826,7 +826,20 @@ public final class HistoryScreen extends Screen {
         histInfo.setVisibility(none ? View.GONE : View.VISIBLE);
         if (none) histBox.addView(ui.empty(Icon.Kind.ROUTE, "Nenhuma viagem gravada ainda",
                 "A viagem começa com a ignição ligada e termina com a ignição desligada."), ui.matchW());
-        for (MyTrip t : sorted(list, sortKey, desc)) histBox.addView(histRow(t), ui.margins(ui.matchW(), 0, 0, 0, 6));
+        addHistRows(sorted(list, sortKey, desc), 0);
+    }
+
+    private static final int HIST_PAGE = 60;
+
+    /** Linhas em blocos: centenas de viagens de uma vez travavam a abertura da lista na central. */
+    private void addHistRows(final List<MyTrip> rows, final int from) {
+        final int to = Math.min(rows.size(), from + HIST_PAGE);
+        for (int i = from; i < to; i++) histBox.addView(histRow(rows.get(i)), ui.margins(ui.matchW(), 0, 0, 0, 6));
+        if (to == rows.size()) return;
+        histBox.addView(ui.button("Mostrar mais (" + (rows.size() - to) + ")", false, v -> {
+            histBox.removeView(v);
+            addHistRows(rows, to);
+        }), ui.margins(ui.matchW(), 0, 0, 0, 6));
     }
 
     private View histRow(final MyTrip t) {
@@ -1084,11 +1097,11 @@ public final class HistoryScreen extends Screen {
         body.addView(keep, ui.margins(ui.matchW(), 6, 0, 0, 6));
         final CheckBox delCopies = new CheckBox(ui.ctx());
         delCopies.setText("Apagar também as cópias de segurança de viagens (todas, inclusive a feita agora)");
-        delCopies.setTextSize(14);
+        ui.scaleText(delCopies, 14);
         delCopies.setTextColor(ui.p.text);
         body.addView(delCopies, ui.matchW());
         final TextView feedback = ui.label("Confirme segurando o botão por 1,5 s.");
-        feedback.setTextSize(14);
+        ui.scaleText(feedback, 14);
         feedback.setMaxLines(2);
         body.addView(feedback, ui.margins(ui.matchW(), 4, 0, 0, 6));
         final TextView confirm = ui.button("Segure 1,5 s para apagar", false, null);
@@ -1148,7 +1161,7 @@ public final class HistoryScreen extends Screen {
                 view().post(() -> setHistMsg("Histórico indisponível: armazenamento de viagens não iniciado.", true));
                 return;
             }
-            if (plan.trips > 1 && svc.persistent()) {   // cópia de segurança é PRÉ-CONDIÇÃO: sem ela, nada é apagado
+            if (plan.trips > 1 && svc.onDisk()) {   // cópia de segurança é PRÉ-CONDIÇÃO: sem ela, nada é apagado
                 Map<String, String> f = TripBackup.parse(MyTripService.backupForUpdate(host, BACKUP_TIMEOUT_MS));
                 if (!"ok".equals(f.get("trip_backup"))) {
                     final String why = f.get("trip_err") != null ? f.get("trip_err") : f.get("trip_backup");
@@ -1179,6 +1192,7 @@ public final class HistoryScreen extends Screen {
                             bg.execute(() -> {
                                 if (g != undoGen) return;   // desfazer entrou em corrida com o fim dos 30 s: o desfeito vence
                                 deleteTripBackups(SqliteTripRepository.defaultBackupDir(host));
+                                if (host.prefs().getBool(br.os308.shell.vehicle.TripMigration.FLAG, false)) host.prefs().putString(TripHistory.KEY, null);   // cópia antiga em texto, já migrada
                                 view().post(() -> setHistMsg(histMsg.isEmpty() ? "+ cópias de segurança apagadas"
                                         : histMsg + " · + cópias de segurança apagadas", false));
                             });
@@ -1262,14 +1276,14 @@ public final class HistoryScreen extends Screen {
             TextView l2 = ui.label("Consumo " + (c == null ? "—" : BoardModel.formatDec(c, 1) + " km/L est.") + "  ·  " + (b.fuelL > 0 ? BoardModel.formatDec(b.fuelL, 1) + " L" : "— L")
                     + "  ·  " + (b.cost() == null ? "custo —" : "~R$ " + BoardModel.formatDec(b.cost(), 2) + (b.anyCostMissing ? " parcial (+viagens sem custo)" : ""))
                     + (b.incomplete ? "  ·  (!) cobertura incompleta em alguma viagem" : b.partial ? "  ·  parcial em alguma viagem" + (b.anyLegacy ? " (inclui legado)" : "") : ""));
-            l2.setTextSize(14);
+            ui.scaleText(l2, 14);
             l2.setTextColor(ui.p.textDim);
             row.addView(l2, ui.matchW());
             sumBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
         }
         TextView foot = ui.label("Consumo do período = soma dos km cobertos ÷ soma dos litros (não é média dos km/L das viagens). "
                 + "\"+\" no custo = há viagens sem custo (litros parciais ou sem preço), não somadas.");
-        foot.setTextSize(14);
+        ui.scaleText(foot, 14);
         sumBox.addView(foot, ui.margins(ui.matchW(), 4, 0, 0, 0));
     }
 

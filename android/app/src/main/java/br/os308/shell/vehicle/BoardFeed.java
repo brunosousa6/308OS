@@ -177,7 +177,9 @@ public final class BoardFeed {
             history = new TripHistory(p);
             maintenance = new MaintenancePlan(p, VehicleProfile.get());
             model.recorder().restore(p.getString(KEY_RECORDER, null));   // viagem aberta antes de a central perder a energia
-            model.recorder().setSink(e -> history.add(e.withPrice(lastPricePerL()), false));
+            model.recorder().setSink(e -> {   // depois da migração quem guarda é o banco; a lista antiga só duplicava as viagens em texto
+                if (!p.getBool(TripMigration.FLAG, false)) history.add(e.withPrice(lastPricePerL()), false);
+            });
             tank.restore(p.getString(KEY_TANK, null));   // C36: nível e ponto do contador sobrevivem ao desligamento
             tank.meterBaseline(model.fuelMeter().fuelBaseL());   // religou: o 1º tick não desconta o que já foi descontado
         }

@@ -180,6 +180,9 @@ public final class MyTripService {
         return persistent && r != null && r.healthy();
     }
 
+    /** O histórico vive num banco em disco, mesmo que a última escrita tenha falhado. É isto que decide se apagar exige cópia. */
+    public boolean onDisk() { return persistent; }
+
     public int migratedCount() { return migrated; }
 
     public TripRepository repo() { return repo; }

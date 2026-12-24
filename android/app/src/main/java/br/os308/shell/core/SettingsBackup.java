@@ -185,11 +185,15 @@ public final class SettingsBackup {
         String ts = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date(now));
         File f = new File(d, FILE_PREFIX + ts + ".json");
         String json = toJson(prefs.snapshotAll(), log == null ? new ArrayList<FuelLog.Entry>() : log.entries(), now, appVersion);
-        try (java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(f), "UTF-8")) {
-            w.write(json);
+        File tmp = new File(d, f.getName() + ".tmp");   // só ganha o nome final depois de estar inteiro no disco
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+            out.write(json.getBytes("UTF-8"));
+            out.getFD().sync();
         } catch (java.io.IOException e) {
+            tmp.delete();
             throw new IllegalStateException("falha ao gravar: " + e.getMessage());
         }
+        if (!tmp.renameTo(f)) { tmp.delete(); throw new IllegalStateException("falha ao concluir o arquivo"); }
         return f;
     }
 

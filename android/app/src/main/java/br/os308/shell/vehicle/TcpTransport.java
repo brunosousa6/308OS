@@ -21,7 +21,7 @@ public final class TcpTransport extends ElmTransport {
     private final String host;
     private final int port;
     private final int connectTimeoutMs;
-    private volatile Socket sock;
+    private volatile Socket sock, opening;
 
     public TcpTransport(String host, int port, int connectTimeoutMs) {
         this.host = host;
@@ -46,10 +46,11 @@ public final class TcpTransport extends ElmTransport {
     @Override public void open() {
         assertBackground();
         if (sock != null) return;
-        Socket s = new Socket();
+        Socket s = opening = new Socket();   // visível ao close(): sem isto o socket conectado depois ficava aberto
         try {
             s.connect(new InetSocketAddress(host, port), connectTimeoutMs);
             sock = s;
+            if (s.isClosed()) { sock = null; throw new IOException("fechado durante a conexao"); }
         } catch (IOException | RuntimeException ex) { // RuntimeException cobre SecurityException (sem INTERNET)
             try { s.close(); } catch (IOException ignored) { /* nada */ }
             // a mensagem de ex traz o IP: fica a causa classificada, sem o texto e sem a exceção original
@@ -59,8 +60,10 @@ public final class TcpTransport extends ElmTransport {
     }
 
     @Override public void close() {
-        Socket s = sock;
+        Socket o = opening, s = sock;   // nesta ordem: quem sai de "opening" já está em "sock"
+        opening = null;
         sock = null;
+        if (o != null && o != s) try { o.close(); } catch (IOException ignored) { /* nada */ }
         if (s != null) try { s.close(); } catch (IOException ignored) { /* nada */ }
     }
 

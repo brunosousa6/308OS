@@ -67,6 +67,11 @@ public final class TyreText {
                 + (batteryPct == null ? "—" : String.format(Locale.US, "%d", Math.round(batteryPct))) + "%";
     }
 
+    /** Vazamento lento: só a queda de 0,5 psi por semana ou mais, medida a frio; o resto é ruído e fica vazio. */
+    public static String trend(Double psiPerWeek) {
+        return psiPerWeek == null || psiPerWeek > -0.5 ? "" : "\nperdendo " + String.format(new Locale("pt", "BR"), "%.1f", -psiPerWeek) + " psi por semana";
+    }
+
     public static String age(long heardAt, long now) {
         if (heardAt == Long.MIN_VALUE) return "sem hora da última fala";
         long s = Math.max(0, now - heardAt) / 1000;

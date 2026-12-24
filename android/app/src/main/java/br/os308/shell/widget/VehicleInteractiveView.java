@@ -450,7 +450,7 @@ public final class VehicleInteractiveView extends View {
             final RectF[] rr = ring[s.isFront() ? 0 : 1];
             final float start = sectorStartDeg(s);
             final int lit = litRings(lv);
-            final int col = levelColor(lv);
+            final int col = levelColor(pal, lv);
             for (int r = 0; r < rr.length; r++) {
                 if (lv == Level.UNKNOWN) {
                     c.drawArc(rr[r], start, SECTOR_SWEEP, false, ringDashP);
@@ -465,7 +465,8 @@ public final class VehicleInteractiveView extends View {
         }
     }
 
-    private int levelColor(Level l) {
+    /** Cor única por nível, no desenho e nas etiquetas do Estacionamento: longe verde, médio âmbar, perto e crítico vermelho. Sem obstáculo é neutro. */
+    public static int levelColor(Palette pal, Level l) {
         switch (l) {
             case FAR: return pal.ok;
             case MID: return pal.warn;

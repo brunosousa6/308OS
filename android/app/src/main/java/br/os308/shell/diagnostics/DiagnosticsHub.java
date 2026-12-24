@@ -169,7 +169,16 @@ public final class DiagnosticsHub {
         }
     }
 
+    /** Uma exceção aqui cancelaria o agendamento e a caixa-preta pararia em silêncio. */
     private void tick(Context app, SettingsMcuState power) {
+        try {
+            step(app, power);
+        } catch (RuntimeException e) {
+            android.util.Log.w("DiagnosticsHub", "passo falhou: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void step(Context app, SettingsMcuState power) {
         long now = ring.clock().monoMs();
         Boolean on = IncidentTriggers.centralActive(power);
         if (on != null && !on.equals(centralOn)) {
@@ -199,7 +208,8 @@ public final class DiagnosticsHub {
         StringBuilder jsonl = new StringBuilder();
         for (BlackBoxEvent event : ring.snapshot(normalFrom, now - 1)) {
             // Segmentos de operação normal guardam somente metadados dos eventos técnicos.
-            if ("technical".equals(event.source)) jsonl.append(IncidentManager.jsonLine(event));
+            BlackBoxEvent technical = "technical".equals(event.source) ? event : IncidentManager.forRecording(event, false);
+            if (technical != null) jsonl.append(IncidentManager.jsonLine(technical));
         }
         if (jsonl.length() == 0 || storage.writeNormalSegment(jsonl.toString())) normalFrom = now;
     }

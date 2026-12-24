@@ -22,6 +22,7 @@ public class PrimaryContrastTest {
             check(t, true, color);
             Palette p = Palette.of(t, true);
             assertEquals(color, p.text, Ui.onPrimary(p));
+            assertTrue(color, ThemeSpec.contrast(Ui.dimOnChip(p), Palette.over(p.surface2, Palette.over(p.surface, p.bgTop))) >= 4.5);
             assertFalse(color, t.hasDayLook());
         }
         assertTrue(ThemeSpec.defaults().hasDayLook());

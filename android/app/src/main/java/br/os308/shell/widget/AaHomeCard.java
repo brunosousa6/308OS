@@ -296,6 +296,11 @@ public final class AaHomeCard {
     public static String stateLine(br.os308.shell.projection.AaMode mode, String notice) { return "conectado · " + mode.label(); }
     public static String noticeLine(String notice) { if (notice == null || notice.isEmpty()) return ""; return notice.startsWith("Bloqueado:") ? notice : "Bloqueado: " + notice; }
 
+    private boolean oneLineIdle;
+
+    /** Início clássico: sem telefone o cartão é baixo e a terceira linha saía cortada; estado e motivo vão juntos. */
+    public void setOneLineIdle(boolean on) { oneLineIdle = on; }
+
     /** Repinta. [subtitle] é o texto de estado de sempre (UsbPhone.embeddedSubtitle). Main thread. */
     public void refresh(String subtitle) {
         AaMediaUi m = demo != null ? demo : emb != null ? emb.mediaUi() : AaMediaUi.DISCONNECTED;
@@ -351,6 +356,7 @@ public final class AaHomeCard {
         else if (s == AaMediaUi.State.NO_MEDIA) { title = "Nenhuma mídia"; sub = "Nada tocando no telefone"; }
         else if (s == AaMediaUi.State.CONNECTING) { title = "Conectando..."; sub = subtitle == null ? "" : subtitle; }
         else { title = "Desconectado"; sub = subtitle == null || subtitle.isEmpty() ? "Conecte o telefone por USB" : subtitle; }
+        if (idle && oneLineIdle && !sub.isEmpty()) { title += " · " + sub; sub = ""; }
         Ui.setTextIfChanged(titleTv, title);
         Ui.setTextIfChanged(subTv, sub);
         setVisible(subTv, !sub.isEmpty());
@@ -409,7 +415,7 @@ public final class AaHomeCard {
         }
         headIc.setImageDrawable(m == HomeMediaCardMode.Mode.BLUETOOTH ? iconBt : iconMusic);
         Ui.setTextIfChanged(headName, HomeMediaCardMode.sourceName(m, srcName));
-        Ui.setTextIfChanged(stateTv, m == HomeMediaCardMode.Mode.RADIO ? "ouvindo" : srcPlaying ? "tocando" : "pausado");
+        Ui.setTextIfChanged(stateTv, m == HomeMediaCardMode.Mode.RADIO ? (br.os308.shell.media.MediaHub.NO_FREQUENCY.equals(srcSub) ? "" : "ouvindo") : srcPlaying ? "tocando" : "pausado");
         setVisible(simChip, false);
         String title = srcTitle.isEmpty() ? HomeMediaCardMode.sourceName(m, srcName) : srcTitle;
         Ui.setTextIfChanged(titleTv, title);

@@ -57,17 +57,17 @@ public final class MaintenanceScreen extends Screen {
         LinearLayout left = ui.card();
         left.addView(ui.text("Manutenção", 22, ui.p.text, true));
         odoTxt = ui.label("");
-        odoTxt.setTextSize(14);
+        ui.scaleText(odoTxt, 14);
         left.addView(odoTxt, ui.margins(ui.matchW(), 0, 2, 0, 6));
         diary = ui.label("");   // C24: diário — o mais perto do vencimento por km e por data
-        diary.setTextSize(14);
+        ui.scaleText(diary, 14);
         left.addView(diary, ui.margins(ui.matchW(), 0, 2, 0, 6));
         listBox = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(listBox);
         left.addView(sv, Ui.vweight(1));
         TextView note = ui.label(MaintenancePlan.NOTE);
-        note.setTextSize(14);
+        ui.scaleText(note, 14);
         left.addView(note, ui.margins(ui.matchW(), 4, 0, 0, 0));
         root.addView(left, ui.margins(Ui.weight(1.3f), 0, 0, 12, 0));
 

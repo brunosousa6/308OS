@@ -75,7 +75,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
 
     public static final String RAW_TAG = "308os.obdraw";
     public static final String LOG_TAG = "308os.obd";
-    static final long DTC_EVERY_MS = 60_000;
+    static final long DTC_EVERY_MS = 60_000, DTC_RETRY_MS = 10_000;
     /** Descoberta de PIDs suportados (0100/0120/...): prazo total; estourado, o resto é reavaliado depois (sem repetir já). */
     static final long DISCOVERY_DEADLINE_MS = 4_000;
     /** SEARCHING... acima disto = busca de protocolo de verdade (abaixo é só o cabeçalho que o ELM imprime antes do dado). */
@@ -1659,8 +1659,9 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             lastDtcAt = now;
             ElmSession.Reply r = session.send(ObdGuard.READ_DTC);
             List<String> codes = Obd2Decoder.parseDtcs(r.lines);
-            dtcCodes = codes;
-            if (ext != null) ext.recordStored(codes, passWall, transport.isSimulated());   // histórico: só com a chave ligada
+            if (codes.isEmpty()) lastDtcAt = now - DTC_EVERY_MS + DTC_RETRY_MS;   // o carro anunciou códigos: sem resposta não é "nenhum"
+            else dtcCodes = codes;
+            if (ext != null && !codes.isEmpty()) ext.recordStored(codes, passWall, transport.isSimulated());   // histórico: só com a chave ligada
         }
         if (ext != null && dataCount > 0) {
             boolean on = ext.enabled();
@@ -1758,7 +1759,8 @@ public final class Obd2VehicleProvider implements VehicleProvider {
             s.heldView = h;
         }
         List<String> d = dtcCodes;
-        if (d != null) s.dtcCodes = new ArrayList<>(d);
+        SignalBank.Sig monitor = bank.get("monitor_status");   // sem o monitor ao vivo, código antigo não passa por atual
+        if (d != null && monitor != null && monitor.state(now) == SignalBank.State.LIVE) s.dtcCodes = new ArrayList<>(d);
         Alerts.evaluate(s);
         return s;
     }

@@ -40,6 +40,15 @@ public final class KitStore {
         long boot, seq = -1;
         final Map<String, String> status = new LinkedHashMap<>();
         Node(String node, String id) { this.node = node; this.id = id; }
+
+        Node copy() {
+            Node n = new Node(node, id);
+            n.firmware = firmware; n.address = address; n.simulated = simulated;
+            n.lastAt = lastAt; n.packets = packets; n.lost = lost; n.unknownKeys = unknownKeys; n.outOfRange = outOfRange; n.restarts = restarts;
+            n.boot = boot; n.seq = seq;
+            n.status.putAll(status);
+            return n;
+        }
     }
 
     private static final class Cell {
@@ -141,7 +150,7 @@ public final class KitStore {
     }
 
     /** Cópia para a tela; null = módulo nunca ouvido nesta sessão. */
-    public synchronized Node node(String node) { return nodes.get(node); }
+    public synchronized Node node(String node) { Node n = nodes.get(node); return n == null ? null : n.copy(); }
 
     public synchronized boolean online(String node, long nowMs) {
         Node n = nodes.get(node);

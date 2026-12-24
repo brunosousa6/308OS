@@ -28,7 +28,7 @@ public final class DashGauge extends View {
     private final String[] tickLabels;
     private final Paint halo = stroke(), tip = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int deep;
-    private final int accent, bad, warn, dim;
+    private final int accent, bad, warn, dim, simColor;
     private Float speed, rpm;
     private String note = "", speedStr = "—", rpmStr = "— rpm";
 
@@ -43,6 +43,7 @@ public final class DashGauge extends View {
         super(c);
         minText = 14 * c.getResources().getDisplayMetrics().density;
         accent = p.accent;
+        simColor = p.dark ? MetricCard.SIM_ON_DARK : MetricCard.SIM_ON_LIGHT;
         bad = p.bad;
         warn = p.warn;
         dim = p.textDim;
@@ -262,7 +263,10 @@ public final class DashGauge extends View {
         c.drawText(rpmStr, cx, cy + s * 0.27f, rpmText);
         if (!note.isEmpty()) {
             small.setTextSize(Math.max(s * 0.04f, minText));
+            int noteColor = small.getColor();
+            if (note.startsWith("SIMULADO")) small.setColor(simColor);
             c.drawText(note, cx, cy + s * 0.36f, small);
+            small.setColor(noteColor);
         }
     }
 }

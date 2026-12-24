@@ -37,6 +37,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
     private volatile long version;
     private volatile boolean async;
     private volatile boolean failed;
+    private volatile boolean migrationFailed;   // esta não se cura com uma escrita boa
     /** Último erro de escrita/migração e de leitura (null = nenhum): a UI distingue "vazio" de "ilegível" e "salvo" de "falhou". */
     private volatile String writeError;
     private volatile String readError;
@@ -153,7 +154,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         } catch (RuntimeException e) {
             Log.w(TAG, "migração aditiva falhou: " + e.getMessage());
             writeError = "migração: " + e.getClass().getSimpleName() + ": " + e.getMessage();
-            failed = true;
+            failed = migrationFailed = true;
             return TripDbSchema.readableCols(columnsOf(db));
         }
     }
@@ -347,6 +348,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         boolean ok = true;
         try {
             synchronized (lock) { w.run(); }
+            recovered();
         } catch (RuntimeException e) {   // SQLiteException e afins: nunca derruba o app, mas FICA registrado (healthy=false)
             Log.w(TAG, "escrita falhou: " + e.getMessage());
             writeError = "escrita: " + e.getClass().getSimpleName() + ": " + e.getMessage();
@@ -355,6 +357,13 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         }
         version++;
         return ok;
+    }
+
+    /** Uma escrita boa encerra o aviso da falha anterior: o gravador reenvia o que ficou pendente. */
+    private void recovered() {
+        if (migrationFailed || !failed) return;
+        failed = false;
+        writeError = null;
     }
 
     private static ContentValues values(Map<String, Object> row) {

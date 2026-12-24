@@ -248,6 +248,7 @@ final class CockpitV3Layout {
         if (!m.available) src = (m.simulated ? "SIMULADO · " : "") + "Sem viagem em andamento";
         else src = m.source + (m.idle ? " · parado" : "") + (m.stale ? " · dado vencido" : "");
         Ui.setTextIfChanged(tnSource, src);
+        ui.markSim(tnSource, ui.p.textDim);
         boolean dim = m.stale;   // dado vencido atenua os números; eles nunca viram zero
         if (dim != tnDim) { tnDim = dim; tnValues.setAlpha(dim ? 0.6f : 1f); }
     }

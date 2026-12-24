@@ -528,16 +528,16 @@ public final class MyTripRecorder {
         inflight = true;
         lastCheckpoint = now;   // também após falha: tenta de novo no próximo intervalo, não a cada tick
         cpKm = t.distKm;
-        repo.commitAsync(s, send, ok -> onCheckpointDone(id, send.size(), ok));
+        repo.commitAsync(s, send, ok -> onCheckpointDone(id, send, ok));
     }
 
     /** Confirmação (qualquer thread): só com escrita confirmada os trechos saem da fila e a viagem conta como gravada. */
-    private synchronized void onCheckpointDone(String id, int sent, boolean ok) {
+    private synchronized void onCheckpointDone(String id, List<TripSegment> sent, boolean ok) {
         inflight = false;
         if (!open || t == null || !id.equals(t.id)) return;
         if (ok) {
             persisted = true;
-            pending.subList(0, Math.min(sent, pending.size())).clear();
+            pending.removeAll(sent);   // os enviados, não "os N primeiros": dois envios seguidos descartavam um trecho novo
         }
     }
 

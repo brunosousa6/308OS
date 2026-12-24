@@ -139,7 +139,7 @@ public final class CockpitVehicleStage extends LinearLayout {
         // a 2ª linha nunca fica cortada nas escalas 0,85–1,3 e a altura real continua por conteúdo (wrap).
         panel.setMinimumHeight(Math.max(ui.dp(60), lineH(alert) + 2 * lineH(alertSub) + ui.dp(16)));
         panel.addView(at, Ui.weight(1f));
-        lightsChip = ui.chip("Faróis: sem dado", p.textDim, p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
+        lightsChip = ui.chip("Faróis: sem dado", ui.dimOnChip(), p.surface2);   // faróis/setas; desconhecido nunca vira "apagado"
         lightsChip.setTextSize(14);
         lightsChip.setMaxLines(2);
         lightsChip.setMaxWidth(ui.dp(130));

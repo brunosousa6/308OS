@@ -134,13 +134,7 @@ public final class ParkingScreen extends Screen {
     }
 
     private int color(Level l) {
-        switch (l) {
-            case NONE: return ui.p.ok;
-            case FAR: case MID: return ui.p.accent;
-            case NEAR: return ui.p.warn;
-            case CRITICAL: return ui.p.bad;
-            default: return ui.p.textDim;
-        }
+        return l == Level.NONE || l == Level.UNKNOWN ? ui.p.textDim : br.os308.shell.widget.VehicleInteractiveView.levelColor(ui.p, l);
     }
 
     @Override

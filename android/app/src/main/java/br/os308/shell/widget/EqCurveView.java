@@ -28,7 +28,7 @@ public final class EqCurveView extends View {
         area.setColor(Palette.withAlpha(p.accent, 46));
         grid.setColor(Palette.withAlpha(p.text, 22));
         txt.setColor(p.textDim);
-        txt.setTextSize(12 * d);
+        txt.setTextSize(14 * d);
     }
 
     /** -1..+1 por canal. */

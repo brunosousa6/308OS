@@ -28,7 +28,7 @@ public final class MetricCard {
         view = ui.card();
         view.setPadding(ui.dp(compact ? 14 : 16), ui.dp(compact ? 10 : 12), ui.dp(compact ? 14 : 16), ui.dp(compact ? 10 : 12));
         labelTv = ui.label(label);
-        labelTv.setTextSize(compact ? 13 : 15);
+        labelTv.setTextSize(compact ? 14 : 15);
         view.addView(labelTv, ui.matchW());
         LinearLayout row = ui.row();
         row.setGravity(Gravity.BOTTOM);

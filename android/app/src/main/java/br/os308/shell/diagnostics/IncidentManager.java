@@ -268,7 +268,7 @@ public final class IncidentManager {
         return safe.substring(0, Math.min(safe.length(), BlackBoxEvent.MAX_TEXT_CHARS));
     }
 
-    private static BlackBoxEvent forRecording(BlackBoxEvent event, boolean consent) {
+    static BlackBoxEvent forRecording(BlackBoxEvent event, boolean consent) {
         String type = event.type;
         if (!consent) {
             // Sem opt-in, persiste somente tipos técnicos conhecidos e descarta texto livre.

@@ -211,7 +211,7 @@ public final class BordoScreen extends Screen {
         Ui.setTextIfChanged(value, r.display());
         value.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.text : ui.p.textDim);
         Ui.setTextIfChanged(origin, originOverride != null ? originOverride : br.os308.shell.widget.RaiseNote.label(r, BoardFeed.get().model().raise()));
-        origin.setTextColor(r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
+        origin.setTextColor(r.isSimulated() ? ui.simText() : r.state == BoardModel.State.LIVE ? ui.p.accent : r.state == BoardModel.State.STALE ? ui.p.warn : ui.p.textDim);
     }
 
     @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
@@ -252,7 +252,7 @@ public final class BordoScreen extends Screen {
             instValue.setTextColor(ui.p.text);
             String o = cd.fromLph ? lph.label() : avg.label();
             Ui.setTextIfChanged(instOrigin, (cd.tag.isEmpty() ? "" : cd.tag + " • ") + (cd.secondary.isEmpty() ? o : cd.secondary + " • " + o));
-            instOrigin.setTextColor(ui.p.accent);
+            instOrigin.setTextColor(lph.isSimulated() || avg.isSimulated() ? ui.simText() : ui.p.accent);
             sim |= lph.isSimulated() || avg.isSimulated();
         } else {
             bindText(instValue, instOrigin, inst);

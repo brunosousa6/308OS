@@ -180,7 +180,11 @@ public final class TyresScreen extends Screen {
         editing = w;
         stopPairing();
         targetLoaded = false;
-        for (int i = 0; i < cards.length; i++) cards[i].setBackground(ui.cardBg(i == w.ordinal() ? Palette.withAlpha(ui.p.accent, 0x55) : ui.p.surface));
+        for (int i = 0; i < cards.length; i++) {   // contorno, não fundo colorido: o texto mantém o contraste
+            android.graphics.drawable.GradientDrawable g = ui.cardBg(ui.p.surface);
+            if (i == w.ordinal()) g.setStroke(ui.dp(2), ui.p.accent);
+            cards[i].setBackground(g);
+        }
         editTitle.setText(w.label);
         target.setText("");
         message.setText("");
@@ -189,7 +193,7 @@ public final class TyresScreen extends Screen {
 
     private void save(boolean axle) {
         KitHub hub = KitHub.peek();
-        if (hub == null) { message.setText("Ligue o kit em Kit do carro."); return; }
+        if (hub == null) { message.setText("Ligue em Ajustes > Avançado > Kit do carro."); return; }
         double v;
         try { v = Double.parseDouble(target.getText().toString().trim().replace(',', '.')); }
         catch (NumberFormatException bad) { message.setText("Digite em psi, de 15 a 60."); return; }
@@ -202,7 +206,7 @@ public final class TyresScreen extends Screen {
     private void togglePairing() {
         KitHub hub = KitHub.peek();
         if (pairing != null) { stopPairing(); refresh(); return; }
-        if (hub == null || !hub.running()) { message.setText("Ligue o kit em Kit do carro."); return; }
+        if (hub == null || !hub.running()) { message.setText("Ligue em Ajustes > Avançado > Kit do carro."); return; }
         pairing = new TyreText.Pairing(MonoClock.ELAPSED.nowMs());
         message.setText("");
         refresh();
@@ -286,14 +290,14 @@ public final class TyresScreen extends Screen {
             set(pressure[i], TyreText.psi(psi));
             set(verdict[i], TyreText.verdict(level, psi, miss, lastMissing[i], parked));
             String last = level == TyreBook.State.NO_SIGNAL && book.psi(w) != null ? " · última: " + TyreText.psi(book.psi(w)) : "";
-            set(detail[i], id == null ? "" : TyreText.detail(live ? book.tempC(w) : null, book.battery(w))
+            set(detail[i], id == null ? "" : TyreText.detail(live ? book.tempC(w) : null, book.battery(w)) + TyreText.trend(live ? book.weeklyTrend(w) : null)
                     + "\n" + TyreText.age(heard, now) + last);
             detail[i].setVisibility(id == null ? View.GONE : View.VISIBLE);
             seal(i, level, miss, hot, parked);
         }
         sim.setVisibility(running && hub.tyresSimulated() ? View.VISIBLE : View.GONE);
-        set(head, !running ? "Kit desligado: ligue em Kit do carro."
-                : hub.store().allowedId("can") == null ? "Autorize o módulo CAN em Kit do carro."
+        set(head, !running ? "Kit desligado: ligue em Ajustes > Avançado > Kit do carro."
+                : hub.store().allowedId("can") == null ? "Autorize o módulo CAN em Mais > Kit do carro."
                 : "Toque na roda para ajustar. As tampinhas medem a temperatura delas, não a do ar.");
         String calibration = TyreText.calibration(missing, anyHot, anyUnknown);
         set(plan, calibration == null ? "" : calibration);
