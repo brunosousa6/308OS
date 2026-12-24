@@ -11,7 +11,7 @@ import android.graphics.drawable.Drawable;
 /** Ícones geométricos próprios do 308 OS, desenhados em código (sem assets, escalam em qualquer dpi). */
 public final class Icon extends Drawable {
     public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN, GAUGE, PROJECTION,
-        ENGINE, TYRE, BRAKE, FAN, CHIP, WHEEL, BATTERY, TIMER, PARK, FUEL, ROUTE, RADAR, BOX, WRENCH, DOOR }
+        ENGINE, TYRE, BRAKE, FAN, CHIP, WHEEL, BATTERY, TIMER, PARK, FUEL, ROUTE, RADAR, BOX, WRENCH, DOOR, CHART }
 
     private final Kind kind;
     private final Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -148,6 +148,8 @@ public final class Icon extends Drawable {
                 c.drawLine(15.5f, 4, 15.5f, 7, s); break;
             case WRENCH:
                 c.drawLine(5, 19, 13.5f, 10.5f, s); r.set(11.5f, 3.5f, 20.5f, 12.5f); c.drawArc(r, 0, 270, false, s); break;
+            case CHART:
+                c.drawLine(4, 4, 4, 20, s); c.drawLine(4, 20, 20.5f, 20, s); p.moveTo(7.5f, 15.5f); p.lineTo(11, 11); p.lineTo(14.5f, 13.5f); p.lineTo(20, 6.5f); c.drawPath(p, s); break;
             case DOOR:
                 p.moveTo(5, 21); p.lineTo(5, 11); p.lineTo(11, 3.5f); p.lineTo(19, 3.5f); p.lineTo(19, 21); p.close(); c.drawPath(p, s);
                 c.drawLine(5, 12, 19, 12, s); c.drawLine(14, 15.5f, 16.5f, 15.5f, s); break;

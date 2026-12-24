@@ -174,9 +174,16 @@ public final class Ui {
         return g;
     }
 
-    static int primaryTop(Palette p) { return Palette.over(Palette.withAlpha(p.accent, 0x99), p.bgBottom); }
+    static int primaryTop(Palette p) { return Palette.over(Palette.withAlpha(p.accent, primaryAlpha(p)), p.bgBottom); }
 
-    static int primaryLow(Palette p) { return Palette.over(Palette.withAlpha(p.accent, 0x80), p.bgBottom); }
+    static int primaryLow(Palette p) { return Palette.over(Palette.withAlpha(p.accent, primaryAlpha(p) * 5 / 6), p.bgBottom); }
+
+    /** Força do destaque: a maior (até 60%) em que o texto claro ainda tem 4,5:1. Destaque claro (âmbar, turquesa, gelo) escurece mais. */
+    private static int primaryAlpha(Palette p) {
+        int a = 0x99;
+        while (a > 0x40 && ThemeSpec.contrast(p.text, Palette.over(Palette.withAlpha(p.accent, a), p.bgBottom)) < 4.5) a -= 3;
+        return a;
+    }
 
     /** Texto e ícone sobre {@link #primaryBg}: o do tema com mais contraste no ponto mais claro do fundo. */
     public int onPrimary() { return onPrimary(p); }

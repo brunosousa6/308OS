@@ -38,7 +38,7 @@ public final class TankCard {
         view.addView(row, ui.margins(ui.matchW(), 0, 2, 0, 0));
         View fill = new View(ui.ctx());
         view.addView(fill, Ui.vweight(1));
-        originTv = ui.text("", 12, ui.p.accent, true);
+        originTv = ui.text("", 14, ui.p.accent, true);
         originTv.setMaxLines(3);
         originTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         view.addView(originTv, ui.matchW());

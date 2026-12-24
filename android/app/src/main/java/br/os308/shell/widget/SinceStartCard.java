@@ -41,7 +41,7 @@ public final class SinceStartCard {
         source.setSingleLine(true);
         source.setPadding(ui.dp(12), 0, 0, 0);
         head.addView(source);
-        footer = ui.text("", 13, ui.p.textDim, false);   // preço e origem do preço: na linha do cabeçalho (poupa uma linha de altura)
+        footer = ui.text("", 14, ui.p.textDim, false);   // preço e origem do preço: na linha do cabeçalho (poupa uma linha de altura)
         footer.setSingleLine(true);
         footer.setEllipsize(android.text.TextUtils.TruncateAt.END);
         footer.setPadding(ui.dp(12), 0, ui.dp(8), 0);

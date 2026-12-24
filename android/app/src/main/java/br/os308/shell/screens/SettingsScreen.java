@@ -79,7 +79,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected View build() {
         LinearLayout root = ui.col();
-        String[] categoryNames = {"Aparência", "Conexões", "Viagens", "Som", "Configurações originais", "Avançado"};
+        String[] categoryNames = {"Aparência", "Conexões", "Viagens", "Som", "Originais", "Avançado"};
         tabs = ui.choice(categoryNames, -1, i -> selectCategory(CATEGORY_IDS[i]));
         for (int i = 0; i < CATEGORY_IDS.length; i++) tabs.view.getChildAt(i).getLayoutParams().height = ui.dp(60);   // alvo dirigindo; 2 linhas sem corte
         root.addView(tabs.view, ui.margins(ui.matchW(), 0, 0, 0, 8));
@@ -99,7 +99,7 @@ public final class SettingsScreen extends Screen {
         String[] themes = {Prefs.THEME_DAY, Prefs.THEME_NIGHT, Prefs.THEME_AUTO};
         int theme = -1;
         for (int i = 0; i < themes.length; i++) if (host.prefs().theme().equals(themes[i])) theme = i;
-        look.addView(ui.choice(new String[] {"Dia", "Noite", "Auto"}, theme, i -> { host.prefs().setTheme(themes[i]); host.applyTheme(); }).view, ui.matchW());
+        if (ui.theme.hasDayLook()) look.addView(ui.choice(new String[] {"Dia", "Noite", "Auto"}, theme, i -> { host.prefs().setTheme(themes[i]); host.applyTheme(); }).view, ui.matchW());
         caption(look, "Animações");
         Ui.Choice[] fx = new Ui.Choice[1];
         fx[0] = ui.choice(new String[] {"Completas", "Modo leve"}, host.prefs().lightEffects() ? 1 : 0, i -> {
@@ -207,10 +207,10 @@ public final class SettingsScreen extends Screen {
         paint.run();
         nwd.addView(tl.view, ui.matchW());
 
-        // C39 (chave desligada de fábrica, contrato 1.1.0): ligada, a aba Caixa CAN mostra os quadros ao vivo
+        // C39 (chave desligada de fábrica, contrato 1.1.0): ligada, a tela Caixa CAN mostra os quadros ao vivo
         LinearLayout can = left.card("advanced", "Caixa CAN");
         toggle(can, "Caixa CAN (somente leitura)",
-                "Aba Caixa CAN (Carro): um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado.",
+                "Em Carro > Mais: um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado.",
                 () -> host.prefs().canBoxEnabled(),
                 () -> {
                     boolean on = !host.prefs().canBoxEnabled();

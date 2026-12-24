@@ -18,7 +18,7 @@ public final class SegmentBar extends FrameLayout {
     public interface Nav { void go(String key, View anchor); }
 
     private static final String[][] CAR = {{"bordo", "Painel"}, {"trip", "Veículo"}, {"tripab", "Computador"},
-            {"canbox", "Caixa CAN"}, {"car_more", "Mais"}};   // C39: caixa CAN ao vivo como aba do grupo do Carro
+            {"obd", "Motor"}, {"car_more", "Mais"}};   // a Caixa CAN (técnica, desligada de fábrica) fica no menu do "Mais"
     private static final String[][] MEDIA = {{"music", "Mídia"}, {"radio", "Rádio"}, {"bluetooth", "Telefone"}, {"eq", "Som"}, {"player", "Arquivos"}};
     private final Ui ui;
     private final View pill;
@@ -53,7 +53,7 @@ public final class SegmentBar extends FrameLayout {
     }
 
     private static boolean isCarMore(String key) {
-        return "obd".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
+        return "canbox".equals(key) || "charts".equals(key) || "maint".equals(key) || "diag".equals(key)
                 || "bordoraw".equals(key) || "rom".equals(key) || "parking".equals(key)
                 || "calib".equals(key) || "blackbox".equals(key)
                 || "perf".equals(key) || "kit".equals(key)
@@ -74,7 +74,7 @@ public final class SegmentBar extends FrameLayout {
                 TextView t = ui.text(s[1], 17, ui.p.textDim, true);
                 t.setGravity(Gravity.CENTER);
                 t.setMinHeight(ui.dp(56));
-                t.setOnClickListener(v -> nav.go("car_more".equals(s[0]) ? "obd" : s[0], v));
+                t.setOnClickListener(v -> nav.go("car_more".equals(s[0]) ? "diag" : s[0], v));
                 row.addView(t, Ui.weight(1));
             }
         }

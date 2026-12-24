@@ -113,9 +113,9 @@ public final class CanBoxScreen extends Screen {
         LinearLayout root = ui.col();
         // Chave "Caixa CAN" (Ajustes) desligada de fábrica (contrato 1.1.0): a tela mostra SÓ o aviso
         disabledBox = ui.card();
-        disabledBox.addView(ui.empty(Icon.Kind.CAR, "Desligada. Ligue em Ajustes > Caixa CAN.",
+        disabledBox.addView(ui.empty(Icon.Kind.CAR, "Desligada. Ligue em Ajustes > Avançado > Caixa CAN.",
                 "Desligada, o leitor não grava nada."), ui.matchW());
-        root.addView(disabledBox, ui.margins(ui.matchW(), 8, 0, 0, 0));
+        root.addView(disabledBox, ui.matchW());
         liveBox = buildLive();
         root.addView(liveBox, ui.margins(Ui.vweight(1), 0, 0, 0, 0));
         applySwitch();

@@ -33,7 +33,7 @@ import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.VehicleInteractiveView;
 
 /**
- * Diagnóstico (C34): MENU de cartões — Calibração, Caixa-preta, Caixa CAN, Elétrica, Volante, OBD e Sistema. Cada cartão abre a
+ * Diagnóstico (C34): MENU da aba "Mais": primeiro o uso comum (Manutenção, Gráficos, Calibração, Elétrica), por último o técnico. Cada cartão abre a
  * sua tela; OBD e Sistema são páginas desta própria tela e guardam TUDO o que o antigo Diagnóstico mostrava (veículo 2D, sinais
  * com qualidade e origem, alertas e DTC, fontes, camadas OBD, trava do dono único, Raise em observação, exportar OBD, CarInfo
  * bruto e Central). O cartão Caixa CAN só aparece com a chave {@code Prefs.canBoxEnabled} ligada (desligada de fábrica); os atalhos
@@ -53,9 +53,9 @@ public final class DiagScreen extends Screen {
     /** Idem, com Desempenho/Saúde do motor (K03/K05) e Kit do carro (K08), cada um só com a sua chave ligada. */
     public static List<String[]> menu(boolean canBoxEnabled, boolean drivingEnabled, boolean kitEnabled) {
         List<String[]> m = new ArrayList<>();
+        m.add(new String[] {"maint", "Manutenção", "Óleo, filtros, velas e prazos"});
+        m.add(new String[] {"charts", "Gráficos", "Rotação, temperatura, tensão e consumo"});
         m.add(new String[] {"calib", "Calibração", "Consumo do OBD contra o abastecimento"});
-        m.add(new String[] {"blackbox", "Caixa-preta", "Incidentes e exportação"});
-        if (canBoxEnabled) m.add(new String[] {"canbox", "Caixa CAN", "Um cartão por tipo de quadro, ao vivo"});
         m.add(new String[] {"elechealth", "Elétrica", "Tensão e bateria, só leitura"});
         if (drivingEnabled) {
             m.add(new String[] {"enginehealth", "Saúde do motor", "Cada viagem comparada com as anteriores"});
@@ -67,6 +67,8 @@ public final class DiagScreen extends Screen {
             m.add(new String[] {"tyres", "Pneus", "Pressão e temperatura das tampinhas"});
             m.add(new String[] {"climate", "Ar", "Temperatura da cabine e das saídas"});
         }
+        m.add(new String[] {"blackbox", "Caixa-preta", "Incidentes e exportação"});
+        if (canBoxEnabled) m.add(new String[] {"canbox", "Caixa CAN", "Um cartão por tipo de quadro, ao vivo"});
         m.add(new String[] {"wheelctl", "Volante", "Botões do volante, só leitura"});
         m.add(new String[] {PAGE_OBD, "OBD", "Camadas, trava do dono único e exportação"});
         m.add(new String[] {PAGE_SYSTEM, "Sistema", "Veículo, sinais, alertas, fontes e central"});
@@ -105,6 +107,8 @@ public final class DiagScreen extends Screen {
         root.addView(menuPage, Ui.fill());
         root.addView(obdPage, Ui.fill());
         root.addView(sysPage, Ui.fill());
+        root.setFocusableInTouchMode(true);   // sem isto o foco caía num botão e o menu abria já rolado
+        root.setDescendantFocusability(android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         applyPage();
         return root;
     }
@@ -142,6 +146,7 @@ public final class DiagScreen extends Screen {
         List<String[]> items = menu(canBox, driving, kit);
         for (int from = 0; from < items.size(); from += CARDS_PER_ROW) {
             LinearLayout row = ui.row();
+            row.setGravity(Gravity.TOP);   // centralizada, a margem de baixo empurrava os cartões 5 dp para fora da linha
             for (int k = 0; k < CARDS_PER_ROW; k++) {
                 int at = from + k;
                 View cell = at < items.size() ? menuCard(items.get(at)) : new View(ui.ctx());   // vazio: mantém a largura dos cartões
@@ -164,6 +169,8 @@ public final class DiagScreen extends Screen {
             case "tyres": return Icon.Kind.TYRE;
             case "climate": return Icon.Kind.FAN;
             case "wheelctl": return Icon.Kind.WHEEL;
+            case "maint": return Icon.Kind.WRENCH;
+            case "charts": return Icon.Kind.CHART;
             case "calib": return Icon.Kind.FUEL;
             case "blackbox": return Icon.Kind.BOX;
             case "elechealth": return Icon.Kind.BATTERY;

@@ -131,7 +131,7 @@ final class TripXrayTimelineView extends HorizontalScrollView {
                 canvas.drawCircle(center, y - ui.dp(5), ui.dp(3), paint);
             }
             paint.setColor(ui.p.text);
-            paint.setTextSize(ui.dp(12) * ui.p.fontScale);
+            paint.setTextSize(ui.dp(14) * ui.p.fontScale);
             paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(index, center, getHeight() - ui.dp(12), paint);
             if (isSelected() || isFocused()) {

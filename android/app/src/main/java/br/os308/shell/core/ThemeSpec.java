@@ -164,6 +164,9 @@ public final class ThemeSpec {
         }
     }
 
+    /** Dia e noite têm cores diferentes? No cockpit de fábrica são iguais, e a escolha Dia/Noite não teria efeito. */
+    public boolean hasDayLook() { return !day.equals(night); }
+
     /** Cor do cockpit em uso, pelo destaque; null = cor própria do usuário. */
     public String cockpitColor() {
         for (int i = 0; i < TINTS.length; i++) if (parseColor(TINTS[i][4]).equals(night.get("accent"))) return COCKPIT_COLORS[i];

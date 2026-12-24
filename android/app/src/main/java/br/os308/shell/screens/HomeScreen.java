@@ -69,7 +69,7 @@ public final class HomeScreen extends Screen {
     private java.util.List<br.os308.shell.vehicle.CalibrationLedger.Entry> ledger = new java.util.ArrayList<>();
     private int ledgerVer = -1;
     public static final String KEY_SINCE_L100 = "since_start_l100";   // preferência do bloco DESDE A PARTIDA (false = km/L)
-    private float wNav = 0.8f, wMedia = 1.4f, wAa = 0.7f;
+    private float wNav = 0.62f, wMedia = 1.4f, wAa = 0.88f;
     private final UsbPresence.Listener usbListener = m -> updateAutoState();
     private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable usbAttach = () -> {
@@ -161,7 +161,7 @@ public final class HomeScreen extends Screen {
         alertSub = ui.label("");
         alertSub.setMaxLines(2);   // 1024x600: duas linhas curtas em vez de cortar ao lado do chip dos faróis
         alertSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        alertSub.setTextSize(12);
+        alertSub.setTextSize(14);
         watchAlertSub();   // UX-09: autoSize manual por medição (base 12 sp) — a 2ª linha nunca é cortada
         at.addView(alertSub, ui.matchW());
         aw.addView(at, ui.margins(Ui.weight(1), 12, 0, 0, 0));
@@ -218,7 +218,7 @@ public final class HomeScreen extends Screen {
         boolean first = true;
         for (String id : th.homeCards) {
             View card = "nav".equals(id) ? (navCardView = navCard()) : "media".equals(id) ? music.view : autoCard();
-            float w = "nav".equals(id) ? 0.8f : "media".equals(id) ? 1.4f : 0.7f;
+            float w = "nav".equals(id) ? wNav : "media".equals(id) ? wMedia : wAa;
             LinearLayout.LayoutParams lp = ui.margins(Ui.vweight(w), 0, first ? 0 : 10, 0, 0);
             right.addView(card, lp);
             first = false;
@@ -454,8 +454,7 @@ public final class HomeScreen extends Screen {
         b.setCompoundDrawablesWithIntrinsicBounds(new Icon(Icon.Kind.NAV, ui.onPrimary()), null, null, null);
         b.setCompoundDrawablePadding(ui.dp(10));
         b.setPadding(ui.dp(28), 0, ui.dp(28), 0);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ui.dp(52), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        lp.bottomMargin = ui.dp(18);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewWrap.WRAP, ui.dp(48), Gravity.CENTER);
         f.addView(b, lp);
         return f;
     }

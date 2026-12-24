@@ -26,7 +26,7 @@ public final class EngineChartView extends View {
     public EngineChartView(Context c, Ui ui) {
         super(c);
         pad = ui.dp(4);
-        textPx = ui.dp(11);
+        textPx = ui.dp(14);
         rpmLine.setColor(0xFF2EA8FF);
         loadLine.setColor(0xFF37D39A);
         for (Paint p : new Paint[] {rpmLine, loadLine}) {
@@ -56,6 +56,7 @@ public final class EngineChartView extends View {
         float left = pad, right = w - pad, top = pad, bottom = h - pad - textPx - pad;
         if (right <= left || bottom <= top) return;
         for (int g = 0; g <= 2; g++) {
+            if (g == 1 && valid == 0) continue;   // a linha do meio riscaria o texto de vazio
             float y = top + (bottom - top) * g / 2f;
             cv.drawLine(left, y, right, y, grid);
         }

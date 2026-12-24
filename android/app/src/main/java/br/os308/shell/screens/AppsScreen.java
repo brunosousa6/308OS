@@ -124,7 +124,7 @@ public final class AppsScreen extends Screen {
         tv.setGravity(Gravity.CENTER);
         t.addView(tv, ui.margins(ui.matchW(), 0, 8, 0, 0));
         autoSub = ui.label("");
-        autoSub.setTextSize(13);
+        autoSub.setTextSize(14);
         autoSub.setGravity(Gravity.CENTER);
         autoSub.setMaxLines(2);
         t.addView(autoSub, ui.matchW());

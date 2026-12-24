@@ -118,7 +118,7 @@ public final class SplitScreen extends Screen {
         choose.setMinHeight(ui.dp(48));
         c.addView(choose, ui.margins(ui.matchW(), 0, 8, 0, 0));
         status = ui.label("");
-        status.setTextSize(12);
+        status.setTextSize(14);
         status.setGravity(Gravity.CENTER);
         c.addView(status, ui.margins(ui.matchW(), 0, 8, 0, 0));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(360), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);

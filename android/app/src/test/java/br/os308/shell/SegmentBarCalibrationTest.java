@@ -21,12 +21,12 @@ public class SegmentBarCalibrationTest {
     @Test public void calibEBlackboxFicamNaAbaMaisDoCarro() {
         assertEquals(CAR, SegmentBar.groupOf("calib"));
         assertEquals(CAR, SegmentBar.groupOf("blackbox"));
-        assertEquals(4, SegmentBar.indexIn(CAR, "calib"));      // mesma posição da aba "Mais" (4 desde o C39: Caixa CAN entra antes)
+        assertEquals(4, SegmentBar.indexIn(CAR, "calib"));      // mesma posição da aba "Mais"
         assertEquals(4, SegmentBar.indexIn(CAR, "blackbox"));
     }
 
     @Test public void membrosAntigosDoMaisContinuamNoMesmoLugar() {
-        for (String key : new String[] {"obd", "charts", "maint", "diag", "bordoraw", "rom", "parking", "perf", "kit"}) {
+        for (String key : new String[] {"canbox", "charts", "maint", "diag", "bordoraw", "rom", "parking", "perf", "kit"}) {
             assertEquals(key, CAR, SegmentBar.groupOf(key));
             assertEquals(key, 4, SegmentBar.indexIn(CAR, key));
         }

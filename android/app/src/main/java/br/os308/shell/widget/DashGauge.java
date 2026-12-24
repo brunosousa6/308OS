@@ -18,6 +18,7 @@ import br.os308.shell.core.Palette;
 public final class DashGauge extends View {
     public static final float SPEED_MAX = 220f, RPM_MAX = 7000f, RPM_RED = 5500f;
     private static final float START = 135f, SWEEP = 270f;
+    private final float minText;   // nenhum texto do mostrador abaixo de 14 dp
 
     private final Paint track = stroke(), arc = stroke(), rpmTrack = stroke(), rpmArc = stroke(), redZone = stroke();
     private final Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG), tickNum = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -40,6 +41,7 @@ public final class DashGauge extends View {
 
     public DashGauge(Context c, Palette p) {
         super(c);
+        minText = 14 * c.getResources().getDisplayMetrics().density;
         accent = p.accent;
         bad = p.bad;
         warn = p.warn;
@@ -225,7 +227,7 @@ public final class DashGauge extends View {
 
         // marcações (a cada 20 km/h) e números (a cada 40), por dentro do anel interno
         tick.setStrokeWidth(Math.max(1f, s * 0.006f));
-        tickNum.setTextSize(s * 0.045f);
+        tickNum.setTextSize(Math.max(s * 0.045f, minText));
         float t0 = rIn - swIn * 1.6f, t1 = t0 - s * 0.025f, tLong = t0 - s * 0.04f, tNum = t0 - s * 0.085f;
         for (int k = 0; k <= SPEED_MAX / 20; k++) {
             double a = Math.toRadians(START + SWEEP * (k * 20f / SPEED_MAX));
@@ -253,13 +255,13 @@ public final class DashGauge extends View {
         // centro: velocidade grande, unidade, rotação e nota de origem
         big.setTextSize(s * 0.24f);
         c.drawText(speedStr, cx, cy + s * 0.07f, big);
-        small.setTextSize(s * 0.055f);
+        small.setTextSize(Math.max(s * 0.055f, minText));
         c.drawText("km/h", cx, cy + s * 0.15f, small);
         rpmText.setTextSize(s * 0.065f);
         rpmText.setColor(rpm == null ? dim : rpm >= RPM_RED ? bad : accent);
         c.drawText(rpmStr, cx, cy + s * 0.27f, rpmText);
         if (!note.isEmpty()) {
-            small.setTextSize(s * 0.04f);
+            small.setTextSize(Math.max(s * 0.04f, minText));
             c.drawText(note, cx, cy + s * 0.36f, small);
         }
     }

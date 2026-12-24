@@ -70,12 +70,6 @@ public final class ObdScreen extends Screen {
         LinearLayout root = ui.row();
         root.setGravity(Gravity.NO_GRAVITY);
 
-        // C06: porta de entrada do grupo Mais — dois atalhos discretos (48 dp) acima da grade; a contagem de PIDs ocultos fica no pé da grade
-        LinearLayout top = ui.row();
-        top.addView(shortcut(Icon.Kind.FUEL, "Calibração do consumo", "calib"), ui.wrap());
-        top.addView(shortcut(Icon.Kind.BOX, "Caixa-preta", "blackbox"), ui.margins(ui.wrap(), 8, 0, 0, 0));
-        top.addView(shortcut(Icon.Kind.DIAG, "Diagnóstico", "diag"), ui.margins(ui.wrap(), 8, 0, 0, 0));
-
         // ---- grade dos 16 PIDs
         LinearLayout grid = ui.col();
         List<ObdEngineView.Item> base = ObdEngineView.grid(null, false);
@@ -127,7 +121,6 @@ public final class ObdScreen extends Screen {
         gridScroll.setFillViewport(true);
         gridScroll.addView(grid);
         LinearLayout left = ui.col();
-        left.addView(top, ui.margins(ui.matchW(), 0, 0, 0, 8));
         left.addView(ScrollHint.wrap(ui, gridScroll), Ui.vweight(1));
         root.addView(left, ui.margins(Ui.weight(1.6f), 0, 0, 12, 0));
 
@@ -174,7 +167,7 @@ public final class ObdScreen extends Screen {
         LinearLayout ch = rightCard();
         LinearLayout chHead = ui.row();
         chHead.setGravity(Gravity.CENTER_VERTICAL);
-        chHead.addView(ui.text("Últimos 60 s", 15, ui.p.text, true), Ui.weight(1));
+        chHead.addView(ui.text("Últimos 60 s", 15, ui.p.text, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         chartLegend = small("rpm — · carga —", UiTokens.FONT_NOTE);
         chHead.addView(chartLegend);
         ch.addView(chHead, ui.matchW());
@@ -208,22 +201,6 @@ public final class ObdScreen extends Screen {
         rightScroll.addView(right);
         root.addView(rightScroll, Ui.weight(1));
         return root;
-    }
-
-    /** Atalho discreto: ícone e nome num cartão de 48 dp; não disputa com os dados. */
-    private View shortcut(Icon.Kind kind, String label, String route) {
-        LinearLayout b = ui.row();
-        b.setMinimumHeight(ui.dp(UiTokens.TOUCH_MIN));
-        b.setPadding(ui.dp(8), ui.dp(6), ui.dp(14), ui.dp(6));
-        b.setBackground(ui.cardBg(ui.p.surface2));
-        b.addView(ui.iconBadge(kind, ui.p.accent, 32));
-        b.addView(ui.text(label, 15, ui.p.text, true), ui.margins(ui.wrap(), 8, 0, 0, 0));
-        b.setContentDescription(label);
-        b.setClickable(true);
-        b.setFocusable(true);
-        b.setOnClickListener(v -> host.show(route));
-        Ui.press(b);
-        return b;
     }
 
     /** Diagnóstico ampliado (experimental): resumo do último ciclo + últimos DTC do histórico persistido. Oculto com a chave desligada. */

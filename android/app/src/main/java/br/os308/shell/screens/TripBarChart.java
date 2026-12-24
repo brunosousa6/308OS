@@ -45,7 +45,7 @@ final class TripBarChart extends View {
     TripBarChart(Context c, Ui ui) {
         super(c);
         pad = ui.dp(6);
-        textPx = ui.dp(12);
+        textPx = ui.dp(14);
         hatchStep = ui.dp(6);
         fill.setColor(ui.p.accent);
         hatch.setColor(ui.p.accent);

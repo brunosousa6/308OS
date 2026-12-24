@@ -173,6 +173,7 @@ public final class ChartsScreen extends Screen {
                     bottom = h - pad - textPx - pad;
             if (right <= left || bottom <= top) return;
             for (int g = 0; g <= 2; g++) {
+                if (g == 1 && (valid == 0 || count < 2)) continue;   // a linha do meio riscaria o texto de vazio
                 float y = top + (bottom - top) * g / 2f;
                 cv.drawLine(left, y, right, y, grid);
             }

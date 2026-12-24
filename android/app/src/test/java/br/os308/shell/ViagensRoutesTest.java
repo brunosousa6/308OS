@@ -83,26 +83,26 @@ public class ViagensRoutesTest {
 
     @Test public void menuDoDiagnosticoComCaixaCanDesligadaDeFabrica() {
         List<String[]> m = DiagScreen.menu(false);
-        assertEquals(6, m.size());
+        assertEquals(8, m.size());
         for (String[] it : m) assertFalse(it[1], "canbox".equals(it[0]) || "Caixa CAN".equals(it[1]));
-        assertEquals("Calibração", m.get(0)[1]);
+        assertEquals("Manutenção", m.get(0)[1]);
         assertEquals("Sistema", m.get(m.size() - 1)[1]);
     }
 
     @Test public void menuDoDiagnosticoComCaixaCanLigada() {
         List<String[]> m = DiagScreen.menu(true);
-        String[] titulos = {"Calibração", "Caixa-preta", "Caixa CAN", "Elétrica", "Volante", "OBD", "Sistema"};
+        String[] titulos = {"Manutenção", "Gráficos", "Calibração", "Elétrica", "Caixa-preta", "Caixa CAN", "Volante", "OBD", "Sistema"};
         assertEquals(titulos.length, m.size());
         for (int i = 0; i < titulos.length; i++) assertEquals(titulos[i], m.get(i)[1]);
-        assertEquals("canbox", m.get(2)[0]);
-        assertEquals("blackbox", m.get(1)[0]);
-        assertEquals(DiagScreen.PAGE_OBD, m.get(5)[0]);
-        assertEquals(DiagScreen.PAGE_SYSTEM, m.get(6)[0]);
+        assertEquals("canbox", m.get(5)[0]);
+        assertEquals("blackbox", m.get(4)[0]);
+        assertEquals(DiagScreen.PAGE_OBD, m.get(7)[0]);
+        assertEquals(DiagScreen.PAGE_SYSTEM, m.get(8)[0]);
     }
 
     @Test public void menuDoDiagnosticoComDesempenhoEKitLigados() {
         List<String[]> m = DiagScreen.menu(false, true, true);
-        String[] rotas = {"calib", "blackbox", "elechealth", "enginehealth", "perf", "kit", "brakes", "tyres", "climate", "wheelctl", DiagScreen.PAGE_OBD, DiagScreen.PAGE_SYSTEM};
+        String[] rotas = {"maint", "charts", "calib", "elechealth", "enginehealth", "perf", "kit", "brakes", "tyres", "climate", "blackbox", "wheelctl", DiagScreen.PAGE_OBD, DiagScreen.PAGE_SYSTEM};
         assertEquals(rotas.length, m.size());
         for (int i = 0; i < rotas.length; i++) assertEquals(rotas[i], m.get(i)[0]);
     }

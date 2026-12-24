@@ -94,11 +94,11 @@ public final class CockpitVehicleStage extends LinearLayout {
         navTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l1.addView(navTitle, ui.margins(new LinearLayout.LayoutParams(0, lineH(navTitle), 1f), 6, 0, 0, 0));
         nt.addView(l1, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, lineH(navDist)));
-        navRoad = ui.text("", 13, p.textDim, false);
+        navRoad = ui.text("", 14, p.textDim, false);
         navRoad.setSingleLine(true);
         navRoad.setEllipsize(android.text.TextUtils.TruncateAt.END);
         navSim = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
-        navSim.setTextSize(10);
+        navSim.setTextSize(14);
         navSim.setPadding(ui.dp(6), ui.dp(1), ui.dp(6), ui.dp(1));
         navSim.setVisibility(View.GONE);
         int l2h = Math.max(lineH(navRoad), lineH(navSim) + ui.dp(2));

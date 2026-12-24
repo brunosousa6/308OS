@@ -161,10 +161,10 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
         alertLine.setMaxLines(2);
         alertLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
         alertLine.setVisibility(View.GONE);
-        alert.addView(alertLine, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 4, 0, 8, 6));
+        alert.addView(alertLine, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 4, 3, 8, 3));
         blackboxBtn = act("Ver na BlackBox", false, v -> host.show("blackbox"));
         blackboxBtn.setVisibility(View.GONE);
-        alert.addView(blackboxBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(48)), 0, 0, 0, 6));
+        alert.addView(blackboxBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(180), ui.dp(48)), 0, 3, 0, 3));
         page.addView(alert, ui.matchW());
 
         LinearLayout cols = ui.row();

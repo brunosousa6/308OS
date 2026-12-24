@@ -129,11 +129,11 @@ public final class TripScreen extends Screen {
         head.addView(ui.text(ui.theme.text("car_title"), 22, ui.p.text, true), ui.wrap());
         LinearLayout sub = ui.row();
         subtitle = ui.text("", 15, ui.p.textDim, false);
-        sub.addView(subtitle);
         simChip = ui.chip(ui.theme.text("sim_label").toUpperCase(Locale.getDefault()), 0xFFFFFFFF, 0xFF8E2DA8);
         simChip.setVisibility(View.GONE);
-        sub.addView(simChip, ui.margins(ui.wrap(), 8, 0, 0, 0));
-        head.addView(sub, ui.margins(ui.wrap(), 2, 2, 0, 0));
+        sub.addView(simChip, ui.margins(ui.wrap(), 0, 0, 8, 0));   // antes do texto: alinhado ao título mesmo sem subtítulo
+        sub.addView(subtitle);
+        head.addView(sub, ui.margins(ui.wrap(), 0, 2, 0, 0));
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(ViewGroupLP.WRAP, ViewGroupLP.WRAP);
         hp.leftMargin = ui.dp(10);
         stage.addView(head, hp);
