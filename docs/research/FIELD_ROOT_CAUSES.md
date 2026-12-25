@@ -52,6 +52,7 @@ Cronologia do log: os horários são do próprio logcat (`MM-DD HH:MM:SS`).
 **Atualização 2026-12-25**
 - A chave estava desligada na central (`obd_pause_on_call=false`, prefs de 10/12, 22/12 e 23/12), então a mitigação não agia. Em 14/12 houve duas quedas na mesma chamada: 127 ms depois de `key_bt_state=5`, e 4 s depois de o OBD reconectar com a chamada em curso (`session_20261214_vc49/logcat_fim.txt`).
 - A chave foi removida: a pausa vale sempre para OBD Bluetooth. Eficácia ainda não verificada em campo.
+- **Causa fechada:** não é `strlen(NULL)`, é `strlen((char *) 2)`, por um formato inválido no log do daemon (`talking(%), skip obd data %s`). A pausa por `key_bt_state` chega 126 a 315 ms atrasada na chamada feita; `CallLogWatch` antecipa. Detalhe em `BT_CHAMADA_OBD_20261225.md`.
 
 **Experimento de campo**
 - Com o OBD conectado, fazer 5 ligações (recebida e originada) e contar `Fatal signal 11` em `logcat` por `spp_socket_thre`.

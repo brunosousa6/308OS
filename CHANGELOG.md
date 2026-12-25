@@ -16,8 +16,9 @@
 - Auditoria, menores: Manutenção e Perfis bloqueados em movimento; SIMULADO sempre roxo; cartões do Início clássico sem texto cortado em 100% e 120%; lista de viagens em blocos de 60; backup das configurações gravado inteiro antes de ganhar o nome final; coleta da Caixa-preta não para com uma exceção.
 - Limites da auditoria resolvidos: fechamento de viagem que não gravou é reenviado; retomada com leitura ruim não sobrescreve trechos; importar configurações pula o backup danificado e usa o anterior; apagar viagens limpa também a lista antiga em texto; Calibração bloqueada em movimento. Telefone continua abrindo em movimento, de propósito (atender e desligar).
 - **Chamadas:** o OBD por Bluetooth agora sempre para durante a ligação; a opção de desligar isso saiu. Ela estava desligada na central, e o log de 14/12 mostra o Bluetooth caindo duas vezes na mesma chamada com o OBD ativo. Microfone mudo: causa provável é a mesma queda, a confirmar no carro.
-- NORMAL `backups/apk/120_launcher_d1e51e1b5239.apk` (sha256 `d1e51e1b523950e3f87a1afbe0fb7dcac2c87798734bbcfec6e4e49627a3564d`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_0c61180286a2.apk` (sha256 `0c61180286a25d85f5e3620bd6ed49f9a4ddd9721cbf4fa9a46b55fd57c5a9ea`). Não instalado.
+- **Chamadas feitas por você:** o OBD agora é solto assim que o Bluetooth da NWD registra a discagem, sem esperar o aviso da NWD, que chega até 315 ms depois. A causa da queda é um erro no programa da NWD (`docs/research/BT_CHAMADA_OBD_20261225.md`).
+- NORMAL `backups/apk/120_launcher_cd6c914c342d.apk` (sha256 `cd6c914c342dceb836f03d408ec32844f8a2a628e1d1879d7d41a55c03ce7d36`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_19d6d88b7cf6.apk` (sha256 `19d6d88b7cf6453a6099e82e29b308517ea8522413b6bfff0bced2936eb5849a`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.

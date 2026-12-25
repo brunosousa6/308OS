@@ -8,7 +8,9 @@ Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC1
 - [x] Viagens não fecha mais ao abrir pelo Início (vc120).
 - [x] Revisão visual de todas as telas, vista no emulador.
 - [ ] Instalar a vc120 TESTE na central e conferir legibilidade e fluidez.
-- [ ] Decisão do Bruno: aba Caixa CAN vira Motor e Mais abre o Diagnóstico.
+- [ ] Teste de chamadas com a vc120 (roteiro no `SESSION_HANDOFF.md`).
+- [ ] Decisão do Bruno: ADR-031, ROM nova com a correção de 2 bytes do Bluetooth.
+- [x] Aba Caixa CAN virou Motor; Mais é o menu.
 - [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças.
 - [x] K08: trocar um módulo já autorizado é oferecido quando o autorizado está calado (código e teste; entra na próxima versão).
 
@@ -38,14 +40,14 @@ Backlog de fechamento: [docs/releases/1.0.0/BACKLOG_FECHAMENTO.csv](docs/release
 ## Arquivo
 
 ## AGORA (2026-12-07 noite) — confiabilidade V2; próxima visita = `docs/testing/VISITA_CONFIABILIDADE_0.7.1.md`
-- [ ] Instalar **0.7.1 vc 29** `backups/apk/29_launcher_bfab75576968.apk` só depois de `PREPARE_UPDATE` confirmado por `tools/prepare_check.py` (exit 0) e `adb pull` do backup + manifesto.
+- [x] (superado pela vc120) Instalar **0.7.1 vc 29** `backups/apk/29_launcher_bfab75576968.apk` só depois de `PREPARE_UPDATE` confirmado por `tools/prepare_check.py` (exit 0) e `adb pull` do backup + manifesto.
 - [ ] Campo: P2-01/02 (cadência/fuso), P2-03 sonda, P2-05/06 três conexões OBD com `--provenance campo`, P2-10 caminho físico do backup, P2-11/12/13 som/EQ no T3, P2-14 hora/tela superior/volante.
 - [ ] Decidir: ligar perfil OBD de carga mínima (pré-condição: consumo pela velocidade CAN); ligar exportação do volante na UI; ADR-018 (continua PROPOSTA).
-- [ ] Teste frágil: `RaiseFdTest.storePersistsRealOnly` (relógio real, 1 ms) → relógio injetado.
+- [x] Teste frágil: `RaiseFdTest.storePersistsRealOnly` (relógio real, 1 ms) → relógio injetado.
 
 ## ANTERIOR (2026-12-07) — estabilização do app (superada pela V2); próxima visita = `docs/testing/VISITA_ESTABILIZACAO_0.7.0.md`
 Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências exatas:
-- [ ] Instalar **0.7.0 vc 28** `backups/apk/28_launcher_c95aa9420799.apk` (PREPARE_UPDATE + backup db/-wal/-shm) e conferir migração e retorno à vc 27 no aparelho.
+- [x] (superado pela vc120) Instalar **0.7.0 vc 28** `backups/apk/28_launcher_c95aa9420799.apk` (PREPARE_UPDATE + backup db/-wal/-shm) e conferir migração e retorno à vc 27 no aparelho.
 - [ ] V-01: qual entrada é a "tela superior"; hora do painel segue a do Android?; A/B sonoro com bypass.
 - [ ] V-02: sonda `canlat.on` tela NWD fechada × aberta → calibrar `SPEED_LIMIT_MS` (3 s) e decidir sobre o tick de 1 s do VehicleApi.
 - [ ] V-03: 3 conexões OBD contra `tools/obd_goals.py`.
@@ -71,7 +73,7 @@ Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências ex
 - [ ] Integrar/testar a fusão CAN+OBD (agente em andamento ao desligar) → 0.4.8; conferir aba Carro e Home contra o painel.
 - [ ] Passo 7 Raise com dados móveis do celular desligados; comparar com Trip A/B anotados (125 km/5,2/17 · 1444 km/6,0/21).
 - [ ] AA: toque nas bordas, Maps, voz (pedir RECORD_AUDIO também na autoconexão), dia/noite, ré, replug, boot frio com celular plugado.
-- [ ] AA: recuperação mais rápida de sessão velha (~50 s hoje) — ByeBye no onDestroy/drain.
+- [x] AA: ByeBye no onDestroy (`AaEngineService`); falta medir a recuperação no carro.
 - [ ] AA: atualizar o cartão da Home a cada mudança de estado do motor (hoje só no plug/reabrir).
 
 ## PRIORIDADE (2026-12-04 noite) — 0.4.0 Alpha "Field Test" antes de 4b/4c
