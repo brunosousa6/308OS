@@ -1,14 +1,15 @@
-## 2026-12-25 18:20 — vc121 no código, em fechamento (LER PRIMEIRO)
+## 2026-12-25 18:20 — vc121 pronta, NÃO instalada (LER PRIMEIRO)
 - Na central segue a vc119 TESTE. Nada foi instalado nesta etapa.
 - Feito: interface nova, popups e registro de fechamentos (3e9f1d1), mais os ajustes de texto e a marca de sessão por tela no `CrashLog`.
-- Testes em 25/12: Python 1168 OK (8 ignorados), PowerShell 264/264. JVM: 3242, com 1 falha de texto em `MaintenancePlanTest`, já corrigida; a repetição completa está pendente.
+- Testes em 25/12: Python 1168 OK (8 ignorados), PowerShell 264/264. JVM 3242 OK.
 - `Vc121Instrumentation` (botões sobre o vídeo e apagar histórico) existe, mas não há registro de execução no emulador.
-- Falta: repetir `gradlew testEvalDebugUnitTest`; gerar `assembleLauncherDebug` NORMAL e depois TESTE (`-Pteste308=true`); copiar para `backups/apk/121_launcher_*`; anotar os SHA-256 no CHANGELOG e no STATUS; push.
+- APK para a visita: `backups/apk/121_launcher_TESTE_d873d84e4af7.apk`, mesma assinatura; substitui a vc120 em todos os passos abaixo.
+- Falta: rodar a instrumentação no emulador e o lint; push para `origin/main` se `git status -sb` mostrar commits à frente; depois a visita com a central ligada.
 - Fora do commit, sem decisão do Bruno: `cards/`, `docs/308OS_KIT_DO_CARRO_20261223/`, `MEMORIA-WSL-ANTES-DA-ROM.md` e `wsl-memoria.ps1`.
 - Consumo do Claude: `claude -p "/usage"` no PowerShell (no Git Bash o caminho é convertido). O Bruno pediu para parar e documentar antes de 98%.
 - O teste de chamada e o roteiro da visita, na seção abaixo, continuam valendo.
 
-## 2026-12-24 — vc120 pronta, NÃO instalada (LER PRIMEIRO)
+## 2026-12-24 — vc120, substituída pela vc121
 - Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_19d6d88b7cf6.apk`, mesma assinatura.
 - **Teste de chamada (prioridade), com logcat gravando:** (1) receber uma ligação e fazer outra, 1 min cada, com o OBD conectado e o Android Auto desconectado; (2) repetir com o Android Auto por USB. Esperado: `chamada avisada pelo registro da NWD` na chamada feita, `chamada ativa: OBD liberado`, nenhum `Fatal signal 11` em `spp_socket_thre`, a outra pessoa ouve, OBD volta 10 s depois. Se o microfone falhar sem queda, a causa é outra: olhar ganho do microfone na NWD e o microfone do Android Auto.
 - Causa exata das quedas em `docs/research/BT_CHAMADA_OBD_20261225.md`. A correção de 2 bytes no daemon (ADR-031) espera o Bruno; não compilar a ROM sem ele confirmar.

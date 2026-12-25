@@ -4,6 +4,14 @@
 
 ## [Não lançado]
 
+## [1.1.0-onda2] — 2026-12-25 · versionCode 121 (interface nova e registro de fechamentos)
+- Estabilidade: a tela não é recriada por orientação, modo de tela, toque ou rede; ouvinte repetido do Android Auto não vaza mais a tela; o modo condução termina quando o CAN silencia no zero.
+- Todo fechamento do app fica em Caixa-preta, com versão, tela e pilha. A marca de sessão é regravada a cada troca de tela.
+- Visual: painéis flutuantes e popups no lugar dos diálogos e avisos do Android; Ajustes com menu lateral; controles rápidos em blocos; Minimizar e Dividir opacos sobre o vídeo.
+- Textos mais diretos em Diagnóstico, Android Auto, rádio e Manutenção ("Registre o último serviço").
+- NORMAL `backups/apk/121_launcher_cc840780395a.apk` (sha256 `cc840780395a7f924752a4b8929b5f88bb992b772fe7ab1e2eee411d72f3cb86`). Não instalado.
+- TESTE `backups/apk/121_launcher_TESTE_d873d84e4af7.apk` (sha256 `d873d84e4af7eab240d06fe26bd80f411e0fc0cfa9a32b3dfe2b476c107ce5c6`). Não instalado.
+
 ## [1.1.0-onda2] — 2026-12-24 · versionCode 120 (kit do carro, segunda parte, e revisão visual)
 - **Corrigido:** abrir Viagens pelo cartão "Minha viagem" fechava o app. Reproduzido no emulador com a vc119, que está na central.
 - Kit: um sinal por vez pode substituir a leitura de hoje, depois de comparado (K09). Motor pelo leitor (K10), desligado de fábrica nos dois APKs. Kit na Caixa-preta (K11). Distância e lado no estacionamento (K14). Aviso de carro chegando por trás (K15), desligado de fábrica nos dois APKs. Contagem do radar da frente, sem aviso (K16).

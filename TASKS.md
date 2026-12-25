@@ -7,8 +7,10 @@ Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC1
 - [x] K09, K10, K11, K14, K15, K16 e K19: código, testes e documentação. Faltam as peças e o carro.
 - [x] Viagens não fecha mais ao abrir pelo Início (vc120).
 - [x] Revisão visual de todas as telas, vista no emulador.
-- [ ] Instalar a vc120 TESTE na central e conferir legibilidade e fluidez.
-- [ ] Teste de chamadas com a vc120 (roteiro no `SESSION_HANDOFF.md`).
+- [x] vc121 NORMAL e TESTE geradas, testes completos (25/12).
+- [ ] Rodar `Vc121Instrumentation` no emulador e o lint.
+- [ ] Instalar a vc121 TESTE na central e conferir legibilidade e fluidez.
+- [ ] Teste de chamadas com a vc121 (roteiro no `SESSION_HANDOFF.md`).
 - [ ] Decisão do Bruno: ADR-031, ROM nova com a correção de 2 bytes do Bluetooth.
 - [x] Aba Caixa CAN virou Motor; Mais é o menu.
 - [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças.

@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-25 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido na **vc120**, pronta e não instalada) · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-25 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido desde a vc120; **vc121** pronta e não instalada) · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -29,11 +29,11 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1164 OK, 8 ignorados (BASE frozen-paths em `tests/test_fe_frozen_paths.py`) · Windows · 2026-12-24 (vc120) |
-| Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
-| Testes Android JVM | 3230 ✅ eval (2026-12-25, vc120 final) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1168 OK, 8 ignorados · Windows · 2026-12-25 (vc121) |
+| Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-25 |
+| Testes Android JVM | 3242 ✅ eval (2026-12-25, vc121) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `cd6c914c342d` e TESTE `19d6d88b7cf6`, não instaladas |
+| APK | eval debug 123 KB · minSdk 25 · **vc121** NORMAL `cc840780395a` e TESTE `d873d84e4af7`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-25 · vc121 fechada: interface nova e registro de fechamentos
+- APKs NORMAL e TESTE gerados, com a mesma assinatura da vc120. Nada foi instalado na central.
+- Testes: Python 1168 (8 ignorados), PowerShell 264, JVM 3242, sem falhas. Um teste de Manutenção ainda esperava o texto antigo e foi atualizado.
+- Não verificado: `Vc121Instrumentation` compila, mas não foi executado no emulador nesta sessão; lint também não rodou.
 
 ### 2026-12-25 · Chamadas: causa exata no daemon da NWD e pausa antecipada
 - **Confirmado (binário, tombstone e logs):** o `gocsdk` cai por um erro no próprio log dele ao descartar dado do OBD em chamada. Detalhe em `docs/research/BT_CHAMADA_OBD_20261225.md`.
