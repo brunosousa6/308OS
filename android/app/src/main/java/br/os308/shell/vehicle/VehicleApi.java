@@ -231,19 +231,18 @@ public final class VehicleApi {
         if (fresh.transport() instanceof BluetoothTransport) {   // HFP + SPP abertos juntos derrubam a GOC (campo 2026-12-06)
             final SettingsCallState call = new SettingsCallState(appCtx);
             fresh.setCallStateSource(new Obd2VehicleProvider.CallStateSource() {
-                @Override public boolean inCall() {   // chave de Ajustes lida a cada consulta (mudança vale na hora)
-                    return enabled() && call.inCall();
-                }
+                @Override public boolean inCall() { return call.inCall(); }
 
                 @Override public CallState callState() { return call.callState(); }
 
-                @Override public boolean enabled() { return prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true); }
+                /** Sempre: com a antiga opção desligada, o OBD derrubou o Bluetooth duas vezes na mesma chamada (campo 2026-12-14). */
+                @Override public boolean enabled() { return true; }
             });
             fresh.setCancelExecutor(Obd2VehicleProvider.ASYNC_CANCEL);
             fresh.setCallGuard(CallGuard.shared());   // política única do processo: sobrevive a este reloadObd
             obdCallWatch = true;
             CallMonitor.start(appCtx, new CallMonitor.Needed() {   // observer + polling em HandlerThread própria (idempotente)
-                @Override public boolean needed() { return obdCallWatch && prefs != null && prefs.getBool(Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true); }
+                @Override public boolean needed() { return obdCallWatch; }
             });
         }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()

@@ -133,9 +133,7 @@ public final class SettingsScreen extends Screen {
         btBox = ui.col();
         obd.addView(btBox, ui.matchW());
         refreshObdStatus();
-        boolToggle(obd, "Pausar OBD durante chamadas",
-                "Libera o Bluetooth do OBD enquanto há chamada e reabre 10 s depois (evita derrubar o Bluetooth da central).",
-                Obd2VehicleProvider.KEY_PAUSE_ON_CALL, true);
+        obd.addView(ui.label("Durante chamadas o OBD por Bluetooth para sozinho e volta 10 s depois: os dois juntos derrubam a ligação."), ui.matchW());
 
         LinearLayout aa = right.card("connections", "Android Auto");
         toggle(aa, "Conectar sozinho (motor embutido)", "Ao abrir o Shell e ao plugar o telefone por USB. Desconectar manualmente pausa até replugar.",

@@ -68,8 +68,6 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     /** Chaves de prefs: tipo de transporte ("tcp" padrão | "bt") e endereço do adaptador Bluetooth já pareado. */
     public static final String KEY_TRANSPORT = "obd_transport";
     public static final String KEY_BT_ADDR = "obd_bt_addr";
-    /** Ajustes "Pausar OBD durante chamadas" (padrão ligado): libera o SPP enquanto houver chamada HFP. */
-    public static final String KEY_PAUSE_ON_CALL = "obd_pause_on_call";
     public static final String TRANSPORT_TCP = "tcp";
     public static final String TRANSPORT_BT = "bt";
 
@@ -375,7 +373,7 @@ public final class Obd2VehicleProvider implements VehicleProvider {
     } : s; }
 
     /**
-     * Mitigação HFP (padrão LIGADA; chave "Pausar OBD durante chamadas"): com chamada ativa o socket SPP é LIBERADO (fechado
+     * Mitigação HFP (sempre ligada para OBD Bluetooth): com chamada ativa o socket SPP é LIBERADO (fechado
      * de forma limpa, sem escrever no ELM) e só reabre {@link #CALL_SETTLE_MS} depois do fim da chamada. Nunca toca a chamada.
      */
     public void setSuspendOnCall(boolean on) {

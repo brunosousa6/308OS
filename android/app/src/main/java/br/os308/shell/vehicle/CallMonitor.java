@@ -10,7 +10,7 @@ import br.os308.shell.media.CallStateHub;
 
 /**
  * MEDIA-01: a OBSERVAÇÃO do estado de chamada é independente do OBD: toda leitura é publicada no {@link CallStateHub} (consumido pelo
- * AA embutido), mesmo sem provedor OBD e com "Pausar OBD durante chamadas" desligado. A alimentação do {@link CallGuard} (política
+ * AA embutido), mesmo sem provedor OBD. A alimentação do {@link CallGuard} (política
  * do OBD, com o assentamento de 10 s) continua condicionada a {@link Needed}, como antes.
  * Cola Android do {@link CallGuard}: um ContentObserver em {@code Settings.System key_bt_state} (a NWD grava com
  * {@code putInt}, então a notificação é CONFIRMADA por código) mais POLLING de fallback, ambos na MESMA HandlerThread (nunca na
@@ -29,7 +29,7 @@ public final class CallMonitor {
         @Override public boolean needed() { return false; }
     };
 
-    /** O monitor só precisa ler quando há provedor OBD Bluetooth ativo E a chave "Pausar OBD durante chamadas" está ligada. */
+    /** O monitor só precisa ler quando há provedor OBD Bluetooth ativo. */
     public interface Needed { boolean needed(); }
 
     private final SettingsCallState reader;

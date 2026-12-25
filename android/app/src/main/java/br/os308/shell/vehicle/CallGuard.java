@@ -62,7 +62,7 @@ public final class CallGuard {
 
     /**
      * Reanuncia o início da chamada a quem ouve, se ainda há pausa (idempotente no ouvinte, que deduplica por episódio):
-     * cobre quem religou a chave "Pausar OBD durante chamadas" no meio da chamada.
+     * cobre quem passa a escutar no meio da chamada.
      */
     public void renotify() {
         boolean p;
