@@ -37,7 +37,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-25 (limites da auditoria): DriveMode bloqueia Calibração; comentário em SqliteTripRepository (5c9d272).
 # movida em 2026-12-25: VehicleApi pausa o OBD Bluetooth em toda chamada, sem opção (efe96bf).
 # movida em 2026-12-25: VehicleApi liga o aviso antecipado de chamada, CallLogWatch (7aa6de4).
-BASE = "7aa6de4"
+# movida em 2026-12-25 (vc121): manifesto (ShellApp e configChanges), VehicleApi com contexto do app, fim do modo condução no zero, textos (3e9f1d1).
+BASE = "3e9f1d1"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
