@@ -14,4 +14,8 @@
         android:name="br.os308.shell.vehicle.V4TripSchemaInstrumentation"
         android:targetPackage="br.os308.shell.eval"
         android:label="308OS V4 isolated SQLite schema regression" />
+    <instrumentation
+        android:name="br.os308.shell.visual.Vc121Instrumentation"
+        android:targetPackage="br.os308.shell.eval"
+        android:label="308OS vc121: botões sobre vídeo e apagar histórico (SIMULADO)" />
 </manifest>

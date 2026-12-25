@@ -48,7 +48,7 @@ public class MaintenancePlanTest {
     @Test public void semUltimoServicoEhSemDados() {
         MaintenancePlan.Status s = MaintenancePlan.evaluate(item(10000, 12, null, 0), 50000.0, NOW);
         assertEquals(MaintenancePlan.Level.UNKNOWN, s.level);
-        assertTrue(s.text().startsWith("sem dados"));
+        assertEquals("Registre o último serviço", s.text());
         assertEquals(MaintenancePlan.Level.UNKNOWN, MaintenancePlan.evaluate(item(null, null, null, 0), 1.0, NOW).level);
     }
 

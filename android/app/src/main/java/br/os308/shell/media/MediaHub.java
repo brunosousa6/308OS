@@ -290,7 +290,7 @@ public final class MediaHub {
             case RADIO: {
                 String f = nwd.freqLabel();
                 out = f != null ? nwdNow(f, "", "Rádio", true, Apps.NWD_RADIO)
-                        : nwdNow("Rádio", NO_FREQUENCY, "Rádio", true, Apps.NWD_RADIO);
+                        : nwdNow("Rádio da central", NO_FREQUENCY, "Rádio", true, Apps.NWD_RADIO);
                 out.radioControls = true;
                 break;
             }

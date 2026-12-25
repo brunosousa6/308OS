@@ -88,7 +88,7 @@ public final class MaintenancePlan {
         public String text() {
             switch (level) {
                 case INVALID: return "último serviço maior que o hodômetro: confira o valor";
-                case UNKNOWN: return kmNote != null && dateNote != null ? "sem dados: " + kmNote + "; " + dateNote
+                case UNKNOWN: return item.lastKm == null && item.lastMs <= 0 ? "Registre o último serviço" : kmNote != null && dateNote != null ? "sem dados: " + kmNote + "; " + dateNote
                         : kmNote != null ? kmNote : dateNote != null ? dateNote : "sem dados";
                 default: break;
             }

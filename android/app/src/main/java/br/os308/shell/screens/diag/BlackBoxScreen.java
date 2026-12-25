@@ -162,7 +162,7 @@ public final class BlackBoxScreen extends Screen {
 
     private void showCrash(CrashLog.Entry e) {
         if (host.driveActive()) return;
-        TextView t = ui.label(e.text);
+        TextView t = ui.label(e.text.substring(Math.min(e.text.length(), e.title.length())).trim());   // o título do popup já é a primeira linha
         t.setTypeface(android.graphics.Typeface.MONOSPACE);
         ScrollView s = new ScrollView(ui.ctx());
         s.addView(t);

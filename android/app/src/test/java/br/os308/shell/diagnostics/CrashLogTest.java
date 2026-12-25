@@ -12,7 +12,7 @@ public class CrashLogTest {
 
     @Test public void processoQueSumiuNaMesmaPartidaConta() {
         String t = CrashLog.killedText("boot1|100|11|1|history\n", NOW, "1.0 (121)");
-        assertTrue(t, t.startsWith("Encerrado com o app aberto"));
+        assertTrue(t, t.startsWith("Fechou com o app aberto"));
         assertTrue(t, t.contains("tela history"));
         assertTrue(CrashLog.killedText("boot1|100|11|0|home", NOW, "v").startsWith("Encerrado em segundo plano"));
     }

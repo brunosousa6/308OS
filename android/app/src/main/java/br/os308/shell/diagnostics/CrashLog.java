@@ -74,8 +74,13 @@ public final class CrashLog {
         }
     }
 
-    /** Tela à frente; só o nome interno (nunca conteúdo). */
-    public static void screen(String key) { screen = key == null ? "" : key; }
+    /** Tela à frente; só o nome interno (nunca conteúdo). A marca é regravada: num encerramento sem erro Java, só ela diz a tela. */
+    public static void screen(String key) {
+        String k = key == null ? "" : key;
+        if (k.equals(screen)) return;
+        screen = k;
+        mark();
+    }
 
     /** O Shell entrou ou saiu da frente: separa "fechou na minha cara" de "o Android recolheu em segundo plano". */
     public static void foreground(boolean on) {
@@ -104,7 +109,7 @@ public final class CrashLog {
         String[] a = was.trim().split("\\|", -1), b = now.split("\\|", -1);
         if (a.length < 5 || b.length < 3 || a[0].isEmpty() || !a[0].equals(b[0]) || !a[1].equals(b[1]) || a[2].equals(b[2])) return null;
         boolean front = "1".equals(a[3]);
-        return (front ? "Encerrado com o app aberto, sem erro do app" : "Encerrado em segundo plano pelo Android")
+        return (front ? "Fechou com o app aberto, causa não identificada" : "Encerrado em segundo plano")
                 + "\nversão " + version + "\ntela " + (a[4].isEmpty() ? "?" : a[4])
                 + "\ncausas possíveis: falta de memória, falha nativa ou travamento\n";
     }

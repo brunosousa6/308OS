@@ -86,13 +86,8 @@ Executar só o que for marcado, **nesta ordem**: a → b → c → d → f → e
 - **Objetivo 2026-12-02 (prioridade do usuário):** capturar os quadros `2E33`/`2E34`/`2E35` e comparar com o painel (`docs/research/NWD_TRIPINFO_RE.md`). Duas rodadas: (1) **sem** abrir a tela de viagem da NWD; (2) com ela aberta. Se só a 2 trouxer quadros, a caixa responde a pedido. Anotar painel e tela da NWD no mesmo minuto (unidade). Central **sem internet** (o log da NWD tem envio automático); medir o tamanho de `nwdLog`.
 - `settings put system canapp_debug 1` → **reiniciar a central** → dirigir/observar → capturar `logcat` → **`settings delete system canapp_debug`** (obrigatório; com a chave ligada a NWD grava log no armazenamento).
 
-## Passo 8 — (e) ensaio de recovery (portão 2 do ADR-010; SEM gravar nada)
-1. Pré-condições SÓ-LEITURA (**cancelar** se qualquer uma falhar): `ls -la /cache/recovery/` e `cat /cache/recovery/command` → não pode existir `command` com `--update_package`/`--update_usb`/`--wipe_data`; `dd if=/dev/block/by-name/misc bs=2048 count=1` → tudo zero (sem BCB armado); `cat /proc/cmdline` → sem `boot_mode=`; `cat /sys/kernel/nwd_config/nwd_boot_mode` (registrar); **nenhum pendrive nem cartão** na central. O `/cache/update.zip` sozinho não é motivo para cancelar (ver nota no topo). Se houver `command` armado: **parar** — desarmar exige escrita no `/cache` e um ADR antes.
-2. `adb reboot recovery` → usuário confirma se o recovery aparece na tela.
-3. Se houver notebook + cabo USB no carro: achar a porta OTG; `adb devices` deve mostrar `recovery` (não `unauthorized`). Registrar VID:PID.
-4. Pedir ao usuário para testar, ao ligar, qual botão do painel leva ao recovery ou ao fastboot (`env`: recovery 0x10–0x13, fastboot 0x2–0x8 no ADC).
-5. Sair com `reboot` (ou desligar/ligar a ignição). Confirmar que o 308 OS volta como HOME.
-6. Registrar tudo em `docs/recovery/RECOVERY_PLAN.md`. Se `adb` funcionar no recovery: **portão 2 cumprido**. A gravação da ROM alfa continua dependendo do portão 4 (decisão explícita do usuário, registrada) — não oferecer na mesma visita sem o usuário pedir.
+## Passo 8 — RETIRADO (ensaio de recovery)
+Retirado do roteiro por decisão do Bruno em 25/12/2026. Não executar, não propor de novo e não tratar como portão da ROM. A volta para a ROM original segue NÃO ENSAIADA. Os passos antigos estão no histórico do Git.
 
 ## Passo 3b — app v2 (preparado em 2026-12-01; carro parado; ~10 min com o usuário)
 APK launcher SHA-256 `91CA04AF…612E`: computador de bordo v2, perfis, rádio próprio, Bluetooth/telefone próprio, troca de fonte (ADR-009) e OBD com preflight não bloqueante. Instalar com `adb install -r` e conferir, com o usuário:

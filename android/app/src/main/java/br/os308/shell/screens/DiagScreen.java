@@ -67,10 +67,10 @@ public final class DiagScreen extends Screen {
             m.add(new String[] {"tyres", "Pneus", "Pressão e temperatura das tampinhas"});
             m.add(new String[] {"climate", "Ar", "Temperatura da cabine e das saídas"});
         }
-        m.add(new String[] {"blackbox", "Caixa-preta", "Incidentes e exportação"});
+        m.add(new String[] {"blackbox", "Caixa-preta", "Falhas registradas e exportação"});
         if (canBoxEnabled) m.add(new String[] {"canbox", "Caixa CAN", "Um cartão por tipo de quadro, ao vivo"});
         m.add(new String[] {"wheelctl", "Volante", "Botões do volante, só leitura"});
-        m.add(new String[] {PAGE_OBD, "OBD", "Camadas, trava do dono único e exportação"});
+        m.add(new String[] {PAGE_OBD, "OBD", "Conexão com o adaptador e exportação"});
         m.add(new String[] {PAGE_SYSTEM, "Sistema", "Veículo, sinais, alertas, fontes e central"});
         return m;
     }

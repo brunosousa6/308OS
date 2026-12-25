@@ -295,7 +295,7 @@ public final class AutoScreen extends Screen {
                 : s == ProjectionBackend.State.FAILED ? ui.p.bad
                 : ui.p.text);
         pickHint.setVisibility(s == ProjectionBackend.State.UNAVAILABLE ? View.VISIBLE : View.GONE);
-        detailTxt.setText(noPhone ? "Use o cabo USB. O Android Auto abre sozinho." : b.detail());
+        detailTxt.setText(noPhone ? (host.prefs().aaAutoConnect() ? "Use o cabo USB. O Android Auto abre sozinho." : "Use o cabo USB e toque em Conectar.") : b.detail());
         usbTxt.setVisibility(noPhone ? View.GONE : View.VISIBLE);   // a mesma notícia não aparece duas vezes
         boolean external = b.id().equals("external");
         boolean isOhu = b instanceof OpenHeadunitProjection;
