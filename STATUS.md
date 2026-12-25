@@ -31,9 +31,9 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 |---|---|
 | Testes Python (toolkit, ROM, DTS, OBD…) | 1164 OK, 8 ignorados (BASE frozen-paths em `tests/test_fe_frozen_paths.py`) · Windows · 2026-12-24 (vc120) |
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
-| Testes Android JVM | 3227 ✅ eval (2026-12-24, vc120 após a auditoria) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
+| Testes Android JVM | 3230 ✅ eval (2026-12-25, vc120 final) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `5b9ce0a438da` e TESTE `20e405776c64`, não instaladas |
+| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `49abce890059` e TESTE `2a3af69df6d3`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,10 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-25 · vc120: limites da auditoria resolvidos
+- Cinco pontos corrigidos, com teste em quatro; a limpeza da lista antiga foi conferida só no código. Detalhe no `CHANGELOG.md`.
+- JVM 3230, Python 1164, lint sem erro. APKs refeitos; não instalados. Esta última versão não passou pelo emulador (nenhum desenho mudou).
 
 ### 2026-12-24 · vc120: auditoria independente e correções
 - Auditor sem contexto anterior, em duas partes: telas no emulador (38, sem fechamento, memória 38–51 MB) e código de OBD, viagens e Caixa-preta. Nada crítico; cinco importantes, corrigidos. Lista no `CHANGELOG.md`.

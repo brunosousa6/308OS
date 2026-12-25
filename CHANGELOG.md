@@ -14,9 +14,9 @@
 - Texto claro e legível (4,5:1 ou mais) nos botões de destaque em Azul, Âmbar, Turquesa e Gelo. A escolha Dia/Noite some no Cockpit, onde não tinha efeito.
 - **Auditoria independente:** nenhum achado crítico; cinco importantes, todos corrigidos. Depois de uma falha de escrita, apagar várias viagens volta a exigir a cópia. O aviso de histórico não salvo some quando a gravação volta. Lista de códigos sem resposta mostra "sem leitura", não "nenhum", e código vencido sai da tela. Freios sem verde antes de confirmar no carro.
 - Auditoria, menores: Manutenção e Perfis bloqueados em movimento; SIMULADO sempre roxo; cartões do Início clássico sem texto cortado em 100% e 120%; lista de viagens em blocos de 60; backup das configurações gravado inteiro antes de ganhar o nome final; coleta da Caixa-preta não para com uma exceção.
-- Limites conhecidos: retomar viagem com erro de leitura do banco pode sobrescrever trechos (raro); se o fechamento da viagem falhar ao gravar, ele não é reenviado; importar um backup ruim não tenta o anterior; a cópia antiga em texto só é apagada junto com as cópias de segurança; Telefone e Calibração continuam abrindo em movimento.
-- NORMAL `backups/apk/120_launcher_5b9ce0a438da.apk` (sha256 `5b9ce0a438da2a197998f5f0c510230d5aacf5b89e0245fa495fbd773a87d744`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_20e405776c64.apk` (sha256 `20e405776c64b6b474571e30f61e427e470ce33375f537d667ef4f95694e3384`). Não instalado.
+- Limites da auditoria resolvidos: fechamento de viagem que não gravou é reenviado; retomada com leitura ruim não sobrescreve trechos; importar configurações pula o backup danificado e usa o anterior; apagar viagens limpa também a lista antiga em texto; Calibração bloqueada em movimento. Telefone continua abrindo em movimento, de propósito (atender e desligar).
+- NORMAL `backups/apk/120_launcher_49abce890059.apk` (sha256 `49abce890059711eb72b26f0a28f53395484c242b17091489c57e4cb66ec4a2c`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_2a3af69df6d3.apk` (sha256 `2a3af69df6d35b335f21a5c05d6b27d778b3f946c17575598cbb0e305e01c962`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.
