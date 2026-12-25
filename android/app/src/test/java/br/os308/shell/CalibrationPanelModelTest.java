@@ -30,14 +30,14 @@ public class CalibrationPanelModelTest {
         assertNull(m.l100);
         assertNull(m.litrosOem);
         assertEquals(CalibrationPanel.Model.Motivo.SEM_QUADRO, m.motivo);
-        assertTrue(m.linhaKm().contains("sem quadro da Trip A"));
+        assertTrue(m.linhaKm().contains("sem leitura da Trip A"));
         assertTrue(m.linhaJanela().contains("—"));
     }
 
     @Test public void quadroVencidoExplicaOTraco() {
         CalibrationPanel.Model m = CalibrationPanel.Model.of(quadro(false, false, NwdTripStore.TTL_MS + 1, 10, 5), true, 0, null);
         assertEquals(CalibrationPanel.Model.Motivo.VENCIDO, m.motivo);
-        assertTrue(m.linhaKm().contains("quadro vencido"));
+        assertTrue(m.linhaKm().contains("leitura antiga"));
         assertEquals(CalibrationPanel.Model.Motivo.VENCIDO,
                 CalibrationPanel.Model.of(quadro(false, false, -1, 10, 5), true, 0, null).motivo);   // idade negativa também vence
     }
@@ -90,7 +90,7 @@ public class CalibrationPanelModelTest {
     @Test public void quadroSemConsumoValidoExplicaOLinha() {
         CalibrationPanel.Model m = CalibrationPanel.Model.of(quadro(false, false, 1000, 10.0, null), true, 0, null);
         assertNull(m.l100);
-        assertTrue(m.linhaL100().contains("quadro sem consumo válido"));
+        assertTrue(m.linhaL100().contains("leitura sem consumo válido"));
         assertNull(m.litrosOem);
     }
 }

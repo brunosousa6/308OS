@@ -86,4 +86,12 @@ public class CallLogWatchTest {
         assertFalse(t.isAlive());
         assertEquals(1, guard.episodes());
     }
+
+    /** Fluxo que cai logo espera cada vez mais, mesmo tendo entregado linhas; sessão longa volta ao mínimo. */
+    @Test public void esperaCresceQuandoOFluxoCaiLogo() {
+        long b = CallLogWatch.MIN_BACKOFF_MS;
+        for (int i = 0; i < 10; i++) b = CallLogWatch.nextBackoff(b, 200);
+        assertEquals(CallLogWatch.MAX_BACKOFF_MS, b);
+        assertEquals(CallLogWatch.MIN_BACKOFF_MS, CallLogWatch.nextBackoff(b, CallLogWatch.MAX_BACKOFF_MS));
+    }
 }

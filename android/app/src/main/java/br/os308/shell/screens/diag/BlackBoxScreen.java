@@ -5,7 +5,6 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,6 +33,7 @@ import br.os308.shell.MainActivity;
 import br.os308.shell.core.Screen;
 import br.os308.shell.core.Ui;
 import br.os308.shell.diagnostics.BlackBoxStorage;
+import br.os308.shell.diagnostics.CrashLog;
 import br.os308.shell.diagnostics.DiagnosticsHub;
 import br.os308.shell.widget.AskPanel;
 import br.os308.shell.widget.Icon;
@@ -44,7 +44,7 @@ public final class BlackBoxScreen extends Screen {
     private static final int TIMELINE_LIMIT = 12;
     private static final long MIB = 1024L * 1024;
     private TextView usage, status;
-    private LinearLayout rows, detail;
+    private LinearLayout rows, detail, crashes;
     private boolean shown, loading;
     private String selected;
     private AskPanel askPanel;
@@ -67,9 +67,12 @@ public final class BlackBoxScreen extends Screen {
         ui.scaleText(chip, 16);
         chip.setFocusable(true);
         chip.setOnClickListener(v -> requestFailure(host,
-                message -> Toast.makeText(host, message, Toast.LENGTH_SHORT).show()));
+                message -> host.notice(message)));
         return chip;
     }
+
+    /** Marca o momento da falha e avisa na tela (Controles rápidos e Início clássica). */
+    public static void markFailure(MainActivity host) { requestFailure(host, host::notice); }
 
     private static void requestFailure(MainActivity host, Consumer<String> feedback) {
         DiagnosticsHub hub = DiagnosticsHub.peek();
@@ -117,6 +120,10 @@ public final class BlackBoxScreen extends Screen {
         detail = ui.col();
         list.addView(detail, ui.matchW());
 
+        list.addView(ui.section("Fechamentos do app"), ui.margins(ui.matchW(), 0, 14, 0, 6));
+        crashes = ui.col();
+        list.addView(crashes, ui.matchW());
+
         LinearLayout body = ui.row();
         body.setGravity(Gravity.TOP);
         body.addView(side, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -135,7 +142,34 @@ public final class BlackBoxScreen extends Screen {
         }
     };
 
-    @Override public void onShow() { shown = true; refresh.run(); }
+    @Override public void onShow() { shown = true; refresh.run(); loadCrashes(); }
+
+    /** Lista lida fora da thread principal; tocar abre os detalhes num popup. */
+    private void loadCrashes() {
+        new Thread(() -> {
+            List<CrashLog.Entry> all = CrashLog.list();
+            host.runOnUiThread(() -> {
+                if (!shown) return;
+                crashes.removeAllViews();
+                if (all.isEmpty()) crashes.addView(ui.label("Nenhum fechamento registrado."), ui.matchW());
+                for (int i = 0; i < Math.min(all.size(), 5); i++) {
+                    CrashLog.Entry e = all.get(i);
+                    crashes.addView(ui.menuRow(date(e.atMs) + " · " + e.title, v -> showCrash(e)), ui.matchW());
+                }
+            });
+        }, "crash-list").start();
+    }
+
+    private void showCrash(CrashLog.Entry e) {
+        if (host.driveActive()) return;
+        TextView t = ui.label(e.text);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        ScrollView s = new ScrollView(ui.ctx());
+        s.addView(t);
+        LinearLayout box = ui.col();
+        box.addView(s, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(230)));
+        askPanel().ask(e.title, date(e.atMs), "Registrar falha", "Fechar", box, false, () -> markFailure(host));
+    }
     @Override public void onHide() { shown = false; rows.removeCallbacks(refresh); if (askPanel != null) askPanel.dismiss(); }   // C35: painel não sobrevive à tela
 
     private void load() {

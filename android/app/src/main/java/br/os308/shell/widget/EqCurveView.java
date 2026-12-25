@@ -74,7 +74,7 @@ public final class EqCurveView extends View {
         fill.close();
         c.drawPath(fill, area);
         c.drawPath(path, line);
-        c.drawText("Curva ilustrativa", 8 * d, 16 * d, txt);
+        c.drawText("Curva aproximada", 8 * d, 16 * d, txt);
         if (moving) postInvalidateOnAnimation();
     }
 }

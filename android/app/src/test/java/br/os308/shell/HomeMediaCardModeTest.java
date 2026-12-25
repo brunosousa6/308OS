@@ -86,7 +86,7 @@ public class HomeMediaCardModeTest {
     }
 
     @Test public void labelsAndRadioPlayIsNotDirect() {
-        assertEquals("Rádio NWD", HomeMediaCardMode.sourceName(Mode.RADIO, null));
+        assertEquals("Rádio", HomeMediaCardMode.sourceName(Mode.RADIO, null));
         assertEquals("Bluetooth", HomeMediaCardMode.sourceName(Mode.BLUETOOTH, "x"));
         assertEquals("Player", HomeMediaCardMode.sourceName(Mode.SESSION, ""));
         assertEquals("Spotify", HomeMediaCardMode.sourceName(Mode.SESSION, "Spotify"));

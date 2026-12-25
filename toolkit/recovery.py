@@ -18,7 +18,7 @@ PROCEDURES = [
      "requires": ["backup by-name com SHA-256", "2ª cópia em outro meio (offline)"],
      "steps": [], "note": "integridade de arquivos NÃO prova restauração"},
     {"id": "R1", "name": "Reinstalar APK/launcher 308 OS (camada app)", "risk": "baixo", "status": "disponível",
-     "requires": ["ADB"], "steps": ["adb uninstall br.os308.shell (ou desativar como HOME em Configurações)"]},
+     "requires": ["ADB"], "steps": ["adb install -r -d <APK anterior>; ou escolher outro HOME em Configurações (adb uninstall só em último caso: apaga viagens, abastecimentos e ajustes)"]},
     {"id": "R2", "name": "Restaurar system pelo recovery NWD (ou atualização oficial por pendrive)", "risk": "alto", "status": "não verificado",
      "requires": ["R0 comprovado", "recovery acessível (ADB por USB/console; sem Wi-Fi)", "firmware oficial NWD K2001N com checksum ou system.img do backup",
                   "remount rw via ADB root é PROIBIDO nesta fase (não é rota de recuperação)"], "steps": []},

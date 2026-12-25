@@ -198,6 +198,7 @@ public final class VehicleApi {
     public synchronized void attach(Context ctx) {
         if (attached) return;
         attached = true;
+        if (ctx.getApplicationContext() != null) ctx = ctx.getApplicationContext();   // o singleton vive mais que a Activity: guardá-la a prendia na memória
         nwdCan.attach(new NwdCanBinderLink(ctx));
         nwdCan.attachBroadcast(new NwdBroadcastReceiverLink(ctx));   // ré/faróis/aviso de portas por broadcast, só leitura
         prefs = new Prefs(ctx);

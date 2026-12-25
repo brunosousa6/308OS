@@ -4,7 +4,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.widget.Toast;
 
 /**
  * NATIVE-01: acessos explícitos às configurações originais (hora, menu do carro NWD CAN, tela/ajustes da central NWD).
@@ -78,10 +77,10 @@ public final class NativeSettings {
             return i != null && i.resolveActivity(pm) != null;
         });
         if (t == null) {
-            Toast.makeText(c, e.missing, Toast.LENGTH_LONG).show();
+            NoticeHost.show(c, e.missing);
             return false;
         }
-        if (t.note != null) Toast.makeText(c, t.note, Toast.LENGTH_LONG).show();
+        if (t.note != null) NoticeHost.show(c, t.note);
         return Apps.start(c, intentFor(c, t));
     }
 }

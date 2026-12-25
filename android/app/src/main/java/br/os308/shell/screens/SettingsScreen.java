@@ -8,13 +8,14 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import br.os308.shell.BuildConfig;
 import br.os308.shell.MainActivity;
 import br.os308.shell.core.Apps;
 import br.os308.shell.core.Prefs;
 import br.os308.shell.core.Screen;
+import br.os308.shell.core.Motion;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.core.Ui;
 import br.os308.shell.vehicle.BluetoothTransport;
 import br.os308.shell.vehicle.BtBonded;
@@ -43,10 +44,11 @@ public final class SettingsScreen extends Screen {
     private final java.util.Map<VehicleProvider, Ui.DataRow> sourceButtons = new java.util.LinkedHashMap<>();
     private CategoryLayout leftCategory, rightCategory;
     private LinearLayout settingsColumns;
-    private ScrollView leftScroll, rightScroll;
+    private ScrollView leftScroll;
     private LinearLayout soundCategory;
     private String selectedCategory = "appearance";
-    private Ui.Choice tabs;
+    private TextView[] railItems;
+    private LinearLayout settingsBody;
     private LinearLayout fuelFixBox;
     private TextView tripPriceText, tripPriceFromFuel, repriceBtn, repriceUndoBtn, tripIdleText;
     private boolean repriceArmed, repriceBusy;
@@ -79,10 +81,27 @@ public final class SettingsScreen extends Screen {
     @Override
     protected View build() {
         LinearLayout root = ui.col();
-        String[] categoryNames = {"Aparência", "Conexões", "Viagens", "Som", "Originais", "Avançado"};
-        tabs = ui.choice(categoryNames, -1, i -> selectCategory(CATEGORY_IDS[i]));
-        for (int i = 0; i < CATEGORY_IDS.length; i++) tabs.view.getChildAt(i).getLayoutParams().height = ui.dp(60);   // alvo dirigindo; 2 linhas sem corte
-        root.addView(tabs.view, ui.margins(ui.matchW(), 0, 0, 0, 8));
+        String[] categoryNames = {"Aparência", "Conexões", "Viagens", "Som", "Do carro", "Avançado"};
+        Icon.Kind[] icons = {Icon.Kind.SUN, Icon.Kind.BT, Icon.Kind.ROUTE, Icon.Kind.VOLUME, Icon.Kind.CAR, Icon.Kind.CHIP};
+        LinearLayout rail = ui.card();   // menu lateral: ícone e nome, um toque por categoria
+        rail.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        railItems = new TextView[CATEGORY_IDS.length];
+        for (int i = 0; i < CATEGORY_IDS.length; i++) {
+            final String id = CATEGORY_IDS[i];
+            TextView t = ui.menuRow(categoryNames[i], v -> { selectCategory(id); Motion.enter(settingsBody, 0, 0, host.driveActive()); });
+            Icon ic = new Icon(icons[i], ui.p.textDim);
+            ic.setBounds(0, 0, ui.dp(26), ui.dp(26));
+            t.setCompoundDrawables(ic, null, null, null);
+            t.setCompoundDrawablePadding(ui.dp(14));
+            t.setPadding(ui.dp(14), 0, ui.dp(8), 0);
+            railItems[i] = t;
+            rail.addView(t, ui.margins(Ui.vweight(1), 0, i == 0 ? 0 : 4, 0, 0));
+        }
+        LinearLayout page = ui.row();
+        page.setGravity(android.view.Gravity.TOP);
+        page.addView(rail, ui.margins(new LinearLayout.LayoutParams(ui.dp(212), LinearLayout.LayoutParams.MATCH_PARENT), 0, 0, 12, 0));
+        settingsBody = root;
+        page.addView(root, Ui.weight(1));
         soundCategory = ui.card();
         soundCategory.addView(ui.section("Som"));
         soundCategory.addView(ui.label("Veja qual fonte está em uso e se o processamento do 308 OS foi confirmado."), ui.margins(ui.matchW(), 0, 6, 0, 8));
@@ -136,7 +155,7 @@ public final class SettingsScreen extends Screen {
         obd.addView(ui.label("Durante chamadas o OBD por Bluetooth para sozinho e volta 10 s depois: os dois juntos derrubam a ligação."), ui.matchW());
 
         LinearLayout aa = right.card("connections", "Android Auto");
-        toggle(aa, "Conectar sozinho (motor embutido)", "Ao abrir o Shell e ao plugar o telefone por USB. Desconectar manualmente pausa até replugar.",
+        toggle(aa, "Conectar sozinho", "Ao ligar o carro e ao plugar o celular no USB. Se você desconectar, volta quando plugar de novo.",
                 () -> host.prefs().aaAutoConnect(),
                 () -> host.prefs().putBool(br.os308.shell.projection.AaAutoConnect.KEY, !host.prefs().aaAutoConnect()));
 
@@ -178,23 +197,23 @@ public final class SettingsScreen extends Screen {
         // ---- Avançado, coluna esquerda
         // Diagnóstico ampliado (experimental): ATDPN, modo 09 (00/04/0A), modo 07 e 0A; só leitura; DESLIGADO por padrão
         LinearLayout diag = left.card("advanced", "Diagnóstico OBD");
-        toggle(diag, "Diagnóstico ampliado (experimental)",
-                "Só leitura (ATDPN, modo 09, DTC pendentes 07 e permanentes 0A). Não verificado no carro; nunca apaga códigos.",
+        toggle(diag, "Diagnóstico ampliado",
+                "Lê também códigos pendentes e permanentes. Só leitura: nunca apaga códigos. Em teste.",
                 () -> ExtendedDiag.enabled(host.prefs()),
                 () -> host.prefs().putBool(ExtendedDiag.KEY, !ExtendedDiag.enabled(host.prefs())));
         // Tempo adaptativo do ELM (experimental, R3): ATAT1 no lugar de ATAT0 só na PRÓXIMA conexão; desligado por padrão
-        boolToggle(diag, "Tempo adaptativo do ELM (experimental)",
-                "Desligado mantém ATAT0. Ligado usa ATAT1 ao iniciar uma nova conexão. Pode não funcionar com clones. Reinicie a conexão para aplicar.",
+        boolToggle(diag, "Resposta rápida do adaptador",
+                "Vale na próxima conexão. Alguns adaptadores não aceitam: se perder leitura, desligue. Em teste.",
                 Obd2VehicleProvider.KEY_ADAPTIVE_TIMING_TRIAL, false);
 
-        LinearLayout nwd = left.card("advanced", "Viagem original (NWD)");
-        Ui.ToggleRow tl = ui.toggleRow("Ler quadros", null, false, null);
+        LinearLayout nwd = left.card("advanced", "Computador original do carro");
+        Ui.ToggleRow tl = ui.toggleRow("Ler o computador original", null, false, null);
         Runnable paint = () -> {
             boolean on = br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs());
             boolean ok = br.os308.shell.vehicle.NwdTripLog.granted(host);
             tl.set(on && ok);
             tl.note((ok ? "" : "Falta permissão. ")
-                    + "Computador de bordo original do carro (autonomia, Trip A/B). Só leitura; liga sozinho com a permissão de logs e o log CAN da NWD ligado.");
+                    + "Autonomia e Trip A/B do painel. Só leitura.");
         };
         tl.view.setOnClickListener(v -> {
             boolean on = !br.os308.shell.vehicle.NwdTripLog.wanted(host, host.prefs());
@@ -207,8 +226,8 @@ public final class SettingsScreen extends Screen {
 
         // C39 (chave desligada de fábrica, contrato 1.1.0): ligada, a tela Caixa CAN mostra os quadros ao vivo
         LinearLayout can = left.card("advanced", "Caixa CAN");
-        toggle(can, "Caixa CAN (somente leitura)",
-                "Em Carro > Mais: um cartão por tipo de quadro da caixa Raise. Somente leitura; desligada, nada é gravado.",
+        toggle(can, "Mostrar a Caixa CAN",
+                "Tela técnica em Carro > Mais. Só leitura.",
                 () -> host.prefs().canBoxEnabled(),
                 () -> {
                     boolean on = !host.prefs().canBoxEnabled();
@@ -218,23 +237,21 @@ public final class SettingsScreen extends Screen {
         // C41 (D6, desligada de fábrica): botão "Atualizar Trip e autonomia" na tela Caixa CAN (3 pedidos FD 04 8F 33/34/35)
         can.addView(ui.divider());
         toggle(can, "Consulta Trip e autonomia",
-                "Mostra, na tela Caixa CAN, o botão que pede à caixa os 3 quadros de Trip (0x33, 0x34, 0x35), só com o carro parado e uma confirmação. Desligada, o botão não aparece e nada é enviado.",
+                "Põe na Caixa CAN um botão que pede a Trip e a autonomia à caixa (não ao carro). Só parado e com confirmação.",
                 () -> host.prefs().tripQueryEnabled(),
                 () -> host.prefs().setTripQueryEnabled(!host.prefs().tripQueryEnabled()));
 
         // C24 item 2 (chave desligada de fábrica, contrato 1.1.0 REV02): aviso do diário do carro na Home
         LinearLayout upkeep = left.card("advanced", "Manutenção");
         toggle(upkeep, "Aviso de manutenção na Home",
-                "Com a chave ligada e o carro parado, a Home mostra um chip quando um serviço está a 500 km "
-                        + "ou 15 dias do vencimento (ou vencido). Tocar no chip abre a tela Manutenção.",
+                "Com o carro parado, avisa quando faltam 500 km ou 15 dias para um serviço, ou se já venceu.",
                 () -> host.prefs().diaryHomeEnabled(),
                 () -> host.prefs().setDiaryHomeEnabled(!host.prefs().diaryHomeEnabled()));
 
         // C22 (chave desligada de fábrica, contrato 1.1.0 REV02, D3): base de radares offline (Pardal, ODbL) lida do cartão
         LinearLayout radar = left.card("advanced", "Radares");
         toggle(radar, "Radares (base offline)",
-                "Lê a base preparada no PC (tools/radar_pack.py) em 308os/radares do cartão; a central não baixa nada. "
-                        + "Sem a base, nada aparece. A data e a quantidade ficam na tela Navegar. " + br.os308.shell.radar.RadarStore.ATTRIBUTION + ".",
+                "Usa a base de radares copiada para o cartão (308os/radares). Sem a base, nada aparece. " + br.os308.shell.radar.RadarStore.ATTRIBUTION + ".",
                 () -> host.prefs().radarEnabled(),
                 () -> host.prefs().setRadarEnabled(!host.prefs().radarEnabled()));
 
@@ -290,8 +307,8 @@ public final class SettingsScreen extends Screen {
             boolean on = host.prefs().bsiEnabled();
             bss.set(on);
             bss.note((on ? br.os308.shell.vehicle.BoardFeed.get().bsi().statusText() + ". " : "")
-                    + "Só com o carro parado, no máximo uma leitura ao ligar e uma ao abrir o Painel, e só os 4 pedidos da ADR-026. "
-                    + "Exige o cabo PSA DIAG (ainda não provado no carro); sem ele diz \"aguarda cabo PSA DIAG\" e não envia nada.");
+                    + "Só com o carro parado, no máximo uma leitura ao ligar e uma ao abrir o Painel, com 4 pedidos de leitura fixos. "
+                    + "Precisa do cabo PSA DIAG; sem ele nada é enviado. Em teste.");
         };
         bss.view.setOnClickListener(v -> {
             host.prefs().setBsiEnabled(!host.prefs().bsiEnabled());
@@ -303,8 +320,7 @@ public final class SettingsScreen extends Screen {
         // C13 (chave desligada de fábrica, contrato 1.1.0 REV02, D1): ponte com o celular (KDE Connect). Desligada: nenhum serviço, thread ou socket.
         LinearLayout phone = left.card("advanced", "Celular (ponte)");
         toggle(phone, "Celular (ponte)",
-                "Recebe as notificações do WhatsApp do celular pela rede Wi-Fi/hotspot, com o app KDE Connect. "
-                        + "Desligada, a central não abre nenhuma conexão com o celular.",
+                "Mostra as mensagens do WhatsApp do celular pelo Wi-Fi, com o app KDE Connect.",
                 () -> host.prefs().phoneLinkEnabled(),
                 () -> PhoneScreen.setSwitch(host, !host.prefs().phoneLinkEnabled()));
         action(phone, "Abrir a tela Celular (parear, testar, esquecer)", v -> host.show("phone"));
@@ -319,7 +335,7 @@ public final class SettingsScreen extends Screen {
         places.addView(work, ui.margins(ui.matchW(), 0, 8, 0, 0));
         action(places, "Salvar destinos", v -> {
             host.prefs().setAddresses(home.getText().toString(), work.getText().toString());
-            Toast.makeText(host, "Salvo", Toast.LENGTH_SHORT).show();
+            host.notice("Salvo");
         });
 
         // ---- Viagens, coluna direita
@@ -345,21 +361,21 @@ public final class SettingsScreen extends Screen {
         LinearLayout backup = right.card("advanced", "Configurações (backup)");
         action(backup, "Exportar configurações", v -> exportSettings());
         action(backup, "Importar o backup mais recente", v -> importSettings());
-        backupInfo = ui.label("Arquivo em Android/data/…/files/backup (adb pull). Contém endereços e MACs: não compartilhe.");
+        backupInfo = ui.label("O arquivo contém seus endereços e aparelhos: não compartilhe.");
         backup.addView(backupInfo, ui.margins(ui.matchW(), 0, 6, 0, 0));
-        backup.addView(ui.label("308 OS Shell " + BuildConfig.VERSION_NAME + " · API mínima 25 · ARMv7"), ui.margins(ui.matchW(), 0, 12, 0, 0));
+        backup.addView(ui.label("308 OS " + BuildConfig.VERSION_NAME), ui.margins(ui.matchW(), 0, 12, 0, 0));
 
         ScrollView sl = leftScroll = new ScrollView(ui.ctx());
-        sl.addView(left);
-        columns.addView(sl, ui.margins(Ui.weight(1), 0, 0, 12, 0));
-        ScrollView sr = rightScroll = new ScrollView(ui.ctx());
-        sr.addView(right);
-        columns.addView(sr, Ui.weight(1));
+        LinearLayout stack = ui.col();
+        stack.addView(left, ui.matchW());
+        stack.addView(right, ui.matchW());
+        sl.addView(stack);
+        columns.addView(br.os308.shell.widget.ScrollHint.wrap(ui, sl), Ui.weight(1));
         columns.setFocusableInTouchMode(true);   // sem isto o foco caía no primeiro campo e a aba abria já rolada
         columns.setDescendantFocusability(android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         root.addView(columns, Ui.vweight(1));
         selectCategory(selectedCategory);
-        return root;
+        return page;
     }
 
     private static final String[] CATEGORY_IDS = {"appearance", "connections", "trips", "sound", "native", "advanced"};
@@ -383,32 +399,19 @@ public final class SettingsScreen extends Screen {
 
     private void selectCategory(String id) {
         selectedCategory = id;
-        if (tabs != null) for (int i = 0; i < CATEGORY_IDS.length; i++) if (CATEGORY_IDS[i].equals(id)) tabs.set(i);
+        if (railItems != null) for (int i = 0; i < CATEGORY_IDS.length; i++) {
+            boolean on = CATEGORY_IDS[i].equals(id);
+            railItems[i].setTextColor(on ? ui.onPrimary() : ui.p.text);
+            railItems[i].setBackground(on ? ui.primaryBg(14) : ui.pressBg());
+            railItems[i].setSelected(on);
+            ((Icon) railItems[i].getCompoundDrawables()[0]).setColor(on ? ui.onPrimary() : ui.p.accent);
+        }
         if (leftCategory != null) leftCategory.showCategory(id);
         if (rightCategory != null) rightCategory.showCategory(id);
         boolean sound = "sound".equals(id);
         if (settingsColumns != null) settingsColumns.setVisibility(sound ? View.GONE : View.VISIBLE);
         if (soundCategory != null) soundCategory.setVisibility(sound ? View.VISIBLE : View.GONE);
         if (leftScroll != null) leftScroll.scrollTo(0, 0);
-        if (rightScroll != null) rightScroll.scrollTo(0, 0);
-        layoutColumns();
-    }
-
-    /**
-     * Duas colunas só quando as duas têm opções na categoria; com uma vazia, a outra ocupa a largura toda (sem metade direita
-     * vazia e sem moldura de enchimento). Só mexe em visibilidade/margem; roda ao trocar de categoria.
-     */
-    private void layoutColumns() {
-        if (leftScroll == null || rightScroll == null || leftCategory == null || rightCategory == null) return;
-        boolean l = leftCategory.getVisibility() == View.VISIBLE, r = rightCategory.getVisibility() == View.VISIBLE;
-        leftScroll.setVisibility(l ? View.VISIBLE : View.GONE);
-        rightScroll.setVisibility(r ? View.VISIBLE : View.GONE);
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) leftScroll.getLayoutParams();
-        int gap = r ? ui.dp(12) : 0;
-        if (lp.rightMargin != gap) {
-            lp.rightMargin = gap;
-            leftScroll.setLayoutParams(lp);
-        }
     }
 
     /**
@@ -520,7 +523,7 @@ public final class SettingsScreen extends Screen {
             final String msg = m;
             host.runOnUiThread(() -> {
                 repriceBusy = false;
-                Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+                host.notice(msg);
                 refreshReprice();
             });
         }, "trip-reprice").start();
@@ -554,7 +557,7 @@ public final class SettingsScreen extends Screen {
                 in, false, () -> {
                     Double v = parseNum(in);
                     if (v == null || v < 0.5 || v > 30) {
-                        Toast.makeText(host, "Preço inválido (R$ 0,50 a 30)", Toast.LENGTH_LONG).show();
+                        host.notice("Preço inválido (R$ 0,50 a 30)");
                         return;
                     }
                     MyTripService.get().setUserPrice(Math.round(v * 100) / 100.0);
@@ -617,7 +620,7 @@ public final class SettingsScreen extends Screen {
         boolToggle(card, "Esconder texto das notificações ao dirigir", null, br.os308.shell.core.DriveMode.KEY_HIDE_NOTIF, true);
         boolToggle(card, "Bloquear Ajustes e Tema ao dirigir", null, br.os308.shell.core.DriveMode.KEY_BLOCK_CONFIG, true);
         card.addView(ui.label("Nunca afeta a câmera de ré nem os alertas de portas. Sem leitura de velocidade confiável, mantém o estado atual. "
-                + "O modo também pode ser trocado nas Configurações rápidas."), ui.margins(ui.matchW(), 0, 4, 0, 0));
+                + "O modo também pode ser trocado nos Controles rápidos."), ui.margins(ui.matchW(), 0, 4, 0, 0));
     }
 
     private void boolToggle(LinearLayout card, String label, String note, String key, boolean def) {
@@ -669,7 +672,7 @@ public final class SettingsScreen extends Screen {
 
     private boolean shortcutsFull() {
         if (host.prefs().shortcuts().size() < br.os308.shell.core.Shortcuts.MAX) return false;
-        android.widget.Toast.makeText(host, "Atalhos cheios (máx. " + br.os308.shell.core.Shortcuts.MAX + "): remova um", android.widget.Toast.LENGTH_SHORT).show();
+        host.notice("Atalhos cheios (máx. " + br.os308.shell.core.Shortcuts.MAX + "): remova um");
         return true;
     }
 
@@ -779,7 +782,7 @@ public final class SettingsScreen extends Screen {
         FuelLog log = BoardFeed.get().fuelLog();
         Double l = parseNum(fuelLiters), o = parseNum(fuelOdo), pr = parseNum(fuelPrice);
         if (log == null || l == null || o == null) {
-            Toast.makeText(host, "Informe litros e hodômetro", Toast.LENGTH_LONG).show();
+            host.notice("Informe litros e hodômetro");
             return;
         }
         boolean sim = VehicleApi.get().active().isSimulated();   // fonte simulada ativa: nunca vira histórico real
@@ -793,7 +796,7 @@ public final class SettingsScreen extends Screen {
             case DATE_BEFORE_LAST: msg = "Data anterior ao último lançamento"; break;
             default: msg = "Valores inválidos (litros 1 a " + Math.round(VehicleProfile.get().tankL() * 1.25) + ", preço R$ 0,50 a 30)";
         }
-        Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+        host.notice(msg);
         if (r == FuelLog.AddResult.OK) {
             fuelLiters.setText("");
             fuelOdo.setText("");
@@ -863,9 +866,9 @@ public final class SettingsScreen extends Screen {
         try {
             java.io.File f = br.os308.shell.core.SettingsBackup.exportTo(host, host.prefs(), BoardFeed.get().fuelLog(), BuildConfig.VERSION_NAME);
             backupInfo.setText("Exportado: " + f.getAbsolutePath());
-            Toast.makeText(host, "Configurações exportadas", Toast.LENGTH_LONG).show();
+            host.notice("Configurações exportadas");
         } catch (RuntimeException e) {
-            Toast.makeText(host, "Falha ao exportar: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            host.notice("Falha ao exportar: " + e.getMessage());
         }
     }
 
@@ -873,7 +876,7 @@ public final class SettingsScreen extends Screen {
     private void importSettings() {
         java.util.List<java.io.File> all = br.os308.shell.core.SettingsBackup.all(host);
         if (all.isEmpty()) {
-            Toast.makeText(host, "Nenhum backup encontrado na pasta do app", Toast.LENGTH_LONG).show();
+            host.notice("Nenhum backup encontrado na pasta do app");
             return;
         }
         try {
@@ -883,9 +886,9 @@ public final class SettingsScreen extends Screen {
             refreshFuelSummary();
             backupInfo.setText("Importado: " + f.getName() + " (" + n + " chaves). Reabra o app para aplicar tema e perfis."
                     + (f.equals(all.get(0)) ? "" : " O backup mais novo estava danificado; foi usado o anterior."));
-            Toast.makeText(host, "Configurações importadas", Toast.LENGTH_LONG).show();
+            host.notice("Configurações importadas");
         } catch (RuntimeException e) {
-            Toast.makeText(host, "Backup rejeitado: " + e.getMessage(), Toast.LENGTH_LONG).show();   // nada foi gravado
+            host.notice("Backup rejeitado: " + e.getMessage());   // nada foi gravado
         }
     }
 
@@ -916,7 +919,7 @@ public final class SettingsScreen extends Screen {
             r.view.setClickable(true);
             r.view.setFocusable(true);
             r.view.setOnClickListener(v -> {
-                if (!VehicleApi.get().select(p.id())) Toast.makeText(host, "Indisponível: " + p.description(), Toast.LENGTH_LONG).show();
+                if (!VehicleApi.get().select(p.id())) host.notice("Indisponível: " + p.description());
                 else host.prefs().setVehicleSource(p.id());
                 refreshSourceButtons();   // o destaque precisa ser reaplicado
             });
@@ -939,7 +942,7 @@ public final class SettingsScreen extends Screen {
         btBox.removeAllViews();
         BtBonded.Result r = BtBonded.list();
         if (r.error != null) {   // sem Bluetooth / desligado / nada pareado: só informa, não altera nada
-            Toast.makeText(host, r.error, Toast.LENGTH_LONG).show();
+            host.notice(r.error);
             btBox.addView(ui.label(r.error), ui.margins(ui.matchW(), 0, 6, 0, 0));
             return;
         }
@@ -967,7 +970,7 @@ public final class SettingsScreen extends Screen {
         buildSourceButtons();
         refreshSourceButtons();
         refreshObdStatus();
-        Toast.makeText(host, msg, Toast.LENGTH_LONG).show();
+        host.notice(msg);
     }
 
     @Override

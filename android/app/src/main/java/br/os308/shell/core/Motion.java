@@ -8,8 +8,8 @@ import android.view.animation.DecelerateInterpolator;
  * Movimento do Shell: entradas curtas e canceláveis (alpha/translação), que sempre terminam no estado final.
  * Modo leve desliga tudo. Só propriedades compostas pela GPU; nada aqui é contínuo.
  *
- * <p>C31 — padrão único de tempos ({@link Time}) e plano por modo ({@link Plan}): toque 110 ms, entrada 160 ms,
- * cartão 220 ms, saída 90 ms; dirigindo só transparência em 100 ms; deslize de entrada 24 dp.
+ * <p>C31 — padrão único de tempos ({@link Time}) e plano por modo ({@link Plan}): toque 180 ms, entrada 240 ms,
+ * cartão 280 ms, saída 90 ms; dirigindo só transparência em 120 ms; deslize de entrada 40 dp.
  */
 public final class Motion {
     private static volatile boolean light;
@@ -22,17 +22,17 @@ public final class Motion {
     /** Tempos (ms) e distâncias (dp) únicos da 1.1 — toda animação do Shell sai daqui (C31). */
     public static final class Time {
         /** Toque: pílula do dock/segmentos e press de botão. */
-        public static final int TOUCH = 110;
+        public static final int TOUCH = 180;
         /** Entrada de tela (no cruzamento, a antiga sai em {@link #EXIT}). */
-        public static final int ENTER = 160;
+        public static final int ENTER = 240;
         /** Cartão: cascata de filhos numa tela. */
-        public static final int CARD = 220;
+        public static final int CARD = 280;
         /** Saída da tela antiga no cruzamento. */
         public static final int EXIT = 90;
         /** Condução: só transparência, sem deslize. */
-        public static final int DRIVE = 100;
+        public static final int DRIVE = 120;
         /** Deslize horizontal da entrada, em dp. */
-        public static final int SLIDE_DP = 24;
+        public static final int SLIDE_DP = 40;
 
         private Time() {}
     }
@@ -53,7 +53,7 @@ public final class Motion {
             this.duration = duration;
         }
 
-        /** Entrada de tela: leve nada; dirigindo só transparência (100 ms); normal alpha + deslize (160 ms). */
+        /** Entrada de tela: leve nada; dirigindo só transparência (120 ms); normal alpha + deslize (240 ms). */
         public static Plan enter(boolean driving, boolean light) {
             if (light) return new Plan(false, false, 0);
             return driving ? new Plan(true, false, Time.DRIVE) : new Plan(true, true, Time.ENTER);
@@ -64,7 +64,7 @@ public final class Motion {
             return light ? new Plan(false, false, 0) : new Plan(true, false, Time.EXIT);
         }
 
-        /** Toque (pílula deslizante): leve salta na hora; nos demais modos desliza em 110 ms. */
+        /** Toque (pílula deslizante): leve salta na hora; nos demais modos desliza em 180 ms. */
         public static Plan touch(boolean light) {
             return light ? new Plan(false, false, 0) : new Plan(true, true, Time.TOUCH);
         }
@@ -72,7 +72,7 @@ public final class Motion {
         /** Toque com a central ocupada: troca direta ou carro andando também saltam, para não somar quadros à troca. */
         public static Plan touch(boolean light, boolean calm) { return touch(light || calm); }
 
-        /** Cartão (cascata): leve nada; nos demais modos sobe em 220 ms. */
+        /** Cartão (cascata): leve nada; nos demais modos sobe em 280 ms. */
         public static Plan card(boolean light) {
             return light ? new Plan(false, false, 0) : new Plan(true, true, Time.CARD);
         }
@@ -82,11 +82,11 @@ public final class Motion {
     public static final long JANK_MS = 32;
 
     /**
-     * Decisão pura (C31): troca direta (sem animação) em modo leve, com o Android Auto ativo, ou se o quadro recente
+     * Decisão pura (C31): troca direta (sem animação) em modo leve, com o vídeo do Android Auto na tela, ou se o quadro recente
      * passou de {@link #JANK_MS}. Falso = pode animar (o plano por modo ainda decide normal x dirigindo).
      */
-    public static boolean directSwitch(boolean light, boolean aaActive, long recentFrameMs) {
-        return light || aaActive || recentFrameMs > JANK_MS;
+    public static boolean directSwitch(boolean light, boolean aaOnScreen, long recentFrameMs) {
+        return light || aaOnScreen || recentFrameMs > JANK_MS;
     }
 
     /**
@@ -191,7 +191,7 @@ public final class Motion {
     }
 
     /** Espera para trabalho que pode ficar para depois do cruzamento (F18): maior que a entrada e a saída de tela. */
-    public static final long AFTER_SWITCH_MS = 220;
+    public static final long AFTER_SWITCH_MS = 300;
 
     /** Animação de entrada só na primeira exibição de cada montagem da tela (F18); dirigindo, nenhuma. Puro. */
     public static final class FirstShow {
@@ -259,7 +259,7 @@ public final class Motion {
     /** Entrada de tela no modo normal (chamadas antigas, de telas que não conhecem a condução). */
     public static void enter(View v, int dir, int px) { enter(v, dir, px, false); }
 
-    /** Entrada de tela pelo plano do modo: normal alpha + deslize (160 ms); dirigindo só transparência (100 ms); leve nada. */
+    /** Entrada de tela pelo plano do modo: normal alpha + deslize (240 ms); dirigindo só transparência (120 ms); leve nada. */
     public static void enter(View v, int dir, int px, boolean driving) {
         Plan p = Plan.enter(driving, light);
         resetProps(v);
@@ -284,7 +284,7 @@ public final class Motion {
         v.animate().alpha(0f).setStartDelay(0).setDuration(p.duration).setInterpolator(OUT);
     }
 
-    /** Filhos sobem em cascata: um cartão por vez (220 ms cada, começo defasado). */
+    /** Filhos sobem em cascata: um cartão por vez (280 ms cada, começo defasado). */
     public static void cascade(ViewGroup g, int px) {
         Plan p = Plan.card(light);
         for (int i = 0; i < g.getChildCount(); i++) {
@@ -295,6 +295,20 @@ public final class Motion {
             v.setTranslationY(px);
             v.animate().alpha(1f).translationY(0f).setStartDelay(60 + 55L * i).setDuration(p.duration).setInterpolator(OUT);
         }
+    }
+
+    /** Popup e painel: nasce de {@code (px, py)} e cresce de 92% com leve passada do ponto; dirigindo só transparência; leve nada. */
+    public static void pop(View v, float px, float py, boolean driving) {
+        Plan p = Plan.enter(driving, light);
+        v.animate().cancel();
+        v.setAlpha(p.animated ? 0f : 1f);
+        v.setPivotX(px);
+        v.setPivotY(py);
+        v.setScaleX(p.slide ? 0.92f : 1f);
+        v.setScaleY(p.slide ? 0.92f : 1f);
+        if (!p.animated) return;
+        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(p.duration)
+                .setInterpolator(p.slide ? new android.view.animation.OvershootInterpolator(1.1f) : OUT);
     }
 
     public static void slideTo(View v, float x) {

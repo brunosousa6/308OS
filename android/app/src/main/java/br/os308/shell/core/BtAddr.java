@@ -4,8 +4,8 @@ import java.util.Locale;
 
 /**
  * Endereço Bluetooth em forma canônica (puro). A pilha GOC da NWD usa 12 dígitos hexadecimais SEM separador
- * ("1CA135698DC5": AtPoundProtocalUtil lê substring(0, 12) e conecta com "MI" + endereço; confirmado no jadx e no log
- * `connect_spp 1CA135698DC5` de 2026-12-01). O Android devolve "1C:A1:35:69:8D:C5". Toda comparação e todo envio à
+ * ("02A135000DC5": AtPoundProtocalUtil lê substring(0, 12) e conecta com "MI" + endereço; confirmado no jadx e no log
+ * `connect_spp <endereço>` de 2026-12-01; o endereço deste texto é sintético). O Android devolve "02:A1:35:00:0D:C5". Toda comparação e todo envio à
  * NWD passam por {@link #canonical}.
  */
 public final class BtAddr {
@@ -18,7 +18,7 @@ public final class BtAddr {
         return h.matches("[0-9A-F]{12}") ? h : null;
     }
 
-    /** "1C:A1:35:69:8D:C5" (só para exibir); null se inválido. */
+    /** "02:A1:35:00:0D:C5" (só para exibir); null se inválido. */
     public static String colon(String s) {
         String c = canonical(s);
         if (c == null) return null;

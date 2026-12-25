@@ -35,6 +35,7 @@ import br.os308.shell.vehicle.VehicleSnapshot;
 import br.os308.shell.widget.AaSurfaceView;
 import br.os308.shell.widget.AaModeGate;
 import br.os308.shell.widget.AaTripColumn;
+import br.os308.shell.widget.Icon;
 import br.os308.shell.widget.ScrollHint;
 
 /**
@@ -44,7 +45,7 @@ import br.os308.shell.widget.ScrollHint;
  * o vídeo do :aa é decodificado numa SurfaceView desta tela.
  */
 public final class AutoScreen extends Screen {
-    private static final String CLOSING_NOTE = "O 308 Shell não implementa o protocolo Android Auto nem mostra o vídeo do receptor em janela; o receptor externo abre em tela cheia.";
+    private static final String CLOSING_NOTE = "Este receptor é outro app e abre em tela cheia.";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<TextView> selectors = new ArrayList<>();
     private String selectorShown;       // backend destacado hoje: só repinta quando muda
@@ -115,28 +116,28 @@ public final class AutoScreen extends Screen {
         aaLayer.setBackgroundColor(ui.p.bg);   // opaco: o excesso (recorte 1:1) da SurfaceView e os cartões de baixo nunca aparecem
         aaLayer.setVisibility(View.GONE);
         stack.addView(aaLayer, Ui.fill());
-        aaHome = ui.button("Minimizar", false, v -> host.setAaMode(AaMode.MINIMIZED));   // a sessão segue no :aa (áudio/mídia/navegação)
-        aaHome.setTextSize(14);
-        TextView aaSplit = ui.button("Dividir", false, v -> host.setAaMode(AaMode.SPLIT));
-        aaSplit.setTextSize(14);
-        for (TextView b : new TextView[] {aaHome, aaSplit}) { b.setMinHeight(ui.dp(64)); b.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)); }
+        aaHome = ui.videoButton(Icon.Kind.DOWN, "Minimizar", v -> host.setAaMode(AaMode.MINIMIZED));   // a sessão segue no :aa (áudio/mídia/navegação)
+        TextView aaSplit = ui.videoButton(Icon.Kind.SPLIT, "Dividir", v -> host.setAaMode(AaMode.SPLIT));
         aaFab = ui.row();
         aaFab.setAlpha(1f);
-        aaFab.addView(aaSplit, new LinearLayout.LayoutParams(ui.dp(96), ui.dp(64)));
-        aaFab.addView(aaHome, ui.margins(new LinearLayout.LayoutParams(ui.dp(120), ui.dp(64)), 8, 0, 0, 0));
+        aaFab.addView(aaSplit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(56)));
+        aaFab.addView(aaHome, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(56)), 10, 0, 0, 0));
         aaFab.setVisibility(View.GONE);
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(64), Gravity.TOP | Gravity.END);
-        cl.setMargins(0, ui.dp(6), ui.dp(6), 0);
+        cl.setMargins(0, ui.dp(8), ui.dp(12), 0);
+        aaFab.setClipChildren(false);
         stack.addView(aaFab, cl);
         LinearLayout main = ui.card();
         LinearLayout head = ui.row();
+        head.addView(ui.iconBadge(Icon.Kind.PROJECTION, ui.p.accent, 56));
         head.addView(ui.title("Android Auto"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        head.getChildAt(1).setPadding(ui.dp(14), 0, 0, 0);
         simChip = ui.chip("SIMULADO", 0xFFFFFFFF, 0xFF8E2DA8);
         simChip.setVisibility(View.GONE);
         head.addView(simChip);
         main.addView(head, ui.matchW());
 
-        stateTxt = ui.text("", 24, ui.p.text, true);
+        stateTxt = ui.text("", 28, ui.p.text, true);
         main.addView(stateTxt, ui.margins(ui.matchW(), 0, 14, 0, 0));
         detailTxt = ui.body("");
         main.addView(detailTxt, ui.margins(ui.matchW(), 0, 6, 0, 0));
@@ -204,7 +205,7 @@ public final class AutoScreen extends Screen {
         }
         main.addView(ohuRow, ui.margins(ui.matchW(), 0, 10, 0, 0));
         // 0.6.0: modo do Android Auto (vale ao iniciar cada sessão; padrão Minimizado)
-        main.addView(ui.label("Ao conectar (vale na próxima sessão)"), ui.margins(ui.matchW(), 0, 12, 0, 4));
+        main.addView(ui.label("Ao conectar, abrir"), ui.margins(ui.matchW(), 0, 12, 0, 4));
         modeChoice = ui.choice(new String[] {"Minimizado", "Dividido", "Tela cheia"}, -1, i -> {
             host.prefs().setAaMode(ids[i].id);
             host.prefs().applyAaMode();
@@ -234,13 +235,11 @@ public final class AutoScreen extends Screen {
         }
         adv.addView(sel, ui.matchW());
         adv.addView(selWrap, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        adv.addView(ui.label("USB com fio: validado no carro em 2026-12-04 (motor embutido: vídeo, áudio, toque); sem fio é limitado e não verificado."),
+        adv.addView(ui.label("Use o cabo USB. Sem fio é limitado e ainda está em teste."),
                 ui.margins(ui.matchW(), 0, 12, 0, 0));
         closingNote = ui.label(CLOSING_NOTE);
         adv.addView(closingNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
-        ohuNote = ui.label("Open Headunit: o Shell o comanda pela API de automação pública; vídeo e áudio ficam no app dele. "
-                + "Dia/Noite/Auto gravam o modo na configuração do OHU. Sem comando na API dele: início automático "
-                + "(só por configuração externa, desligada por padrão) e retorno ao 308 OS (use a Home; a sessão fica no serviço dele).");
+        ohuNote = ui.label("Open Headunit: imagem e som ficam no app dele. Para voltar ao 308 OS, use o botão Início da central.");
         adv.addView(ohuNote, ui.margins(ui.matchW(), 0, 8, 0, 0));
         main.addView(ui.details("Avançado", () -> adv), ui.margins(ui.matchW(), 0, 6, 0, 0));
         ScrollView mainScroll = new ScrollView(ui.ctx());
@@ -250,18 +249,28 @@ public final class AutoScreen extends Screen {
 
         LinearLayout tips = ui.card();
         tips.addView(ui.section("Conexão"));
-        tips.addView(ui.button("Bluetooth (telefone NWD)", false, v -> Apps.launch(host, Apps.NWD_PHONE)), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        tips.addView(ui.button("Ajustes de Wi-Fi", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
-        tips.addView(ui.button("Ajustes de Bluetooth", false, v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))), ui.margins(ui.matchW(), 0, 10, 0, 0));
+        tips.addView(linkRow(Icon.Kind.PHONE, "Telefone", v -> Apps.launch(host, Apps.NWD_PHONE)), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        tips.addView(linkRow(Icon.Kind.WIFI, "Wi-Fi", v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
+        tips.addView(linkRow(Icon.Kind.BT, "Bluetooth", v -> Apps.start(host, new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))), ui.margins(ui.matchW(), 0, 8, 0, 0));
         root.addView(tips, Ui.weight(1));
         return stack;
+    }
+
+    private TextView linkRow(Icon.Kind kind, String label, View.OnClickListener l) {
+        TextView t = ui.menuRow(label, l);
+        Icon ic = new Icon(kind, ui.p.accent);
+        ic.setBounds(0, 0, ui.dp(28), ui.dp(28));
+        t.setCompoundDrawables(ic, null, null, null);
+        t.setCompoundDrawablePadding(ui.dp(16));
+        t.setMinHeight(ui.dp(64));
+        return t;
     }
 
     static String stateName(ProjectionBackend.State s) {
         switch (s) {
             case UNAVAILABLE: return "Indisponível";
             case IDLE: return "Pronto";
-            case CONNECTING: return "Conectando / aberto";
+            case CONNECTING: return "Conectando";
             case CONNECTED: return "Conectado";
             case FAILED: return "Falhou";
             default: return "Desconectado";
@@ -279,15 +288,19 @@ public final class AutoScreen extends Screen {
         }
         simChip.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
         stateTxt.setText((b.simulated() ? "SIMULADO · " : "") + stateName(s));
+        boolean noPhone = b instanceof EmbeddedAaProjection && s != ProjectionBackend.State.CONNECTED && s != ProjectionBackend.State.FAILED
+                && !UsbPhone.connected(UsbPresence.get(host).mode());
+        if (noPhone) stateTxt.setText("Conecte o celular");
         stateTxt.setTextColor(s == ProjectionBackend.State.CONNECTED ? ui.p.ok
                 : s == ProjectionBackend.State.FAILED ? ui.p.bad
                 : ui.p.text);
         pickHint.setVisibility(s == ProjectionBackend.State.UNAVAILABLE ? View.VISIBLE : View.GONE);
-        detailTxt.setText(b.detail());
+        detailTxt.setText(noPhone ? "Use o cabo USB. O Android Auto abre sozinho." : b.detail());
+        usbTxt.setVisibility(noPhone ? View.GONE : View.VISIBLE);   // a mesma notícia não aparece duas vezes
         boolean external = b.id().equals("external");
         boolean isOhu = b instanceof OpenHeadunitProjection;
         EmbeddedAaProjection emb = b instanceof EmbeddedAaProjection ? (EmbeddedAaProjection) b : null;
-        connectBtn.setText(external ? "Abrir receptor (HUR)" : isOhu || emb != null ? "Conectar (USB)"
+        connectBtn.setText(external ? "Abrir receptor" : isOhu || emb != null ? "Conectar"
                 : s == ProjectionBackend.State.DISCONNECTED || s == ProjectionBackend.State.FAILED ? "Reconectar" : "Conectar");
         // HUR e OHU podem repetir o pedido em CONNECTING (nenhum dos dois emite evento se não há telefone)
         boolean canConnect = s != ProjectionBackend.State.UNAVAILABLE && s != ProjectionBackend.State.CONNECTED && (external || isOhu || emb != null || s != ProjectionBackend.State.CONNECTING);
@@ -302,9 +315,10 @@ public final class AutoScreen extends Screen {
         }
         boolean canDisc = s == ProjectionBackend.State.CONNECTING || s == ProjectionBackend.State.CONNECTED;
         disconnectBtn.setEnabled(canDisc);
+        disconnectBtn.setVisibility(canDisc && !noPhone ? View.VISIBLE : View.GONE);
         dropBtn.setVisibility(b.simulated() ? View.VISIBLE : View.GONE);
         closingNote.setText(emb != null
-                ? "Motor Android Auto embutido, só USB. Validado no carro em 2026-12-04 (vídeo, áudio, toque). Roda no processo :aa e o vídeo aparece nesta tela."
+                ? "O Android Auto do 308 OS funciona pelo cabo USB e aparece nesta tela."
                 : CLOSING_NOTE);
         // projeção embutida: só existe Surface quando o motor a quer, o modo permite (dividido/tela cheia) e não há ré/chamada
         // (a ré esconde sem derrubar a sessão; a câmera tem prioridade sobre qualquer modo)

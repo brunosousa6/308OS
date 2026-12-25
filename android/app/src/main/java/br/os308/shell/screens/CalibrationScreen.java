@@ -1,12 +1,10 @@
 package br.os308.shell.screens;
 
-import android.app.AlertDialog;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.Locale;
 
@@ -61,6 +59,8 @@ public final class CalibrationScreen extends Screen {
         return box;
     }
 
+    @Override public void onHide() { if (askPanel != null) askPanel.dismiss(); }
+
     @Override public void onShow() {
         lastRefreshMs = Long.MIN_VALUE / 2;   // atualiza imediatamente ao (re)abrir a tela
         if (panel != null) { panel.refresh(); refreshApply(); }
@@ -103,23 +103,19 @@ public final class CalibrationScreen extends Screen {
     private void confirmApply() {
         TripCalibrationMath.Result r = BoardFeed.get().model().tripCalibration();
         if (r == null || r.status != TripCalibrationMath.Status.CANDIDATO) return;
-        new AlertDialog.Builder(host).setTitle("Aplicar fator")
-                .setMessage("Fator atual: " + f3(BoardFeed.veFactor(host.prefs()))
+        ask().ask("Aplicar fator?", "Fator atual: " + f3(BoardFeed.veFactor(host.prefs()))
                         + "\nNovo fator: " + f3(r.factor)
-                        + "\nAs estimativas futuras passam a usar o fator novo; os litros já gravados não mudam.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Aplicar", (d, b) -> doApply(r))
-                .show();
+                        + "\nAs estimativas futuras passam a usar o fator novo; os litros já gravados não mudam.",
+                "Aplicar", "Cancelar", null, false, () -> doApply(r));
     }
 
     private void doApply(TripCalibrationMath.Result r) {
         if (!carroParado()) {   // o carro pode ter se movido com o diálogo aberto
-            Toast.makeText(host, "Pare o carro para aplicar", Toast.LENGTH_LONG).show();
+            host.notice("Pare o carro para aplicar");
             return;
         }
         int versao = BoardFeed.get().applyVeFactor(host.prefs(), r.factor, r.n);
-        Toast.makeText(host, versao > 0 ? "Fator aplicado: versão " + versao : "Não foi possível aplicar o fator",
-                Toast.LENGTH_LONG).show();
+        host.notice(versao > 0 ? "Fator aplicado: versão " + versao : "Não foi possível aplicar o fator");
         panel.refresh();
         refreshApply();
     }
@@ -128,21 +124,24 @@ public final class CalibrationScreen extends Screen {
     private void confirmUndo() {
         if (!CalibrationLedger.canUndo(host.prefs())) return;
         Double anterior = CalibrationLedger.previousFactor(host.prefs());
-        new AlertDialog.Builder(host).setTitle("Desfazer calibração")
-                .setMessage("Fator atual: " + f3(BoardFeed.veFactor(host.prefs()))
+        ask().ask("Desfazer calibração?", "Fator atual: " + f3(BoardFeed.veFactor(host.prefs()))
                         + "\nVolta para: " + (anterior == null ? "padrão " + f3(1.0) : f3(anterior))
-                        + "\nUma nova versão é registrada no histórico.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Desfazer", (d, b) -> doUndo(anterior))
-                .show();
+                        + "\nUma nova versão é registrada no histórico.",
+                "Desfazer", "Cancelar", null, false, () -> doUndo(anterior));
     }
 
     private void doUndo(Double anterior) {
         int versao = BoardFeed.get().applyVeFactor(host.prefs(), anterior, CalibrationLedger.UNDO);
-        Toast.makeText(host, versao > 0 ? "Voltado ao fator anterior: versão " + versao : "Não foi possível desfazer",
-                Toast.LENGTH_LONG).show();
+        host.notice(versao > 0 ? "Voltado ao fator anterior: versão " + versao : "Não foi possível desfazer");
         panel.refresh();
         refreshApply();
+    }
+
+    private br.os308.shell.widget.AskPanel askPanel;
+
+    private br.os308.shell.widget.AskPanel ask() {
+        if (askPanel == null) askPanel = new br.os308.shell.widget.AskPanel(host, ui);
+        return askPanel;
     }
 
     private static String f3(double v) { return String.format(Locale.forLanguageTag("pt-BR"), "%.3f", v); }

@@ -113,7 +113,7 @@ public final class MusicCard implements MediaHub.Listener {
         note.setVisibility(View.GONE);
         view.addView(note, ui.margins(ui.matchW(), 0, 6, 0, 0));
 
-        openNwd = ui.text("Abrir app NWD", 17, ui.p.text, true);   // ativo: não pode parecer desabilitado
+        openNwd = ui.text("App original", 17, ui.p.text, true);   // ativo: não pode parecer desabilitado
         openNwd.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         openNwd.setGravity(Gravity.CENTER);
         openNwd.setMinHeight(ui.dp(br.os308.shell.core.UiTokens.TOUCH_PRIMARY));

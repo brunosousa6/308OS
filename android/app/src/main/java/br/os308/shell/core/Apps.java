@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.widget.Toast;
 
 import br.os308.shell.navigation.BcReturnPolicy;
 
@@ -42,7 +41,7 @@ public final class Apps {
     public static boolean launch(Context c, String pkg) {
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) {
-            Toast.makeText(c, "Não instalado: " + pkg, Toast.LENGTH_SHORT).show();
+            NoticeHost.show(c, "Não instalado: " + pkg);
             return false;
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -58,7 +57,7 @@ public final class Apps {
             c.startActivity(i);
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(c, "Não foi possível abrir: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            NoticeHost.show(c, "Não foi possível abrir: " + e.getMessage());
             return false;
         }
     }
@@ -66,7 +65,7 @@ public final class Apps {
     /** Navegação até um endereço: Google Maps (google.navigation:) → Waze → geo: genérico. */
     public static boolean navigate(Context c, String address) {
         if (address == null || address.trim().isEmpty()) {
-            Toast.makeText(c, "Endereço não configurado (Configurações)", Toast.LENGTH_SHORT).show();
+            NoticeHost.show(c, "Endereço não configurado (Configurações)");
             return false;
         }
         String q = Uri.encode(address.trim());

@@ -64,7 +64,7 @@ final class CockpitV3Layout {
     final MessageCard msgCard;
     final Cell tnKmpl, tnKm, tnLiters, tnDur, tnCost;
     final TextView tnSource;
-    private final View tnValues;
+    private final View tnValues, tnEmpty;
     private boolean tnDim;
 
     /** Rótulo curto (opcional) sobre valor + unidade na mesma linha. */
@@ -208,6 +208,16 @@ final class CockpitV3Layout {
         vals.addView(row2(tnLiters.box, tnDur.box), ui.margins(ui.matchW(), 0, 4, 0, 0));
         vals.addView(tnCost.box, ui.margins(ui.matchW(), 0, 4, 0, 0));
         trip.addView(vals, ui.margins(ui.vweight(1f), 0, 4, 0, 0));
+        LinearLayout none = ui.row();   // sem viagem: uma frase no lugar de quatro traços
+        none.addView(ui.iconBadge(br.os308.shell.widget.Icon.Kind.ROUTE, p.accent, 56));
+        LinearLayout nt = ui.col();
+        nt.addView(ui.text("Pronto para sair", 20, p.text, true));
+        TextView ns = ui.text("A viagem começa sozinha quando o carro liga.", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);
+        CockpitVehicleStage.noHyphen(ns);
+        nt.addView(ns, ui.margins(ui.matchW(), 0, 4, 0, 0));
+        none.addView(nt, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 14, 0, 0, 0));
+        tnEmpty = none;
+        trip.addView(none, ui.margins(ui.vweight(1f), 0, 4, 0, 0));
         tnSource = ui.text("", UiTokens.DRIVE_FONT_NOTE, p.textDim, false);   // C32: origem resumida; o detalhe fica a um toque (o cartão abre a viagem)
         tnSource.setSingleLine(true);
         tnSource.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -249,6 +259,9 @@ final class CockpitV3Layout {
         else src = m.source + (m.idle ? " · parado" : "") + (m.stale ? " · dado vencido" : "");
         Ui.setTextIfChanged(tnSource, src);
         ui.markSim(tnSource, ui.p.textDim);
+        setVisible(tnValues, m.available);
+        setVisible(tnEmpty, !m.available);
+        setVisible(tnSource, m.available || m.simulated);
         boolean dim = m.stale;   // dado vencido atenua os números; eles nunca viram zero
         if (dim != tnDim) { tnDim = dim; tnValues.setAlpha(dim ? 0.6f : 1f); }
     }

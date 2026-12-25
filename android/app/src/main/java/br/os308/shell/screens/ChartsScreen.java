@@ -102,7 +102,7 @@ public final class ChartsScreen extends Screen {
                     + "  ·  " + valid + " de " + count + " s com dado");
             info.setTextColor(Float.isNaN(last) ? ui.p.textDim : ui.p.text);
         }
-        note.setText((host.prefs().drivingEnabled() ? "Marcha estimada: " + br.os308.shell.vehicle.DrivingFeed.get().gearText() + ". " : "") + "Só dado real e atual; lacunas = sem leitura (nunca zero). A fonte é a mesma do restante do Shell (CAN/OBD-II). "
+        note.setText((host.prefs().drivingEnabled() ? "Marcha estimada: " + br.os308.shell.vehicle.DrivingFeed.get().gearText() + ". " : "") + "Só dado real e atual; lacunas = sem leitura (nunca zero). "
                 + "Histórico de até 15 min, apagado ao reiniciar.");
     }
 

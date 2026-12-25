@@ -32,13 +32,12 @@ public final class NotificationsPanel extends Screen implements NotificationServ
     @Override
     protected View build() {
         LinearLayout root = ui.col();
-        root.setBackgroundColor(ui.p.bg);
-        root.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+        root.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(16));
         root.addView(ui.title("Notificações"));
         list = ui.col();
         ScrollView sv = new ScrollView(ui.ctx());
         sv.addView(list);
-        root.addView(sv, ui.margins(Ui.vweight(1), 0, 12, 0, 0));
+        root.addView(sv, ui.margins(ui.matchW(), 0, 12, 0, 0));
         return root;
     }
 

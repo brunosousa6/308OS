@@ -155,7 +155,61 @@ public final class Ui {
     /** Reaplica o destaque (ativo/inativo) de um botão já criado por {@link #button}. */
     public void setPrimary(TextView b, boolean primary) {
         b.setTextColor(primary ? onPrimary() : p.text);
-        b.setBackground(ripple(primary ? primaryBg(Math.max(8, p.radiusDp - 4)) : cardBg(p.surface2)));
+        b.setBackground(ripple(primary ? primaryBg(Math.max(8, p.radiusDp - 4)) : tonalBg(Math.max(8, p.radiusDp - 4))));
+    }
+
+    /** Preenchimento de deslizante: o mesmo tom do botão ativo, com texto legível por cima. */
+    public static int sliderFill(Palette p) { return p.dark ? primaryTop(p) : Palette.over(Palette.withAlpha(p.accent, 0x73), p.bgBottom); }
+
+    /** Bloco do painel rápido: ícone em cima, nome embaixo; aceso quando ativo. */
+    public TextView quickTile(Icon.Kind kind, CharSequence label, boolean on, View.OnClickListener l) {
+        TextView t = button(label, on, l);
+        scaleText(t, 15);
+        t.setSingleLine(true);
+        t.setMinHeight(dp(84));
+        t.setPadding(dp(6), dp(14), dp(6), dp(10));
+        Icon ic = new Icon(kind, on ? onPrimary() : p.text);
+        ic.setBounds(0, 0, dp(30), dp(30));
+        t.setCompoundDrawables(null, ic, null, null);
+        return t;
+    }
+
+    /** Botão secundário: a cor de destaque bem fraca e um fio da mesma cor (o cinza cheio parecia desabilitado). */
+    public GradientDrawable tonalBg(int radiusDp) {
+        GradientDrawable g = round(Palette.withAlpha(p.accent, p.dark ? 0x24 : 0x1C), radiusDp);
+        g.setStroke(Math.max(1, dp(1)), Palette.withAlpha(p.accent, p.dark ? 0x3A : 0x4D));
+        return g;
+    }
+
+    /** Fundo de popup e painel: opaco (há conteúdo atrás), canto maior e fio claro. */
+    public GradientDrawable sheetBg() {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                p.dark ? new int[] {lighten(Palette.opaque(p.bgTop)), Palette.opaque(p.bgTop)} : new int[] {Palette.opaque(p.bgTop), Palette.opaque(p.bgTop)});
+        g.setCornerRadius(dp(24));
+        g.setStroke(Math.max(1, dp(1)), Palette.withAlpha(p.text, 0x24));
+        return g;
+    }
+
+    /**
+     * Botão sobre o vídeo do Android Auto: pílula escura OPACA, ícone e texto brancos e contorno claro. Não usa a paleta: o fundo é
+     * o mapa do telefone (claro ou escuro), não o tema do Shell.
+     */
+    public TextView videoButton(Icon.Kind kind, CharSequence label, View.OnClickListener l) {
+        TextView b = style(new TextView(c), label, UiTokens.DRIVE_FONT_TEXT, 0xFFFFFFFF, true);
+        GradientDrawable g = round(0xFF10182A, 28);
+        g.setStroke(dp(2), 0xFFB9CCF2);
+        b.setBackground(ripple(g));
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(UiTokens.TOUCH_PRIMARY));
+        b.setPadding(dp(16), 0, dp(20), 0);
+        Icon ic = new Icon(kind, 0xFFFFFFFF);
+        ic.setBounds(0, 0, dp(26), dp(26));
+        b.setCompoundDrawables(ic, null, null, null);
+        b.setCompoundDrawablePadding(dp(8));
+        b.setElevation(dp(6));
+        b.setOnClickListener(l);
+        press(b);
+        return b;
     }
 
     private static RippleDrawable ripple(GradientDrawable g) { return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, null); }
@@ -317,11 +371,12 @@ public final class Ui {
         }
     }
 
-    /** Desenho da chave: trilho e bolinha, sem animação. */
+    /** Desenho da chave: trilho e bolinha, que desliza ao toque (parada no modo leve). */
     private static final class Switch extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final int track, trackOn, dot, dotOn;
         private boolean on;
+        private final Slider at = new Slider(this);
 
         Switch(Context c, Palette p) {
             super(c);
@@ -331,14 +386,62 @@ public final class Ui {
             dotOn = p.dark ? p.text : p.accentText;
         }
 
-        void set(boolean v) { if (on != v) { on = v; invalidate(); } }
+        void set(boolean v) { if (on != v) { on = v; at.to(v ? 1f : 0f); } }
 
         @Override protected void onDraw(android.graphics.Canvas k) {
             float h = getHeight(), w = getWidth(), r = h / 2;
             paint.setColor(on ? trackOn : track);
             k.drawRoundRect(0, 0, w, h, r, r, paint);
             paint.setColor(on ? dotOn : dot);
-            k.drawCircle(on ? w - r : r, r, r * 0.72f, paint);
+            k.drawCircle(r + (w - 2 * r) * at.value, r, r * 0.72f, paint);
+        }
+    }
+
+    /** Posição animada de um desenho (chave, pílula): salta se a view ainda não está na tela ou no modo leve. */
+    private static final class Slider {
+        private final View v;
+        private android.animation.ValueAnimator run;
+        float value;
+
+        Slider(View v) { this.v = v; }
+
+        void to(float target) {
+            if (run != null) run.cancel();
+            if (Motion.light() || !v.isShown() || v.getWidth() == 0) { value = target; v.invalidate(); return; }
+            run = android.animation.ValueAnimator.ofFloat(value, target).setDuration(Motion.Time.TOUCH);
+            run.setInterpolator(new android.view.animation.DecelerateInterpolator(2f));
+            run.addUpdateListener(a -> { value = (Float) a.getAnimatedValue(); v.invalidate(); });
+            run.start();
+        }
+    }
+
+    /** Linha da {@link Choice}: a pílula do item ativo desliza por trás dos textos. */
+    private final class ChoiceRow extends LinearLayout {
+        private final GradientDrawable pill = primaryBg(Math.max(6, p.radiusDp - 8));
+        private final Slider at = new Slider(this);
+        private boolean on;
+
+        ChoiceRow() {
+            super(c);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setWillNotDraw(false);
+        }
+
+        void move(int index) {
+            boolean was = on;
+            on = index >= 0;
+            if (on && was) at.to(index);
+            else { if (on) at.value = index; invalidate(); }
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas k) {
+            super.onDraw(k);
+            if (!on || getChildCount() == 0) return;
+            float w = (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
+            int l = Math.round(getPaddingLeft() + w * at.value);
+            pill.setBounds(l, getPaddingTop(), l + Math.round(w), getHeight() - getPaddingBottom());
+            pill.draw(k);
         }
     }
 
@@ -384,7 +487,7 @@ public final class Ui {
 
     /** Escolha de um entre poucos, em pílulas encostadas. */
     public final class Choice {
-        public final LinearLayout view = row();
+        public final LinearLayout view = new ChoiceRow();
         private final TextView[] items;
         private int active = -1;
 
@@ -406,9 +509,9 @@ public final class Ui {
         public void set(int index) {
             if (index == active) return;
             active = index;
+            ((ChoiceRow) view).move(index);
             for (int i = 0; i < items.length; i++) {
                 items[i].setTextColor(i == index ? onPrimary() : p.textDim);
-                items[i].setBackground(i == index ? primaryBg(Math.max(6, p.radiusDp - 8)) : null);
                 items[i].setSelected(i == index);
             }
         }
@@ -418,6 +521,22 @@ public final class Ui {
         Choice k = new Choice(labels, pick);
         k.set(active);
         return k;
+    }
+
+    /** Nada em repouso; acende na cor de destaque só durante o toque. */
+    public RippleDrawable pressBg() { return new RippleDrawable(ColorStateList.valueOf(Palette.withAlpha(p.accent, 0x55)), null, round(0xFFFFFFFF, 14)); }
+
+    /** Linha de menu ou lista de popup: texto à esquerda, 56 dp, só o toque acende (sem caixa cinza por item). */
+    public TextView menuRow(CharSequence label, View.OnClickListener l) {
+        TextView t = text(label, 18, p.text, true);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(dp(UiTokens.TOUCH_PRIMARY));
+        t.setPadding(dp(16), dp(6), dp(16), dp(6));
+        t.setBackground(pressBg());
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(l);
+        return t;
     }
 
     public interface Build { View build(); }

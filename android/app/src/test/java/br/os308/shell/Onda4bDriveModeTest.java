@@ -73,4 +73,19 @@ public class Onda4bDriveModeTest {
         assertFalse(DriveMode.allowEntryAnimation(true));
         assertTrue(DriveMode.allowEntryAnimation(false));
     }
+
+    @Test public void silencioDepoisDoZeroTerminaAContagemDeParada() {
+        DriveMode d = new DriveMode();
+        assertTrue(d.update(DriveMode.AUTO, 50f, true, 0));
+        assertTrue(d.update(DriveMode.AUTO, 0f, true, 1000));
+        assertTrue(d.update(DriveMode.AUTO, null, false, 4900));    // o CAN só avisa mudança: calou no zero
+        assertFalse(d.update(DriveMode.AUTO, null, false, 5000));
+    }
+
+    @Test public void silencioEmBaixaVelocidadeNaoViraParada() {
+        DriveMode d = new DriveMode();
+        assertTrue(d.update(DriveMode.AUTO, 50f, true, 0));
+        assertTrue(d.update(DriveMode.AUTO, 2f, true, 1000));
+        assertTrue(d.update(DriveMode.AUTO, null, false, 60_000));
+    }
 }

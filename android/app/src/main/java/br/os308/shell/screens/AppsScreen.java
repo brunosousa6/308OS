@@ -110,7 +110,7 @@ public final class AppsScreen extends Screen {
         }, "apps-loader").start();
     }
 
-    /** "Android Auto": abre o Headunit Reloaded pela activity de launcher; sem o app, texto honesto e toque inofensivo. */
+    /** "Android Auto": abre a tela do Android Auto do 308 OS; a linha de baixo diz se há celular no USB. */
     private View autoTile() {
         LinearLayout t = ui.col();
         t.setGravity(Gravity.CENTER);
@@ -143,7 +143,7 @@ public final class AppsScreen extends Screen {
         if (cur.contains(id)) msg = "Já está nos atalhos da Início";
         else if (cur.size() >= Shortcuts.MAX) msg = "Atalhos cheios (máx. " + Shortcuts.MAX + "): remova um em Ajustes";
         else { host.prefs().setShortcuts(Shortcuts.add(cur, id)); msg = "Fixado nos atalhos da Início"; }
-        android.widget.Toast.makeText(host, msg, android.widget.Toast.LENGTH_SHORT).show();
+        host.notice(msg);
     }
 
     private void style(LinearLayout t) {
@@ -152,7 +152,7 @@ public final class AppsScreen extends Screen {
     }
 
     private void updateAuto() {
-        if (autoSub != null) autoSub.setText(UsbPhone.subtitle(Apps.installed(host, Apps.HUR), UsbPresence.get(host).mode()));
+        if (autoSub != null) autoSub.setText(UsbPhone.connected(UsbPresence.get(host).mode()) ? "Celular conectado" : "Conecte o celular");
     }
 
     @Override public void onHide() {

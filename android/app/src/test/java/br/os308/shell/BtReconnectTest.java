@@ -48,11 +48,11 @@ public class BtReconnectTest {
         Onda4aTestStore kv = new Onda4aTestStore();
         BtDevicePrefs p = new BtDevicePrefs(kv);
         assertNull(p.reconnectTarget());
-        p.remember("1c:a1:35:69:8d:c5", "Celular");
-        assertEquals("1CA135698DC5", p.reconnectTarget());
+        p.remember("02:a1:35:00:0d:c5", "Celular");
+        assertEquals("02A135000DC5", p.reconnectTarget());
         assertEquals("Celular", p.lastName());
         p.remember("lixo", "x");   // MAC inválido é ignorado
-        assertEquals("1CA135698DC5", p.lastMac());
+        assertEquals("02A135000DC5", p.lastMac());
         p.setAutoReconnect(false);
         assertNull(p.reconnectTarget());
     }
@@ -60,14 +60,14 @@ public class BtReconnectTest {
     @Test public void esquecerLimpaUltimoEVoltaAoConectarDeNovo() {
         Onda4aTestStore kv = new Onda4aTestStore();
         BtDevicePrefs p = new BtDevicePrefs(kv);
-        p.remember("1CA135698DC5", "Celular");
-        p.forget("1C:A1:35:69:8D:C5");
-        assertTrue(p.isForgotten("1CA135698DC5"));
+        p.remember("02A135000DC5", "Celular");
+        p.forget("02:A1:35:00:0D:C5");
+        assertTrue(p.isForgotten("02A135000DC5"));
         assertNull(p.lastMac());
         assertNull(p.reconnectTarget());
-        p.remember("1CA135698DC5", "Celular");   // conectou manualmente: deixa de ser esquecido
-        assertFalse(p.isForgotten("1CA135698DC5"));
-        assertEquals("1CA135698DC5", p.reconnectTarget());
+        p.remember("02A135000DC5", "Celular");   // conectou manualmente: deixa de ser esquecido
+        assertFalse(p.isForgotten("02A135000DC5"));
+        assertEquals("02A135000DC5", p.reconnectTarget());
         p.forget("AABBCCDDEEFF");
         p.forget("lixo");
         assertEquals(1, p.forgotten().size());

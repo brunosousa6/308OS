@@ -158,7 +158,7 @@ public final class ThemeEditorScreen extends Screen {
 
         boolean night = ui.p.night;
         LinearLayout col = section("Cores (" + (night ? "noite" : "dia") + ")");
-        col.addView(ui.label("Toque numa cor para editar. O modo dia/noite segue o tema atual do Shell."));
+        col.addView(ui.label("Toque numa cor para editar. O modo dia/noite segue o tema atual."));
         for (String k : ThemeSpec.COLOR_KEYS) col.addView(colorRow(k, night), ui.margins(ui.matchW(), 0, 6, 0, 0));
         if (pickKey != null) col.addView(picker(night), ui.margins(ui.matchW(), 0, 10, 0, 0));
 

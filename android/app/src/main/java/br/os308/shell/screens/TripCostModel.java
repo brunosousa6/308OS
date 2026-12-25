@@ -87,8 +87,8 @@ public final class TripCostModel {
     public static String basisLabel(MyTrip.FuelBasis b) {
         switch (b) {
             case ESTIMATED: return "Estimado (OBD)";
-            case MEASURED: return "OEM (medido)";
-            case MIXED: return "Estimado + OEM";
+            case MEASURED: return "Medido pelo carro";
+            case MIXED: return "Estimado + medido";
             default: return DASH;
         }
     }
@@ -193,7 +193,7 @@ public final class TripCostModel {
         if (none) costSub = "—";
         else if (a.costBrl == null) costSub = "sem preço ou cobertura parcial";
         else if (a.tripsWithoutCost > 0) costSub = "não inclui " + a.tripsWithoutCost + (a.tripsWithoutCost == 1 ? " viagem sem custo" : " viagens sem custo");
-        else costSub = est ? "estimado (litros × preço)" : "medido (OEM) × preço";
+        else costSub = est ? "estimado (litros × preço)" : "medido × preço";
         if (!none && a.tripsWithAssumedPrice > 0) costSub += " · preço padrão assumido em " + a.tripsWithAssumedPrice;
         c.add(new Card("Custo", brl(a.costBrl, est), costSub));
         c.add(new Card("Custo por km", brlPerKm(a.costPerKm, est), a.costPerKm == null ? "sem viagens com custo" : "só viagens com custo"));
@@ -202,7 +202,7 @@ public final class TripCostModel {
         else if (a.kmPerL == null) kmlSub = "sem 1 km coberto por combustível";
         else {
             double cov = a.km > 0 ? a.fuelKm / a.km : -1;
-            kmlSub = (est ? "Estimado" : "OEM (medido)") + " · " + confidenceLabel(a.confidence) + " · cobertura " + coverage(cov);
+            kmlSub = (est ? "Estimado" : "Medido pelo carro") + " · " + confidenceLabel(a.confidence) + " · cobertura " + coverage(cov);
         }
         c.add(new Card("km/L médio", a.kmPerL == null ? DASH : kmPerL(a.kmPerL), kmlSub));
         return c;
@@ -359,11 +359,11 @@ public final class TripCostModel {
         l.add("Origem do combustível: " + basisLabel(t.fuelBasis()) + " · " + t.fuelSourceText());
         boolean calib = TripStats.isCalibrated(t, ledger);
         l.add("Cobertura: tempo " + (t.hasFuel() ? coverage(t.coverageTime()) : DASH) + " · distância " + (t.hasFuel() ? coverage(t.coverageTotal()) : DASH)
-                + " · " + confidenceLabel(p.confidence) + (t.hasFuel() && !calib ? " · precisão não validada" : ""));
+                + " · " + confidenceLabel(p.confidence) + (t.hasFuel() && !calib ? " · sem calibração" : ""));
         l.add("Parâmetros: " + (t.fuelParams == null || t.fuelParams.isEmpty() ? "não registrados (viagem anterior ao CALC 4)" : t.fuelParams)
                 + (t.fuelMethod == null || t.fuelMethod.isEmpty() ? "" : " · método " + t.fuelMethod) + " · calibração validada: " + (calib ? "sim" : "não"));
         if (t.raiseL > 0 && t.raiseKm >= MyTrip.MIN_FUEL_KM) {
-            l.add("Comparação OEM" + (t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")") + ": medido pelo computador original "
+            l.add("Computador original" + (t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")") + ": medido pelo computador original "
                     + kmPerL(t.raiseKm / t.raiseL) + " km/L em " + km(t.raiseKm) + " km (quantizado; só leitura)");
         }
         l.add("Fim: " + t.reasonText() + " · confiança do fim " + t.confidenceText() + (t.resumes > 0 ? " · retomada " + t.resumes + "x" : ""));

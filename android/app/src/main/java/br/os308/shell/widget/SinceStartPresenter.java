@@ -79,6 +79,6 @@ public final class SinceStartPresenter {
                 : "R$ " + BoardModel.formatDec(c.pricePerL, 2) + "/L" + ("usuario".equals(c.priceSrc) ? " · informado" : "abastecimento".equals(c.priceSrc) ? " · último abastecimento"
                 : "misto".equals(c.priceSrc) ? " · variou na viagem" : "");
         boolean est = c.basis == MyTrip.FuelBasis.ESTIMATED || c.basis == MyTrip.FuelBasis.MIXED;
-        return est && !c.calibrated ? price + " · precisão não validada" : price;
+        return est && !c.calibrated ? price + " · sem calibração" : price;
     }
 }

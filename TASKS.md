@@ -119,7 +119,7 @@ Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências ex
 ## Na próxima visita à central (`docs/RUNBOOK_CENTRAL.md`)
 - [ ] Instalar o launcher 0.2.0 `10def7a411ae…02ba` (passo 3d); conferir fluidez (`gfxinfo`), Bass Boost/loudness, sentido balanço/fader.
 - [ ] **Passo 7 (prioridade do usuário):** captura autorizada dos quadros Raise 0x33/0x34/0x35 com `canapp_debug`; desfazer no fim.
-- [ ] Passo 8: ensaio de recovery sem gravar. · Bits por porta/capô. · Botão Música → BT (ADR-014). · Telefone com celular real.
+- [ ] ~~Passo 8: ensaio de recovery sem gravar.~~ (retirado pelo Bruno em 25/12/2026) · Bits por porta/capô. · Botão Música → BT (ADR-014). · Telefone com celular real.
 - [ ] Medições da frente A: PSS em repouso, CPU, temperatura, inicialização, Wi-Fi × BT música × SPP OBD.
 
 ## A · Estabilidade e desempenho
@@ -144,7 +144,7 @@ Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências ex
 - [ ] (O) AudioProvider: prioridade entre fontes, volume por fonte, ducking do GPS, retomada.
 
 ## E · Android 7.1 otimizado
-- [B] Ensaio de recovery (visita) → portão 2 da ROM alfa. Gravação: só com aprovação específica.
+- [x] Ensaio de recovery: **retirado do cronograma por decisão do Bruno em 25/12/2026**; deixa de ser portão da ROM. A volta para a ROM original segue NÃO ENSAIADA. Gravação: só com aprovação específica.
 - [ ] (So `firmware-engineer`) Ciclo de laboratório com imagens artificiais; diff da imagem candidata vs. original (permissões, metadados, assinaturas).
 
 ## F · Android 10+

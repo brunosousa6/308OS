@@ -89,11 +89,11 @@ public class ProfilesTest {
     }
 
     @Test public void enderecoBluetoothCanonico() {
-        assertEquals("1CA135698DC5", br.os308.shell.core.BtAddr.canonical("1c:a1:35:69:8d:c5"));
-        assertEquals("1CA135698DC5", br.os308.shell.core.BtAddr.canonical("1CA135698DC5"));
-        assertEquals("1C:A1:35:69:8D:C5", br.os308.shell.core.BtAddr.colon("1CA135698DC5"));
-        assertTrue(br.os308.shell.core.BtAddr.same("1C:A1:35:69:8D:C5", "1ca135698dc5"));
-        assertNull(br.os308.shell.core.BtAddr.canonical("1CA135698DC"));
+        assertEquals("02A135000DC5", br.os308.shell.core.BtAddr.canonical("02:a1:35:00:0d:c5"));
+        assertEquals("02A135000DC5", br.os308.shell.core.BtAddr.canonical("02A135000DC5"));
+        assertEquals("02:A1:35:00:0D:C5", br.os308.shell.core.BtAddr.colon("02A135000DC5"));
+        assertTrue(br.os308.shell.core.BtAddr.same("02:A1:35:00:0D:C5", "02a135000dc5"));
+        assertNull(br.os308.shell.core.BtAddr.canonical("02A135000DC"));
         assertNull(br.os308.shell.core.BtAddr.canonical("ZZA135698DC5"));
         assertNull(br.os308.shell.core.BtAddr.canonical(null));
         assertFalse(br.os308.shell.core.BtAddr.same(null, null));

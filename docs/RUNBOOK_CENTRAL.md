@@ -4,6 +4,10 @@
 
 > **Portões vigentes na V4.** O coordenador conecta com `scripts/01_connect.ps1`, verifica modelo, API, APK e HOME e usa os coletores protegidos em leitura. O roteiro de instalação e configuração abaixo é histórico. A instalação exige backup consistente conforme a versão instalada, hashes e assinatura conferidos, retorno documentado e autorização específica. Em vc27/28, resposta do PREPARE_UPDATE sem `trip_*` não comprova backup. Com o usuário dirigindo, somente coleta passiva preparada antes da partida. Siga o [roteiro por versão](testing/VISITA_0.8.X_V4.md) e o [relatório V4](plans/v4/RELATORIO_FINAL.md).
 
+**Estado em 25/12/2026:** na central, ROM 1.0 e vc119 TESTE. Próximo APK: vc121 (`SESSION_HANDOFF.md`, primeira seção). Os passos numerados abaixo são o histórico das visitas antigas; para instalar, valem este parágrafo e o seguinte.
+
+**Depois de cada `install -r`, com o carro parado:** a instalação volta o app a `interpret-only`, e a tela fica lenta. Rodar `adb shell cmd package compile -m speed -f br.os308.shell`, esperar `Success` e reabrir o app.
+
 **Lição 2026-12-11 (vc45):** depois de cada `install -r`, `adb shell ps | grep "br.os308.shell$"` deve mostrar **um** processo. Com dois, o OBD fica `other_instance` (O-08). Correção: `am force-stop br.os308.shell` → HOME → `kill` no pid que sobrar fora do HOME.
 
 **Lições da visita de 2026-11-30:**

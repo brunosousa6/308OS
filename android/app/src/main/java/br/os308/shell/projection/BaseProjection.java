@@ -31,7 +31,7 @@ abstract class BaseProjection implements ProjectionBackend {
 
     @Override public void onReturnedToShell() {}
 
-    @Override public void addListener(Listener l) { listeners.add(l); }
+    @Override public void addListener(Listener l) { listeners.addIfAbsent(l); }   // a Início registra no onShow, que pode vir duas vezes
 
     @Override public void removeListener(Listener l) { listeners.remove(l); }
 }

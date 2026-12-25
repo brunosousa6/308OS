@@ -303,7 +303,7 @@ public class DailyEconomyTest {
         t.add(EcoTestData.meas(EcoTestData.at(UTC, 2026, 12, 9, 10, 0), 10, 1.0, 1.0));  // OEM
         DailyEconomy.Day d = build(t, UTC, now).days.get(5);
         assertEquals(TripStats.Confidence.LOW, d.confidence);
-        assertEquals("Estimado + OEM", d.sourceLabel);
+        assertEquals("Estimado + medido", d.sourceLabel);
         DailyEconomy.Day only = build(t.subList(0, 1), UTC, now).days.get(5);
         assertEquals(TripStats.Confidence.MEDIUM, only.confidence);
     }

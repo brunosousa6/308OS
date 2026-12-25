@@ -13,17 +13,17 @@ import br.os308.shell.core.Motion;
 
 /**
  * C31: plano de movimento puro — qual animação, em que modo (normal, dirigindo, leve) — e o padrão único de tempos
- * (toque 110, entrada 160, cartão 220, saída 90, condução 100, deslize 24 dp). Sem android.*: roda na JVM.
+ * (toque 180, entrada 240, cartão 280, saída 90, condução 120, deslize 40 dp). Sem android.*: roda na JVM.
  */
 public class MotionPlanTest {
     @Test
     public void padraoUnicoDeTempos() {
-        assertEquals(110, Motion.Time.TOUCH);
-        assertEquals(160, Motion.Time.ENTER);
-        assertEquals(220, Motion.Time.CARD);
+        assertEquals(180, Motion.Time.TOUCH);
+        assertEquals(240, Motion.Time.ENTER);
+        assertEquals(280, Motion.Time.CARD);
         assertEquals(90, Motion.Time.EXIT);
-        assertEquals(100, Motion.Time.DRIVE);
-        assertEquals(24, Motion.Time.SLIDE_DP);
+        assertEquals(120, Motion.Time.DRIVE);
+        assertEquals(40, Motion.Time.SLIDE_DP);
     }
 
     @Test
@@ -35,7 +35,7 @@ public class MotionPlanTest {
     }
 
     @Test
-    public void entradaNormalDeslizaEm160() {
+    public void entradaNormalDesliza() {
         Motion.Plan p = Motion.Plan.enter(false, false);
         assertTrue(p.animated);
         assertTrue(p.slide);
@@ -43,7 +43,7 @@ public class MotionPlanTest {
     }
 
     @Test
-    public void dirigindoSoTransparenciaEm100() {
+    public void dirigindoSoTransparencia() {
         Motion.Plan p = Motion.Plan.enter(true, false);
         assertTrue(p.animated);
         assertFalse(p.slide);
@@ -68,7 +68,7 @@ public class MotionPlanTest {
     }
 
     @Test
-    public void toqueEm110ECartaoEm220() {
+    public void toqueECartaoDeslizam() {
         Motion.Plan t = Motion.Plan.touch(false);
         assertTrue(t.animated);
         assertTrue(t.slide);
@@ -83,7 +83,7 @@ public class MotionPlanTest {
     public void nadaDuraMaisQueUmCartao() {   // troca rápida: tudo termina logo, opaco e na posição zero
         long max = Math.max(Math.max(Motion.Time.ENTER, Motion.Time.CARD),
                 Math.max(Motion.Time.TOUCH, Math.max(Motion.Time.EXIT, Motion.Time.DRIVE)));
-        assertEquals(220, max);
+        assertEquals(280, max);
         assertTrue("a antiga sai antes de a nova terminar de entrar", Motion.Time.EXIT < Motion.Time.ENTER);
     }
 

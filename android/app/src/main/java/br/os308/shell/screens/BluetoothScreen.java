@@ -231,7 +231,7 @@ public final class BluetoothScreen extends Screen implements NwdMediaControl.Lis
             updateAuto();
         });
         c.addView(autoRow.view, ui.matchW());
-        TextView hint = ui.label("Parear/despareamento real: Bluetooth da central (NWD). \"Esquecer\" só tira do 308 OS.");
+        TextView hint = ui.label("Para parear, use o Bluetooth da central. \"Esquecer\" só tira o aparelho do 308 OS.");
         c.addView(hint, ui.margins(ui.matchW(), 0, 4, 0, 0));
         return c;
     }

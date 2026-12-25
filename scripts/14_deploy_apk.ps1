@@ -256,6 +256,7 @@ try {
         Complete 'post_check_failed' 8 "install reportou Success mas versionCode relido=$($pv.VersionCode) difere do APK ($vcApk); sem acao compensatoria, verificar manualmente"
     }
     $script:Rec.post_check = 'ok'
+    Write-Host "Falta um passo (parado): a instalacao volta o app a interpret-only. Rode: adb shell cmd package compile -m speed -f $Package"
     Complete 'installed' 0 "install ok; versionCode $vcInst -> $($pv.VersionCode)"
 }
 catch {

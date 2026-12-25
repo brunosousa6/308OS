@@ -148,8 +148,8 @@ public final class TripStats {
     static String sourceLabel(MyTrip.FuelBasis b) {
         switch (b) {
             case ESTIMATED: return "Estimado";
-            case MEASURED: return "OEM (medido)";
-            case MIXED: return "Estimado + OEM";
+            case MEASURED: return "Medido pelo carro";
+            case MIXED: return "Estimado + medido";
             default: return "—";
         }
     }

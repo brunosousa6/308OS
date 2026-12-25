@@ -21,7 +21,7 @@ import br.os308.shell.core.KeyValueStore;
  */
 public final class MaintenancePlan {
     public static final String KEY = "maintenance";
-    public static final String NOTE = "Intervalos padrão são premissas do projeto: verificar o manual do proprietário.";
+    public static final String NOTE = "Intervalos sugeridos: confira no manual do proprietário.";
     /** Faltando menos que isto do intervalo (ou {@link #SOON_DAYS}) o item entra em "em breve". */
     public static final double SOON_FRACTION = 0.10;
     public static final long SOON_DAYS = 30;

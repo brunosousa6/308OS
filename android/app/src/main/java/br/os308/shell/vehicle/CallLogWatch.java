@@ -68,21 +68,26 @@ final class CallLogWatch implements Runnable {
         return n;
     }
 
+    /** Sessão que durou zera a espera; a que cai logo dobra, mesmo tendo entregado linhas. */
+    static long nextBackoff(long backoff, long livedMs) {
+        return livedMs >= MAX_BACKOFF_MS ? MIN_BACKOFF_MS : Math.min(MAX_BACKOFF_MS, backoff * 2);
+    }
+
     @Override public void run() {
         long backoff = MIN_BACKOFF_MS;
         while (!Thread.currentThread().isInterrupted()) {
             long wait = IDLE_MS;
             if (needed.needed()) {
-                int n = 0;
+                long from = clock.nowMs();
                 try {
-                    n = read(src.open());
+                    read(src.open());
                 } catch (IOException | RuntimeException e) {
                     // só o tipo: a mensagem poderia trazer texto da linha
                     android.util.Log.w("308os.obd", "aviso de chamada pelo registro parou: " + e.getClass().getSimpleName());
                 } finally {
                     src.close();
                 }
-                backoff = n > 1 ? MIN_BACKOFF_MS : Math.min(MAX_BACKOFF_MS, backoff * 2);
+                backoff = nextBackoff(backoff, clock.nowMs() - from);
                 wait = backoff;
             }
             try {

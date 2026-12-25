@@ -61,6 +61,13 @@ public final class SpeedArcView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    private android.graphics.Shader fade;
+
+    private static int lighter(int c) {
+        int r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
+        return (c & 0xFF000000) | (r + (255 - r) * 45 / 100) << 16 | (g + (255 - g) * 45 / 100) << 8 | (b + (255 - b) * 45 / 100);
+    }
+
     /** Degrau do arco para a velocidade (puro): null/NaN = -1 (sem leitura); satura em {@link #MAX_KMH}. */
     public static int stepOf(Float kmh) {
         if (kmh == null || kmh.isNaN() || kmh < 0) return -1;
@@ -105,6 +112,9 @@ public final class SpeedArcView extends View {
         float d = Math.min(w, h) - 2 * pad;
         float l = (w - d) / 2f, t = (h - d) / 2f;
         box.set(l, t, l + d, t + d);
+        // do destaque ao claro, no sentido do ponteiro: dá profundidade sem custo por quadro
+        fade = new android.graphics.LinearGradient(l, t + d, l + d, t, arcColor, lighter(arcColor), android.graphics.Shader.TileMode.CLAMP);
+        arc.setShader(fade);
     }
 
     @Override
@@ -123,9 +133,11 @@ public final class SpeedArcView extends View {
         if (shown <= 0f) return;
         float sweep = SWEEP * shown;
         if (stale) {
+            arc.setShader(null);
             arc.setColor(staleColor);
             c.drawArc(box, START, sweep, false, arc);
             arc.setColor(arcColor);
+            arc.setShader(fade);
             return;
         }
         if (hasGlow) c.drawArc(box, START, sweep, false, glow);

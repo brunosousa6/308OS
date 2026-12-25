@@ -104,7 +104,7 @@ public final class SplitScreen extends Screen {
         c.setBackground(ui.cardBg(ui.p.rail));
         c.setPadding(ui.dp(24), ui.dp(18), ui.dp(24), ui.dp(18));
         c.addView(ui.text("Sem rota ativa", 24, ui.p.text, true));
-        TextView sub = ui.label("O Shell não recebe rota nem manobra: use o app de navegação.");
+        TextView sub = ui.label("Escolha um app de navegação para começar.");
         sub.setGravity(Gravity.CENTER);
         c.addView(sub, ui.margins(ui.matchW(), 0, 4, 0, 12));
         String nav = firstNavApp();
@@ -180,8 +180,8 @@ public final class SplitScreen extends Screen {
         root.postDelayed(tick, 1000);
         music.attach();
         if (status != null) {
-            status.setText(host.isInMultiWindowMode() ? "Multi-janela ativa: o mapa abrirá ao lado"
-                    : "Multi-janela inativa: abre em tela cheia (habilitação na central a verificar)");
+            status.setText(host.isInMultiWindowMode() ? "O mapa abre ao lado"
+                    : "O mapa abre em tela cheia");
         }
         VehicleSnapshot s = VehicleApi.get().last();
         if (s != null) onVehicle(s);

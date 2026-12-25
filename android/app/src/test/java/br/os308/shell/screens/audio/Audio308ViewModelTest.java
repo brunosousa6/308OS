@@ -139,7 +139,7 @@ public class Audio308ViewModelTest {
     }
 
     @Test public void heavyBassIsLabeledExperimentalAdjustableAndUntested() {
-        assertEquals("Grave pesado (NWD, experimental)", Audio308ViewModel.HEAVY_BASS_LABEL);
+        assertEquals("Grave pesado", Audio308ViewModel.HEAVY_BASS_LABEL);
         assertFalse(Audio308ViewModel.HEAVY_BASS_LABEL.contains("Bass Boost"));
         assertFalse(Audio308ViewModel.BASS_BOOST_LABEL.contains("Grave pesado"));
         assertTrue(Audio308ViewModel.isNative(Id.HEAVY_BASS));
@@ -179,7 +179,7 @@ public class Audio308ViewModelTest {
         assertEquals(Seal.CONFIRMED, Audio308ViewModel.build(i).control(Id.TREBLE).seal);
         assertEquals("marcado pelo usuário (não é prova física)", Seal.CONFIRMED.text);
         assertEquals("valor refletido", Seal.REFLECTED.text);
-        assertEquals("efeito sem teste", Seal.UNTESTED.text);
+        assertEquals("em teste", Seal.UNTESTED.text);
         assertEquals("não suportado", Seal.UNSUPPORTED.text);
         // prova nunca desbloqueia o que a matriz não oferece (Bass Boost em FM)
         Inputs fm = in(SourceStatus.radio(true));
@@ -190,7 +190,7 @@ public class Audio308ViewModelTest {
     @Test public void footerShowsChainAndGroupedSeals() {
         Model p = Audio308ViewModel.build(in(player()));
         assertTrue(p.footerChain, p.footerChain.startsWith("Player local → DSP 308 → PT2313 (provável) → RCA/Taramps"));
-        assertTrue(p.footerSeals, p.footerSeals.contains("efeito sem teste: Graves, Agudos"));
+        assertTrue(p.footerSeals, p.footerSeals.contains("em teste: Graves, Agudos"));
         assertTrue(p.footerSeals, p.footerSeals.contains("Grave pesado"));
         assertFalse(p.footerSeals.contains("não suportado: Grave pesado"));
         Model f = Audio308ViewModel.build(in(SourceStatus.radio(true)));

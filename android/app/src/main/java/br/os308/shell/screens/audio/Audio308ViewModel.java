@@ -30,12 +30,12 @@ public final class Audio308ViewModel {
 
     /** Selo por controle (rodapé). */
     public enum Seal {
-        CONFIRMED(Audio308Texts.HEARD_LABEL), REFLECTED("valor refletido"), UNTESTED("efeito sem teste"), UNSUPPORTED("não suportado");
+        CONFIRMED(Audio308Texts.HEARD_LABEL), REFLECTED("valor refletido"), UNTESTED("em teste"), UNSUPPORTED("não suportado");
         public final String text;
         Seal(String t) { text = t; }
     }
 
-    public static final String HEAVY_BASS_LABEL = "Grave pesado (NWD, experimental)";
+    public static final String HEAVY_BASS_LABEL = "Grave pesado";
     public static final String BASS_BOOST_LABEL = "Bass Boost (DSP digital)";
     public static final String HPF_LABEL = "HPF 90 Hz (DSP digital)";
     public static final String UNAVAILABLE_HERE = "indisponível nesta fonte";

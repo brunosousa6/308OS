@@ -72,7 +72,7 @@ import br.os308.shell.widget.Icon;
  * 308 Shell — atividade única. Barra superior (marca · relógio · temperatura) + conteúdo + navegação inferior
  * (abas definidas pelo tema) + painéis. Telas são Views construídas em código (leve para Allwinner T3 / 2 GB).
  */
-public final class MainActivity extends Activity implements VehicleApi.Listener, NotificationService.Listener, BrandPack.Listener {
+public final class MainActivity extends Activity implements br.os308.shell.core.NoticeHost, VehicleApi.Listener, NotificationService.Listener, BrandPack.Listener {
     private static boolean bootShown;
 
     private Prefs prefs;
@@ -454,6 +454,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         iv.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
         iv.setClickable(true);
         iv.setOnClickListener(l);
+        iv.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Palette.withAlpha(pal.accent, 0x66)), null, ui.round(0xFFFFFFFF, 30)));
+        Ui.press(iv);
         iv.setContentDescription(k == Icon.Kind.BELL ? "Notificações" : k == Icon.Kind.QUICK ? "Controles rápidos" : k == Icon.Kind.SETTINGS ? "Ajustes" : null);
         return iv;
     }
@@ -495,8 +497,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     public void show(String key) { show(key, null); }
 
     /**
-     * Troca de tela (C31): cruzamento em vez de pisca — a antiga sai por baixo em 90 ms enquanto a nova entra por
-     * cima em 160 ms com 24 dp de deslize; dirigindo, só transparência em 100 ms; leve, troca seca. Troca rápida
+     * Troca de tela (C31): cruzamento em vez de pisca — a antiga sai por baixo enquanto a nova entra por
+     * cima com deslize; dirigindo, só transparência (tempos em Motion.Time); leve, troca seca. Troca rápida
      * cancela o cruzamento anterior: a última tela termina opaca e na posição zero. Bloqueio (dirigindo) avisa na
      * própria tela, perto do toque (InlineNotice), não num Toast flutuante do Android.
      */
@@ -506,6 +508,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         key = br.os308.shell.screens.HistoryScreen.routeScreen(key);   // C34: "Viagens e Custos" virou página da tela Viagens; a rota antiga segue valendo
         Screen next = screens.get(key);
         if (next == null) return;
+        if (panel != null) closePanel();   // painel aberto ficaria por cima da tela nova
         br.os308.shell.widget.ImmersiveMenu.dismissOpen();   // trocar de tela fecha o menu suspenso aberto
         if (DriveMode.screenBlocked(drive.active(), prefs.driveBlockConfig(), key)) {   // dirigindo: sem edição; Rápidas segue acessível
             notices.show("Disponível com o veículo parado", anchor);
@@ -517,7 +520,8 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         View old = changed && current != null ? current.view() : null;
         if (current != null) current.onHide();
         EmbeddedAaProjection aa = ProjectionHub.get(this, prefs).embedded();
-        boolean direct = Motion.directSwitch(Motion.light(), aa != null && aa.sessionLive(), gauge.recentMs(SystemClock.uptimeMillis()));
+        boolean aaOnScreen = aa != null && aa.sessionLive() && ("auto".equals(currentKey) || "auto".equals(key));   // minimizado não tem vídeo: anima normal
+        boolean direct = Motion.directSwitch(Motion.light(), aaOnScreen, gauge.recentMs(SystemClock.uptimeMillis()));
         Motion.setCalm(direct || drive.active());   // a pílula do dock acompanha a decisão da tela
         boolean animate = old != null && !direct;   // primeira tela e mesma tela: sempre troca direta
         handler.removeCallbacks(animEnd);
@@ -560,6 +564,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
             }
             current = next;
             currentKey = key;
+            br.os308.shell.diagnostics.CrashLog.screen(key);
             placePill();
             boolean barBefore = segments.getVisibility() == View.VISIBLE;
             segments.bind(key, MainActivity.this::show);
@@ -654,20 +659,42 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
     public void openPanel(Screen p) {
         if (!OverlayPolicy.panelAllowed(reverseState(), false)) return;   // ré tem prioridade
         closePanel();
+        overlay.removeAllViews();   // a saída animada do anterior pode estar em curso
         panel = p;
         View v = p.view();
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(440), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ui.dp(456), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.TOP);
+        lp.setMargins(0, ui.dp(66), ui.dp(12), ui.dp(12));   // cartão flutuante sob os ícones do topo
         v.setClickable(true);
+        v.setBackground(ui.sheetBg());
+        v.setClipToOutline(true);
+        v.setElevation(ui.dp(16));
+        overlay.animate().cancel();
+        overlay.setAlpha(1f);
         overlay.addView(v, lp);
         overlay.setVisibility(View.VISIBLE);
         p.onShow();
+        Motion.pop(v, ui.dp(380), 0, drive.active());
     }
 
     public void closePanel() {
+        boolean fade = panel != null && !reverseConfirmed && !Motion.light();   // ré: some na hora, a câmera tem prioridade
         if (panel != null) panel.onHide();
         panel = null;
+        overlay.animate().cancel();
+        if (fade) overlay.animate().alpha(0f).setDuration(Motion.Time.EXIT).withEndAction(this::clearOverlay);
+        else clearOverlay();
+    }
+
+    private void clearOverlay() {
+        if (panel != null) return;   // outro painel abriu durante a saída
         overlay.removeAllViews();
         overlay.setVisibility(View.GONE);
+        overlay.setAlpha(1f);
+    }
+
+    /** Aviso curto no visual do 308 OS, no lugar do Toast do Android. Aceita qualquer thread. */
+    @Override public void notice(CharSequence text) {
+        runOnUiThread(() -> { if (notices != null && !isDestroyed()) notices.show(text, null); });
     }
 
     /** Tela cheia do mapa: esconde a barra superior e a inferior do Shell (e a margem do conteúdo). */
@@ -721,7 +748,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         br.os308.shell.widget.AaModeGate.Decision d = br.os308.shell.widget.AaModeGate.check(m, reverseConfirmed, emb != null && emb.isSuspended());
         if (!d.allowed) {   // AA-01: nunca silencioso; o modo atual não muda (os controles seguem mostrando o modo real)
             aaBlockReason = d.reason;
-            android.widget.Toast.makeText(this, d.reason, android.widget.Toast.LENGTH_SHORT).show();
+            notice(d.reason);
             if (current instanceof br.os308.shell.screens.AutoScreen) ((br.os308.shell.screens.AutoScreen) current).onAaModeChanged();
             return;
         }
@@ -1117,6 +1144,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         getIntent().removeExtra("screen");
         // C12: Shell no topo de novo e receptor do aviso da NWD no ar (idempotente; recreate registra a instância nova)
         bcResumed = true;
+        br.os308.shell.diagnostics.CrashLog.foreground(true);
         installBcSwitchReceiver();
     }
 
@@ -1139,6 +1167,7 @@ public final class MainActivity extends Activity implements VehicleApi.Listener,
         if (current != null) current.onHide();
         // C12: guarda quando o Shell deixou o primeiro plano (janela de 1500 ms do BcReturnPolicy)
         bcResumed = false;
+        br.os308.shell.diagnostics.CrashLog.foreground(false);
         bcLeftForegroundAtMs = android.os.SystemClock.elapsedRealtime();
     }
 

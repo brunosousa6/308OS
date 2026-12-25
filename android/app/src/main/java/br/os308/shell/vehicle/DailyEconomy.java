@@ -246,7 +246,7 @@ public final class DailyEconomy {
                 day.kmPerL = day.km / day.liters;
             }
             day.coverage = distKm[k] > 0 ? Math.min(1.0, fuelKmSum[k] / distKm[k]) : 0;
-            day.sourceLabel = est[k] && meas[k] ? "Estimado + OEM" : est[k] ? "Estimado" : meas[k] ? "OEM (medido)" : "—";
+            day.sourceLabel = est[k] && meas[k] ? "Estimado + medido" : est[k] ? "Estimado" : meas[k] ? "Medido pelo carro" : "—";
         }
         List<Day> days = new ArrayList<>(all.subList(1, DAYS + 1));
         return new DailyEconomy(Collections.unmodifiableList(days), baseline(real, starts, ledger, p), excluded,

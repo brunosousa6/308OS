@@ -159,26 +159,26 @@ public class AskPanelModelTest {
         assertEquals(AskPanel.Model.Why.GONE, m.why());
     }
 
-    // ------------------------------------------------------------------ movimento (C31/C35: abre e fecha em 160 ms)
+    // ------------------------------------------------------------------ movimento (C31/C35: abre em 240 ms, fecha em 160 ms)
 
-    @Test public void abreEFechaEm160Ms() {
-        assertEquals(160, AskPanel.Model.OPEN_MS);
+    @Test public void abreEm240EFechaEm160Ms() {
+        assertEquals(240, AskPanel.Model.OPEN_MS);
         assertEquals(160, AskPanel.Model.CLOSE_MS);
         AskPanel.Model.Plan open = AskPanel.Model.openPlan(false, false);
         assertTrue(open.animated && open.slide);
-        assertEquals(160L, open.durationMs);
+        assertEquals(240L, open.durationMs);
         AskPanel.Model.Plan close = AskPanel.Model.closePlan(false, false);
         assertTrue(close.animated && !close.slide);
         assertEquals(160L, close.durationMs);
     }
 
-    @Test public void dirigindoSoTransparenciaEm100Ms() {
+    @Test public void dirigindoSoTransparenciaEm120Ms() {
         AskPanel.Model.Plan open = AskPanel.Model.openPlan(true, false);
         assertTrue(open.animated && !open.slide);
-        assertEquals(100L, open.durationMs);
+        assertEquals(120L, open.durationMs);
         AskPanel.Model.Plan close = AskPanel.Model.closePlan(true, false);
         assertTrue(close.animated && !close.slide);
-        assertEquals(100L, close.durationMs);
+        assertEquals(120L, close.durationMs);
     }
 
     @Test public void modoLeveNemAnimaNada() {

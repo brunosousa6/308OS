@@ -20,6 +20,8 @@ public final class DriveMode {
 
     private boolean active;
     private long lowSinceMs = -1;
+    /** A última leitura atual foi exatamente 0: o CAN só avisa mudança, então o silêncio depois do zero é carro parado. */
+    private boolean restedAtZero;
 
     public boolean active() { return active; }
 
@@ -31,6 +33,11 @@ public final class DriveMode {
     public boolean update(int mode, Float speedKmh, boolean live, long nowMs) {
         if (mode == ON) { active = true; lowSinceMs = -1; return true; }
         if (mode == OFF) { active = false; lowSinceMs = -1; return false; }
+        if (live && speedKmh != null && !speedKmh.isNaN()) restedAtZero = speedKmh == 0f;
+        else if (active && restedAtZero && lowSinceMs >= 0) {   // parou e o CAN calou antes dos 4 s (sem OBD): a contagem segue
+            if (nowMs - lowSinceMs >= EXIT_HOLD_MS) { active = false; lowSinceMs = -1; }
+            return active;
+        }
         if (speedKmh == null || !live || speedKmh.isNaN()) return active;   // sem dado confiável: mantém
         float v = speedKmh;
         if (v > ENTER_KMH) { active = true; lowSinceMs = -1; }

@@ -62,7 +62,7 @@ public final class BootOverlay {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(260), ui.dp(3));
         lp.topMargin = ui.dp(22);
         v.addView(bar, lp);
-        final TextView step = ui.text("Iniciando 308 System", 15, p.textDim, false);
+        final TextView step = ui.text("Iniciando", 15, p.textDim, false);
         LinearLayout.LayoutParams lp2 = ui.wrap();
         lp2.topMargin = ui.dp(14);
         v.addView(step, lp2);
@@ -76,7 +76,7 @@ public final class BootOverlay {
         n.animate().alpha(1f).setStartDelay(250).setDuration(500).start();
         bar.setScaleX(0f);
         bar.setPivotX(0);
-        final String[] steps = {"Iniciando 308 System", "308 Vehicle API", "308 Media", "308 Shell"};
+        final String[] steps = {"Iniciando", "Lendo o carro", "Preparando a mídia", "Tudo pronto"};
         ValueAnimator va = ValueAnimator.ofFloat(0f, 1f).setDuration(1300);
         va.addUpdateListener(an -> {
             float f = (float) an.getAnimatedValue();

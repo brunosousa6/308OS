@@ -42,13 +42,12 @@ public class ImmersiveMenu {
         dismissOpen();   // nunca dois menus abertos
         dismiss();
         LinearLayout col = ui.col();
-        col.setBackground(ui.cardBg(ui.p.bg));   // opaco: o popup fica sobre os cartões
+        col.setBackground(ui.sheetBg());   // opaco: o popup fica sobre os cartões
         col.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         for (int i = 0; i < labels.length; i++) {
             final Runnable action = actions[i];
-            TextView item = ui.button(labels[i], false, v -> { dismiss(); action.run(); });
-            item.setMinHeight(ui.dp(56));
-            col.addView(item, ui.margins(ui.matchW(), 0, i == 0 ? 0 : 6, 0, 0));
+            if (i > 0) col.addView(ui.divider(), ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1))), 12, 0, 12, 0));
+            col.addView(ui.menuRow(labels[i], v -> { dismiss(); action.run(); }), ui.matchW());
         }
         final int w = ui.dp(320);
         PopupWindow pw = new PopupWindow(col, w, ViewGroup.LayoutParams.WRAP_CONTENT, false);   // false = não focável
@@ -57,6 +56,9 @@ public class ImmersiveMenu {
         pw.setClippingEnabled(true);
         window = pw;
         open = new java.lang.ref.WeakReference<>(this);
+        pw.setAnimationStyle(0);
+        pw.setElevation(ui.dp(12));
         pw.showAsDropDown(anchor, anchor.getWidth() - w, ui.dp(4), Gravity.START);
+        br.os308.shell.core.Motion.pop(col, w, 0, false);   // nasce do canto do botão que abriu
     }
 }

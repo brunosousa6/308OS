@@ -63,7 +63,7 @@ public final class TripNowPresenter {
     public static String source(TripStats.Current c) {
         switch (c.basis) {
             case ESTIMATED: return "Estimado (OBD)";
-            case MEASURED: return "OEM (medido)";
+            case MEASURED: return "Medido pelo carro";
             case MIXED: return "Estimado (OBD) + OEM";
             default: return "Sem dado de combustível";
         }

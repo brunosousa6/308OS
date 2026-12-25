@@ -63,7 +63,7 @@ public class SinceStartPresenterTest {
         assertTrue(m.estimated);
         assertEquals("agora", m.fresh);
         assertTrue(m.footer, m.footer.startsWith("R$ 7,10/L · informado"));
-        assertTrue("estimativa sem calibração: precisão não validada", m.footer.endsWith("precisão não validada"));
+        assertTrue("estimativa sem calibração: sem calibração", m.footer.endsWith("sem calibração"));
     }
 
     @Test public void l100ConfiguravelEquivaleAoKmPorLitro() {

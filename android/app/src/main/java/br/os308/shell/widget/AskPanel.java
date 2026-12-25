@@ -125,15 +125,12 @@ public final class AskPanel {
         LinearLayout rows = ui.col();
         for (int i = 0; i < labels.size(); i++) {
             final int index = i;
-            TextView row = ui.button(labels.get(i), false, v -> {
+            TextView row = ui.menuRow(labels.get(i), v -> {
                 if (model.confirmDirect()) {
                     closeVisual();
                     onPick.accept(index);
                 }
             });
-            row.setMinHeight(ui.dp(UiTokens.TOUCH_PRIMARY));
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            ui.scaleText(row, UiTokens.FONT_BODY);
             row.setSingleLine(true);
             row.setEllipsize(android.text.TextUtils.TruncateAt.END);
             rows.addView(row, ui.margins(ui.matchW(), 0, i == 0 ? 0 : 6, 0, 0));
@@ -169,22 +166,23 @@ public final class AskPanel {
         layer.setFocusableInTouchMode(true);
         layer.setOnKeyListener((v, code, ev) -> onPanelKey(code, ev));
         scrim = new View(host);
-        scrim.setBackgroundColor(0x66000000);   // mesmo véu do popup de aberturas
+        scrim.setBackgroundColor(0xA6000000);
         scrim.setOnClickListener(v -> {
             if (model.outside()) closeVisual();
         });
         layer.addView(scrim, Ui.fill());
 
         card = ui.col();
-        card.setBackground(ui.cardBg(Palette.opaque(ui.p.bgTop)));   // opaco (como o popup de aberturas)
-        card.setPadding(ui.dp(24), ui.dp(18), ui.dp(24), ui.dp(18));
+        card.setBackground(ui.sheetBg());
+        card.setElevation(ui.dp(16));
+        card.setPadding(ui.dp(28), ui.dp(24), ui.dp(28), ui.dp(22));
         card.setClickable(true);   // o toque não vaza para a tela atrás
         titleView = ui.text("", UiTokens.FONT_TITLE, ui.p.text, true);
         card.addView(titleView, ui.matchW());
         messageView = ui.text("", UiTokens.FONT_BODY, ui.p.text, false);
-        messageView.setMaxLines(3);
+        messageView.setMaxLines(5);
         messageView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        card.addView(messageView, ui.margins(ui.matchW(), 0, 6, 0, 0));
+        card.addView(messageView, ui.margins(ui.matchW(), 0, 8, 0, 0));
 
         buttons = ui.row();
         cancelBtn = ui.button("", false, v -> {
@@ -205,13 +203,13 @@ public final class AskPanel {
                 runConfirm();
             }
         });
-        buttons.addView(confirmSlot, ui.margins(Ui.weight(1), 8, 0, 0, 0));
-        card.addView(buttons, ui.margins(ui.matchW(), 0, 10, 0, 0));
+        buttons.addView(confirmSlot, ui.margins(Ui.weight(1), 12, 0, 0, 0));
+        card.addView(buttons, ui.margins(ui.matchW(), 0, 20, 0, 0));
 
         holdHint = ui.text("", UiTokens.FONT_NOTE, ui.p.text, false);   // textDim não dá 4,5 no Cockpit V2 dia
         card.addView(holdHint, ui.margins(ui.matchW(), 0, 6, 0, 0));
 
-        layer.addView(card, new FrameLayout.LayoutParams(ui.dp(520), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        layer.addView(card, new FrameLayout.LayoutParams(ui.dp(560), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         wireBack(card);
     }
 
@@ -318,16 +316,15 @@ public final class AskPanel {
         if (!p.animated) {
             scrim.setAlpha(1f);
             card.setAlpha(1f);
-            card.setTranslationY(0f);
+            card.setScaleX(1f);
+            card.setScaleY(1f);
             return;
         }
         scrim.animate().cancel();
         card.animate().cancel();
         scrim.setAlpha(0f);
         scrim.animate().alpha(1f).setDuration(p.durationMs).setInterpolator(EASE).start();
-        card.setAlpha(0f);
-        card.setTranslationY(p.slide ? ui.dp(Motion.Time.SLIDE_DP) : 0f);
-        card.animate().alpha(1f).translationY(0f).setDuration(p.durationMs).setInterpolator(EASE).start();
+        Motion.pop(card, ui.dp(280), ui.dp(130), !p.slide);
     }
 
     private void closeVisual() {
@@ -364,7 +361,8 @@ public final class AskPanel {
         card.animate().cancel();
         scrim.setAlpha(1f);
         card.setAlpha(1f);
-        card.setTranslationY(0f);
+        card.setScaleX(1f);
+        card.setScaleY(1f);
         holdBar.animate().cancel();
         holdBar.setPivotX(0f);
         holdBar.setScaleX(0f);

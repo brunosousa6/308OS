@@ -11,7 +11,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.List;
 
@@ -177,7 +176,7 @@ public final class MaintenanceScreen extends Screen {
         MaintenancePlan plan = BoardFeed.get().maintenance();
         long now = System.currentTimeMillis();
         Double odo = BoardFeed.get().model().odometerKm(now);
-        odoTxt.setText(odo == null ? "Hodômetro: indisponível (sem leitura REAL do CAN agora); a parte em km não é calculada, a de datas sim."
+        odoTxt.setText(odo == null ? "Sem leitura do hodômetro agora. Os prazos por data continuam valendo."
                 : "Hodômetro (CAN): " + BoardModel.formatDec(odo, 0) + " km");
         if (plan == null) {
             odoTxt.setText("Plano de manutenção indisponível");
@@ -214,7 +213,7 @@ public final class MaintenanceScreen extends Screen {
         body.addView(ui.text(st.text(), 14, ui.p.text, false), ui.matchW());
         String last = (it.lastKm == null ? "km —" : BoardModel.formatDec(it.lastKm, 0) + " km") + " · " + MaintenancePlan.formatDate(it.lastMs);
         String iv = (it.intervalKm == null ? "—" : it.intervalKm + " km") + " / " + (it.intervalMonths == null ? "—" : it.intervalMonths + " meses")
-                + (it.defaults ? " (padrão do projeto, premissa)" : " (definido por você)");
+                + (it.defaults ? " (sugerido: confira o manual)" : " (definido por você)");
         body.addView(ui.label("Último: " + last + "  ·  Intervalo: " + iv), ui.matchW());
         row.addView(body, ui.margins(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f), 10, 0, 0, 0));   // altura do conteúdo: preencher cortava a última linha
         listBox.addView(row, ui.margins(ui.matchW(), 0, 0, 0, 6));
@@ -317,5 +316,5 @@ public final class MaintenanceScreen extends Screen {
         select(editing);
     }
 
-    private void toast(String m) { Toast.makeText(host, m, Toast.LENGTH_LONG).show(); }
+    private void toast(String m) { host.notice(m); }
 }

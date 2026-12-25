@@ -231,7 +231,7 @@ public class TripCostModelTest {
         assertTrue(all, all.contains("~R$ 6,00"));
         assertTrue(all, all.contains("R$ 6,00/L (definido por você)"));
         assertTrue(all, all.contains("Estimado (OBD)"));
-        assertTrue(all, all.contains("precisão não validada"));
+        assertTrue(all, all.contains("sem calibração"));
         assertTrue(all, all.contains("calib=3"));
         assertTrue(all, all.contains("calibração validada: não"));
         assertFalse(all, all.contains("100%"));

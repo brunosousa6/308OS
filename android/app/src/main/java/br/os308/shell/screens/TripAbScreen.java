@@ -100,7 +100,7 @@ public final class TripAbScreen extends Screen {
             ui.setPrimary(tabB, tripB);
         }
         Ui.setTextIfChanged(source, "Origem: Peugeot original (Raise) · somente leitura"
-                + (r.anyFd() || r.validated() ? " · formato confirmado em campo" : " · EXPERIMENTAL"));
+                + (r.anyFd() || r.validated() ? " · formato confirmado em campo" : ""));
         source.setTextColor(ui.p.textDim);   // "EXPERIMENTAL" é qualificador, não alerta
         for (int i = 0; i < items.length; i++) {
             RaiseTrip.Item item = items[i];

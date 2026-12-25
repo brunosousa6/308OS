@@ -11,7 +11,7 @@ public final class Audio308Texts {
     public static final String CONFIRM_HEARD = "Confirmei no som";
     public static final String UNDO = "Desfazer";
     public static final String PROTECTION = "Proteção e recuperação";
-    public static final String TAB_NATIVE = "Nativo (central)";
+    public static final String TAB_NATIVE = "Central";
     public static final String TAB_DSP = "DSP digital";
 
     /** Ações da tela principal (não abrem nenhum app da NWD). */
@@ -25,14 +25,14 @@ public final class Audio308Texts {
             + "Todo ajuste de som é feito aqui, no 308 Audio.";
 
     public static final String HEAVY_NOTE = "indisponível nesta rota (sem prova de efeito).";
-    public static final String HEAVY_SEAL_NOTE = "efeito sem teste: a central aceita o valor, mas ninguém mediu se muda o som.";
+    public static final String HEAVY_SEAL_NOTE = "em teste: a central aceita o valor, mas o efeito no som ainda não foi medido.";
     public static final String LOUDNESS_CONFIRM = "Loudness muda o som e a central pode não guardar o ajuste. Baixe o volume e toque de novo para confirmar.";
     public static final String DSP_NOTE = "HPF 90 Hz acompanha o realce de graves: sem subwoofer, não eleva 20-50 Hz.";
     /** AU04: o toque em "Confirmei no som" é autoatesto do usuário, nunca prova física de cada controle. */
     public static final String HEARD_LABEL = "marcado pelo usuário (não é prova física)";
     /** AU05: DSP fora do caminho do áudio (bypass) guarda a configuração, mas não muda o som. */
     public static final String DSP_BYPASS_NOTE = "DSP configurado, sem efeito (bypass).";
-    public static final String NATIVE_NOTE = "Nativo único (todas as fontes). Médios: não ofertado.";
+    public static final String NATIVE_NOTE = "Vale para todas as fontes.";
     public static final String VOLUME_NOTE = "Volume: pelo volante/central (o 308 OS não escreve o volume).";
 
     private Audio308Texts() { }

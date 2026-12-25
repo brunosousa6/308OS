@@ -320,17 +320,7 @@ public final class HomeScreen extends Screen {
         watchAlertSub();   // UX-09: mesma proteção da 2ª linha no painel de aberturas do palco (base 14 sp)
         lightsChip = v3.stage.lightsChip;
         lightsTone = null;   // chip novo: reaplica o fundo na 1ª atualização
-        // C15: atalho Registrar falha no painel de alertas do palco (o lugar reservado do layout Clássico, sem redesenhar a Home)
         android.view.ViewGroup stagePanel = (android.view.ViewGroup) v3.stage.lightsChip.getParent();
-        TextView failure = br.os308.shell.screens.diag.BlackBoxScreen.failureChip(host, ui);
-        failure.setText("Anotar\nfalha");   // ação com nome (só o "⚠" parecia alerta ativo); a descrição "Registrar falha" continua
-        failure.setSingleLine(false);
-        ui.scaleText(failure, UiTokens.DRIVE_FONT_NOTE);
-        failure.setMinHeight(ui.dp(UiTokens.DRIVE_TOUCH));
-        failure.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
-        failure.setMinWidth(ui.dp(UiTokens.DRIVE_TOUCH));
-        stagePanel.setPadding(ui.dp(12), ui.dp(8), ui.dp(8), ui.dp(8));   // devolve ao título das portas a largura que o rótulo ocupa
-        stagePanel.addView(failure, ui.margins(ui.wrap(), 8, 0, 0, 0));
         // UX-05: chip discreto de falha OBD/Bluetooth ao lado dos avisos existentes; toque abre Conexões
         stagePanel.addView(alertChip = alertChipView(), ui.margins(ui.wrap(), 8, 0, 0, 0));
         // C24 item 2: chip do diário (manutenção) ao lado dos avisos; toque abre Manutenção

@@ -53,7 +53,7 @@ public final class CockpitVehicleStage extends LinearLayout {
         setOrientation(VERTICAL);
         Palette p = ui.p;
 
-        greet = ui.text(th.text("home_title"), 17, p.textDim, true);
+        greet = ui.text(th.text("home_title"), 22, p.text, true);
         greet.setSingleLine(true);
         greet.setGravity(Gravity.CENTER);
         greet.setMinHeight(ui.dp(48));   // alvo de toque >= 48 dp: abre Perfis
@@ -264,10 +264,13 @@ public final class CockpitVehicleStage extends LinearLayout {
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             if (w <= 0 || h <= 0) return;
             cx = w / 2f;
-            cy = h * 0.48f;
-            r = Math.min(w * 0.62f, h * 0.78f);
+            cy = h * 0.5f;
+            r = w * 0.5f;   // elipse que morre exatamente na borda: o disco maior era cortado e virava um retângulo atrás do carro
             int c0 = (color & 0x00FFFFFF) | (ambientAlpha << 24);
             ambientPaint.setShader(new RadialGradient(cx, cy, r, c0, color & 0x00FFFFFF, Shader.TileMode.CLAMP));
+            Matrix e = new Matrix();
+            e.setScale(1f, h / (float) w, cx, cy);
+            ambientPaint.getShader().setLocalMatrix(e);
             // piso: elipse achatada na base da foto (foto ~96% da largura, proporção ~1,54; base a ~0,86 da meia altura da foto)
             float photoH = Math.min(w * 0.96f / 1.54f, h * 0.96f);
             float fy = h * 0.5f + photoH * 0.43f, rx = w * 0.46f, ry = rx * 0.17f;
@@ -282,7 +285,7 @@ public final class CockpitVehicleStage extends LinearLayout {
         @Override
         protected void onDraw(Canvas c) {
             if (r <= 0f) return;
-            c.drawCircle(cx, cy, r, ambientPaint);
+            c.drawRect(0, 0, getWidth(), getHeight(), ambientPaint);
             c.drawOval(floor, floorPaint);
         }
     }

@@ -44,7 +44,7 @@ public final class CalibrationPanel {
     public View build() {
         LinearLayout root = ui.col();
         root.addView(ui.section("Calibração do consumo"));
-        root.addView(ui.label("Fonte: OEM Trip A (referência do painel, não medição)"), ui.margins(ui.matchW(), 0, 6, 0, 4));
+        root.addView(ui.label("Compara o consumo do 308 OS com a Trip A do painel"), ui.margins(ui.matchW(), 0, 6, 0, 4));
         kmLine = line(root);
         l100Line = line(root);
         litersLine = line(root);
@@ -179,7 +179,7 @@ public final class CalibrationPanel {
 
         /** Por que uma linha está "—". */
         public enum Motivo {
-            SEM_QUADRO("sem quadro da Trip A"), VENCIDO("quadro vencido"), JANELA_CURTA("janela curta"), OBD_DESLIGADO("OBD desligado");
+            SEM_QUADRO("sem leitura da Trip A"), VENCIDO("leitura antiga"), JANELA_CURTA("janela curta"), OBD_DESLIGADO("OBD desligado");
             private final String texto;
             Motivo(String texto) { this.texto = texto; }
             /** Frase exibida na linha do painel. */
@@ -243,16 +243,16 @@ public final class CalibrationPanel {
         }
 
         /** Por que o km está "—" (null = tem km). */
-        public String motivoKm() { return km != null ? null : motivo != null ? motivo.texto() : "quadro sem km válido"; }
+        public String motivoKm() { return km != null ? null : motivo != null ? motivo.texto() : "leitura sem km válido"; }
 
         /** Por que o consumo está "—" (null = tem consumo). */
-        public String motivoL100() { return l100 != null ? null : motivo != null ? motivo.texto() : "quadro sem consumo válido"; }
+        public String motivoL100() { return l100 != null ? null : motivo != null ? motivo.texto() : "leitura sem consumo válido"; }
 
         public String linhaKm() { return "Km válidos: " + (km != null ? f1(km) : "— · " + motivoKm()); }
 
-        public String linhaL100() { return "L/100 OEM: " + (l100 != null ? f1(l100) : "— · " + motivoL100()); }
+        public String linhaL100() { return "L/100 km do painel: " + (l100 != null ? f1(l100) : "— · " + motivoL100()); }
 
-        public String linhaLitros() { return "Litros OEM: " + (litrosOem != null ? f1(litrosOem) : "— · " + (km == null ? motivoKm() : motivoL100())); }
+        public String linhaLitros() { return "Litros do painel: " + (litrosOem != null ? f1(litrosOem) : "— · " + (km == null ? motivoKm() : motivoL100())); }
 
         public String linhaJanela() {
             if (km == null) return "Janela atual: — · " + motivoKm();
@@ -264,8 +264,8 @@ public final class CalibrationPanel {
 
         public String linhaBase() {
             return motivoBase == null
-                    ? "Litros SpeedDensity base: acumulando ao vivo (OBD)"
-                    : "Litros SpeedDensity base: — · OBD desligado (sem estimativa ao vivo agora)";
+                    ? "Litros estimados: acumulando ao vivo (OBD)"
+                    : "Litros estimados: — · OBD desligado (sem estimativa ao vivo agora)";
         }
 
         public String linhaFator() {

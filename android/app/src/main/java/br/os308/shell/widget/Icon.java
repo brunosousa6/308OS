@@ -11,7 +11,8 @@ import android.graphics.drawable.Drawable;
 /** Ícones geométricos próprios do 308 OS, desenhados em código (sem assets, escalam em qualquer dpi). */
 public final class Icon extends Drawable {
     public enum Kind { HOME, CAR, NAV, MUSIC, APPS, AUTO, SETTINGS, SPLIT, EQ, DIAG, BELL, QUICK, PLAY, PAUSE, NEXT, PREV, WIFI, BT, MOON, SUN, GAUGE, PROJECTION,
-        ENGINE, TYRE, BRAKE, FAN, CHIP, WHEEL, BATTERY, TIMER, PARK, FUEL, ROUTE, RADAR, BOX, WRENCH, DOOR, CHART }
+        ENGINE, TYRE, BRAKE, FAN, CHIP, WHEEL, BATTERY, TIMER, PARK, FUEL, ROUTE, RADAR, BOX, WRENCH, DOOR, CHART,
+        DOWN, VOLUME, BRIGHTNESS, PHONE, RADIO, ALERT, CHECK, TRASH, USER }
 
     private final Kind kind;
     private final Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -150,6 +151,27 @@ public final class Icon extends Drawable {
                 c.drawLine(5, 19, 13.5f, 10.5f, s); r.set(11.5f, 3.5f, 20.5f, 12.5f); c.drawArc(r, 0, 270, false, s); break;
             case CHART:
                 c.drawLine(4, 4, 4, 20, s); c.drawLine(4, 20, 20.5f, 20, s); p.moveTo(7.5f, 15.5f); p.lineTo(11, 11); p.lineTo(14.5f, 13.5f); p.lineTo(20, 6.5f); c.drawPath(p, s); break;
+            case DOWN:
+                p.moveTo(5, 8.5f); p.lineTo(12, 15.5f); p.lineTo(19, 8.5f); c.drawPath(p, s); c.drawLine(5, 20, 19, 20, s); break;
+            case VOLUME:
+                p.moveTo(3.5f, 9.5f); p.lineTo(7, 9.5f); p.lineTo(12, 5); p.lineTo(12, 19); p.lineTo(7, 14.5f); p.lineTo(3.5f, 14.5f); p.close(); c.drawPath(p, s);
+                r.set(11, 8, 18, 16); c.drawArc(r, -50, 100, false, s); r.set(10, 4.5f, 22, 19.5f); c.drawArc(r, -45, 90, false, s); break;
+            case BRIGHTNESS:
+                c.drawCircle(12, 12, 4.2f, s);
+                for (int i = 0; i < 8; i++) { c.save(); c.rotate(45 * i, 12, 12); c.drawLine(12, 2.5f, 12, 4.8f, s); c.restore(); }
+                break;
+            case PHONE:
+                r.set(6.5f, 2.5f, 17.5f, 21.5f); c.drawRoundRect(r, 2.5f, 2.5f, s); c.drawLine(10.5f, 18.2f, 13.5f, 18.2f, s); break;
+            case RADIO:
+                r.set(3, 8.5f, 21, 20); c.drawRoundRect(r, 2.5f, 2.5f, s); c.drawLine(7, 8.5f, 17.5f, 3.5f, s); c.drawCircle(8.2f, 14.2f, 2.4f, s); c.drawLine(14, 12.5f, 18, 12.5f, s); c.drawLine(14, 16, 18, 16, s); break;
+            case ALERT:
+                p.moveTo(12, 3.8f); p.lineTo(21.3f, 20); p.lineTo(2.7f, 20); p.close(); c.drawPath(p, s); c.drawLine(12, 10, 12, 14.3f, s); c.drawCircle(12, 17.2f, 0.5f, f); break;
+            case CHECK:
+                p.moveTo(4.5f, 12.5f); p.lineTo(10, 18); p.lineTo(20, 7); c.drawPath(p, s); break;
+            case TRASH:
+                c.drawLine(4, 6.5f, 20, 6.5f, s); c.drawLine(9, 3.5f, 15, 3.5f, s); p.moveTo(6, 6.5f); p.lineTo(7, 20.5f); p.lineTo(17, 20.5f); p.lineTo(18, 6.5f); c.drawPath(p, s); c.drawLine(10, 10.5f, 10, 16.5f, s); c.drawLine(14, 10.5f, 14, 16.5f, s); break;
+            case USER:
+                c.drawCircle(12, 8, 4, s); r.set(4.5f, 14, 19.5f, 28); c.drawArc(r, 180, 180, false, s); break;
             case DOOR:
                 p.moveTo(5, 21); p.lineTo(5, 11); p.lineTo(11, 3.5f); p.lineTo(19, 3.5f); p.lineTo(19, 21); p.close(); c.drawPath(p, s);
                 c.drawLine(5, 12, 19, 12, s); c.drawLine(14, 15.5f, 16.5f, 15.5f, s); break;

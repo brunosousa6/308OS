@@ -200,10 +200,9 @@ public final class AaHomeCard {
         prevBtn = iconButton(new Icon(Icon.Kind.PREV, ui.p.text), "Anterior", KeyEvent.KEYCODE_MEDIA_PREVIOUS, false);
         playBtn = iconButton(iconPlay, "Tocar ou pausar", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true);
         nextBtn = iconButton(new Icon(Icon.Kind.NEXT, ui.p.text), "Próxima", KeyEvent.KEYCODE_MEDIA_NEXT, false);
-        ctl.addView(prevBtn, new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)));
-        ctl.addView(playBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(56), ui.dp(48)), 6, 0, 0, 0));
-        ctl.addView(nextBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)), 6, 0, 0, 0));
-        ctl.addView(new View(ui.ctx()), Ui.weight(1));
+        ctl.addView(prevBtn, new LinearLayout.LayoutParams(0, ui.dp(52), 1f));
+        ctl.addView(playBtn, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1.3f), 8, 0, 0, 0));
+        ctl.addView(nextBtn, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(52), 1f), 8, 0, 0, 0));
         splitBtn = glyphButton(new Icon(Icon.Kind.SPLIT, ui.p.textDim), "Tela dividida", v -> actions.split());
         expandBtn = glyphButton(new Corners(ui.p.textDim, ui.dp(2)), "Abrir projeção", v -> actions.open());
         ctl.addView(splitBtn, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
@@ -613,7 +612,7 @@ public final class AaHomeCard {
         b.setImageDrawable(d);
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         b.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        b.setBackground(primary ? ui.primaryBg(Math.max(8, ui.p.radiusDp - 4)) : ui.cardBg(ui.p.surface2));
+        b.setBackground(primary ? ui.primaryBg(Math.max(8, ui.p.radiusDp - 4)) : ui.tonalBg(Math.max(8, ui.p.radiusDp - 4)));
         b.setContentDescription(desc);
         b.setClickable(true);
         b.setFocusable(true);

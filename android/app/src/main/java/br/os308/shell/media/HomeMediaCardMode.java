@@ -63,7 +63,7 @@ public final class HomeMediaCardMode {
     public static String sourceName(Mode mode, String sessionLabel) {
         if (mode == null) return "Android Auto";
         switch (mode) {
-            case RADIO: return "Rádio NWD";
+            case RADIO: return "Rádio";
             case BLUETOOTH: return "Bluetooth";
             case SESSION: return sessionLabel == null || sessionLabel.isEmpty() ? "Player" : sessionLabel;
             default: return "Android Auto";

@@ -1,11 +1,8 @@
 package br.os308.shell.screens;
 
-import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -170,7 +167,7 @@ public final class HistoryScreen extends Screen {
 
     // ---- apagar histórico (C29): marcar linhas e purgar por marcadas/data/mês/tudo, com desfazer de 30 s
     /** Segurar 1,5 s confirma; "Desfazer" fica por 30 s; a cópia de segurança espera até 8 s. */
-    private static final long HOLD_MS = 1500, UNDO_MS = 30_000, BACKUP_TIMEOUT_MS = 8000;
+    private static final long UNDO_MS = 30_000, BACKUP_TIMEOUT_MS = 8000;
     private boolean selMode;
     private final LinkedHashSet<String> marked = new LinkedHashSet<>();
     private volatile boolean lastMoving;   // carro em movimento no último snapshot: a purga só dispara parado
@@ -563,7 +560,14 @@ public final class HistoryScreen extends Screen {
     }
 
     @Override
+    public void onHide() {
+        shown = false;
+        if (askPanel != null) askPanel.dismiss();
+    }
+
+    @Override
     public void onShow() {
+        shown = true;
         String route = pendingRoute;
         pendingRoute = null;
         boolean toCurrent = wantCurrent;
@@ -939,12 +943,12 @@ public final class HistoryScreen extends Screen {
         if (t.cost() != null && t.distKm >= TripStats.IDLE_ONLY_KM)
             x.append("R$/km ").append(TripCostModel.brlPerKm(Double.valueOf(t.cost() / t.distKm), TripCostModel.estimatedCost(t))).append(" · ");
         x.append("Confiança do consumo: ").append(TripCostModel.confidenceLabel(TripStats.confidence(t, ledger)));
-        if (t.hasFuel() && !TripStats.isCalibrated(t, ledger)) x.append(" · precisão não validada");
+        if (t.hasFuel() && !TripStats.isCalibrated(t, ledger)) x.append(" · sem calibração");
         if (t.priceChanges > 0) x.append(" · preço mudou ").append(t.priceChanges).append("x na viagem");
         x.append("\nParâmetros: ").append(t.fuelParams == null || t.fuelParams.isEmpty() ? "não registrados (viagem anterior ao CALC 4)" : t.fuelParams)
                 .append(t.fuelMethod == null || t.fuelMethod.isEmpty() ? "" : " · método " + t.fuelMethod);
         if (t.raiseL > 0 && t.raiseKm >= MyTrip.MIN_FUEL_KM) {
-            x.append("\nComparação OEM").append(t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")").append(": medido pelo computador original ")
+            x.append("\nComputador original").append(t.raiseTrip.isEmpty() ? "" : " (Trip " + t.raiseTrip + ")").append(": medido pelo computador original ")
                     .append(TripCostModel.kmPerL(Double.valueOf(t.raiseKm / t.raiseL))).append(" km/L em ")
                     .append(TripCostModel.km(Double.valueOf(t.raiseKm))).append(" km (quantizado; só leitura)");
         }
@@ -955,13 +959,9 @@ public final class HistoryScreen extends Screen {
     private void confirmDelete() {
         final String id = detailId;
         if (id == null) return;
-        new AlertDialog.Builder(host)
-                .setTitle("Excluir viagem?")
-                .setMessage("A viagem e seus trechos serão apagados deste aparelho. Isso não pode ser desfeito. "
-                        + "A viagem em andamento nunca é apagada.")
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Excluir", (d, w) -> deleteTrip(id))
-                .show();
+        ask().ask("Excluir viagem?", "A viagem e seus trechos serão apagados deste aparelho. Isso não pode ser desfeito. "
+                        + "A viagem em andamento nunca é apagada.",
+                "Excluir", "Cancelar", null, false, () -> deleteTrip(id));
     }
 
     private void deleteTrip(final String id) {
@@ -1048,22 +1048,19 @@ public final class HistoryScreen extends Screen {
 
     private void showMonthPicker(final List<TripSummaries.Bucket> bs) {
         if (bs.isEmpty()) { setHistMsg("Nada para apagar.", false); return; }
+        if (!shown) return;   // a lista veio do banco: a tela pode já ter saído
         final String[] items = new String[bs.size()];
         for (int i = 0; i < bs.size(); i++) {
             TripSummaries.Bucket b = bs.get(i);
             items[i] = TripSummaries.label(b.startMs, TripSummaries.Period.MONTH, TimeZone.getDefault()) + " · " + b.trips
                     + (b.trips == 1 ? " viagem" : " viagens") + " · " + BoardModel.formatDec(b.km, 1) + " km";
         }
-        new AlertDialog.Builder(host).setTitle("Apagar um mês")
-                .setSingleChoiceItems(items, -1, (d, w) -> {
-                    d.dismiss();
+        ask().choose("Apagar um mês", "Escolha o mês. A confirmação vem em seguida.", java.util.Arrays.asList(items), w -> {
                     TripPurge.Spec s = new TripPurge.Spec();
                     s.mode = TripPurge.Spec.MONTH;
                     s.monthStartMs = bs.get(w).startMs;
                     confirmPlan(s);
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
+                });
     }
 
     /** Calcula o plano no fundo (lista fresca + viagem em andamento) e abre a confirmação só com o plano pronto. */
@@ -1084,67 +1081,25 @@ public final class HistoryScreen extends Screen {
         });
     }
 
-    /** Confirmação: totais do plano + aviso fixo + cópias opcionais + botão que exige 1,5 s de toque, só com o carro parado. */
-    private void showPurgeDialog(final TripPurge.Plan plan) {
-        LinearLayout body = ui.col();
-        body.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8));
-        TextView tot = ui.text(plan.trips + " viagem(ns) · " + BoardModel.formatDec(plan.km, 1) + " km · "
-                + BoardModel.formatDec(plan.liters, 1) + " L serão apagadas.", 16, ui.p.text, true);
-        tot.setMaxLines(2);
-        body.addView(tot, ui.matchW());
-        TextView keep = ui.text("Abastecimentos, calibração e manutenção ficam. A viagem em andamento nunca é apagada.", 14, ui.p.textDim, false);
-        keep.setMaxLines(2);
-        body.addView(keep, ui.margins(ui.matchW(), 6, 0, 0, 6));
-        final CheckBox delCopies = new CheckBox(ui.ctx());
-        delCopies.setText("Apagar também as cópias de segurança de viagens (todas, inclusive a feita agora)");
-        ui.scaleText(delCopies, 14);
-        delCopies.setTextColor(ui.p.text);
-        body.addView(delCopies, ui.matchW());
-        final TextView feedback = ui.label("Confirme segurando o botão por 1,5 s.");
-        ui.scaleText(feedback, 14);
-        feedback.setMaxLines(2);
-        body.addView(feedback, ui.margins(ui.matchW(), 4, 0, 0, 6));
-        final TextView confirm = ui.button("Segure 1,5 s para apagar", false, null);
-        body.addView(confirm, ui.matchW());
-        final AlertDialog dlg = new AlertDialog.Builder(host).setTitle("Apagar histórico?")
-                .setView(body).setNegativeButton("Cancelar", null).create();
-        final boolean[] pressed = {false};
-        final Runnable fire = () -> {
-            if (!pressed[0]) return;   // o dedo já saiu antes dos 1,5 s: o cancelamento já avisou
-            if (!dlg.isShowing()) return;   // diálogo fechado (ex.: "Cancelar" com um segundo dedo): nada é apagado
-            pressed[0] = false;   // o postDelayed que disparou o fire já se consumiu: nada a remover aqui
-            if (lastMoving) {   // o carro pode ter começado a andar com o diálogo aberto: NÃO apaga
-                feedback.setTextColor(ui.p.warn);
-                Ui.setTextIfChanged(feedback, "Só com o carro parado.");
-                return;
-            }
-            dlg.dismiss();
-            runPurge(plan, delCopies.isChecked());
-        };
-        confirm.setOnTouchListener((v, ev) -> {
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    pressed[0] = true;
-                    v.removeCallbacks(fire);
-                    v.postDelayed(fire, HOLD_MS);
-                    return true;
-                case MotionEvent.ACTION_MOVE:   // dedo arrastado para fora do botão = cancela
-                    if (pressed[0] && (ev.getX() < 0 || ev.getX() > v.getWidth() || ev.getY() < 0 || ev.getY() > v.getHeight())) cancelHold(v, pressed, feedback, fire);
-                    return true;
-                default:   // ACTION_UP e ACTION_CANCEL antes de 1,5 s = cancela
-                    if (pressed[0]) cancelHold(v, pressed, feedback, fire);
-                    return true;
-            }
-        });
-        dlg.show();
+    private br.os308.shell.widget.AskPanel askPanel;
+    private boolean shown;
+
+    private br.os308.shell.widget.AskPanel ask() {
+        if (askPanel == null) askPanel = new br.os308.shell.widget.AskPanel(host, ui);
+        return askPanel;
     }
 
-    /** Solta antes de 1,5 s: cancela o disparo pendente e avisa no próprio diálogo (nada é apagado). */
-    private void cancelHold(View btn, boolean[] pressed, TextView feedback, Runnable fire) {
-        pressed[0] = false;
-        btn.removeCallbacks(fire);
-        feedback.setTextColor(ui.p.warn);
-        Ui.setTextIfChanged(feedback, "Solte antes de 1,5 s cancela.");
+    /** Confirmação: totais do plano + aviso fixo + cópias opcionais + botão que exige segurar, só com o carro parado. */
+    private void showPurgeDialog(final TripPurge.Plan plan) {
+        if (!shown) return;   // o plano veio do banco: a tela pode já ter saído
+        final Ui.ToggleRow[] copies = new Ui.ToggleRow[1];
+        copies[0] = ui.toggleRow("Apagar também as cópias de segurança", "Todas, inclusive a feita agora", false, v -> copies[0].set(!copies[0].on()));
+        ask().ask("Apagar histórico?", plan.trips + (plan.trips == 1 ? " viagem · " : " viagens · ") + BoardModel.formatDec(plan.km, 1) + " km · "
+                + BoardModel.formatDec(plan.liters, 1) + " L.\nAbastecimentos, calibração e manutenção ficam. A viagem em andamento nunca é apagada.",
+                "Apagar", "Cancelar", copies[0].view, true, () -> {
+                    if (lastMoving) host.notice("Só com o carro parado.");   // pode ter começado a andar com o painel aberto: NÃO apaga
+                    else runPurge(plan, copies[0].on());
+                });
     }
 
     /**

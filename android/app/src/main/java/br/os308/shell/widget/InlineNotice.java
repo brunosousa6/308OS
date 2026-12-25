@@ -20,7 +20,7 @@ import br.os308.shell.core.Ui;
  */
 public final class InlineNotice extends TextView {
     /** Quanto tempo o aviso fica visível: o mesmo tempo do Toast curto do Android. */
-    private static final long VISIBLE_MS = 2000;
+    private static final long VISIBLE_MS = 2600;
 
     private final Ui ui;
     private final Runnable hide = new Runnable() {
@@ -38,13 +38,15 @@ public final class InlineNotice extends TextView {
         super(c);
         this.ui = ui;
         setTextColor(ui.p.text);
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15 * ui.p.fontScale);
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17 * ui.p.fontScale);
         setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setIncludeFontPadding(false);
-        setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
+        setPadding(ui.dp(22), ui.dp(14), ui.dp(22), ui.dp(14));
         setGravity(Gravity.CENTER);
-        setMaxLines(1);
-        setBackground(ui.cardBg(ui.p.surface));
+        setMaxLines(3);
+        setMaxWidth(ui.dp(640));
+        setBackground(ui.sheetBg());
+        setElevation(ui.dp(20));   // acima de painel e popup
         setVisibility(View.GONE);
         root.addView(this, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
@@ -62,7 +64,7 @@ public final class InlineNotice extends TextView {
         setVisibility(View.VISIBLE);
         Motion.enter(this, 0, 0);   // dir 0: entrada só com transparência, pelo plano do modo
         place(anchor);
-        postDelayed(hide, VISIBLE_MS);
+        postDelayed(hide, VISIBLE_MS + 30L * Math.max(0, text.length() - 40));   // texto longo fica mais tempo
     }
 
     /** Posiciona o aviso na raiz, perto da âncora, sem vazar das bordas. */
@@ -70,7 +72,7 @@ public final class InlineNotice extends TextView {
         ViewGroup root = (ViewGroup) getParent();
         if (root == null || root.getWidth() == 0 || root.getHeight() == 0) return;   // ainda sem layout: mantém onde está
         int pad = ui.dp(10);
-        measure(View.MeasureSpec.makeMeasureSpec(root.getWidth() - 2 * pad, View.MeasureSpec.AT_MOST),
+        measure(View.MeasureSpec.makeMeasureSpec(Math.min(ui.dp(640), root.getWidth() - 2 * pad), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.UNSPECIFIED);
         int w = Math.max(getMeasuredWidth(), 1);
         int h = Math.max(getMeasuredHeight(), 1);

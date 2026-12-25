@@ -6,7 +6,7 @@
 ## Cenários e respostas (falha → nível; **a escala R0–R4 é definida UMA vez em `RECOVERY_CHECKLIST.md`**)
 | Falha | Exemplo | Nível e recuperação | Status |
 |---|---|---|---|
-| Nível R1 — app | 308 OS trava como HOME | `adb uninstall br.os308.shell` ou escolher outro HOME; modo seguro | ✅ disponível |
+| Nível R1 — app | 308 OS trava como HOME | reinstalar o APK anterior com `adb install -r -d`, ou escolher outro HOME; modo seguro. `adb uninstall` só em último caso: **apaga viagens, abastecimentos e ajustes** | ✅ disponível |
 | Nível R2 — /system alterado, boot ok | arquivo de sistema alterado | restaurar a imagem `system` do backup pelo recovery; restaurar arquivo por ADB root exige remount rw | ⛔ remount proibido nesta fase; recovery não verificado |
 | Nível R2 — boot quebrado, recovery ok | boot.img inválido | recovery NWD (`ro.recovery.mode=mcu`?) + pacote oficial | ⚪ não verificado |
 | Nível R3 — sem boot | bootloader/boot corrompidos | **FEL** (BootROM Allwinner, USB `1f3a:efe8` — recurso da família, provável) + PhoenixSuit/sunxi-fel com imagem compatível ou backup | ⚪ não verificado: FEL depende de acesso a **USB OTG e da placa**; porta OTG **ainda não identificada** nesta central (cabo A–A falhou) |
@@ -15,7 +15,7 @@
 ## O que precisa existir antes da fase 6 (ROM)
 1. Backup B0–B3 verificado em duas cópias (BACKUP_PLAN.md).
 2. Caminho físico para o FEL identificado: botão, ponto de teste ou boot por SD, com `sunxi-fel ver` respondendo.
-3. Ensaio de restauração **em bancada**, de preferência numa segunda unidade K2001 idêntica ou em placa de mesmo SoC (BPI-M2U), antes de tocar na central do carro.
+3. ~~Ensaio de restauração em bancada~~: retirado por decisão do Bruno em 25/12/2026. O pacote `3_RESTAURAR_original.zip` existe e **nunca foi ensaiado**; não é mais portão da ROM.
 4. Imagem IMAGEWTY de recuperação montada a partir do backup próprio e validada pelo toolkit (`fw identify`, `recovery`).
 5. Este documento atualizado com o procedimento passo a passo **testado**.
 

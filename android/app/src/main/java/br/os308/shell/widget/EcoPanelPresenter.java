@@ -102,7 +102,7 @@ public final class EcoPanelPresenter {
         String sim = simulated ? "SIMULADO · " : "";
         if (r == null) return new Model(Shape.WAITING, Tone.NEUTRAL, "AGUARDANDO VIAGEM", NONE, "Aguardando dados da viagem", sim + "sem comparação",
                 "Aguardando dados da viagem", 0);
-        String base = "base: 7 dias completos (" + r.refDays + (r.refDays == 1 ? " dia)" : " dias)");
+        String base = r.refDays == 0 ? "compara com seus últimos 7 dias" : "base: 7 dias completos (" + r.refDays + (r.refDays == 1 ? " dia)" : " dias)");
         switch (r.state) {
             case SEM_HISTORICO:
                 // mundos diferentes (real x simulado): não é "formando a média", é "sem comparação"
