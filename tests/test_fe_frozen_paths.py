@@ -34,7 +34,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-24 (auditoria da vc120): DriveMode bloqueia Manutenção e Perfis; BoardFeed não alimenta a lista antiga
 # depois da migração; SqliteTripRepository encerra o aviso de falha quando a escrita volta (7857f6f).
 # movida em 2026-12-24: só um comentário em SqliteTripRepository (2d552cc).
-BASE = "2d552cc"
+# movida em 2026-12-25 (limites da auditoria): DriveMode bloqueia Calibração; comentário em SqliteTripRepository (5c9d272).
+BASE = "5c9d272"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
