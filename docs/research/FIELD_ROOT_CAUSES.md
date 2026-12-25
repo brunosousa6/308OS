@@ -49,6 +49,10 @@ Cronologia do log: os horários são do próprio logcat (`MM-DD HH:MM:SS`).
 - Chave em Ajustes "Pausar OBD durante chamadas" (padrão ligada, pref `obd_pause_on_call`). Logs `308os.obd`: "chamada ativa: OBD liberado" / "chamada encerrada: reabrindo em 10 s".
 - Risco residual: o ATZ de um reinit já em curso quando a chamada começa termina antes de a liberação ocorrer (poucos segundos); `key_bt_state` precisa refletir a chamada antes do HFP conectar (a confirmar em campo: ver se o crash some).
 
+**Atualização 2026-12-25**
+- A chave estava desligada na central (`obd_pause_on_call=false`, prefs de 10/12, 22/12 e 23/12), então a mitigação não agia. Em 14/12 houve duas quedas na mesma chamada: 127 ms depois de `key_bt_state=5`, e 4 s depois de o OBD reconectar com a chamada em curso (`session_20261214_vc49/logcat_fim.txt`).
+- A chave foi removida: a pausa vale sempre para OBD Bluetooth. Eficácia ainda não verificada em campo.
+
 **Experimento de campo**
 - Com o OBD conectado, fazer 5 ligações (recebida e originada) e contar `Fatal signal 11` em `logcat` por `spp_socket_thre`.
 - Repetir com o OBD desconectado (mesmas 5 ligações): se zero crashes, a combinação é confirmada.

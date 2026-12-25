@@ -1,5 +1,6 @@
 ## 2026-12-24 — vc120 pronta, NÃO instalada (LER PRIMEIRO)
-- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_2a3af69df6d3.apk`, mesma assinatura.
+- Na central segue a vc119 TESTE, que **fecha ao abrir Viagens pelo Início**. A vc120 corrige: `backups/apk/120_launcher_TESTE_0c61180286a2.apk`, mesma assinatura.
+- **Teste de chamada (prioridade), com logcat gravando:** (1) receber uma ligação e fazer outra, 1 min cada, com o OBD conectado e o Android Auto desconectado; (2) repetir com o Android Auto por USB. Esperado: `chamada ativa: OBD liberado`, nenhum `Fatal signal 11` em `spp_socket_thre`, a outra pessoa ouve, OBD volta 10 s depois. Se o microfone falhar sem queda, a causa é outra: olhar ganho do microfone na NWD e o microfone do Android Auto.
 - Próxima visita: `docs/RUNBOOK_CENTRAL.md`; guardar backup antes, instalar parado, abrir Viagens pelo cartão, olhar as telas novas a 70 cm e medir a fluidez.
 - Kit: K09, K10, K11, K14, K15 e K16 só com simulador. As peças ainda não existem. Lista em `NEXT_CONNECTION.md`; decisões no ADR-030.
 - Limites conhecidos: sem as aberturas da NWD, a porta do kit fica em "comparando"; se a NWD não publicar ACC=0 ao desligar, `KIT_STALE` pode disparar a cada desligamento.

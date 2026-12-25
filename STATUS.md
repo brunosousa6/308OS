@@ -33,7 +33,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-24 |
 | Testes Android JVM | 3230 ✅ eval (2026-12-25, vc120 final) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
-| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `49abce890059` e TESTE `2a3af69df6d3`, não instaladas |
+| APK | eval debug 123 KB · minSdk 25 · **vc120** NORMAL `d1e51e1b5239` e TESTE `0c61180286a2`, não instaladas |
 | Código | ~6 800 linhas (Python, PowerShell, Java) · 177 arquivos versionados |
 | Grafo do projeto (Graphify) | 961 nós · 2 335 arestas · 62 comunidades |
 | Disco C: | **22 GB livres (96%)** · medido 2026-12-12 · piso de trabalho pesado: 15 GB |
@@ -93,6 +93,11 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-25 · Chamadas caindo e microfone mudo (relato do Bruno)
+- **Confirmado (logs):** `obd_pause_on_call=false` na central desde pelo menos 10/12. Em 14/12, 18:13:22, o `gocsdk` caiu 127 ms depois de a chamada ficar ativa; às 18:13:52 o OBD reconectou dentro da mesma chamada e às 18:13:56 caiu de novo.
+- **Provável:** o microfone some porque o Bluetooth reinicia no meio da ligação. Nenhum log mostra o caminho do microfone.
+- **Corrigido:** a pausa deixou de ser opcional. Ainda sem prova em campo: nenhum log traz "chamada ativa: OBD liberado". JVM 3230, Python 1164, lint sem erro; APKs refeitos, não instalados.
 
 ### 2026-12-25 · vc120: limites da auditoria resolvidos
 - Cinco pontos corrigidos, com teste em quatro; a limpeza da lista antiga foi conferida só no código. Detalhe no `CHANGELOG.md`.

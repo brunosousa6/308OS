@@ -6,7 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Estado de chamada COMPARTILHADO (MEDIA-01): quem observa ({@code CallMonitor}) publica aqui, sem depender de o OBD estar
- * ligado nem da preferência "Pausar OBD durante chamadas"; quem precisa (o AA embutido) se inscreve e recebe o estado atual
+ * ligado nem da pausa do OBD em chamadas; quem precisa (o AA embutido) se inscreve e recebe o estado atual
  * já no addListener (bind/rebind e chamada iniciada antes da conexão). Puro (sem android.*), testável em JVM.
  *
  * Isto NÃO substitui o {@code CallGuard} do OBD: a política do OBD (pausa, assentamento de 10 s, teto de UNKNOWN) continua lá e é

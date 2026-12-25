@@ -15,8 +15,9 @@
 - **Auditoria independente:** nenhum achado crítico; cinco importantes, todos corrigidos. Depois de uma falha de escrita, apagar várias viagens volta a exigir a cópia. O aviso de histórico não salvo some quando a gravação volta. Lista de códigos sem resposta mostra "sem leitura", não "nenhum", e código vencido sai da tela. Freios sem verde antes de confirmar no carro.
 - Auditoria, menores: Manutenção e Perfis bloqueados em movimento; SIMULADO sempre roxo; cartões do Início clássico sem texto cortado em 100% e 120%; lista de viagens em blocos de 60; backup das configurações gravado inteiro antes de ganhar o nome final; coleta da Caixa-preta não para com uma exceção.
 - Limites da auditoria resolvidos: fechamento de viagem que não gravou é reenviado; retomada com leitura ruim não sobrescreve trechos; importar configurações pula o backup danificado e usa o anterior; apagar viagens limpa também a lista antiga em texto; Calibração bloqueada em movimento. Telefone continua abrindo em movimento, de propósito (atender e desligar).
-- NORMAL `backups/apk/120_launcher_49abce890059.apk` (sha256 `49abce890059711eb72b26f0a28f53395484c242b17091489c57e4cb66ec4a2c`). Não instalado.
-- TESTE `backups/apk/120_launcher_TESTE_2a3af69df6d3.apk` (sha256 `2a3af69df6d35b335f21a5c05d6b27d778b3f946c17575598cbb0e305e01c962`). Não instalado.
+- **Chamadas:** o OBD por Bluetooth agora sempre para durante a ligação; a opção de desligar isso saiu. Ela estava desligada na central, e o log de 14/12 mostra o Bluetooth caindo duas vezes na mesma chamada com o OBD ativo. Microfone mudo: causa provável é a mesma queda, a confirmar no carro.
+- NORMAL `backups/apk/120_launcher_d1e51e1b5239.apk` (sha256 `d1e51e1b523950e3f87a1afbe0fb7dcac2c87798734bbcfec6e4e49627a3564d`). Não instalado.
+- TESTE `backups/apk/120_launcher_TESTE_0c61180286a2.apk` (sha256 `0c61180286a25d85f5e3620bd6ed49f9a4ddd9721cbf4fa9a46b55fd57c5a9ea`). Não instalado.
 
 ## [1.1.0-onda2] — 2026-12-23 · versionCode 119
 - OBD: o mapa de PIDs é lido já na primeira resposta depois de conectar, mesmo com o "OK" da busca de protocolo.
