@@ -97,7 +97,8 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ### 2026-12-25 · vc121 fechada: interface nova e registro de fechamentos
 - APKs NORMAL e TESTE gerados, com a mesma assinatura da vc120. Nada foi instalado na central.
 - Testes: Python 1168 (8 ignorados), PowerShell 264, JVM 3242, sem falhas. Um teste de Manutenção ainda esperava o texto antigo e foi atualizado.
-- Não verificado: `Vc121Instrumentation` compila, mas não foi executado no emulador nesta sessão; lint também não rodou.
+- `Vc121Instrumentation` no AVD API 25 (SIMULADO): 7 verificações OK (soltar cedo, Cancelar, Voltar e carro andando não apagam; segurar até o fim apaga só as viagens reais). Lint sem erros novos (2 antigos na baseline).
+- Falta: ver a interface nova na central, com o carro parado.
 
 ### 2026-12-25 · Chamadas: causa exata no daemon da NWD e pausa antecipada
 - **Confirmado (binário, tombstone e logs):** o `gocsdk` cai por um erro no próprio log dele ao descartar dado do OBD em chamada. Detalhe em `docs/research/BT_CHAMADA_OBD_20261225.md`.

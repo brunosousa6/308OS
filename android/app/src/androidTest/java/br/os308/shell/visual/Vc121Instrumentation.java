@@ -172,9 +172,11 @@ public final class Vc121Instrumentation extends Instrumentation {
         return root();
     }
 
-    private void sim(String s) {
-        runOnMainSync(() -> a.startActivity(new Intent().setClassName("br.os308.shell.eval", "br.os308.shell.MainActivity")
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("sim", s)));
+    /** Direto no labIntent: um startActivity pausaria a tela e fecharia o popup que está sendo testado. */
+    private void sim(String s) throws Exception {
+        Method m = MainActivity.class.getDeclaredMethod("labIntent", Intent.class);
+        m.setAccessible(true);
+        runOnMainSync(() -> { try { m.invoke(a, new Intent().putExtra("sim", s)); } catch (Exception e) { throw new IllegalStateException(e); } });
         SystemClock.sleep(1500);
     }
 

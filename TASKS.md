@@ -8,7 +8,7 @@ Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC1
 - [x] Viagens não fecha mais ao abrir pelo Início (vc120).
 - [x] Revisão visual de todas as telas, vista no emulador.
 - [x] vc121 NORMAL e TESTE geradas, testes completos (25/12).
-- [ ] Rodar `Vc121Instrumentation` no emulador e o lint.
+- [x] `Vc121Instrumentation` no emulador e lint (25/12).
 - [ ] Instalar a vc121 TESTE na central e conferir legibilidade e fluidez.
 - [ ] Teste de chamadas com a vc121 (roteiro no `SESSION_HANDOFF.md`).
 - [ ] Decisão do Bruno: ADR-031, ROM nova com a correção de 2 bytes do Bluetooth.

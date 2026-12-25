@@ -2,9 +2,9 @@
 - Na central segue a vc119 TESTE. Nada foi instalado nesta etapa.
 - Feito: interface nova, popups e registro de fechamentos (3e9f1d1), mais os ajustes de texto e a marca de sessão por tela no `CrashLog`.
 - Testes em 25/12: Python 1168 OK (8 ignorados), PowerShell 264/264. JVM 3242 OK.
-- `Vc121Instrumentation` (botões sobre o vídeo e apagar histórico) existe, mas não há registro de execução no emulador.
+- `Vc121Instrumentation` passou no AVD `os308_t3_71` (7 OK). Para repetir: APK eval sem `lib/`, assinado com a chave de debug por `java -jar apksigner.jar` e instalado com `-g`; sem o `-g`, o pedido de microfone cobre a tela.
 - APK para a visita: `backups/apk/121_launcher_TESTE_d873d84e4af7.apk`, mesma assinatura; substitui a vc120 em todos os passos abaixo.
-- Falta: rodar a instrumentação no emulador e o lint; push para `origin/main` se `git status -sb` mostrar commits à frente; depois a visita com a central ligada.
+- Falta: push para `origin/main` se `git status -sb` mostrar commits à frente; depois a visita com a central ligada.
 - Fora do commit, sem decisão do Bruno: `cards/`, `docs/308OS_KIT_DO_CARRO_20261223/`, `MEMORIA-WSL-ANTES-DA-ROM.md` e `wsl-memoria.ps1`.
 - Consumo do Claude: `claude -p "/usage"` no PowerShell (no Git Bash o caminho é convertido). O Bruno pediu para parar e documentar antes de 98%.
 - O teste de chamada e o roteiro da visita, na seção abaixo, continuam valendo.
