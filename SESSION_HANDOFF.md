@@ -10,7 +10,7 @@
 - Central `10.90.252.34:5555`. Resultados em `docs/field/ROTEIRO_VC118.md`. Conferir a versão com `dumpsys package br.os308.shell`.
 - Volta: `adb install -r -d backups/apk/118_launcher_TESTE_611ba248b507.apk`; depois de instalar, mandar o intent HOME.
 - Falta: uma viagem em Saúde do motor depois de desligar e religar; "Portas e mala: ok" (a CAN não mandou as aberturas); os botões de Ajustes › Viagens.
-- A calibração do consumo foi desfeita na tela às 17:58 (fator 1,098 para 1,000); perguntar ao Bruno se foi de propósito.
+- A calibração do consumo foi desfeita na tela às 17:58 (fator 1,098 para 1,000); foi de propósito (confirmado em 25/12).
 - Visita encerrada às 18:15. Falta medir a fluidez depois do `speed` (antes: 63% de quadros lentos) e conferir se `animator_duration_scale` segue em 1.0. Instalar de novo volta o app a `interpret-only`: repetir `cmd package compile -m speed -f br.os308.shell` e reiniciar o app, parado.
 - K09, K10, K11, K14, K15 e K16 não começaram.
 
