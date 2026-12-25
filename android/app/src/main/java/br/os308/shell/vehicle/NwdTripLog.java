@@ -141,20 +141,27 @@ public final class NwdTripLog {
     static final class LogcatSource implements Source {
         static final String[] CMD = {"logcat", "-v", "time", "-T", "1", "-s", "CAN:V", "Can:V"};   // a NWD logava CAN (06/12) e hoje loga Can (10/12): o filtro do logcat diferencia maiúsculas
         static final long REAP_MS = 2000;
+        private final String[] cmd;
         private final Launcher launcher;
         private final ProcessSlot slot;
         private volatile Process p;
         private final Object openLock = new Object();
 
-        LogcatSource() {
-            this(new Launcher() {
+        LogcatSource() { this(CMD, ProcessSlot.SHARED); }
+
+        /** Outro filtro com vaga própria (ex.: {@link CallLogWatch}): cada vaga tem no máximo um processo. */
+        LogcatSource(String[] cmd, ProcessSlot slot) {
+            this(cmd, new Launcher() {
                 @Override public Process launch(String[] cmd) throws IOException {
                     return new ProcessBuilder(cmd).redirectErrorStream(true).start();
                 }
-            }, ProcessSlot.SHARED);
+            }, slot);
         }
 
-        LogcatSource(Launcher launcher, ProcessSlot slot) {
+        LogcatSource(Launcher launcher, ProcessSlot slot) { this(CMD, launcher, slot); }
+
+        LogcatSource(String[] cmd, Launcher launcher, ProcessSlot slot) {
+            this.cmd = cmd;
             this.launcher = launcher;
             this.slot = slot;
         }
@@ -162,7 +169,7 @@ public final class NwdTripLog {
         @Override public InputStream open() throws IOException {
             synchronized (openLock) {   // só open() usa este monitor: close() (UI thread, via Loop.stop) nunca espera o reap
                 if (!slot.reap(REAP_MS)) throw new IOException("processo logcat anterior ainda vivo: nenhum novo e iniciado");
-                Process q = launcher.launch(CMD);
+                Process q = launcher.launch(cmd);
                 slot.adopt(q);
                 p = q;
                 return q.getInputStream();

@@ -241,9 +241,11 @@ public final class VehicleApi {
             fresh.setCancelExecutor(Obd2VehicleProvider.ASYNC_CANCEL);
             fresh.setCallGuard(CallGuard.shared());   // política única do processo: sobrevive a este reloadObd
             obdCallWatch = true;
-            CallMonitor.start(appCtx, new CallMonitor.Needed() {   // observer + polling em HandlerThread própria (idempotente)
+            CallMonitor.Needed watch = new CallMonitor.Needed() {
                 @Override public boolean needed() { return obdCallWatch; }
-            });
+            };
+            CallMonitor.start(appCtx, watch);    // observer + polling em HandlerThread própria (idempotente)
+            CallLogWatch.start(appCtx, watch);   // antecipa a pausa na chamada feita (idempotente; exige READ_LOGS)
         }
         fresh.inheritReleased(old);   // liberado para reinstalar: o provedor novo não reocupa a vaga SPP até resume()
         fresh.setUpdateListener(obdUpdate);
