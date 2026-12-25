@@ -3,7 +3,7 @@
 - Próxima visita: `docs/RUNBOOK_CENTRAL.md`; guardar backup antes, instalar parado, abrir Viagens pelo cartão, olhar as telas novas a 70 cm e medir a fluidez.
 - Kit: K09, K10, K11, K14, K15 e K16 só com simulador. As peças ainda não existem. Lista em `NEXT_CONNECTION.md`; decisões no ADR-030.
 - Limites conhecidos: sem as aberturas da NWD, a porta do kit fica em "comparando"; se a NWD não publicar ACC=0 ao desligar, `KIT_STALE` pode disparar a cada desligamento.
-- Perguntar ao Bruno: fator de consumo desfeito em 23/12 às 17:58. A troca da aba Caixa CAN por Motor já foi feita.
+- Fator de consumo 1,000: o Bruno confirmou em 25/12 que desfez a calibração de propósito (23/12, 17:58). Não refazer nem perguntar de novo. A troca da aba Caixa CAN por Motor já foi feita.
 - Capturas: o flavor eval aceita `--es screen <chave>` e `--es sim "base,speed=62"` no emulador; o APK precisa sair sem `lib/` para instalar no AVD x86_64.
 
 ## 2026-12-23 18:09 — vc119 TESTE na central (instalada às 18:09)
