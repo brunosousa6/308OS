@@ -1175,6 +1175,8 @@ public final class HistoryScreen extends Screen {
                 if (t != null) pkg.add(new UndoEntry(t, repo.segments(id)));
             }
             final TripPurge.Result r = repo.deleteClosed(plan.ids);
+            if (r.ok() && host.prefs().getBool(br.os308.shell.vehicle.TripMigration.FLAG, false))
+                host.prefs().putString(TripHistory.KEY, null);   // lista antiga em texto, já migrada: ninguém lê, e guardava as viagens apagadas
             view().post(() -> {
                 if (r.ok()) {
                     undoPkg.clear();
@@ -1192,7 +1194,6 @@ public final class HistoryScreen extends Screen {
                             bg.execute(() -> {
                                 if (g != undoGen) return;   // desfazer entrou em corrida com o fim dos 30 s: o desfeito vence
                                 deleteTripBackups(SqliteTripRepository.defaultBackupDir(host));
-                                if (host.prefs().getBool(br.os308.shell.vehicle.TripMigration.FLAG, false)) host.prefs().putString(TripHistory.KEY, null);   // cópia antiga em texto, já migrada
                                 view().post(() -> setHistMsg(histMsg.isEmpty() ? "+ cópias de segurança apagadas"
                                         : histMsg + " · + cópias de segurança apagadas", false));
                             });

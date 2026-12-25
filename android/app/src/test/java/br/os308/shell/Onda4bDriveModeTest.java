@@ -63,7 +63,7 @@ public class Onda4bDriveModeTest {
     @Test public void bloqueiaSoConfiguracaoComModoAtivoEOpcaoLigada() {
         assertTrue(DriveMode.screenBlocked(true, true, "settings"));
         assertTrue(DriveMode.screenBlocked(true, true, "theme"));
-        for (String key : new String[] {"settings_appearance", "settings_connections", "settings_trips", "settings_sound", "settings_original", "settings_advanced", "sound_advanced", "maint", "profiles"})
+        for (String key : new String[] {"settings_appearance", "settings_connections", "settings_trips", "settings_sound", "settings_original", "settings_advanced", "sound_advanced", "maint", "profiles", "calib"})
             assertTrue(key, DriveMode.screenBlocked(true, true, key));
         assertFalse(DriveMode.screenBlocked(true, false, "settings"));
         assertFalse(DriveMode.screenBlocked(false, true, "settings"));

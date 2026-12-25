@@ -188,6 +188,7 @@ public final class MyTripRecorder {
             return;
         }
         updateEngine(now, rpm);
+        retryUnsaved(now);
         if (orphans != null) {
             resolveOrphans(now, acc, speed);
             if (orphans != null) {   // retomada à espera da RPM (motor ligado no último checkpoint): nada abre nem fecha ainda
@@ -610,9 +611,41 @@ public final class MyTripRecorder {
             lastClosed = null;
             return;
         }
-        repo.commitAsync(s, new ArrayList<>(pending), null);
+        send(new Unsaved(s, new ArrayList<>(pending)));
         lastClosed = s;
         if (listener != null) listener.onClosed(s);
+    }
+
+    // ---- fechamento que não gravou: fica na memória e é reenviado
+
+    private static final int MAX_CLOSE_TRIES = 40;   // ~10 min; depois a viagem segue aberta no banco e é fechada no próximo início
+
+    private static final class Unsaved {
+        final MyTrip trip;
+        final List<TripSegment> segs;
+        int tries;
+
+        Unsaved(MyTrip trip, List<TripSegment> segs) { this.trip = trip; this.segs = segs; }
+    }
+
+    private final List<Unsaved> unsaved = new ArrayList<>();
+    private long lastRetry;
+
+    private void send(Unsaved u) {
+        u.tries++;
+        repo.commitAsync(u.trip, u.segs, ok -> { if (!ok) keep(u); });
+    }
+
+    private synchronized void keep(Unsaved u) {
+        if (u.tries < MAX_CLOSE_TRIES) unsaved.add(u);
+    }
+
+    private void retryUnsaved(long now) {
+        if (unsaved.isEmpty() || (now >= lastRetry && now - lastRetry < CHECKPOINT_MS)) return;
+        lastRetry = now;
+        List<Unsaved> again = new ArrayList<>(unsaved);
+        unsaved.clear();
+        for (Unsaved u : again) send(u);
     }
 
     // ---- órfãs (queda de energia)
@@ -675,6 +708,15 @@ public final class MyTripRecorder {
     /** Este processo nasceu de uma atualização planejada (marcada pelo PREPARE_UPDATE): vale só para as órfãs da carga. */
     public synchronized void setPlannedRestart(boolean planned) { plannedRestart = planned; }
 
+    /**
+     * Número do próximo trecho na retomada. Se a leitura falhou, começar do zero sobrescreveria os trechos gravados: como cada um
+     * tem pelo menos {@link #SEG_KM}, a distância dá um número que com certeza está livre (fica uma lacuna, não uma perda).
+     */
+    static int nextSegment(List<TripSegment> saved, boolean unreadable, MyTrip o) {
+        if (!saved.isEmpty() && !unreadable) return saved.get(saved.size() - 1).idx + 1;
+        return unreadable ? (int) Math.ceil(o.distKm / SEG_KM) + 1 : 0;
+    }
+
     private void resume(MyTrip o, long now) {
         long outage = Math.max(0, civil(now) - o.checkpointMs);   // a queda é tempo sem dado
         long moving = o.movingMs, stopped = o.stoppedMs, gap = o.gapMs + outage;
@@ -712,7 +754,7 @@ public final class MyTripRecorder {
         tripOffset = offset;
         openMono = now;
         trackedPrice = price;
-        segIdx = repo.segments(o.id).size();
+        segIdx = nextSegment(repo.segments(o.id), repo.readError() != null, o);
         lastMovingMs = now;
         lastCheckpoint = now;
         segStart = now;

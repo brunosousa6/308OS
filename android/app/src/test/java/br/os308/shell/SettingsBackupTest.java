@@ -62,6 +62,23 @@ public class SettingsBackupTest {
         assertTrue(json.contains("\"contains_personal_data\": true"));
     }
 
+    @Test public void backupTruncadoCaiParaOAnterior() throws Exception {
+        String json = SettingsBackup.toJson(prefs(), fuel(), 1L, "x");
+        java.io.File ruim = java.io.File.createTempFile("os308", ".json"), bom = java.io.File.createTempFile("os308", ".json");
+        try {
+            java.nio.file.Files.write(ruim.toPath(), json.substring(0, json.length() / 2).getBytes("UTF-8"));
+            java.nio.file.Files.write(bom.toPath(), json.getBytes("UTF-8"));
+            assertEquals(bom, SettingsBackup.firstValid(java.util.Arrays.asList(ruim, bom)));
+            try {
+                SettingsBackup.firstValid(java.util.Arrays.asList(ruim));
+                fail("só há backup ruim");
+            } catch (IllegalArgumentException esperado) { /* nada é importado */ }
+        } finally {
+            ruim.delete();
+            bom.delete();
+        }
+    }
+
     @Test public void arquivoVazioDeConfiguracoes() {
         SettingsBackup.Parsed p = SettingsBackup.parse(SettingsBackup.toJson(new HashMap<String, Object>(), new ArrayList<FuelLog.Entry>(), 1L, null));
         assertTrue(p.prefs.isEmpty());

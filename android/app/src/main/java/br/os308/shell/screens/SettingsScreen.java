@@ -873,16 +873,18 @@ public final class SettingsScreen extends Screen {
 
     @android.annotation.SuppressLint("SetTextI18n")   // app só em pt-BR, sem recursos de string (como o resto das telas)
     private void importSettings() {
-        java.io.File f = br.os308.shell.core.SettingsBackup.newest(host);
-        if (f == null) {
+        java.util.List<java.io.File> all = br.os308.shell.core.SettingsBackup.all(host);
+        if (all.isEmpty()) {
             Toast.makeText(host, "Nenhum backup encontrado na pasta do app", Toast.LENGTH_LONG).show();
             return;
         }
         try {
+            java.io.File f = br.os308.shell.core.SettingsBackup.firstValid(all);
             int n = br.os308.shell.core.SettingsBackup.importFrom(f, host.prefs(), BoardFeed.get().fuelLog());
             BoardFeed.get().reloadFrom(host.prefs());
             refreshFuelSummary();
-            backupInfo.setText("Importado: " + f.getName() + " (" + n + " chaves). Reabra o app para aplicar tema e perfis.");
+            backupInfo.setText("Importado: " + f.getName() + " (" + n + " chaves). Reabra o app para aplicar tema e perfis."
+                    + (f.equals(all.get(0)) ? "" : " O backup mais novo estava danificado; foi usado o anterior."));
             Toast.makeText(host, "Configurações importadas", Toast.LENGTH_LONG).show();
         } catch (RuntimeException e) {
             Toast.makeText(host, "Backup rejeitado: " + e.getMessage(), Toast.LENGTH_LONG).show();   // nada foi gravado

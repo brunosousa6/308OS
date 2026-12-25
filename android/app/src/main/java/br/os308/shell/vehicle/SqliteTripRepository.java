@@ -359,7 +359,7 @@ public final class SqliteTripRepository extends SQLiteOpenHelper implements Trip
         return ok;
     }
 
-    /** Uma escrita boa encerra o aviso da falha anterior: durante a viagem o gravador reenvia o pendente (o fechamento não é reenviado). */
+    /** Uma escrita boa encerra o aviso da falha anterior: o gravador reenvia o pendente, inclusive o fechamento da viagem. */
     private void recovered() {
         if (migrationFailed || !failed) return;
         failed = false;

@@ -148,6 +148,39 @@ public class MyTripRecorderTest {
     }
 
     @Test
+    public void fechamentoQueNaoGravouEReenviado() {
+        final boolean[] disco = {true};
+        MemoryTripRepository mem = new MemoryTripRepository();
+        TripRepository repo = (TripRepository) java.lang.reflect.Proxy.newProxyInstance(TripRepository.class.getClassLoader(),
+                new Class<?>[] {TripRepository.class}, (px, m, a) -> {
+                    if (m.getName().equals("commitAsync") && !disco[0]) { ((TripRepository.Done) a[2]).done(false); return null; }
+                    return m.invoke(mem, a);
+                });
+        Rig r = new Rig(mem);
+        r.rec = new MyTripRecorder(repo);
+        r.drive(300, 60, true);
+        disco[0] = false;
+        r.run(10, 0.0, MAF, false);
+        assertFalse(r.rec.active());
+        assertTrue(mem.listClosed().isEmpty());
+        disco[0] = true;
+        r.run(20, 0.0, MAF, false);
+        assertEquals(1, mem.listClosed().size());
+        assertEquals(5.0, mem.listClosed().get(0).distKm, 0.1);
+    }
+
+    @Test
+    public void retomadaComLeituraRuimNaoReusaNumeroDeTrecho() {
+        MyTrip o = new MyTrip();
+        o.distKm = 7.4;
+        java.util.ArrayList<TripSegment> l = new java.util.ArrayList<>();
+        assertEquals(0, MyTripRecorder.nextSegment(l, false, o));
+        assertTrue(MyTripRecorder.nextSegment(l, true, o) > 7);
+        l.add(new TripSegment(11, T0, 1, 0.1, 1));
+        assertEquals(12, MyTripRecorder.nextSegment(l, false, o));   // segue o último número, não a quantidade
+    }
+
+    @Test
     public void rebootCurtoRodandoRetomaAMesmaViagem() {
         MemoryTripRepository repo = new MemoryTripRepository();
         Rig r = new Rig(repo);

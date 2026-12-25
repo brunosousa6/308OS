@@ -197,23 +197,36 @@ public final class SettingsBackup {
         return f;
     }
 
-    /** O backup mais recente da pasta, ou null. */
-    public static File newest(android.content.Context c) {
+    /** Backups da pasta, do mais recente para o mais antigo. */
+    public static List<File> all(android.content.Context c) {
         File d = dir(c);
         File[] fs = d == null ? null : d.listFiles();
-        File best = null;
+        List<File> out = new ArrayList<>();
         if (fs != null) {
             for (File f : fs) {
-                if (f.isFile() && f.getName().startsWith(FILE_PREFIX) && f.getName().endsWith(".json") && f.length() <= 4_000_000
-                        && (best == null || f.lastModified() > best.lastModified())) best = f;
+                if (f.isFile() && f.getName().startsWith(FILE_PREFIX) && f.getName().endsWith(".json") && f.length() <= 4_000_000) out.add(f);
             }
         }
-        return best;
+        // o nome traz data e hora; lastModified muda se o arquivo for copiado
+        java.util.Collections.sort(out, (a, b) -> b.getName().compareTo(a.getName()));
+        return out;
     }
 
-    /** Valida o arquivo e, só se tudo estiver certo, grava as chaves e o registro. @return nº de chaves gravadas. */
-    public static int importFrom(File f, Prefs prefs, FuelLog log) {
-        String text;
+    /** O primeiro da lista que passa na validação; se nenhum passa, lança o motivo do primeiro. */
+    public static File firstValid(List<File> files) {
+        IllegalArgumentException why = null;
+        for (File f : files) {
+            try {
+                parse(read(f));
+                return f;
+            } catch (IllegalArgumentException e) {
+                if (why == null) why = e;
+            }
+        }
+        throw why == null ? new IllegalArgumentException("nenhum backup") : why;
+    }
+
+    private static String read(File f) {
         try (java.io.InputStream in = new java.io.FileInputStream(f)) {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192];
@@ -222,11 +235,15 @@ public final class SettingsBackup {
                 out.write(buf, 0, n);
                 if (out.size() > 4_000_000) throw new IllegalArgumentException("arquivo grande demais");
             }
-            text = new String(out.toByteArray(), "UTF-8");
+            return new String(out.toByteArray(), "UTF-8");
         } catch (java.io.IOException e) {
             throw new IllegalArgumentException("não foi possível ler o arquivo");
         }
-        Parsed p = parse(text);
+    }
+
+    /** Valida o arquivo e, só se tudo estiver certo, grava as chaves e o registro. @return nº de chaves gravadas. */
+    public static int importFrom(File f, Prefs prefs, FuelLog log) {
+        Parsed p = parse(read(f));
         prefs.putAllRaw(p.prefs);
         if (log != null && !p.fuelLog.isEmpty()) log.replaceAll(p.fuelLog);
         return p.prefs.size();
