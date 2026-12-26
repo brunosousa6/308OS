@@ -53,8 +53,19 @@ Chamada feita de 93 s, Android Auto por USB, OBD pausado, sem queda do daemon. A
 - Carga da central alta (média de 1 min entre 7,85 e 8,53), com `dex2oat` ativo às 18:20, depois da chamada.
 
 **Hipóteses, nenhuma provada**
-1. O cancelamento de eco corta a voz (modo de microfone duplo ou atraso errado).
+1. O cancelamento de eco corta a voz (atraso errado) ou a redução de ruído.
 2. A captura do Android Auto ou a carga de CPU atrapalha o microfone.
 3. Microfone físico: posição, furo tapado ou cabo.
 
-**Como separar:** repetir sem o cabo do Android Auto. Se continuar igual, comparar com "microfone duplo" desligado na tela de fábrica da NWD, com a decisão do Bruno. Não usar `setprop`.
+### Análise estática do daemon (26/12, `gocsdk_xr829.dualpass`, MD5 `6bb9240c…`)
+Feita por agente, só no binário; nada foi testado na central.
+
+- **Confirmado:** captura em 44.100 Hz, 2 canais; ganho fixo de 1,8x com corte antes da redução para 8 kHz; só o canal direito é processado; mais 2,2x com corte depois do tratamento de voz. Soma de cerca de +12 dB, que pode distorcer.
+- **Provável (forte):** redução de ruído do WebRTC no nível máximo (3, em `0xa7eae`), cancelamento de eco no mínimo, ganho automático ligado. O nível máximo pode explicar o abafado; os cortes podem vir dele ou do atraso do eco (padrão 100 ms).
+- **Falta de dado do microfone não é a causa principal:** RECD = SCOR em 90 s e no máximo cerca de 100 leituras vazias.
+- **Provável sem efeito:** `persist.zj.apm.*` e `persist.sys.nwd.double.mic`; o daemon não cita essas props. Desligar o "microfone duplo" não deve mudar a chamada.
+- **Gravação de diagnóstico:** se existir a pasta `/mnt/sdcard/nwdbtdebug`, o daemon grava `nwdbt_aec_record.pcm` (antes do tratamento) e `nwdbt_record.pcm` (depois), 8 kHz mono. Não verificado se exige reiniciar o daemon.
+
+**Como separar:** uma chamada com essa gravação. Ruim já antes: microfone, canal ou ganho de 1,8x, e o patch não resolve. Bom antes e ruim depois: tratamento de voz ou ganho de 2,2x.
+
+**Candidato, não aplicado:** offset `0xa7eae`, `03 21` para `01 21` (redução de ruído máxima para moderada). Risco: mais ruído de cabine para a outra pessoa. Os `.pcm` têm voz da ligação: ficam fora do Git e são apagados depois da análise.
