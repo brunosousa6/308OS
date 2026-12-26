@@ -1,4 +1,12 @@
-## 2026-12-25 (noite) — ROM 1.1.0 pronta, NÃO gravada (LER PRIMEIRO)
+## 2026-12-26 (noite) — vc121 TESTE na central; ROM 1.1.0 no pendrive, NÃO gravada (LER PRIMEIRO)
+- Central `10.131.212.34:5555`. Volta do app: `adb install -r -d backups/apk/119_launcher_TESTE_5d73e678c655.apk`. Log: `diagnostics/drive_20261226_1811/logcat.txt`.
+- Feito do `docs/field/ROTEIRO_ROM_110.md`: A1 a A4, abrir Viagens (A5) e uma chamada feita com Android Auto (A7), sem queda.
+- Falta: resto do A5, Trip (A6; `canapp_debug` já está em 1), chamada recebida e chamadas sem Android Auto.
+- **Microfone abafado e cortando, causa não provada.** A ROM 1.1.0 não mexe nisso. Próximo teste: repetir sem o cabo do Android Auto.
+- Volta de ROM: a 1.0.0 gravada é a de `usb_ROM_100` (`ba0b0234…`, vc103), não a `usb_ROM_100_vc102`.
+- Gravar a 1.1.0 ainda exige autorização específica do Bruno, com o risco dito antes.
+
+## 2026-12-25 (noite) — ROM 1.1.0 pronta, NÃO gravada
 - Na central: ROM 1.0.0 e vc119 TESTE. Nada foi instalado nem gravado.
 - Próximo passo: `docs/field/ROTEIRO_ROM_110.md`. Parte A é o app vc121 TESTE; a parte B (gravar) exige autorização específica do Bruno.
 - Imagem: `firmware/builds/308os-7.1-1.1.0-conectada/`, SHA-256 `8fd426cfdd05c91fe7aa01bc0d3de3a376aa7006b68490eb2d0a2f98f84f0321`. Pacote: `firmware/builds/usb_ROM_110/308OS_STAGING/ROM_110_CONECTADA`; conferir com `python rom/ota/stage_110.py verify --dir <pasta>`.

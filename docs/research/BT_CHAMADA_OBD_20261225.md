@@ -42,3 +42,19 @@ Provável: o áudio da ligação morre junto com o daemon. Nenhum log mostra o c
 | `gncftg20/k2401-gocsdk8800-bt-audio-patch` (MIT) | Mostra que a família `gocsdk` tem outros defeitos e que se corrige por bytes. O próprio autor diz que o script recusa o `gocsdk_xr829`. Binários dele não servem aqui. |
 | `chiyang17/gocsdk-vehicle-patches` | Outra central (Geely/DESAY), outro objetivo. |
 | `RKFleming/cruiser-launcher-public` (GPL-3.0) | Launcher para NWD com Android 14. Envia comandos de ar pela CAN, o que a ADR-004 proíbe. Nenhum código copiado. |
+
+## Microfone: medição de 26/12/2026 (vc121 TESTE, ROM 1.0.0)
+Chamada feita de 93 s, Android Auto por USB, OBD pausado, sem queda do daemon. A outra pessoa ouviu abafado e cortando.
+
+**Confirmado no log e na central**
+- Áudio da chamada constante nos dois sentidos: média 16.079 B/s, de 15.840 a 16.260, em 91 amostras. Não houve buraco na transmissão; o contador não diz se o conteúdo era voz ou silêncio.
+- 16.000 B/s equivalem a 8 kHz em 16 bits, a banda estreita do telefone. Isso limita a nitidez, mas não explica os cortes.
+- Ajustes: `persist.sys.nwd.double.mic=1`, `persist.zj.apm.aectype=3`, `delay=200`, `micdelaycount=2`, `micgain=1`, `speakergain=9`, `rnn=false`; reforço dos dois microfones em 4.
+- Carga da central alta (média de 1 min entre 7,85 e 8,53), com `dex2oat` ativo às 18:20, depois da chamada.
+
+**Hipóteses, nenhuma provada**
+1. O cancelamento de eco corta a voz (modo de microfone duplo ou atraso errado).
+2. A captura do Android Auto ou a carga de CPU atrapalha o microfone.
+3. Microfone físico: posição, furo tapado ou cabo.
+
+**Como separar:** repetir sem o cabo do Android Auto. Se continuar igual, comparar com "microfone duplo" desligado na tela de fábrica da NWD, com a decisão do Bruno. Não usar `setprop`.

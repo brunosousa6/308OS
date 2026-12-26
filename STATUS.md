@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-25 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido desde a vc120; **vc121** pronta e não instalada) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-26 · na central: **vc121 TESTE** sobre a ROM 1.0 (Viagens abre sem fechar o app; microfone da chamada abafado e cortando, causa aberta) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,14 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-26 (noite) — vc121 TESTE instalada; chamada não cai mais, microfone ruim
+- Central `10.131.212.34:5555`, ROM 1.0.0. Backup `backups/app_20261226_pre_vc121/` (106 viagens, `integrity_check` ok). Instalada parada, `compile -m speed` com `Success`. **[K2001N]**
+- Viagens abre pelo cartão do Início sem fechar o app. OBD `status=ok`; o Android Auto reconectou por USB depois de reiniciar o app. **[K2001N]**
+- **Chamada feita, 93 s, com Android Auto por USB:** aviso do registro da NWD e socket SPP fechado 5 ms depois do `callsetup`; nenhum `Fatal signal` e o daemon continuou vivo (mesmo pid). A outra pessoa ouviu **abafado e cortando**. **[K2001N]**
+- Faltam a chamada recebida e as duas sem Android Auto. Análise do microfone: `docs/research/BT_CHAMADA_OBD_20261225.md`.
+- **Decisão do Bruno (26/12):** a ROM precisa trazer o CanAllInOne `v.26.10.30A_3.0[2400]`, o da tela. Conferido: o APK da central (MD5 `3828a4f1…`) é igual ao de `backups/canallinone_26.10.30A/` (SHA-256 `5d5eb076…`), que está na imagem 1.1.0 em `/config/app/.app/`. O campo BOX da tela aparece sem versão.
+- Pendrive `F:`: pacotes 1.1.0 e 1.0.0 (vc103) copiados; conferência de SHA-256 em andamento neste registro. ROM **não gravada**.
 
 ### 2026-12-25 (noite) — ROM 1.1.0 compilada, NÃO gravada
 - Pedido do Bruno: ROM nova antes da próxima visita, com um auditor Opus decidindo por ele. Escopo: vc121 NORMAL, CanAllInOne original (ADR-028) e correção de 2 bytes do daemon Bluetooth (ADR-031). O resto é igual à 1.0.
