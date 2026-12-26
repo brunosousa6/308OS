@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-26 · na central: **vc121 TESTE** sobre a ROM 1.0, com CanAllInOne 26.12.26A, que ela não lê (**vc122 TESTE pronta, não instalada**); (Viagens abre sem fechar o app; microfone da chamada abafado e cortando, causa aberta) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-26 · na central: **vc122 TESTE** sobre a ROM 1.0, com CanAllInOne 26.12.26A (Viagens abre sem fechar o app; microfone da chamada abafado e cortando, causa aberta) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,12 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-26 18:42 — vc122 TESTE instalada; dados da CAN de volta
+- Instalada durante o trajeto, com autorização do Bruno. Backup `backups/app_20261226_pre_vc122/` (108 viagens, banco íntegro). `compile -m speed` com `Success`; vale quando o app reiniciar. **[K2001N]**
+- Nenhum `carinfo rejeitado` no processo novo; velocidade e cinto chegam pela CAN; OBD `status=ok`. "Portas: sem dados" continua. **[K2001N]**
+- Falta testar o toque duplo na chave de bordo.
+- Pasta `/mnt/sdcard/nwdbtdebug` criada com autorização, para gravar o microfone em uma chamada. Apagar a pasta e os `.pcm` depois da análise.
 
 ### 2026-12-26 (noite) — caixa CAN atualizada para 26.12.26A quebra a leitura; vc122 pronta
 - Às 18:23 o Bruno atualizou o CanAllInOne na tela da NWD: `v.26.12.26A_3.0[1701]`, versionCode 26122617, MD5 `73e264f1…`, SHA-256 `c383ebee…`, mesma assinatura. Cópia em `backups/canallinone_26122617/`. **[K2001N]**
