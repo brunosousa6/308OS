@@ -1,5 +1,6 @@
 package br.os308.shell;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -84,6 +85,35 @@ public class NwdCarMergerTest {
         try { NwdCarInfoParser.parse(parcel(v), 1L, true); fail("v26.01 no layout novo deveria falhar"); }
         catch (NwdParseException e) { /* esperado */ }
         assertEquals(14.0f, NwdCarInfoParser.parse(parcel(v), 1L, false).tripAMile, 0f);
+    }
+
+    /** CanAllInOne v26.12.26A: o Parcel da v26.10 seguido de F:mEngineOilTemp e B:mWiperMaintenancePosition (145 campos). */
+    static Seq parcelV2612(Map<String, Object> v, byte engineOil) {
+        Seq s = parcelV2610(v, engineOil);
+        s.add('F', Float.valueOf(-1f));
+        s.add('B', Byte.valueOf((byte) -1));
+        return s;
+    }
+
+    @Test public void layoutV2612ComDoisCamposNoFimMantemOsMesmosValores() {
+        Map<String, Object> v = map("mTRIPAMile", 14.0f, "mDrivingMile", 127650, "mstrOuttemp", "24", "mMileageUnit", (byte) 1);
+        NwdCarInfo c = NwdCarInfoParser.parse(parcelV2612(v, (byte) 7), 1L, true);
+        NwdCarInfo antes = NwdCarInfoParser.parse(parcelV2610(v, (byte) 7), 1L, true);
+        assertEquals(14.0f, c.tripAMile, 0f);
+        assertEquals(127650, c.drivingMile);
+        assertEquals("24", c.outTempText);
+        assertArrayEquals(antes.raw, c.raw);
+    }
+
+    @Test public void layoutV2612ComSobraDiferenteContinuaRecusado() {
+        Seq umCampo = parcelV2610(map(), (byte) 7);
+        umCampo.add('F', Float.valueOf(-1f));
+        try { NwdCarInfoParser.parse(umCampo, 1L, true); fail("um campo a mais deveria falhar"); }
+        catch (NwdParseException e) { /* esperado */ }
+        Seq tresCampos = parcelV2612(map(), (byte) 7);
+        tresCampos.add('B', Byte.valueOf((byte) 0));
+        try { NwdCarInfoParser.parse(tresCampos, 1L, true); fail("três campos a mais deveriam falhar"); }
+        catch (NwdParseException e) { /* esperado */ }
     }
 
     static Map<String, Object> map(Object... kv) {

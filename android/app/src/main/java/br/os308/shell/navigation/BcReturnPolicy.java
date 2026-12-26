@@ -11,7 +11,7 @@ package br.os308.shell.navigation;
  * <p>Regra: retornar somente quando (1) o Shell estava em primeiro plano há &lt;= {@link #MAX_FOREGROUND_AGE_MS},
  * (2) o app que subiu é {@code com.nwd.can.setting} e (3) o próprio Shell NÃO o lançou nos últimos
  * {@link #SHELL_LAUNCH_GRACE_MS} — o usuário abrindo o menu do carro (ou outro app NWD) pelo 308 OS continua funcionando.
- * Máximo de 1 retorno a cada {@link #RETURN_COOLDOWN_MS} (anti-loop). Pref {@code bc_keep_shell}, padrão ligado.
+ * Máximo de {@link #MAX_RETURNS} retornos a cada {@link #RETURN_WINDOW_MS} (anti-loop; cobre o toque duplo na haste). Pref {@code bc_keep_shell}, padrão ligado.
  *
  * <p>Implementado, aguardando homologação física. O computador de bordo do painel (visor) não é afetado: a tecla segue
  * para a NWD normalmente e nada é interceptado ou abortado; o Shell apenas decide se volta à frente.
@@ -31,17 +31,20 @@ public final class BcReturnPolicy {
     public static final long MAX_FOREGROUND_AGE_MS = 1_500L;
     /** O Shell lançou o app BC há <= 5 s = entrada voluntária do usuário pelo 308 OS: não devolver. */
     public static final long SHELL_LAUNCH_GRACE_MS = 5_000L;
-    /** Anti-loop: no máximo 1 retorno a cada 3 s. */
-    public static final long RETURN_COOLDOWN_MS = 3_000L;
+    /** Anti-loop: no máximo {@link #MAX_RETURNS} retornos nesta janela. Com 1 a cada 3 s, o 2º toque rápido ficava no app da NWD. */
+    public static final long RETURN_WINDOW_MS = 10_000L;
+    public static final int MAX_RETURNS = 4;
 
     private static final long UNSET = Long.MIN_VALUE;
     private static final BcReturnPolicy SHARED = new BcReturnPolicy();
 
     private long shellLaunchedAt = UNSET;
-    private long lastReturnAt = UNSET;
+    /** Instantes dos últimos retornos, em rodízio; {@code oldest} aponta o mais antigo. */
+    private final long[] returns = new long[MAX_RETURNS];
+    private int oldest;
 
     /** Compartilhada via {@link #get()}; os testes usam instâncias frescas (mesmo pacote). */
-    BcReturnPolicy() { }
+    BcReturnPolicy() { java.util.Arrays.fill(returns, UNSET); }
 
     /** Instância viva do processo (Apps/AndroidLauncher marcam; MainActivity decide). */
     public static BcReturnPolicy get() { return SHARED; }
@@ -70,9 +73,10 @@ public final class BcReturnPolicy {
         if (msSinceForeground > MAX_FOREGROUND_AGE_MS) return false;   // Shell não estava no topo há pouco
         if (shellLaunchedAt != UNSET && nowMs - shellLaunchedAt >= 0
                 && nowMs - shellLaunchedAt < SHELL_LAUNCH_GRACE_MS) return false;   // o usuário abriu pelo Shell
-        if (lastReturnAt != UNSET && nowMs - lastReturnAt >= 0
-                && nowMs - lastReturnAt < RETURN_COOLDOWN_MS) return false;   // anti-loop
-        lastReturnAt = nowMs;
+        long first = returns[oldest];
+        if (first != UNSET && nowMs - first >= 0 && nowMs - first < RETURN_WINDOW_MS) return false;   // anti-loop
+        returns[oldest] = nowMs;
+        oldest = (oldest + 1) % MAX_RETURNS;
         return true;
     }
 }

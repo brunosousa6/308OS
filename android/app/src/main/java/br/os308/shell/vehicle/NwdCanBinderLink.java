@@ -446,7 +446,7 @@ public final class NwdCanBinderLink implements NwdCanLink {
     }
 
     /**
-     * Tenta o layout v26.10 (com mEngineOil) e, se não fechar exatamente, o v26.01. Um campo de diferença = 4 bytes, então
+     * Tenta o layout v26.10/v26.12 (com mEngineOil) e, se não fechar exatamente, o v26.01. Um campo de diferença = 4 bytes, então
      * no máximo um dos dois termina sem sobra. Erro do segundo é o que sobe (mensagem do layout antigo, como antes).
      */
     private static NwdCarInfo parseEitherLayout(Parcel data, long mono) {

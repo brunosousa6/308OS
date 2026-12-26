@@ -1,4 +1,9 @@
-## 2026-12-26 (noite) — vc121 TESTE na central; ROM 1.1.0 no pendrive, NÃO gravada (LER PRIMEIRO)
+## 2026-12-26 18:40 — vc122 pronta, NÃO instalada; ROM 1.1.0 do pendrive está DESATUALIZADA (LER PRIMEIRO)
+- A central (`10.131.212.34:5555`) tem o CanAllInOne 26.12.26A e a vc121, que recusa os dados dele. Instalar parado: `backups/apk/122_launcher_TESTE_23613f02add3.apk`, depois `cmd package compile -m speed` e reabrir. Conferir que `carinfo rejeitado` sumiu e testar o toque duplo na chave de bordo.
+- **Não gravar a 1.1.0 que está no pendrive.** Refazer com o CanAllInOne 26.12.26A (`backups/canallinone_26122617/`; `CAI_SRC` e `CAI_SHA` em `rom/recipe_guard_09.py`, ADR-028) e a vc122 NORMAL, depois copiar e conferir de novo.
+- Microfone da chamada: análise do daemon em andamento; o resultado decide se entra algo na ROM.
+
+## 2026-12-26 (noite) — vc121 TESTE na central; ROM 1.1.0 no pendrive, NÃO gravada
 - Central `10.131.212.34:5555`. Volta do app: `adb install -r -d backups/apk/119_launcher_TESTE_5d73e678c655.apk`. Log: `diagnostics/drive_20261226_1811/logcat.txt`.
 - Feito do `docs/field/ROTEIRO_ROM_110.md`: A1 a A4, abrir Viagens (A5) e uma chamada feita com Android Auto (A7), sem queda.
 - Falta: resto do A5, Trip (A6; `canapp_debug` já está em 1), chamada recebida e chamadas sem Android Auto.

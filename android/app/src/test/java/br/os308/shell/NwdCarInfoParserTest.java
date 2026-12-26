@@ -39,7 +39,15 @@ public class NwdCarInfoParserTest {
         @Override public byte readByte() { return (Byte) next('B'); }
         @Override public float readFloat() { return (Float) next('F'); }
         @Override public String readString() { return (String) next('S'); }
-        @Override public int remaining() { return q.size(); }
+        /** Em BYTES, como Parcel.dataAvail(): 4 por número; texto = tamanho + UTF-16 com terminador, alinhado a 4. */
+        @Override public int remaining() {
+            int n = 0;
+            for (Object[] e : q) {
+                n += 4;
+                if ((Character) e[0] == 'S' && e[1] != null) n += (((String) e[1]).length() * 2 + 2 + 3) & ~3;
+            }
+            return n;
+        }
     }
 
     /** Monta o payload completo na ordem de NwdCarInfoParser, com valores nomeados e padrões do construtor do CarInfo. */

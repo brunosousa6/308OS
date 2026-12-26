@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-26 · na central: **vc121 TESTE** sobre a ROM 1.0 (Viagens abre sem fechar o app; microfone da chamada abafado e cortando, causa aberta) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-26 · na central: **vc121 TESTE** sobre a ROM 1.0, com CanAllInOne 26.12.26A, que ela não lê (**vc122 TESTE pronta, não instalada**); (Viagens abre sem fechar o app; microfone da chamada abafado e cortando, causa aberta) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -93,6 +93,16 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-26 (noite) — caixa CAN atualizada para 26.12.26A quebra a leitura; vc122 pronta
+- Às 18:23 o Bruno atualizou o CanAllInOne na tela da NWD: `v.26.12.26A_3.0[1701]`, versionCode 26122617, MD5 `73e264f1…`, SHA-256 `c383ebee…`, mesma assinatura. Cópia em `backups/canallinone_26122617/`. **[K2001N]**
+- Efeito: a vc121 recusa todo CarInfo (`sobraram 8 bytes após 142 campos`). A versão nova acrescenta `mEngineOilTemp` e `mWiperMaintenancePosition` no fim (145 campos). As transações usadas pelo app não mudaram.
+- **vc122:** lê o layout novo e mantém os antigos. A chave de bordo tocada duas vezes em menos de 3 s deixava o app da NWD aberto; agora são até 4 voltas em 10 s.
+- Testes: JVM completa sem falha; PowerShell terminou com código 0; Python 1183, com 1 falha, a trava de caminhos congelados (`version.properties`), movida junto com esta versão.
+- APK `backups/apk/122_launcher_TESTE_23613f02add3.apk`. **Não instalado:** o carro estava a 52 km/h.
+- A decisão do CanAllInOne na ROM passa a ser a 26.12.26A. **A 1.1.0 do pendrive traz a 26.10.30A e não deve ser gravada; é preciso refazer.** Trip: `NwdApkIdentity` não conhece a versão nova, então o botão fica travado até a análise.
+- Pendrive `F:`: 1.1.0 e 1.0.0 com SHA-256 conferido (`FIM erros=0`).
+- Tanque em %: o motor não anuncia o PID 012F e a caixa não envia o nível. Resta a BSI (`21 C9`, ADR-026), nunca lida neste carro e provavelmente fora do alcance do adaptador atual.
 
 ### 2026-12-26 (noite) — vc121 TESTE instalada; chamada não cai mais, microfone ruim
 - Central `10.131.212.34:5555`, ROM 1.0.0. Backup `backups/app_20261226_pre_vc121/` (106 viagens, `integrity_check` ok). Instalada parada, `compile -m speed` com `Success`. **[K2001N]**

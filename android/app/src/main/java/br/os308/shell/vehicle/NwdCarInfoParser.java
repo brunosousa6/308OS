@@ -218,12 +218,18 @@ public final class NwdCarInfoParser {
      */
     static final String ENGINE_OIL_BEFORE = "mMileageUnit";
 
+    /**
+     * CanAllInOne v.26.12.26A_3.0[1701] (instalado na central em 2026-12-26): a sequência da v26.10 seguida de
+     * {@code F:mEngineOilTemp} e {@code B:mWiperMaintenancePosition} (145 campos). Os dois são lidos e descartados.
+     */
+    static final int V2612_TAIL_BYTES = 8;
+
     /** Lê um CarInfo no layout v26.01 (142 campos). */
     public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs) { return parse(r, receivedAtMs, false); }
 
     /**
      * Lê um CarInfo completo (já após a marca "não-nulo" do tipo composto).
-     * @param withEngineOil layout v26.10 (143 campos, com {@code mEngineOil}); a sobra exata de bytes decide qual layout vale.
+     * @param withEngineOil layout v26.10 (143 campos, com {@code mEngineOil}) ou v26.12 (145); a sobra exata de bytes decide qual layout vale.
      */
     public static NwdCarInfo parse(NwdParcelReader r, long receivedAtMs, boolean withEngineOil) {
         NwdCarInfo c = new NwdCarInfo();
@@ -290,6 +296,10 @@ public final class NwdCarInfoParser {
                 }
                 default: throw new NwdParseException("tipo de campo desconhecido: " + FIELDS[i]);
             }
+        }
+        if (withEngineOil && r.remaining() == V2612_TAIL_BYTES) {
+            r.readFloat();   // mEngineOilTemp
+            r.readByte();    // mWiperMaintenancePosition
         }
         if (r.remaining() != 0) throw new NwdParseException("layout incompatível: sobraram " + r.remaining() + " bytes após " + (FIELDS.length + (withEngineOil ? 1 : 0)) + " campos");
         c.raw = raw;

@@ -45,11 +45,18 @@ public class BcReturnPolicyTest {
         assertTrue(decide(p, T + 100));
     }
 
-    @Test public void c05AntiLoopMaximoUmRetornoPorTresSegundos() {
+    @Test public void c05ToqueDuploRapidoDevolveNasDuasVezes() {
         BcReturnPolicy p = new BcReturnPolicy();
-        assertTrue(decide(p, T));                                             // 1º retorno
-        assertFalse(decide(p, T + BcReturnPolicy.RETURN_COOLDOWN_MS - 1));    // dentro do teto: engolido
-        assertTrue(decide(p, T + BcReturnPolicy.RETURN_COOLDOWN_MS));          // teto vencido: devolve de novo
+        assertTrue(decide(p, T));
+        assertTrue(decide(p, T + 200));
+        assertTrue(decide(p, T + 700));
+    }
+
+    @Test public void c05AntiLoopParaDepoisDoTetoEVoltaQuandoAJanelaVence() {
+        BcReturnPolicy p = new BcReturnPolicy();
+        for (int i = 0; i < BcReturnPolicy.MAX_RETURNS; i++) assertTrue(decide(p, T + i * 100));
+        assertFalse(decide(p, T + BcReturnPolicy.RETURN_WINDOW_MS - 1));   // 5º na janela: para
+        assertTrue(decide(p, T + BcReturnPolicy.RETURN_WINDOW_MS));        // o 1º saiu da janela: devolve de novo
     }
 
     @Test public void c06PrefDesligadaNaoRetornaNemConsomeTeto() {
