@@ -38,7 +38,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 # movida em 2026-12-25: VehicleApi pausa o OBD Bluetooth em toda chamada, sem opção (efe96bf).
 # movida em 2026-12-25: VehicleApi liga o aviso antecipado de chamada, CallLogWatch (7aa6de4).
 # movida em 2026-12-25 (vc121): manifesto (ShellApp e configChanges), VehicleApi com contexto do app, fim do modo condução no zero, textos (3e9f1d1).
-BASE = "3e9f1d1"
+# movida em 2026-12-26 (vc122): layout 26.12.26A no NwdCarInfoParser e bump de versão (f0ae8d4).
+BASE = "f0ae8d4"
 J = "android/app/src/main/java/br/os308/shell/"
 
 DIRETORIOS = ["android/aaengine/", "android/audiodsp/", "android/nwdsim/"]
