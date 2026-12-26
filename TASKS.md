@@ -11,7 +11,8 @@ Cards em `docs/308OS_KIT_DO_CARRO_20261223/`; roteiro em `docs/field/ROTEIRO_VC1
 - [x] `Vc121Instrumentation` no emulador e lint (25/12).
 - [ ] Instalar a vc121 TESTE na central e conferir legibilidade e fluidez.
 - [ ] Teste de chamadas com a vc121 (roteiro no `SESSION_HANDOFF.md`).
-- [ ] Decisão do Bruno: ADR-031, ROM nova com a correção de 2 bytes do Bluetooth.
+- [x] ADR-031 incluída na ROM 1.1.0, compilada e verificada offline em 25/12.
+- [ ] Decisão do Bruno: gravar a ROM 1.1.0 (`docs/field/ROTEIRO_ROM_110.md`, parte B).
 - [x] Aba Caixa CAN virou Motor; Mais é o menu.
 - [x] K12, K13 e K17: telas de freios, pneus e ar, com testes. Faltam o aviso de pneus no Início, ver em tela e as peças.
 - [x] K08: trocar um módulo já autorizado é oferecido quando o autorizado está calado (código e teste; entra na próxima versão).
@@ -26,8 +27,8 @@ Nada é instalado na central nesta etapa. Base: vc108 TESTE, em campo.
 - [ ] Ajustes › Viagens: botão sem texto corrigido (vc110); falta ver em tela.
 - [ ] OBD rápido (ATST19, vc113): validado por 68 s andando; falta viagem longa e partida a frio antes de ligar no NORMAL.
 - [x] Tela Carro: causa provável = o mostrador reiniciava a animação a cada leitura (4efce4b). Andando, vc109: ~8 quadros/s, p99 21 ms (antes ~43/s).
-- [x] OBD `partial`: vem de 0110/012F com NO DATA (1371cac). Decidir se NO DATA de PID fora do bitmap conta como partial.
-- [ ] Velocidade: proposta no STATUS (CAN enquanto chegam quadros; OBD relia a velocidade a cada 2,4 s; na vc113, 1,1 s). Decisão do Bruno.
+- [x] OBD `partial`: vem de 0110/012F com NO DATA (1371cac). NO DATA de PID fora do bitmap não conta (já no código desde o K02).
+- [x] Velocidade: mantida como está em 25/12 (CAN primeiro, OBD reserva; aceitar qualquer quadro poderia congelar valor antigo). Proposta original no STATUS (CAN enquanto chegam quadros; OBD relia a velocidade a cada 2,4 s; na vc113, 1,1 s). Decisão do Bruno.
 - [x] Combustível no lançamento (f6f779d). Não visto em tela.
 - [x] vc109 NORMAL e TESTE; TESTE instalado na central (21/12). Falta: 3B de novo, botões de Ajustes › Viagens, F18 parado (`ROTEIRO_VISITA_2B.md`).
 - [x] C37: script, card e roteiro; BSI com n contador (127d777). Falta o log do carro.
@@ -56,8 +57,8 @@ Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências ex
 - [ ] V-04: captura das teclas do volante por fonte → preencher `SteeringKeyMap` (hoje vazio).
 - [ ] V-05: AA minimizado → aberto → dividido → invertido → cheio → minimizado; ré/chamada.
 - [ ] Trajeto passivo: Minha viagem × Trip A no mesmo intervalo (caso 92,1 × 68 km).
-- [ ] (decisão do usuário) ADR-018: autorizar ou não consulta ativa TripInfo (0x8F hoje proibido).
-- [ ] CallAbortConnectTest intermitente sob carga da suíte completa (passa isolado): estabilizar o teste.
+- [x] ADR-018: consulta TripInfo autorizada pelo Bruno em 25/12, só o trio 33/34/35 pelo botão, parado (emenda, seção 9). Falta o ensaio no carro.
+- [x] CallAbortConnectTest: corrida no próprio teste, corrigida em 25/12.
 
 ## AGORA (2026-12-06 tarde) — retomar do branch `wip/2026-12-06-tarde`
 - [ ] Achado 1 da revisão (P0, cancelamento pegajoso antes de `sock.connect()`) + teste com BluetoothTransport real; achados 2–8 (`docs/reviews/REVIEW_20261206_CALLSTATE.md`).
@@ -166,4 +167,4 @@ Offline concluído (estado por frente em `docs/STATE_MATRIX.md`). Pendências ex
 |---|---|---|---|
 | H-visita | Tudo que exige a central (acima) | hardware | "central ligada" → runbook |
 | E4 | AOSP | ambiente | SSD externo / máquina Linux ~400 GB |
-| R1 | Gravação da ROM | segurança | Recovery comprovado + aprovação específica |
+| R1 | Gravação da ROM | segurança | Aprovação específica do Bruno (recovery sem Android segue não ensaiado) |

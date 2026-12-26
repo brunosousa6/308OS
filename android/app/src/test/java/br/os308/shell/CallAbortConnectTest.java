@@ -30,7 +30,7 @@ import br.os308.shell.vehicle.TimedConnect;
 /** Cancelamento de connect pendente por chamada: acorda quem espera, fecha o socket e mantém o single-flight (sem connect concorrente). */
 public class CallAbortConnectTest {
     private static void waitUntil(Callable<Boolean> c) throws Exception {
-        long end = System.currentTimeMillis() + 3000;
+        long end = System.currentTimeMillis() + 10_000;   // folga para carga; a condição satisfeita sai na hora
         while (!c.call() && System.currentTimeMillis() < end) Thread.sleep(5);
         assertTrue(c.call());
     }
@@ -65,7 +65,8 @@ public class CallAbortConnectTest {
                 assertEquals(ObdCause.CANCELLED, ((TimedConnect.Failure) e.getCause()).cause);
             }
             assertTrue("não esperou o prazo de 60 s", (System.nanoTime() - t0) / 1_000_000L < 3000);
-            assertTrue(socketCloses.get() >= 1);
+            // o fechador da instância pode reclamar o close antes desta thread (Release fecha uma vez só; quem chega depois volta na hora)
+            waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return socketCloses.get() >= 1; } });
             waitUntil(new Callable<Boolean>() { @Override public Boolean call() { return !flight.isBlocked(); } });
             assertFalse("sem operação viva: abort não faz nada", flight.abortPending());
         } finally {

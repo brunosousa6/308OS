@@ -3,7 +3,7 @@
 > Painel de andamento do projeto. Atualizado a cada etapa relevante. A entrada mais recente fica no topo do **Diário**.
 > Backlog detalhado: [TASKS.md](TASKS.md) · Retomada de sessão: [SESSION_HANDOFF.md](SESSION_HANDOFF.md) · Próxima conexão: [NEXT_CONNECTION.md](NEXT_CONNECTION.md)
 
-**Última atualização:** 2026-12-25 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido desde a vc120; **vc121** pronta e não instalada) · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
+**Última atualização:** 2026-12-25 · na central: **vc119 TESTE** sobre a ROM 1.0 (Viagens fecha o app; corrigido desde a vc120; **vc121** pronta e não instalada) · **ROM 1.1.0 compilada e verificada offline, NÃO gravada** · F18 encerrado por decisão do Bruno · OBD 2x mais rápido · esteira 1.1.0 REV02 em andamento (onda 1: C06–C09 e C29 FEITO_TESTE · onda 7: C25 FEITO_TESTE) · ROM 1.0 com vc103 embutido · BT: causa do SPP preso CONFIRMADA no código do `gocsdk_xr829` (estático), **sem correção** (`BT_PENDENTE`)
 
 ---
 
@@ -19,7 +19,7 @@
 | 308 Vehicle API | ████████░░ 85% | 🟢 | NWD CAN (velocidade, hodômetro, temp. externa confirmados) + OBD-II real em mix; freio de mão do CAN não confiável |
 | Engenharia reversa NWD | ████░░░░░░ 40% | 🟡 | 28 APKs coletados (sha1 conferido na central); ttyS3/ttyS4 abertos por serviços NWD (provável MCU/CAN); falta o nwd-re |
 | Backup e recuperação | ██████░░░░ 60% | 🟡 | Backup ÍNTEGRO em 3 lugares (original, cópia no SSD, pendrive D:); recovery/fastboot por tecla ADC achados no env; regiões de boot do eMMC lidas e ÍNTEGRAS (2026-11-30); ensaio de recovery adiado por `/cache/update.zip` |
-| Custom ROM | ██████░░░░ 60% | 🟡 | **1.0.0-native INSTALADA em 2026-12-17 08:24 (vc103, `ba0b0234…`, relida idêntica, boot normal, HOME = 308 OS); gates de campo NOT_RUN.** **0.8-integrado INSTALADA em 2026-12-10 18:00 (vc38, `96a64a1b…`, relida idêntica, boot normal).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
+| Custom ROM | ██████░░░░ 60% | 🟡 | **1.1.0-conectada candidata (vc121, `8fd426cf…`, APROVAVEL=SIM, pacote USB verificado) gerada em 2026-12-25, NÃO gravada.** **1.0.0-native INSTALADA em 2026-12-17 08:24 (vc103, `ba0b0234…`, relida idêntica, boot normal, HOME = 308 OS); gates de campo NOT_RUN.** **0.8-integrado INSTALADA em 2026-12-10 18:00 (vc38, `96a64a1b…`, relida idêntica, boot normal).** **0.6-integrado candidata (vc36, `e45fd9c1…`) gerada em 2026-12-10, não autorizada.** **0.4-minimo instalada em 2026-12-09** (`4d3c356a…`). **0.5-integrado candidata gerada em 2026-12-10** (`95571a49…`, APROVAVEL=SIM, OTA assinado), NÃO autorizada para flash: G13 reconectar+verify, G14 recuperação sem Android bloqueada (`ENTREGA_ROM_05/`) |
 | Simulador NWD (emulador) | █████████░ 90% | 🟢 | `android/nwdsim`: 4 flavors + painel + replay; verificado no AVD API 25 com o Shell eval; só emulador (trava); dados sintéticos |
 | Metodologia multiagente | █████████░ 90% | 🟢 | Haiku/Sonnet confirmados pelos transcripts; hooks RTK + Context Mode ativos |
 
@@ -29,7 +29,7 @@ Legenda: 🟢 no caminho · 🟡 atenção · 🔴 bloqueado por hardware/decis�
 
 | Indicador | Valor |
 |---|---|
-| Testes Python (toolkit, ROM, DTS, OBD…) | 1168 OK, 8 ignorados · Windows · 2026-12-25 (vc121) |
+| Testes Python (toolkit, ROM, DTS, OBD…) | 1183 executados, 8 ignorados, 0 falhas · Windows · 2026-12-25 (ROM 1.1.0) |
 | Testes PowerShell (scripts) | 264/264 ✅ · 2026-12-25 |
 | Testes Android JVM | 3242 ✅ eval (2026-12-25, vc121) · aaengine 105 · audiodsp 30 · lint/AVD por rodada de release · 32 telas + 4 de navegação no AVD API 25 · 2026-12-12 |
 | Emulador 1024×600 @160 dpi | galeria v3 (55 arquivos) · PSS estável 54,0 MB · heap 11,7 MB |
@@ -93,6 +93,15 @@ Trabalho que **não depende da central** e pode seguir em paralelo:
 ---
 
 ## Diário
+
+### 2026-12-25 (noite) — ROM 1.1.0 compilada, NÃO gravada
+- Pedido do Bruno: ROM nova antes da próxima visita, com um auditor Opus decidindo por ele. Escopo: vc121 NORMAL, CanAllInOne original (ADR-028) e correção de 2 bytes do daemon Bluetooth (ADR-031). O resto é igual à 1.0.
+- Imagem SHA-256 `8fd426cfdd05c91fe7aa01bc0d3de3a376aa7006b68490eb2d0a2f98f84f0321`, `APROVAVEL=SIM`, `e2fsck` limpo, daemon relido da imagem `7bed8b38…`. Pacote USB gerado e conferido (`firmware/builds/usb_ROM_110/`, fora do Git).
+- TripInfo autorizada pelo Bruno: o botão já existe, sem código novo. Velocidade e OBD rápido no NORMAL ficam como estavam.
+- `CallAbortConnectTest`: corrida no próprio teste, corrigida.
+- Testes: Python 1183 (8 ignorados), JVM 3242, PowerShell 264. Revisão independente sem achado crítico.
+- OpenCode Go sem cota mensal; as tarefas foram para agentes Claude. WSL em 8 GB durante o build e de volta a 4 GB.
+- Não provado: a correção do Bluetooth no carro e a entrada no recovery com a central sem ligar.
 
 ### 2026-12-25 · vc121 fechada: interface nova e registro de fechamentos
 - APKs NORMAL e TESTE gerados, com a mesma assinatura da vc120. Nada foi instalado na central.

@@ -238,9 +238,9 @@ fi
 
 NX_ACTIVE=0
 if [ -n "$NX_MANIFEST" ]; then
-  echo "[2c] nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; não é prova de campo): conferindo o binário dentro do original"
+  echo "[2c] nativeexp (EXPERIMENTO autorizado; emulação/análise; não é prova de campo): conferindo o binário dentro do original"
   [ "$(wc -l < "$WORK/replace_binary.tsv")" = 1 ] || { echo "nativeexp: o plano deve ter exatamente uma troca de binário" >&2; exit 3; }
-  IFS=$'\t' read -r NX_REL NX_FILE NX_MODE NX_UID NX_GID NX_KIND NX_NEW_SHA NX_SRC_SHA NX_AID NX_ASHA < "$WORK/replace_binary.tsv"
+  IFS=$'\t' read -r NX_REL NX_FILE NX_MODE NX_UID NX_GID NX_KIND NX_NEW_SHA NX_SRC_SHA NX_AID NX_ASHA NX_LABEL NX_EVID < "$WORK/replace_binary.tsv"
   [ "$NX_KIND" = nativeexp ] || { echo "nativeexp: a troca planejada não é da variante nativeexp" >&2; exit 3; }
   safe_name "$NX_REL" && [ "${NX_REL#bin/}" != "$NX_REL" ] || { echo "nativeexp: caminho inválido: $NX_REL" >&2; exit 3; }
   NX_P="/$NX_REL"
@@ -250,7 +250,7 @@ if [ -n "$NX_MANIFEST" ]; then
   debugfs -R "dump $NX_P $WORK/nx_orig.bin" "$ORIG" 2>/dev/null || true
   [ -s "$WORK/nx_orig.bin" ] || { echo "nativeexp: $NX_P ausente no original" >&2; exit 3; }
   [ "$(sha_of "$WORK/nx_orig.bin")" = "$NX_SRC_SHA" ] || { echo "nativeexp: SHA-256 de $NX_P DENTRO do original difere da base conhecida" >&2; exit 3; }
-  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_new.bin" || { echo "nativeexp: bytes do original/novo reprovados (janela de 30 B)" >&2; exit 3; }
+  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_new.bin" --label "$NX_LABEL" || { echo "nativeexp: bytes do original/novo reprovados (janelas do perfil)" >&2; exit 3; }
   NX_META="$(meta "$ORIG" "$NX_P")" || { echo "nativeexp: sem metadado de $NX_P no original" >&2; exit 3; }
   [ "$NX_META" = "$NX_MODE $NX_UID $NX_GID" ] || { echo "nativeexp: metadado de $NX_P no original ('$NX_META') difere do plano ('$NX_MODE $NX_UID $NX_GID')" >&2; exit 3; }
   NX_CTX="$(selinux "$ORIG" "$NX_P")"; [ -n "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P ausente no original" >&2; exit 3; }
@@ -370,7 +370,7 @@ if [ "$NX_ACTIVE" = 1 ]; then
   [ -s "$WORK/nx_check.bin" ] || { echo "nativeexp: $NX_P ausente na candidata" >&2; exit 4; }
   [ "$(sha_of "$WORK/nx_check.bin")" = "$NX_NEW_SHA" ] || { echo "nativeexp: SHA-256 de $NX_P RELIDO da candidata difere do aprovado" >&2; exit 4; }
   cmp -s "$WORK/nx_check.bin" "$WORK/nx_new.bin" || { echo "nativeexp: binário gravado difere do novo" >&2; exit 4; }
-  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_check.bin" || { echo "nativeexp: diferença fora da janela na candidata" >&2; exit 4; }
+  python3 "$SCRIPT_DIR/nativeexp_approval.py" check-binaries "$WORK/nx_orig.bin" "$WORK/nx_check.bin" --label "$NX_LABEL" || { echo "nativeexp: diferença fora da janela na candidata" >&2; exit 4; }
   expect_meta "$OUT.part" "$NX_P" "$NX_META"
   [ "$(selinux "$OUT.part" "$NX_P")" = "$NX_CTX" ] || { echo "nativeexp: rótulo SELinux de $NX_P mudou" >&2; exit 4; }
   [ "$(debugfs -R "ea_list $NX_P" "$OUT.part" 2>/dev/null | grep -c ' = ' || true)" = 1 ] || { echo "nativeexp: xattr de $NX_P mudou" >&2; exit 4; }
@@ -393,7 +393,7 @@ M_RECIPE="$RECIPE_C" M_RECIPE_SHA="$RECIPE_SHA" M_ORIG_SHA="$ORIG_SHA" M_CAND_SH
 M_OPTIONAL="${INJECT_OPTIONAL:-}" M_DEBUGFS_V="$DEBUGFS_V" M_E2FSCK_V="$E2FSCK_V" M_WORK="$WORK" \
 M_ORIG_VERDICT="$ORIG_VERDICT" M_ORIG_CODE="$ORIG_FSCK_CODE" M_CAND_VERDICT="$CAND_VERDICT" M_CAND_CODE="$CAND_FSCK_CODE" \
 M_DEST_APK="$DEST_APK" M_APK_PKG="$APK_PKG" M_APK_SRC="$APK_SRC" M_APK_SHA="$APK_SHA" M_OUT="$OUT" \
-M_NX_ACTIVE="$NX_ACTIVE" M_NX_PATH="${NX_P:-}" M_NX_SRC="${NX_SRC_SHA:-}" M_NX_NEW="${NX_NEW_SHA:-}" M_NX_AID="${NX_AID:-}" M_NX_ASHA="${NX_ASHA:-}" \
+M_NX_ACTIVE="$NX_ACTIVE" M_NX_PATH="${NX_P:-}" M_NX_SRC="${NX_SRC_SHA:-}" M_NX_NEW="${NX_NEW_SHA:-}" M_NX_AID="${NX_AID:-}" M_NX_ASHA="${NX_ASHA:-}" M_NX_EVID="${NX_EVID:-}" \
 python3 - <<'PY'
 import datetime, json, os
 E = os.environ
@@ -415,7 +415,7 @@ if E.get("M_NX_ACTIVE") == "1":
     # EXPERIMENTO autorizado (variante nativeexp): NÃO é prova de campo; o sha novo foi RELIDO de dentro da imagem candidata (etapa [5])
     ops.append({"op": "replace_system_binary", "variant": "nativeexp", "path": E["M_NX_PATH"], "src_sha256": E["M_NX_SRC"],
                 "new_sha256": E["M_NX_NEW"], "read_back_sha256_from_image": E["M_NX_NEW"], "approval_id": E["M_NX_AID"],
-                "approval_manifest_sha256": E["M_NX_ASHA"], "evidence_class": "ARM_EMULATED", "hardware_field_proven": False})
+                "approval_manifest_sha256": E["M_NX_ASHA"], "evidence_class": E["M_NX_EVID"], "hardware_field_proven": False})
 man = {
     "schema": "308os-inject-manifest/1",
     "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

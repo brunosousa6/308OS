@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Receita da ROM 1.1.0 a partir do APK shell (OFFLINE). Camada fina sobre make_recipe_100: importa e muda SO a identificacao da ROM
-(rotulo, nome, build_dir, output, versao) e o arquivo de flags. Nenhum binario de sistema muda nesta versao: a op gocsdk de 30 bytes
-e a MESMA da 1.0, herdada intacta da receita 1.0 ja validada.
+(rotulo, nome, build_dir, output, versao), o arquivo de flags e o gocsdk_xr829. UM binario de sistema muda nesta versao em relacao a 1.0:
+o daemon Bluetooth leva a janela de 30 bytes MAIS os 2 bytes de rom/gocsdk_talking_patch.py (ADR-031; experimento, nao provado em hardware).
+A receita 1.0 e montada e validada com a aprovacao antiga; so a op do daemon e trocada e a receita final e validada com a aprovacao 1.1.
 
-Uso: python rom/make_recipe_110.py --shell-apk <apk dentro do projeto> --out <receita.json> [--approval-manifest rom/rom09_nativeexp_approval.json]
+Uso: python rom/make_recipe_110.py --shell-apk <apk dentro do projeto> --out <receita.json> [--approval-manifest rom/rom110_talking_approval.json]
+O candidato firmware/modified/rom110-talking/gocsdk_xr829 (fora do Git) vem de rom/gocsdk_talking_patch.py.
 
 ADR-028: alem das flags, a receita 1.1 leva UM add_file com o CanAllInOne.apk ORIGINAL (backups/canallinone_26.10.30A/, fora do Git,
 SHA-256 fixo em recipe_guard_09.CAI_SHA) em system/config/app/.app/; arquivo ausente ou hash diferente aborta o build.
@@ -21,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_recipe_09 as mr  # noqa: E402
 import make_recipe_100 as mr100  # noqa: E402
+import nativeexp_approval as NX  # noqa: E402
 import recipe_guard_09 as G  # noqa: E402
 import rom100_delta as D  # noqa: E402
 
@@ -65,7 +68,7 @@ def _add_canallinone(r):
 
 
 def _use_identity_110(r):
-    """Identificacao 1.1: rotulo, nome, build_dir, output, versao, origem e textos. As ops ficam como vieram da receita 1.0 validada."""
+    """Identificacao 1.1: rotulo, nome, build_dir, output, versao, origem e textos. A op do daemon e trocada depois (_use_daemon_talking)."""
     prop = D._prop(r)
     if prop is None:
         raise SystemExit("receita 1.0 sem set_prop ro.308os.rom: abortado")
@@ -77,9 +80,25 @@ def _use_identity_110(r):
     r["derived_from"] = {"recipe": D.PROFILE_100, "label": LABEL_100}
     r["_label"] = ("RECEITA ROM 1.1.0 OFFLINE — NÃO CONSTRUÍDA, NÃO INSTALADA, NÃO TESTADA NO CARRO; gates de campo NOT_RUN "
                    "(gates.json do pacote 1.1.0); build real só com a imagem ORIGINAL ed8562d8… e decisão do arquiteto")
-    r["_comment"] = ("ROM 1.1.0 = receita 1.0.0 + APK do shell 1.1.0; NENHUM binário de sistema muda nesta versão (a op gocsdk de 30 bytes é a "
-                     "MESMA da 1.0, EXPERIMENTO ARM_EMULATED, hardware_field_proven=false). Diferem só APK, identificação (rótulo/nome/versão) e "
-                     "flags (rom=7.1-1.1.0-conectada). Gerada por rom/make_recipe_110.py; guarda 0.9 com perfil 1.1.")
+    r["_comment"] = ("ROM 1.1.0 = receita 1.0.0 + APK do shell 1.1.0 + gocsdk_xr829 com 30 bytes (os da 1.0) + 2 bytes de texto de log "
+                     "(ADR-031). EXPERIMENTO, hardware_field_proven=false. Diferem da 1.0: APK, identificação (rótulo/nome/versão), flags "
+                     "(rom=7.1-1.1.0-conectada), o daemon e o CanAllInOne (ADR-028). Gerada por rom/make_recipe_110.py; guarda 0.9 com perfil 1.1.")
+
+
+def _use_daemon_talking(r, approval_manifest):
+    """Troca SO a op do gocsdk_xr829 pela da aprovacao 1.1 (30 B + 2 B). Aprovacao de outro perfil, ausente ou divergente = SystemExit."""
+    mp = os.path.abspath(approval_manifest if os.path.isabs(approval_manifest) else os.path.join(mr.ROOT, approval_manifest))
+    man, msha, bad = NX.read_approval(mp, label=LABEL_110)
+    if bad:
+        raise SystemExit("receita 1.1.0: aprovacao 1.1 recusada: " + "; ".join(bad))
+    ops = [o for o in r["operations"] if o.get("op") == "replace_system_binary"]
+    if len(ops) != 1:
+        raise SystemExit("receita 1.0 sem exatamente uma op replace_system_binary: abortado")
+    sp = NX.spec_for(LABEL_110)
+    ops[0].update({"new_file": sp.candidate_rel, "new_sha256": sp.new_sha, "approval_manifest": mr._rel(mp),
+                   "approval_manifest_sha256": msha, "approval_id": man["approval_id"], "evidence_class": sp.evidence_class,
+                   "note": "EXPERIMENTO, NAO prova de campo: 30 bytes da 1.0 + 2 bytes de texto de log (ADR-031); aplicada so por "
+                           "rom/inject.sh --nativeexp-approved na COPIA da imagem"})
 
 
 def problems_110(r110):
@@ -92,10 +111,11 @@ def problems_110(r110):
     return bad
 
 
-def recipe_110(shell_apk, approval_manifest=D.APPROVAL_09):
+def recipe_110(shell_apk, approval_manifest=NX.TALK_APPROVAL_REL):
     """Receita 1.1.0 (dict). SystemExit se o APK, a aprovacao ou a guarda 1.1 recusarem."""
-    r = mr100.recipe_100(shell_apk, approval_manifest)           # valida APK/aprovacao/guarda 1.0: a receita 1.0 inteira ja e aceita
+    r = mr100.recipe_100(shell_apk, D.APPROVAL_09)               # valida APK/aprovacao ANTIGA/guarda 1.0: a receita 1.0 inteira ja e aceita
     _use_identity_110(r)
+    _use_daemon_talking(r, approval_manifest)
     _use_flags_110(r)
     _add_canallinone(r)
     bad = G.guard(r, "build_nativeexp", root=mr.ROOT, approval=approval_manifest, profile=PROFILE) + problems_110(r)
@@ -108,7 +128,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--shell-apk", required=True, help="APK do shell 1.1.0 (relativo ao projeto)")
     ap.add_argument("--out", required=True, help="receita de saida (nunca sobrescreve)")
-    ap.add_argument("--approval-manifest", default=D.APPROVAL_09)
+    ap.add_argument("--approval-manifest", default=NX.TALK_APPROVAL_REL)
     a = ap.parse_args(argv)
     out = a.out if os.path.isabs(a.out) else os.path.join(mr.ROOT, a.out)
     if os.path.exists(out):

@@ -21,7 +21,7 @@
 #   * allowlist (com receita): só podem diferir os caminhos derivados da receita (add_app, set_prop => /build.prop, add_file,
 #     remove_app disable => origem removida + /.308os-removed/...). Pais mudando só de tamanho são tolerados; xattr diferente NUNCA;
 #     variante nativeexp (rótulo ro.308os.rom=7.1-0.9-nativeexp + op validada por rom/nativeexp_approval.py): admite SOMENTE a troca de
-#     /bin/gocsdk_xr829 (mesmo tamanho/modo/uid/gid/xattr; sha = candidato aprovado; só os 30 bytes da janela diferem do original);
+#     /bin/gocsdk_xr829 (mesmo tamanho/modo/uid/gid/xattr; sha = candidato aprovado; só as janelas do perfil diferem do original: 30 B na 0.9/1.0.0, 30 B + 2 B na 1.1.0);
 #   * build.prop: o conjunto de chaves alteradas tem de ser exatamente o dos set_prop da receita (e com os valores da receita).
 #   Sem receita: allowlist/conteúdo NAO_AVALIADOS (APROVAVEL=NAO), mas o gate e2fsck continua valendo.
 # Códigos de saída: 0 ok · 2 uso/ferramenta ausente · 3 original reprovado no e2fsck · 4 candidata reprovada no e2fsck
@@ -370,11 +370,11 @@ if recipe_path:
             sys.path.insert(0, os.environ["SCRIPT_DIR"])
             import nativeexp_approval as NX
             lab_nx = next((x.get("value") for x in d.get("operations", []) if x.get("op") == "set_prop" and x.get("key") == "ro.308os.rom"), None)
-            pr = NX.op_problems(o, os.path.dirname(os.environ["SCRIPT_DIR"]), None, check_files=False) if lab_nx in NX.LABELS else ["fora da variante nativeexp"]
+            pr = NX.op_problems(o, os.path.dirname(os.environ["SCRIPT_DIR"]), None, check_files=False, label=lab_nx) if lab_nx in NX.LABELS else ["fora da variante nativeexp"]
             if pr or nx_path:
                 violations.append("replace_system_binary não admitida: " + "; ".join(pr or ["mais de uma troca"]))
             else:
-                nx_path = ip(o["path"]); mod_ok.add(nx_path); want_hash[nx_path] = NX.NEW_SHA
+                nx_path = ip(o["path"]); mod_ok.add(nx_path); want_hash[nx_path] = NX.spec_for(lab_nx).new_sha
         elif k == "add_app":
             base = "/priv-app" if o.get("priv") else "/app"
             added_ok |= {f"{base}/{o['name']}", f"{base}/{o['name']}/{o['name']}.apk"}
@@ -422,7 +422,7 @@ if recipe_path:
         if nx_path not in to or nx_path not in tc:
             violations.append(f"nativeexp: {nx_path} ausente em uma das imagens")
         else:
-            for pb in NX.binary_problems(dump_bytes(orig, nx_path), dump_bytes(cand, nx_path)):
+            for pb in NX.binary_problems(dump_bytes(orig, nx_path), dump_bytes(cand, nx_path), lab_nx):
                 violations.append(f"nativeexp {nx_path}: {pb}")
     if not bo or not bc:
         violations.append("build.prop ilegível em uma das imagens")

@@ -178,7 +178,10 @@ def validate_nativeexp(o, ops, root, manifest):
         raise SystemExit(f"{RSB_OP} nativeexp DESLIGADA: exige --nativeexp-approved <manifesto> (variável de ambiente nunca a habilita)")
     if sum(1 for x in ops if x.get("op") == RSB_OP) != 1:
         raise SystemExit(f"{RSB_OP}: no máximo 1 ocorrência por plano")
-    bad = NX.op_problems(o, root, manifest, check_files=True)
+    labels = [x.get("value") for x in ops if x.get("op") == "set_prop" and x.get("key") == "ro.308os.rom"]
+    label = labels[0] if len(labels) == 1 else None                  # perfil ausente/ambiguo = recusa
+    sp = NX.spec_for(label)
+    bad = NX.op_problems(o, root, manifest, check_files=True, label=label)
     if bad:
         raise SystemExit(f"{RSB_OP} nativeexp recusada: " + "; ".join(bad))
     path = NX.TARGET
@@ -204,7 +207,7 @@ def validate_nativeexp(o, ops, root, manifest):
         raise SystemExit(f"{RSB_OP}: uid/gid/rótulo SELinux novos diferem do original")
     orig_tree = _resolve(str(o["orig_tree"]), root)
     of = next((c for c in (os.path.join(orig_tree, path), os.path.join(orig_tree, path[len("system/"):])) if os.path.isfile(c)), None)
-    nf = _resolve(NX.CANDIDATE_REL, root)
+    nf = _resolve(sp.candidate_rel, root)
     with open(of, "rb") as fh:
         odata = fh.read()
     with open(nf, "rb") as fh:
@@ -217,13 +220,13 @@ def validate_nativeexp(o, ops, root, manifest):
         raise SystemExit(f"{RSB_OP}: ELF inválido/recusado: {ex}")
     if oe["interp"] != ne["interp"] or oe["needed"] != ne["needed"]:
         raise SystemExit(f"{RSB_OP}: interpretador/DT_NEEDED do candidato diferem do original")
-    report = {"op": RSB_OP, "variant": NX.VARIANT, "path": path, "src_sha256": NX.BASE_SHA, "new_sha256": NX.NEW_SHA, "size_before": len(odata),
-              "size_after": len(ndata), "size_diff": 0, "patch_window": NX.window_hex(), "bytes_differing": NX.bytes_differing_actual(odata, ndata),
+    report = {"op": RSB_OP, "variant": NX.VARIANT, "path": path, "src_sha256": NX.BASE_SHA, "new_sha256": sp.new_sha, "size_before": len(odata),
+              "size_after": len(ndata), "size_diff": 0, "patch_window": NX.window_hex(sp), "bytes_differing": NX.bytes_differing_actual(odata, ndata, sp),
               "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "selinux_label": str(o["selinux_label"]), "elf": ne,
               "approval_id": o["approval_id"], "approval_manifest": o["approval_manifest"], "approval_manifest_sha256": o["approval_manifest_sha256"],
-              "evidence_class": NX.EVIDENCE_CLASS, "hardware_field_proven": False, "applied_by_inject_sh": False}
+              "evidence_class": sp.evidence_class, "hardware_field_proven": False, "applied_by_inject_sh": False}
     return {"path": path[len("system/"):], "new_file": nf, "mode": RSB_MODE, "uid": m["uid"], "gid": m["gid"], "kind": "nativeexp",
-            "new_sha": NX.NEW_SHA, "src_sha": NX.BASE_SHA, "approval_id": o["approval_id"], "approval_sha": str(o["approval_manifest_sha256"]).lower(),
+            "new_sha": sp.new_sha, "src_sha": NX.BASE_SHA, "label": label, "evidence_class": sp.evidence_class, "approval_id": o["approval_id"], "approval_sha": str(o["approval_manifest_sha256"]).lower(),
             "report": report}
 
 
@@ -243,6 +246,8 @@ def validate_replace_binary(o, ops, root, enabled, nativeexp_manifest=None):
     lab_nf = posixpath.normpath(str(o.get("new_file", "")).replace("\\", "/")).lower().lstrip("/")
     if str(o.get("new_sha256", "")).strip().lower() == LAB_NEW_SHA256 or lab_nf.startswith(LAB_NEW_PREFIX) or "/" + LAB_NEW_PREFIX in "/" + lab_nf:
         raise SystemExit(f"{RSB_OP} recusado: new_file/new_sha256 é o artefato de laboratório (firmware/lab/ ou sha {LAB_NEW_SHA256[:8]}…); lab nunca vira native")
+    if str(o.get("new_sha256", "")).strip().lower() == NX.TALK_NEW_SHA:
+        raise SystemExit(f"{RSB_OP} recusado: new_sha256 do perfil 1.1 (ADR-031) só existe na variante nativeexp 1.1")
     for x in ops:                                                    # alvos proibidos no mesmo plano
         for f in TARGET_FIELDS:
             v = x.get(f)
@@ -451,7 +456,7 @@ def plan(recipe_path, root, work, optional=(), enable_replace_binary=False, nati
             f.write(f"{dpath}\t{model}\n")
     with open(os.path.join(work, "replace_binary.tsv"), "w") as f:      # vazio por padrão; inject.sh recusa se não estiver vazio (sem ADR)
         for r in rsb:
-            f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\t{r['kind']}\t{r['new_sha']}\t{r['src_sha']}\t{r['approval_id']}\t{r['approval_sha']}\n")
+            f.write(f"{r['path']}\t{r['new_file']}\t{r['mode']}\t{r['uid']}\t{r['gid']}\t{r['kind']}\t{r['new_sha']}\t{r['src_sha']}\t{r['approval_id']}\t{r['approval_sha']}\t{r.get('label', '')}\t{r.get('evidence_class', '')}\n")
     if rsb:
         with open(os.path.join(work, "replace_binary_report.json"), "w", encoding="utf-8") as f:
             json.dump(rsb[0]["report"], f, indent=2, sort_keys=True)

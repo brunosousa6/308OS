@@ -11,12 +11,12 @@
 
 | Gate | Exigência | Estado hoje |
 |---|---|---|
-| G1 Volta garantida | F01: original restaurado e recovery acessível sem Android | Não feito |
+| G1 Volta garantida | F01: original restaurado e recovery acessível sem Android | Dispensado pelo Bruno em 25/12/2026; **não provado** |
 | G2 Bluetooth | F03: 20 de 20 partidas sem reiniciar | Não feito |
 | G3 Testes de ROM no CI | C03 verde | Não feito |
 | G4 Volume | C04 e F02 | Não feito |
 | G5 Ondas | Campo aprovado das funções que vão ligadas | Não feito |
-| G6 Imagem | Diferença para a 1.0 só em APK, nome da ROM e recursos | Não feito |
+| G6 Imagem | Diferença para a 1.0 só em APK, nome da ROM, recursos, CanAllInOne (ADR-028) e 2 bytes do `gocsdk_xr829` (ADR-031) | Feito offline em 25/12/2026 (`APROVAVEL=SIM`) |
 | G7 Desempenho | PSS até 8 MB acima da 1.0; Android Auto sem piora em F10 | Não feito |
 
 ## Segurança ao dirigir

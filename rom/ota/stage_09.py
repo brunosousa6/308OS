@@ -86,9 +86,13 @@ def approved_recipe(build_dir, nativeexp_manifest=None, profile=None):
         bad = recipe_guard_09.guard(d, "stage") if not p100 else recipe_guard_09.guard(d, "stage", profile=profile)   # perfil 1.0 recusa este contexto
     else:
         bad = recipe_guard_09.guard(d, "stage_nativeexp", root=ROOT, approval=nativeexp_manifest, profile=None if not p100 else profile)
-    if p100:   # imagem 1.0 nunca leva as flags 0.9 (rom=7.1-0.9-nativeexp)
-        bad += [f"perfil 1.0: add_file de flags deve vir de rom/overlay100/ (recebido {o.get('src')!r})" for o in d.get("operations", [])
-                if o.get("op") == "add_file" and not str(o.get("src", "")).replace("\\", "/").startswith("rom/overlay100/")]
+    if p100:   # imagem 1.0/1.1 nunca leva as flags 0.9 nem as de outro perfil: overlay100 no 1.0.0, overlay110 no 1.1.0
+        P = recipe_guard_09.get_profile(profile)
+        overlay = f"rom/overlay{P['version'].replace('.', '')}/"
+        cai = P["version"] == recipe_guard_09.CAI_PROFILE_VERSION     # ADR-028: unico add_file fora do overlay (a guarda fixa sha e meta)
+        bad += [f"perfil {profile}: add_file de flags deve vir de {overlay} (recebido {o.get('src')!r})" for o in d.get("operations", [])
+                if o.get("op") == "add_file" and not str(o.get("src", "")).replace("\\", "/").startswith(overlay)
+                and not (cai and o.get("to") == recipe_guard_09.CAI_DST and o.get("src") == recipe_guard_09.CAI_SRC)]
     if bad:
         raise SystemExit("receita recusada para staging: " + "; ".join(bad))
     return d
@@ -246,7 +250,7 @@ def build(a):
         real = os.path.getsize(img) == REAL_SIZE        # SIZE pode estar mockado em teste; so uma imagem de 2 GiB reais conta como build real
         man.update({"perfil": prof, "rom_product_version": P["version"], "status": "NOT_RELEASED", "build_real_declared": real, "simulated": not real,
                     "gates_campo": "NOT_RUN", "usb_dir": P["usb_dir"],
-                    "estado": "CANDIDATA_1_0_0_OFFLINE — NÃO INSTALAR sem decisão do proprietário; gates de campo NOT_RUN"})
+                    "estado": f"CANDIDATA_{P['version'].replace('.', '_')}_OFFLINE — NÃO INSTALAR sem decisão do proprietário; gates de campo NOT_RUN"})
     for zname, mode, path, h, prop in (
             (z1, "verify", usb_new, img_sha, "build_prop_cand.txt"),
             (z2, "write", usb_new, img_sha, "build_prop_cand.txt"),

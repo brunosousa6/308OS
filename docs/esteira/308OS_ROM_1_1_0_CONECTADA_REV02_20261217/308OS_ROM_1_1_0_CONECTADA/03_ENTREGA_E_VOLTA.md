@@ -21,4 +21,4 @@ Só com G1 a G7 cumpridos. Gravar, reler, comparar o hash, três partidas a frio
 
 - Não ligou normalmente: recovery pelo método físico provado em F01, e `3_RESTAURAR_original.zip`.
 - Ligou com defeito: voltar a imagem 1.0.0 pelo mesmo caminho da instalação.
-- **Sem F01 aprovado não há volta garantida. Não grave.**
+- **Sem F01 não há volta garantida se a central não ligar.** O Bruno dispensou F01 como portão em 25/12/2026; isso não é prova. Gravar só com autorização específica dele.

@@ -55,9 +55,9 @@ CAI_PROFILE_VERSION = "1.1.0"
 NEVER_REMOVE = ("com.nwd.audioset", "com.nwd.setting.service", "com.nwd.kernel")
 ALLOWED_OPS = ("add_app", "add_file", "set_prop", "replace_system_binary")
 ALLOWED_PROPS = ("persist.nwd.launcher.default", "ro.308os.rom")
-# Perfis de release (ROM 0.9 = padrao, comportamento congelado; ROM 1.0.0 e 1.1.0 = derivadas da nativeexp, mesma op gocsdk de 30 bytes, so
-# contextos *_nativeexp; a 1.1.0 muda apenas APK, rotulo/versao e flags — nenhum binario de sistema novo). Os hashes (original, gocsdk,
-# candidato, janela de 30 bytes) NAO moram aqui: seguem em ORIG_SHA/BASE_GOCSDK_SHA e rom/nativeexp_approval.py (fonte unica).
+# Perfis de release (ROM 0.9 = padrao, comportamento congelado; ROM 1.0.0 e 1.1.0 = derivadas da nativeexp, so contextos *_nativeexp).
+# A 1.0.0 leva a mesma op gocsdk de 30 bytes da 0.9. A 1.1.0 muda APK, rotulo/versao, flags E o gocsdk_xr829: 30 bytes + 2 bytes (ADR-031),
+# com aprovacao propria. Os hashes (candidatos e janelas) NAO moram aqui: seguem em ORIG_SHA/BASE_GOCSDK_SHA e rom/nativeexp_approval.py.
 DEFAULT_PROFILE = "0.9"
 PROFILES = {
     "0.9": {"version": "0.9", "label": LABELS["nativeexp"], "name_prefix": NATIVEEXP_NAME_PREFIX, "build_prefix": BUILD_PREFIX,
@@ -128,6 +128,8 @@ def lab_artifact_problems(o):
     bad = []
     if str(o.get("new_sha256", "")).strip().lower() == LAB_GOCSDK_SHA:
         bad.append("replace_system_binary: new_sha256 é o artefato de laboratório (lab nunca vira native)")
+    if str(o.get("new_sha256", "")).strip().lower() == _nx().TALK_NEW_SHA:
+        bad.append("replace_system_binary: new_sha256 do perfil 1.1 (ADR-031) só existe na variante nativeexp 1.1")
     nf = posixpath.normpath(str(o.get("new_file", "")).replace("\\", "/")).lower().lstrip("/")
     if nf.startswith(LAB_GOCSDK_PREFIX) or ("/" + LAB_GOCSDK_PREFIX) in ("/" + nf):
         bad.append(f"replace_system_binary: new_file sob {LAB_GOCSDK_PREFIX} (artefato de laboratório): {o.get('new_file')!r}")
@@ -202,7 +204,7 @@ def guard(d, ctx, root=None, approval=None, profile=None):
             if approval is None:
                 bad.append("nativeexp: manifesto de aprovação (--nativeexp-approved) não informado")
             for o in rsb:
-                bad += ["nativeexp: " + m for m in NX.op_problems(o, root, approval)]
+                bad += ["nativeexp: " + m for m in NX.op_problems(o, root, approval, label=P["label"])]
         for o in rsb:
             if o.get("lab_only") or o.get("install") is False:
                 bad.append("nativeexp: op marcada lab")
@@ -328,14 +330,15 @@ def make_provenance(recipe_path, img, reader=None, root=None):
         ops = [o for o in d.get("operations") or [] if o.get("op") == "replace_system_binary"]
         if len(ops) != 1:
             raise SystemExit("nativeexp sem exatamente uma op replace_system_binary: provenance recusada")
-        bad = NX.op_problems(ops[0], root or ROOT_DIR, None, check_files=False)
+        sp = NX.spec_for(variant)
+        bad = NX.op_problems(ops[0], root or ROOT_DIR, None, check_files=False, label=variant)
         if bad:
             raise SystemExit("nativeexp: aprovação inválida para a provenance: " + "; ".join(bad))
-        if gsha != NX.NEW_SHA:
-            raise SystemExit(f"nativeexp: gocsdk_xr829 dentro da imagem ({gsha}) difere do candidato aprovado ({NX.NEW_SHA})")
-        pv.update({"gocsdk_original_sha256": NX.BASE_SHA, "gocsdk_new_sha256": NX.NEW_SHA, "approval_id": ops[0]["approval_id"],
+        if gsha != sp.new_sha:
+            raise SystemExit(f"nativeexp: gocsdk_xr829 dentro da imagem ({gsha}) difere do candidato aprovado ({sp.new_sha})")
+        pv.update({"gocsdk_original_sha256": NX.BASE_SHA, "gocsdk_new_sha256": sp.new_sha, "approval_id": ops[0]["approval_id"],
                    "approval_manifest": ops[0]["approval_manifest"], "approval_manifest_sha256": ops[0]["approval_manifest_sha256"],
-                   "evidence_class": NX.EVIDENCE_CLASS, "hardware_field_proven": False, "rollback_image_sha256": NX.IMAGE_ORIG_SHA})
+                   "evidence_class": sp.evidence_class, "hardware_field_proven": False, "rollback_image_sha256": NX.IMAGE_ORIG_SHA})
     return pv
 
 
@@ -382,6 +385,7 @@ def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=No
     gocsdk e que o binário relido (debugfs) de DENTRO da imagem seja o candidato aprovado. Lista de motivos (vazia = ok)."""
     NX = _nx()
     P = get_profile(profile)
+    sp = NX.spec_for(P["label"])
     p = os.path.join(build_dir, PROVENANCE)
     if not os.path.isfile(p):
         return [f"{PROVENANCE} ausente: o build_dir precisa vir de rom/build_09.sh --nativeexp-approved"]
@@ -412,12 +416,12 @@ def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=No
     if len(ops) != 1:
         bad.append("receita nativeexp sem exatamente uma op replace_system_binary")
     else:
-        bad += ["aprovação: " + m for m in NX.op_problems(ops[0], root, None, check_files=True)]
+        bad += ["aprovação: " + m for m in NX.op_problems(ops[0], root, None, check_files=True, label=P["label"])]
         for k, v in (("approval_id", ops[0].get("approval_id")), ("approval_manifest", ops[0].get("approval_manifest")),
                      ("approval_manifest_sha256", ops[0].get("approval_manifest_sha256"))):
             if pv.get(k) != v:
                 bad.append(f"provenance.{k} diverge da op da receita")
-    for k, v in (("gocsdk_original_sha256", NX.BASE_SHA), ("gocsdk_new_sha256", NX.NEW_SHA), ("evidence_class", NX.EVIDENCE_CLASS),
+    for k, v in (("gocsdk_original_sha256", NX.BASE_SHA), ("gocsdk_new_sha256", sp.new_sha), ("evidence_class", sp.evidence_class),
                  ("rollback_image_sha256", NX.IMAGE_ORIG_SHA)):
         if pv.get(k) != v:
             bad.append(f"provenance.{k} diverge do aprovado")
@@ -426,8 +430,8 @@ def verify_provenance_nativeexp(build_dir, recipe, img, img_sha, root, reader=No
     if bad:
         return bad
     got = (reader or read_image_file_sha256)(img)
-    if got != NX.NEW_SHA:
-        bad.append(f"gocsdk_xr829 dentro da imagem ({got}) difere do candidato aprovado ({NX.NEW_SHA})")
+    if got != sp.new_sha:
+        bad.append(f"gocsdk_xr829 dentro da imagem ({got}) difere do candidato aprovado ({sp.new_sha})")
     if pv.get("gocsdk_sha256") != got:
         bad.append("provenance.gocsdk_sha256 não confere com o binário relido da imagem")
     return bad
@@ -459,7 +463,8 @@ def main(argv):
         for b in bad:
             print("RECUSADO: " + b, file=sys.stderr)
         if not bad:
-            print(f"guarda {get_profile(prof)['version']} ({argv[2]}): receita nativeexp aceita (EXPERIMENTO; ARM_EMULATED; não é prova de campo)")
+            ec = _nx().spec_for(get_profile(prof)["label"]).evidence_class
+            print(f"guarda {get_profile(prof)['version']} ({argv[2]}): receita nativeexp aceita (EXPERIMENTO; {ec}; não é prova de campo)")
         return 4 if bad else 0
     if len(argv) == 3 and argv[0] == "check" and argv[2] in ("build", "stage"):
         with open(argv[1], encoding="utf-8") as fh:

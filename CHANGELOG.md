@@ -4,6 +4,10 @@
 
 ## [Não lançado]
 
+## [ROM 1.1.0-conectada] — 2026-12-25 · candidata, não gravada
+- Leva o vc121 NORMAL, o CanAllInOne original e a correção de 2 bytes do `gocsdk_xr829` (ADR-031), que derrubava o Bluetooth em chamada com o OBD ligado.
+- Imagem SHA-256 `8fd426cfdd05c91fe7aa01bc0d3de3a376aa7006b68490eb2d0a2f98f84f0321`.
+
 ## [1.1.0-onda2] — 2026-12-25 · versionCode 121 (interface nova e registro de fechamentos)
 - Estabilidade: a tela não é recriada por orientação, modo de tela, toque ou rede; ouvinte repetido do Android Auto não vaza mais a tela; o modo condução termina quando o CAN silencia no zero.
 - Todo fechamento do app fica em Caixa-preta, com versão, tela e pilha. A marca de sessão é regravada a cada troca de tela.

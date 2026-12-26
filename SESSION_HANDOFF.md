@@ -1,4 +1,12 @@
-## 2026-12-25 18:20 — vc121 pronta, NÃO instalada (LER PRIMEIRO)
+## 2026-12-25 (noite) — ROM 1.1.0 pronta, NÃO gravada (LER PRIMEIRO)
+- Na central: ROM 1.0.0 e vc119 TESTE. Nada foi instalado nem gravado.
+- Próximo passo: `docs/field/ROTEIRO_ROM_110.md`. Parte A é o app vc121 TESTE; a parte B (gravar) exige autorização específica do Bruno.
+- Imagem: `firmware/builds/308os-7.1-1.1.0-conectada/`, SHA-256 `8fd426cfdd05c91fe7aa01bc0d3de3a376aa7006b68490eb2d0a2f98f84f0321`. Pacote: `firmware/builds/usb_ROM_110/308OS_STAGING/ROM_110_CONECTADA`; conferir com `python rom/ota/stage_110.py verify --dir <pasta>`.
+- Refazer: `rom/make_recipe_110.py`, `rom/build_110.sh` (WSL em 8 GB) e `rom/ota/stage_110.py`.
+- Sem decisão do Bruno: gravar a ROM; `canapp_debug=1` permanente.
+- OpenCode Go sem cota mensal em 25/12.
+
+## 2026-12-25 18:20 — vc121 pronta, NÃO instalada
 - Na central segue a vc119 TESTE. Nada foi instalado nesta etapa.
 - Feito: interface nova, popups e registro de fechamentos (3e9f1d1), mais os ajustes de texto e a marca de sessão por tela no `CrashLog`.
 - Testes em 25/12: Python 1168 OK (8 ignorados), PowerShell 264/264. JVM 3242 OK.

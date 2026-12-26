@@ -1,0 +1,121 @@
+{
+  "name": "308os-7.1-1.1.0-conectada",
+  "base": "firmware/extracted/S212101",
+  "_label": "RECEITA ROM 1.1.0 OFFLINE — NÃO CONSTRUÍDA, NÃO INSTALADA, NÃO TESTADA NO CARRO; gates de campo NOT_RUN (gates.json do pacote 1.1.0); build real só com a imagem ORIGINAL ed8562d8… e decisão do arquiteto",
+  "_comment": "ROM 1.1.0 = receita 1.0.0 + APK do shell 1.1.0 + gocsdk_xr829 com 30 bytes (os da 1.0) + 2 bytes de texto de log (ADR-031). EXPERIMENTO, hardware_field_proven=false. Diferem da 1.0: APK, identificação (rótulo/nome/versão), flags (rom=7.1-1.1.0-conectada), o daemon e o CanAllInOne (ADR-028). Gerada por rom/make_recipe_110.py; guarda 0.9 com perfil 1.1.",
+  "system_integration": {
+    "shell_package": "br.os308.shell",
+    "install_path": "system/app/Os308Shell/Os308Shell.apk",
+    "priv": false,
+    "read_logs": "READ_LOGS não é concedida pela imagem; a concessão feita por adb fica em /data",
+    "home_default": {
+      "prop": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    "reversal": {
+      "R_a": "regravar a ROM 0.8 (retorno comprovado em campo) ou a 0.4-minimo",
+      "R_b": "regravar system.img original (sha ed8562d8…bda49) com 3_RESTAURAR_original.zip (nunca ensaiado)",
+      "recovery_original": "recovery.img/boot.img NÃO são tocados por nenhuma operação (BLOCKED_OPS)"
+    }
+  },
+  "image": {
+    "orig_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+    "orig_manifest": "backups/session_20261127_175531/manifest.json",
+    "build_dir": "firmware/builds/308os-7.1-1.1.0-conectada",
+    "output": "system_308os-7.1-1.1.0-conectada.img"
+  },
+  "inventory": {},
+  "operations": [
+    {
+      "op": "add_app",
+      "name": "Os308Shell",
+      "priv": false,
+      "package": "br.os308.shell",
+      "src": "backups/apk/121_launcher_cc840780395a.apk",
+      "sha256": "cc840780395a7f924752a4b8929b5f88bb992b772fe7ab1e2eee411d72f3cb86",
+      "versionCode": 121,
+      "versionName": "1.1.0-onda2",
+      "minSdk": 25,
+      "abi": "armeabi-v7a",
+      "signer_sha256": "7b38b249a5eca4351a00e3dd94ab6513a80bc0beae6cd6fec02b1d71239eb681",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "signer_note": "medido por rom/apk_measure.py; mesmo assinante do instalado (certificado Android Debug); sem variante emu"
+    },
+    {
+      "op": "add_file",
+      "src": "rom/overlay110/conectada/308os_rom_features.json",
+      "to": "system/etc/308os_rom_features.json",
+      "sha256": "6649bb081405f93d2f217e93b4ead63f965b352173746906888de9647a58a3d0",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "evidence": "br.os308.shell.core.RomFeatures",
+      "risk": "baixo: só o 308 OS lê; ausente ou inválido = padrões internos",
+      "reversal": "arquivo novo; some ao regravar a 0.8, a 0.4 ou o original"
+    },
+    {
+      "op": "set_prop",
+      "key": "persist.nwd.launcher.default",
+      "value": "br.os308.shell"
+    },
+    {
+      "op": "set_prop",
+      "key": "ro.308os.rom",
+      "value": "7.1-1.1.0-conectada"
+    },
+    {
+      "op": "replace_system_binary",
+      "path": "system/bin/gocsdk_xr829",
+      "variant": "nativeexp",
+      "experimental": true,
+      "src_sha256": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17",
+      "orig_tree": "firmware/extracted/S212101",
+      "new_file": "firmware/modified/rom110-talking/gocsdk_xr829",
+      "new_sha256": "7bed8b38302b29c4125fa767f36c4d34f8b2b23f85a683f714ae7f4a870a8bdf",
+      "max_bytes": 1048576,
+      "meta": {
+        "mode": "0755",
+        "uid": 0,
+        "gid": 2000
+      },
+      "orig_meta": {
+        "mode": "0755",
+        "uid": 0,
+        "gid": 2000
+      },
+      "selinux_label": "u:object_r:system_file:s0",
+      "orig_selinux_label": "u:object_r:system_file:s0",
+      "approval_manifest": "rom/rom110_talking_approval.json",
+      "approval_manifest_sha256": "f61255254630bc3ff517d6738341152319c36f5162c2afa92081b4acb32a3a3f",
+      "approval_id": "NATIVEEXP-TALK-20261225-01",
+      "evidence_class": "ARM_EMULATED+STATIC_ANALYSIS",
+      "hardware_field_proven": false,
+      "note": "EXPERIMENTO, NAO prova de campo: 30 bytes da 1.0 + 2 bytes de texto de log (ADR-031); aplicada so por rom/inject.sh --nativeexp-approved na COPIA da imagem"
+    },
+    {
+      "op": "add_file",
+      "src": "backups/canallinone_26.10.30A/CanAllInOne.apk",
+      "to": "system/config/app/.app/CanAllInOne.apk",
+      "sha256": "5d5eb076a125f1b5d172e458a1929074b26870635fb74ba1c296fc809e7087a1",
+      "meta": {
+        "mode": "0644",
+        "uid": 0,
+        "gid": 0
+      },
+      "evidence": "docs/field/CANALLINONE_26_10_30A_20261218.md (Parte 2, b); update_config.sh:53 copia system/config/app para /nwdappconfig no boot",
+      "risk": "medio: +27 MB no system.img; no boot o update_config.sh faz chmod 777/chown system:system; aceitacao pelo PackageManager NAO verificada (ensaio de campo)",
+      "reversal": "regravar a 1.0.0, a 0.9 ou o original: o arquivo some junto com a imagem; ou receita 1.1 sem esta op (ADR-028)"
+    }
+  ],
+  "rom_product_version": "1.1.0",
+  "derived_from": {
+    "recipe": "rom/308os-7.1-1.0.0-native.json",
+    "label": "7.1-1.0.0-native"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "308os-bt-nativeexp-talking/1",
+  "release_variant": "nativeexp",
+  "approval_id": "NATIVEEXP-TALK-20261225-01",
+  "EXPERIMENTAL_APPROVED": 1,
+  "approved_by_owner": "2026-12-25: o proprietario pediu a ROM nova com o que esta pendente e delegou a decisao tecnica a um auditor, que decidiu incluir o patch (autorizacao de EXPERIMENTO, nao prova de eficacia)",
+  "evidence_class": "ARM_EMULATED+STATIC_ANALYSIS",
+  "hardware_field_proven": false,
+  "field_validated": false,
+  "install_experimental": true,
+  "proof_status": "NAO_PROVADO_EM_HARDWARE: janela de 30 B emulada em ARM; janela de 2 B so analise estatica e teste de formato",
+  "model": "K2001N / firmware NWD S212101 - VALIDAR COM CENTRAL",
+  "nwd_version": "K2001N_LTDZ_S212101.20230220.092923",
+  "target": "system/bin/gocsdk_xr829",
+  "candidate_file": "firmware/modified/rom110-talking/gocsdk_xr829",
+  "original_sha256": "3586625bc5b2c3530451a8e104e09c6152f53c838f8026c560fb1269209b9b17",
+  "new_sha256": "7bed8b38302b29c4125fa767f36c4d34f8b2b23f85a683f714ae7f4a870a8bdf",
+  "expected_patch_sha256": "7bed8b38302b29c4125fa767f36c4d34f8b2b23f85a683f714ae7f4a870a8bdf",
+  "size_before": 1010096,
+  "size_after": 1010096,
+  "patch_window_offset_hex": "0x104f6..0x10513,0xdecd0..0xdecd1",
+  "patch_window_length": 32,
+  "diff": [
+    {
+      "offset": 66806,
+      "length": 30,
+      "before_hex": "1a78012a0ad093f82440012c07d093f84830012b08bf022423d100e00024",
+      "after_hex": "00241a7812b11a7a824208d024330134032cf6d16c3bff2823d0ff20f0e7",
+      "bytes_differing": 29,
+      "note": "ARM_EMULATED (funcao sub_104f0 isolada; mesma janela da 0.9/1.0.0)"
+    },
+    {
+      "offset": 912592,
+      "length": 2,
+      "before_hex": "292c",
+      "after_hex": "6429",
+      "bytes_differing": 2,
+      "note": "STATIC_ANALYSIS: troca de texto de formato ('%)' -> '%d)') em sub_6a138; causa confirmada no binario, tombstone e logs; patch NAO emulado nem testado em hardware"
+    }
+  ],
+  "original_image_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "rollback_image_sha256": "ed8562d88fa4d2c7982b99d1408e97c39ab5464d9acefa9bf2210198079bda49",
+  "evidence": [
+    "docs/rom09/BT_ROOT_CAUSE.md secoes 9.5 e 10 (janela de 30 B)",
+    "docs/research/BT_CHAMADA_OBD_20261225.md (janela de 2 B)",
+    "docs/decisions/ADR-031-gocsdk-talking.md",
+    "rom/gocsdk_talking_patch.py",
+    "tests/test_gocsdk_talking_patch.py"
+  ],
+  "test_results": {
+    "window_30B": "mesmos resultados de rom/rom09_nativeexp_approval.json (ARM_EMULATED)",
+    "window_2B": "tests/test_gocsdk_talking_patch.py: formato consome 3 argumentos; so 2 bytes mudam; sem emulacao ARM"
+  },
+  "fields_computed_at_build": [
+    "sha256_of_recipe",
+    "sha256_of_system_image",
+    "sha256_of_binary_read_back_from_system_image",
+    "hashes_of_test_install_rollback_packages"
+  ],
+  "not_an_install_approval_by_itself": "Autoriza EXPERIMENTO; a ferramenta valida os bytes e os hashes contra o codigo. Falha no carro => voltar a ROM 1.0.0 / 0.9 / original."
+}

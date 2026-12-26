@@ -2,8 +2,8 @@
 # Gera e confere a imagem da ROM 0.9 (WSL). Só escreve em firmware/builds/<nome>; o original é aberto só para leitura.
 # Uso (na raiz do projeto, dentro do WSL): bash rom/build_09.sh <receita.json>
 #      variante nativeexp (EXPERIMENTO autorizado; ARM_EMULATED; NÃO é prova de campo): bash rom/build_09.sh --nativeexp-approved rom/rom09_nativeexp_approval.json <receita nativeexp>
-#      perfil 1.0.0 (nativeexp-derivado): via rom/build_100.sh (= --profile 1.0 --nativeexp-approved ...). perfil 1.1.0 (derivado da 1.0.0, MESMA op
-#      gocsdk; nenhum binário de sistema novo): via rom/build_110.sh (= --profile 1.1 --nativeexp-approved ...). Sem --profile o comportamento é o da 0.9, inalterado.
+#      perfil 1.0.0 (nativeexp-derivado): via rom/build_100.sh (= --profile 1.0 --nativeexp-approved ...). perfil 1.1.0 (derivado da 1.0.0; o gocsdk_xr829
+#      muda: 30 B + 2 B, ADR-031): via rom/build_110.sh (= --profile 1.1 --nativeexp-approved rom/rom110_talking_approval.json). Sem --profile o comportamento é o da 0.9, inalterado.
 #      A opção é a ÚNICA forma de construir nativeexp; sem ela a receita nativeexp é recusada (exit 4) e nenhuma variável de ambiente a habilita.
 # Saída: imagem, .sha256, .manifest.json, inject.log, check_images.log, recipe.json (cópia da receita), checks/ e provenance.json no build_dir
 # (provenance.json: sha da receita, variante, sha da imagem e sha do gocsdk_xr829 lido por debugfs DENTRO da imagem; o stage_09 o exige). Código 0 só com APROVAVEL=SIM.
